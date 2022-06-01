@@ -83,7 +83,7 @@
                </configuration>
                <executions>
 
-                   <!-- 4.2.7 starts here -->
+                   <!-- 4.2.10 starts here -->
                    <execution>
                        <id>generate-mysql-script-data</id>
                        <phase>generate-resources</phase>
@@ -192,7 +192,13 @@
                            </migrationSqlOutputFile>
                        </configuration>
                    </execution>
-                   <!-- 4.2.7 ends here -->
+                   <!-- 4.2.10 ends here -->
+
+                   <!-- delta 4.2.9 to 4.2.10 starts here -->
+                   <!-- delta 4.2.9 to 4.2.10 ends here -->
+
+                   <!-- delta 4.2.8 to 4.2.9 starts here -->
+                   <!-- delta 4.2.8 to 4.2.9 ends here -->
 
                    <!-- delta 4.2.7 to 4.2.8 starts here -->
                    <!-- delta 4.2.7 to 4.2.8 ends here -->

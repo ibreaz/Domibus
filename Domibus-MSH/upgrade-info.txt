@@ -1,3 +1,5 @@
+Domibus 4.2.10 (from 4.2.9):
+                - Replace the Domibus war
 Domibus 4.2.9 (from 4.2.8):
                 - Replace the Domibus war
 Domibus 4.2.8 (from 4.2.7):

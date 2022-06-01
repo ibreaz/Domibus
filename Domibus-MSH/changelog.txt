@@ -1,3 +1,5 @@
+Domibus 4.2.10
+- Fix issue with domain name case
 Domibus 4.2.9
 - Updated several libraries
 Domibus 4.2.8

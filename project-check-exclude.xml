@@ -213,9 +213,9 @@
 
     <suppress>
         <notes><![CDATA[
-   file name: spring-*-x.y.z.jar
+   file name: spring-messaging-x.y.z.jar
    ]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-*$</packageUrl>
+        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-messaging@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
     </suppress>
 

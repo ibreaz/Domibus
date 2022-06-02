@@ -125,6 +125,14 @@
 
     <suppress>
         <notes><![CDATA[
+   file name: spring-aop-x.y.z.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-aop@.*$</packageUrl>
+        <cve>CVE-2016-1000027</cve>
+    </suppress>
+
+    <suppress>
+        <notes><![CDATA[
    file name: activemq-broker-*.*.*.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.activemq/activemq\-broker@.*$</packageUrl>

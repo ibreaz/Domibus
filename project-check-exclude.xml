@@ -114,6 +114,14 @@
 
     <suppress>
         <notes><![CDATA[
+   file name: spring-context-support-x.y.z.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-context\-support@.*$</packageUrl>
+        <cve>CVE-2016-1000027</cve>
+    </suppress>
+
+    <suppress>
+        <notes><![CDATA[
    file name: spring-core-x.y.z.jar
    ]]></notes>
         <!--

@@ -48,24 +48,24 @@ public class AuthorizationServiceInterceptor extends CoreServiceExceptionInterce
             if (a.getAuthorizationError() != null) {
                 switch (a.getAuthorizationError()) {
                     case INVALID_FORMAT:
-                        LOG.error("Invalid incoming message format during authorization:[{}]", a.getMessage());
+                        LOG.error("Invalid incoming message format during authorization:[{}]", a.getMessage(), e);
                         return new EbMS3Exception(ErrorCode.EbMS3ErrorCode.EBMS_0001, a.getMessage(), a.getMessageId(), null);
                     case AUTHORIZATION_REJECTED:
-                        LOG.error("Authorization for incoming message was not granted:[{}]", a.getMessage());
+                        LOG.error("Authorization for incoming message was not granted:[{}]", a.getMessage(), e);
                         return new EbMS3Exception(ErrorCode.EbMS3ErrorCode.EBMS_0004, "A0001:Authorization to access the targeted application refused to sender.", a.getMessageId(), null);
                     case AUTHORIZATION_MODULE_CONFIGURATION_ISSUE:
                     case AUTHORIZATION_SYSTEM_DOWN:
-                        LOG.error("Technical issue with the authorization module:[{}]", a.getMessage());
+                        LOG.error("Technical issue with the authorization module:[{}]", a.getMessage(), e);
                         return new EbMS3Exception(ErrorCode.EbMS3ErrorCode.EBMS_0004, "A0003:Technical issue.", a.getMessageId(), null);
                     case AUTHORIZATION_CONNECTION_REJECTED:
-                        LOG.error("Connection credential to Authorization was rejected:[{}]", a.getMessage());
+                        LOG.error("Connection credential to Authorization was rejected:[{}]", a.getMessage(), e);
                         return new EbMS3Exception(ErrorCode.EbMS3ErrorCode.EBMS_0004, "A0002:Technical issue.", a.getMessageId(), null);
                     default:
-                        LOG.warn("Unknown authorization error:[{}]", a.getAuthorizationError());
+                        LOG.error("Unknown authorization error:[{}]", a.getAuthorizationError());
                 }
             }
         }
-        LOG.error("Authorization module Unforeseen error:[{}]", e.getMessage(), e);
+        LOG.error("Authorization module unforeseen error:[{}]", e.getMessage(), e);
         return new EbMS3Exception(ErrorCode.EbMS3ErrorCode.EBMS_0004, "A0003:Technical issue.", null, null);
     }
 

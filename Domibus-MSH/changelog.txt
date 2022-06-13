@@ -1,3 +1,4 @@
+Domibus 4.2.11
 Domibus 4.2.10
 - Fix issue with domain name case
 - Fixed a bug when Domibus accepts messages signed with key corresponding to a different party

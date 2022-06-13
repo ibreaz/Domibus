@@ -29,7 +29,7 @@ public class MessageMonitoringServiceDelegate implements MessageMonitorExtServic
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(MessageMonitoringServiceDelegate.class);
 
     @Autowired
-    @Lazy
+    @Lazy // avoid bean creation issue when this bean is injected in custom plugins - TODO: EDELIVERY-9541
     UserMessageService userMessageService;
 
     @Autowired
@@ -39,7 +39,7 @@ public class MessageMonitoringServiceDelegate implements MessageMonitorExtServic
     MessageAttemptService messageAttemptService;
 
     @Autowired
-    @Lazy
+    @Lazy // avoid bean creation issue when this bean is injected in custom plugins - TODO: EDELIVERY-9541
     UserMessageSecurityService userMessageSecurityService;
 
     @Autowired

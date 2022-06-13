@@ -28,7 +28,7 @@ public class UserMessageServiceDelegate implements UserMessageExtService{
     DomainExtConverter domainConverter;
 
     @Autowired
-    @Lazy
+    @Lazy // avoid bean creation issue when this bean is injected in custom plugins - TODO: EDELIVERY-9541
     UserMessageSecurityService userMessageSecurityService;
 
     @Override

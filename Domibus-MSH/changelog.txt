@@ -1,5 +1,8 @@
 Domibus 4.2.10
 - Fix issue with domain name case
+- Fixed a bug when Domibus accepts messages signed with key corresponding to a different party
+- Updated Wildfly version to 26.1.0
+- Update several libraries to the latest version
 Domibus 4.2.9
 - Updated several libraries
 Domibus 4.2.8

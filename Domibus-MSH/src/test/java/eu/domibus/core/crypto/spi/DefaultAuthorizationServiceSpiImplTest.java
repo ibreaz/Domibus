@@ -213,7 +213,6 @@ public class DefaultAuthorizationServiceSpiImplTest {
         defaultAuthorizationServiceSpi.authorizeAgainstTruststoreAlias(signingCertificate, "nobodywho");
     }
 
-
     @Test
     public void authorizeAgainstTruststoreAliasTestOK() throws KeyStoreException {
         X509Certificate signingCertificate = loadCertificateFromJKSFile(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, TEST_KEYSTORE_PASSWORD);
@@ -227,8 +226,7 @@ public class DefaultAuthorizationServiceSpiImplTest {
         defaultAuthorizationServiceSpi.authorizeAgainstTruststoreAlias(signingCertificate, ALIAS_CN_AVAILABLE);
     }
 
-
-    @Test
+    @Test(expected = AuthorizationException.class)
     public void authorizeAgainstTruststoreAliasTestNullTruststore() throws KeyStoreException {
         X509Certificate signingCertificate = loadCertificateFromJKSFile(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, TEST_KEYSTORE_PASSWORD);
         new Expectations() {{
@@ -240,7 +238,6 @@ public class DefaultAuthorizationServiceSpiImplTest {
 
         defaultAuthorizationServiceSpi.authorizeAgainstTruststoreAlias(signingCertificate, ALIAS_CN_AVAILABLE);
     }
-
 
     @Test(expected = AuthorizationException.class)
     public void authorizeAgainstTruststoreAliasTestNotOK() throws KeyStoreException {

@@ -9,6 +9,7 @@ import eu.domibus.ext.services.UserMessageExtService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 /**
@@ -27,6 +28,7 @@ public class UserMessageServiceDelegate implements UserMessageExtService{
     DomainExtConverter domainConverter;
 
     @Autowired
+    @Lazy
     UserMessageSecurityService userMessageSecurityService;
 
     @Override

@@ -13,6 +13,7 @@ import eu.domibus.ext.services.MessageMonitorExtService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.util.Date;
@@ -28,6 +29,7 @@ public class MessageMonitoringServiceDelegate implements MessageMonitorExtServic
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(MessageMonitoringServiceDelegate.class);
 
     @Autowired
+    @Lazy
     UserMessageService userMessageService;
 
     @Autowired
@@ -37,6 +39,7 @@ public class MessageMonitoringServiceDelegate implements MessageMonitorExtServic
     MessageAttemptService messageAttemptService;
 
     @Autowired
+    @Lazy
     UserMessageSecurityService userMessageSecurityService;
 
     @Autowired

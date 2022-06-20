@@ -37,9 +37,6 @@ public class UserMessageSecurityDefaultService implements UserMessageSecuritySer
         }
 
         final String finalRecipient = userMessageService.getFinalRecipient(messageId);
-        if (StringUtils.isEmpty(finalRecipient)) {
-            throw new AuthenticationException("Couldn't get the finalRecipient for message with ID [" + messageId + "]");
-        }
         checkAuthorization(finalRecipient);
     }
 

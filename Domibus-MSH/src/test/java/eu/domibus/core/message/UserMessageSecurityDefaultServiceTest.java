@@ -25,8 +25,7 @@ public class UserMessageSecurityDefaultServiceTest {
     @Injectable
     AuthUtils authUtils;
 
-
-
+    @Test
     public void testCheckMessageAuthorizationWithNonExistingMessage() throws Exception {
         final String messageId = "1";
         new Expectations() {{

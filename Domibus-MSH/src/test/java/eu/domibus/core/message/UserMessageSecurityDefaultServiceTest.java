@@ -26,7 +26,7 @@ public class UserMessageSecurityDefaultServiceTest {
     AuthUtils authUtils;
 
 
-    @Test(expected = AuthenticationException.class)
+
     public void testCheckMessageAuthorizationWithNonExistingMessage() throws Exception {
         final String messageId = "1";
         new Expectations() {{
@@ -49,6 +49,10 @@ public class UserMessageSecurityDefaultServiceTest {
         }};
 
         userMessageSecurityDefaultService.checkMessageAuthorization(messageId);
+        new Verifications() {            {
+                userMessageSecurityDefaultService.checkAuthorization(finalRecipient);
+                times=1;
+            }};
     }
 
     @Test

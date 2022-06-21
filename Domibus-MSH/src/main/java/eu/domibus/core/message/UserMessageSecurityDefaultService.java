@@ -37,9 +37,6 @@ public class UserMessageSecurityDefaultService implements UserMessageSecuritySer
         }
 
         final String finalRecipient = userMessageService.getFinalRecipient(messageId);
-        if (StringUtils.isEmpty(finalRecipient)) {
-            throw new AuthenticationException("Couldn't get the finalRecipient for message with ID [" + messageId + "]");
-        }
         checkAuthorization(finalRecipient);
     }
 
@@ -51,12 +48,13 @@ public class UserMessageSecurityDefaultService implements UserMessageSecuritySer
             return;
         }
 
+        LOG.debug("The finalRecipient of the message is [{}] ", finalRecipient);
+
         final String originalUserFromSecurityContext = authUtils.getOriginalUserFromSecurityContext();
         if (StringUtils.isEmpty(originalUserFromSecurityContext)) {
             LOG.debug("finalRecipient from the security context is empty, user has permission to access finalRecipient [{}]", finalRecipient);
             return;
         }
-
         if (StringUtils.equals(finalRecipient, originalUserFromSecurityContext)) {
             LOG.debug("The provided finalRecipient [{}] is the same as the user's finalRecipient", finalRecipient);
         } else {

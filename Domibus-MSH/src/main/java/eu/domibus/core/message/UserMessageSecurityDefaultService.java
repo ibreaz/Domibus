@@ -37,9 +37,6 @@ public class UserMessageSecurityDefaultService implements UserMessageSecuritySer
         }
 
         final String finalRecipient = userMessageService.getFinalRecipient(messageId);
-
-        LOG.debug("The provided finalRecipient of the message [{}] is [{}] ", messageId, finalRecipient);
-
         checkAuthorization(finalRecipient);
     }
 
@@ -50,6 +47,8 @@ public class UserMessageSecurityDefaultService implements UserMessageSecuritySer
             LOG.debug("Unsecured login is allowed");
             return;
         }
+
+        LOG.debug("The finalRecipient of the message is [{}] ", finalRecipient);
 
         final String originalUserFromSecurityContext = authUtils.getOriginalUserFromSecurityContext();
         if (StringUtils.isEmpty(originalUserFromSecurityContext)) {

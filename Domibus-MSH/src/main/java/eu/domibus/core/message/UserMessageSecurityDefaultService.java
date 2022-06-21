@@ -38,7 +38,7 @@ public class UserMessageSecurityDefaultService implements UserMessageSecuritySer
 
         final String finalRecipient = userMessageService.getFinalRecipient(messageId);
 
-        LOG.debug("The provided finalRecipient of the message [{}] is [{}] ", finalRecipient, messageId);
+        LOG.debug("The provided finalRecipient of the message [{}] is [{}] ", messageId, finalRecipient);
 
         checkAuthorization(finalRecipient);
     }

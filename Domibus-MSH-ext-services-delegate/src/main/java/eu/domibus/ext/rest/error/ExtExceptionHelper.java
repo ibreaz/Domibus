@@ -3,6 +3,7 @@ package eu.domibus.ext.rest.error;
 import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.pmode.PModeValidationException;
 import eu.domibus.api.pmode.ValidationIssue;
+import eu.domibus.api.security.AuthenticationException;
 import eu.domibus.ext.domain.ErrorDTO;
 import eu.domibus.ext.exceptions.DomibusServiceExtException;
 import eu.domibus.logging.DomibusLogger;
@@ -39,8 +40,11 @@ public class ExtExceptionHelper {
         Throwable cause = extractCause(extException);
 
         //Domibus core exceptions
-        if (cause instanceof  PModeValidationException) {
+        if (cause instanceof PModeValidationException) {
             return createResponseFromPModeValidationException((PModeValidationException) cause);
+        }
+        if (cause instanceof AuthenticationException) {
+            return createResponseFromCoreException(cause, HttpStatus.UNAUTHORIZED);
         }
         if (cause instanceof DomibusCoreException) {
             return createResponseFromCoreException(cause, HttpStatus.INTERNAL_SERVER_ERROR);

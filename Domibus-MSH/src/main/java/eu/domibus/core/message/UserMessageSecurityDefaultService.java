@@ -30,27 +30,15 @@ public class UserMessageSecurityDefaultService implements UserMessageSecuritySer
 
     @Override
     public void checkMessageAuthorization(String messageId) throws AuthenticationException {
-        /* unsecured login allowed */
-        if (authUtils.isUnsecureLoginAllowed()) {
-            LOG.debug("Unsecured login is allowed");
-            return;
-        }
-
         final String finalRecipient = userMessageService.getFinalRecipient(messageId);
         checkAuthorization(finalRecipient);
     }
 
     @Override
     public void checkAuthorization(String finalRecipient) throws AuthenticationException {
-        /* unsecured login allowed */
-        if (authUtils.isUnsecureLoginAllowed()) {
-            LOG.debug("Unsecured login is allowed");
-            return;
-        }
-
-        LOG.debug("The finalRecipient of the message is [{}] ", finalRecipient);
 
         final String originalUserFromSecurityContext = authUtils.getOriginalUserFromSecurityContext();
+        LOG.debug("The finalRecipient of the message is [{}] ", finalRecipient);
         if (StringUtils.isEmpty(originalUserFromSecurityContext)) {
             LOG.debug("finalRecipient from the security context is empty, user has permission to access finalRecipient [{}]", finalRecipient);
             return;

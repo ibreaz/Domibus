@@ -47,6 +47,12 @@ public class AuthUtilsImpl implements AuthUtils {
      */
     @Override
     public String getOriginalUserFromSecurityContext() throws AuthenticationException {
+        /* unsecured login allowed */
+        if (isUnsecureLoginAllowed()) {
+            LOG.debug("Unsecured login is allowed");
+            return null;
+        }
+
         if (SecurityContextHolder.getContext() == null || SecurityContextHolder.getContext().getAuthentication() == null) {
             LOG.error("Authentication is missing from the security context. Unsecured login is not allowed");
             throw new AuthenticationException("Authentication is missing from the security context. Unsecured login is not allowed");

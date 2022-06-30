@@ -26,6 +26,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.ACTIVE_MQ_ARTEMIS_BROKER;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_INTERNAL_ADDRESS_EXPRESSION;
 import static org.apache.activemq.artemis.api.core.SimpleString.toSimpleString;
 import static org.junit.Assert.*;
 
@@ -163,6 +164,8 @@ public class InternalJMSManagerWildFlyArtemisTest {
         new Expectations(jmsManager) {{
             domibusPropertyProvider.getProperty(ACTIVE_MQ_ARTEMIS_BROKER);
             result = "localhost";
+            domibusPropertyProvider.getProperty(DOMIBUS_JMS_INTERNAL_ADDRESS_EXPRESSION);
+            result = "";
             activeMQServerControl.getAddressNames();
             result = addressNames;
 
@@ -221,7 +224,8 @@ public class InternalJMSManagerWildFlyArtemisTest {
         new Expectations(jmsManager) {{
             domibusPropertyProvider.getProperty(ACTIVE_MQ_ARTEMIS_BROKER);
             result = "localhost";
-
+            domibusPropertyProvider.getProperty(DOMIBUS_JMS_INTERNAL_ADDRESS_EXPRESSION);
+            result = "\\$\\.artemis\\.internal\\..*";
             activeMQServerControl.getAddressNames();
             result = addressNames;
         }};
@@ -266,6 +270,8 @@ public class InternalJMSManagerWildFlyArtemisTest {
         new Expectations(jmsManager) {{
             domibusPropertyProvider.getProperty(ACTIVE_MQ_ARTEMIS_BROKER);
             result = "localhost";
+            domibusPropertyProvider.getProperty(DOMIBUS_JMS_INTERNAL_ADDRESS_EXPRESSION);
+            result = "";
             activeMQServerControl.getAddressNames();
             result = addressNames;
 
@@ -314,6 +320,8 @@ public class InternalJMSManagerWildFlyArtemisTest {
         new Expectations(jmsManager) {{
             domibusPropertyProvider.getProperty(ACTIVE_MQ_ARTEMIS_BROKER);
             result = "localhost";
+            domibusPropertyProvider.getProperty(DOMIBUS_JMS_INTERNAL_ADDRESS_EXPRESSION);
+            result = "";
             activeMQServerControl.getAddressNames();
             result = addressNames;
 
@@ -373,6 +381,8 @@ public class InternalJMSManagerWildFlyArtemisTest {
         new Expectations(jmsManager) {{
             domibusPropertyProvider.getProperty(ACTIVE_MQ_ARTEMIS_BROKER);
             result = "localhost";
+            domibusPropertyProvider.getProperty(DOMIBUS_JMS_INTERNAL_ADDRESS_EXPRESSION);
+            result = "";
             activeMQServerControl.getAddressNames();
             result = addressNames;
 

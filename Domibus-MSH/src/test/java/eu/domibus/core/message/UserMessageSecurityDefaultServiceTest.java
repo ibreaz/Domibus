@@ -25,6 +25,12 @@ public class UserMessageSecurityDefaultServiceTest {
     @Injectable
     AuthUtils authUtils;
 
+    @Injectable
+    UserMessageDefaultServiceHelper userMessageServiceHelper;
+
+    @Injectable
+    MessagingDao messagingDao;
+
     @Test
     public void testCheckMessageAuthorizationWithNonExistingMessage() throws Exception {
         final String messageId = "1";

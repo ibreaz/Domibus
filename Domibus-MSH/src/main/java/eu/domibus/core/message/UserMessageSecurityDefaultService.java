@@ -50,6 +50,7 @@ public class UserMessageSecurityDefaultService implements UserMessageSecuritySer
                 throw new MessageNotFoundException(messageId);
             }
             validateUserAccess(userMessage);
+            return;
         }
         final String finalRecipient = userMessageService.getFinalRecipient(messageId);
 

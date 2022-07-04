@@ -50,7 +50,6 @@ public class UserMessageSecurityDefaultService implements UserMessageSecuritySer
                 throw new MessageNotFoundException(messageId);
             }
             validateUserAccess(userMessage);
-            return;
         }
         final String finalRecipient = userMessageService.getFinalRecipient(messageId);
 
@@ -99,18 +98,14 @@ public class UserMessageSecurityDefaultService implements UserMessageSecuritySer
         LOG.trace("OriginalUser is [{}] not admin", authOriginalUser);
 
         /*  check the message belongs to the authenticated user */
-        boolean found = false;
         for (String propertyName : propertyNames) {
             String originalUser = userMessageServiceHelper.getOriginalUser(userMessage, propertyName);
             if (StringUtils.equalsIgnoreCase(originalUser, authOriginalUser)) {
-                found = true;
-                break;
+                LOG.debug("Could validate originalUser for [{}]", authOriginalUser);
+                return;
             }
         }
-        if (!found) {
-            LOG.debug("Could not validate originalUser for [{}]", authOriginalUser);
-            throw new AuthenticationException("You are not allowed to handle this message [" + userMessage.getMessageInfo().getMessageId() + "]. You are authorized as [" + authOriginalUser + "]");
-        }
-        LOG.trace("Could validate originalUser for [{}]", authOriginalUser);
+        LOG.debug("Could not validate originalUser for [{}]", authOriginalUser);
+        throw new AuthenticationException("You are not allowed to handle this message [" + userMessage.getMessageInfo().getMessageId() + "]. You are authorized as [" + authOriginalUser + "]");
     }
 }

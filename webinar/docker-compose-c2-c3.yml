@@ -1,0 +1,90 @@
+#
+# Docker compose project used to startup the test environment.
+#
+# Usage:
+#     Start:    docker-compose up -d
+#     Shutdown: docker-compose down
+#     Logs:     docker-compose logs
+#
+# Configuration:
+#   This file represents the architecture of the Domibus Tomcat MySQL (Corner 2)
+#   test environment:
+#
+#   Corner 2 (C2)
+#     - mysqlc2:  MySQL Database with Domibus schema
+#     - tomcatc2: Tomcat Server (with domibus.war deployed)
+#
+
+version: '3.2'
+services:
+
+##
+## Corner 2 - Domibus Tomcat MySQL Blue Configuration
+##
+
+  mysqlc2:
+    image: domibustest/domibus-mysql8:5.0
+    environment:
+      - MYSQL_ROOT_PASSWORD=123456
+      - MYSQL_DATABASE=domibus
+      - MYSQL_USER=edelivery
+      - MYSQL_PASSWORD=edelivery
+    security_opt:
+      - seccomp:unconfined
+    ports:
+      - "3406:3306"
+  tomcatc2:
+    image: domibustest/domibus-tomcat9:5.0
+    environment:
+       - DB_TYPE=MySQL
+       - DB_HOST=mysqlc2
+       - DB_PORT=3306
+       - DB_USER=edelivery
+       - DB_PASS=edelivery
+       - CHECK_DEFAULT_PASSWD=false
+       - LOGGER_LEVEL_EU_DOMIBUS=INFO
+    ports:
+      - "8082:8080"
+    volumes:
+      - ./c2:/data/tomcat/conf/domibus
+    command: dockerize -wait tcp:/mysqlc2:3306 -timeout 20s
+    depends_on:
+      - mysqlc2
+            
+##
+## Corner 3 - Domibus Tomcat MySQL Red Configuration
+##
+
+  mysqlc3:
+    image: domibustest/domibus-mysql8:5.0
+    environment:
+      - MYSQL_ROOT_PASSWORD=123456
+      - MYSQL_DATABASE=domibus
+      - MYSQL_USER=edelivery
+      - MYSQL_PASSWORD=edelivery
+    security_opt:
+      - seccomp:unconfined
+    ports:
+      - "3506:3306"
+  tomcatc3:
+    image: domibustest/domibus-tomcat9:5.0
+    environment:
+      - DB_TYPE=MySQL
+      - DB_HOST=mysqlc3
+      - DB_PORT=3306
+      - DB_USER=edelivery
+      - DB_PASS=edelivery
+      - CERT_ALIAS=red_gw
+      - CHECK_DEFAULT_PASSWD=false
+      - LOGGER_LEVEL_EU_DOMIBUS=INFO
+      - LOGGER_LEVEL_ORG_APACHE_CXF=WARN
+    ports:
+      - "8083:8080"
+    volumes:
+      - ./c3:/data/tomcat/conf/domibus
+    command: dockerize -wait tcp://mysqlc3:3306 -timeout 20s
+    depends_on:
+      - mysqlc3
+
+
+

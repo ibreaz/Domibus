@@ -1,0 +1,54 @@
+
+
+#     Start:    docker-compose up -d
+#     Shutdown: docker-compose down
+#     Logs:     docker-compose logs
+
+E.g:
+	$ cd ~/Downloads/webinar/
+	$ docker-compose up -d 
+	$ docker-compose logs
+
+Domibus endpoints
+	Domibus blue (C2): http://localhost:8082/domibus
+	Domibus red (C3):  http://ppg.freeddns.org:8082/domibus
+	User: admin
+	Password: 123456
+
+~~~~~~~~~~~~~~~~~~~~~~~~~ Payload ~~~~~~~~~~~~~~~~~~~~~~~~
+
+Payload XML
+	<?xml version="1.0" encoding="UTF-8"?>
+	<hello>world</hello>
+
+Payload Base64 encoded
+	PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPGhlbGxvPndvcmxkPC9oZWxsbz4=
+
+
+~~~~~~~~~~~~~~~~~~~ Two Domibus corners ~~~~~~~~~~~~~~~~~~~~
+   
+To start two Domibus corners:
+
+#     Start:    docker-compose -f docker-compose-c2-c3.yml up -d
+#     Shutdown: docker-compose down
+#     Logs:     docker-compose logs
+
+E.g:
+	$ cd ~/Downloads/webinar/
+	$ docker-compose -f docker-compose-c2-c3.yml up -d
+	$ docker-compose logs
+
+
+Domibus host endpoints
+	Domibus blue (C2): http://localhost:8082/domibus
+	Domibus red (C3):  http://localhost:8082/domibus
+	User: admin
+	Password: 123456
+	
+Pmode:
+	http://<tomcatc2_container_id>:8080/domibus/services/msh
+	http://<tomcatc3_container_id>:8080/domibus/services/msh
+	
+E.g:
+	endpoint="http://webinar-tomcatc2-1:8080/domibus/services/msh
+	endpoint="http://webinar-tomcatc3-1:8080/domibus/services/msh

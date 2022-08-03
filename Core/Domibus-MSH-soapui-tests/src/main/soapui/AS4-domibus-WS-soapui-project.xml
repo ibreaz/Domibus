@@ -22155,6 +22155,742 @@ test.cleanDBMessageIDStartsWith("-Dom00514")
 test.finalize()
 
 Domibus.reportTestCaseCsv(testRunner, log)</con:tearDownScript><con:properties/>
+        <con:reportParameters/><con:breakPoints><con:testStepId>2eb6a89f-41c9-40f9-9d70-074e25d6ff5a</con:testStepId><con:status>NONE</con:status><con:properties/></con:breakPoints><con:breakPoints><con:testStepId>d1a0cbdd-efe1-412d-aac5-b62315a3ac06</con:testStepId><con:status>NONE</con:status><con:properties/></con:breakPoints><con:breakPoints><con:testStepId>f84a4b44-9f2f-41e5-aeb5-ad4b50027daf</con:testStepId><con:status>NONE</con:status><con:properties/></con:breakPoints></con:testCase><con:testCase failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="Dom00516-Push-Submit message-From/Role-Existence-Backward compatibility" searchProperties="true" id="afc27a63-2160-4544-be71-4f2673631808">
+            <con:settings/>
+
+
+
+
+
+
+
+
+
+
+
+
+            <con:testStep type="groovy" name="Save current properties values" id="a83fb020-6a2b-4b9d-b93b-8ceda56c9e87"><con:settings/><con:config><script>def custPropName="domibus.partyinfo.roles.validation.enabled";
+def custPropNameC2="domibus.partyinfo.roles.validation.enabledC2";
+def custPropNameC3="domibus.partyinfo.roles.validation.enabledC3";
+// Get Domibus property value C2
+def propValueC2=Domibus.getPropertyAtRuntime("C2",custPropName,context,log);
+// Set test case custom property
+Domibus.setTestCaseCustProp(custPropNameC2,propValueC2,log,context,testRunner);
+
+// Get Domibus property value C3
+def propValueC3=Domibus.getPropertyAtRuntime("C3",custPropName,context,log);
+// Set test case custom property
+Domibus.setTestCaseCustProp(custPropNameC3,propValueC3,log,context,testRunner);</script></con:config></con:testStep><con:testStep type="delay" name="D0" id="e1b55b84-a01f-44da-9242-809b10b19775"><con:settings/><con:config><delay>1000</delay></con:config></con:testStep><con:testStep type="groovy" name="Enable role validation" id="8b531614-4ff1-4cab-8d2a-e34495be8801"><con:settings/><con:config><script>Domibus.changePropertyAtRuntime("C2", "domibus.partyinfo.roles.validation.enabled", "true", context, log);
+Domibus.changePropertyAtRuntime("C3", "domibus.partyinfo.roles.validation.enabled", "true", context, log);
+sleep(5000);</script></con:config></con:testStep><con:testStep type="delay" name="D1" id="3d0dd214-c5a6-474a-91cd-9d1f0b0b6190"><con:settings/><con:config><delay>1000</delay></con:config></con:testStep><con:testStep type="request" id="ebcc3744-f3fd-40bc-a49c-4dd48499d7d8" name="Submit Message validation enabled - valid role"><con:settings/><con:config xsi:type="con:RequestStep" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><con:interface>WebServicePluginSoapBinding</con:interface><con:operation>submitMessage</con:operation><con:request name="Submit Message validation enabled - valid role" outgoingWss="" incomingWss="" timeout="" sslKeystore="" useWsAddressing="false" useWsReliableMessaging="false" wssPasswordType="" id="9641d73e-05ac-440c-be71-8c00a446c1fb"><con:settings><con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers">&lt;xml-fragment/></con:setting></con:settings><con:encoding>UTF-8</con:encoding><con:endpoint>${#Project#localUrl}/services/wsplugin</con:endpoint><con:request><![CDATA[<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope" xmlns:ns="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/" xmlns:eu="http://eu.domibus.wsplugin/">
+   <soap:Header>
+      <ns:Messaging>
+         <ns:UserMessage mpc="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/defaultMPC">
+            <ns:MessageInfo>
+               <ns:MessageId>-Dom00516-1</ns:MessageId>
+            </ns:MessageInfo>
+            <ns:PartyInfo>
+               <ns:From>
+                  <ns:PartyId type="urn:oasis:names:tc:ebcore:partyid-type:unregistered">domibus-blue</ns:PartyId>
+                  <ns:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/initiator</ns:Role>
+               </ns:From>
+               <ns:To>
+                  <ns:PartyId type="urn:oasis:names:tc:ebcore:partyid-type:unregistered">domibus-red</ns:PartyId>
+                  <ns:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/responder</ns:Role>
+               </ns:To>
+            </ns:PartyInfo>
+            <ns:CollaborationInfo>
+               <ns:Service type="tc1">bdx:noprocess</ns:Service>
+               <ns:Action>TC1Leg1</ns:Action>
+            </ns:CollaborationInfo>
+            <ns:MessageProperties>
+               <ns:Property name="originalSender">urn:oasis:names:tc:ebcore:partyid-type:unregistered:C1</ns:Property>
+               <ns:Property name="finalRecipient">urn:oasis:names:tc:ebcore:partyid-type:unregistered:C4</ns:Property>
+            </ns:MessageProperties>
+            <ns:PayloadInfo>
+               <ns:PartInfo href="cid:message">
+                  <ns:PartProperties>
+                     <ns:Property name="MimeType">text/xml</ns:Property>
+                  </ns:PartProperties>
+               </ns:PartInfo>
+            </ns:PayloadInfo>
+         </ns:UserMessage>
+      </ns:Messaging>
+   </soap:Header>
+   <soap:Body>
+      <eu:submitRequest>
+         <payload payloadId="cid:message" contentType="text/xml">
+         	<value>PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPGhlbGxvPndvcmxkPC9oZWxsbz4=</value>
+         </payload>
+      </eu:submitRequest>
+   </soap:Body>
+</soap:Envelope>]]></con:request><con:assertion type="SOAP Response" id="ad2a0700-0300-4b69-91eb-c4cf071b3119" name="SOAP Response"/><con:assertion type="SOAP Fault Assertion" id="f356a6f7-38e2-4f2a-a8c5-c08b1e2eddc1" name="Not SOAP Fault"/><con:assertion type="GroovyScriptAssertion" id="9096e34b-6a2e-435e-a7d0-9aeca7d7fe59" name="Script Assertion"><con:configuration><scriptText>def test = new Domibus(log,messageExchange,context);
+test.waitForStatus("ACKNOWLEDGED","RECEIVED");
+test.finalize();</scriptText></con:configuration></con:assertion><con:credentials><con:selectedAuthProfile>Basic</con:selectedAuthProfile><con:authType>No Authorization</con:authType></con:credentials><con:jmsConfig JMSDeliveryMode="PERSISTENT"/><con:jmsPropertyConfig/><con:wsaConfig mustUnderstand="NONE" version="200508" action="http://eu.domibus.wsplugin/WebServicePluginInterface/submitMessage"/><con:wsrmConfig version="1.2"/></con:request></con:config></con:testStep><con:testStep type="delay" name="D2" id="79e5fcab-a713-4ba6-aab2-a731c82febc4"><con:settings/><con:config><delay>1000</delay></con:config></con:testStep><con:testStep type="request" id="e3c7c533-2db9-41e4-8736-b85ead16fea0" name="Submit Message validation enabled - invalid role"><con:settings/><con:config xsi:type="con:RequestStep" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><con:interface>WebServicePluginSoapBinding</con:interface><con:operation>submitMessage</con:operation><con:request name="Submit Message validation enabled - invalid role" outgoingWss="" incomingWss="" timeout="" sslKeystore="" useWsAddressing="false" useWsReliableMessaging="false" wssPasswordType="" id="9641d73e-05ac-440c-be71-8c00a446c1fb"><con:settings><con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers">&lt;xml-fragment/></con:setting></con:settings><con:encoding>UTF-8</con:encoding><con:endpoint>${#Project#localUrl}/services/wsplugin</con:endpoint><con:request><![CDATA[<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope" xmlns:ns="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/" xmlns:eu="http://eu.domibus.wsplugin/">
+   <soap:Header>
+      <ns:Messaging>
+         <ns:UserMessage mpc="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/defaultMPC">
+            <ns:MessageInfo>
+               <ns:MessageId>-Dom00516-</ns:MessageId>
+            </ns:MessageInfo>
+            <ns:PartyInfo>
+               <ns:From>
+                  <ns:PartyId type="urn:oasis:names:tc:ebcore:partyid-type:unregistered">domibus-blue</ns:PartyId>
+                  <ns:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/watcher</ns:Role>
+               </ns:From>
+               <ns:To>
+                  <ns:PartyId type="urn:oasis:names:tc:ebcore:partyid-type:unregistered">domibus-red</ns:PartyId>
+                  <ns:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/responder</ns:Role>
+               </ns:To>
+            </ns:PartyInfo>
+            <ns:CollaborationInfo>
+               <ns:Service type="tc1">bdx:noprocess</ns:Service>
+               <ns:Action>TC1Leg1</ns:Action>
+            </ns:CollaborationInfo>
+            <ns:MessageProperties>
+               <ns:Property name="originalSender">urn:oasis:names:tc:ebcore:partyid-type:unregistered:C1</ns:Property>
+               <ns:Property name="finalRecipient">urn:oasis:names:tc:ebcore:partyid-type:unregistered:C4</ns:Property>
+            </ns:MessageProperties>
+            <ns:PayloadInfo>
+               <ns:PartInfo href="cid:message">
+                  <ns:PartProperties>
+                     <ns:Property name="MimeType">text/xml</ns:Property>
+                  </ns:PartProperties>
+               </ns:PartInfo>
+            </ns:PayloadInfo>
+         </ns:UserMessage>
+      </ns:Messaging>
+   </soap:Header>
+   <soap:Body>
+      <eu:submitRequest>
+         <payload payloadId="cid:message" contentType="text/xml">
+         	<value>PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPGhlbGxvPndvcmxkPC9oZWxsbz4=</value>
+         </payload>
+      </eu:submitRequest>
+   </soap:Body>
+</soap:Envelope>]]></con:request><con:assertion type="SOAP Response" id="ad2a0700-0300-4b69-91eb-c4cf071b3119" name="SOAP Response"/><con:assertion type="Not SOAP Fault Assertion" id="2997c2bf-85cf-4144-9ad3-038352d748fd" name="SOAP Fault"/><con:assertion type="Simple Contains" id="7fcf2d3c-c37f-4fa0-8055-550dce0050c0" name="Contains"><con:configuration><token>ValueInconsistent detail: No matching role found with value</token><ignoreCase>false</ignoreCase><useRegEx>false</useRegEx></con:configuration></con:assertion><con:credentials><con:selectedAuthProfile>Basic</con:selectedAuthProfile><con:authType>No Authorization</con:authType></con:credentials><con:jmsConfig JMSDeliveryMode="PERSISTENT"/><con:jmsPropertyConfig/><con:wsaConfig mustUnderstand="NONE" version="200508" action="http://eu.domibus.wsplugin/WebServicePluginInterface/submitMessage"/><con:wsrmConfig version="1.2"/></con:request></con:config></con:testStep><con:testStep type="delay" name="D3" id="3aa506ab-2166-489a-8640-259b68cd4ee7"><con:settings/><con:config><delay>1000</delay></con:config></con:testStep><con:testStep type="groovy" name="Disable role validation" id="4815f71a-4bbd-48ce-970d-72e17d0f46f9"><con:settings/><con:config><script>Domibus.changePropertyAtRuntime("C2", "domibus.partyinfo.roles.validation.enabled", "false", context, log);
+Domibus.changePropertyAtRuntime("C3", "domibus.partyinfo.roles.validation.enabled", "false", context, log);
+sleep(5000);</script></con:config></con:testStep><con:testStep type="delay" name="D4" id="a451039c-3959-4423-9ea3-abca57bf96a4"><con:settings/><con:config><delay>1000</delay></con:config></con:testStep><con:testStep type="request" id="1e764b45-bc74-4c24-8c2c-4fce1dd51d85" name="Submit Message validation disabled"><con:settings/><con:config xsi:type="con:RequestStep" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><con:interface>WebServicePluginSoapBinding</con:interface><con:operation>submitMessage</con:operation><con:request name="Submit Message validation disabled" outgoingWss="" incomingWss="" timeout="" sslKeystore="" useWsAddressing="false" useWsReliableMessaging="false" wssPasswordType="" id="9641d73e-05ac-440c-be71-8c00a446c1fb"><con:settings><con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers">&lt;xml-fragment/></con:setting></con:settings><con:encoding>UTF-8</con:encoding><con:endpoint>${#Project#localUrl}/services/wsplugin</con:endpoint><con:request><![CDATA[<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope" xmlns:ns="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/" xmlns:eu="http://eu.domibus.wsplugin/">
+   <soap:Header>
+      <ns:Messaging>
+         <ns:UserMessage mpc="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/defaultMPC">
+            <ns:MessageInfo>
+               <ns:MessageId>-Dom00516-2</ns:MessageId>
+            </ns:MessageInfo>
+            <ns:PartyInfo>
+               <ns:From>
+                  <ns:PartyId type="urn:oasis:names:tc:ebcore:partyid-type:unregistered">domibus-blue</ns:PartyId>
+                  <ns:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/watcher</ns:Role>
+               </ns:From>
+               <ns:To>
+                  <ns:PartyId type="urn:oasis:names:tc:ebcore:partyid-type:unregistered">domibus-red</ns:PartyId>
+                  <ns:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/responder</ns:Role>
+               </ns:To>
+            </ns:PartyInfo>
+            <ns:CollaborationInfo>
+               <ns:Service type="tc1">bdx:noprocess</ns:Service>
+               <ns:Action>TC1Leg1</ns:Action>
+            </ns:CollaborationInfo>
+            <ns:MessageProperties>
+               <ns:Property name="originalSender">urn:oasis:names:tc:ebcore:partyid-type:unregistered:C1</ns:Property>
+               <ns:Property name="finalRecipient">urn:oasis:names:tc:ebcore:partyid-type:unregistered:C4</ns:Property>
+            </ns:MessageProperties>
+            <ns:PayloadInfo>
+               <ns:PartInfo href="cid:message">
+                  <ns:PartProperties>
+                     <ns:Property name="MimeType">text/xml</ns:Property>
+                  </ns:PartProperties>
+               </ns:PartInfo>
+            </ns:PayloadInfo>
+         </ns:UserMessage>
+      </ns:Messaging>
+   </soap:Header>
+   <soap:Body>
+      <eu:submitRequest>
+         <payload payloadId="cid:message" contentType="text/xml">
+         	<value>PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPGhlbGxvPndvcmxkPC9oZWxsbz4=</value>
+         </payload>
+      </eu:submitRequest>
+   </soap:Body>
+</soap:Envelope>]]></con:request><con:assertion type="SOAP Response" id="ad2a0700-0300-4b69-91eb-c4cf071b3119" name="SOAP Response"/><con:assertion type="SOAP Fault Assertion" id="c58f52dd-d053-4253-99b0-2a94170b5895" name="Not SOAP Fault"/><con:assertion type="GroovyScriptAssertion" id="1575b73e-5069-41ba-b1d8-c95fbae80f25" name="Script Assertion"><con:configuration><scriptText>def test = new Domibus(log,messageExchange,context);
+test.waitForStatus("ACKNOWLEDGED","RECEIVED");
+test.finalize();</scriptText></con:configuration></con:assertion><con:credentials><con:selectedAuthProfile>Basic</con:selectedAuthProfile><con:authType>No Authorization</con:authType></con:credentials><con:jmsConfig JMSDeliveryMode="PERSISTENT"/><con:jmsPropertyConfig/><con:wsaConfig mustUnderstand="NONE" version="200508" action="http://eu.domibus.wsplugin/WebServicePluginInterface/submitMessage"/><con:wsrmConfig version="1.2"/></con:request></con:config></con:testStep><con:testStep type="groovy" name="Reset role validation property" id="af87b4fa-ca61-4759-b9b0-fbe2093cd748" disabled="true"><con:settings/><con:config><script>def custPropName="domibus.partyinfo.roles.validation.enabled";
+def custPropNameC2="domibus.partyinfo.roles.validation.enabledC2";
+def custPropNameC3="domibus.partyinfo.roles.validation.enabledC3";
+def defPropValue="true";
+// C2
+def propValueC2=Domibus.getTestCaseCustProp(custPropNameC2,log,context,testRunner);
+
+// Reset property value
+Domibus.changePropertyAtRuntime("C2",custPropName,Domibus.ifEmptyReturnDef(propValueC2,defPropValue),context,log);
+sleep(2000);
+
+// C3
+def propValueC3=Domibus.getTestCaseCustProp(custPropNameC3,log,context,testRunner);
+
+// Reset property value
+Domibus.changePropertyAtRuntime("C3",custPropName,Domibus.ifEmptyReturnDef(propValueC3,defPropValue),context,log);
+sleep(2000);</script></con:config></con:testStep><con:setupScript>Domibus.checkIfAnySmokeTestsFailed(testRunner, testCase, log)</con:setupScript><con:tearDownScript>def test = new Domibus(log,null,context);
+test.cleanDBMessageIDStartsWith("-Dom00516-");
+test.finalize();
+
+testRunner.testCase.testSteps['Reset role validation property'].run(testRunner, context);
+
+//Domibus.reportTestCaseCsv(testRunner, log)</con:tearDownScript><con:properties><con:property><con:name>domibus.partyinfo.roles.validation.enabledC2</con:name><con:value>true</con:value></con:property><con:property><con:name>domibus.partyinfo.roles.validation.enabledC3</con:name><con:value>false</con:value></con:property></con:properties>
+        <con:reportParameters/><con:breakPoints><con:testStepId>2eb6a89f-41c9-40f9-9d70-074e25d6ff5a</con:testStepId><con:status>NONE</con:status><con:properties/></con:breakPoints><con:breakPoints><con:testStepId>d1a0cbdd-efe1-412d-aac5-b62315a3ac06</con:testStepId><con:status>NONE</con:status><con:properties/></con:breakPoints><con:breakPoints><con:testStepId>f84a4b44-9f2f-41e5-aeb5-ad4b50027daf</con:testStepId><con:status>NONE</con:status><con:properties/></con:breakPoints></con:testCase><con:testCase failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="Dom00517-Push-Submit message-To/Role-Existence-Backward compatibility" searchProperties="true" id="43c4f5be-05b3-4007-ad3d-99fe4b65c5b9">
+            <con:settings/>
+
+
+
+
+
+
+
+
+
+
+
+
+            <con:testStep type="groovy" name="Save current properties values" id="9d93015f-ba37-44fc-ac13-a83d1aaab640"><con:settings/><con:config><script>def custPropName="domibus.partyinfo.roles.validation.enabled";
+def custPropNameC2="domibus.partyinfo.roles.validation.enabledC2";
+def custPropNameC3="domibus.partyinfo.roles.validation.enabledC3";
+// Get Domibus property value C2
+def propValueC2=Domibus.getPropertyAtRuntime("C2",custPropName,context,log);
+// Set test case custom property
+Domibus.setTestCaseCustProp(custPropNameC2,propValueC2,log,context,testRunner);
+
+// Get Domibus property value C3
+def propValueC3=Domibus.getPropertyAtRuntime("C3",custPropName,context,log);
+// Set test case custom property
+Domibus.setTestCaseCustProp(custPropNameC3,propValueC3,log,context,testRunner);</script></con:config></con:testStep><con:testStep type="delay" name="D0" id="3cc16c78-a6bb-411e-a48b-ebf3f8ec98e7"><con:settings/><con:config><delay>1000</delay></con:config></con:testStep><con:testStep type="groovy" name="Enable role validation" id="93c5a83e-7563-4f0e-995c-e5c3d73bfff1"><con:settings/><con:config><script>Domibus.changePropertyAtRuntime("C2", "domibus.partyinfo.roles.validation.enabled", "true", context, log);
+Domibus.changePropertyAtRuntime("C3", "domibus.partyinfo.roles.validation.enabled", "true", context, log);
+sleep(5000);</script></con:config></con:testStep><con:testStep type="delay" name="D1" id="f9f1e3e7-26db-4a58-a463-526909b5ea7c"><con:settings/><con:config><delay>1000</delay></con:config></con:testStep><con:testStep type="request" id="52be39c3-fd5b-437d-a1cb-f21cb877963e" name="Submit Message validation enabled - valid role"><con:settings/><con:config xsi:type="con:RequestStep" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><con:interface>WebServicePluginSoapBinding</con:interface><con:operation>submitMessage</con:operation><con:request name="Submit Message validation enabled - valid role" outgoingWss="" incomingWss="" timeout="" sslKeystore="" useWsAddressing="false" useWsReliableMessaging="false" wssPasswordType="" id="9641d73e-05ac-440c-be71-8c00a446c1fb"><con:settings><con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers">&lt;xml-fragment/></con:setting></con:settings><con:encoding>UTF-8</con:encoding><con:endpoint>${#Project#localUrl}/services/wsplugin</con:endpoint><con:request><![CDATA[<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope" xmlns:ns="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/" xmlns:eu="http://eu.domibus.wsplugin/">
+   <soap:Header>
+      <ns:Messaging>
+         <ns:UserMessage mpc="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/defaultMPC">
+            <ns:MessageInfo>
+               <ns:MessageId>-Dom00517-1</ns:MessageId>
+            </ns:MessageInfo>
+            <ns:PartyInfo>
+               <ns:From>
+                  <ns:PartyId type="urn:oasis:names:tc:ebcore:partyid-type:unregistered">domibus-blue</ns:PartyId>
+                  <ns:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/initiator</ns:Role>
+               </ns:From>
+               <ns:To>
+                  <ns:PartyId type="urn:oasis:names:tc:ebcore:partyid-type:unregistered">domibus-red</ns:PartyId>
+                  <ns:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/responder</ns:Role>
+               </ns:To>
+            </ns:PartyInfo>
+            <ns:CollaborationInfo>
+               <ns:Service type="tc1">bdx:noprocess</ns:Service>
+               <ns:Action>TC1Leg1</ns:Action>
+            </ns:CollaborationInfo>
+            <ns:MessageProperties>
+               <ns:Property name="originalSender">urn:oasis:names:tc:ebcore:partyid-type:unregistered:C1</ns:Property>
+               <ns:Property name="finalRecipient">urn:oasis:names:tc:ebcore:partyid-type:unregistered:C4</ns:Property>
+            </ns:MessageProperties>
+            <ns:PayloadInfo>
+               <ns:PartInfo href="cid:message">
+                  <ns:PartProperties>
+                     <ns:Property name="MimeType">text/xml</ns:Property>
+                  </ns:PartProperties>
+               </ns:PartInfo>
+            </ns:PayloadInfo>
+         </ns:UserMessage>
+      </ns:Messaging>
+   </soap:Header>
+   <soap:Body>
+      <eu:submitRequest>
+         <payload payloadId="cid:message" contentType="text/xml">
+         	<value>PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPGhlbGxvPndvcmxkPC9oZWxsbz4=</value>
+         </payload>
+      </eu:submitRequest>
+   </soap:Body>
+</soap:Envelope>]]></con:request><con:assertion type="SOAP Response" id="ad2a0700-0300-4b69-91eb-c4cf071b3119" name="SOAP Response"/><con:assertion type="SOAP Fault Assertion" id="ec471b9c-13e7-4a2c-82fc-404363749c95" name="Not SOAP Fault"/><con:assertion type="GroovyScriptAssertion" id="ac44e093-5577-4507-8462-0e69271d444c" name="Script Assertion"><con:configuration><scriptText>def test = new Domibus(log,messageExchange,context);
+test.waitForStatus("ACKNOWLEDGED","RECEIVED");
+test.finalize();</scriptText></con:configuration></con:assertion><con:credentials><con:selectedAuthProfile>Basic</con:selectedAuthProfile><con:authType>No Authorization</con:authType></con:credentials><con:jmsConfig JMSDeliveryMode="PERSISTENT"/><con:jmsPropertyConfig/><con:wsaConfig mustUnderstand="NONE" version="200508" action="http://eu.domibus.wsplugin/WebServicePluginInterface/submitMessage"/><con:wsrmConfig version="1.2"/></con:request></con:config></con:testStep><con:testStep type="delay" name="D2" id="ba76e000-16ad-4151-aca4-162bcd467875"><con:settings/><con:config><delay>1000</delay></con:config></con:testStep><con:testStep type="request" id="a127109e-202b-4a61-a25a-3a7624ba6a6c" name="Submit Message validation enabled - invalid role"><con:settings/><con:config xsi:type="con:RequestStep" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><con:interface>WebServicePluginSoapBinding</con:interface><con:operation>submitMessage</con:operation><con:request name="Submit Message validation enabled - invalid role" outgoingWss="" incomingWss="" timeout="" sslKeystore="" useWsAddressing="false" useWsReliableMessaging="false" wssPasswordType="" id="9641d73e-05ac-440c-be71-8c00a446c1fb"><con:settings><con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers">&lt;xml-fragment/></con:setting></con:settings><con:encoding>UTF-8</con:encoding><con:endpoint>${#Project#localUrl}/services/wsplugin</con:endpoint><con:request><![CDATA[<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope" xmlns:ns="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/" xmlns:eu="http://eu.domibus.wsplugin/">
+   <soap:Header>
+      <ns:Messaging>
+         <ns:UserMessage mpc="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/defaultMPC">
+            <ns:MessageInfo>
+               <ns:MessageId>-Dom00517-</ns:MessageId>
+            </ns:MessageInfo>
+            <ns:PartyInfo>
+               <ns:From>
+                  <ns:PartyId type="urn:oasis:names:tc:ebcore:partyid-type:unregistered">domibus-blue</ns:PartyId>
+                  <ns:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/initiator</ns:Role>
+               </ns:From>
+               <ns:To>
+                  <ns:PartyId type="urn:oasis:names:tc:ebcore:partyid-type:unregistered">domibus-red</ns:PartyId>
+                  <ns:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/watcher</ns:Role>
+               </ns:To>
+            </ns:PartyInfo>
+            <ns:CollaborationInfo>
+               <ns:Service type="tc1">bdx:noprocess</ns:Service>
+               <ns:Action>TC1Leg1</ns:Action>
+            </ns:CollaborationInfo>
+            <ns:MessageProperties>
+               <ns:Property name="originalSender">urn:oasis:names:tc:ebcore:partyid-type:unregistered:C1</ns:Property>
+               <ns:Property name="finalRecipient">urn:oasis:names:tc:ebcore:partyid-type:unregistered:C4</ns:Property>
+            </ns:MessageProperties>
+            <ns:PayloadInfo>
+               <ns:PartInfo href="cid:message">
+                  <ns:PartProperties>
+                     <ns:Property name="MimeType">text/xml</ns:Property>
+                  </ns:PartProperties>
+               </ns:PartInfo>
+            </ns:PayloadInfo>
+         </ns:UserMessage>
+      </ns:Messaging>
+   </soap:Header>
+   <soap:Body>
+      <eu:submitRequest>
+         <payload payloadId="cid:message" contentType="text/xml">
+         	<value>PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPGhlbGxvPndvcmxkPC9oZWxsbz4=</value>
+         </payload>
+      </eu:submitRequest>
+   </soap:Body>
+</soap:Envelope>]]></con:request><con:assertion type="SOAP Response" id="ad2a0700-0300-4b69-91eb-c4cf071b3119" name="SOAP Response"/><con:assertion type="Not SOAP Fault Assertion" id="2997c2bf-85cf-4144-9ad3-038352d748fd" name="SOAP Fault"/><con:assertion type="Simple Contains" id="7fcf2d3c-c37f-4fa0-8055-550dce0050c0" name="Contains"><con:configuration><token>ValueInconsistent detail: No matching role found with value</token><ignoreCase>false</ignoreCase><useRegEx>false</useRegEx></con:configuration></con:assertion><con:credentials><con:selectedAuthProfile>Basic</con:selectedAuthProfile><con:authType>No Authorization</con:authType></con:credentials><con:jmsConfig JMSDeliveryMode="PERSISTENT"/><con:jmsPropertyConfig/><con:wsaConfig mustUnderstand="NONE" version="200508" action="http://eu.domibus.wsplugin/WebServicePluginInterface/submitMessage"/><con:wsrmConfig version="1.2"/></con:request></con:config></con:testStep><con:testStep type="delay" name="D3" id="a1f4861c-7d33-4d39-bc88-07aaff302035"><con:settings/><con:config><delay>1000</delay></con:config></con:testStep><con:testStep type="groovy" name="Disable role validation" id="b09cd613-83ef-4288-b533-c4a8dc9d31e9"><con:settings/><con:config><script>Domibus.changePropertyAtRuntime("C2", "domibus.partyinfo.roles.validation.enabled", "false", context, log);
+Domibus.changePropertyAtRuntime("C3", "domibus.partyinfo.roles.validation.enabled", "false", context, log);
+sleep(5000);</script></con:config></con:testStep><con:testStep type="delay" name="D4" id="a0dcfbb5-8cb0-47ea-83bc-df555cd1e9eb"><con:settings/><con:config><delay>1000</delay></con:config></con:testStep><con:testStep type="request" id="a1e18df0-9d53-4dbe-8d2e-46d494b65a97" name="Submit Message validation disabled"><con:settings/><con:config xsi:type="con:RequestStep" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><con:interface>WebServicePluginSoapBinding</con:interface><con:operation>submitMessage</con:operation><con:request name="Submit Message validation disabled" outgoingWss="" incomingWss="" timeout="" sslKeystore="" useWsAddressing="false" useWsReliableMessaging="false" wssPasswordType="" id="9641d73e-05ac-440c-be71-8c00a446c1fb"><con:settings><con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers">&lt;xml-fragment/></con:setting></con:settings><con:encoding>UTF-8</con:encoding><con:endpoint>${#Project#localUrl}/services/wsplugin</con:endpoint><con:request><![CDATA[<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope" xmlns:ns="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/" xmlns:eu="http://eu.domibus.wsplugin/">
+   <soap:Header>
+      <ns:Messaging>
+         <ns:UserMessage mpc="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/defaultMPC">
+            <ns:MessageInfo>
+               <ns:MessageId>-Dom00517-2</ns:MessageId>
+            </ns:MessageInfo>
+            <ns:PartyInfo>
+               <ns:From>
+                  <ns:PartyId type="urn:oasis:names:tc:ebcore:partyid-type:unregistered">domibus-blue</ns:PartyId>
+                  <ns:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/initiator</ns:Role>
+               </ns:From>
+               <ns:To>
+                  <ns:PartyId type="urn:oasis:names:tc:ebcore:partyid-type:unregistered">domibus-red</ns:PartyId>
+                  <ns:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/watcher</ns:Role>
+               </ns:To>
+            </ns:PartyInfo>
+            <ns:CollaborationInfo>
+               <ns:Service type="tc1">bdx:noprocess</ns:Service>
+               <ns:Action>TC1Leg1</ns:Action>
+            </ns:CollaborationInfo>
+            <ns:MessageProperties>
+               <ns:Property name="originalSender">urn:oasis:names:tc:ebcore:partyid-type:unregistered:C1</ns:Property>
+               <ns:Property name="finalRecipient">urn:oasis:names:tc:ebcore:partyid-type:unregistered:C4</ns:Property>
+            </ns:MessageProperties>
+            <ns:PayloadInfo>
+               <ns:PartInfo href="cid:message">
+                  <ns:PartProperties>
+                     <ns:Property name="MimeType">text/xml</ns:Property>
+                  </ns:PartProperties>
+               </ns:PartInfo>
+            </ns:PayloadInfo>
+         </ns:UserMessage>
+      </ns:Messaging>
+   </soap:Header>
+   <soap:Body>
+      <eu:submitRequest>
+         <payload payloadId="cid:message" contentType="text/xml">
+         	<value>PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPGhlbGxvPndvcmxkPC9oZWxsbz4=</value>
+         </payload>
+      </eu:submitRequest>
+   </soap:Body>
+</soap:Envelope>]]></con:request><con:assertion type="SOAP Response" id="ad2a0700-0300-4b69-91eb-c4cf071b3119" name="SOAP Response"/><con:assertion type="SOAP Fault Assertion" id="c58f52dd-d053-4253-99b0-2a94170b5895" name="Not SOAP Fault"/><con:assertion type="GroovyScriptAssertion" id="1575b73e-5069-41ba-b1d8-c95fbae80f25" name="Script Assertion"><con:configuration><scriptText>def test = new Domibus(log,messageExchange,context);
+test.waitForStatus("ACKNOWLEDGED","RECEIVED");
+test.finalize();</scriptText></con:configuration></con:assertion><con:credentials><con:selectedAuthProfile>Basic</con:selectedAuthProfile><con:authType>No Authorization</con:authType></con:credentials><con:jmsConfig JMSDeliveryMode="PERSISTENT"/><con:jmsPropertyConfig/><con:wsaConfig mustUnderstand="NONE" version="200508" action="http://eu.domibus.wsplugin/WebServicePluginInterface/submitMessage"/><con:wsrmConfig version="1.2"/></con:request></con:config></con:testStep><con:testStep type="groovy" name="Reset role validation property" id="a33955fa-cd7f-4d9c-8421-b4a51be4c618" disabled="true"><con:settings/><con:config><script>def custPropName="domibus.partyinfo.roles.validation.enabled";
+def custPropNameC2="domibus.partyinfo.roles.validation.enabledC2";
+def custPropNameC3="domibus.partyinfo.roles.validation.enabledC3";
+def defPropValue="true";
+// C2
+def propValueC2=Domibus.getTestCaseCustProp(custPropNameC2,log,context,testRunner);
+
+// Reset property value
+Domibus.changePropertyAtRuntime("C2",custPropName,Domibus.ifEmptyReturnDef(propValueC2,defPropValue),context,log);
+sleep(2000);
+
+// C3
+def propValueC3=Domibus.getTestCaseCustProp(custPropNameC3,log,context,testRunner);
+
+// Reset property value
+Domibus.changePropertyAtRuntime("C3",custPropName,Domibus.ifEmptyReturnDef(propValueC3,defPropValue),context,log);
+sleep(2000);</script></con:config></con:testStep><con:setupScript>Domibus.checkIfAnySmokeTestsFailed(testRunner, testCase, log)</con:setupScript><con:tearDownScript>def test = new Domibus(log,null,context);
+test.cleanDBMessageIDStartsWith("-Dom00517-");
+test.finalize();
+
+testRunner.testCase.testSteps['Reset role validation property'].run(testRunner, context);
+
+// Domibus.reportTestCaseCsv(testRunner, log)</con:tearDownScript><con:properties><con:property><con:name>domibus.partyinfo.roles.validation.enabledC2</con:name><con:value>true</con:value></con:property><con:property><con:name>domibus.partyinfo.roles.validation.enabledC3</con:name><con:value>true</con:value></con:property></con:properties>
+        <con:reportParameters/><con:breakPoints><con:testStepId>2eb6a89f-41c9-40f9-9d70-074e25d6ff5a</con:testStepId><con:status>NONE</con:status><con:properties/></con:breakPoints><con:breakPoints><con:testStepId>d1a0cbdd-efe1-412d-aac5-b62315a3ac06</con:testStepId><con:status>NONE</con:status><con:properties/></con:breakPoints><con:breakPoints><con:testStepId>f84a4b44-9f2f-41e5-aeb5-ad4b50027daf</con:testStepId><con:status>NONE</con:status><con:properties/></con:breakPoints></con:testCase><con:testCase failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="Dom00518-Pull-Submit message-From/Role-Existence-Backward compatibility" searchProperties="true" id="685c5597-dbb6-49bc-afe2-a0c0cc01737a">
+            <con:settings/>
+
+
+
+
+
+
+
+
+
+
+
+
+            <con:testStep type="groovy" name="Save current properties values" id="35f137fb-838a-4665-8597-f182d08ceae0"><con:settings/><con:config><script>def custPropName="domibus.partyinfo.roles.validation.enabled";
+def custPropNameC2="domibus.partyinfo.roles.validation.enabledC2";
+def custPropNameC3="domibus.partyinfo.roles.validation.enabledC3";
+// Get Domibus property value C2
+def propValueC2=Domibus.getPropertyAtRuntime("C2",custPropName,context,log);
+// Set test case custom property
+Domibus.setTestCaseCustProp(custPropNameC2,propValueC2,log,context,testRunner);
+
+// Get Domibus property value C3
+def propValueC3=Domibus.getPropertyAtRuntime("C3",custPropName,context,log);
+// Set test case custom property
+Domibus.setTestCaseCustProp(custPropNameC3,propValueC3,log,context,testRunner);</script></con:config></con:testStep><con:testStep type="delay" name="D0" id="3bb84853-b764-457a-a7b8-3aff4464fb93"><con:settings/><con:config><delay>1000</delay></con:config></con:testStep><con:testStep type="groovy" name="Enable role validation" id="3970debb-2614-4d96-85b5-ea03d0684edd"><con:settings/><con:config><script>Domibus.changePropertyAtRuntime("C2", "domibus.partyinfo.roles.validation.enabled", "true", context, log);
+Domibus.changePropertyAtRuntime("C3", "domibus.partyinfo.roles.validation.enabled", "true", context, log);
+sleep(5000);</script></con:config></con:testStep><con:testStep type="delay" name="D1" id="2f87e9b2-3375-4e29-9344-38d487592bf6"><con:settings/><con:config><delay>1000</delay></con:config></con:testStep><con:testStep type="request" id="e0724da0-de41-4047-a9b2-962da70dc380" name="Submit Message validation enabled - valid role"><con:settings/><con:config xsi:type="con:RequestStep" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><con:interface>WebServicePluginSoapBinding</con:interface><con:operation>submitMessage</con:operation><con:request name="Submit Message validation enabled - valid role" outgoingWss="" incomingWss="" timeout="" sslKeystore="" useWsAddressing="false" useWsReliableMessaging="false" wssPasswordType="" id="9641d73e-05ac-440c-be71-8c00a446c1fb"><con:settings><con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers">&lt;xml-fragment/></con:setting></con:settings><con:encoding>UTF-8</con:encoding><con:endpoint>${#Project#localUrl}/services/wsplugin</con:endpoint><con:request><![CDATA[<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope" xmlns:ns="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/" xmlns:eu="http://eu.domibus.wsplugin/">
+   <soap:Header>
+      <ns:Messaging>
+         <ns:UserMessage mpc="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/mpcPull">
+            <ns:MessageInfo>
+               <ns:MessageId>-Dom00518-1</ns:MessageId>
+            </ns:MessageInfo>
+            <ns:PartyInfo>
+               <ns:From>
+                  <ns:PartyId type="urn:oasis:names:tc:ebcore:partyid-type:unregistered">domibus-blue</ns:PartyId>
+                  <ns:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/initiator</ns:Role>
+               </ns:From>
+               <ns:To>
+                  <ns:PartyId type="urn:oasis:names:tc:ebcore:partyid-type:unregistered">domibus-red</ns:PartyId>
+                  <ns:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/responder</ns:Role>
+               </ns:To>
+            </ns:PartyInfo>
+            <ns:CollaborationInfo>
+               <ns:Service type="tc13">bdx:noprocess</ns:Service>
+               <ns:Action>TC13Leg1</ns:Action>
+            </ns:CollaborationInfo>
+            <ns:MessageProperties>
+               <ns:Property name="originalSender">urn:oasis:names:tc:ebcore:partyid-type:unregistered:C1</ns:Property>
+               <ns:Property name="finalRecipient">urn:oasis:names:tc:ebcore:partyid-type:unregistered:C4</ns:Property>
+            </ns:MessageProperties>
+            <ns:PayloadInfo>
+               <ns:PartInfo href="cid:message">
+                  <ns:PartProperties>
+                     <ns:Property name="MimeType">text/xml</ns:Property>
+                  </ns:PartProperties>
+               </ns:PartInfo>
+            </ns:PayloadInfo>
+<ns:ProcessingType>PULL</ns:ProcessingType>
+         </ns:UserMessage>
+      </ns:Messaging>
+   </soap:Header>
+   <soap:Body>
+      <eu:submitRequest>
+         <payload payloadId="cid:message" contentType="text/xml">
+         	<value>PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPGhlbGxvPndvcmxkPC9oZWxsbz4=</value>
+         </payload>
+      </eu:submitRequest>
+   </soap:Body>
+</soap:Envelope>]]></con:request><con:assertion type="SOAP Response" id="ad2a0700-0300-4b69-91eb-c4cf071b3119" name="SOAP Response"/><con:assertion type="SOAP Fault Assertion" id="c58f52dd-d053-4253-99b0-2a94170b5895" name="Not SOAP Fault"/><con:assertion type="GroovyScriptAssertion" id="1575b73e-5069-41ba-b1d8-c95fbae80f25" name="Script Assertion"><con:configuration><scriptText>def test = new Domibus(log,messageExchange,context);
+test.waitForStatus("ACKNOWLEDGED","RECEIVED");
+test.finalize();</scriptText></con:configuration></con:assertion><con:credentials><con:selectedAuthProfile>Basic</con:selectedAuthProfile><con:authType>No Authorization</con:authType></con:credentials><con:jmsConfig JMSDeliveryMode="PERSISTENT"/><con:jmsPropertyConfig/><con:wsaConfig mustUnderstand="NONE" version="200508" action="http://eu.domibus.wsplugin/WebServicePluginInterface/submitMessage"/><con:wsrmConfig version="1.2"/></con:request></con:config></con:testStep><con:testStep type="delay" name="D2" id="66090b0f-6cc4-405a-b851-8ad9b5362f79"><con:settings/><con:config><delay>1000</delay></con:config></con:testStep><con:testStep type="request" id="6606837a-756e-4441-ad10-12567e5db333" name="Submit Message validation enabled - invalid role"><con:settings/><con:config xsi:type="con:RequestStep" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><con:interface>WebServicePluginSoapBinding</con:interface><con:operation>submitMessage</con:operation><con:request name="Submit Message validation enabled - invalid role" outgoingWss="" incomingWss="" timeout="" sslKeystore="" useWsAddressing="false" useWsReliableMessaging="false" wssPasswordType="" id="9641d73e-05ac-440c-be71-8c00a446c1fb"><con:settings><con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers">&lt;xml-fragment/></con:setting></con:settings><con:encoding>UTF-8</con:encoding><con:endpoint>${#Project#localUrl}/services/wsplugin</con:endpoint><con:request><![CDATA[<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope" xmlns:ns="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/" xmlns:eu="http://eu.domibus.wsplugin/">
+   <soap:Header>
+      <ns:Messaging>
+         <ns:UserMessage mpc="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/mpcPull">
+            <ns:MessageInfo>
+               <ns:MessageId>-Dom00518-</ns:MessageId>
+            </ns:MessageInfo>
+            <ns:PartyInfo>
+               <ns:From>
+                  <ns:PartyId type="urn:oasis:names:tc:ebcore:partyid-type:unregistered">domibus-blue</ns:PartyId>
+                  <ns:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/watcher</ns:Role>
+               </ns:From>
+               <ns:To>
+                  <ns:PartyId type="urn:oasis:names:tc:ebcore:partyid-type:unregistered">domibus-red</ns:PartyId>
+                  <ns:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/responder</ns:Role>
+               </ns:To>
+            </ns:PartyInfo>
+            <ns:CollaborationInfo>
+               <ns:Service type="tc13">bdx:noprocess</ns:Service>
+               <ns:Action>TC13Leg1</ns:Action>
+            </ns:CollaborationInfo>
+            <ns:MessageProperties>
+               <ns:Property name="originalSender">urn:oasis:names:tc:ebcore:partyid-type:unregistered:C1</ns:Property>
+               <ns:Property name="finalRecipient">urn:oasis:names:tc:ebcore:partyid-type:unregistered:C4</ns:Property>
+            </ns:MessageProperties>
+            <ns:PayloadInfo>
+               <ns:PartInfo href="cid:message">
+                  <ns:PartProperties>
+                     <ns:Property name="MimeType">text/xml</ns:Property>
+                  </ns:PartProperties>
+               </ns:PartInfo>
+            </ns:PayloadInfo>
+<ns:ProcessingType>PULL</ns:ProcessingType>
+         </ns:UserMessage>
+      </ns:Messaging>
+   </soap:Header>
+   <soap:Body>
+      <eu:submitRequest>
+         <payload payloadId="cid:message" contentType="text/xml">
+         	<value>PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPGhlbGxvPndvcmxkPC9oZWxsbz4=</value>
+         </payload>
+      </eu:submitRequest>
+   </soap:Body>
+</soap:Envelope>]]></con:request><con:assertion type="SOAP Response" id="ad2a0700-0300-4b69-91eb-c4cf071b3119" name="SOAP Response"/><con:assertion type="Not SOAP Fault Assertion" id="2f3ff11b-34d6-4982-912c-1546b220737b" name="SOAP Fault"/><con:assertion type="Simple Contains" id="e69a88ad-2652-4d62-b6c8-f112ff2f780d" name="Contains"><con:configuration><token>ValueInconsistent detail: No matching role found with value</token><ignoreCase>false</ignoreCase><useRegEx>false</useRegEx></con:configuration></con:assertion><con:credentials><con:selectedAuthProfile>Basic</con:selectedAuthProfile><con:authType>No Authorization</con:authType></con:credentials><con:jmsConfig JMSDeliveryMode="PERSISTENT"/><con:jmsPropertyConfig/><con:wsaConfig mustUnderstand="NONE" version="200508" action="http://eu.domibus.wsplugin/WebServicePluginInterface/submitMessage"/><con:wsrmConfig version="1.2"/></con:request></con:config></con:testStep><con:testStep type="delay" name="D3" id="3af46d83-ffe0-4cf7-992f-c2ac876ce56f"><con:settings/><con:config><delay>1000</delay></con:config></con:testStep><con:testStep type="groovy" name="Disable role validation" id="4d068fee-d8e1-467b-b2d4-f004509f4c57"><con:settings/><con:config><script>Domibus.changePropertyAtRuntime("C2", "domibus.partyinfo.roles.validation.enabled", "false", context, log);
+Domibus.changePropertyAtRuntime("C3", "domibus.partyinfo.roles.validation.enabled", "false", context, log);
+sleep(5000);</script></con:config></con:testStep><con:testStep type="delay" name="D4" id="1b20bb64-3bd7-4d4c-877f-bb08df765ee7"><con:settings/><con:config><delay>1000</delay></con:config></con:testStep><con:testStep type="request" id="9ab51e80-1964-4a3d-84ec-6ad5fe281858" name="Submit Message validation disabled"><con:settings/><con:config xsi:type="con:RequestStep" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><con:interface>WebServicePluginSoapBinding</con:interface><con:operation>submitMessage</con:operation><con:request name="Submit Message validation disabled" outgoingWss="" incomingWss="" timeout="" sslKeystore="" useWsAddressing="false" useWsReliableMessaging="false" wssPasswordType="" id="9641d73e-05ac-440c-be71-8c00a446c1fb"><con:settings><con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers">&lt;xml-fragment/></con:setting></con:settings><con:encoding>UTF-8</con:encoding><con:endpoint>${#Project#localUrl}/services/wsplugin</con:endpoint><con:request><![CDATA[<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope" xmlns:ns="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/" xmlns:eu="http://eu.domibus.wsplugin/">
+   <soap:Header>
+      <ns:Messaging>
+         <ns:UserMessage mpc="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/mpcPull">
+            <ns:MessageInfo>
+               <ns:MessageId>-Dom00518-2</ns:MessageId>
+            </ns:MessageInfo>
+            <ns:PartyInfo>
+               <ns:From>
+                  <ns:PartyId type="urn:oasis:names:tc:ebcore:partyid-type:unregistered">domibus-blue</ns:PartyId>
+                  <ns:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/watcher</ns:Role>
+               </ns:From>
+               <ns:To>
+                  <ns:PartyId type="urn:oasis:names:tc:ebcore:partyid-type:unregistered">domibus-red</ns:PartyId>
+                  <ns:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/responder</ns:Role>
+               </ns:To>
+            </ns:PartyInfo>
+            <ns:CollaborationInfo>
+               <ns:Service type="tc13">bdx:noprocess</ns:Service>
+               <ns:Action>TC13Leg1</ns:Action>
+            </ns:CollaborationInfo>
+            <ns:MessageProperties>
+               <ns:Property name="originalSender">urn:oasis:names:tc:ebcore:partyid-type:unregistered:C1</ns:Property>
+               <ns:Property name="finalRecipient">urn:oasis:names:tc:ebcore:partyid-type:unregistered:C4</ns:Property>
+            </ns:MessageProperties>
+            <ns:PayloadInfo>
+               <ns:PartInfo href="cid:message">
+                  <ns:PartProperties>
+                     <ns:Property name="MimeType">text/xml</ns:Property>
+                  </ns:PartProperties>
+               </ns:PartInfo>
+            </ns:PayloadInfo>
+<ns:ProcessingType>PULL</ns:ProcessingType>
+         </ns:UserMessage>
+      </ns:Messaging>
+   </soap:Header>
+   <soap:Body>
+      <eu:submitRequest>
+         <payload payloadId="cid:message" contentType="text/xml">
+         	<value>PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPGhlbGxvPndvcmxkPC9oZWxsbz4=</value>
+         </payload>
+      </eu:submitRequest>
+   </soap:Body>
+</soap:Envelope>]]></con:request><con:assertion type="SOAP Response" id="ad2a0700-0300-4b69-91eb-c4cf071b3119" name="SOAP Response"/><con:assertion type="SOAP Fault Assertion" id="c58f52dd-d053-4253-99b0-2a94170b5895" name="Not SOAP Fault"/><con:assertion type="GroovyScriptAssertion" id="1575b73e-5069-41ba-b1d8-c95fbae80f25" name="Script Assertion"><con:configuration><scriptText>def test = new Domibus(log,messageExchange,context);
+test.waitForStatus("ACKNOWLEDGED","RECEIVED");
+test.finalize();</scriptText></con:configuration></con:assertion><con:credentials><con:selectedAuthProfile>Basic</con:selectedAuthProfile><con:authType>No Authorization</con:authType></con:credentials><con:jmsConfig JMSDeliveryMode="PERSISTENT"/><con:jmsPropertyConfig/><con:wsaConfig mustUnderstand="NONE" version="200508" action="http://eu.domibus.wsplugin/WebServicePluginInterface/submitMessage"/><con:wsrmConfig version="1.2"/></con:request></con:config></con:testStep><con:testStep type="groovy" name="Reset role validation property" id="0fbbef54-ad52-4355-a540-3466a48409ab" disabled="true"><con:settings/><con:config><script>def custPropName="domibus.partyinfo.roles.validation.enabled";
+def custPropNameC2="domibus.partyinfo.roles.validation.enabledC2";
+def custPropNameC3="domibus.partyinfo.roles.validation.enabledC3";
+def defPropValue="true";
+// C2
+def propValueC2=Domibus.getTestCaseCustProp(custPropNameC2,log,context,testRunner);
+
+// Reset property value
+Domibus.changePropertyAtRuntime("C2",custPropName,Domibus.ifEmptyReturnDef(propValueC2,defPropValue),context,log);
+sleep(2000);
+
+// C3
+def propValueC3=Domibus.getTestCaseCustProp(custPropNameC3,log,context,testRunner);
+
+// Reset property value
+Domibus.changePropertyAtRuntime("C3",custPropName,Domibus.ifEmptyReturnDef(propValueC3,defPropValue),context,log);
+sleep(2000);</script></con:config></con:testStep><con:setupScript>Domibus.checkIfAnySmokeTestsFailed(testRunner, testCase, log)
+	</con:setupScript><con:tearDownScript>def test = new Domibus(log,null,context);
+test.cleanDBMessageIDStartsWith("-Dom00518-");
+test.finalize();
+
+testRunner.testCase.testSteps['Reset role validation property'].run(testRunner, context);
+
+// Domibus.reportTestCaseCsv(testRunner, log)</con:tearDownScript><con:properties><con:property><con:name>domibus.partyinfo.roles.validation.enabledC2</con:name><con:value>true</con:value></con:property><con:property><con:name>domibus.partyinfo.roles.validation.enabledC3</con:name><con:value>true</con:value></con:property></con:properties>
+        <con:reportParameters/><con:breakPoints><con:testStepId>2eb6a89f-41c9-40f9-9d70-074e25d6ff5a</con:testStepId><con:status>NONE</con:status><con:properties/></con:breakPoints><con:breakPoints><con:testStepId>d1a0cbdd-efe1-412d-aac5-b62315a3ac06</con:testStepId><con:status>NONE</con:status><con:properties/></con:breakPoints><con:breakPoints><con:testStepId>f84a4b44-9f2f-41e5-aeb5-ad4b50027daf</con:testStepId><con:status>NONE</con:status><con:properties/></con:breakPoints></con:testCase><con:testCase failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="Dom00519-Pull-Submit message-To/Role-Existence-Backward compatibility" searchProperties="true" id="fae52fa3-12fe-4886-82a1-746c75e5f4c8">
+            <con:settings/>
+
+
+
+
+
+
+
+
+
+
+
+
+            <con:testStep type="groovy" name="Save current properties values" id="8fe8846a-e0b2-47f7-abc9-d7ac633c6033"><con:settings/><con:config><script>def custPropName="domibus.partyinfo.roles.validation.enabled";
+def custPropNameC2="domibus.partyinfo.roles.validation.enabledC2";
+def custPropNameC3="domibus.partyinfo.roles.validation.enabledC3";
+// Get Domibus property value C2
+def propValueC2=Domibus.getPropertyAtRuntime("C2",custPropName,context,log);
+// Set test case custom property
+Domibus.setTestCaseCustProp(custPropNameC2,propValueC2,log,context,testRunner);
+
+// Get Domibus property value C3
+def propValueC3=Domibus.getPropertyAtRuntime("C3",custPropName,context,log);
+// Set test case custom property
+Domibus.setTestCaseCustProp(custPropNameC3,propValueC3,log,context,testRunner);</script></con:config></con:testStep><con:testStep type="delay" name="D0" id="fdb5edf6-e28e-441b-b817-89e040e3578e"><con:settings/><con:config><delay>1000</delay></con:config></con:testStep><con:testStep type="groovy" name="Enable role validation" id="d226d1f3-4f95-49d2-8e61-d2a7a95c01e1"><con:settings/><con:config><script>Domibus.changePropertyAtRuntime("C2", "domibus.partyinfo.roles.validation.enabled", "true", context, log);
+Domibus.changePropertyAtRuntime("C3", "domibus.partyinfo.roles.validation.enabled", "true", context, log);
+sleep(5000);</script></con:config></con:testStep><con:testStep type="delay" name="D1" id="626d1e1e-1bcc-4950-b447-d48b5bc3a66b"><con:settings/><con:config><delay>1000</delay></con:config></con:testStep><con:testStep type="request" id="5beb4f74-1f0e-45a0-a6be-5eab10b5a060" name="Submit Message validation enabled - valid role"><con:settings/><con:config xsi:type="con:RequestStep" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><con:interface>WebServicePluginSoapBinding</con:interface><con:operation>submitMessage</con:operation><con:request name="Submit Message validation enabled - valid role" outgoingWss="" incomingWss="" timeout="" sslKeystore="" useWsAddressing="false" useWsReliableMessaging="false" wssPasswordType="" id="9641d73e-05ac-440c-be71-8c00a446c1fb"><con:settings><con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers">&lt;xml-fragment/></con:setting></con:settings><con:encoding>UTF-8</con:encoding><con:endpoint>${#Project#localUrl}/services/wsplugin</con:endpoint><con:request><![CDATA[<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope" xmlns:ns="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/" xmlns:eu="http://eu.domibus.wsplugin/">
+   <soap:Header>
+      <ns:Messaging>
+         <ns:UserMessage mpc="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/mpcPull">
+            <ns:MessageInfo>
+               <ns:MessageId>-Dom00519-1</ns:MessageId>
+            </ns:MessageInfo>
+            <ns:PartyInfo>
+               <ns:From>
+                  <ns:PartyId type="urn:oasis:names:tc:ebcore:partyid-type:unregistered">domibus-blue</ns:PartyId>
+                  <ns:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/initiator</ns:Role>
+               </ns:From>
+               <ns:To>
+                  <ns:PartyId type="urn:oasis:names:tc:ebcore:partyid-type:unregistered">domibus-red</ns:PartyId>
+                  <ns:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/responder</ns:Role>
+               </ns:To>
+            </ns:PartyInfo>
+            <ns:CollaborationInfo>
+               <ns:Service type="tc13">bdx:noprocess</ns:Service>
+               <ns:Action>TC13Leg1</ns:Action>
+            </ns:CollaborationInfo>
+            <ns:MessageProperties>
+               <ns:Property name="originalSender">urn:oasis:names:tc:ebcore:partyid-type:unregistered:C1</ns:Property>
+               <ns:Property name="finalRecipient">urn:oasis:names:tc:ebcore:partyid-type:unregistered:C4</ns:Property>
+            </ns:MessageProperties>
+            <ns:PayloadInfo>
+               <ns:PartInfo href="cid:message">
+                  <ns:PartProperties>
+                     <ns:Property name="MimeType">text/xml</ns:Property>
+                  </ns:PartProperties>
+               </ns:PartInfo>
+            </ns:PayloadInfo>
+<ns:ProcessingType>PULL</ns:ProcessingType>
+         </ns:UserMessage>
+      </ns:Messaging>
+   </soap:Header>
+   <soap:Body>
+      <eu:submitRequest>
+         <payload payloadId="cid:message" contentType="text/xml">
+         	<value>PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPGhlbGxvPndvcmxkPC9oZWxsbz4=</value>
+         </payload>
+      </eu:submitRequest>
+   </soap:Body>
+</soap:Envelope>]]></con:request><con:assertion type="SOAP Response" id="ad2a0700-0300-4b69-91eb-c4cf071b3119" name="SOAP Response"/><con:assertion type="SOAP Fault Assertion" id="c58f52dd-d053-4253-99b0-2a94170b5895" name="Not SOAP Fault"/><con:assertion type="GroovyScriptAssertion" id="1575b73e-5069-41ba-b1d8-c95fbae80f25" name="Script Assertion"><con:configuration><scriptText>def test = new Domibus(log,messageExchange,context);
+test.waitForStatus("ACKNOWLEDGED","RECEIVED");
+test.finalize();</scriptText></con:configuration></con:assertion><con:credentials><con:selectedAuthProfile>Basic</con:selectedAuthProfile><con:authType>No Authorization</con:authType></con:credentials><con:jmsConfig JMSDeliveryMode="PERSISTENT"/><con:jmsPropertyConfig/><con:wsaConfig mustUnderstand="NONE" version="200508" action="http://eu.domibus.wsplugin/WebServicePluginInterface/submitMessage"/><con:wsrmConfig version="1.2"/></con:request></con:config></con:testStep><con:testStep type="delay" name="D2" id="d1511bee-a21a-4410-aba5-91fd7309e349"><con:settings/><con:config><delay>1000</delay></con:config></con:testStep><con:testStep type="request" id="6c339e83-ded2-4e30-aaea-a5f61ebc8867" name="Submit Message validation enabled - invalid role"><con:settings/><con:config xsi:type="con:RequestStep" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><con:interface>WebServicePluginSoapBinding</con:interface><con:operation>submitMessage</con:operation><con:request name="Submit Message validation enabled - invalid role" outgoingWss="" incomingWss="" timeout="" sslKeystore="" useWsAddressing="false" useWsReliableMessaging="false" wssPasswordType="" id="9641d73e-05ac-440c-be71-8c00a446c1fb"><con:settings><con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers">&lt;xml-fragment/></con:setting></con:settings><con:encoding>UTF-8</con:encoding><con:endpoint>${#Project#localUrl}/services/wsplugin</con:endpoint><con:request><![CDATA[<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope" xmlns:ns="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/" xmlns:eu="http://eu.domibus.wsplugin/">
+   <soap:Header>
+      <ns:Messaging>
+         <ns:UserMessage mpc="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/mpcPull">
+            <ns:MessageInfo>
+               <ns:MessageId>-Dom00519-</ns:MessageId>
+            </ns:MessageInfo>
+            <ns:PartyInfo>
+               <ns:From>
+                  <ns:PartyId type="urn:oasis:names:tc:ebcore:partyid-type:unregistered">domibus-blue</ns:PartyId>
+                  <ns:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/initiator</ns:Role>
+               </ns:From>
+               <ns:To>
+                  <ns:PartyId type="urn:oasis:names:tc:ebcore:partyid-type:unregistered">domibus-red</ns:PartyId>
+                  <ns:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/watcher</ns:Role>
+               </ns:To>
+            </ns:PartyInfo>
+            <ns:CollaborationInfo>
+               <ns:Service type="tc13">bdx:noprocess</ns:Service>
+               <ns:Action>TC13Leg1</ns:Action>
+            </ns:CollaborationInfo>
+            <ns:MessageProperties>
+               <ns:Property name="originalSender">urn:oasis:names:tc:ebcore:partyid-type:unregistered:C1</ns:Property>
+               <ns:Property name="finalRecipient">urn:oasis:names:tc:ebcore:partyid-type:unregistered:C4</ns:Property>
+            </ns:MessageProperties>
+            <ns:PayloadInfo>
+               <ns:PartInfo href="cid:message">
+                  <ns:PartProperties>
+                     <ns:Property name="MimeType">text/xml</ns:Property>
+                  </ns:PartProperties>
+               </ns:PartInfo>
+            </ns:PayloadInfo>
+<ns:ProcessingType>PULL</ns:ProcessingType>
+         </ns:UserMessage>
+      </ns:Messaging>
+   </soap:Header>
+   <soap:Body>
+      <eu:submitRequest>
+         <payload payloadId="cid:message" contentType="text/xml">
+         	<value>PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPGhlbGxvPndvcmxkPC9oZWxsbz4=</value>
+         </payload>
+      </eu:submitRequest>
+   </soap:Body>
+</soap:Envelope>]]></con:request><con:assertion type="SOAP Response" id="ad2a0700-0300-4b69-91eb-c4cf071b3119" name="SOAP Response"/><con:assertion type="Not SOAP Fault Assertion" id="2f3ff11b-34d6-4982-912c-1546b220737b" name="SOAP Fault"/><con:assertion type="Simple Contains" id="e69a88ad-2652-4d62-b6c8-f112ff2f780d" name="Contains"><con:configuration><token>ValueInconsistent detail: No matching role found with value</token><ignoreCase>false</ignoreCase><useRegEx>false</useRegEx></con:configuration></con:assertion><con:credentials><con:selectedAuthProfile>Basic</con:selectedAuthProfile><con:authType>No Authorization</con:authType></con:credentials><con:jmsConfig JMSDeliveryMode="PERSISTENT"/><con:jmsPropertyConfig/><con:wsaConfig mustUnderstand="NONE" version="200508" action="http://eu.domibus.wsplugin/WebServicePluginInterface/submitMessage"/><con:wsrmConfig version="1.2"/></con:request></con:config></con:testStep><con:testStep type="delay" name="D3" id="40ff2987-9cb6-4706-b527-7ea0b8c44833"><con:settings/><con:config><delay>1000</delay></con:config></con:testStep><con:testStep type="groovy" name="Disable role validation" id="60d8fdd4-c4c9-456e-ba47-a63f0f8eb4fa"><con:settings/><con:config><script>Domibus.changePropertyAtRuntime("C2", "domibus.partyinfo.roles.validation.enabled", "false", context, log);
+Domibus.changePropertyAtRuntime("C3", "domibus.partyinfo.roles.validation.enabled", "false", context, log);
+sleep(5000);</script></con:config></con:testStep><con:testStep type="delay" name="D4" id="0cd54ef4-deee-412b-a762-c3b42311e99e"><con:settings/><con:config><delay>1000</delay></con:config></con:testStep><con:testStep type="request" id="e2b0a191-74c4-4805-839c-7f5fc7f63b17" name="Submit Message validation disabled"><con:settings/><con:config xsi:type="con:RequestStep" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><con:interface>WebServicePluginSoapBinding</con:interface><con:operation>submitMessage</con:operation><con:request name="Submit Message validation disabled" outgoingWss="" incomingWss="" timeout="" sslKeystore="" useWsAddressing="false" useWsReliableMessaging="false" wssPasswordType="" id="9641d73e-05ac-440c-be71-8c00a446c1fb"><con:settings><con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers">&lt;xml-fragment/></con:setting></con:settings><con:encoding>UTF-8</con:encoding><con:endpoint>${#Project#localUrl}/services/wsplugin</con:endpoint><con:request><![CDATA[<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope" xmlns:ns="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/" xmlns:eu="http://eu.domibus.wsplugin/">
+   <soap:Header>
+      <ns:Messaging>
+         <ns:UserMessage mpc="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/mpcPull">
+            <ns:MessageInfo>
+               <ns:MessageId>-Dom00519-2</ns:MessageId>
+            </ns:MessageInfo>
+            <ns:PartyInfo>
+               <ns:From>
+                  <ns:PartyId type="urn:oasis:names:tc:ebcore:partyid-type:unregistered">domibus-blue</ns:PartyId>
+                  <ns:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/initiator</ns:Role>
+               </ns:From>
+               <ns:To>
+                  <ns:PartyId type="urn:oasis:names:tc:ebcore:partyid-type:unregistered">domibus-red</ns:PartyId>
+                  <ns:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/watcher</ns:Role>
+               </ns:To>
+            </ns:PartyInfo>
+            <ns:CollaborationInfo>
+               <ns:Service type="tc13">bdx:noprocess</ns:Service>
+               <ns:Action>TC13Leg1</ns:Action>
+            </ns:CollaborationInfo>
+            <ns:MessageProperties>
+               <ns:Property name="originalSender">urn:oasis:names:tc:ebcore:partyid-type:unregistered:C1</ns:Property>
+               <ns:Property name="finalRecipient">urn:oasis:names:tc:ebcore:partyid-type:unregistered:C4</ns:Property>
+            </ns:MessageProperties>
+            <ns:PayloadInfo>
+               <ns:PartInfo href="cid:message">
+                  <ns:PartProperties>
+                     <ns:Property name="MimeType">text/xml</ns:Property>
+                  </ns:PartProperties>
+               </ns:PartInfo>
+            </ns:PayloadInfo>
+<ns:ProcessingType>PULL</ns:ProcessingType>
+         </ns:UserMessage>
+      </ns:Messaging>
+   </soap:Header>
+   <soap:Body>
+      <eu:submitRequest>
+         <payload payloadId="cid:message" contentType="text/xml">
+         	<value>PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPGhlbGxvPndvcmxkPC9oZWxsbz4=</value>
+         </payload>
+      </eu:submitRequest>
+   </soap:Body>
+</soap:Envelope>]]></con:request><con:assertion type="SOAP Response" id="ad2a0700-0300-4b69-91eb-c4cf071b3119" name="SOAP Response"/><con:assertion type="SOAP Fault Assertion" id="c58f52dd-d053-4253-99b0-2a94170b5895" name="Not SOAP Fault"/><con:assertion type="GroovyScriptAssertion" id="1575b73e-5069-41ba-b1d8-c95fbae80f25" name="Script Assertion"><con:configuration><scriptText>def test = new Domibus(log,messageExchange,context);
+test.waitForStatus("ACKNOWLEDGED","RECEIVED");
+test.finalize();</scriptText></con:configuration></con:assertion><con:credentials><con:selectedAuthProfile>Basic</con:selectedAuthProfile><con:authType>No Authorization</con:authType></con:credentials><con:jmsConfig JMSDeliveryMode="PERSISTENT"/><con:jmsPropertyConfig/><con:wsaConfig mustUnderstand="NONE" version="200508" action="http://eu.domibus.wsplugin/WebServicePluginInterface/submitMessage"/><con:wsrmConfig version="1.2"/></con:request></con:config></con:testStep><con:testStep type="groovy" name="Reset role validation property" id="5b950fa0-5c13-4272-8b98-dd047382f11a" disabled="true"><con:settings/><con:config><script>def custPropName="domibus.partyinfo.roles.validation.enabled";
+def custPropNameC2="domibus.partyinfo.roles.validation.enabledC2";
+def custPropNameC3="domibus.partyinfo.roles.validation.enabledC3";
+def defPropValue="true";
+// C2
+def propValueC2=Domibus.getTestCaseCustProp(custPropNameC2,log,context,testRunner);
+
+// Reset property value
+Domibus.changePropertyAtRuntime("C2",custPropName,Domibus.ifEmptyReturnDef(propValueC2,defPropValue),context,log);
+sleep(2000);
+
+// C3
+def propValueC3=Domibus.getTestCaseCustProp(custPropNameC3,log,context,testRunner);
+
+// Reset property value
+Domibus.changePropertyAtRuntime("C3",custPropName,Domibus.ifEmptyReturnDef(propValueC3,defPropValue),context,log);
+sleep(2000);</script></con:config></con:testStep><con:setupScript>Domibus.checkIfAnySmokeTestsFailed(testRunner, testCase, log)
+	</con:setupScript><con:tearDownScript>def test = new Domibus(log,null,context);
+test.cleanDBMessageIDStartsWith("-Dom00519-");
+test.finalize();
+
+testRunner.testCase.testSteps['Reset role validation property'].run(testRunner, context);
+
+// Domibus.reportTestCaseCsv(testRunner, log)</con:tearDownScript><con:properties><con:property><con:name>domibus.partyinfo.roles.validation.enabledC2</con:name><con:value>true</con:value></con:property><con:property><con:name>domibus.partyinfo.roles.validation.enabledC3</con:name><con:value>true</con:value></con:property></con:properties>
         <con:reportParameters/><con:breakPoints><con:testStepId>2eb6a89f-41c9-40f9-9d70-074e25d6ff5a</con:testStepId><con:status>NONE</con:status><con:properties/></con:breakPoints><con:breakPoints><con:testStepId>d1a0cbdd-efe1-412d-aac5-b62315a3ac06</con:testStepId><con:status>NONE</con:status><con:properties/></con:breakPoints><con:breakPoints><con:testStepId>f84a4b44-9f2f-41e5-aeb5-ad4b50027daf</con:testStepId><con:status>NONE</con:status><con:properties/></con:breakPoints></con:testCase><con:testCase failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="Dom00520-Submit message-Exceptional flow-Role Validation Disabled" searchProperties="true" id="7187dad8-9cd6-402c-a3f2-46f13527806f">
             <con:settings/>
 
@@ -36470,287 +37206,7 @@ certificateContent:null]
 PModeUtils.managePartyInPmode("c2",context,log,testRunner,"add",partyParams,"default","failure","Error writing current PMode");
 </script></con:config></con:testStep><con:testStep type="groovy" name="Upload default PModes Blue-Red" id="6dbe4506-1bd7-43be-905a-a87db804b051" disabled="true"><con:settings/><con:config><script>// Upload PModes: default Pmodes (blue for sender and red for receiver)
 PModeUtils.uploadPmode("sender","default","\\blue\\domibus-pmode-blue.xml",context,log);
-PModeUtils.uploadPmode("receiver","default","\\red\\domibus-pmode-red.xml",context,log);</script></con:config></con:testStep><con:tearDownScript>testRunner.testCase.testSteps['Upload default PModes Blue-Red'].run(testRunner, context);</con:tearDownScript><con:properties/></con:testCase><con:testCase failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="Dom00516-Push-Submit message-From/Role-Existence-Backward compatibility" searchProperties="true" id="164600fb-b666-4313-aad7-9c8e6ca9f825">
-            <con:settings/>
-
-
-
-
-
-
-
-
-
-
-
-
-            <con:testStep type="groovy" name="Disable role validation" id="4a678289-55d8-4237-836f-a31fc791bf87"><con:settings/><con:config><script>Domibus.changePropertyAtRuntime("C2", "domibus.partyinfo.roles.validation.enabled", "false", context, log);
-Domibus.changePropertyAtRuntime("C3", "domibus.partyinfo.roles.validation.enabled", "false", context, log);
-sleep(5000);</script></con:config></con:testStep><con:testStep type="request" id="ad0df227-9e62-4722-b704-ed9c12b8a9a3" name="Submit Message"><con:settings/><con:config xsi:type="con:RequestStep" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><con:interface>WebServicePluginSoapBinding</con:interface><con:operation>submitMessage</con:operation><con:request name="Submit Message" outgoingWss="" incomingWss="" timeout="" sslKeystore="" useWsAddressing="false" useWsReliableMessaging="false" wssPasswordType="" id="9641d73e-05ac-440c-be71-8c00a446c1fb"><con:settings><con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers">&lt;xml-fragment/></con:setting></con:settings><con:encoding>UTF-8</con:encoding><con:endpoint>${#Project#localUrl}/services/wsplugin</con:endpoint><con:request><![CDATA[<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope" xmlns:ns="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/" xmlns:eu="http://eu.domibus.wsplugin/">
-   <soap:Header>
-      <ns:Messaging>
-         <ns:UserMessage mpc="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/defaultMPC">
-            <ns:MessageInfo>
-               <ns:MessageId>-Dom00516-</ns:MessageId>
-            </ns:MessageInfo>
-            <ns:PartyInfo>
-               <ns:From>
-                  <ns:PartyId type="urn:oasis:names:tc:ebcore:partyid-type:unregistered">domibus-blue</ns:PartyId>
-                  <ns:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/watcher</ns:Role>
-               </ns:From>
-               <ns:To>
-                  <ns:PartyId type="urn:oasis:names:tc:ebcore:partyid-type:unregistered">domibus-red</ns:PartyId>
-                  <ns:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/responder</ns:Role>
-               </ns:To>
-            </ns:PartyInfo>
-            <ns:CollaborationInfo>
-               <ns:Service type="tc1">bdx:noprocess</ns:Service>
-               <ns:Action>TC1Leg1</ns:Action>
-            </ns:CollaborationInfo>
-            <ns:MessageProperties>
-               <ns:Property name="originalSender">urn:oasis:names:tc:ebcore:partyid-type:unregistered:C1</ns:Property>
-               <ns:Property name="finalRecipient">urn:oasis:names:tc:ebcore:partyid-type:unregistered:C4</ns:Property>
-            </ns:MessageProperties>
-            <ns:PayloadInfo>
-               <ns:PartInfo href="cid:message">
-                  <ns:PartProperties>
-                     <ns:Property name="MimeType">text/xml</ns:Property>
-                  </ns:PartProperties>
-               </ns:PartInfo>
-            </ns:PayloadInfo>
-         </ns:UserMessage>
-      </ns:Messaging>
-   </soap:Header>
-   <soap:Body>
-      <eu:submitRequest>
-         <payload payloadId="cid:message" contentType="text/xml">
-         	<value>PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPGhlbGxvPndvcmxkPC9oZWxsbz4=</value>
-         </payload>
-      </eu:submitRequest>
-   </soap:Body>
-</soap:Envelope>]]></con:request><con:assertion type="SOAP Response" id="ad2a0700-0300-4b69-91eb-c4cf071b3119" name="SOAP Response"/><con:assertion type="SOAP Fault Assertion" id="c58f52dd-d053-4253-99b0-2a94170b5895" name="Not SOAP Fault"/><con:assertion type="GroovyScriptAssertion" id="1575b73e-5069-41ba-b1d8-c95fbae80f25" name="Script Assertion"><con:configuration><scriptText>def test = new Domibus(log,messageExchange,context);
-test.waitForStatus("ACKNOWLEDGED","RECEIVED");
-test.finalize();</scriptText></con:configuration></con:assertion><con:credentials><con:selectedAuthProfile>Basic</con:selectedAuthProfile><con:authType>No Authorization</con:authType></con:credentials><con:jmsConfig JMSDeliveryMode="PERSISTENT"/><con:jmsPropertyConfig/><con:wsaConfig mustUnderstand="NONE" version="200508" action="http://eu.domibus.wsplugin/WebServicePluginInterface/submitMessage"/><con:wsrmConfig version="1.2"/></con:request></con:config></con:testStep><con:testStep type="groovy" name="Reset role validation property" id="379b3549-029e-43ae-a1eb-2905a32a90b8" disabled="true"><con:settings/><con:config><script>Domibus.changePropertyAtRuntime("C2", "domibus.partyinfo.roles.validation.enabled", "true", context, log);
-Domibus.changePropertyAtRuntime("C3", "domibus.partyinfo.roles.validation.enabled", "true", context, log);
-sleep(5000);</script></con:config></con:testStep><con:setupScript>Domibus.checkIfAnySmokeTestsFailed(testRunner, testCase, log)</con:setupScript><con:tearDownScript>def test = new Domibus(log,null,context);
-test.cleanDBMessageIDStartsWith("-Dom00516-");
-test.finalize();
-
-testRunner.testCase.testSteps['Reset role validation property'].run(testRunner, context);
-
-//Domibus.reportTestCaseCsv(testRunner, log)</con:tearDownScript><con:properties/>
-        <con:reportParameters/><con:breakPoints><con:testStepId>2eb6a89f-41c9-40f9-9d70-074e25d6ff5a</con:testStepId><con:status>NONE</con:status><con:properties/></con:breakPoints><con:breakPoints><con:testStepId>d1a0cbdd-efe1-412d-aac5-b62315a3ac06</con:testStepId><con:status>NONE</con:status><con:properties/></con:breakPoints><con:breakPoints><con:testStepId>f84a4b44-9f2f-41e5-aeb5-ad4b50027daf</con:testStepId><con:status>NONE</con:status><con:properties/></con:breakPoints></con:testCase><con:testCase failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="Dom00517-Push-Submit message-To/Role-Existence-Backward compatibility" searchProperties="true" id="ab0c2170-4b55-4f3d-b73e-7e38d4d56734">
-            <con:settings/>
-
-
-
-
-
-
-
-
-
-
-
-
-            <con:testStep type="groovy" name="Disable role validation" id="0162e7c9-d914-4cde-966c-dab54d710e2b"><con:settings/><con:config><script>Domibus.changePropertyAtRuntime("C2", "domibus.partyinfo.roles.validation.enabled", "false", context, log);
-Domibus.changePropertyAtRuntime("C3", "domibus.partyinfo.roles.validation.enabled", "false", context, log);
-sleep(5000);</script></con:config></con:testStep><con:testStep type="request" id="b4aef576-5954-4024-87f8-0e295b1059be" name="Submit Message"><con:settings/><con:config xsi:type="con:RequestStep" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><con:interface>WebServicePluginSoapBinding</con:interface><con:operation>submitMessage</con:operation><con:request name="Submit Message" outgoingWss="" incomingWss="" timeout="" sslKeystore="" useWsAddressing="false" useWsReliableMessaging="false" wssPasswordType="" id="9641d73e-05ac-440c-be71-8c00a446c1fb"><con:settings><con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers">&lt;xml-fragment/></con:setting></con:settings><con:encoding>UTF-8</con:encoding><con:endpoint>${#Project#localUrl}/services/wsplugin</con:endpoint><con:request><![CDATA[<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope" xmlns:ns="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/" xmlns:eu="http://eu.domibus.wsplugin/">
-   <soap:Header>
-      <ns:Messaging>
-         <ns:UserMessage mpc="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/defaultMPC">
-            <ns:MessageInfo>
-               <ns:MessageId>-Dom00517-</ns:MessageId>
-            </ns:MessageInfo>
-            <ns:PartyInfo>
-               <ns:From>
-                  <ns:PartyId type="urn:oasis:names:tc:ebcore:partyid-type:unregistered">domibus-blue</ns:PartyId>
-                  <ns:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/watcher</ns:Role>
-               </ns:From>
-               <ns:To>
-                  <ns:PartyId type="urn:oasis:names:tc:ebcore:partyid-type:unregistered">domibus-red</ns:PartyId>
-                  <ns:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/responder</ns:Role>
-               </ns:To>
-            </ns:PartyInfo>
-            <ns:CollaborationInfo>
-               <ns:Service type="tc1">bdx:noprocess</ns:Service>
-               <ns:Action>TC1Leg1</ns:Action>
-            </ns:CollaborationInfo>
-            <ns:MessageProperties>
-               <ns:Property name="originalSender">urn:oasis:names:tc:ebcore:partyid-type:unregistered:C1</ns:Property>
-               <ns:Property name="finalRecipient">urn:oasis:names:tc:ebcore:partyid-type:unregistered:C4</ns:Property>
-            </ns:MessageProperties>
-            <ns:PayloadInfo>
-               <ns:PartInfo href="cid:message">
-                  <ns:PartProperties>
-                     <ns:Property name="MimeType">text/xml</ns:Property>
-                  </ns:PartProperties>
-               </ns:PartInfo>
-            </ns:PayloadInfo>
-         </ns:UserMessage>
-      </ns:Messaging>
-   </soap:Header>
-   <soap:Body>
-      <eu:submitRequest>
-         <payload payloadId="cid:message" contentType="text/xml">
-         	<value>PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPGhlbGxvPndvcmxkPC9oZWxsbz4=</value>
-         </payload>
-      </eu:submitRequest>
-   </soap:Body>
-</soap:Envelope>]]></con:request><con:assertion type="SOAP Response" id="ad2a0700-0300-4b69-91eb-c4cf071b3119" name="SOAP Response"/><con:assertion type="SOAP Fault Assertion" id="c58f52dd-d053-4253-99b0-2a94170b5895" name="Not SOAP Fault"/><con:assertion type="GroovyScriptAssertion" id="1575b73e-5069-41ba-b1d8-c95fbae80f25" name="Script Assertion"><con:configuration><scriptText>def test = new Domibus(log,messageExchange,context);
-test.waitForStatus("ACKNOWLEDGED","RECEIVED");
-test.finalize();</scriptText></con:configuration></con:assertion><con:credentials><con:selectedAuthProfile>Basic</con:selectedAuthProfile><con:authType>No Authorization</con:authType></con:credentials><con:jmsConfig JMSDeliveryMode="PERSISTENT"/><con:jmsPropertyConfig/><con:wsaConfig mustUnderstand="NONE" version="200508" action="http://eu.domibus.wsplugin/WebServicePluginInterface/submitMessage"/><con:wsrmConfig version="1.2"/></con:request></con:config></con:testStep><con:testStep type="groovy" name="Reset role validation property" id="282bd8a0-1a3a-4f47-984d-c9ff27c5a9e5" disabled="true"><con:settings/><con:config><script>Domibus.changePropertyAtRuntime("C2", "domibus.partyinfo.roles.validation.enabled", "true", context, log);
-Domibus.changePropertyAtRuntime("C3", "domibus.partyinfo.roles.validation.enabled", "true", context, log);
-sleep(5000);</script></con:config></con:testStep><con:setupScript>Domibus.checkIfAnySmokeTestsFailed(testRunner, testCase, log)</con:setupScript><con:tearDownScript>def test = new Domibus(log,null,context);
-test.cleanDBMessageIDStartsWith("-Dom00517-");
-test.finalize();
-
-testRunner.testCase.testSteps['Reset role validation property'].run(testRunner, context);
-
-// Domibus.reportTestCaseCsv(testRunner, log)</con:tearDownScript><con:properties/>
-        <con:reportParameters/><con:breakPoints><con:testStepId>2eb6a89f-41c9-40f9-9d70-074e25d6ff5a</con:testStepId><con:status>NONE</con:status><con:properties/></con:breakPoints><con:breakPoints><con:testStepId>d1a0cbdd-efe1-412d-aac5-b62315a3ac06</con:testStepId><con:status>NONE</con:status><con:properties/></con:breakPoints><con:breakPoints><con:testStepId>f84a4b44-9f2f-41e5-aeb5-ad4b50027daf</con:testStepId><con:status>NONE</con:status><con:properties/></con:breakPoints></con:testCase><con:testCase failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="Dom00518-Pull-Submit message-From/Role-Existence-Backward compatibility" searchProperties="true" id="e39e3282-5345-4ddd-abe3-fa6cc521ea9f">
-            <con:settings/>
-
-
-
-
-
-
-
-
-
-
-
-
-            <con:testStep type="groovy" name="Disable role validation" id="3743786f-e625-491c-87d9-544eb92509da"><con:settings/><con:config><script>Domibus.changePropertyAtRuntime("C2", "domibus.partyinfo.roles.validation.enabled", "false", context, log);
-Domibus.changePropertyAtRuntime("C3", "domibus.partyinfo.roles.validation.enabled", "false", context, log);
-sleep(5000);</script></con:config></con:testStep><con:testStep type="request" id="6e519474-f9b4-43ca-91d3-9feb51abbd42" name="Submit Message"><con:settings/><con:config xsi:type="con:RequestStep" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><con:interface>WebServicePluginSoapBinding</con:interface><con:operation>submitMessage</con:operation><con:request name="Submit Message" outgoingWss="" incomingWss="" timeout="" sslKeystore="" useWsAddressing="false" useWsReliableMessaging="false" wssPasswordType="" id="9641d73e-05ac-440c-be71-8c00a446c1fb"><con:settings><con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers">&lt;xml-fragment/></con:setting></con:settings><con:encoding>UTF-8</con:encoding><con:endpoint>${#Project#localUrl}/services/wsplugin</con:endpoint><con:request><![CDATA[<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope" xmlns:ns="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/" xmlns:eu="http://eu.domibus.wsplugin/">
-   <soap:Header>
-      <ns:Messaging>
-         <ns:UserMessage mpc="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/mpcPull">
-            <ns:MessageInfo>
-               <ns:MessageId>-Dom00518-</ns:MessageId>
-            </ns:MessageInfo>
-            <ns:PartyInfo>
-               <ns:From>
-                  <ns:PartyId type="urn:oasis:names:tc:ebcore:partyid-type:unregistered">domibus-blue</ns:PartyId>
-                  <ns:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/watcher</ns:Role>
-               </ns:From>
-               <ns:To>
-                  <ns:PartyId type="urn:oasis:names:tc:ebcore:partyid-type:unregistered">domibus-red</ns:PartyId>
-                  <ns:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/responder</ns:Role>
-               </ns:To>
-            </ns:PartyInfo>
-            <ns:CollaborationInfo>
-               <ns:Service type="tc13">bdx:noprocess</ns:Service>
-               <ns:Action>TC13Leg1</ns:Action>
-            </ns:CollaborationInfo>
-            <ns:MessageProperties>
-               <ns:Property name="originalSender">urn:oasis:names:tc:ebcore:partyid-type:unregistered:C1</ns:Property>
-               <ns:Property name="finalRecipient">urn:oasis:names:tc:ebcore:partyid-type:unregistered:C4</ns:Property>
-            </ns:MessageProperties>
-            <ns:PayloadInfo>
-               <ns:PartInfo href="cid:message">
-                  <ns:PartProperties>
-                     <ns:Property name="MimeType">text/xml</ns:Property>
-                  </ns:PartProperties>
-               </ns:PartInfo>
-            </ns:PayloadInfo>
-<ns:ProcessingType>PULL</ns:ProcessingType>
-         </ns:UserMessage>
-      </ns:Messaging>
-   </soap:Header>
-   <soap:Body>
-      <eu:submitRequest>
-         <payload payloadId="cid:message" contentType="text/xml">
-         	<value>PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPGhlbGxvPndvcmxkPC9oZWxsbz4=</value>
-         </payload>
-      </eu:submitRequest>
-   </soap:Body>
-</soap:Envelope>]]></con:request><con:assertion type="SOAP Response" id="ad2a0700-0300-4b69-91eb-c4cf071b3119" name="SOAP Response"/><con:assertion type="SOAP Fault Assertion" id="c58f52dd-d053-4253-99b0-2a94170b5895" name="Not SOAP Fault"/><con:assertion type="GroovyScriptAssertion" id="1575b73e-5069-41ba-b1d8-c95fbae80f25" name="Script Assertion"><con:configuration><scriptText>def test = new Domibus(log,messageExchange,context);
-test.waitForStatus("ACKNOWLEDGED","RECEIVED");
-test.finalize();</scriptText></con:configuration></con:assertion><con:credentials><con:selectedAuthProfile>Basic</con:selectedAuthProfile><con:authType>No Authorization</con:authType></con:credentials><con:jmsConfig JMSDeliveryMode="PERSISTENT"/><con:jmsPropertyConfig/><con:wsaConfig mustUnderstand="NONE" version="200508" action="http://eu.domibus.wsplugin/WebServicePluginInterface/submitMessage"/><con:wsrmConfig version="1.2"/></con:request></con:config></con:testStep><con:testStep type="groovy" name="Reset role validation property" id="46baef3c-47e2-408f-9a82-f49fa3d85b2a" disabled="true"><con:settings/><con:config><script>Domibus.changePropertyAtRuntime("C2", "domibus.partyinfo.roles.validation.enabled", "true", context, log);
-Domibus.changePropertyAtRuntime("C3", "domibus.partyinfo.roles.validation.enabled", "true", context, log);
-sleep(5000);</script></con:config></con:testStep><con:setupScript>Domibus.checkIfAnySmokeTestsFailed(testRunner, testCase, log)
-	</con:setupScript><con:tearDownScript>def test = new Domibus(log,null,context);
-test.cleanDBMessageIDStartsWith("-Dom00518-");
-test.finalize();
-
-testRunner.testCase.testSteps['Reset role validation property'].run(testRunner, context);
-
-// Domibus.reportTestCaseCsv(testRunner, log)</con:tearDownScript><con:properties/>
-        <con:reportParameters/><con:breakPoints><con:testStepId>2eb6a89f-41c9-40f9-9d70-074e25d6ff5a</con:testStepId><con:status>NONE</con:status><con:properties/></con:breakPoints><con:breakPoints><con:testStepId>d1a0cbdd-efe1-412d-aac5-b62315a3ac06</con:testStepId><con:status>NONE</con:status><con:properties/></con:breakPoints><con:breakPoints><con:testStepId>f84a4b44-9f2f-41e5-aeb5-ad4b50027daf</con:testStepId><con:status>NONE</con:status><con:properties/></con:breakPoints></con:testCase><con:testCase failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="Dom00519-Pull-Submit message-To/Role-Existence-Backward compatibility" searchProperties="true" id="74c875a7-5d7b-4944-bdf7-71e9a3dacfbb">
-            <con:settings/>
-
-
-
-
-
-
-
-
-
-
-
-
-            <con:testStep type="groovy" name="Disable role validation" id="45006b2a-e8be-4f92-ae0a-bf492707cb40"><con:settings/><con:config><script>Domibus.changePropertyAtRuntime("C2", "domibus.partyinfo.roles.validation.enabled", "false", context, log);
-Domibus.changePropertyAtRuntime("C3", "domibus.partyinfo.roles.validation.enabled", "false", context, log);
-sleep(5000);</script></con:config></con:testStep><con:testStep type="request" id="e8dae9c2-4be2-465d-9ac3-7d6349d175f3" name="Submit Message"><con:settings/><con:config xsi:type="con:RequestStep" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><con:interface>WebServicePluginSoapBinding</con:interface><con:operation>submitMessage</con:operation><con:request name="Submit Message" outgoingWss="" incomingWss="" timeout="" sslKeystore="" useWsAddressing="false" useWsReliableMessaging="false" wssPasswordType="" id="9641d73e-05ac-440c-be71-8c00a446c1fb"><con:settings><con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers">&lt;xml-fragment/></con:setting></con:settings><con:encoding>UTF-8</con:encoding><con:endpoint>${#Project#localUrl}/services/wsplugin</con:endpoint><con:request><![CDATA[<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope" xmlns:ns="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/" xmlns:eu="http://eu.domibus.wsplugin/">
-   <soap:Header>
-      <ns:Messaging>
-         <ns:UserMessage mpc="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/mpcPull">
-            <ns:MessageInfo>
-               <ns:MessageId>-Dom00519-</ns:MessageId>
-            </ns:MessageInfo>
-            <ns:PartyInfo>
-               <ns:From>
-                  <ns:PartyId type="urn:oasis:names:tc:ebcore:partyid-type:unregistered">domibus-blue</ns:PartyId>
-                  <ns:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/initiator</ns:Role>
-               </ns:From>
-               <ns:To>
-                  <ns:PartyId type="urn:oasis:names:tc:ebcore:partyid-type:unregistered">domibus-red</ns:PartyId>
-                  <ns:Role>http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/watcher</ns:Role>
-               </ns:To>
-            </ns:PartyInfo>
-            <ns:CollaborationInfo>
-               <ns:Service type="tc13">bdx:noprocess</ns:Service>
-               <ns:Action>TC13Leg1</ns:Action>
-            </ns:CollaborationInfo>
-            <ns:MessageProperties>
-               <ns:Property name="originalSender">urn:oasis:names:tc:ebcore:partyid-type:unregistered:C1</ns:Property>
-               <ns:Property name="finalRecipient">urn:oasis:names:tc:ebcore:partyid-type:unregistered:C4</ns:Property>
-            </ns:MessageProperties>
-            <ns:PayloadInfo>
-               <ns:PartInfo href="cid:message">
-                  <ns:PartProperties>
-                     <ns:Property name="MimeType">text/xml</ns:Property>
-                  </ns:PartProperties>
-               </ns:PartInfo>
-            </ns:PayloadInfo>
-<ns:ProcessingType>PULL</ns:ProcessingType>
-         </ns:UserMessage>
-      </ns:Messaging>
-   </soap:Header>
-   <soap:Body>
-      <eu:submitRequest>
-         <payload payloadId="cid:message" contentType="text/xml">
-         	<value>PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPGhlbGxvPndvcmxkPC9oZWxsbz4=</value>
-         </payload>
-      </eu:submitRequest>
-   </soap:Body>
-</soap:Envelope>]]></con:request><con:assertion type="SOAP Response" id="ad2a0700-0300-4b69-91eb-c4cf071b3119" name="SOAP Response"/><con:assertion type="SOAP Fault Assertion" id="c58f52dd-d053-4253-99b0-2a94170b5895" name="Not SOAP Fault"/><con:assertion type="GroovyScriptAssertion" id="1575b73e-5069-41ba-b1d8-c95fbae80f25" name="Script Assertion"><con:configuration><scriptText>def test = new Domibus(log,messageExchange,context);
-test.waitForStatus("ACKNOWLEDGED","RECEIVED");
-test.finalize();</scriptText></con:configuration></con:assertion><con:credentials><con:selectedAuthProfile>Basic</con:selectedAuthProfile><con:authType>No Authorization</con:authType></con:credentials><con:jmsConfig JMSDeliveryMode="PERSISTENT"/><con:jmsPropertyConfig/><con:wsaConfig mustUnderstand="NONE" version="200508" action="http://eu.domibus.wsplugin/WebServicePluginInterface/submitMessage"/><con:wsrmConfig version="1.2"/></con:request></con:config></con:testStep><con:testStep type="groovy" name="Reset role validation property" id="cada4c64-a0bc-4261-add4-6a193a3c9843" disabled="true"><con:settings/><con:config><script>Domibus.changePropertyAtRuntime("C2", "domibus.partyinfo.roles.validation.enabled", "true", context, log);
-Domibus.changePropertyAtRuntime("C3", "domibus.partyinfo.roles.validation.enabled", "true", context, log);
-sleep(5000);</script></con:config></con:testStep><con:setupScript>Domibus.checkIfAnySmokeTestsFailed(testRunner, testCase, log)
-	</con:setupScript><con:tearDownScript>def test = new Domibus(log,null,context);
-test.cleanDBMessageIDStartsWith("-Dom00519-");
-test.finalize();
-
-testRunner.testCase.testSteps['Reset role validation property'].run(testRunner, context);
-
-// Domibus.reportTestCaseCsv(testRunner, log)</con:tearDownScript><con:properties/>
-        <con:reportParameters/><con:breakPoints><con:testStepId>2eb6a89f-41c9-40f9-9d70-074e25d6ff5a</con:testStepId><con:status>NONE</con:status><con:properties/></con:breakPoints><con:breakPoints><con:testStepId>d1a0cbdd-efe1-412d-aac5-b62315a3ac06</con:testStepId><con:status>NONE</con:status><con:properties/></con:breakPoints><con:breakPoints><con:testStepId>f84a4b44-9f2f-41e5-aeb5-ad4b50027daf</con:testStepId><con:status>NONE</con:status><con:properties/></con:breakPoints></con:testCase><con:testCase failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="Dom00520-EDELIVERY-3950-Domibus not returning signal error messages" searchProperties="true" id="f5fab65d-7114-4f4b-8439-90e8a22fe067">
+PModeUtils.uploadPmode("receiver","default","\\red\\domibus-pmode-red.xml",context,log);</script></con:config></con:testStep><con:tearDownScript>testRunner.testCase.testSteps['Upload default PModes Blue-Red'].run(testRunner, context);</con:tearDownScript><con:properties/></con:testCase><con:testCase failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="Dom00520-EDELIVERY-3950-Domibus not returning signal error messages" searchProperties="true" id="f5fab65d-7114-4f4b-8439-90e8a22fe067">
             <con:settings/>
 
 

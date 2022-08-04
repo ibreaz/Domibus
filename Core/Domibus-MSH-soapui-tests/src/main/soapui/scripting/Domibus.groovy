@@ -1568,29 +1568,26 @@ class Domibus{
         def jsonSlurper = new JsonSlurper()
         def domainsMap = jsonSlurper.parseText(getDomains(side, context, log))
         def activeDomainsMap = jsonSlurper.parseText(getDomains(side, context, log, true))
-        if (isEnabled) {
-            if (!domainExists(domainsMap, domainName, log)) {
-                log.info "  disableDomain  [][]  Domain \"$domainName\" doesn't exist. No action needed."
-                return false
-            } else {
-                if (!domainExists(activeDomainsMap, domainName, log)) {
-                    log.info "  disableDomain  [][]  Domain \"$domainName\" is already disabled. No action needed."
-                    return false
-                }
+
+        if (!domainExists(domainsMap, domainName, log)) {
+            log.info "  disableDomain  [][]  Domain \"$domainName\" doesn't exist. No action needed."
+            return false
+        }
+
+        if (domainExists(activeDomainsMap, domainName, log)) {
+            if(isEnabled){
+                return true
             }
-            return true
+            log.info "  enableDomain  [][]  Domain \"$domainName\" is already active. No action needed."
+            return false
         } else {
-            if (!domainExists(domainsMap, domainName, log)) {
-                log.info "  enableDomain  [][]  Domain \"$domainName\" doesn't exist. No action needed."
+            if(isEnabled) {
+                log.info "  disableDomain  [][]  Domain \"$domainName\" is already disabled. No action needed."
                 return false
-            } else {
-                if (domainExists(activeDomainsMap, domainName, log)) {
-                    log.info "  enableDomain  [][]  Domain \"$domainName\" is already active. No action needed."
-                    return false
-                }
             }
             return true
         }
+
     }
 
     /**

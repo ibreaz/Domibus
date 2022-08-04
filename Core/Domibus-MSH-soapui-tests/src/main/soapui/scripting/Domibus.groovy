@@ -1522,7 +1522,7 @@ class Domibus{
             debugLog("  disableDomain  [][]  Fetch domains list and verify that domain \"$domainName\" exists and is enabled.",log)
             if (checkDomainExistsAndIsEnabledDisabled(side, context, log, domainName, true)) {
 //                def commandString = ["curl", urlToDomibus(side, log, context) + "/rest/domains/$domainName", "--cookie", context.expand('${projectDir}') + File.separator + "cookie.txt", "-H", "\"Content-Type: application/json\"", "-H", "\"X-XSRF-TOKEN: " + returnXsfrToken(side, context, log, authUser, authPwd) + "\"", "-v","-X", "DELETE"]
-                def commandString = ["curl", urlToDomibus(side, log, context) + "/rest/domains/$domainName", "--cookie", context.expand('${projectDir}') + File.separator + "cookie.txt", "-H", "\"X-XSRF-TOKEN: " + returnXsfrToken(side, context, log, authUser, authPwd) + "\"", "-v","-X", "DELETE"]
+                def commandString = ["curl", urlToDomibus(side, log, context) + "/rest/domains/$domainName","--cookie", context.expand('${projectDir}') + File.separator + "cookie.txt", "-H", "Content-Type: application/json", "-H", "X-XSRF-TOKEN: " + returnXsfrToken(side, context, log, authUser, authPwd), "-X", "DELETE", "-v"]
                 def commandResult = runCommandInShell(commandString, log)
                 assert(commandResult[1]==~ /(?s).*HTTP\/\d.\d\s*200.*/),"Error:disableDomain: Error while trying to disable domain $domainName."
                 log.info "  disableDomain  [][]  Domain \"$domainName\" was disabled."

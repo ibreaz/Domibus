@@ -46313,25 +46313,7 @@ Domibus.setMessageFilters("C2","backendWebservice",context,log,Domibus.retDomNam
 // Select message filters for C3
 Domibus.setMessageFilters("C3","backendWebservice",context,log,"Default",superUser,superPassword);
 Domibus.setMessageFilters("C3","backendWebservice",context,log,Domibus.retDomName("C3","1",testRunner),superUser,superPassword);
-Domibus.setMessageFilters("C3","backendWebservice",context,log,Domibus.retDomName("C3","2",testRunner),superUser,superPassword);</script></con:config></con:testStep><con:properties/></con:testCase><con:testCase id="b6419f5d-8596-4140-8577-d971bffd050e" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="Disable tests" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Disable tests" id="b616f8ac-2ff7-40ba-b981-6e532d080fc3"><con:settings/><con:config><script>   log.info "Start disabling all test cases except the targeted ones..."
-
-	def targeted_TC_List = ["DomXXX56-Multitenancy-Self sending-Same Domain-ws", "Enable tests", "Disable tests"]
-
-	def tcList = testRunner.testCase.testSuite.testCaseList.findAll{ ! it.isDisabled() }
-	if (tcList.size() == 0) log.warn "test suite is empty"
-	else {
-		tcList.each { tc ->
-				if (!tc.isDisabled() &amp;&amp; !targeted_TC_List.contains(tc.name)) {
-					log.info "---- Disabling test case: \"${tc.name}\" "
-					tc.setDisabled(true)
-				} else {
-					log.warn "---- The test case \"${tc.name}\" remains enabled ..."
-				}
-
-			}
-		}
-
-	log.info "DONE."</script></con:config></con:testStep><con:properties/></con:testCase><con:testCase id="90aa68dc-eb2d-4cb0-94dd-adb6b216a43c" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXXX4-Multitenancy-Tenant selection-Outgoing message-Default domain-ws" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Configuration" id="fc04c3a4-5c59-4ae7-a06a-35d82017e736" disabled="true"><con:settings/><con:config><script>Domibus.showPopUpForManualConfigurationChange("""\
+Domibus.setMessageFilters("C3","backendWebservice",context,log,Domibus.retDomName("C3","2",testRunner),superUser,superPassword);</script></con:config></con:testStep><con:properties/></con:testCase><con:testCase id="90aa68dc-eb2d-4cb0-94dd-adb6b216a43c" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXXX4-Multitenancy-Tenant selection-Outgoing message-Default domain-ws" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Configuration" id="fc04c3a4-5c59-4ae7-a06a-35d82017e736" disabled="true"><con:settings/><con:config><script>Domibus.showPopUpForManualConfigurationChange("""\
 - Create general DB schemas.
 - Plugin security is enabled for C2.
 - No domain configured
@@ -48177,25 +48159,7 @@ test.finalize();</scriptText></con:configuration></con:assertion><con:assertion 
 
 def test = new Domibus(log,null,context);
 test.cleanDBMessageIDStartsWith("-DomXXX84-");
-test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCase id="4a04790b-dfaa-4722-92bf-c51b5b0babdf" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="Enable tests" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Enable tests" id="c573e9bf-873b-465e-bb7b-08cc979cd410"><con:settings/><con:config><script>    log.info "Start enabling all test cases except the targeted ones..."
-
-	def targeted_TC_List = ["Configuration"]
-
-	def tcList = testRunner.testCase.testSuite.testCaseList.findAll{ it.isDisabled() }
-	if (tcList.size() == 0) log.warn "disabled tests test suite is empty"
-	else {
-		tcList.each { tc ->
-				if (!targeted_TC_List.contains(tc.name)) {
-					log.info "---- Enabling test case: \"${tc.name}\" "
-					tc.setDisabled(false)
-				} else {
-					log.warn "---- The test case \"${tc.name}\" remains disabled ..."
-				}
-
-			}
-		}
-
-	log.info "DONE."</script></con:config></con:testStep><con:properties/></con:testCase><con:properties><con:property><con:name>domainsNamesList</con:name><con:value>{"C30":"default","C20":"default","C32":"domibus_c3dom2","C24":"length_equal_50_aaaabbbbbbbbbbbbbbbbbbbbcccccccccc","C23":"a","C22":"domibus_c2dom2","C21":"domibus_c2dom1","C31":"domibus_c3dom1"}</con:value></con:property></con:properties></con:testSuite><con:testSuite id="e07119e8-c1eb-475d-b7ec-86f7ce002b10" name="Multitenancy-WS-Standard-Tests-Automated"><con:description>Re-run most of the tests from "WS-Auto-for-Bamboo" in multitenancy mode.</con:description><con:settings><con:setting id="IncludeOverview">true</con:setting><con:setting id="IncludeResults">true</con:setting><con:setting id="FlowLayout">false</con:setting><con:setting id="ErrorDetails">true</con:setting><con:setting id="IncludeCoverage">true</con:setting><con:setting id="GeneratableJUnitReport@Style">Single Page (Print)</con:setting><con:setting id="GeneratableJUnitReport@Folder"/></con:settings><con:runType>SEQUENTIAL</con:runType><con:testCase failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="Dom00000-SMOKE TEST-System Clean and Setup" searchProperties="true" id="6c3cfeb9-0147-40bb-96e1-eea805f9a3ed">
+test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:properties><con:property><con:name>domainsNamesList</con:name><con:value>{"C30":"default","C20":"default","C32":"domibus_c3dom2","C24":"length_equal_50_aaaabbbbbbbbbbbbbbbbbbbbcccccccccc","C23":"a","C22":"domibus_c2dom2","C21":"domibus_c2dom1","C31":"domibus_c3dom1"}</con:value></con:property></con:properties></con:testSuite><con:testSuite id="e07119e8-c1eb-475d-b7ec-86f7ce002b10" name="Multitenancy-WS-Standard-Tests-Automated"><con:description>Re-run most of the tests from "WS-Auto-for-Bamboo" in multitenancy mode.</con:description><con:settings><con:setting id="IncludeOverview">true</con:setting><con:setting id="IncludeResults">true</con:setting><con:setting id="FlowLayout">false</con:setting><con:setting id="ErrorDetails">true</con:setting><con:setting id="IncludeCoverage">true</con:setting><con:setting id="GeneratableJUnitReport@Style">Single Page (Print)</con:setting><con:setting id="GeneratableJUnitReport@Folder"/></con:settings><con:runType>SEQUENTIAL</con:runType><con:testCase failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="Dom00000-SMOKE TEST-System Clean and Setup" searchProperties="true" id="6c3cfeb9-0147-40bb-96e1-eea805f9a3ed">
             <con:settings/>
 
 

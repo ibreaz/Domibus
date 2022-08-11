@@ -712,7 +712,7 @@ class Domibus{
             // Extract message ID PK
             if(msgPK==null){
                 if (role != null) {
-                    sqlConn.eachRow("Select * from tb_d_msh_role where REPLACE(LOWER(ROLE),' ','') = REPLACE(LOWER(${role}),' ','')") {
+                    sqlConn.eachRow("Select * from TB_D_MSH_ROLE where REPLACE(LOWER(ROLE),' ','') = REPLACE(LOWER(${role}),' ','')") {
                         roleID = it.ID_PK
                     }
                     sqlConn.eachRow("Select * from TB_USER_MESSAGE where REPLACE(LOWER(MESSAGE_ID),' ','') = REPLACE(LOWER(${messageID}),' ','') AND MSH_ROLE_ID_FK = ${roleID}") {

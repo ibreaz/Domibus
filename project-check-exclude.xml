@@ -242,4 +242,12 @@
         <cve>CVE-2021-42550</cve>
     </suppress>
 
+    <suppress>
+        <notes><![CDATA[
+   file name: @angular/core:8.2.14
+   ]]></notes>
+        <packageUrl regex="true">^pkg:npm/%40angular%2Fcore@.*$</packageUrl>
+        <vulnerabilityName>1070482</vulnerabilityName>
+    </suppress>
+
 </suppressions>

@@ -31,7 +31,7 @@
     "file-saver": "^1.3.8",
     "hammerjs": "^2.0.8",
     "lodash": "^4.17.21",
-    "minimist": "^1.2.5",
+    "minimist": "^1.2.6",
     "moment": "^2.29.4",
     "node-pre-gyp": "^0.14.0",
     "rxjs": "^6.6.0",
@@ -42,7 +42,7 @@
   },
   "overrides": {
     "tar": "4.4.18",
-    "minimist": "1.2.6",
+    "minimist": "^1.2.6",
     "ansi-regex": "4.1.1"
   },
   "devDependencies": {

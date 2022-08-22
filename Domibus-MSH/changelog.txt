@@ -1,5 +1,6 @@
 Domibus 4.2.11
 - Added a new property domibus.jms.internal.address.expression - to ignore internal JMS addresses in Wildfly when building the address mappings
+- Disable business, security and statistics logging in the default logback configuration
 Domibus 4.2.10
 - Fix issue with domain name case
 - Fixed a bug when Domibus accepts messages signed with key corresponding to a different party

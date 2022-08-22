@@ -31,14 +31,15 @@
             <OnMismatch>DENY</OnMismatch>
         </filter>
         -->
-        <filter class="ch.qos.logback.core.filter.EvaluatorFilter">
-            <evaluator class="ch.qos.logback.classic.boolex.OnMarkerEvaluator">
-                <marker>SECURITY</marker>
-                <marker>BUSINESS</marker>
-            </evaluator>
-            <onMismatch>NEUTRAL</onMismatch>
-            <onMatch>DENY</onMatch>
-        </filter>
+        <!-- Enable this filter when BUSINESS and SECURITY logs are enabled -->
+<!--        <filter class="ch.qos.logback.core.filter.EvaluatorFilter">-->
+<!--            <evaluator class="ch.qos.logback.classic.boolex.OnMarkerEvaluator">-->
+<!--                <marker>SECURITY</marker>-->
+<!--                <marker>BUSINESS</marker>-->
+<!--            </evaluator>-->
+<!--            <onMismatch>NEUTRAL</onMismatch>-->
+<!--            <onMatch>DENY</onMatch>-->
+<!--        </filter>-->
         <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
             <!-- rollover daily -->
             <fileNamePattern>${catalina.home}/logs/domibus-%d{yyyy-MM-dd}.%i.log</fileNamePattern>

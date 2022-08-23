@@ -45,12 +45,12 @@
 <!--        <filter class="ch.qos.logback.classic.filter.ThresholdFilter">-->
 <!--            <level>INFO</level>-->
 <!--        </filter>-->
-<!--        &lt;!&ndash; multitenancy: uncomment this-->
-<!--        <filter class="eu.domibus.logging.DomibusLoggerDomainFilter">-->
-<!--            <domain></domain>-->
-<!--            <OnMismatch>DENY</OnMismatch>-->
-<!--        </filter>-->
-<!--        &ndash;&gt;-->
+        <!-- multitenancy: uncomment this
+        <filter class="eu.domibus.logging.DomibusLoggerDomainFilter">
+            <domain></domain>
+            <OnMismatch>DENY</OnMismatch>
+        </filter>
+        -->
 <!--        <filter class="ch.qos.logback.core.filter.EvaluatorFilter">-->
 <!--            <evaluator class="ch.qos.logback.classic.boolex.OnMarkerEvaluator">-->
 <!--                <marker>SECURITY</marker>-->
@@ -76,12 +76,12 @@
 <!--        <filter class="ch.qos.logback.classic.filter.ThresholdFilter">-->
 <!--            <level>INFO</level>-->
 <!--        </filter>-->
-<!--        &lt;!&ndash; multitenancy: uncomment this-->
-<!--        <filter class="eu.domibus.logging.DomibusLoggerDomainFilter">-->
-<!--            <domain></domain>-->
-<!--            <OnMismatch>DENY</OnMismatch>-->
-<!--        </filter>-->
-<!--        &ndash;&gt;-->
+        <!-- multitenancy: uncomment this
+        <filter class="eu.domibus.logging.DomibusLoggerDomainFilter">
+            <domain></domain>
+            <OnMismatch>DENY</OnMismatch>
+        </filter>
+        -->
 <!--        <filter class="ch.qos.logback.core.filter.EvaluatorFilter">-->
 <!--            <evaluator class="ch.qos.logback.classic.boolex.OnMarkerEvaluator">-->
 <!--                <marker>BUSINESS</marker>-->

@@ -6,6 +6,7 @@ import eu.domibus.api.jms.JMSManager;
 import eu.domibus.api.multitenancy.DomainTaskExecutor;
 import eu.domibus.api.security.AuthRole;
 import eu.domibus.api.security.AuthUtils;
+import eu.domibus.api.server.ServerInfoService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
@@ -40,6 +41,8 @@ public class JMSQueuesCountSet implements MetricSet {
 
     private boolean showDLQOnly;
 
+    private ServerInfoService serverInfoService;
+
     /**
      * @param jmsManager
      * @param authUtils
@@ -54,14 +57,33 @@ public class JMSQueuesCountSet implements MetricSet {
         this.showDLQOnly = showDLQOnly;
     }
 
+    public boolean isNodeReady(){
+        String serverName = serverInfoService.getServerName();
+        List<JMSDestination> jmsDestinations = showDLQOnly ? getQueueNamesDLQ() : getQueuesAuthenticated();
+        for (JMSDestination jmsDestination : jmsDestinations) {
+            LOG.debug("Checking if queue is ready:[{}] for node:[{}]",jmsDestination.getName(),serverName);
+            if(jmsDestination.getName().contains(serverName)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean queueBelongsToNode(JMSDestination jmsDestination){
+        String serverName = serverInfoService.getServerName();
+        if(jmsDestination.getName().contains(serverName)) {
+            return true;
+        }
+        return false;
+    }
+
     @Override
     public Map<String, Metric> getMetrics() {
         final Map<String, Metric> gauges = new HashMap<>();
-
         List<JMSDestination> jmsDestinations = showDLQOnly ? getQueueNamesDLQ() : getQueuesAuthenticated();
+        List<JMSDestination> filteredDestinations = jmsDestinations.stream().filter(this::queueBelongsToNode).collect(Collectors.toList());
         LOG.debug("Using queues [{}] for metrics with refreshPeriod=[{}]", jmsDestinations, refreshPeriod);
-
-        for (JMSDestination jmsDestination : jmsDestinations) {
+        for (JMSDestination jmsDestination : filteredDestinations) {
             addQueueCountToMetrics(gauges, jmsDestination, refreshPeriod);
         }
         return gauges;

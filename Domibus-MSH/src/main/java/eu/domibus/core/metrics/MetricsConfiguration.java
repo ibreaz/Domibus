@@ -33,6 +33,7 @@ public class MetricsConfiguration {
     protected static final Logger LOG = LoggerFactory.getLogger(MetricsConfiguration.class);
 
     protected static final Marker STATISTIC_MARKER = MarkerFactory.getMarker("STATISTIC");
+
     public static final String JMS_QUEUES = "jmsQueues";
 
     @Bean
@@ -41,12 +42,25 @@ public class MetricsConfiguration {
     }
 
     @Bean
+    public JmsQueueCountSetConfigurer jmsQueueCountSetConfigurer(MetricRegistry metricRegistry,JMSQueuesCountSet jmsQueuesCountSet,DomibusPropertyProvider domibusPropertyProvider){
+        return new JmsQueueCountSetConfigurer(metricRegistry,jmsQueuesCountSet,domibusPropertyProvider);
+    }
+    @Bean
     public MetricRegistry metricRegistry(DomibusPropertyProvider domibusPropertyProvider,
                                          JMSManager jmsManager, AuthUtils authUtils, DomainTaskExecutor domainTaskExecutor) {
 
         MetricRegistry metricRegistry = createMetricRegistry(domibusPropertyProvider, jmsManager, authUtils, domainTaskExecutor);
         addMetricsToLogs(domibusPropertyProvider, metricRegistry);
         return metricRegistry;
+    }
+
+    @Bean
+    public JMSQueuesCountSet jmsQueuesCountSet(DomibusPropertyProvider domibusPropertyProvider,
+                                               JMSManager jmsManager, AuthUtils authUtils, DomainTaskExecutor domainTaskExecutor){
+        long refreshPeriod = NumberUtils.toLong(domibusPropertyProvider.getProperty(DOMIBUS_METRICS_MONITOR_JMS_QUEUES_REFRESH_PERIOD), 10);
+        boolean showDLQOnly = domibusPropertyProvider.getBooleanProperty(DOMIBUS_METRICS_MONITOR_JMS_QUEUES_SHOW_DLQ_ONLY);
+        return new JMSQueuesCountSet(jmsManager, authUtils, domainTaskExecutor,
+                refreshPeriod, showDLQOnly);
     }
 
 
@@ -77,13 +91,13 @@ public class MetricsConfiguration {
             jmxReporter.start();
         }
 
-        Boolean monitorJMSQueues = domibusPropertyProvider.getBooleanProperty(DOMIBUS_METRICS_MONITOR_JMS_QUEUES);
+       /* Boolean monitorJMSQueues = domibusPropertyProvider.getBooleanProperty(DOMIBUS_METRICS_MONITOR_JMS_QUEUES);
         if (monitorJMSQueues) {
             long refreshPeriod = NumberUtils.toLong(domibusPropertyProvider.getProperty(DOMIBUS_METRICS_MONITOR_JMS_QUEUES_REFRESH_PERIOD), 10);
             boolean showDLQOnly = domibusPropertyProvider.getBooleanProperty(DOMIBUS_METRICS_MONITOR_JMS_QUEUES_SHOW_DLQ_ONLY);
             metricRegistry.register(JMS_QUEUES, new JMSQueuesCountSet(jmsManager, authUtils, domainTaskExecutor,
                     refreshPeriod, showDLQOnly));
-        }
+        }*/
 
         return metricRegistry;
     }

@@ -43,35 +43,46 @@ public class JMSQueuesCountSet implements MetricSet {
 
     private ServerInfoService serverInfoService;
 
+    private boolean cluster;
+
     /**
      * @param jmsManager
      * @param authUtils
      * @param refreshPeriod how long (in seconds) the value will be cached
      * @param showDLQOnly
+     * @param cluster
      */
-    public JMSQueuesCountSet(JMSManager jmsManager, AuthUtils authUtils, DomainTaskExecutor domainTaskExecutor, long refreshPeriod, boolean showDLQOnly) {
+    public JMSQueuesCountSet(JMSManager jmsManager, AuthUtils authUtils, DomainTaskExecutor domainTaskExecutor, long refreshPeriod, boolean showDLQOnly, ServerInfoService serverInfoService, boolean cluster) {
         this.jmsManager = jmsManager;
         this.authUtils = authUtils;
         this.domainTaskExecutor = domainTaskExecutor;
         this.refreshPeriod = refreshPeriod;
         this.showDLQOnly = showDLQOnly;
+        this.serverInfoService = serverInfoService;
+        this.cluster = cluster;
     }
 
-    public boolean isNodeReady(){
+    public boolean isNodeReady() {
+        if (!cluster) {
+            return true;
+        }
         String serverName = serverInfoService.getServerName();
         List<JMSDestination> jmsDestinations = showDLQOnly ? getQueueNamesDLQ() : getQueuesAuthenticated();
         for (JMSDestination jmsDestination : jmsDestinations) {
-            LOG.debug("Checking if queue is ready:[{}] for node:[{}]",jmsDestination.getName(),serverName);
-            if(jmsDestination.getName().contains(serverName)) {
+            LOG.debug("Checking if queue is ready:[{}] for node:[{}]", jmsDestination.getName(), serverName);
+            if (jmsDestination.getName().contains(serverName)) {
                 return true;
             }
         }
         return false;
     }
 
-    private boolean queueBelongsToNode(JMSDestination jmsDestination){
+    private boolean queueBelongsToNode(JMSDestination jmsDestination) {
+        if (!cluster) {
+            return true;
+        }
         String serverName = serverInfoService.getServerName();
-        if(jmsDestination.getName().contains(serverName)) {
+        if (jmsDestination.getName().contains(serverName)) {
             return true;
         }
         return false;

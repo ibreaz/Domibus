@@ -96,7 +96,7 @@ public class MetricsConfigurationTest {
             Assert.assertEquals("threads", name);
 
             metricRegistry.register(name = withCapture(), withAny(new JMSQueuesCountSet(jmsManager, authUtils, domainTaskExecutor,
-                    10L, false)));
+                    10L, false,null, false)));
             Assert.assertEquals(MetricsConfiguration.JMS_QUEUES, name);
 
         }};

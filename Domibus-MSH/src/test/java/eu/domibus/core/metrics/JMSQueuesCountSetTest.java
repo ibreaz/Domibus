@@ -34,7 +34,7 @@ public class JMSQueuesCountSetTest {
     @Test
     public void test_GetMetrics_FromDLQ() {
         //tested class
-        JMSQueuesCountSet jmsQueuesCountSet = new JMSQueuesCountSet(jmsManager, authUtils, domainTaskExecutor, 20, true);
+        JMSQueuesCountSet jmsQueuesCountSet = new JMSQueuesCountSet(jmsManager, authUtils, domainTaskExecutor, 20, true,null, false);
 
         final Map<String, JMSDestination> jmsDestinationList = new TreeMap<>();
         final long nbMessages = 20;
@@ -62,7 +62,7 @@ public class JMSQueuesCountSetTest {
     @Test
     public void test_GetMetrics_FromQueues() {
         //tested class
-        JMSQueuesCountSet jmsQueuesCountSet = new JMSQueuesCountSet(jmsManager, authUtils, domainTaskExecutor, 20, false);
+        JMSQueuesCountSet jmsQueuesCountSet = new JMSQueuesCountSet(jmsManager, authUtils, domainTaskExecutor, 20, false,null, false);
 
         final Map<String, JMSDestination> jmsDestinationList = new TreeMap<>();
         final long nbMessages = 20;
@@ -90,7 +90,7 @@ public class JMSQueuesCountSetTest {
     @Test
     public void test_getQueues() {
         //tested class
-        JMSQueuesCountSet jmsQueuesCountSet = new JMSQueuesCountSet(jmsManager, authUtils, domainTaskExecutor, 20, false);
+        JMSQueuesCountSet jmsQueuesCountSet = new JMSQueuesCountSet(jmsManager, authUtils, domainTaskExecutor, 20, false,null, false);
 
         final Map<String, JMSDestination> jmsDestinationList = new TreeMap<>();
         final long nbMessages = 20;
@@ -118,7 +118,7 @@ public class JMSQueuesCountSetTest {
     @Test
     public void test_getQueuesAuthenticated() {
         //tested class
-        JMSQueuesCountSet jmsQueuesCountSet = new JMSQueuesCountSet(jmsManager, authUtils, domainTaskExecutor, 20, false);
+        JMSQueuesCountSet jmsQueuesCountSet = new JMSQueuesCountSet(jmsManager, authUtils, domainTaskExecutor, 20, false,null, false);
 
         new Expectations() {{
             authUtils.runFunctionWithSecurityContext((AuthenticatedFunction) any, anyString, anyString, (AuthRole)any);

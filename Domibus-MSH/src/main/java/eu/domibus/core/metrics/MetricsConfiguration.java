@@ -9,8 +9,10 @@ import com.codahale.metrics.jvm.GarbageCollectorMetricSet;
 import com.codahale.metrics.jvm.MemoryUsageGaugeSet;
 import eu.domibus.api.jms.JMSManager;
 import eu.domibus.api.multitenancy.DomainTaskExecutor;
+import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.AuthUtils;
+import eu.domibus.api.server.ServerInfoService;
 import org.apache.commons.lang3.math.NumberUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,9 +44,10 @@ public class MetricsConfiguration {
     }
 
     @Bean
-    public JmsQueueCountSetConfigurer jmsQueueCountSetConfigurer(MetricRegistry metricRegistry,JMSQueuesCountSet jmsQueuesCountSet,DomibusPropertyProvider domibusPropertyProvider){
-        return new JmsQueueCountSetConfigurer(metricRegistry,jmsQueuesCountSet,domibusPropertyProvider);
+    public JmsQueueCountSetConfigurer jmsQueueCountSetConfigurer(MetricRegistry metricRegistry, JMSQueuesCountSet jmsQueuesCountSet, DomibusPropertyProvider domibusPropertyProvider) {
+        return new JmsQueueCountSetConfigurer(metricRegistry, jmsQueuesCountSet, domibusPropertyProvider);
     }
+
     @Bean
     public MetricRegistry metricRegistry(DomibusPropertyProvider domibusPropertyProvider,
                                          JMSManager jmsManager, AuthUtils authUtils, DomainTaskExecutor domainTaskExecutor) {
@@ -56,11 +59,12 @@ public class MetricsConfiguration {
 
     @Bean
     public JMSQueuesCountSet jmsQueuesCountSet(DomibusPropertyProvider domibusPropertyProvider,
-                                               JMSManager jmsManager, AuthUtils authUtils, DomainTaskExecutor domainTaskExecutor){
+                                               JMSManager jmsManager, AuthUtils authUtils, DomainTaskExecutor domainTaskExecutor, ServerInfoService serverInfoService, DomibusConfigurationService domibusConfigurationService) {
         long refreshPeriod = NumberUtils.toLong(domibusPropertyProvider.getProperty(DOMIBUS_METRICS_MONITOR_JMS_QUEUES_REFRESH_PERIOD), 10);
         boolean showDLQOnly = domibusPropertyProvider.getBooleanProperty(DOMIBUS_METRICS_MONITOR_JMS_QUEUES_SHOW_DLQ_ONLY);
+        boolean clusterDeployment = domibusConfigurationService.isClusterDeployment();
         return new JMSQueuesCountSet(jmsManager, authUtils, domainTaskExecutor,
-                refreshPeriod, showDLQOnly);
+                refreshPeriod, showDLQOnly, serverInfoService, clusterDeployment);
     }
 
 

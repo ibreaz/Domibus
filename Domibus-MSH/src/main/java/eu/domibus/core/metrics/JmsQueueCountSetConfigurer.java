@@ -28,7 +28,7 @@ public class JmsQueueCountSetConfigurer {
         this.domibusPropertyProvider = domibusPropertyProvider;
     }
 
-    @Scheduled(fixedDelay = 10000)
+    @Scheduled(fixedDelay = 30000)
     public void registerQueues() {
         Boolean monitorJMSQueues = domibusPropertyProvider.getBooleanProperty(DOMIBUS_METRICS_MONITOR_JMS_QUEUES);
         if (monitorJMSQueues) {

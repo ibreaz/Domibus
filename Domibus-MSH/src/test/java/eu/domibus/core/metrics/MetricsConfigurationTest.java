@@ -94,11 +94,6 @@ public class MetricsConfigurationTest {
 
             metricRegistry.register(name = withCapture(), withAny(new CachedThreadStatesGaugeSet(10, TimeUnit.SECONDS)));
             Assert.assertEquals("threads", name);
-
-            metricRegistry.register(name = withCapture(), withAny(new JMSQueuesCountSet(jmsManager, authUtils, domainTaskExecutor,
-                    10L, false,null, false)));
-            Assert.assertEquals(MetricsConfiguration.JMS_QUEUES, name);
-
         }};
     }
 }

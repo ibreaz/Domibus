@@ -44,8 +44,8 @@ public class MetricsConfiguration {
     }
 
     @Bean
-    public JmsQueueCountSetConfigurer jmsQueueCountSetConfigurer(MetricRegistry metricRegistry, JMSQueuesCountSet jmsQueuesCountSet, DomibusPropertyProvider domibusPropertyProvider) {
-        return new JmsQueueCountSetConfigurer(metricRegistry, jmsQueuesCountSet, domibusPropertyProvider);
+    public JmsQueueCountSetScheduler jmsQueueCountSetConfigurer(MetricRegistry metricRegistry, JMSQueuesCountSet jmsQueuesCountSet, DomibusPropertyProvider domibusPropertyProvider) {
+        return new JmsQueueCountSetScheduler(metricRegistry, jmsQueuesCountSet, domibusPropertyProvider);
     }
 
     @Bean

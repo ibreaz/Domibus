@@ -1,7 +1,6 @@
 package eu.domibus.core.metrics;
 
 import com.codahale.metrics.MetricRegistry;
-import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -10,14 +9,14 @@ import org.springframework.scheduling.annotation.Scheduled;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_METRICS_MONITOR_JMS_QUEUES;
 
 /**
- * Implements {@code MetricSet} for JMSQueues counts
+ * Scheduler class checking that the queues are properly initiated in cluster environment before adding them to the metrics.
  *
- * @author Catalin Enache
+ * @author Thomas Dussart
  * @since 4.2.12
  */
-public class JmsQueueCountSetConfigurer {
+public class JmsQueueCountSetScheduler {
 
-    protected static final Logger LOG = LoggerFactory.getLogger(JmsQueueCountSetConfigurer.class);
+    protected static final Logger LOG = LoggerFactory.getLogger(JmsQueueCountSetScheduler.class);
 
     public static final String JMS_QUEUES = "jmsQueues";
 
@@ -29,7 +28,7 @@ public class JmsQueueCountSetConfigurer {
 
     private Boolean registered = false;
 
-    public JmsQueueCountSetConfigurer(MetricRegistry metricRegistry, JMSQueuesCountSet jmsQueuesCountSet, DomibusPropertyProvider domibusPropertyProvider) {
+    public JmsQueueCountSetScheduler(MetricRegistry metricRegistry, JMSQueuesCountSet jmsQueuesCountSet, DomibusPropertyProvider domibusPropertyProvider) {
         this.metricRegistry = metricRegistry;
         this.jmsQueuesCountSet = jmsQueuesCountSet;
         this.domibusPropertyProvider = domibusPropertyProvider;

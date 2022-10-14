@@ -37,7 +37,7 @@ public class JmsQueueCountSetScheduler{
         this.domibusPropertyProvider = domibusPropertyProvider;
     }
 
-    public boolean registerQueues() {
+    protected boolean registerQueues() {
         Boolean monitorJMSQueues = domibusPropertyProvider.getBooleanProperty(DOMIBUS_METRICS_MONITOR_JMS_QUEUES);
         if (!monitorJMSQueues) {
             return true;
@@ -54,7 +54,7 @@ public class JmsQueueCountSetScheduler{
         return false;
     }
 
-    private boolean isQueueMetricsRegistered() {
+    protected boolean isQueueMetricsRegistered() {
         return metricRegistry.getMetrics().keySet().stream().anyMatch(keyName -> keyName.startsWith(JMS_QUEUES));
     }
 
@@ -64,7 +64,7 @@ public class JmsQueueCountSetScheduler{
         timer.schedule(new TimerTask() {
             @Override
             public void run() {
-                LOG.trace("Execute timer to register queues.");
+                LOG.info("Execute timer to register queues metrics gauge.");
                 boolean registered = JmsQueueCountSetScheduler.this.registerQueues();
                 if(registered){
                     cancel();

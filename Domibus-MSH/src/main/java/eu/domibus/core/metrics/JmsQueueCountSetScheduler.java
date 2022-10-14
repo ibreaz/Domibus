@@ -2,9 +2,14 @@ package eu.domibus.core.metrics;
 
 import com.codahale.metrics.MetricRegistry;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.core.spring.DomibusContextRefreshedListener;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.event.ContextStartedEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
+
+import java.util.TimerTask;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_METRICS_MONITOR_JMS_QUEUES;
 
@@ -14,7 +19,7 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
  * @author Thomas Dussart
  * @since 4.2.12
  */
-public class JmsQueueCountSetScheduler {
+public class JmsQueueCountSetScheduler{
 
     protected static final Logger LOG = LoggerFactory.getLogger(JmsQueueCountSetScheduler.class);
 
@@ -32,24 +37,40 @@ public class JmsQueueCountSetScheduler {
         this.domibusPropertyProvider = domibusPropertyProvider;
     }
 
-    @Scheduled(fixedDelay = 30000)
-    public void registerQueues() {
+    public boolean registerQueues() {
         Boolean monitorJMSQueues = domibusPropertyProvider.getBooleanProperty(DOMIBUS_METRICS_MONITOR_JMS_QUEUES);
         if (!monitorJMSQueues) {
-            return;
+            return true;
         }
         if (isQueueMetricsRegistered()) {
             LOG.trace("Queue metrics with key prefix:[{}] already registered on server", JMS_QUEUES);
-            return;
+            return true;
         }
         if (jmsQueuesCountSet.isNodeReady()) {
             LOG.debug("Registering Queue metrics with key:[{}] on node server", JMS_QUEUES);
             metricRegistry.register(JMS_QUEUES, jmsQueuesCountSet);
+            return true;
         }
+        return false;
     }
 
     private boolean isQueueMetricsRegistered() {
         return metricRegistry.getMetrics().keySet().stream().anyMatch(keyName -> keyName.startsWith(JMS_QUEUES));
+    }
+
+    @EventListener
+    public void handleContextRefreshEvent(ContextStartedEvent ctxStartEvt) {
+        java.util.Timer timer = new java.util.Timer();
+        timer.schedule(new TimerTask() {
+            @Override
+            public void run() {
+                LOG.trace("Execute timer to register queues.");
+                boolean registered = JmsQueueCountSetScheduler.this.registerQueues();
+                if(registered){
+                    cancel();
+                }
+            }
+        }, 20, 1000);
     }
 
 }

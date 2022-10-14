@@ -67,6 +67,7 @@ public class JmsQueueCountSetScheduler{
                 LOG.info("Execute timer to register queues metrics gauge.");
                 boolean registered = JmsQueueCountSetScheduler.this.registerQueues();
                 if(registered){
+                    LOG.info("Queues metrics gauge registered. Canceling timer");
                     cancel();
                 }
             }

@@ -26,8 +26,6 @@ public class JmsQueueCountSetScheduler {
 
     private DomibusPropertyProvider domibusPropertyProvider;
 
-    private Boolean registered = false;
-
     public JmsQueueCountSetScheduler(MetricRegistry metricRegistry, JMSQueuesCountSet jmsQueuesCountSet, DomibusPropertyProvider domibusPropertyProvider) {
         this.metricRegistry = metricRegistry;
         this.jmsQueuesCountSet = jmsQueuesCountSet;
@@ -37,15 +35,21 @@ public class JmsQueueCountSetScheduler {
     @Scheduled(fixedDelay = 30000)
     public void registerQueues() {
         Boolean monitorJMSQueues = domibusPropertyProvider.getBooleanProperty(DOMIBUS_METRICS_MONITOR_JMS_QUEUES);
-        if (monitorJMSQueues) {
-            if (metricRegistry.getMetrics().keySet().stream().anyMatch(keyName -> keyName.startsWith(JMS_QUEUES))) {
-                LOG.trace("Queue metrics with key prefix:[{}] already registered on server", JMS_QUEUES);
-                return;
-            }
-            if (jmsQueuesCountSet.isNodeReady()) {
-                LOG.debug("Registering Queue metrics with key:[{}] on node server", JMS_QUEUES);
-                metricRegistry.register(JMS_QUEUES, jmsQueuesCountSet);
-            }
+        if (!monitorJMSQueues) {
+            return;
+        }
+        if (isQueueMetricsRegistered()) {
+            LOG.trace("Queue metrics with key prefix:[{}] already registered on server", JMS_QUEUES);
+            return;
+        }
+        if (jmsQueuesCountSet.isNodeReady()) {
+            LOG.debug("Registering Queue metrics with key:[{}] on node server", JMS_QUEUES);
+            metricRegistry.register(JMS_QUEUES, jmsQueuesCountSet);
         }
     }
+
+    private boolean isQueueMetricsRegistered() {
+        return metricRegistry.getMetrics().keySet().stream().anyMatch(keyName -> keyName.startsWith(JMS_QUEUES));
+    }
+
 }

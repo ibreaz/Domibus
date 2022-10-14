@@ -66,13 +66,11 @@ public class JMSQueuesCountSet implements MetricSet {
         if (!cluster) {
             return true;
         }
-        String serverName = serverInfoService.getServerName();
         List<JMSDestination> jmsDestinations = showDLQOnly ? getQueueNamesDLQ() : getQueuesAuthenticated();
         for (JMSDestination jmsDestination : jmsDestinations) {
-            LOG.debug("Checking if queue is ready:[{}] for node:[{}]", jmsDestination.getName(), serverName);
-            if (jmsDestination.getName().contains(serverName)) {
-                return true;
-            }
+           if(queueBelongsToNode(jmsDestination)){
+               return true;
+           }
         }
         return false;
     }
@@ -82,6 +80,7 @@ public class JMSQueuesCountSet implements MetricSet {
             return true;
         }
         String serverName = serverInfoService.getServerName();
+        LOG.debug("Checking if queue:[{}] belongs to node:[{}]", jmsDestination.getName(), serverName);
         if (jmsDestination.getName().contains(serverName)) {
             return true;
         }

@@ -2,13 +2,10 @@ package eu.domibus.core.metrics;
 
 import com.codahale.metrics.MetricRegistry;
 import eu.domibus.api.property.DomibusPropertyProvider;
-import eu.domibus.core.spring.DomibusContextRefreshedListener;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.context.event.ContextStartedEvent;
-import org.springframework.context.event.EventListener;
-import org.springframework.scheduling.annotation.Scheduled;
 
+import javax.annotation.PostConstruct;
 import java.util.TimerTask;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_METRICS_MONITOR_JMS_QUEUES;
@@ -19,7 +16,7 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
  * @author Thomas Dussart
  * @since 4.2.12
  */
-public class JmsQueueCountSetScheduler{
+public class JmsQueueCountSetScheduler {
 
     protected static final Logger LOG = LoggerFactory.getLogger(JmsQueueCountSetScheduler.class);
 
@@ -30,6 +27,8 @@ public class JmsQueueCountSetScheduler{
     private JMSQueuesCountSet jmsQueuesCountSet;
 
     private DomibusPropertyProvider domibusPropertyProvider;
+
+    private java.util.Timer timer;
 
     public JmsQueueCountSetScheduler(MetricRegistry metricRegistry, JMSQueuesCountSet jmsQueuesCountSet, DomibusPropertyProvider domibusPropertyProvider) {
         this.metricRegistry = metricRegistry;
@@ -58,9 +57,10 @@ public class JmsQueueCountSetScheduler{
         return metricRegistry.getMetrics().keySet().stream().anyMatch(keyName -> keyName.startsWith(JMS_QUEUES));
     }
 
-    @EventListener
-    public void handleContextRefreshEvent(ContextStartedEvent ctxStartEvt) {
-        java.util.Timer timer = new java.util.Timer();
+    @PostConstruct
+    public void init() {
+        LOG.info("Context initialized.");
+        this.timer = new java.util.Timer();
         timer.schedule(new TimerTask() {
             @Override
             public void run() {
@@ -73,5 +73,4 @@ public class JmsQueueCountSetScheduler{
             }
         }, 20, 1000);
     }
-
 }

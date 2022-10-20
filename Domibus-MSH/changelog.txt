@@ -1,3 +1,5 @@
+Domibus 4.2.12:
+- Added a timer in order to load drop wizzard queue metrics after application initialization.
 Domibus 4.2.11
 - Added a new property domibus.jms.internal.address.expression - to ignore internal JMS addresses in Wildfly when building the address mappings
 - Disable business, security and statistics logging in the default logback configuration

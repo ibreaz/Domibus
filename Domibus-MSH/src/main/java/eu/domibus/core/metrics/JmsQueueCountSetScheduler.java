@@ -2,6 +2,7 @@ package eu.domibus.core.metrics;
 
 import com.codahale.metrics.MetricRegistry;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import org.apache.commons.lang3.BooleanUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -22,6 +23,10 @@ public class JmsQueueCountSetScheduler {
 
     public static final String JMS_QUEUES = "jmsQueues";
 
+    public static final int DELAY=20;
+
+    public static final int PERIOD=1000;
+
     private MetricRegistry metricRegistry;
 
     private JMSQueuesCountSet jmsQueuesCountSet;
@@ -38,7 +43,7 @@ public class JmsQueueCountSetScheduler {
 
     protected boolean registerQueues() {
         Boolean monitorJMSQueues = domibusPropertyProvider.getBooleanProperty(DOMIBUS_METRICS_MONITOR_JMS_QUEUES);
-        if (!monitorJMSQueues) {
+        if (BooleanUtils.isFalse(monitorJMSQueues)) {
             return true;
         }
         if (isQueueMetricsRegistered()) {
@@ -61,6 +66,7 @@ public class JmsQueueCountSetScheduler {
     public void init() {
         LOG.info("Context initialized.");
         this.timer = new java.util.Timer();
+
         timer.schedule(new TimerTask() {
             @Override
             public void run() {
@@ -71,6 +77,7 @@ public class JmsQueueCountSetScheduler {
                     cancel();
                 }
             }
-        }, 20, 1000);
+        }, DELAY, PERIOD);
     }
+
 }

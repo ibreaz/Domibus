@@ -9,6 +9,7 @@ import eu.domibus.api.security.AuthUtils;
 import eu.domibus.api.server.ServerInfoService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.ArrayList;
@@ -63,7 +64,7 @@ public class JMSQueuesCountSet implements MetricSet {
     }
 
     public boolean isNodeReady() {
-        if (!cluster) {
+        if (BooleanUtils.isFalse(cluster)) {
             return true;
         }
         List<JMSDestination> jmsDestinations = showDLQOnly ? getQueueNamesDLQ() : getQueuesAuthenticated();
@@ -76,7 +77,7 @@ public class JMSQueuesCountSet implements MetricSet {
     }
 
     private boolean queueBelongsToNode(JMSDestination jmsDestination) {
-        if (!cluster) {
+        if (BooleanUtils.isFalse(cluster)) {
             return true;
         }
         String serverName = serverInfoService.getServerName();

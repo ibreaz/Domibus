@@ -23,9 +23,9 @@ public class JmsQueueCountSetScheduler {
 
     public static final String JMS_QUEUES = "jmsQueues";
 
-    public static final int DELAY=20;
+    public static final int DELAY = 20;
 
-    public static final int PERIOD=1000;
+    public static final int PERIOD = 1000;
 
     private MetricRegistry metricRegistry;
 
@@ -47,7 +47,7 @@ public class JmsQueueCountSetScheduler {
             return true;
         }
         if (isQueueMetricsRegistered()) {
-            LOG.trace("Queue metrics with key prefix:[{}] already registered on server", JMS_QUEUES);
+            LOG.debug("Queue metrics with key prefix:[{}] already registered on server", JMS_QUEUES);
             return true;
         }
         if (jmsQueuesCountSet.isNodeReady()) {
@@ -64,6 +64,10 @@ public class JmsQueueCountSetScheduler {
 
     @PostConstruct
     public void init() {
+        Boolean monitorJMSQueues = domibusPropertyProvider.getBooleanProperty(DOMIBUS_METRICS_MONITOR_JMS_QUEUES);
+        if(BooleanUtils.isFalse(monitorJMSQueues)){
+            return;
+        }
         LOG.info("Context initialized.");
         this.timer = new java.util.Timer();
 
@@ -72,7 +76,7 @@ public class JmsQueueCountSetScheduler {
             public void run() {
                 LOG.info("Execute timer to register queues metrics gauge.");
                 boolean registered = JmsQueueCountSetScheduler.this.registerQueues();
-                if(registered){
+                if (registered) {
                     LOG.info("Queues metrics gauge registered. Canceling timer");
                     cancel();
                 }

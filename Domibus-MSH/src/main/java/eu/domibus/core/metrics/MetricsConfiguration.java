@@ -61,7 +61,7 @@ public class MetricsConfiguration {
     @Bean
     public JMSQueuesCountSet jmsQueuesCountSet(DomibusPropertyProvider domibusPropertyProvider,
                                                JMSManager jmsManager, AuthUtils authUtils, DomainTaskExecutor domainTaskExecutor, ServerInfoService serverInfoService, DomibusConfigurationService domibusConfigurationService) {
-        long refreshPeriod = NumberUtils.toLong(domibusPropertyProvider.getProperty(DOMIBUS_METRICS_MONITOR_JMS_QUEUES_REFRESH_PERIOD), 10);
+        long refreshPeriod = domibusPropertyProvider.getLongProperty(DOMIBUS_METRICS_MONITOR_JMS_QUEUES_REFRESH_PERIOD);
         boolean showDLQOnly = domibusPropertyProvider.getBooleanProperty(DOMIBUS_METRICS_MONITOR_JMS_QUEUES_SHOW_DLQ_ONLY);
         boolean clusterDeployment = domibusConfigurationService.isClusterDeployment();
         return new JMSQueuesCountSet(jmsManager, authUtils, domainTaskExecutor,

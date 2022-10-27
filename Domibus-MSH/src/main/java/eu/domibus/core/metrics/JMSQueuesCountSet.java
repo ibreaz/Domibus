@@ -47,10 +47,13 @@ public class JMSQueuesCountSet implements MetricSet {
     private boolean cluster;
 
     /**
+     *
      * @param jmsManager
      * @param authUtils
-     * @param refreshPeriod how long (in seconds) the value will be cached
+     * @param domainTaskExecutor
+     * @param refreshPeriod
      * @param showDLQOnly
+     * @param serverInfoService
      * @param cluster
      */
     public JMSQueuesCountSet(JMSManager jmsManager, AuthUtils authUtils, DomainTaskExecutor domainTaskExecutor, long refreshPeriod, boolean showDLQOnly, ServerInfoService serverInfoService, boolean cluster) {
@@ -65,6 +68,7 @@ public class JMSQueuesCountSet implements MetricSet {
 
     public boolean isNodeReady() {
         if (BooleanUtils.isFalse(cluster)) {
+            LOG.trace("This is not a cluster, no need to look up for the destinations.");
             return true;
         }
         List<JMSDestination> jmsDestinations = showDLQOnly ? getQueueNamesDLQ() : getQueuesAuthenticated();
@@ -82,10 +86,7 @@ public class JMSQueuesCountSet implements MetricSet {
         }
         String serverName = serverInfoService.getServerName();
         LOG.debug("Checking if queue:[{}] belongs to node:[{}]", jmsDestination.getName(), serverName);
-        if (jmsDestination.getName().contains(serverName)) {
-            return true;
-        }
-        return false;
+        return jmsDestination.getName().contains(serverName);
     }
 
     @Override

@@ -28,7 +28,7 @@
         <cxf.version>3.4.5</cxf.version>
         <wss4j.ws.security.version>2.3.3</wss4j.ws.security.version>
         <spring.version>5.3.20</spring.version>
-        <spring.security.version>5.6.5</spring.security.version>
+        <spring.security.version>5.6.9</spring.security.version>
         <hibernate.version>5.4.25.Final</hibernate.version>
         <hibernate.validator.version>6.1.5.Final</hibernate.validator.version>
         <glassfish.javax.el.version>3.0.0</glassfish.javax.el.version>
@@ -51,7 +51,7 @@
         <org.mapstruct.version>1.3.1.Final</org.mapstruct.version>
         <jackson.version>2.13.2</jackson.version>
         <!-- see project-check-exclude.xml file -->
-        <jackson-databind.version>2.13.2.2</jackson-databind.version>
+        <jackson-databind.version>2.13.4.2</jackson-databind.version>
         <commons-test.version>4.2</commons-test.version>
         <freemarker.version>2.3.29</freemarker.version>
         <mail.version>1.6.2</mail.version>
@@ -112,7 +112,7 @@
         <guava.version>28.0-jre</guava.version>
         <joda.version>2.4</joda.version>
         <findbugs.version>3.0.2</findbugs.version>
-        <opencsv.version>5.0</opencsv.version>
+        <opencsv.version>5.7.1</opencsv.version>
         <gson.version>2.8.9</gson.version>
         <javaee-api.version>8.0.1</javaee-api.version>
         <junit.version>4.12</junit.version>

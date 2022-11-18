@@ -31,7 +31,7 @@ class Domibus{
     def allDomainsProperties = null;
     def allDomains = null;
 
-    // sleepDelay value is increased to 10 s because of execution in Docker containers
+    // sleepDelay value is increased to 10 s because of execution in Docker containers ...
     def sleepDelay = 10_000
 
     def dbConnections = [:]

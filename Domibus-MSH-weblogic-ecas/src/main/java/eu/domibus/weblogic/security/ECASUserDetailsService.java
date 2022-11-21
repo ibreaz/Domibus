@@ -179,6 +179,9 @@ public class ECASUserDetailsService implements AuthenticationUserDetailsService<
         }
 
         final String[] domainCodesFromLDAPArray = domainCodesFromLDAP.toArray(new String[0]);
+        LOG.info("domainCodesFromLDAP are [{}]", domainCodesFromLDAPArray);
+
+        LOG.info("domainService.getDomains() returns [{}]", domainService.getDomains());
         Domain defaultDomain = domainService.getDomains().stream()
                 .filter(domain -> StringUtils.equalsAny(domain.getCode(), domainCodesFromLDAPArray))
                 .findFirst()

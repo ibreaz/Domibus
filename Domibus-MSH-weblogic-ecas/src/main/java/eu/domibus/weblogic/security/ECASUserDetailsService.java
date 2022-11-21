@@ -8,6 +8,7 @@ import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.AuthRole;
 import eu.domibus.api.security.DomibusUserDetails;
+import eu.domibus.core.multitenancy.DomibusDomainException;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.web.security.DomibusUserDetailsImpl;
@@ -182,12 +183,15 @@ public class ECASUserDetailsService implements AuthenticationUserDetailsService<
         LOG.info("domainCodesFromLDAP are [{}]", domainCodesFromLDAPArray);
 
         LOG.info("domainService.getDomains() returns [{}]", domainService.getDomains());
-        Domain defaultDomain = domainService.getDomains().stream()
+        Optional<Domain> defaultDomain = domainService.getDomains().stream()
                 .filter(domain -> StringUtils.equalsAny(domain.getCode(), domainCodesFromLDAPArray))
-                .findFirst()
-                .orElse(null);
-        LOG.info("assigned multitenancy default domain is [{}]", defaultDomain);
-        return defaultDomain;
+                .findFirst();
+        if (defaultDomain.isPresent()) {
+            LOG.info("assigned multitenancy default domain is [{}]", defaultDomain);
+            return defaultDomain.get();
+        } else {
+            throw new DomibusDomainException("Could not find a domibus domain matching any LDAP domains.");
+        }
     }
 
     protected Set<String> getAvailableDomainCodes(Set<String> domainCodesFromLDAP, GrantedAuthority highestAuthority) {

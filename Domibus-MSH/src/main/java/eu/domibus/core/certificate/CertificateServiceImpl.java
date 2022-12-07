@@ -472,8 +472,10 @@ public class CertificateServiceImpl implements CertificateService {
         try (PemReader reader = new PemReader(new StringReader(chain))) {
             CertificateFactory cf;
             if(provider == null) {
+                LOG.debug("Loading Certificate factory with default provider");
                 cf = CertificateFactory.getInstance("X509");
             } else {
+                LOG.debug("Loading Certificate factory with provider:[{}]",provider);
                 cf = CertificateFactory.getInstance("X509", provider);
             }
             PemObject o;

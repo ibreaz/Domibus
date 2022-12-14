@@ -141,10 +141,10 @@ public class CertificateServiceImplTest {
     }
 
     @Test
-    public void testCertificateChain() throws CertificateException {
+    public void testCertificateChain() throws CertificateException, NoSuchProviderException {
 
         InputStream in = new ByteArrayInputStream(TEST_CERTIFICATE_CONTENT_PEM.getBytes());
-        CertificateFactory certFactory = CertificateFactory.getInstance("X.509");
+        CertificateFactory certFactory = CertificateFactory.getInstance("X.509", "BC");
         final java.security.cert.Certificate certificate = certFactory.generateCertificate(in);
         System.out.println(certificate);
 
@@ -686,7 +686,7 @@ public class CertificateServiceImplTest {
 
     @Test
     public void testConvertCertificateContent()  {
-        String subject = "OU=DEV, O=DIGIT, EMAILADDRESS=uumds@uumds.eu, C=BE, ST=Belgium, CN=UUMDS tests client certificate VALID";
+        String subject = "CN=UUMDS tests client certificate VALID,ST=Belgium,C=BE,E=uumds@uumds.eu,O=DIGIT,OU=DEV";
         String fingerprint = "ac5493f0e0032f060d37596b28b3e0533bd92a7a";
 
         TrustStoreEntry entry = this.certificateService.convertCertificateContent(TEST_CERTIFICATE_CONTENT_PEM);

@@ -273,7 +273,7 @@ public class DomibusCertificateValidatorIT {
 
     private X509Certificate getCertificate(String filename) throws CertificateException, NoSuchProviderException {
 
-        CertificateFactory fact = CertificateFactory.getInstance("X.509", "BC");
+        CertificateFactory fact = CertificateFactory.getInstance("X.509");
         return (X509Certificate) fact.generateCertificate(
                 getClass().getResourceAsStream(RESOURCE_PATH + filename));
 

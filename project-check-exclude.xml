@@ -365,17 +365,11 @@
     </suppress>
     <suppress>
         <notes><![CDATA[
-   file name: cxf-rt-bindings-soap-3.4.5.jar
+   file name: cxf-rt-.*.jar
    ]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-bindings\-soap@.*$</packageUrl>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-.*@.*$</packageUrl>
         <cve>CVE-2022-46363</cve>
-    </suppress>
-    <suppress>
-        <notes><![CDATA[
-   file name: cxf-rt-*.jar
-   ]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt@.*$</packageUrl>
-        <cve>CVE-2022-46363</cve>
+        <cve>CVE-2022-46364</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[

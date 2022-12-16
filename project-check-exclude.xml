@@ -372,9 +372,9 @@
     </suppress>
     <suppress>
         <notes><![CDATA[
-   file name: cxf-rt-wsdl-3.4.5.jar
+   file name: cxf-rt-*.jar
    ]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-wsdl@.*$</packageUrl>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt@.*$</packageUrl>
         <cve>CVE-2022-46363</cve>
     </suppress>
     <suppress>

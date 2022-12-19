@@ -42,6 +42,7 @@ import org.apache.http.client.config.RequestConfig;
 import org.apache.http.client.methods.*;
 import org.apache.http.client.protocol.HttpClientContext;
 import org.apache.http.config.RegistryBuilder;
+import org.apache.http.config.SocketConfig;
 import org.apache.http.conn.HttpClientConnectionManager;
 import org.apache.http.conn.routing.HttpRoute;
 import org.apache.http.conn.routing.HttpRoutePlanner;
@@ -355,16 +356,22 @@ public class CommonsDataLoader implements DataLoader {
 
 		httpClientBuilder = configCredentials(httpClientBuilder, url);
 
-		final RequestConfig.Builder custom = RequestConfig.custom();
-		custom.setSocketTimeout(timeoutSocket);
-		custom.setConnectTimeout(timeoutConnection);
-		custom.setRedirectsEnabled(redirectsEnabled);
-		custom.setCookieSpec(CookieSpecs.STANDARD); // to allow interoperability with RFC 6265 cookies
+		final RequestConfig.Builder requestConfigBuilder = RequestConfig.custom();
+		requestConfigBuilder.setSocketTimeout(timeoutSocket);
+		requestConfigBuilder.setConnectTimeout(timeoutConnection);
+		requestConfigBuilder.setRedirectsEnabled(redirectsEnabled);
+		requestConfigBuilder.setCookieSpec(CookieSpecs.STANDARD); // to allow interoperability with RFC 6265 cookies
 
-		final RequestConfig requestConfig = custom.build();
-		httpClientBuilder = httpClientBuilder.setDefaultRequestConfig(requestConfig);
+		final SocketConfig.Builder socketConfigBuilder = SocketConfig.custom();
+		socketConfigBuilder.setSoTimeout(timeoutSocket);
+
+		final RequestConfig requestConfig = requestConfigBuilder.build();
+		httpClientBuilder.setDefaultRequestConfig(requestConfig);
+
+		final SocketConfig socketConfig = socketConfigBuilder.build();
+		httpClientBuilder.setDefaultSocketConfig(socketConfig);
+
 		httpClientBuilder.setConnectionManager(getConnectionManager());
-
 		httpClientBuilder.setRetryHandler(retryHandler);
 		httpClientBuilder.setServiceUnavailableRetryStrategy(serviceUnavailableRetryStrategy);
 

@@ -46,6 +46,7 @@
              To mitigate the issue, we need to limit RMI access to trusted users only.
              In Domibus, RMI is not used. -->
         <cve>CVE-2017-15708</cve>
+        <!-- MEDIUM vulnerability, Domibus does not use the Net's FTP client -->
         <cve>CVE-2021-37533</cve>
         <!-- Transitive dependency from OpenCSV - Export CSV feature is only available to logged in users -->
         <vulnerabilityName>Remote code execution</vulnerabilityName>
@@ -270,6 +271,7 @@
    file name: woodstox-core-6.2.6.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/com\.fasterxml\.woodstox/woodstox\-core@.*$</packageUrl>
+        <!-- In Domibus we do not run the woodstock XML parser on user supplied input -->
         <vulnerabilityName>CVE-2022-40152</vulnerabilityName>
     </suppress>
     <suppress>
@@ -279,6 +281,7 @@
         <packageUrl regex="true">^pkg:maven/commons\-beanutils/commons\-beanutils@.*$</packageUrl>
         <cve>CVE-2021-37533</cve>
     </suppress>
+    <!-- CVE-2021-37533 MEDIUM vulnerability, Domibus does not use the Net's FTP client -->
     <suppress>
         <notes><![CDATA[
    file name: commons-codec-1.13.jar
@@ -368,7 +371,9 @@
    file name: cxf-rt-.*.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-.*@.*$</packageUrl>
+        <!-- In Domibus, CXFServlet is not configured with any of the static-resources-list and redirect-query-check attributes -->
         <cve>CVE-2022-46363</cve>
+        <!-- In Domibus the  XOP:Include in MTOM requests do not use the href parameter -->
         <cve>CVE-2022-46364</cve>
     </suppress>
     <suppress>

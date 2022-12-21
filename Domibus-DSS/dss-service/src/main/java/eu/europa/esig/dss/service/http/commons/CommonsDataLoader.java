@@ -233,12 +233,15 @@ public class CommonsDataLoader implements DataLoader {
 
 	private HttpClientConnectionManager getConnectionManager() {
 
+		final SocketConfig.Builder socketConfigBuilder = SocketConfig.custom();
+		socketConfigBuilder.setSoTimeout(timeoutSocket);
+
 		RegistryBuilder<ConnectionSocketFactory> socketFactoryRegistryBuilder = RegistryBuilder.create();
 		socketFactoryRegistryBuilder = setConnectionManagerSchemeHttp(socketFactoryRegistryBuilder);
 		socketFactoryRegistryBuilder = setConnectionManagerSchemeHttps(socketFactoryRegistryBuilder);
 
 		final PoolingHttpClientConnectionManager connectionManager = new PoolingHttpClientConnectionManager(socketFactoryRegistryBuilder.build());
-
+		connectionManager.setDefaultSocketConfig(socketConfigBuilder.build());
 		connectionManager.setMaxTotal(getConnectionsMaxTotal());
 		connectionManager.setDefaultMaxPerRoute(getConnectionsMaxPerRoute());
 
@@ -362,14 +365,8 @@ public class CommonsDataLoader implements DataLoader {
 		requestConfigBuilder.setRedirectsEnabled(redirectsEnabled);
 		requestConfigBuilder.setCookieSpec(CookieSpecs.STANDARD); // to allow interoperability with RFC 6265 cookies
 
-		final SocketConfig.Builder socketConfigBuilder = SocketConfig.custom();
-		socketConfigBuilder.setSoTimeout(timeoutSocket);
-
 		final RequestConfig requestConfig = requestConfigBuilder.build();
 		httpClientBuilder.setDefaultRequestConfig(requestConfig);
-
-		final SocketConfig socketConfig = socketConfigBuilder.build();
-		httpClientBuilder.setDefaultSocketConfig(socketConfig);
 
 		httpClientBuilder.setConnectionManager(getConnectionManager());
 		httpClientBuilder.setRetryHandler(retryHandler);

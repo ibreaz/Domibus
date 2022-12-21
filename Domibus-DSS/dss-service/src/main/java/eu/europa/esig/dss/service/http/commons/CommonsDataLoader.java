@@ -42,7 +42,6 @@ import org.apache.http.client.config.RequestConfig;
 import org.apache.http.client.methods.*;
 import org.apache.http.client.protocol.HttpClientContext;
 import org.apache.http.config.RegistryBuilder;
-import org.apache.http.config.SocketConfig;
 import org.apache.http.conn.HttpClientConnectionManager;
 import org.apache.http.conn.routing.HttpRoute;
 import org.apache.http.conn.routing.HttpRoutePlanner;
@@ -233,15 +232,12 @@ public class CommonsDataLoader implements DataLoader {
 
 	private HttpClientConnectionManager getConnectionManager() {
 
-		final SocketConfig.Builder socketConfigBuilder = SocketConfig.custom();
-		socketConfigBuilder.setSoTimeout(timeoutSocket);
-
 		RegistryBuilder<ConnectionSocketFactory> socketFactoryRegistryBuilder = RegistryBuilder.create();
 		socketFactoryRegistryBuilder = setConnectionManagerSchemeHttp(socketFactoryRegistryBuilder);
 		socketFactoryRegistryBuilder = setConnectionManagerSchemeHttps(socketFactoryRegistryBuilder);
 
 		final PoolingHttpClientConnectionManager connectionManager = new PoolingHttpClientConnectionManager(socketFactoryRegistryBuilder.build());
-		connectionManager.setDefaultSocketConfig(socketConfigBuilder.build());
+
 		connectionManager.setMaxTotal(getConnectionsMaxTotal());
 		connectionManager.setDefaultMaxPerRoute(getConnectionsMaxPerRoute());
 
@@ -359,16 +355,16 @@ public class CommonsDataLoader implements DataLoader {
 
 		httpClientBuilder = configCredentials(httpClientBuilder, url);
 
-		final RequestConfig.Builder requestConfigBuilder = RequestConfig.custom();
-		requestConfigBuilder.setSocketTimeout(timeoutSocket);
-		requestConfigBuilder.setConnectTimeout(timeoutConnection);
-		requestConfigBuilder.setRedirectsEnabled(redirectsEnabled);
-		requestConfigBuilder.setCookieSpec(CookieSpecs.STANDARD); // to allow interoperability with RFC 6265 cookies
+		final RequestConfig.Builder custom = RequestConfig.custom();
+		custom.setSocketTimeout(timeoutSocket);
+		custom.setConnectTimeout(timeoutConnection);
+		custom.setRedirectsEnabled(redirectsEnabled);
+		custom.setCookieSpec(CookieSpecs.STANDARD); // to allow interoperability with RFC 6265 cookies
 
-		final RequestConfig requestConfig = requestConfigBuilder.build();
-		httpClientBuilder.setDefaultRequestConfig(requestConfig);
-
+		final RequestConfig requestConfig = custom.build();
+		httpClientBuilder = httpClientBuilder.setDefaultRequestConfig(requestConfig);
 		httpClientBuilder.setConnectionManager(getConnectionManager());
+
 		httpClientBuilder.setRetryHandler(retryHandler);
 		httpClientBuilder.setServiceUnavailableRetryStrategy(serviceUnavailableRetryStrategy);
 

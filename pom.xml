@@ -67,7 +67,7 @@
         <mysql.connector.java.version>8.0.19</mysql.connector.java.version>
         <wiremock.version>2.26.2</wiremock.version>
         <dropwizard.metrics.version>4.1.1</dropwizard.metrics.version>
-        <dependency.check.version>6.4.1</dependency.check.version>
+        <dependency.check.version>7.4.4</dependency.check.version>
         <maven-dependency-plugin.version>3.1.2</maven-dependency-plugin.version>
         <dss.version>5.8</dss.version>
 

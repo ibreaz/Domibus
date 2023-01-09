@@ -1,7 +1,9 @@
 package eu.domibus.core.util;
 
 import eu.domibus.api.multitenancy.DomainContextProvider;
+import eu.domibus.api.pki.CertificateService;
 import eu.domibus.api.pki.MultiDomainCryptoService;
+import eu.domibus.api.security.ChainCertificateInvalidException;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,6 +35,12 @@ public class DomibusX509TrustManager implements X509TrustManager {
     @Autowired
     protected DomainContextProvider domainProvider;
 
+    @Autowired
+    protected SecurityUtilImpl securityUtil;
+
+    @Autowired
+    protected CertificateService certificateService;
+
     @Override
     public X509Certificate[] getAcceptedIssuers() {
         X509TrustManager defaultTm;
@@ -53,7 +61,7 @@ public class DomibusX509TrustManager implements X509TrustManager {
         try {
             defaultTm = getX509TrustManager(true);
             domibusTm = getX509TrustManager(false);
-        } catch (NoSuchAlgorithmException | KeyStoreException exc) {
+        } catch (NoSuchAlgorithmException | KeyStoreException | ChainCertificateInvalidException exc) {
             LOG.warn("Could not load default/custom certificates.");
             throw new CertificateException("Could not load default/custom certificates.", exc);
         }
@@ -72,14 +80,14 @@ public class DomibusX509TrustManager implements X509TrustManager {
         X509TrustManager defaultTm;
         try {
             defaultTm = getX509TrustManager(true);
-        } catch (NoSuchAlgorithmException | KeyStoreException exc) {
+        } catch (NoSuchAlgorithmException | KeyStoreException | ChainCertificateInvalidException exc) {
             LOG.warn("Could not load default certificates.");
             throw new CertificateException("Could not load default certificates.", exc);
         }
         defaultTm.checkClientTrusted(chain, authType);
     }
 
-    protected X509TrustManager getX509TrustManager(boolean isDefaultTrust) throws NoSuchAlgorithmException, KeyStoreException {
+    protected X509TrustManager getX509TrustManager(boolean isDefaultTrust) throws NoSuchAlgorithmException, KeyStoreException, ChainCertificateInvalidException {
         KeyStore trustStore = null;
         X509TrustManager trustManager = null;
         if (!isDefaultTrust) {
@@ -93,6 +101,17 @@ public class DomibusX509TrustManager implements X509TrustManager {
             TrustManagerFactory tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
             // Using null here initialises the TMF with the default trust store (cacerts).
             tmf.init(trustStore);
+
+            if (trustStore == null) {
+                try {
+                    //if the TrustManagerFactory was initialized with a null truststore, the cacerts will be retrieved by KeyStore.getInstance()
+                    trustStore = KeyStore.getInstance(KeyStore.getDefaultType());
+                    securityUtil.verifyCertificatesChainForAllDefinedAliases(trustStore);
+                } catch (ChainCertificateInvalidException e) {
+                    LOG.warn("Certificate chain not valid: {}", e.getMessage());
+                    throw e;
+                }
+            }
 
             for (TrustManager tm : tmf.getTrustManagers()) {
                 if (tm instanceof X509TrustManager) {

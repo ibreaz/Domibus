@@ -7,6 +7,7 @@ import eu.domibus.core.cache.DomibusCacheConfiguration;
 import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.core.pki.PKIUtil;
 import eu.domibus.core.property.*;
+import eu.domibus.core.util.SecurityUtilImpl;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.io.FileUtils;
@@ -112,6 +113,8 @@ public class CRLServiceImplIT {
 
     @Autowired
     private CRLUtil crlUtil;
+
+    private SecurityUtilImpl securityUtil;
 
     private PKIUtil pkiUtil = new PKIUtil();
 

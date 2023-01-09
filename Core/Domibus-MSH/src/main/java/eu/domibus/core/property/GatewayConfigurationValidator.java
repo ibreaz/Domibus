@@ -152,7 +152,7 @@ public class GatewayConfigurationValidator implements DomainsAware {
                 debugOutput(domain, "CERTIFICATE WITH THE FOLLOWING ALIAS WAS FOUND: " + certificateAlias);
             }
         } catch (KeyStoreException e) {
-            LOG.warn("Failed to load certificate with alias: [{}] for domain [{}]! : [{}]", certificateAlias, domain.getCode(), e.getMessage(), e);
+            LOG.warn("Certificate with alias: [{}] defined for domain [{}] does not exist in the keystore! : [{}]", certificateAlias, domain.getCode(), e.getMessage(), e);
         }
     }
 

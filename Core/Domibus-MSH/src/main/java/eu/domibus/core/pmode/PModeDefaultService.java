@@ -7,8 +7,9 @@ import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.pmode.*;
 import eu.domibus.api.pmode.domain.LegConfiguration;
 import eu.domibus.api.pmode.domain.ReceptionAwareness;
+import eu.domibus.api.pmode.domain.Security;
+import eu.domibus.api.pmode.domain.SecurityProfile;
 import eu.domibus.core.ebms3.EbMS3Exception;
-import eu.domibus.core.message.MessageExchangeService;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.pull.MpcService;
 import eu.domibus.core.pmode.provider.PModeProvider;
@@ -122,6 +123,7 @@ public class PModeDefaultService implements PModeService {
         }
         final LegConfiguration result = new LegConfiguration();
         result.setReceptionAwareness(convert(legConfigurationEntity.getReceptionAwareness()));
+        result.setSecurity(convert(legConfigurationEntity.getSecurity()));
         return result;
     }
 
@@ -134,6 +136,16 @@ public class PModeDefaultService implements PModeService {
         result.setName(receptionAwarenessEntity.getName());
         result.setRetryCount(receptionAwarenessEntity.getRetryCount());
         result.setRetryTimeout(receptionAwarenessEntity.getRetryTimeout());
+        return result;
+    }
+
+    protected Security convert(eu.domibus.common.model.configuration.Security security) {
+        if (security == null) {
+            return null;
+        }
+        Security result = new Security();
+        result.setSecurityProfile(SecurityProfile.valueOf(security.getProfile().getProfile()));
+
         return result;
     }
 

@@ -2,6 +2,8 @@ package eu.domibus.ext.delegate.services.authorization;
 
 import com.mchange.v2.lang.StringUtils;
 import eu.domibus.api.pmode.PModeService;
+import eu.domibus.api.pmode.domain.SecurityProfile;
+import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.api.usermessage.domain.PartyId;
 import eu.domibus.api.usermessage.domain.Service;
 import eu.domibus.api.usermessage.domain.UserMessage;
@@ -29,16 +31,25 @@ public class AuthorizationServiceDelegate implements eu.domibus.api.authorizatio
 
     protected AuthorizationSpiProviderImpl authorizationSpiProviderImpl;
 
-    public AuthorizationServiceDelegate(DomibusExtMapper domibusExtMapper, PModeService pModeService, AuthorizationSpiProviderImpl authorizationSpiProviderImpl) {
+    protected UserMessageService userMessageService;
+
+    public AuthorizationServiceDelegate(DomibusExtMapper domibusExtMapper, PModeService pModeService, AuthorizationSpiProviderImpl authorizationSpiProviderImpl,
+                                        UserMessageService userMessageService) {
         this.domibusExtMapper = domibusExtMapper;
         this.pModeService = pModeService;
         this.authorizationSpiProviderImpl = authorizationSpiProviderImpl;
+        this.userMessageService = userMessageService;
     }
 
     public void authorize(
             List<X509Certificate> signingCertificateTrustChain,
             X509Certificate signingCertificate,
             UserMessage userMessage) {
+
+        eu.domibus.api.model.UserMessage userMessageEntity = userMessageService.getMessageEntity(userMessage.getMessageInfo().getMessageId(), userMessage.getMshRole());
+
+        SecurityProfile securityProfile = pModeService.getLegConfiguration(userMessageEntity.getEntityId()).getSecurity().getSecurityProfile();
+
         Service service = userMessage.getCollaborationInfo().getService();
         String serviceName = pModeService.findServiceName(service.getValue(), service.getType());
         String actionName = pModeService.findActionName(userMessage.getCollaborationInfo().getAction());
@@ -51,7 +62,7 @@ public class AuthorizationServiceDelegate implements eu.domibus.api.authorizatio
             }
         }
         UserMessageDTO userMessageDTO = domibusExtMapper.userMessageToUserMessageDTO(userMessage);
-        UserMessagePmodeData userMessagePmodeData = new UserMessagePmodeData(serviceName, actionName, partyName);
+        UserMessagePmodeData userMessagePmodeData = new UserMessagePmodeData(serviceName, actionName, partyName, securityProfile.getProfile());
         authorizationSpiProviderImpl.getAuthorizationService().authorize(signingCertificateTrustChain, signingCertificate, userMessageDTO, userMessagePmodeData);
     }
 

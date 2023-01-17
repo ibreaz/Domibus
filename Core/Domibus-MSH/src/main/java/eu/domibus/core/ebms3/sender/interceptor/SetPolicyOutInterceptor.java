@@ -13,6 +13,7 @@ import eu.domibus.core.util.SecurityProfileService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.cxf.binding.soap.SoapMessage;
 import org.apache.cxf.binding.soap.interceptor.AbstractSoapInterceptor;
 import org.apache.cxf.interceptor.Fault;
@@ -80,9 +81,11 @@ public class SetPolicyOutInterceptor extends AbstractSoapInterceptor {
 
         LOG.businessInfo(DomibusMessageCode.BUS_SECURITY_ALGORITHM_OUTGOING_USE, securityAlgorithm);
 
-        String encryptionUsername = extractEncryptionUsername(pModeKey);
-        message.put(SecurityConstants.ENCRYPT_USERNAME, encryptionUsername);
-        LOG.businessInfo(DomibusMessageCode.BUS_SECURITY_USER_OUTGOING_USE, encryptionUsername);
+        String receiverPartyName = extractReceiverPartyName(pModeKey);
+        String encryptionAlias = receiverPartyName + "_" + StringUtils.lowerCase(legConfiguration.getSecurity().getProfile().getProfile()) + "_sign";
+
+        message.put(SecurityConstants.ENCRYPT_USERNAME, encryptionAlias);
+        LOG.businessInfo(DomibusMessageCode.BUS_SECURITY_USER_OUTGOING_USE, encryptionAlias);
 
         try {
             final Policy policy = policyService.parsePolicy("policies/" + legConfiguration.getSecurity().getPolicy());
@@ -99,21 +102,21 @@ public class SetPolicyOutInterceptor extends AbstractSoapInterceptor {
         }
     }
 
-    protected String extractEncryptionUsername(String pModeKey) {
-        String encryptionUsername = null;
+    protected String extractReceiverPartyName(String pModeKey) {
+        String receiverPartyName = null;
         try {
             Party receiverParty = pModeProvider.getReceiverParty(pModeKey);
             if (receiverParty != null) {
-                encryptionUsername = receiverParty.getName();
+                receiverPartyName = receiverParty.getName();
             }
         } catch (ConfigurationException exc) {
-            LOG.info("Initiator party was not found, will be extracted from pModeKey.");
+            LOG.info("Receiver party was not found, will be extracted from pModeKey.");
         }
-        if (encryptionUsername == null) {
-            encryptionUsername = pModeProvider.getReceiverPartyNameFromPModeKey(pModeKey);
+        if (receiverPartyName == null) {
+            receiverPartyName = pModeProvider.getReceiverPartyNameFromPModeKey(pModeKey);
         }
 
-        return encryptionUsername;
+        return receiverPartyName;
     }
 
 

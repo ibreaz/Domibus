@@ -8,6 +8,7 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.RegexUtil;
 import eu.domibus.common.model.configuration.Party;
 import eu.domibus.common.model.configuration.Process;
+import eu.domibus.common.model.configuration.SecurityProfile;
 import eu.domibus.core.crypto.spi.model.AuthorizationError;
 import eu.domibus.core.crypto.spi.model.AuthorizationException;
 import eu.domibus.core.crypto.spi.model.UserMessagePmodeData;
@@ -15,7 +16,6 @@ import eu.domibus.core.message.MessageExchangeService;
 import eu.domibus.core.message.pull.PullContext;
 import eu.domibus.core.pki.PKIUtil;
 import eu.domibus.core.pmode.provider.PModeProvider;
-import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryService;
 import eu.domibus.core.util.RegexUtilImpl;
 import mockit.*;
 import mockit.integration.junit4.JMockit;
@@ -391,7 +391,7 @@ public class DefaultAuthorizationServiceSpiImplTest {
             result = false;
         }};
 
-        defaultAuthorizationServiceSpi.doAuthorize(signingCertificate, ALIAS_TEST_AUTH);
+        defaultAuthorizationServiceSpi.doAuthorize(signingCertificate, ALIAS_TEST_AUTH, eu.domibus.api.pmode.domain.SecurityProfile.RSA.getProfile());
 
         new Verifications() {{
             defaultAuthorizationServiceSpi.authorizeAgainstTruststoreAlias(signingCertificate, ALIAS_TEST_AUTH);
@@ -405,7 +405,7 @@ public class DefaultAuthorizationServiceSpiImplTest {
 
     @Test
     public void authorizeUserMessageTest() {
-        UserMessagePmodeData userMessagePmodeData = new UserMessagePmodeData("service", "action", ALIAS_TEST_AUTH);
+        UserMessagePmodeData userMessagePmodeData = new UserMessagePmodeData("service", "action", ALIAS_TEST_AUTH, SecurityProfile.RSA.getProfile());
         X509Certificate signingCertificate = loadCertificateFromJKSFile(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_TEST_AUTH, TEST_KEYSTORE_PASSWORD);
         new Expectations() {{
             domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_TRUST_VALIDATION_TRUSTSTORE_ALIAS);
@@ -419,7 +419,7 @@ public class DefaultAuthorizationServiceSpiImplTest {
         defaultAuthorizationServiceSpi.authorize(null, signingCertificate, null, userMessagePmodeData);
 
         new Verifications() {{
-            defaultAuthorizationServiceSpi.doAuthorize(signingCertificate, ALIAS_TEST_AUTH);
+            defaultAuthorizationServiceSpi.doAuthorize(signingCertificate, ALIAS_TEST_AUTH, eu.domibus.api.pmode.domain.SecurityProfile.RSA.getProfile());
             times = 1;
         }};
     }
@@ -451,7 +451,7 @@ public class DefaultAuthorizationServiceSpiImplTest {
         defaultAuthorizationServiceSpi.authorize(null, signingCertificate, null, pullRequestPmodeData);
 
         new Verifications() {{
-            defaultAuthorizationServiceSpi.doAuthorize(signingCertificate, ALIAS_TEST_AUTH);
+            defaultAuthorizationServiceSpi.doAuthorize(signingCertificate, ALIAS_TEST_AUTH, eu.domibus.api.pmode.domain.SecurityProfile.RSA.getProfile());
             times = 1;
         }};
     }
@@ -473,7 +473,7 @@ public class DefaultAuthorizationServiceSpiImplTest {
         defaultAuthorizationServiceSpi.authorize(null, null, null, pullRequestPmodeData);
 
         new Verifications() {{
-            defaultAuthorizationServiceSpi.doAuthorize(null, ALIAS_TEST_AUTH);
+            defaultAuthorizationServiceSpi.doAuthorize(null, ALIAS_TEST_AUTH, eu.domibus.api.pmode.domain.SecurityProfile.RSA.getProfile());
             times = 1;
         }};
     }
@@ -493,7 +493,7 @@ public class DefaultAuthorizationServiceSpiImplTest {
         defaultAuthorizationServiceSpi.authorize(null, null, null, pullRequestPmodeData);
 
         new Verifications() {{
-            defaultAuthorizationServiceSpi.doAuthorize(null, ALIAS_TEST_AUTH);
+            defaultAuthorizationServiceSpi.doAuthorize(null, ALIAS_TEST_AUTH, eu.domibus.api.pmode.domain.SecurityProfile.RSA.getProfile());
             times = 1;
         }};
     }

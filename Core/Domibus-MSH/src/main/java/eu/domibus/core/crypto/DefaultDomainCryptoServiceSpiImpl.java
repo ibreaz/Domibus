@@ -17,6 +17,7 @@ import eu.domibus.core.exception.ConfigurationException;
 import eu.domibus.core.util.SecurityUtilImpl;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.wss4j.common.crypto.CryptoType;
 import org.apache.wss4j.common.crypto.Merlin;
@@ -129,6 +130,37 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
         LOG.error("Could not get certificates for domain [{}]", domain);
         throw new WSSecurityException(WSSecurityException.ErrorCode.FAILURE, "Could not get certificates for domain: " + domain);
     }
+
+//    @Override
+//    public X509Certificate[] getX509Certificates(CryptoType cryptoType) throws WSSecurityException {
+//        //parse all aliases and get the merlins and corresponding certificates
+//        List<X509Certificate> resultAsList = new ArrayList<>();
+//        securityProfileAliasConfigurations.stream().forEach(
+//            profileConfiguration -> {
+//                try {
+//                    X509Certificate[]  currentConfigCertificates = profileConfiguration.getMerlin().getX509Certificates(cryptoType);
+//                    if (currentConfigCertificates != null) {
+//                        resultAsList.addAll(Arrays.asList(currentConfigCertificates));
+//
+//                    }
+//                } catch (WSSecurityException e) {
+//                    LOG.error("Could not get certificates for domain [{}]", domain);
+//                    try {
+//                        throw new WSSecurityException(WSSecurityException.ErrorCode.FAILURE, "Could not get certificates for domain: " + domain);
+//                    } catch (WSSecurityException ex) {
+//                        throw new RuntimeException(ex);
+//                    }
+//                }
+//            });
+//
+//        X509Certificate[] result = new X509Certificate[resultAsList.size()];
+//        int i = 0;
+//        for (X509Certificate cert : resultAsList) {
+//            result[i] = cert;
+//            i++;
+//        }
+//        return result;
+//    }
 
     @Override
     public String getX509Identifier(X509Certificate cert, String alias) throws WSSecurityException {

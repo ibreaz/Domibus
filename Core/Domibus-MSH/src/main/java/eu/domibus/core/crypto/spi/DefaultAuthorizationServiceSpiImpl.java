@@ -5,9 +5,11 @@ import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pki.CertificateService;
 import eu.domibus.api.pki.MultiDomainCryptoService;
+import eu.domibus.api.pmode.domain.SecurityProfile;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.RegexUtil;
 import eu.domibus.common.model.configuration.Party;
+import eu.domibus.common.model.configuration.Security;
 import eu.domibus.core.crypto.spi.model.AuthorizationError;
 import eu.domibus.core.crypto.spi.model.AuthorizationException;
 import eu.domibus.core.crypto.spi.model.UserMessagePmodeData;
@@ -15,7 +17,6 @@ import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.message.MessageExchangeService;
 import eu.domibus.core.message.pull.PullContext;
 import eu.domibus.core.pmode.provider.PModeProvider;
-import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryService;
 import eu.domibus.ext.domain.PullRequestDTO;
 import eu.domibus.ext.domain.UserMessageDTO;
 import org.apache.commons.lang3.BooleanUtils;
@@ -74,7 +75,7 @@ public class DefaultAuthorizationServiceSpiImpl implements AuthorizationServiceS
      */
     @Override
     public void authorize(List<X509Certificate> signingCertificateTrustChain, X509Certificate signingCertificate, UserMessageDTO userMessageDTO, UserMessagePmodeData userMessagePmodeData) throws AuthorizationException {
-        doAuthorize(signingCertificate, userMessagePmodeData.getPartyName());
+        doAuthorize(signingCertificate, userMessagePmodeData.getPartyName(), userMessagePmodeData.getSecurityProfileName());
     }
 
     /**
@@ -107,16 +108,23 @@ public class DefaultAuthorizationServiceSpiImpl implements AuthorizationServiceS
             throw new AuthorizationException(AuthorizationError.AUTHORIZATION_REJECTED, "Default authorization of Pull Request requires one initiator per pull process");
         }
         Party initiator = pullContext.getProcess().getInitiatorParties().iterator().next();
+        String securityProfile = pullContext.getProcess().getLegs().iterator().next().getSecurity().getProfile().getProfile();
         String initiatorName = initiator.getName();
 
-        doAuthorize(signingCertificate, initiatorName);
+        doAuthorize(signingCertificate, initiatorName, securityProfile);
     }
 
-    protected void doAuthorize(X509Certificate signingCertificate, String initiatorName) {
-        authorizeAgainstTruststoreAlias(signingCertificate, initiatorName);
+    protected void doAuthorize(X509Certificate signingCertificate, String initiatorName, String securityProfile) {
+        //TODO: check if security profiles have been defined
+//        pModeKey = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING).getPmodeKey();
+//        getLog().debug("PMode found [{}]", pModeKey);
+//        legConfiguration = pModeProvider.getLegConfiguration(pModeKey);
+        String encryptionAlias = initiatorName + "_" + securityProfile + "_sign";
+
+        authorizeAgainstTruststoreAlias(signingCertificate, encryptionAlias);
         authorizeAgainstCertificateSubjectExpression(signingCertificate);
-        authorizeAgainstCertificateCNMatch(signingCertificate, initiatorName);
-        authorizeAgainstCertificatePolicyMatch(signingCertificate, initiatorName);
+        authorizeAgainstCertificateCNMatch(signingCertificate, encryptionAlias);
+        authorizeAgainstCertificatePolicyMatch(signingCertificate, encryptionAlias);
     }
 
 

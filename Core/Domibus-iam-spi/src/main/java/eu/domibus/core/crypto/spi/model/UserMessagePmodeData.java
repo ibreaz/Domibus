@@ -12,10 +12,14 @@ public class UserMessagePmodeData {
 
     private final String partyName;
 
-    public UserMessagePmodeData(String serviceName, String actionName, String partyName) {
+    private final String securityProfileName;
+
+
+    public UserMessagePmodeData(String serviceName, String actionName, String partyName, String securityProfileName) {
         this.serviceName = serviceName;
         this.actionName = actionName;
         this.partyName = partyName;
+        this.securityProfileName = securityProfileName;
     }
 
     public String getServiceName() {
@@ -28,5 +32,9 @@ public class UserMessagePmodeData {
 
     public String getPartyName() {
         return partyName;
+    }
+
+    public String getSecurityProfileName() {
+        return securityProfileName;
     }
 }

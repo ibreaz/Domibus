@@ -39,7 +39,7 @@
         <dependency>
             <groupId>eu.domibus</groupId>
             <artifactId>dss-utils</artifactId>
-            <version>${project.version}</version>
+            <version>${dss.version}</version>
         </dependency>
     </dependencies>
 

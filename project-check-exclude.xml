@@ -397,4 +397,11 @@
         <packageUrl regex="true">^pkg:maven/org\.apache\.ws\.xmlschema/xmlschema\-core@.*$</packageUrl>
         <cve>CVE-2021-37533</cve>
     </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: @angular/core:8.2.14
+   ]]></notes>
+        <packageUrl regex="true">^pkg:npm/%40angular%2Fcore@.*$</packageUrl>
+        <vulnerabilityName>1088994</vulnerabilityName>
+    </suppress>
 </suppressions>

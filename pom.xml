@@ -848,7 +848,7 @@
             <dependency>
                 <groupId>eu.domibus</groupId>
                 <artifactId>dss-utils</artifactId>
-                <version>${dss.version}</version>
+                <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>eu.domibus</groupId>

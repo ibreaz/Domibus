@@ -1,3 +1,5 @@
+Domibus 4.2.13:
+- Fix OWASP vulnerabilities
 Domibus 4.2.12:
 - Added a timer in order to load drop wizard queue metrics after application initialization.
 - Default value of domibus.metrics.monitor.jms.queues.refresh.period changed to 10

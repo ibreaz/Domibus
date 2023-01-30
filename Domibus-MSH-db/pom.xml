@@ -8,7 +8,7 @@
     <parent>
         <groupId>eu.domibus</groupId>
         <artifactId>domibus</artifactId>
-        <version>4.2.12</version>
+        <version>4.2.13-SNAPSHOT</version>
     </parent>
     <packaging>jar</packaging>
     <artifactId>domibus-db</artifactId>
@@ -83,7 +83,7 @@
                </configuration>
                <executions>
 
-                   <!-- 4.2.12 starts here -->
+                   <!-- 4.2.13 starts here -->
                    <execution>
                        <id>generate-mysql-script-data</id>
                        <phase>generate-resources</phase>
@@ -192,7 +192,10 @@
                            </migrationSqlOutputFile>
                        </configuration>
                    </execution>
-                   <!-- 4.2.11 ends here -->
+                   <!-- 4.2.13 ends here -->
+
+                   <!-- delta 4.2.12 to 4.2.13 starts here -->
+                   <!-- delta 4.2.12 to 4.2.13 ends here -->
 
                    <!-- delta 4.2.11 to 4.2.12 starts here -->
                    <!-- delta 4.2.11 to 4.2.12 ends here -->

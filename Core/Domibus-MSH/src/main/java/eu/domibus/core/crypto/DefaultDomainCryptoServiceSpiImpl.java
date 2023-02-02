@@ -9,6 +9,7 @@ import eu.domibus.api.pki.CertificateEntry;
 import eu.domibus.api.pki.CertificateService;
 import eu.domibus.api.pki.TruststoreInfo;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.security.CertificateException;
 import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.core.converter.DomibusCoreMapper;
@@ -465,10 +466,61 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
 
             KeyStore trustStore = certificateService.getStore(DOMIBUS_TRUSTSTORE_NAME);
             securityProfileAliasConfigurations.forEach(
-                    profileConfiguration -> profileConfiguration.getMerlin().setTrustStore(trustStore));
+                    profileConfiguration -> {
+                        profileConfiguration.getMerlin().setTrustStore(trustStore);
+                    });
         }, domain);
 
         LOG.debug("Finished initializing the truststore certificate provider for domain [{}]", domain);
+    }
+
+    private void validateKeyStoreCertificates(KeyStore keyStore) {
+        securityProfileAliasConfigurations.forEach(
+                profileConfiguration -> {
+                    validateCertificateType(profileConfiguration, keyStore);
+                });
+    }
+
+    private void validateCertificateType(SecurityProfileAliasConfiguration profileConfiguration, KeyStore keyStore) {
+        try {
+            String alias = profileConfiguration.getAlias();
+            X509Certificate certificate = (X509Certificate) keyStore.getCertificate(alias);
+            if (certificate == null) {
+                LOG.error("Alias: [{}] does not exist in the keystore", alias);
+                throw new CertificateException(DomibusCoreErrorCode.DOM_005, "Alias does not exist in the keystore");
+            }
+            String certificateAlgorithm = certificate.getPublicKey().getAlgorithm();
+
+            if (isLegacySingleAliasKeystoreDefined()) {
+                if (!"RSA".equalsIgnoreCase(certificateAlgorithm)) {
+                    LOG.error("Invalid certificate type with alias: [{}] defined", alias);
+                    throw new CertificateException(DomibusCoreErrorCode.DOM_005, "Invalid certificate type defined");
+                }
+            } else {
+                String securityProfile = profileConfiguration.getSecurityProfile().getProfile();
+                String certificatePurpose = StringUtils.substringAfterLast(alias,"_").toLowerCase();
+                switch (certificatePurpose) {
+                    case "decrypt":
+                        if (!securityProfile.equalsIgnoreCase(certificateAlgorithm)) {
+                            LOG.error("Invalid decrypt certificate type with alias: [{}] used in security profile: [{}]", alias, securityProfile);
+                            throw new CertificateException(DomibusCoreErrorCode.DOM_005, "Invalid decrypt certificate type used for security profile: " + securityProfile);
+                        }
+                        break;
+                    case "sign":
+                        if (!securityProfile.equalsIgnoreCase(certificateAlgorithm)) {
+                            LOG.error("Invalid signing certificate type with alias: [{}] used in security profile: [{}]", alias, securityProfile);
+                            throw new CertificateException(DomibusCoreErrorCode.DOM_005, "Invalid signing certificate type used for security profile: " + securityProfile);
+                        }
+                        break;
+                    default:
+                        LOG.error("Invalid naming of alias [{}], it should end with sign or decrypt", alias);
+                        throw new CertificateException(DomibusCoreErrorCode.DOM_005, "Invalid alias naming");
+                }
+            }
+        } catch (KeyStoreException e) {
+            LOG.error("Keystore exception: {}", e.getMessage());
+            throw new RuntimeException(e);
+        }
     }
 
     protected void loadTrustStoreProperties() {
@@ -492,8 +544,12 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
             loadKeystoreProperties();
 
             KeyStore keyStore = certificateService.getStore(DOMIBUS_KEYSTORE_NAME);
+
+            validateKeyStoreCertificates(keyStore);
+
             securityProfileAliasConfigurations.forEach(
                     profileConfiguration -> profileConfiguration.getMerlin().setKeyStore(keyStore));
+
         }, domain);
 
         LOG.debug("Finished initializing the keyStore certificate provider for domain [{}]", domain);
@@ -523,15 +579,18 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
         }
     }
 
+    private boolean isLegacySingleAliasKeystoreDefined() {
+        return domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS) != null;
+    }
+
     protected void createSecurityProfileAliasConfigurations() {
 
         securityProfileAliasConfigurations.clear();
 
         //without Security Profiles
-        boolean isLegacySingleAliasKeystoreDefined = false;
-        if (domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS) != null) {
+        boolean isLegacySingleAliasKeystoreDefined = isLegacySingleAliasKeystoreDefined();
+        if (isLegacySingleAliasKeystoreDefined) {
             addSecurityProfileAliasConfiguration(DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS, DOMIBUS_SECURITY_KEY_PRIVATE_PASSWORD, null);
-            isLegacySingleAliasKeystoreDefined = true;
         }
 
         //RSA Profile

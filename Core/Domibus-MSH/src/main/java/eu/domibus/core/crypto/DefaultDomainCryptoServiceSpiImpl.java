@@ -55,6 +55,11 @@ import static eu.domibus.core.crypto.MultiDomainCryptoServiceImpl.DOMIBUS_TRUSTS
 public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DefaultDomainCryptoServiceSpiImpl.class);
+    public static final String CERTIFICATE_ALGORITHM_RSA = "RSA";
+    public static final String CERTIFICATE_ALGORITHM_X25519 = "X25519";
+    public static final String CERTIFICATE_ALGORITHM_ECDSA = "EC";
+    public static final String CERTIFICATE_PURPOSE_DECRYPT = "decrypt";
+    public static final String CERTIFICATE_TYPE_SIGN = "sign";
 
     protected Domain domain;
 
@@ -489,27 +494,41 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
                 LOG.error("Alias: [{}] does not exist in the keystore", alias);
                 throw new CertificateException(DomibusCoreErrorCode.DOM_005, "Alias does not exist in the keystore");
             }
-            String certificateAlgorithm = certificate.getPublicKey().getAlgorithm();
 
+            String certificateAlgorithm = certificate.getPublicKey().getAlgorithm();
             if (isLegacySingleAliasKeystoreDefined()) {
-                if (!"RSA".equalsIgnoreCase(certificateAlgorithm)) {
+                if (!certificateAlgorithm.equalsIgnoreCase(CERTIFICATE_ALGORITHM_RSA)) {
                     LOG.error("Invalid certificate type with alias: [{}] defined", alias);
                     throw new CertificateException(DomibusCoreErrorCode.DOM_005, "Invalid certificate type defined");
                 }
             } else {
-                String securityProfile = profileConfiguration.getSecurityProfile().getProfile();
+                SecurityProfile securityProfile = profileConfiguration.getSecurityProfile();
                 String certificatePurpose = StringUtils.substringAfterLast(alias,"_").toLowerCase();
                 switch (certificatePurpose) {
-                    case "decrypt":
-                        if (!securityProfile.equalsIgnoreCase(certificateAlgorithm)) {
-                            LOG.error("Invalid decrypt certificate type with alias: [{}] used in security profile: [{}]", alias, securityProfile);
-                            throw new CertificateException(DomibusCoreErrorCode.DOM_005, "Invalid decrypt certificate type used for security profile: " + securityProfile);
+                    case CERTIFICATE_PURPOSE_DECRYPT:
+                        if (securityProfile == SecurityProfile.RSA) {
+                            if (!certificateAlgorithm.equalsIgnoreCase(CERTIFICATE_ALGORITHM_RSA)) {
+                                LOG.error("Invalid decrypt certificate type with alias: [{}] used in security profile: [{}]", alias, securityProfile);
+                                throw new CertificateException(DomibusCoreErrorCode.DOM_005, "Invalid certificate type used for security profile: " + securityProfile);
+                            }
+                        } else if (securityProfile == SecurityProfile.ECC) {
+                            if (!certificateAlgorithm.equalsIgnoreCase(CERTIFICATE_ALGORITHM_X25519)) {
+                                LOG.error("Invalid decrypt certificate type with alias: [{}] used in security profile: [{}]", alias, securityProfile);
+                                throw new CertificateException(DomibusCoreErrorCode.DOM_005, "Invalid decrypt certificate type used for security profile: " + securityProfile);
+                            }
                         }
                         break;
-                    case "sign":
-                        if (!securityProfile.equalsIgnoreCase(certificateAlgorithm)) {
-                            LOG.error("Invalid signing certificate type with alias: [{}] used in security profile: [{}]", alias, securityProfile);
-                            throw new CertificateException(DomibusCoreErrorCode.DOM_005, "Invalid signing certificate type used for security profile: " + securityProfile);
+                    case CERTIFICATE_TYPE_SIGN:
+                        if (securityProfile == SecurityProfile.RSA) {
+                            if (!certificateAlgorithm.equalsIgnoreCase(CERTIFICATE_ALGORITHM_RSA)) {
+                                LOG.error("Invalid signing certificate type with alias: [{}] used in security profile: [{}]", alias, securityProfile);
+                                throw new CertificateException(DomibusCoreErrorCode.DOM_005, "Invalid signing certificate type used for security profile: " + securityProfile);
+                            }
+                        } else if (securityProfile == SecurityProfile.ECC) {
+                            if (!certificateAlgorithm.equalsIgnoreCase(CERTIFICATE_ALGORITHM_ECDSA)) {
+                                LOG.error("Invalid signing certificate type with alias: [{}] used in security profile: [{}]", alias, securityProfile);
+                                throw new CertificateException(DomibusCoreErrorCode.DOM_005, "Invalid signing certificate type used for security profile: " + securityProfile);
+                            }
                         }
                         break;
                     default:

@@ -450,7 +450,7 @@ public class WebServiceImpl implements WebServicePluginInterface {
 
     protected List<String> getValidMessageIds(RePushFailedMessagesRequest rePushFailedMessagesRequest) throws RePushFailedMessagesFault {
         List<String> messageIds = rePushFailedMessagesRequest.getMessageID();
-        List<String> trimmedMessageIds = null;
+        List<String> trimmedMessageIds = new ArrayList<>();
         ListPushFailedMessagesRequest pushFailedMessagesRequest = new ListPushFailedMessagesRequest();
         for (String messageId : messageIds) {
 
@@ -696,7 +696,7 @@ public class WebServiceImpl implements WebServicePluginInterface {
             LOG.businessError(BUS_MSG_NOT_FOUND, messageId);
             throw new GetMessageErrorsFault(MESSAGE_NOT_FOUND_ID + messageId + "]", webServicePluginExceptionFactory.createFaultMessageIdNotFound(messageId));
         } catch (DuplicateMessageFoundException e) {
-            throw new GetMessageErrorsFault("Duplicate message found with Id" + messageId + "]", webServicePluginExceptionFactory.createFault(ErrorCode.WS_PLUGIN_00010, String.format(ErrorCode.WS_PLUGIN_00010.getMessage(), messageId)));
+            throw new GetMessageErrorsFault("Duplicate message found with Id [" + messageId + "].", webServicePluginExceptionFactory.createFault(ErrorCode.WS_PLUGIN_00010, String.format(ErrorCode.WS_PLUGIN_00010.getMessage(), messageId)));
         } catch (Exception e) {
             LOG.businessError(BUS_MSG_NOT_FOUND, messageId);
             throw new GetMessageErrorsFault(MESSAGE_NOT_FOUND_ID + messageId + "]", webServicePluginExceptionFactory.createFaultMessageIdNotFound(messageId));
@@ -728,7 +728,7 @@ public class WebServiceImpl implements WebServicePluginInterface {
             LOG.businessError(BUS_MSG_NOT_FOUND, messageId);
             throw new GetMessageErrorsFault(MESSAGE_NOT_FOUND_ID + messageId + "]", webServicePluginExceptionFactory.createFaultMessageIdNotFound(messageId));
         } catch (Exception e) {
-            throw new GetMessageErrorsFault("Couldn't find message errors" + messageId + "]", webServicePluginExceptionFactory.createFault(ErrorCode.WS_PLUGIN_0001, String.format(ErrorCode.WS_PLUGIN_0001.getMessage(), messageId)));
+            throw new GetMessageErrorsFault("Couldn't find message errors [" + messageId + "]", webServicePluginExceptionFactory.createFault(ErrorCode.WS_PLUGIN_0001, String.format(ErrorCode.WS_PLUGIN_0001.getMessage(), messageId)));
         }
         return transformFromErrorResults(errorsForMessage);
     }

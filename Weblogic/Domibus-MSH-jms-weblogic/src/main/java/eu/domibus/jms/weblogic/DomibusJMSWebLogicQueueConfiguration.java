@@ -43,7 +43,7 @@ public class DomibusJMSWebLogicQueueConfiguration {
 
     @Bean(DOMIBUS_JMS_CONNECTION_FACTORY)
     public JndiObjectFactoryBean connectionFactory() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
+        JndiObjectFactoryBean jndiObjectFactoryBean = new RetryJndiObjectFactoryBean();
         jndiObjectFactoryBean.setJndiName("jms/ConnectionFactory");
         jndiObjectFactoryBean.setLookupOnStartup(false);
         jndiObjectFactoryBean.setExpectedType(ConnectionFactory.class);
@@ -52,7 +52,7 @@ public class DomibusJMSWebLogicQueueConfiguration {
 
     @Bean(InternalJMSConstants.SEND_MESSAGE_QUEUE)
     public JndiObjectFactoryBean sendMessageQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
+        JndiObjectFactoryBean jndiObjectFactoryBean = new RetryJndiObjectFactoryBean();
         jndiObjectFactoryBean.setJndiName("jms/domibus.internal.dispatch.queue");
         jndiObjectFactoryBean.setExpectedType(Queue.class);
         return jndiObjectFactoryBean;
@@ -60,7 +60,7 @@ public class DomibusJMSWebLogicQueueConfiguration {
 
     @Bean(SEND_LARGE_MESSAGE_QUEUE)
     public JndiObjectFactoryBean sendLargeMessageQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
+        JndiObjectFactoryBean jndiObjectFactoryBean = new RetryJndiObjectFactoryBean();
         jndiObjectFactoryBean.setJndiName("jms/domibus.internal.largeMessage.queue");
         jndiObjectFactoryBean.setExpectedType(Queue.class);
         return jndiObjectFactoryBean;
@@ -68,7 +68,7 @@ public class DomibusJMSWebLogicQueueConfiguration {
 
     @Bean(SPLIT_AND_JOIN_QUEUE)
     public JndiObjectFactoryBean splitAndJoinQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
+        JndiObjectFactoryBean jndiObjectFactoryBean = new RetryJndiObjectFactoryBean();
         jndiObjectFactoryBean.setJndiName("jms/domibus.internal.splitAndJoin.queue");
         jndiObjectFactoryBean.setExpectedType(Queue.class);
         return jndiObjectFactoryBean;
@@ -76,7 +76,7 @@ public class DomibusJMSWebLogicQueueConfiguration {
 
     @Bean(PULL_MESSAGE_QUEUE)
     public JndiObjectFactoryBean pullMessageQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
+        JndiObjectFactoryBean jndiObjectFactoryBean = new RetryJndiObjectFactoryBean();
         jndiObjectFactoryBean.setJndiName("jms/domibus.internal.pull.queue");
         jndiObjectFactoryBean.setExpectedType(Queue.class);
         return jndiObjectFactoryBean;
@@ -84,7 +84,7 @@ public class DomibusJMSWebLogicQueueConfiguration {
 
     @Bean(SEND_PULL_RECEIPT_QUEUE)
     public JndiObjectFactoryBean sendPullReceiptQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
+        JndiObjectFactoryBean jndiObjectFactoryBean = new RetryJndiObjectFactoryBean();
         jndiObjectFactoryBean.setJndiName("jms/domibus.internal.pull.receipt.queue");
         jndiObjectFactoryBean.setExpectedType(Queue.class);
         return jndiObjectFactoryBean;
@@ -92,7 +92,7 @@ public class DomibusJMSWebLogicQueueConfiguration {
 
     @Bean(RETENTION_MESSAGE_QUEUE)
     public JndiObjectFactoryBean retentionMessageQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
+        JndiObjectFactoryBean jndiObjectFactoryBean = new RetryJndiObjectFactoryBean();
         jndiObjectFactoryBean.setJndiName("jms/domibus.internal.retentionMessage.queue");
         jndiObjectFactoryBean.setExpectedType(Queue.class);
         return jndiObjectFactoryBean;
@@ -100,7 +100,7 @@ public class DomibusJMSWebLogicQueueConfiguration {
 
     @Bean(ALERT_MESSAGE_QUEUE)
     public JndiObjectFactoryBean alertMessageQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
+        JndiObjectFactoryBean jndiObjectFactoryBean = new RetryJndiObjectFactoryBean();
         jndiObjectFactoryBean.setJndiName("jms/domibus.internal.alert.queue");
         jndiObjectFactoryBean.setExpectedType(Queue.class);
         return jndiObjectFactoryBean;
@@ -108,7 +108,7 @@ public class DomibusJMSWebLogicQueueConfiguration {
 
     @Bean(EARCHIVE_QUEUE)
     public JndiObjectFactoryBean eArchiveQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
+        JndiObjectFactoryBean jndiObjectFactoryBean = new RetryJndiObjectFactoryBean();
         jndiObjectFactoryBean.setJndiName("jms/domibus.internal.earchive.queue");
         jndiObjectFactoryBean.setExpectedType(Queue.class);
         return jndiObjectFactoryBean;
@@ -116,7 +116,7 @@ public class DomibusJMSWebLogicQueueConfiguration {
 
     @Bean(EARCHIVE_NOTIFICATION_QUEUE)
     public JndiObjectFactoryBean eArchiveNotificationQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
+        JndiObjectFactoryBean jndiObjectFactoryBean = new RetryJndiObjectFactoryBean();
         jndiObjectFactoryBean.setJndiName("jms/domibus.internal.earchive.notification.queue");
         jndiObjectFactoryBean.setExpectedType(Queue.class);
         return jndiObjectFactoryBean;
@@ -124,7 +124,7 @@ public class DomibusJMSWebLogicQueueConfiguration {
 
     @Bean(EARCHIVE_NOTIFICATION_DLQ)
     public JndiObjectFactoryBean eArchiveNotificationDLQ() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
+        JndiObjectFactoryBean jndiObjectFactoryBean = new RetryJndiObjectFactoryBean();
         jndiObjectFactoryBean.setJndiName("jms/domibus.internal.earchive.notification.dlq");
         jndiObjectFactoryBean.setExpectedType(Queue.class);
         return jndiObjectFactoryBean;
@@ -132,7 +132,7 @@ public class DomibusJMSWebLogicQueueConfiguration {
 
     @Bean(NOTIFY_BACKEND_QUEUE)
     public JndiObjectFactoryBean notifyBackendQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
+        JndiObjectFactoryBean jndiObjectFactoryBean = new RetryJndiObjectFactoryBean();
         jndiObjectFactoryBean.setJndiName("jms/domibus.internal.notification.queue");
         jndiObjectFactoryBean.setExpectedType(Queue.class);
         return jndiObjectFactoryBean;
@@ -140,7 +140,7 @@ public class DomibusJMSWebLogicQueueConfiguration {
 
     @Bean(UNKNOWN_RECEIVER_QUEUE)
     public JndiObjectFactoryBean unknownReceiverQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
+        JndiObjectFactoryBean jndiObjectFactoryBean = new RetryJndiObjectFactoryBean();
         jndiObjectFactoryBean.setJndiName("jms/domibus.internal.notification.unknown");
         jndiObjectFactoryBean.setExpectedType(Queue.class);
         return jndiObjectFactoryBean;
@@ -148,7 +148,7 @@ public class DomibusJMSWebLogicQueueConfiguration {
 
     @Bean(CLUSTER_COMMAND_TOPIC)
     public JndiObjectFactoryBean clusterCommandTopic() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
+        JndiObjectFactoryBean jndiObjectFactoryBean = new RetryJndiObjectFactoryBean();
         jndiObjectFactoryBean.setJndiName("jms/domibus.internal.command");
         jndiObjectFactoryBean.setExpectedType(Topic.class);
         return jndiObjectFactoryBean;

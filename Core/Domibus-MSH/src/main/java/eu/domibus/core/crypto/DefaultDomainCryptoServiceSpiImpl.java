@@ -485,31 +485,30 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
                     LOG.error("Invalid certificate type with alias: [{}] defined", alias);
                     throw new CertificateException(DomibusCoreErrorCode.DOM_005, "Invalid certificate type defined");
                 }
-            } else {
-                SecurityProfile securityProfile = profileConfiguration.getSecurityProfile();
-                String certificatePurpose = StringUtils.substringAfterLast(alias,"_").toLowerCase();
-                List<String> certificateTypes = new ArrayList<>();
-                switch (certificatePurpose) {
-                    case CERTIFICATE_PURPOSE_DECRYPT:
-                        if (securityProfile == SecurityProfile.RSA) {
-                            certificateTypes = domibusPropertyProvider.getCommaSeparatedPropertyValues(DOMIBUS_SECURITY_KEY_PRIVATE_RSA_DECRYPT_TYPE);
-                        } else if (securityProfile == SecurityProfile.ECC) {
-                            certificateTypes = domibusPropertyProvider.getCommaSeparatedPropertyValues(DOMIBUS_SECURITY_KEY_PRIVATE_ECC_DECRYPT_TYPE);
-                        }
-                        checkCertificateType(certificateTypes, certificateAlgorithm, certificatePurpose, alias, securityProfile);
-                        break;
-                    case CERTIFICATE_PURPOSE_SIGN:
-                        if (securityProfile == SecurityProfile.RSA) {
-                            certificateTypes = domibusPropertyProvider.getCommaSeparatedPropertyValues(DOMIBUS_SECURITY_KEY_PRIVATE_RSA_SIGN_TYPE);
-                        } else if (securityProfile == SecurityProfile.ECC) {
-                            certificateTypes = domibusPropertyProvider.getCommaSeparatedPropertyValues(DOMIBUS_SECURITY_KEY_PRIVATE_ECC_SIGN_TYPE);
-                        }
-                        checkCertificateType(certificateTypes, certificateAlgorithm, certificatePurpose, alias, securityProfile);
-                        break;
-                    default:
-                        LOG.error("Invalid naming of alias [{}], it should end with sign or decrypt", alias);
-                        throw new CertificateException(DomibusCoreErrorCode.DOM_005, "Invalid alias naming");
-                }
+            }
+            SecurityProfile securityProfile = profileConfiguration.getSecurityProfile();
+            String certificatePurpose = StringUtils.substringAfterLast(alias,"_").toLowerCase();
+            List<String> certificateTypes = new ArrayList<>();
+            switch (certificatePurpose) {
+                case CERTIFICATE_PURPOSE_DECRYPT:
+                    if (securityProfile == SecurityProfile.RSA) {
+                        certificateTypes = domibusPropertyProvider.getCommaSeparatedPropertyValues(DOMIBUS_SECURITY_KEY_PRIVATE_RSA_DECRYPT_TYPE);
+                    } else if (securityProfile == SecurityProfile.ECC) {
+                        certificateTypes = domibusPropertyProvider.getCommaSeparatedPropertyValues(DOMIBUS_SECURITY_KEY_PRIVATE_ECC_DECRYPT_TYPE);
+                    }
+                    checkCertificateType(certificateTypes, certificateAlgorithm, certificatePurpose, alias, securityProfile);
+                    break;
+                case CERTIFICATE_PURPOSE_SIGN:
+                    if (securityProfile == SecurityProfile.RSA) {
+                        certificateTypes = domibusPropertyProvider.getCommaSeparatedPropertyValues(DOMIBUS_SECURITY_KEY_PRIVATE_RSA_SIGN_TYPE);
+                    } else if (securityProfile == SecurityProfile.ECC) {
+                        certificateTypes = domibusPropertyProvider.getCommaSeparatedPropertyValues(DOMIBUS_SECURITY_KEY_PRIVATE_ECC_SIGN_TYPE);
+                    }
+                    checkCertificateType(certificateTypes, certificateAlgorithm, certificatePurpose, alias, securityProfile);
+                    break;
+                default:
+                    LOG.error("Invalid naming of alias [{}], it should end with sign or decrypt", alias);
+                    throw new CertificateException(DomibusCoreErrorCode.DOM_005, "Invalid alias naming");
             }
         } catch (KeyStoreException e) {
             LOG.error("Keystore exception: {}", e.getMessage());

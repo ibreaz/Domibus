@@ -60,7 +60,7 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DefaultDomainCryptoServiceSpiImpl.class);
     public static final String CERTIFICATE_ALGORITHM_RSA = "RSA";
     public static final String CERTIFICATE_PURPOSE_DECRYPT = "decrypt";
-    public static final String CERTIFICATE_TYPE_SIGN = "sign";
+    public static final String CERTIFICATE_PURPOSE_SIGN = "sign";
 
     protected Domain domain;
 
@@ -495,7 +495,7 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
                         }
                         checkCertificateType(certificateTypes, certificateAlgorithm, certificatePurpose, alias, securityProfile);
                         break;
-                    case CERTIFICATE_TYPE_SIGN:
+                    case CERTIFICATE_PURPOSE_SIGN:
                         if (securityProfile == SecurityProfile.RSA) {
                             certificateTypes = domibusPropertyProvider.getCommaSeparatedPropertyValues(DOMIBUS_SECURITY_KEY_PRIVATE_RSA_SIGN_TYPE);
                         } else if (securityProfile == SecurityProfile.ECC) {
@@ -516,7 +516,7 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
 
     private void checkCertificateType(List<String> certificateTypes, String certificateAlgorithm, String certificatePurpose,
                                       String alias, SecurityProfile securityProfile) {
-        boolean certificateTypeWasFound = certificateTypes.stream().anyMatch(certificateType -> certificateAlgorithm.equalsIgnoreCase(certificateType));
+        boolean certificateTypeWasFound = certificateTypes.stream().anyMatch(certificateAlgorithm::equalsIgnoreCase);
         if (!certificateTypeWasFound) {
             LOG.error("Invalid [{}] certificate type with alias: [{}] used in security profile: [{}]", certificatePurpose, alias, securityProfile);
             throw new CertificateException(DomibusCoreErrorCode.DOM_005, "Invalid [" + certificatePurpose + "] certificate type used for security profile: [" + securityProfile + "]");

@@ -59,8 +59,6 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DefaultDomainCryptoServiceSpiImpl.class);
     public static final String CERTIFICATE_ALGORITHM_RSA = "RSA";
-    public static final String CERTIFICATE_ALGORITHM_X25519 = "X25519";
-    public static final String CERTIFICATE_ALGORITHM_ECDSA = "EC";
     public static final String CERTIFICATE_PURPOSE_DECRYPT = "decrypt";
     public static final String CERTIFICATE_TYPE_SIGN = "sign";
 
@@ -461,14 +459,12 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
 
     protected void initTrustStore() {
         initStore(DOMIBUS_TRUSTSTORE_NAME, this::loadTrustStoreProperties, keystorePersistenceService::getTrustStorePersistenceInfo,
-                (keyStore, profileConfiguration) -> profileConfiguration.getMerlin().setTrustStore(keyStore));
+                (keyStore, profileConfiguration) -> profileConfiguration.getMerlin().setTrustStore(keyStore), StoreType.TRUSTSTORE);
     }
 
-    private void validateKeyStoreCertificates(KeyStore keyStore) {
+    protected void validateKeyStoreCertificates(KeyStore keyStore) {
         securityProfileAliasConfigurations.forEach(
-                profileConfiguration -> {
-                    validateCertificateType(profileConfiguration, keyStore);
-                });
+                profileConfiguration -> validateCertificateType(profileConfiguration, keyStore));
     }
 
     private void validateCertificateType(SecurityProfileAliasConfiguration profileConfiguration, KeyStore keyStore) {
@@ -489,32 +485,23 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
             } else {
                 SecurityProfile securityProfile = profileConfiguration.getSecurityProfile();
                 String certificatePurpose = StringUtils.substringAfterLast(alias,"_").toLowerCase();
+                List<String> certificateTypes = new ArrayList<>();
                 switch (certificatePurpose) {
                     case CERTIFICATE_PURPOSE_DECRYPT:
                         if (securityProfile == SecurityProfile.RSA) {
-                            if (!certificateAlgorithm.equalsIgnoreCase(CERTIFICATE_ALGORITHM_RSA)) {
-                                LOG.error("Invalid decrypt certificate type with alias: [{}] used in security profile: [{}]", alias, securityProfile);
-                                throw new CertificateException(DomibusCoreErrorCode.DOM_005, "Invalid certificate type used for security profile: " + securityProfile);
-                            }
+                            certificateTypes = domibusPropertyProvider.getCommaSeparatedPropertyValues(DOMIBUS_SECURITY_KEY_PRIVATE_RSA_DECRYPT_TYPE);
                         } else if (securityProfile == SecurityProfile.ECC) {
-                            if (!certificateAlgorithm.equalsIgnoreCase(CERTIFICATE_ALGORITHM_X25519)) {
-                                LOG.error("Invalid decrypt certificate type with alias: [{}] used in security profile: [{}]", alias, securityProfile);
-                                throw new CertificateException(DomibusCoreErrorCode.DOM_005, "Invalid decrypt certificate type used for security profile: " + securityProfile);
-                            }
+                            certificateTypes = domibusPropertyProvider.getCommaSeparatedPropertyValues(DOMIBUS_SECURITY_KEY_PRIVATE_ECC_DECRYPT_TYPE);
                         }
+                        checkCertificateType(certificateTypes, certificateAlgorithm, certificatePurpose, alias, securityProfile);
                         break;
                     case CERTIFICATE_TYPE_SIGN:
                         if (securityProfile == SecurityProfile.RSA) {
-                            if (!certificateAlgorithm.equalsIgnoreCase(CERTIFICATE_ALGORITHM_RSA)) {
-                                LOG.error("Invalid signing certificate type with alias: [{}] used in security profile: [{}]", alias, securityProfile);
-                                throw new CertificateException(DomibusCoreErrorCode.DOM_005, "Invalid signing certificate type used for security profile: " + securityProfile);
-                            }
+                            certificateTypes = domibusPropertyProvider.getCommaSeparatedPropertyValues(DOMIBUS_SECURITY_KEY_PRIVATE_RSA_SIGN_TYPE);
                         } else if (securityProfile == SecurityProfile.ECC) {
-                            if (!certificateAlgorithm.equalsIgnoreCase(CERTIFICATE_ALGORITHM_ECDSA)) {
-                                LOG.error("Invalid signing certificate type with alias: [{}] used in security profile: [{}]", alias, securityProfile);
-                                throw new CertificateException(DomibusCoreErrorCode.DOM_005, "Invalid signing certificate type used for security profile: " + securityProfile);
-                            }
+                            certificateTypes = domibusPropertyProvider.getCommaSeparatedPropertyValues(DOMIBUS_SECURITY_KEY_PRIVATE_ECC_SIGN_TYPE);
                         }
+                        checkCertificateType(certificateTypes, certificateAlgorithm, certificatePurpose, alias, securityProfile);
                         break;
                     default:
                         LOG.error("Invalid naming of alias [{}], it should end with sign or decrypt", alias);
@@ -524,6 +511,15 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
         } catch (KeyStoreException e) {
             LOG.error("Keystore exception: {}", e.getMessage());
             throw new RuntimeException(e);
+        }
+    }
+
+    private void checkCertificateType(List<String> certificateTypes, String certificateAlgorithm, String certificatePurpose,
+                                      String alias, SecurityProfile securityProfile) {
+        boolean certificateTypeWasFound = certificateTypes.stream().anyMatch(certificateType -> certificateAlgorithm.equalsIgnoreCase(certificateType));
+        if (!certificateTypeWasFound) {
+            LOG.error("Invalid [{}] certificate type with alias: [{}] used in security profile: [{}]", certificatePurpose, alias, securityProfile);
+            throw new CertificateException(DomibusCoreErrorCode.DOM_005, "Invalid [" + certificatePurpose + "] certificate type used for security profile: [" + securityProfile + "]");
         }
     }
 
@@ -559,19 +555,24 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
 
     protected void initKeyStore() {
         initStore(DOMIBUS_KEYSTORE_NAME, this::loadKeyStoreProperties, keystorePersistenceService::getKeyStorePersistenceInfo,
-                (keyStore, profileConfiguration) -> profileConfiguration.getMerlin().setKeyStore(keyStore));
+                (keyStore, profileConfiguration) -> profileConfiguration.getMerlin().setKeyStore(keyStore), StoreType.KEYSTORE);
     }
 
     protected void initStore(String storeName, Runnable propertiesLoader, Supplier<KeystorePersistenceInfo> persistenceInfoGetter,
-                             BiConsumer<KeyStore, SecurityProfileAliasConfiguration> merlinStoreSetter) {
+                             BiConsumer<KeyStore, SecurityProfileAliasConfiguration> merlinStoreSetter, StoreType storeType) {
         LOG.debug("Initializing the [{}] certificate provider for domain [{}]", storeName, domain);
 
         domainTaskExecutor.submit(() -> {
             propertiesLoader.run();
 
-            KeyStore trustStore = certificateService.getStore(persistenceInfoGetter.get());
+            KeyStore store = certificateService.getStore(persistenceInfoGetter.get());
+
+            if (storeType == StoreType.KEYSTORE) {
+                validateKeyStoreCertificates(store);
+            }
+
             securityProfileAliasConfigurations.forEach(
-                    profileConfiguration -> merlinStoreSetter.accept(trustStore, profileConfiguration));
+                    profileConfiguration -> merlinStoreSetter.accept(store, profileConfiguration));
         }, domain);
 
         LOG.debug("Finished initializing the [{}] certificate provider for domain [{}]", storeName, domain);
@@ -613,7 +614,6 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
         boolean isLegacySingleAliasKeystoreDefined = isLegacySingleAliasKeystoreDefined();
         if (isLegacySingleAliasKeystoreDefined) {
             addSecurityProfileAliasConfiguration(DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS, DOMIBUS_SECURITY_KEY_PRIVATE_PASSWORD, null);
-            isLegacySingleAliasKeystoreDefined = true;
         }
 
         //RSA Profile

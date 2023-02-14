@@ -30,15 +30,22 @@ import org.springframework.web.context.support.AnnotationConfigWebApplicationCon
 import org.springframework.web.filter.DelegatingFilterProxy;
 import org.springframework.web.servlet.DispatcherServlet;
 
+import javax.naming.Context;
+import javax.naming.InitialContext;
+import javax.naming.NamingException;
 import javax.servlet.*;
 import java.io.File;
 import java.io.IOException;
 import java.net.MalformedURLException;
 import java.nio.file.Paths;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.*;
+import java.util.concurrent.*;
 import java.util.stream.Collectors;
 
 import static eu.domibus.core.spring.DomibusSessionInitializer.SESSION_INITIALIZER_ORDER;
+import static java.util.concurrent.TimeUnit.SECONDS;
 
 /**
  * @author Cosmin Baciu
@@ -67,6 +74,48 @@ public class DomibusApplicationInitializer implements WebApplicationInitializer 
 
         PluginClassLoader pluginClassLoader = createPluginClassLoader(normalizedDomibusConfigLocation);
         Thread.currentThread().setContextClassLoader(pluginClassLoader);
+
+        ScheduledExecutorService scheduler =
+                Executors.newScheduledThreadPool(1);
+
+        LOG.info("Starting JNDI tree loockup");
+        final ScheduledFuture<?> beeperHandle =
+                scheduler.scheduleAtFixedRate(() -> {
+                    Context ctx = null;
+                    try {
+                        LOG.info("Initialize context.");
+                        ctx = new InitialContext();
+                    }
+                    catch (NamingException e) {
+                        LOG.error("jnditest Initial context lookup failed",e);
+                    }
+                    try {
+                        LOG.info("jnditest-->#########################In run()##############################");
+                        if (ctx.lookup("jms/domibus.backend.jms.inQueue") != null) {
+                            LOG.info("jnditest QueueMS1 -->look up not null");
+                        }
+                        else {
+                            LOG.info("jnditest-->look up returns null");
+                        }
+                    }
+                    catch (Exception e) {
+                        LOG.error("jnditest-->Exception Exception",e);
+                    }
+
+                }, 2, 2, SECONDS);
+        scheduler.schedule(() -> {
+            beeperHandle.cancel(true);
+
+        }, 10, SECONDS);
+
+        try {
+            LOG.info("Waiting for tree lookup");
+            scheduler.awaitTermination(10, SECONDS);
+        } catch (InterruptedException e) {
+            LOG.error("Error ",e);
+        }
+
+
 
         AnnotationConfigWebApplicationContext rootContext = new AnnotationConfigWebApplicationContext();
         rootContext.register(DomibusRootConfiguration.class, DomibusSessionConfiguration.class);

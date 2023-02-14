@@ -19,12 +19,12 @@ public class RetryJndiObjectFactoryBean extends JndiObjectFactoryBean {
     @Override
     protected Object lookup() throws NamingException {
         String jndiName = getJndiName();
-        Assert.state(jndiName != null, "No JNDI name specified");
         int count = 0;
         while (count < 10) {
             count++;
             try {
-                return lookup(jndiName, getExpectedType());
+                LOG.error("JNDI lookup on:[{}]",jndiName);
+                return super.lookup(jndiName, getExpectedType());
             }catch (NamingException ne){
                 LOG.error("Error while doing a JNDI lookup on:[{}]",jndiName,ne);
             }

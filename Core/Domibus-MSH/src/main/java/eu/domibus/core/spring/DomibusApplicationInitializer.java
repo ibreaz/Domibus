@@ -75,32 +75,42 @@ public class DomibusApplicationInitializer implements WebApplicationInitializer 
         PluginClassLoader pluginClassLoader = createPluginClassLoader(normalizedDomibusConfigLocation);
         Thread.currentThread().setContextClassLoader(pluginClassLoader);
 
-        ScheduledExecutorService scheduler =
-                Executors.newScheduledThreadPool(1);
+/*        ScheduledExecutorService scheduler =
+                Executors.newScheduledThreadPool(100);*/
 
-        LOG.info("Starting JNDI tree loockup");
+
+        for(int i=0;i<10;i++){
+            Thread jnditest_initial_context_lookup_failed = new Thread(() -> {
+                Context ctx = null;
+                try {
+                    LOG.info("Initialize context.");
+                    ctx = new InitialContext();
+                } catch (NamingException e) {
+                    LOG.error("jnditest Initial context lookup failed", e);
+                }
+                try {
+                    LOG.info("jnditest-->#########################In run()##############################");
+                    if (ctx.lookup("jms/domibus.backend.jms.inQueue") != null) {
+                        LOG.info("jnditest domibus.backend.jms.inQueue -->look up not null");
+                    } else {
+                        LOG.info("jnditest-->look up returns null");
+                    }
+                } catch (Exception e) {
+                    LOG.error("jnditest-->Exception Exception", e);
+                }
+            });
+            jnditest_initial_context_lookup_failed.start();
+            try {
+                jnditest_initial_context_lookup_failed.join();
+            } catch (InterruptedException e) {
+                LOG.error("Jndi lookup issue",e);
+            }
+        }
+
+     /*   LOG.info("Starting JNDI tree loockup");
         final ScheduledFuture<?> beeperHandle =
                 scheduler.scheduleAtFixedRate(() -> {
-                    Context ctx = null;
-                    try {
-                        LOG.info("Initialize context.");
-                        ctx = new InitialContext();
-                    }
-                    catch (NamingException e) {
-                        LOG.error("jnditest Initial context lookup failed",e);
-                    }
-                    try {
-                        LOG.info("jnditest-->#########################In run()##############################");
-                        if (ctx.lookup("jms/domibus.backend.jms.inQueue") != null) {
-                            LOG.info("jnditest domibus.backend.jms.inQueue -->look up not null");
-                        }
-                        else {
-                            LOG.info("jnditest-->look up returns null");
-                        }
-                    }
-                    catch (Exception e) {
-                        LOG.error("jnditest-->Exception Exception",e);
-                    }
+
 
                 }, 2, 2, SECONDS);
         scheduler.schedule(() -> {
@@ -114,7 +124,7 @@ public class DomibusApplicationInitializer implements WebApplicationInitializer 
         } catch (InterruptedException e) {
             LOG.error("Error ",e);
         }
-
+*/
 
 
         AnnotationConfigWebApplicationContext rootContext = new AnnotationConfigWebApplicationContext();

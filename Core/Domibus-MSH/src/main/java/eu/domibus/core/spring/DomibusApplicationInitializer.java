@@ -92,7 +92,7 @@ public class DomibusApplicationInitializer implements WebApplicationInitializer 
                     try {
                         LOG.info("jnditest-->#########################In run()##############################");
                         if (ctx.lookup("jms/domibus.backend.jms.inQueue") != null) {
-                            LOG.info("jnditest QueueMS1 -->look up not null");
+                            LOG.info("jnditest domibus.backend.jms.inQueue -->look up not null");
                         }
                         else {
                             LOG.info("jnditest-->look up returns null");

@@ -25,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.*;
+import java.util.stream.Collectors;
 
 import static eu.domibus.api.model.DomibusDatePrefixedSequenceIdGeneratorGenerator.DATETIME_FORMAT_DEFAULT;
 import static eu.domibus.api.model.DomibusDatePrefixedSequenceIdGeneratorGenerator.MAX;
@@ -233,6 +234,9 @@ public class EArchivingJobService {
 
     public List<EArchiveBatchUserMessage> findMessagesForArchivingAsc(long lastUserMessageLogId, long maxEntityIdToArchived, int batchMaxSize, int batchPayloadMaxSize) {
         List<EArchiveBatchUserMessage> messagesForArchiving = userMessageLogDao.findMessagesForArchivingAsc(lastUserMessageLogId, maxEntityIdToArchived, batchMaxSize);
+
+        messagesForArchiving = handleDuplicates(lastUserMessageLogId, maxEntityIdToArchived, batchMaxSize, messagesForArchiving);
+
         if (batchPayloadMaxSize == 0) {
             LOG.trace("BatchPayloadMaxSize is 0 so no restrictions on payload size.");
             return messagesForArchiving;
@@ -249,6 +253,23 @@ public class EArchivingJobService {
             results.add(message);
         }
         return results;
+    }
+
+    private List<EArchiveBatchUserMessage> handleDuplicates(long lastUserMessageLogId, long maxEntityIdToArchived, int batchMaxSize, List<EArchiveBatchUserMessage> messagesForArchiving) {
+        int duplicateNr = getDuplicateNumber(messagesForArchiving);
+        if (duplicateNr > 0) {
+            messagesForArchiving = userMessageLogDao.findMessagesForArchivingAsc(lastUserMessageLogId, maxEntityIdToArchived, batchMaxSize + 2 * duplicateNr);
+        }
+        return messagesForArchiving;
+    }
+
+    private int getDuplicateNumber(List<EArchiveBatchUserMessage> messagesForArchiving) {
+        Set<String> items = new HashSet<>();
+        Set<String> duplicates = messagesForArchiving.stream()
+                .map(EArchiveBatchUserMessage::getMessageId)
+                .filter(n -> !items.add(n))
+                .collect(Collectors.toSet());
+        return duplicates.size();
     }
 
     public void createEventOnNonFinalMessages(Long lastEntityIdProcessed, Long maxEntityIdToArchived) {

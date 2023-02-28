@@ -256,20 +256,22 @@ public class EArchivingJobService {
     }
 
     private List<EArchiveBatchUserMessage> handleDuplicates(long lastUserMessageLogId, long maxEntityIdToArchived, int batchMaxSize, List<EArchiveBatchUserMessage> messagesForArchiving) {
-        int duplicateNr = getDuplicateNumber(messagesForArchiving);
+        Set<String> duplicates = getDuplicates(messagesForArchiving);
+        int duplicateNr = duplicates.size();
         if (duplicateNr > 0) {
+            LOG.info("Found duplicate message ids [{}], so fetching again.", duplicates);
             messagesForArchiving = userMessageLogDao.findMessagesForArchivingAsc(lastUserMessageLogId, maxEntityIdToArchived, batchMaxSize + 2 * duplicateNr);
         }
         return messagesForArchiving;
     }
 
-    private int getDuplicateNumber(List<EArchiveBatchUserMessage> messagesForArchiving) {
+    private Set<String> getDuplicates(List<EArchiveBatchUserMessage> messagesForArchiving) {
         Set<String> items = new HashSet<>();
         Set<String> duplicates = messagesForArchiving.stream()
                 .map(EArchiveBatchUserMessage::getMessageId)
                 .filter(n -> !items.add(n))
                 .collect(Collectors.toSet());
-        return duplicates.size();
+        return duplicates;
     }
 
     public void createEventOnNonFinalMessages(Long lastEntityIdProcessed, Long maxEntityIdToArchived) {

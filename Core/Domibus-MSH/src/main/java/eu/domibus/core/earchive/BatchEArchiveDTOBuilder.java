@@ -15,7 +15,7 @@ public class BatchEArchiveDTOBuilder {
     private String messageStartDate;
     private String messageEndDate;
     private String manifestChecksum;
-    private List<String> messages;
+    private List<BatchEArchiveMessageDTO> messages;
 
     public BatchEArchiveDTOBuilder version(String version) {
         this.version = version;
@@ -77,7 +77,7 @@ public class BatchEArchiveDTOBuilder {
         return this;
     }
 
-    public BatchEArchiveDTOBuilder messages(List<String> messages) {
+    public BatchEArchiveDTOBuilder messages(List<BatchEArchiveMessageDTO> messages) {
         this.messages = messages;
         return this;
     }

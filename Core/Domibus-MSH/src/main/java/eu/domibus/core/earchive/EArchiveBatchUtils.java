@@ -23,6 +23,15 @@ public class EArchiveBatchUtils {
         this.userMessageLogDao = userMessageLogDao;
     }
 
+    public List<BatchEArchiveMessageDTO> getMessagesInfo(List<EArchiveBatchUserMessage> userMessageDtos) {
+        if (CollectionUtils.isEmpty(userMessageDtos)) {
+            return new ArrayList<>();
+        }
+        return userMessageDtos.stream()
+                .map(msg -> new BatchEArchiveMessageDTO(msg.getMessageId(), msg.getMshRole()))
+                .collect(Collectors.toList());
+    }
+
     public List<String> getMessageIds(List<EArchiveBatchUserMessage> userMessageDtos) {
         if (CollectionUtils.isEmpty(userMessageDtos)) {
             return new ArrayList<>();

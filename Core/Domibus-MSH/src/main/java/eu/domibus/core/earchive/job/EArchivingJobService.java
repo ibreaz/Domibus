@@ -235,8 +235,6 @@ public class EArchivingJobService {
     public List<EArchiveBatchUserMessage> findMessagesForArchivingAsc(long lastUserMessageLogId, long maxEntityIdToArchived, int batchMaxSize, int batchPayloadMaxSize) {
         List<EArchiveBatchUserMessage> messagesForArchiving = userMessageLogDao.findMessagesForArchivingAsc(lastUserMessageLogId, maxEntityIdToArchived, batchMaxSize);
 
-        messagesForArchiving = handleDuplicates(lastUserMessageLogId, maxEntityIdToArchived, batchMaxSize, messagesForArchiving);
-
         if (batchPayloadMaxSize == 0) {
             LOG.trace("BatchPayloadMaxSize is 0 so no restrictions on payload size.");
             return messagesForArchiving;
@@ -253,25 +251,6 @@ public class EArchivingJobService {
             results.add(message);
         }
         return results;
-    }
-
-    private List<EArchiveBatchUserMessage> handleDuplicates(long lastUserMessageLogId, long maxEntityIdToArchived, int batchMaxSize, List<EArchiveBatchUserMessage> messagesForArchiving) {
-        Set<String> duplicates = getDuplicates(messagesForArchiving);
-        int duplicateNr = duplicates.size();
-        if (duplicateNr > 0) {
-            LOG.info("Found duplicate message ids [{}], so fetching again.", duplicates);
-            messagesForArchiving = userMessageLogDao.findMessagesForArchivingAsc(lastUserMessageLogId, maxEntityIdToArchived, batchMaxSize + 2 * duplicateNr);
-        }
-        return messagesForArchiving;
-    }
-
-    private Set<String> getDuplicates(List<EArchiveBatchUserMessage> messagesForArchiving) {
-        Set<String> items = new HashSet<>();
-        Set<String> duplicates = messagesForArchiving.stream()
-                .map(EArchiveBatchUserMessage::getMessageId)
-                .filter(n -> !items.add(n))
-                .collect(Collectors.toSet());
-        return duplicates;
     }
 
     public void createEventOnNonFinalMessages(Long lastEntityIdProcessed, Long maxEntityIdToArchived) {

@@ -1,8 +1,10 @@
 package eu.domibus.core.earchive.eark;
 
 import com.codahale.metrics.MetricRegistry;
+import eu.domibus.api.model.MSHRole;
 import eu.domibus.core.earchive.BatchEArchiveDTO;
 import eu.domibus.core.earchive.BatchEArchiveDTOBuilder;
+import eu.domibus.core.earchive.BatchEArchiveMessageDTO;
 import eu.domibus.core.earchive.EArchiveBatchUserMessage;
 import eu.domibus.core.earchive.alerts.EArchivingEventService;
 import eu.domibus.core.earchive.storage.EArchiveFileStorage;
@@ -83,12 +85,13 @@ public class FileSystemEArchivePersistenceIT {
 
         batchEArchiveDTO = new BatchEArchiveDTOBuilder()
                 .batchId(batchId)
-                .messages(asList(msg1, msg2))
+                .messages(asList(new BatchEArchiveMessageDTO(msg1,"SENDING"), new BatchEArchiveMessageDTO(msg2,"SENDING")))
                 .createBatchEArchiveDTO();
         Random random = new Random();
         entityId1 = random.nextLong();
         entityId2 = random.nextLong();
-        userMessageEntityIds = asList(new EArchiveBatchUserMessage(entityId1, msg1), new EArchiveBatchUserMessage(entityId2, msg2));
+        userMessageEntityIds = asList(new EArchiveBatchUserMessage(entityId1, msg1, MSHRole.SENDING),
+                new EArchiveBatchUserMessage(entityId2, msg2, MSHRole.SENDING));
 
         temp = Files.createTempDirectory("tmpDirPrefix").toFile();
         LOG.info("temp folder created: [{}]", temp.getAbsolutePath());
@@ -100,7 +103,6 @@ public class FileSystemEArchivePersistenceIT {
      * <p>
      * SOAPMessage soapMessage = soapSampleUtil.createSOAPMessage(filename, messageId);
      * mshWebserviceTest.invoke(soapMessage);
-     *
      */
     @After
     public void tearDown() throws IOException {
@@ -113,7 +115,7 @@ public class FileSystemEArchivePersistenceIT {
     public void createEArkSipStructure(@Injectable EArchiveFileStorage eArchiveFileStorage) {
         EARKSIPFileService value = new EARKSIPFileService();
         value.setMetricRegistry(new MetricRegistry());
-        ReflectionTestUtils.setField(fileSystemEArchivePersistence,"eArkSipBuilderService", value);
+        ReflectionTestUtils.setField(fileSystemEArchivePersistence, "eArkSipBuilderService", value);
 
         Map<String, ArchivingFileDTO> messageId1 = new HashMap<>();
         putRaw(messageId1, "test1");
@@ -155,7 +157,7 @@ public class FileSystemEArchivePersistenceIT {
         File[] files = temp.listFiles();
         File batchFolder = files[0];
         File representation = Arrays.stream(batchFolder.listFiles()).sorted().collect(Collectors.toList()).get(1);
-        File mets = Arrays.stream(batchFolder.listFiles()).sorted().collect(Collectors.toList()).get(0);        
+        File mets = Arrays.stream(batchFolder.listFiles()).sorted().collect(Collectors.toList()).get(0);
         File representation1 = representation.listFiles()[0];
         File data = representation1.listFiles()[0];
 

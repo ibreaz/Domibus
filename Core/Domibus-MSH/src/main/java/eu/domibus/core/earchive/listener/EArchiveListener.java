@@ -147,7 +147,7 @@ public class EArchiveListener implements MessageListener {
                         .timestamp(DateTimeFormatter.ISO_DATE_TIME.format(eArchiveBatchByBatchId.getDateRequested().toInstant().atZone(ZoneOffset.UTC)))
                         .messageStartId(String.valueOf(firstUserMessageEntityId))
                         .messageEndId(String.valueOf(lastUserMessageEntityId))
-                        .messages(eArchiveBatchUtils.getMessageIds(batchUserMessages))
+                        .messages(eArchiveBatchUtils.getMessagesInfo(batchUserMessages))
                         .createBatchEArchiveDTO(),
                 batchUserMessages, messageStartDate, messageEndDate);
 

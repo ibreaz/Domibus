@@ -32,7 +32,7 @@ public class BatchEArchiveDTO {
 
     String manifestChecksum;
 
-    List<String> messages;
+    List<BatchEArchiveMessageDTO> messages;
 
     public BatchEArchiveDTO() {
     }
@@ -157,11 +157,11 @@ public class BatchEArchiveDTO {
         this.manifestChecksum = manifestChecksum;
     }
 
-    public List<String> getMessages() {
+    public List<BatchEArchiveMessageDTO> getMessages() {
         return messages;
     }
 
-    public void setMessages(List<String> messages) {
+    public void setMessages(List<BatchEArchiveMessageDTO> messages) {
         this.messages = messages;
     }
 

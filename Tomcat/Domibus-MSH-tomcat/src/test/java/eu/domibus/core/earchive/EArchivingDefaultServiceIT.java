@@ -5,6 +5,7 @@ import eu.domibus.api.earchive.EArchiveBatchFilter;
 import eu.domibus.api.earchive.EArchiveBatchRequestDTO;
 import eu.domibus.api.earchive.EArchiveBatchStatus;
 import eu.domibus.api.earchive.EArchiveRequestType;
+import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.common.JPAConstants;
 import eu.domibus.common.MessageDaoTestUtil;
@@ -102,9 +103,9 @@ public class EArchivingDefaultServiceIT extends AbstractIT {
                 3,
                 "/tmp/batch"));
         eArchiveBatchUserMessageDao.create(batch1, Arrays.asList(
-                new EArchiveBatchUserMessage(uml1.getEntityId(), uml1.getUserMessage().getMessageId()),
-                new EArchiveBatchUserMessage(uml2.getEntityId(), uml2.getUserMessage().getMessageId()),
-                new EArchiveBatchUserMessage(uml3.getEntityId(), uml3.getUserMessage().getMessageId())));
+                new EArchiveBatchUserMessage(uml1.getEntityId(), uml1.getUserMessage().getMessageId(), MSHRole.SENDING),
+                new EArchiveBatchUserMessage(uml2.getEntityId(), uml2.getUserMessage().getMessageId(), MSHRole.SENDING),
+                new EArchiveBatchUserMessage(uml3.getEntityId(), uml3.getUserMessage().getMessageId(), MSHRole.SENDING)));
 
         batch2 = eArchiveBatchDao.merge(EArchiveTestUtils.createEArchiveBatchEntity(
                 UUID.randomUUID().toString(),
@@ -117,8 +118,8 @@ public class EArchivingDefaultServiceIT extends AbstractIT {
                 "/tmp/batch"));
 
         eArchiveBatchUserMessageDao.create(batch2, Arrays.asList(
-                new EArchiveBatchUserMessage(uml4.getEntityId(), uml4.getUserMessage().getMessageId()),
-                new EArchiveBatchUserMessage(uml5.getEntityId(), uml5.getUserMessage().getMessageId())
+                new EArchiveBatchUserMessage(uml4.getEntityId(), uml4.getUserMessage().getMessageId(), MSHRole.SENDING),
+                new EArchiveBatchUserMessage(uml5.getEntityId(), uml5.getUserMessage().getMessageId(), MSHRole.SENDING)
         ));
     }
 

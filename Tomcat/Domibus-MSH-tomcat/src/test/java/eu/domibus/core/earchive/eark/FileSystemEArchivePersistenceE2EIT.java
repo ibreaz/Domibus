@@ -2,11 +2,13 @@ package eu.domibus.core.earchive.eark;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.domibus.AbstractIT;
+import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.earchive.BatchEArchiveDTO;
 import eu.domibus.core.earchive.BatchEArchiveDTOBuilder;
+import eu.domibus.core.earchive.BatchEArchiveMessageDTO;
 import eu.domibus.core.earchive.EArchiveBatchUserMessage;
 import eu.domibus.core.earchive.storage.EArchiveFileStorage;
 import eu.domibus.core.earchive.storage.EArchiveFileStorageFactory;
@@ -25,7 +27,6 @@ import org.apache.commons.vfs2.FileObject;
 import org.apache.commons.vfs2.VFS;
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Ignore;
 import org.junit.Test;
 import org.mockito.Matchers;
 import org.mockito.Mockito;
@@ -106,7 +107,7 @@ public class FileSystemEArchivePersistenceE2EIT extends AbstractIT {
         batchEArchiveDTO = new BatchEArchiveDTOBuilder()
                 .batchId(batchId)
                 .messageEndId("")
-                .messages(Arrays.asList(messageId, messageId2))
+                .messages(Arrays.asList(new BatchEArchiveMessageDTO(messageId, "SENDING"), new BatchEArchiveMessageDTO(messageId2, "SENDING")))
                 .createBatchEArchiveDTO();
         temp = Files.createTempDirectory(Paths.get("target"), "tmpDirPrefix").toFile();
         LOG.info("temp folder created: [{}]", temp.getAbsolutePath());
@@ -141,8 +142,9 @@ public class FileSystemEArchivePersistenceE2EIT extends AbstractIT {
         Date messageStartDate = new Date();
         Date messageEndDate = new Date();
 
-        DomibusEARKSIPResult fileObject = fileSystemEArchivePersistence.createEArkSipStructure(batchEArchiveDTO, Arrays.asList(new EArchiveBatchUserMessage(byMessageId.getEntityId(), messageId),
-                new EArchiveBatchUserMessage(byMessageId2.getEntityId(), messageId2)), messageStartDate, messageEndDate);
+        DomibusEARKSIPResult fileObject = fileSystemEArchivePersistence.createEArkSipStructure(batchEArchiveDTO,
+                Arrays.asList(new EArchiveBatchUserMessage(byMessageId.getEntityId(), messageId, MSHRole.SENDING),
+                        new EArchiveBatchUserMessage(byMessageId2.getEntityId(), messageId2, MSHRole.SENDING)), messageStartDate, messageEndDate);
         try (FileObject batchDirectory = VFS.getManager().resolveFile(fileObject.getDirectory().toUri())) {
 
             // must have more that one subfolder item

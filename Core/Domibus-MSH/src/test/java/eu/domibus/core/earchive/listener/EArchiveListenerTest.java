@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.domibus.api.earchive.DomibusEArchiveException;
 import eu.domibus.api.earchive.EArchiveBatchStatus;
 import eu.domibus.api.earchive.EArchiveRequestType;
+import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.DatabaseUtil;
 import eu.domibus.core.earchive.*;
@@ -70,8 +71,8 @@ public class EArchiveListenerTest {
         entityId = new Random().nextLong();
 
         batchUserMessages = Arrays.asList(
-                new EArchiveBatchUserMessage(new Random().nextLong(), UUID.randomUUID().toString()),
-                new EArchiveBatchUserMessage(new Random().nextLong(), UUID.randomUUID().toString()));
+                new EArchiveBatchUserMessage(new Random().nextLong(), UUID.randomUUID().toString(), MSHRole.SENDING),
+                new EArchiveBatchUserMessage(new Random().nextLong(), UUID.randomUUID().toString(), MSHRole.SENDING));
     }
 
     @Test

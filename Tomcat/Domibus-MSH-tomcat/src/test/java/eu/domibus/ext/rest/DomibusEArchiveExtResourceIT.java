@@ -5,6 +5,7 @@ import eu.domibus.AbstractIT;
 import eu.domibus.api.earchive.EArchiveBatchStatus;
 import eu.domibus.api.earchive.EArchiveRequestType;
 import eu.domibus.api.model.DomibusDatePrefixedSequenceIdGeneratorGenerator;
+import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.common.MessageDaoTestUtil;
 import eu.domibus.core.earchive.*;
@@ -119,9 +120,9 @@ public class DomibusEArchiveExtResourceIT extends AbstractIT {
                 1,
                 "/tmp/batch"));
         eArchiveBatchUserMessageDao.create(batch1, Arrays.asList(
-                new EArchiveBatchUserMessage(uml1.getEntityId(), uml1.getUserMessage().getMessageId()),
-                new EArchiveBatchUserMessage(uml2.getEntityId(), uml2.getUserMessage().getMessageId()),
-                new EArchiveBatchUserMessage(uml3.getEntityId(), uml3.getUserMessage().getMessageId())));
+                new EArchiveBatchUserMessage(uml1.getEntityId(), uml1.getUserMessage().getMessageId(), MSHRole.SENDING),
+                new EArchiveBatchUserMessage(uml2.getEntityId(), uml2.getUserMessage().getMessageId(), MSHRole.SENDING),
+                new EArchiveBatchUserMessage(uml3.getEntityId(), uml3.getUserMessage().getMessageId(), MSHRole.SENDING)));
 
         batch2 = eArchiveBatchDao.merge(EArchiveTestUtils.createEArchiveBatchEntity(
                 UUID.randomUUID().toString(),
@@ -134,8 +135,8 @@ public class DomibusEArchiveExtResourceIT extends AbstractIT {
                 "/tmp/batch"));
 
         eArchiveBatchUserMessageDao.create(batch2, Arrays.asList(
-                new EArchiveBatchUserMessage(uml4.getEntityId(), uml4.getUserMessage().getMessageId()),
-                new EArchiveBatchUserMessage(uml5.getEntityId(), uml5.getUserMessage().getMessageId())
+                new EArchiveBatchUserMessage(uml4.getEntityId(), uml4.getUserMessage().getMessageId(), MSHRole.SENDING),
+                new EArchiveBatchUserMessage(uml5.getEntityId(), uml5.getUserMessage().getMessageId(), MSHRole.SENDING)
         ));
         batch3 = eArchiveBatchDao.merge(EArchiveTestUtils.createEArchiveBatchEntity(
                 UUID.randomUUID().toString(),
@@ -146,7 +147,8 @@ public class DomibusEArchiveExtResourceIT extends AbstractIT {
                 2110110000000001L,
                 1,
                 "/tmp/batch")); // is copy from 2
-        eArchiveBatchUserMessageDao.create(batch3, Collections.singletonList(new EArchiveBatchUserMessage(uml6.getEntityId(), uml6.getUserMessage().getMessageId())));
+        eArchiveBatchUserMessageDao.create(batch3, Collections.singletonList(
+                new EArchiveBatchUserMessage(uml6.getEntityId(), uml6.getUserMessage().getMessageId(), MSHRole.SENDING)));
     }
 
 

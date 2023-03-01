@@ -4,6 +4,7 @@ import eu.domibus.AbstractIT;
 import eu.domibus.api.earchive.EArchiveBatchFilter;
 import eu.domibus.api.earchive.EArchiveBatchStatus;
 import eu.domibus.api.earchive.EArchiveRequestType;
+import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.common.JPAConstants;
 import eu.domibus.common.MessageDaoTestUtil;
@@ -127,7 +128,7 @@ public class EArchiveBatchDaoBatchFiltersIT extends AbstractIT {
 
         List<EArchiveBatchUserMessage> eArchiveBatchUserMessages = new ArrayList<>();
         for (int i = firstPkUserMessage.intValue(); i < lastPkUserMessage; i++) {
-            EArchiveBatchUserMessage entity = new EArchiveBatchUserMessage(uml1.getEntityId(), uml1.getUserMessage().getMessageId());
+            EArchiveBatchUserMessage entity = new EArchiveBatchUserMessage(uml1.getEntityId(), uml1.getUserMessage().getMessageId(), MSHRole.SENDING);
             entity.seteArchiveBatch(merge);
             EArchiveBatchUserMessage merge1 = eArchiveBatchUserMessageDao.merge(entity);
             eArchiveBatchUserMessages.add(merge1);

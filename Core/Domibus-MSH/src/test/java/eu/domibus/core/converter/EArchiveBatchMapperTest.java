@@ -3,6 +3,7 @@ package eu.domibus.core.converter;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.domibus.api.earchive.EArchiveBatchRequestDTO;
 import eu.domibus.api.earchive.EArchiveBatchStatus;
+import eu.domibus.api.model.MSHRole;
 import eu.domibus.core.earchive.EArchiveBatchEntity;
 import eu.domibus.core.earchive.EArchiveBatchUserMessage;
 import eu.domibus.core.util.JsonFormatterConfiguration;
@@ -19,6 +20,7 @@ import java.util.Calendar;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
+
 @RunWith(SpringJUnit4ClassRunner.class)
 @ContextConfiguration(
         classes = {EArchiveBatchMapperImpl.class, JsonFormatterConfiguration.class}
@@ -67,9 +69,9 @@ public class EArchiveBatchMapperTest extends AbstractMapperTest {
     public void testEArchiveBatchEntityToDto() {
 
         // given
-        List<EArchiveBatchUserMessage> batchUserMessages = Arrays.asList(new EArchiveBatchUserMessage(1L, UUID.randomUUID().toString()),
-                new EArchiveBatchUserMessage(2L, UUID.randomUUID().toString()),
-                new EArchiveBatchUserMessage(3L, UUID.randomUUID().toString()));
+        List<EArchiveBatchUserMessage> batchUserMessages = Arrays.asList(new EArchiveBatchUserMessage(1L, UUID.randomUUID().toString(), MSHRole.SENDING),
+                new EArchiveBatchUserMessage(2L, UUID.randomUUID().toString(), MSHRole.SENDING),
+                new EArchiveBatchUserMessage(3L, UUID.randomUUID().toString(), MSHRole.SENDING));
         EArchiveBatchEntity testEntity = new EArchiveBatchEntity();
         testEntity.setBatchId(UUID.randomUUID().toString());
         testEntity.setBatchSize(1123);

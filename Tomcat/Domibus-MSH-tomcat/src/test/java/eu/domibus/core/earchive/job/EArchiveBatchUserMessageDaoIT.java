@@ -2,6 +2,7 @@ package eu.domibus.core.earchive.job;
 
 import eu.domibus.AbstractIT;
 import eu.domibus.api.earchive.EArchiveRequestType;
+import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.common.JPAConstants;
@@ -72,9 +73,10 @@ public class EArchiveBatchUserMessageDaoIT extends AbstractIT {
     @Test
     @Transactional
     public void create() {
-        eArchiveBatchUserMessageDao.create(eArchiveBatch, Arrays.asList(new EArchiveBatchUserMessage(msg1.getEntityId(), msg1.getUserMessage().getMessageId()),
-                new EArchiveBatchUserMessage(msg2.getEntityId(), msg2.getUserMessage().getMessageId()),
-                new EArchiveBatchUserMessage(msg3.getEntityId(), msg3.getUserMessage().getMessageId())
+        eArchiveBatchUserMessageDao.create(eArchiveBatch, Arrays.asList(
+                new EArchiveBatchUserMessage(msg1.getEntityId(), msg1.getUserMessage().getMessageId(), MSHRole.SENDING),
+                new EArchiveBatchUserMessage(msg2.getEntityId(), msg2.getUserMessage().getMessageId(), MSHRole.SENDING),
+                new EArchiveBatchUserMessage(msg3.getEntityId(), msg3.getUserMessage().getMessageId(), MSHRole.SENDING)
         ));
 
         List<EArchiveBatchUserMessage> all = em.createQuery("SELECT eaum FROM EArchiveBatchUserMessage eaum", EArchiveBatchUserMessage.class)

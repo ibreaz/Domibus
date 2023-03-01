@@ -206,4 +206,10 @@
         </addColumn>
     </changeSet>
 
+    <changeSet author="Ion Perpegel" id="EDELIVERY-10928">
+        <addColumn tableName="TB_EARCHIVEBATCH_UM">
+            <column name="MSH_ROLE" type="VARCHAR(10)"/>
+        </addColumn>
+    </changeSet>
+
 </databaseChangeLog>

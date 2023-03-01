@@ -2515,6 +2515,9 @@
             <column name="MESSAGE_ID" type="VARCHAR(255)">
                 <constraints nullable="false"/>
             </column>
+            <column name="MSH_ROLE" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
         </createTable>
         <addForeignKeyConstraint baseColumnNames="FK_EARCHIVE_BATCH_ID" baseTableName="TB_EARCHIVEBATCH_UM"
                                  constraintName="FK_EARCHIVE_BATCH_ID_FTR" deferrable="false"

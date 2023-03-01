@@ -129,7 +129,7 @@ public class FileSystemEArchivePersistence implements EArchivePersistence {
 
         for (Map.Entry<String, ArchivingFileDTO> file : archivingFile.entrySet()) {
             LOG.trace("Process file [{}]", file.getKey());
-            String messageFolder = messageId.getMessageId();
+            String messageFolder = messageId.getMessageId() + "_" + messageId.getMshRole();
             String relativePathToMessageFolder = IPConstants.DATA_FOLDER + messageFolder + IPConstants.ZIP_PATH_SEPARATOR + file.getKey();
 
             Path dir = Paths.get(batchDirectory.toFile().getAbsolutePath(), "representations", "representation1", "data", messageFolder);

@@ -1,6 +1,7 @@
 package eu.domibus.core.earchive;
 
 import eu.domibus.api.model.DomibusBaseEntity;
+import eu.domibus.api.model.MSHRole;
 import eu.domibus.common.JPAConstants;
 import org.hibernate.annotations.GenericGenerator;
 
@@ -33,20 +34,20 @@ public class EArchiveBatchUserMessage implements DomibusBaseEntity {
     @Column(name = "MESSAGE_ID")
     private String messageId;
 
+    @Column(name = "MSH_ROLE")
+    private String mshRole;
+
     public EArchiveBatchUserMessage() {
     }
 
-    public EArchiveBatchUserMessage(Long userMessageEntityId, String messageId) {
+    public EArchiveBatchUserMessage(Long userMessageEntityId, String messageId, MSHRole mshRole) {
         this.userMessageEntityId = userMessageEntityId;
         this.messageId = messageId;
+        this.mshRole = mshRole.name();
     }
 
     public long getEntityId() {
         return entityId;
-    }
-
-    public void setEntityId(long entityId) {
-        this.entityId = entityId;
     }
 
     public EArchiveBatchEntity geteArchiveBatch() {
@@ -69,8 +70,8 @@ public class EArchiveBatchUserMessage implements DomibusBaseEntity {
         return messageId;
     }
 
-    public void setMessageId(String userMessageId) {
-        this.messageId = userMessageId;
+    public String getMshRole() {
+        return mshRole;
     }
 
     @Override
@@ -79,6 +80,7 @@ public class EArchiveBatchUserMessage implements DomibusBaseEntity {
                 "entityId=" + entityId +
                 ", userMessageEntityId=" + userMessageEntityId +
                 ", messageId='" + messageId + '\'' +
+                ", mshRole='" + mshRole + '\'' +
                 '}';
     }
 }

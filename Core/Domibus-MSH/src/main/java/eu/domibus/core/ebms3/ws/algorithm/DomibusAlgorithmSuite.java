@@ -2,6 +2,8 @@ package eu.domibus.core.ebms3.ws.algorithm;
 
 import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.common.model.configuration.AsymmetricSignatureAlgorithm;
+import eu.domibus.core.SecurityProfileDomainService;
+import eu.domibus.core.crypto.SecurityProfileAliasConfiguration;
 import eu.domibus.core.exception.ConfigurationException;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -13,6 +15,7 @@ import org.apache.wss4j.policy.model.AbstractSecurityAssertion;
 import org.apache.wss4j.policy.model.AlgorithmSuite;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static eu.domibus.api.security.SecurityProfile.ECC;
@@ -32,46 +35,50 @@ public class DomibusAlgorithmSuite extends AlgorithmSuite {
     //TODO: check below value for correctness when the ECC library is chosen
     public static final String BASIC_128_GCM_SHA_256_MGF_SHA_256_ECC = "Basic128GCMSha256MgfSha256ECC";
 
-    protected Map<String, AlgorithmSuiteType> algorithmSuiteTypesCopy;
+    protected SecurityProfileDomainService securityProfileDomainService;
 
-    static {
-        ALGORITHM_SUITE_TYPES.put(
-                RSA.getProfile(),
-                new AlgorithmSuiteType(
-                        BASIC_128_GCM_SHA_256_MGF_SHA_256_RSA,
-                        SPConstants.SHA256,
-                        AES128_GCM_ALGORITHM,
-                        SPConstants.KW_AES128,
-                        WSS4JConstants.KEYTRANSPORT_RSAOAEP_XENC11,
-                        SPConstants.P_SHA1_L128,
-                        SPConstants.P_SHA1_L128,
-                        null,
-                        AsymmetricSignatureAlgorithm.RSA_SHA256.getAlgorithm(),
-                        128, 128, 128, 256, 1024, 4096
-                )
-        );
-        ALGORITHM_SUITE_TYPES.get(RSA.getProfile()).setMGFAlgo(MGF_SHA256);
-        ALGORITHM_SUITE_TYPES.get(RSA.getProfile()).setEncryptionDigest(SPConstants.SHA256);
+    protected Map<String, AlgorithmSuiteType> additionalAlgorithmSuiteTypes = new HashMap<>();
 
+    private Map<String, AlgorithmSuiteType> algorithmSuiteTypesCopy;
 
-        ALGORITHM_SUITE_TYPES.put(
-                ECC.getProfile(),
-                new AlgorithmSuiteType(
-                        BASIC_128_GCM_SHA_256_MGF_SHA_256_ECC,
-                        SPConstants.SHA256,
-                        AES128_GCM_ALGORITHM,
-                        SPConstants.KW_AES128,
-                        BASIC_128_GCM_SHA_256_MGF_SHA_256_ECC, //TODO: replace with WSS4JConstants.ECC_???,
-                        SPConstants.P_SHA1_L128,
-                        SPConstants.P_SHA1_L128,
-                        null,
-                        AsymmetricSignatureAlgorithm.ECC_SHA256.getAlgorithm(),
-                        128, 128, 128, 256, 1024, 4096
-                )
-        );
-        ALGORITHM_SUITE_TYPES.get(ECC.getProfile()).setMGFAlgo(MGF_SHA256);
-        ALGORITHM_SUITE_TYPES.get(ECC.getProfile()).setEncryptionDigest(SPConstants.SHA256);
-    }
+//    static {
+//        ALGORITHM_SUITE_TYPES.put(
+//                RSA.getProfile(),
+//                new AlgorithmSuiteType(
+//                        BASIC_128_GCM_SHA_256_MGF_SHA_256_RSA,
+//                        SPConstants.SHA256,
+//                        AES128_GCM_ALGORITHM,
+//                        SPConstants.KW_AES128,
+//                        WSS4JConstants.KEYTRANSPORT_RSAOAEP_XENC11,
+//                        SPConstants.P_SHA1_L128,
+//                        SPConstants.P_SHA1_L128,
+//                        null,
+//                        AsymmetricSignatureAlgorithm.RSA_SHA256.getAlgorithm(),
+//                        128, 128, 128, 256, 1024, 4096
+//                )
+//        );
+//        ALGORITHM_SUITE_TYPES.get(RSA.getProfile()).setMGFAlgo(MGF_SHA256);
+//        ALGORITHM_SUITE_TYPES.get(RSA.getProfile()).setEncryptionDigest(SPConstants.SHA256);
+//
+//
+//        ALGORITHM_SUITE_TYPES.put(
+//                ECC.getProfile(),
+//                new AlgorithmSuiteType(
+//                        BASIC_128_GCM_SHA_256_MGF_SHA_256_ECC,
+//                        SPConstants.SHA256,
+//                        AES128_GCM_ALGORITHM,
+//                        SPConstants.KW_AES128,
+//                        BASIC_128_GCM_SHA_256_MGF_SHA_256_ECC, //TODO: replace with WSS4JConstants.ECC_???,
+//                        SPConstants.P_SHA1_L128,
+//                        SPConstants.P_SHA1_L128,
+//                        null,
+//                        AsymmetricSignatureAlgorithm.ECC_SHA256.getAlgorithm(),
+//                        128, 128, 128, 256, 1024, 4096
+//                )
+//        );
+//        ALGORITHM_SUITE_TYPES.get(ECC.getProfile()).setMGFAlgo(MGF_SHA256);
+//        ALGORITHM_SUITE_TYPES.get(ECC.getProfile()).setEncryptionDigest(SPConstants.SHA256);
+//    }
 
     DomibusAlgorithmSuite(final SPConstants.SPVersion version, final Policy nestedPolicy) {
         super(version, nestedPolicy);
@@ -79,11 +86,18 @@ public class DomibusAlgorithmSuite extends AlgorithmSuite {
 
     @Override
     protected AbstractSecurityAssertion cloneAssertion(final Policy nestedPolicy) {
-        return new DomibusAlgorithmSuite(this.getVersion(), nestedPolicy);
+        DomibusAlgorithmSuite domibusAlgorithmSuite = new DomibusAlgorithmSuite(this.getVersion(), nestedPolicy);
+        return domibusAlgorithmSuite;
+    }
+
+    public Map<String, AlgorithmSuiteType> getAdditionalAlgorithmSuiteTypes() {
+        return additionalAlgorithmSuiteTypes;
     }
 
     @Override
     protected void parseCustomAssertion(final Assertion assertion) {
+        ALGORITHM_SUITE_TYPES.putAll(additionalAlgorithmSuiteTypes);
+
         final String assertionName = assertion.getName().getLocalPart();
         final String assertionNamespace = assertion.getName().getNamespaceURI();
         if (!DomibusAlgorithmSuiteLoader.E_DELIVERY_ALGORITHM_NAMESPACE.equals(assertionNamespace)) {

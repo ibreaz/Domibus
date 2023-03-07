@@ -6,12 +6,16 @@ import eu.domibus.api.security.CertificateException;
 import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
 import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.cert.X509Certificate;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 
@@ -30,11 +34,8 @@ public class SecurityProfileValidatorService {
 
     protected final DomibusPropertyProvider domibusPropertyProvider;
 
-    protected final SecurityProfileService securityProfileService;
-
-    public SecurityProfileValidatorService(DomibusPropertyProvider domibusPropertyProvider, SecurityProfileService securityProfileService) {
+    public SecurityProfileValidatorService(DomibusPropertyProvider domibusPropertyProvider) {
         this.domibusPropertyProvider = domibusPropertyProvider;
-        this.securityProfileService = securityProfileService;
     }
 
     /**
@@ -133,7 +134,7 @@ public class SecurityProfileValidatorService {
         if (isLegacySingleAliasKeystoreDefined()) {
             return null;
         }
-        CertificatePurpose certificatePurpose = securityProfileService.extractCertificatePurpose(alias);
+        CertificatePurpose certificatePurpose = extractCertificatePurpose(alias);
         if (certificatePurpose == null) {
             String exceptionMessage = String.format("[%s] alias [%s] does not contain a possible certificate purpose name(sign/decrypt)", StoreType.TRUSTSTORE, alias);
             throw new CertificateException(DomibusCoreErrorCode.DOM_005, exceptionMessage);
@@ -152,7 +153,7 @@ public class SecurityProfileValidatorService {
         if (isLegacySingleAliasKeystoreDefined()) {
             return null;
         }
-        SecurityProfile securityProfile = securityProfileService.extractSecurityProfile(alias);
+        SecurityProfile securityProfile = extractSecurityProfile(alias);
         if (securityProfile == null) {
             String exceptionMessage = String.format("[%s] alias [%s] does not contain a possible profile name(rsa/ecc)", StoreType.TRUSTSTORE, alias);
             throw new CertificateException(DomibusCoreErrorCode.DOM_005, exceptionMessage);
@@ -239,5 +240,13 @@ public class SecurityProfileValidatorService {
 
     public boolean isLegacySingleAliasKeystoreDefined() {
         return domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS) != null;
+    }
+
+    public CertificatePurpose extractCertificatePurpose(String alias) {
+        return CertificatePurpose.lookupByName(StringUtils.substringAfterLast(alias, "_").toUpperCase());
+    }
+
+    public SecurityProfile extractSecurityProfile(String alias) {
+        return SecurityProfile.lookupByName(StringUtils.substringAfterLast(StringUtils.substringBeforeLast(alias,"_"), "_").toUpperCase());
     }
 }

@@ -2,6 +2,7 @@
 package eu.domibus.core.ebms3.ws.algorithm;
 
 import eu.domibus.api.security.SecurityProfile;
+import eu.domibus.core.SecurityProfileDomainService;
 import eu.domibus.core.cxf.DomibusBus;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -47,10 +48,13 @@ public class DomibusAlgorithmSuiteLoader implements AlgorithmSuiteLoader {
 
     protected DomibusBus domibusBus;
 
-    protected DomibusAlgorithmSuite domibusAlgorithmSuite;
+    protected DomibusAlgorithmSuiteManager domibusAlgorithmSuiteManager;
 
-    public DomibusAlgorithmSuiteLoader(final DomibusBus bus) {
+    protected final SecurityProfileDomainService securityProfileDomainService;
+
+    public DomibusAlgorithmSuiteLoader(final DomibusBus bus, SecurityProfileDomainService securityProfileDomainService) {
         this.domibusBus = bus;
+        this.securityProfileDomainService = securityProfileDomainService;
     }
 
     @PostConstruct
@@ -59,6 +63,7 @@ public class DomibusAlgorithmSuiteLoader implements AlgorithmSuiteLoader {
             LOG.warn("Domibus bus is null");
             return;
         }
+
         domibusBus.setExtension(this, AlgorithmSuiteLoader.class);
         registerBuilders();
     }
@@ -94,11 +99,14 @@ public class DomibusAlgorithmSuiteLoader implements AlgorithmSuiteLoader {
 
     @Override
     public AlgorithmSuite getAlgorithmSuite(final Bus bus, final SPConstants.SPVersion version, final Policy nestedPolicy) {
-        domibusAlgorithmSuite = new DomibusAlgorithmSuite(version, nestedPolicy);
-        return domibusAlgorithmSuite;
+        domibusAlgorithmSuiteManager = new DomibusAlgorithmSuiteManager(securityProfileDomainService);
+//                new DomibusAlgorithmSuite(version, nestedPolicy);
+//        domibusAlgorithmSuite.setSecurityProfileDomainService(securityProfileDomainService);
+        domibusAlgorithmSuiteManager.createDomibusAlgorithmSuite(version, nestedPolicy);
+        return domibusAlgorithmSuiteManager.getDomibusAlgorithmSuite();
     }
 
     public AlgorithmSuiteType getAlgorithmSuiteType(SecurityProfile securityProfile) {
-        return domibusAlgorithmSuite.getAlgorithmSuiteType(securityProfile);
+        return domibusAlgorithmSuiteManager.getDomibusAlgorithmSuite().getAlgorithmSuiteType(securityProfile);
     }
 }

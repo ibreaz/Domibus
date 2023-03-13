@@ -276,6 +276,14 @@
     </suppress>
     <suppress>
         <notes><![CDATA[
+   file name: stax2-api-4.2.1.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.codehaus\.woodstox/stax2\-api@.*$</packageUrl>
+        <!-- In Domibus we do not run the woodstock XML parser on user supplied input -->
+        <cve>CVE-2022-40152</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
    file name: commons-beanutils-1.9.4.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/commons\-beanutils/commons\-beanutils@.*$</packageUrl>
@@ -432,4 +440,65 @@
         <packageUrl regex="true">^pkg:maven/eu\.europa\.ec\.joinup\.sd\-dss/dss\-utils\-apache\-commons@.*$</packageUrl>
         <cve>CVE-2021-4277</cve>
     </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-bindings-soap-3.4.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-bindings\-soap@.*$</packageUrl>
+        <!-- According to AS4 profile, Domibus must use https, the bug reproduces on http. More, Domibus uses Soap 1.2, the vulnerabilities is reported on Apache SOAP version 2.2 and later versions. -->
+        <cve>CVE-2022-40705</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: json-xxx-yyy.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/net\.minidev/json\-.*@.*$</packageUrl>
+        <cve>CVE-2021-27568</cve>
+        <!-- Domibus does not use the XML.toJSONObject component of hutool-json v5.8.10 -->
+        <cve>CVE-2022-45688</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: metrics-json-4.1.1.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/io\.dropwizard\.metrics/metrics\-json@.*$</packageUrl>
+        <!-- Domibus does not use the XML.toJSONObject component of hutool-json v5.8.10 -->
+        <cve>CVE-2022-45688</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: commons-fileupload-1.4.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/commons\-fileupload/commons\-fileupload@.*$</packageUrl>
+        <!-- Domibus limits the max upload size based on the property domibus.file.upload.maxSize -->
+        <cve>CVE-2023-24998</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: jackson-core-2.13.2.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/com\.fasterxml\.jackson\.core/jackson\-core@.*$</packageUrl>
+        <!-- Domibus does not use the XML.toJSONObject component of hutool-json v5.8.10 -->
+        <cve>CVE-2022-45688</cve>
+    </suppress>
+
+    <suppress>
+        <notes><![CDATA[
+   file name: minimatch:3.0.4
+   ]]></notes>
+        <packageUrl regex="true">^pkg:npm/minimatch@.*$</packageUrl>
+        <!-- Domibus does not use directly the braceExpand function-->
+        <vulnerabilityName>1091174</vulnerabilityName>
+    </suppress>
+
+    <suppress>
+        <notes><![CDATA[
+   file name: http-cache-semantics:4.1.0
+   ]]></notes>
+        <packageUrl regex="true">^pkg:npm/http\-cache\-semantics@.*$</packageUrl>
+        <!-- Domibus does not read the cache policy from the request using this library -->
+        <vulnerabilityName>1090532</vulnerabilityName>
+        <vulnerabilityName>CVE-2022-25881</vulnerabilityName>
+    </suppress>
+
 </suppressions>

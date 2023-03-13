@@ -481,4 +481,24 @@
         <!-- Domibus does not use the XML.toJSONObject component of hutool-json v5.8.10 -->
         <cve>CVE-2022-45688</cve>
     </suppress>
+
+    <suppress>
+        <notes><![CDATA[
+   file name: minimatch:3.0.4
+   ]]></notes>
+        <packageUrl regex="true">^pkg:npm/minimatch@.*$</packageUrl>
+        <!-- Domibus does not use directly the braceExpand function-->
+        <vulnerabilityName>1091174</vulnerabilityName>
+    </suppress>
+
+    <suppress>
+        <notes><![CDATA[
+   file name: http-cache-semantics:4.1.0
+   ]]></notes>
+        <packageUrl regex="true">^pkg:npm/http\-cache\-semantics@.*$</packageUrl>
+        <!-- Domibus does not read the cache policy from the request using this library -->
+        <vulnerabilityName>1090532</vulnerabilityName>
+        <vulnerabilityName>CVE-2022-25881</vulnerabilityName>
+    </suppress>
+
 </suppressions>

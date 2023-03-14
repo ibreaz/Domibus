@@ -72,7 +72,7 @@ public class TLSReaderServiceImpl implements TLSReaderService {
     public TLSClientParameters getTlsClientParameters(String domainCode) {
         Optional<Path> path = getClientAuthenticationPath(domainCode);
         if (!path.isPresent()) {
-            LOG.info("Could not load TLS Client parameters for domain [{}] since theere is no clientauthentication.xml file", domainCode);
+            LOG.info("Could not load TLS Client parameters for domain [{}] since there is no clientauthentication.xml file", domainCode);
             return null;
         }
         try {

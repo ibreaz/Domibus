@@ -161,7 +161,7 @@ public class CertificateServiceImpl implements CertificateService {
 
     @Override
     public boolean isCertificateValid(X509Certificate cert) throws DomibusCertificateException {
-        boolean isValid = checkValidity(cert);
+        boolean isValid = isCertificateExpired(cert);
         if (!isValid) {
             LOG.warn("Certificate is not valid:[{}] ", cert);
             return false;
@@ -725,7 +725,8 @@ public class CertificateServiceImpl implements CertificateService {
         });
     }
 
-    protected boolean checkValidity(X509Certificate cert) {
+    @Override
+    public boolean isCertificateExpired(X509Certificate cert) {
         boolean result = false;
         try {
             cert.checkValidity();

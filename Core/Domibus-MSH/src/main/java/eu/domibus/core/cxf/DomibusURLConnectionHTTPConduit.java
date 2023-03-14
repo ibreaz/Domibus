@@ -23,10 +23,6 @@ public class DomibusURLConnectionHTTPConduit extends URLConnectionHTTPConduit {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DomibusURLConnectionHTTPConduit.class);
 
-    public static final String PROTOCOL_HTTP = "http";
-
-    public static final String PROTOCOL_HTTPS = "https";
-
     private final SslOffloadService sslOffloadService;
 
     public DomibusURLConnectionHTTPConduit(DomibusHttpsURLConnectionFactory domibusHttpsURLConnectionFactory,

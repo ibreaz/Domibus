@@ -20,6 +20,8 @@ public interface CertificateService {
 
     boolean isCertificateValid(X509Certificate cert) throws DomibusCertificateException;
 
+    boolean isCertificateExpired(X509Certificate cert);
+
     boolean isCertificateChainValid(KeyStore trustStore, String alias);
 
     /**

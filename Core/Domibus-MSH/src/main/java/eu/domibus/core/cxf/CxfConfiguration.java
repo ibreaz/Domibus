@@ -1,5 +1,6 @@
 package eu.domibus.core.cxf;
 
+import eu.domibus.core.ebms3.sender.interceptor.TlsCertificateVerificationInterceptor;
 import eu.domibus.core.ebms3.ws.attachment.AttachmentCleanupInterceptor;
 import eu.domibus.core.ssl.offload.SslOffloadService;
 import org.apache.cxf.Bus;

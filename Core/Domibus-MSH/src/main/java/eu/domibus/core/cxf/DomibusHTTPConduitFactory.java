@@ -27,7 +27,8 @@ public class DomibusHTTPConduitFactory implements HTTPConduitFactory {
     private final SslOffloadService sslOffloadService;
 
     public DomibusHTTPConduitFactory(DomibusHttpsURLConnectionFactory domibusHttpsURLConnectionFactory,
-                                     ObjectProvider<DomibusURLConnectionHTTPConduit> domibusURLConnectionHTTPConduitProvider, SslOffloadService sslOffloadService) {
+                                     ObjectProvider<DomibusURLConnectionHTTPConduit> domibusURLConnectionHTTPConduitProvider,
+                                     SslOffloadService sslOffloadService) {
         this.domibusHttpsURLConnectionFactory = domibusHttpsURLConnectionFactory;
         this.domibusURLConnectionHTTPConduitProvider = domibusURLConnectionHTTPConduitProvider;
         this.sslOffloadService = sslOffloadService;

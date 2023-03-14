@@ -229,7 +229,7 @@ public class CertificateServiceImplTest {
     @Test
     public void testIsCertificateValid(@Injectable final X509Certificate certificate) {
         new Expectations(certificateService) {{
-            certificateService.checkValidity(certificate);
+            certificateService.checkValiditySafely(certificate);
             result = true;
 
             crlService.isCertificateRevoked(certificate);
@@ -243,7 +243,7 @@ public class CertificateServiceImplTest {
     @Test
     public void testIsCertificateValidWithExpiredCertificate(@Injectable final X509Certificate certificate) {
         new Expectations(certificateService) {{
-            certificateService.checkValidity(certificate);
+            certificateService.checkValiditySafely(certificate);
             result = false;
         }};
 
@@ -254,7 +254,7 @@ public class CertificateServiceImplTest {
     @Test
     public void testCheckValidityValidWithExpiredCertificate() throws Exception {
         X509Certificate x509Certificate = pkiUtil.createCertificate(BigInteger.ONE, new DateTime().minusDays(2).toDate(), new DateTime().minusDays(1).toDate(), null);
-        boolean certificateValid = certificateService.checkValidity(x509Certificate);
+        boolean certificateValid = certificateService.checkValiditySafely(x509Certificate);
         assertFalse(certificateValid);
     }
 
@@ -262,7 +262,7 @@ public class CertificateServiceImplTest {
     public void testCheckValidityWithNotYetValidCertificate() throws Exception {
         X509Certificate x509Certificate = pkiUtil.createCertificate(BigInteger.ONE, new DateTime().plusDays(2).toDate(), new DateTime().plusDays(5).toDate(), null);
 
-        boolean certificateValid = certificateService.checkValidity(x509Certificate);
+        boolean certificateValid = certificateService.checkValiditySafely(x509Certificate);
         assertFalse(certificateValid);
     }
 

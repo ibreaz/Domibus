@@ -22,8 +22,7 @@ import java.util.Date;
 import java.util.List;
 
 import static com.codahale.metrics.MetricRegistry.name;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_EARCHIVE_RETENTION_DAYS;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_EARCHIVE_RETENTION_DELETE_MAX;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 
 /**
  * @author Ion Perpegel
@@ -76,10 +75,11 @@ public class EArchivingRetentionService {
 
         LOG.debug("[{}] batches eligible for deletion found", batches.size());
 
-        batches.forEach(this::deleteBatch);
+        final Boolean deleteFromDB = domibusPropertyProvider.getBooleanProperty(DOMIBUS_EARCHIVE_RETENTION_DELETE_DB);
+        batches.forEach((batch) -> deleteBatch(batch, deleteFromDB));
     }
 
-    protected void deleteBatch(EArchiveBatchEntity batch) {
+    protected void deleteBatch(EArchiveBatchEntity batch, Boolean deleteFromDB) {
         com.codahale.metrics.Timer.Context metricDeleteBatch = metricRegistry.timer(name("earchive_cleanStoredBatches", "delete_one_batch", "timer")).time();
 
         LOG.debug("Deleting earchive structure for batchId [{}]", batch.getBatchId());
@@ -88,7 +88,11 @@ public class EArchivingRetentionService {
 
         try {
             FileUtils.deleteDirectory(folderToClean.toFile());
-            eArchiveBatchDao.setStatus(batch, EArchiveBatchStatus.DELETED, "", "");
+            if (deleteFromDB) {
+                eArchiveBatchDao.delete(batch);
+            } else {
+                eArchiveBatchDao.setStatus(batch, EArchiveBatchStatus.DELETED, "", "");
+            }
         } catch (Exception e) {
             LOG.error("Error when deleting batch [{}]", batch.getBatchId(), e);
         }

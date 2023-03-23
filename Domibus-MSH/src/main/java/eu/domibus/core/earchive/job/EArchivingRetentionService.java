@@ -71,17 +71,16 @@ public class EArchivingRetentionService {
                 EArchiveBatchStatus.ARCHIVED,
                 EArchiveBatchStatus.ARCHIVE_FAILED,
                 EArchiveBatchStatus.FAILED);
-        List<EArchiveBatchEntity> batches = eArchiveBatchDao.findBatchesByStatus(eligibleStatuses, maxBatchesToDelete);
-
-        LOG.debug("[{}] batches eligible for deletion found", batches.size());
 
         final Boolean deleteFromDB = domibusPropertyProvider.getBooleanProperty(DOMIBUS_EARCHIVE_RETENTION_DELETE_DB);
-        batches.forEach((batch) -> deleteBatch(batch, deleteFromDB));
-
-        if(deleteFromDB) {
-            List<EArchiveBatchEntity> oldBatches = eArchiveBatchDao.findBatchesByStatus(Arrays.asList(EArchiveBatchStatus.DELETED), maxBatchesToDelete);
-            eArchiveBatchDao.deleteAll(oldBatches);
+        if (deleteFromDB) {
+            // for getting not-deleted batches from db
+            eligibleStatuses.add(EArchiveBatchStatus.DELETED);
         }
+        List<EArchiveBatchEntity> batches = eArchiveBatchDao.findBatchesByStatus(eligibleStatuses, maxBatchesToDelete);
+        LOG.debug("[{}] batches eligible for deletion found", batches.size());
+
+        batches.forEach((batch) -> deleteBatch(batch, deleteFromDB));
     }
 
     protected void deleteBatch(EArchiveBatchEntity batch, Boolean deleteFromDB) {
@@ -92,7 +91,9 @@ public class EArchivingRetentionService {
         LOG.debug("Clean folder [{}]", folderToClean);
 
         try {
-            FileUtils.deleteDirectory(folderToClean.toFile());
+            if (batch.getEArchiveBatchStatus() != EArchiveBatchStatus.DELETED) {
+                FileUtils.deleteDirectory(folderToClean.toFile());
+            }
             if (deleteFromDB) {
                 eArchiveBatchDao.delete(batch);
             } else {

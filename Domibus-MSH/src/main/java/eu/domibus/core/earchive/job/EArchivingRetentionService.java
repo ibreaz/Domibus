@@ -77,6 +77,11 @@ public class EArchivingRetentionService {
 
         final Boolean deleteFromDB = domibusPropertyProvider.getBooleanProperty(DOMIBUS_EARCHIVE_RETENTION_DELETE_DB);
         batches.forEach((batch) -> deleteBatch(batch, deleteFromDB));
+
+        if(deleteFromDB) {
+            List<EArchiveBatchEntity> oldBatches = eArchiveBatchDao.findBatchesByStatus(Arrays.asList(EArchiveBatchStatus.DELETED), maxBatchesToDelete);
+            eArchiveBatchDao.deleteAll(oldBatches);
+        }
     }
 
     protected void deleteBatch(EArchiveBatchEntity batch, Boolean deleteFromDB) {

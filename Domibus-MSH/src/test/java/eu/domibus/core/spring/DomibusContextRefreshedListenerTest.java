@@ -10,6 +10,7 @@ import eu.domibus.core.message.dictionary.StaticDictionaryService;
 import eu.domibus.core.plugin.routing.BackendFilterInitializerService;
 import eu.domibus.core.property.DomibusPropertyValidatorService;
 import eu.domibus.core.property.GatewayConfigurationValidator;
+import eu.domibus.core.user.multitenancy.SuperUserManagementServiceImpl;
 import eu.domibus.core.user.ui.UserManagementServiceImpl;
 import mockit.*;
 import mockit.integration.junit4.JMockit;
@@ -67,6 +68,9 @@ public class DomibusContextRefreshedListenerTest {
 
     @Injectable
     BackendConnectorService backendConnectorService;
+
+    @Injectable
+    SuperUserManagementServiceImpl superUserManagementService;
 
     @Test
     public void onApplicationEventThatShouldBeDiscarded(@Injectable ContextRefreshedEvent event,
@@ -134,6 +138,9 @@ public class DomibusContextRefreshedListenerTest {
 
             backendConnectorService.ensureValidConfiguration();
             times = 1;
+
+            domibusConfigurationService.isMultiTenantAware();
+            times=1;
         }};
     }
 

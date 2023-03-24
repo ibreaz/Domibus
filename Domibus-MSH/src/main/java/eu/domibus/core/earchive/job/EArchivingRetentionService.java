@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import static com.codahale.metrics.MetricRegistry.name;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
@@ -67,17 +68,16 @@ public class EArchivingRetentionService {
     public void cleanStoredBatches() {
         final Integer maxBatchesToDelete = domibusPropertyProvider.getIntegerProperty(DOMIBUS_EARCHIVE_RETENTION_DELETE_MAX);
 
-        List<EArchiveBatchStatus> eligibleStatuses = Arrays.asList(
+        EArchiveBatchStatus[] eligibleStatusesArr = {
                 EArchiveBatchStatus.EXPIRED,
                 EArchiveBatchStatus.ARCHIVED,
                 EArchiveBatchStatus.ARCHIVE_FAILED,
-                EArchiveBatchStatus.FAILED);
+                EArchiveBatchStatus.FAILED};
+        List<EArchiveBatchStatus> eligibleStatuses =  Arrays.stream(eligibleStatusesArr).collect(Collectors.toCollection(ArrayList::new));
 
         final Boolean deleteFromDB = domibusPropertyProvider.getBooleanProperty(DOMIBUS_EARCHIVE_RETENTION_DELETE_DB);
         if (deleteFromDB) {
-            // for getting not-deleted batches from db+
-
-            eligibleStatuses = new ArrayList<>(eligibleStatuses);
+            // for getting old, not-deleted batches from db (when deleteFromDB was false)
             eligibleStatuses.add(EArchiveBatchStatus.DELETED);
         }
         List<EArchiveBatchEntity> batches = eArchiveBatchDao.findBatchesByStatus(eligibleStatuses, maxBatchesToDelete);

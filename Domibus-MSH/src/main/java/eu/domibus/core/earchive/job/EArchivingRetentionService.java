@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
@@ -74,7 +75,9 @@ public class EArchivingRetentionService {
 
         final Boolean deleteFromDB = domibusPropertyProvider.getBooleanProperty(DOMIBUS_EARCHIVE_RETENTION_DELETE_DB);
         if (deleteFromDB) {
-            // for getting not-deleted batches from db
+            // for getting not-deleted batches from db+
+
+            eligibleStatuses = new ArrayList<>(eligibleStatuses);
             eligibleStatuses.add(EArchiveBatchStatus.DELETED);
         }
         List<EArchiveBatchEntity> batches = eArchiveBatchDao.findBatchesByStatus(eligibleStatuses, maxBatchesToDelete);

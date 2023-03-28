@@ -78,7 +78,7 @@ public class AuditServiceImpl implements AuditService {
                                     final Date from, final Date to, final int start, final int max, boolean domain) {
         List<Audit> auditList;
         if (domain) {
-            List<User> superUsers = domainTaskExecutor.submit(() -> userDao.findByRole(AuthRole.ROLE_AP_ADMIN.name()));
+            List<User> superUsers = domainTaskExecutor.submit(() -> userDao.findByRole(AuthRole.ROLE_AP_ADMIN));
             List<String> superIds = null;
             if (CollectionUtils.isNotEmpty(superUsers)) {
                 superIds = superUsers.stream().map(u -> ""+u.getEntityId()).collect(Collectors.toList());
@@ -101,7 +101,7 @@ public class AuditServiceImpl implements AuditService {
                            final Date from,
                            final Date to, boolean domain) {
         if (domain) {
-            List<User> superUsers = domainTaskExecutor.submit(() -> userDao.findByRole(AuthRole.ROLE_AP_ADMIN.name()));
+            List<User> superUsers = domainTaskExecutor.submit(() -> userDao.findByRole(AuthRole.ROLE_AP_ADMIN));
             List<String> superIds = null;
             if (CollectionUtils.isNotEmpty(superUsers)) {
                 superIds = superUsers.stream().map(u -> ""+u.getEntityId()).collect(Collectors.toList());

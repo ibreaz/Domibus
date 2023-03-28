@@ -10,6 +10,8 @@ import eu.domibus.core.message.dictionary.StaticDictionaryService;
 import eu.domibus.core.plugin.routing.BackendFilterInitializerService;
 import eu.domibus.core.property.DomibusPropertyValidatorService;
 import eu.domibus.core.property.GatewayConfigurationValidator;
+import eu.domibus.core.user.UserService;
+import eu.domibus.core.user.multitenancy.SuperUserManagementServiceImpl;
 import eu.domibus.core.user.ui.UserManagementServiceImpl;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -34,36 +36,27 @@ public class DomibusContextRefreshedListener {
 
     public static final String SYNC_LOCK_KEY = "bootstrap-synchronization.lock";
 
-
     protected final EncryptionService encryptionService;
-
 
     protected final BackendFilterInitializerService backendFilterInitializerService;
 
-
     protected final StaticDictionaryService messageDictionaryService;
-
 
     protected final DomibusConfigurationService domibusConfigurationService;
 
-
     protected final DomainTaskExecutor domainTaskExecutor;
-
 
     final GatewayConfigurationValidator gatewayConfigurationValidator;
 
-
     final MultiDomainCryptoService multiDomainCryptoService;
-
 
     final TLSCertificateManager tlsCertificateManager;
 
-
     final UserManagementServiceImpl userManagementService;
 
+    final SuperUserManagementServiceImpl superUserManagementService;
 
     final DomibusPropertyValidatorService domibusPropertyValidatorService;
-
 
     final protected BackendConnectorService backendConnectorService;
 
@@ -71,7 +64,8 @@ public class DomibusContextRefreshedListener {
                                            StaticDictionaryService messageDictionaryService, DomibusConfigurationService domibusConfigurationService,
                                            DomainTaskExecutor domainTaskExecutor, GatewayConfigurationValidator gatewayConfigurationValidator,
                                            MultiDomainCryptoService multiDomainCryptoService, TLSCertificateManager tlsCertificateManager,
-                                           UserManagementServiceImpl userManagementService, DomibusPropertyValidatorService domibusPropertyValidatorService,
+                                           UserManagementServiceImpl userManagementService, SuperUserManagementServiceImpl superUserManagementService,
+                                           DomibusPropertyValidatorService domibusPropertyValidatorService,
                                            BackendConnectorService backendConnectorService) {
         this.encryptionService = encryptionService;
         this.backendFilterInitializerService = backendFilterInitializerService;
@@ -82,6 +76,7 @@ public class DomibusContextRefreshedListener {
         this.multiDomainCryptoService = multiDomainCryptoService;
         this.tlsCertificateManager = tlsCertificateManager;
         this.userManagementService = userManagementService;
+        this.superUserManagementService = superUserManagementService;
         this.domibusPropertyValidatorService = domibusPropertyValidatorService;
         this.backendConnectorService = backendConnectorService;
     }
@@ -120,7 +115,7 @@ public class DomibusContextRefreshedListener {
         domibusPropertyValidatorService.enforceValidation();
         backendFilterInitializerService.updateMessageFilters();
         encryptionService.handleEncryption();
-        userManagementService.createDefaultUserIfApplicable();
+        getUserService().createDefaultUserIfApplicable();
     }
 
     /**
@@ -155,4 +150,11 @@ public class DomibusContextRefreshedListener {
         return clusterDeployment;
     }
 
+    UserService getUserService() {
+        if (domibusConfigurationService.isMultiTenantAware()) {
+            return superUserManagementService;
+        } else {
+            return userManagementService;
+        }
+    }
 }

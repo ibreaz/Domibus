@@ -48,7 +48,7 @@ public class EArchiveFileStorage {
 
     @PostConstruct
     public void init() {
-        final String location = domibusPropertyProvider.getProperty(this.domain, DOMIBUS_EARCHIVE_STORAGE_LOCATION);
+        final String location = domibusPropertyProvider.getProperty(domain, DOMIBUS_EARCHIVE_STORAGE_LOCATION);
         if (StringUtils.isBlank(location)) {
             throw new ConfigurationException("No file system storage defined for earchiving but the earchiving is activated.");
         }

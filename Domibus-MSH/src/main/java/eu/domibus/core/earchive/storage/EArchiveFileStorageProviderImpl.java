@@ -98,10 +98,10 @@ public class EArchiveFileStorageProviderImpl implements EArchiveFileStorageProvi
     public EArchiveFileStorage getCurrentStorage() {
         Domain currentDomain = domainContextProvider.getCurrentDomainSafely();
         EArchiveFileStorage currentStorage = forDomain(currentDomain);
-        LOG.debug("Retrieved eArchiving Storage for domain [{}]", currentDomain);
         if (currentStorage == null) {
-            throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "Could not retrieve eArchiving Storage for domain " + currentDomain + " is null");
+            throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "eArchiving Storage for domain [" + currentDomain + "] is null");
         }
+        LOG.debug("Retrieved eArchiving Storage for domain [{}]=[{}]", currentDomain, currentStorage.getStorageDirectory());
         return currentStorage;
     }
 

@@ -626,7 +626,7 @@ public class UserMessageLogDaoIT extends AbstractIT {
 
     @Test
     public void findMessagesToDeleteInFinalStatus() {
-        messageDaoTestUtil.clear();
+        messageDaoTestUtil.clear();//
 
         String originalUser = "pluginUser1";
         String originalSender = originalUser;

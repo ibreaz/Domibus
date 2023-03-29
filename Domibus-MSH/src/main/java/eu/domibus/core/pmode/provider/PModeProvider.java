@@ -142,18 +142,16 @@ public abstract class PModeProvider {
     }
 
     public UnmarshallerResult parsePMode(byte[] bytes) throws XmlProcessingException {
-        //unmarshall the PMode with whitespaces ignored
-        UnmarshallerResult unmarshalledConfigurationWithWhiteSpacesIgnored = unmarshall(bytes, true);
+        UnmarshallerResult result = unmarshall(bytes, false);
 
-        if (!unmarshalledConfigurationWithWhiteSpacesIgnored.isValid()) {
-            String errorMessage = "The PMode file is not XSD compliant(whitespaces are ignored). Please correct the issues: [" + unmarshalledConfigurationWithWhiteSpacesIgnored.getErrorMessage() + "]";
+        if (!result.isValid()) {
+            String errorMessage = "The PMode file is not XSD compliant. Please correct the issues: [" + result.getErrorMessage() + "]";
             XmlProcessingException xmlProcessingException = new XmlProcessingException(errorMessage);
-            xmlProcessingException.addErrors(unmarshalledConfigurationWithWhiteSpacesIgnored.getErrors());
+            xmlProcessingException.addErrors(result.getErrors());
             throw xmlProcessingException;
         }
 
-        //unmarshall the PMode taking into account the whitespaces
-        return unmarshall(bytes, false);
+        return result;
     }
 
     public Configuration getPModeConfiguration(byte[] bytes) throws XmlProcessingException {

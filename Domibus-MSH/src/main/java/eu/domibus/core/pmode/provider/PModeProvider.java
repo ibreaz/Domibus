@@ -168,9 +168,6 @@ public abstract class PModeProvider {
         final UnmarshallerResult unmarshalledConfiguration = parsePMode(bytes);
 
         List<ValidationIssue> issues = new ArrayList<>();
-        if (!unmarshalledConfiguration.isValid()) {
-            issues.add(createParseWarning(unmarshalledConfiguration));
-        }
 
         Configuration configuration = unmarshalledConfiguration.getResult();
 
@@ -195,17 +192,6 @@ public abstract class PModeProvider {
         signalService.signalPModeUpdate();
 
         return issues;
-    }
-
-    private ValidationIssue createParseWarning(UnmarshallerResult unmarshalledConfiguration) {
-        List<String> resultMessage = new ArrayList<>();
-        resultMessage.add("The PMode file is not XSD compliant. It is recommended to correct the issues:");
-        resultMessage.addAll(unmarshalledConfiguration.getErrors());
-        final String message = StringUtils.join(resultMessage, " ");
-
-        LOG.warn(message);
-
-        return new ValidationIssue(message, ValidationIssue.Level.WARNING);
     }
 
     private String validateDescriptionSize(final String description) {

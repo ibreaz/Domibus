@@ -97,6 +97,10 @@ public class CachingPModeProvider extends PModeProvider {
         if (!this.configurationDAO.configurationExists()) {
             throw new IllegalStateException("No processing modes found. To exchange messages, upload configuration file through the web gui.");
         }
+        load();
+    }
+
+    protected void load() {
         LOG.debug("Initialising the configuration");
         this.configuration = this.configurationDAO.readEager();
         LOG.debug("Configuration initialized: [{}]", this.configuration.getEntityId());
@@ -918,7 +922,8 @@ public class CachingPModeProvider extends PModeProvider {
             this.pullProcessByMpcCache.clear();
             this.pullProcessesByInitiatorCache.clear();
             finalRecipientService.clearFinalRecipientAccessPointUrls();
-            this.init(); //reloads the config
+
+            this.load(); //reloads the config
         }
     }
 

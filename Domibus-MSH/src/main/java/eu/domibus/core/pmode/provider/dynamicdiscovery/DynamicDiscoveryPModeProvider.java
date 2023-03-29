@@ -102,7 +102,13 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
 
     @Override
     public void init() {
-        super.init();
+        load();
+    }
+
+    @Override
+    protected void load() {
+        super.load();
+
         LOG.debug("Initialising the dynamic discovery configuration.");
         cachedToPartyId.clear();
         dynamicResponderProcesses = findDynamicResponderProcesses();

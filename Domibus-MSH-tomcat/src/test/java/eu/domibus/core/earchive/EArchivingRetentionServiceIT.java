@@ -20,21 +20,22 @@ import org.apache.commons.lang3.time.DateUtils;
 import org.apache.commons.vfs2.FileObject;
 import org.apache.commons.vfs2.FileType;
 import org.apache.commons.vfs2.VFS;
-import org.junit.*;
+import org.junit.After;
+import org.junit.Assert;
+import org.junit.Before;
+import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
 
 import static eu.domibus.api.earchive.EArchiveBatchStatus.DELETED;
 import static eu.domibus.api.earchive.EArchiveBatchStatus.EXPIRED;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_EARCHIVE_ACTIVE;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_EARCHIVE_STORAGE_LOCATION;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static java.util.Collections.singletonList;
 
 /**
@@ -179,6 +180,8 @@ public class EArchivingRetentionServiceIT extends AbstractIT {
         } catch (Exception e) {
             LOG.error("Error reading eark structure for batch [{}]", eArchiveBatch.getBatchId(), e);
         }
+
+        domibusPropertyProvider.setProperty(DOMIBUS_EARCHIVE_RETENTION_DELETE_DB, "false");
 
         eArchivingRetentionService.cleanStoredBatches();
 

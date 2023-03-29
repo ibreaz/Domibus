@@ -38,6 +38,7 @@ public class EArchiveFileStorage {
 
     @Autowired
     protected DomibusPropertyProvider domibusPropertyProvider;
+
     @Autowired
     protected FileSystemUtil fileSystemUtil;
 
@@ -47,12 +48,7 @@ public class EArchiveFileStorage {
 
     @PostConstruct
     public void init() {
-
-        final String eArchiveActive = domibusPropertyProvider.getProperty(this.domain, DOMIBUS_EARCHIVE_ACTIVE);
-        if (BooleanUtils.isNotTrue(BooleanUtils.toBooleanObject(eArchiveActive))) {
-            return;
-        }
-        final String location = domibusPropertyProvider.getProperty(this.domain, DOMIBUS_EARCHIVE_STORAGE_LOCATION);
+        final String location = domibusPropertyProvider.getProperty(domain, DOMIBUS_EARCHIVE_STORAGE_LOCATION);
         if (StringUtils.isBlank(location)) {
             throw new ConfigurationException("No file system storage defined for earchiving but the earchiving is activated.");
         }

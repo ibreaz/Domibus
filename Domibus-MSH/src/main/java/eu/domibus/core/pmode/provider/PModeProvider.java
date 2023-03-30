@@ -142,7 +142,7 @@ public abstract class PModeProvider {
     }
 
     public UnmarshallerResult parsePMode(byte[] bytes) throws XmlProcessingException {
-        UnmarshallerResult result = unmarshall(bytes, false);
+        UnmarshallerResult result = unmarshall(bytes, true);
 
         if (!result.isValid()) {
             String errorMessage = "The PMode file is not XSD compliant. Please correct the issues: [" + result.getErrorMessage() + "]";
@@ -151,7 +151,7 @@ public abstract class PModeProvider {
             throw xmlProcessingException;
         }
 
-        return result;
+        return unmarshall(bytes, false);
     }
 
     public Configuration getPModeConfiguration(byte[] bytes) throws XmlProcessingException {

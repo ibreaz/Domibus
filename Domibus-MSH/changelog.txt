@@ -1,4 +1,5 @@
 Domibus 5.0.5
+    - Improve upload time for large (MB) pMode files
     - Disable metrics features by default (logging, memory, garbage collector, cached threads and jms queues)
 Domibus 5.0.4
     - Fixed OWASP vulnerabilities

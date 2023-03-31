@@ -34,6 +34,8 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestTemplate;
 
 import javax.jms.Message;
@@ -105,17 +107,29 @@ public class EArchiveNotificationListener implements MessageListener {
         LOG.info("Notification of type [{}] for batchId [{}] and entityId [{}]", notificationType, batchId, entityId);
 
         EArchiveBatchEntity eArchiveBatch = eArchiveService.getEArchiveBatch(entityId, true);
-        if (notificationType == EArchiveBatchStatus.FAILED) {
-            LOG.info("Notification to the eArchive client for batch FAILED [{}] ", eArchiveBatch);
-            getEarchivingClientApi().putStaleNotification(buildBatchNotification(eArchiveBatch), batchId);
-            LOG.businessInfo(DomibusMessageCode.BUS_ARCHIVE_BATCH_NOTIFICATION_SENT, eArchiveBatch.getBatchId());
+        if (notificationType != EArchiveBatchStatus.FAILED && notificationType != EArchiveBatchStatus.EXPORTED) {
+            return;
         }
 
-        if (notificationType == EArchiveBatchStatus.EXPORTED) {
-            LOG.info("Notification to the eArchive client for batch EXPORTED [{}] ", eArchiveBatch);
-            getEarchivingClientApi().putExportNotification(buildBatchNotification(eArchiveBatch), batchId);
-            LOG.businessInfo(DomibusMessageCode.BUS_ARCHIVE_BATCH_NOTIFICATION_SENT, eArchiveBatch.getBatchId());
+        LOG.info("Notification to the eArchive client for batch [{}] [{}] ", notificationType, eArchiveBatch);
+        BatchNotification notification = buildBatchNotification(eArchiveBatch);
+
+        try {
+            if (notificationType == EArchiveBatchStatus.FAILED) {
+                getEarchivingClientApi().putStaleNotification(notification, eArchiveBatch.getBatchId());
+            }
+            if (notificationType == EArchiveBatchStatus.EXPORTED) {
+                getEarchivingClientApi().putExportNotification(notification, eArchiveBatch.getBatchId());
+            }
+        } catch (HttpServerErrorException | HttpClientErrorException ex) {
+            LOG.warn("Notifying the eArchive client at [{}] failed: the remote server returned an error [{}]", domibusPropertyProvider.getProperty(DOMIBUS_EARCHIVE_NOTIFICATION_URL), ex.getStatusCode());
+            throw ex;
+        } catch (Exception ex) {
+            LOG.warn("Notifying the eArchive client at [{}] failed", domibusPropertyProvider.getProperty(DOMIBUS_EARCHIVE_NOTIFICATION_URL));
+            throw ex;
         }
+
+        LOG.businessInfo(DomibusMessageCode.BUS_ARCHIVE_BATCH_NOTIFICATION_SENT, eArchiveBatch.getBatchId());
     }
 
     protected ArchiveWebhookApi getEarchivingClientApi() {

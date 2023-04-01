@@ -79,7 +79,7 @@ public class DomibusApplicationInitializer implements WebApplicationInitializer 
                 Executors.newScheduledThreadPool(100);*/
 
 
-        for(int i=0;i<10;i++){
+        for (int i = 0; i < 10; i++) {
             Thread jnditest_initial_context_lookup_failed = new Thread(() -> {
                 Context ctx = null;
                 try {
@@ -97,13 +97,20 @@ public class DomibusApplicationInitializer implements WebApplicationInitializer 
                     }
                 } catch (Exception e) {
                     LOG.error("jnditest-->Exception Exception", e);
+                } finally {
+                    try {
+                        Thread.sleep(10000);
+                        LOG.error("wait 10 seconds");
+                    } catch (InterruptedException e) {
+                        LOG.error("Failing wait", e);
+                    }
                 }
             });
             jnditest_initial_context_lookup_failed.start();
             try {
                 jnditest_initial_context_lookup_failed.join();
             } catch (InterruptedException e) {
-                LOG.error("Jndi lookup issue",e);
+                LOG.error("Jndi lookup issue", e);
             }
         }
 

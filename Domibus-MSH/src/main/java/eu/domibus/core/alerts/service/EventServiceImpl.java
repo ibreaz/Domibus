@@ -248,6 +248,8 @@ public class EventServiceImpl implements EventService {
 
             final Party senderParty = pModeProvider.getSenderParty(userMessageExchangeContext.getPmodeKey());
             LOG.debug("Create message event with receiverParty name: [{}], senderParty name: [{}]", receiverPartyName, senderParty.getName());
+            event.addStringKeyValue(USER_MESSAGE_FROM_PARTY.name(), userMessage.getPartyInfo().getFrom().getFromPartyId().getValue());
+            event.addStringKeyValue(USER_MESSAGE_TO_PARTY.name(), userMessage.getPartyInfo().getToParty());
             event.addStringKeyValue(FROM_PARTY.name(), senderParty.getName());
             event.addStringKeyValue(TO_PARTY.name(), receiverPartyName);
         } catch (EbMS3Exception e) {

@@ -16,8 +16,10 @@ import eu.domibus.core.util.SecurityUtilImpl;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.wss4j.common.crypto.CryptoType;
 import org.apache.wss4j.common.crypto.Merlin;
 import org.apache.wss4j.common.ext.WSSecurityException;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.context.annotation.Scope;
@@ -28,11 +30,9 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
+import java.security.PrivateKey;
 import java.security.cert.X509Certificate;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.List;
-import java.util.Properties;
+import java.util.*;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -75,6 +75,8 @@ public class DefaultDomainCryptoServiceSpiImpl extends Merlin implements DomainC
 
     private final FileServiceUtil fileServiceUtil;
 
+    private final ObjectProvider<DomibusCryptoType> domibusCryptoTypes;
+
     public DefaultDomainCryptoServiceSpiImpl(DomibusPropertyProvider domibusPropertyProvider,
                                              CertificateService certificateService,
                                              SignalService signalService,
@@ -83,7 +85,8 @@ public class DefaultDomainCryptoServiceSpiImpl extends Merlin implements DomainC
                                              CertificateHelper certificateHelper,
                                              SecurityUtilImpl securityUtil,
                                              KeystorePersistenceService keystorePersistenceService,
-                                             FileServiceUtil fileServiceUtil) {
+                                             FileServiceUtil fileServiceUtil,
+                                             ObjectProvider<DomibusCryptoType> domibusCryptoTypes) {
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.certificateService = certificateService;
         this.signalService = signalService;
@@ -93,6 +96,7 @@ public class DefaultDomainCryptoServiceSpiImpl extends Merlin implements DomainC
         this.securityUtil = securityUtil;
         this.keystorePersistenceService = keystorePersistenceService;
         this.fileServiceUtil = fileServiceUtil;
+        this.domibusCryptoTypes = domibusCryptoTypes;
     }
 
     public void init() {
@@ -402,6 +406,49 @@ public class DefaultDomainCryptoServiceSpiImpl extends Merlin implements DomainC
             signaller.accept(domain);
         } catch (CryptoException ex) {
             throw new CryptoSpiException("Error while replacing the keystore from file " + storeLocation, ex);
+        }
+    }
+
+    @Override
+    public X509Certificate[] getX509Certificates(CryptoType cryptoType) throws WSSecurityException {
+        LOG.info("Getting the (encryption) certificates for crypto type [{}]", domibusCryptoTypes.getObject(cryptoType).asString());
+
+        X509Certificate[] certificates = super.getX509Certificates(cryptoType);
+
+        if (certificates != null && certificates.length > 0) {
+            logCertificate(Optional.ofNullable(certificates[0]));
+        }
+
+        return certificates;
+    }
+
+    @Override
+    public PrivateKey getPrivateKey(String identifier, String password) throws WSSecurityException {
+        LOG.info("Retrieving the private (signing) key having alias [{}]", identifier);
+
+        Optional<X509Certificate> certificate = Optional.empty();
+        try {
+            certificate = Optional.ofNullable(getCertificateFromKeyStore(identifier));
+        } catch (KeyStoreException e) {
+            LOG.error("Could not retrieve the corresponding certificate from the keystore using the identifier [{}]", identifier);
+        }
+        logCertificate(certificate);
+
+        return super.getPrivateKey(identifier, password);
+    }
+
+    private void logCertificate(Optional<X509Certificate> certificate) {
+        if (!certificate.isPresent()) {
+            LOG.info("Not logging any details because the certificate is absent");
+            return;
+        }
+
+        X509Certificate x509Certificate = certificate.get();
+        LOG.debug("Found certificate [{}]", x509Certificate);
+
+        if (LOG.isInfoEnabled()) {
+            String fingerprint = certificateService.extractFingerprints(x509Certificate);
+            LOG.info("Found certificate having fingerprint [{}]", fingerprint);
         }
     }
 }

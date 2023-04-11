@@ -5,6 +5,7 @@ import eu.domibus.api.crypto.CryptoException;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainTaskExecutor;
+import eu.domibus.api.party.PartyService;
 import eu.domibus.api.pki.*;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.FileServiceUtil;
@@ -15,10 +16,12 @@ import eu.domibus.core.exception.ConfigurationException;
 import eu.domibus.core.util.SecurityUtilImpl;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.wss4j.common.crypto.CryptoType;
 import org.apache.wss4j.common.crypto.Merlin;
 import org.apache.wss4j.common.ext.WSSecurityException;
+import org.cryptacular.util.CertUtil;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.config.BeanDefinition;
@@ -37,8 +40,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_KEY_PRIVATE_PASSWORD;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static eu.domibus.core.crypto.MultiDomainCryptoServiceImpl.DOMIBUS_KEYSTORE_NAME;
 import static eu.domibus.core.crypto.MultiDomainCryptoServiceImpl.DOMIBUS_TRUSTSTORE_NAME;
 
@@ -77,6 +79,8 @@ public class DefaultDomainCryptoServiceSpiImpl extends Merlin implements DomainC
 
     private final ObjectProvider<DomibusCryptoType> domibusCryptoTypes;
 
+    private final PartyService partyService;
+
     public DefaultDomainCryptoServiceSpiImpl(DomibusPropertyProvider domibusPropertyProvider,
                                              CertificateService certificateService,
                                              SignalService signalService,
@@ -86,7 +90,8 @@ public class DefaultDomainCryptoServiceSpiImpl extends Merlin implements DomainC
                                              SecurityUtilImpl securityUtil,
                                              KeystorePersistenceService keystorePersistenceService,
                                              FileServiceUtil fileServiceUtil,
-                                             ObjectProvider<DomibusCryptoType> domibusCryptoTypes) {
+                                             ObjectProvider<DomibusCryptoType> domibusCryptoTypes,
+                                             PartyService partyService) {
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.certificateService = certificateService;
         this.signalService = signalService;
@@ -97,6 +102,7 @@ public class DefaultDomainCryptoServiceSpiImpl extends Merlin implements DomainC
         this.keystorePersistenceService = keystorePersistenceService;
         this.fileServiceUtil = fileServiceUtil;
         this.domibusCryptoTypes = domibusCryptoTypes;
+        this.partyService = partyService;
     }
 
     public void init() {
@@ -411,44 +417,87 @@ public class DefaultDomainCryptoServiceSpiImpl extends Merlin implements DomainC
 
     @Override
     public X509Certificate[] getX509Certificates(CryptoType cryptoType) throws WSSecurityException {
-        LOG.info("Getting the (encryption) certificates for crypto type [{}]", domibusCryptoTypes.getObject(cryptoType).asString());
+        LOG.debug("Getting the X509 certificates for crypto type [{}]", domibusCryptoTypes.getObject(cryptoType).asString());
 
         X509Certificate[] certificates = super.getX509Certificates(cryptoType);
 
-        if (certificates != null && certificates.length > 0) {
-            logCertificate(Optional.ofNullable(certificates[0]));
+        if (ArrayUtils.isNotEmpty(certificates) && certificates[0] != null) {
+            Boolean encryptionCertificatesPrintingEnabled = domibusPropertyProvider.getBooleanProperty(DOMIBUS_LOGGING_REMOTE_CERTIFICATES_PRINT);
+            if (encryptionCertificatesPrintingEnabled) {
+                if (isRemoteCertificate(certificates[0], cryptoType)) {
+                    logRemoteCertificate(Optional.of(certificates[0]));
+                }
+            }
         }
 
         return certificates;
     }
 
+    private boolean isRemoteCertificate(X509Certificate certificate, CryptoType cryptoType) throws WSSecurityException {
+        if (certificate == null) {
+            LOG.trace("Cannot verify whether the certificate is remote because it is undefined");
+            return false;
+        }
+
+        if (cryptoType == null) {
+            LOG.trace("Cannot verify whether the certificate is remote because the provided crypto type is undefined");
+            return false;
+        }
+
+        String localPartyName = partyService.getGatewayParty().getName();
+        String alias = CertUtil.subjectCN(certificate);
+
+        // The certificate of the remote receiver is used on the sender to encrypt (CryptoType of type ALIAS) while
+        // the certificate of the remote sender is used on the receiver to verify trust (CryptoType of type SKI_BYTES)
+        return (cryptoType.getType() == CryptoType.TYPE.ALIAS || cryptoType.getType() == CryptoType.TYPE.SKI_BYTES)
+                && !StringUtils.equalsIgnoreCase(localPartyName, alias);
+    }
+
+    private void logRemoteCertificate(Optional<X509Certificate> certificate) {
+        logCertificate(certificate, "Found the certificate of the remote entity used during the encryption or the trust verification phase having alias [{}]");
+    }
+
     @Override
     public PrivateKey getPrivateKey(String identifier, String password) throws WSSecurityException {
-        LOG.info("Retrieving the private (signing) key having alias [{}]", identifier);
+        LOG.debug("Getting the private key for identifier [{}]", identifier);
 
-        Optional<X509Certificate> certificate = Optional.empty();
-        try {
-            certificate = Optional.ofNullable(getCertificateFromKeyStore(identifier));
-        } catch (KeyStoreException e) {
-            LOG.error("Could not retrieve the corresponding certificate from the keystore using the identifier [{}]", identifier);
+        Boolean signingCertificatesPrintingEnabled = domibusPropertyProvider.getBooleanProperty(DOMIBUS_LOGGING_LOCAL_CERTIFICATES_PRINT);
+        if (signingCertificatesPrintingEnabled) {
+            Optional<X509Certificate> certificate = Optional.empty();
+            try {
+                certificate = Optional.ofNullable(getCertificateFromKeyStore(identifier));
+            } catch (KeyStoreException e) {
+                LOG.error("Could not retrieve from the keystore the certificate corresponding to the private key using the identifier [{}]", identifier);
+            }
+            logLocalCertificate(certificate);
         }
-        logCertificate(certificate);
 
         return super.getPrivateKey(identifier, password);
     }
 
-    private void logCertificate(Optional<X509Certificate> certificate) {
+    private void logLocalCertificate(Optional<X509Certificate> certificate) {
+        logCertificate(certificate, "Found the certificate of the local entity corresponding to the private key used during the signing or the decryption phase having alias [{}]");
+    }
+
+    private void logCertificate(Optional<X509Certificate> certificate, String message) {
         if (!certificate.isPresent()) {
             LOG.info("Not logging any details because the certificate is absent");
             return;
         }
 
         X509Certificate x509Certificate = certificate.get();
-        LOG.debug("Found certificate [{}]", x509Certificate);
+        LOG.info(message, CertUtil.subjectCN(x509Certificate));
 
-        if (LOG.isInfoEnabled()) {
-            String fingerprint = certificateService.extractFingerprints(x509Certificate);
-            LOG.info("Found certificate having fingerprint [{}]", fingerprint);
-        }
+        // Print all certificate details in DEBUG mode
+        LOG.debug("Certificate details: [{}]", x509Certificate);
+
+        String fingerprint = certificateService.extractFingerprints(x509Certificate);
+        LOG.info("Certificate details of most interest: Fingerprint=[{}], Subject=[{}], Validity=[From: {}, To: {}], Issuer=[{}], SerialNumber=[{}]",
+                fingerprint,
+                x509Certificate.getSubjectDN(),
+                x509Certificate.getNotBefore(),
+                x509Certificate.getNotBefore(),
+                x509Certificate.getIssuerDN(),
+                x509Certificate.getSerialNumber());
     }
 }

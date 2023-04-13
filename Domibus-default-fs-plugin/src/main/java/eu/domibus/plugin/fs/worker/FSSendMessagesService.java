@@ -204,7 +204,7 @@ public class FSSendMessagesService {
         } catch (MessagingProcessingException | XMLStreamException ex) {
             errorMessage = buildErrorMessage("Error occurred submitting message to Domibus: " + ex.getMessage()).toString();
             LOG.error(errorMessage, ex);
-        } catch (RuntimeException | FileSystemException ex) {
+        } catch (RuntimeException | IOException ex) {
             errorMessage = buildErrorMessage("Error processing file. Skipped it. Error message is: " + ex.getMessage()).toString();
             LOG.error(errorMessage, ex);
         } finally {

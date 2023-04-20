@@ -25,6 +25,8 @@ import java.util.Map;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 
+;
+
 /**
  * @author Cosmin Baciu
  * @since 3.2
@@ -131,5 +133,6 @@ public class JMXHelper {
             throw new InternalJMSException("Failed to get domain runtime mbean service object name", e);
         }
     }
+
 
 }

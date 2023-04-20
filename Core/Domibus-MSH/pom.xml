@@ -23,6 +23,7 @@
         <soapui.root.folder>${project.basedir}/src/test</soapui.root.folder>
         <soapui.localUrl>http://localhost:8180</soapui.localUrl>
         <soapui.remoteUrl>http://localhost:9080</soapui.remoteUrl>
+        <com.oracle.weblogic.version>12.2.1.4.0</com.oracle.weblogic.version>
     </properties>
 
     <dependencies>
@@ -541,6 +542,18 @@
         <dependency>
             <groupId>org.apache.tika</groupId>
             <artifactId>tika-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.weblogic</groupId>
+            <artifactId>wls-api</artifactId>
+            <version>1.0</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.oracle.weblogic</groupId>
+            <artifactId>com.oracle.weblogic.security</artifactId>
+            <version>${com.oracle.weblogic.version}</version>
+            <scope>provided</scope>
         </dependency>
     </dependencies>
 

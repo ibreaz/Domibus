@@ -1,6 +1,7 @@
 package eu.domibus.core.spring;
 
 import com.google.common.collect.Sets;
+import com.hazelcast.internal.jmx.ManagementService;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.plugin.PluginException;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
@@ -34,10 +35,13 @@ import javax.naming.Context;
 import javax.naming.InitialContext;
 import javax.naming.NamingException;
 import javax.servlet.*;
+import java.beans.PropertyChangeEvent;
+import java.beans.PropertyChangeListener;
 import java.io.File;
 import java.io.IOException;
 import java.net.MalformedURLException;
 import java.nio.file.Paths;
+import java.security.AccessController;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
@@ -62,8 +66,10 @@ public class DomibusApplicationInitializer implements WebApplicationInitializer 
 
     @Override
     public void onStartup(ServletContext servletContext) throws ServletException {
+
         String domibusConfigLocation = new DomibusConfigLocationProvider().getDomibusConfigLocation(servletContext);
         String normalizedDomibusConfigLocation = Paths.get(domibusConfigLocation).normalize().toString();
+
         LOG.debug("Configured property [{}] with value [{}]", DomibusPropertyMetadataManagerSPI.DOMIBUS_CONFIG_LOCATION, normalizedDomibusConfigLocation);
 
         BouncyCastleInitializer bouncyCastleInitializer = new BouncyCastleInitializer();
@@ -75,10 +81,14 @@ public class DomibusApplicationInitializer implements WebApplicationInitializer 
         PluginClassLoader pluginClassLoader = createPluginClassLoader(normalizedDomibusConfigLocation);
         Thread.currentThread().setContextClassLoader(pluginClassLoader);
 
+        JndiListener jndiListener = new JndiListener();
+        jndiListener.init();
+        servletContext.addListener(jndiListener);
+
 /*        ScheduledExecutorService scheduler =
                 Executors.newScheduledThreadPool(100);*/
 
-
+/*
         for (int i = 0; i < 10; i++) {
             Thread jnditest_initial_context_lookup_failed = new Thread(() -> {
                 Context ctx = null;
@@ -112,7 +122,7 @@ public class DomibusApplicationInitializer implements WebApplicationInitializer 
             } catch (InterruptedException e) {
                 LOG.error("Jndi lookup issue", e);
             }
-        }
+        }*/
 
      /*   LOG.info("Starting JNDI tree loockup");
         final ScheduledFuture<?> beeperHandle =

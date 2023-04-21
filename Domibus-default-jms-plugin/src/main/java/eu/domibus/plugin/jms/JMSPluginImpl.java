@@ -27,7 +27,9 @@ import org.springframework.jms.support.destination.JndiDestinationResolver;
 
 import javax.jms.*;
 import java.text.MessageFormat;
+import java.util.ArrayList;
 import java.util.List;
+
 
 import static eu.domibus.plugin.jms.JMSMessageConstants.*;
 
@@ -171,7 +173,7 @@ public class JMSPluginImpl extends AbstractBackendConnector<MapMessage, MapMessa
     }
 
     protected ErrorResult getErrorResult(String messageId) {
-        List<ErrorResult> errors = null;
+        List<ErrorResult> errors = new ArrayList<>();
         boolean messageExists = false;
         try {
             errors = super.getErrorsForMessage(messageId);

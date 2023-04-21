@@ -369,7 +369,7 @@ public class FSPluginImpl extends AbstractBackendConnector<FSMessage, FSMessage>
 
     protected String getErrorMessage(String messageId) {
 
-        List<ErrorResult> errors = null;
+        List<ErrorResult> errors = new ArrayList<>();
         boolean messageExists = false;
         String content;
         try {

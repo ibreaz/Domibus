@@ -414,7 +414,7 @@ public class WebServicePluginImpl implements BackendInterface {
 
     @Override
     public ErrorResultImplArray getMessageErrors(final GetErrorsRequest messageErrorsRequest) throws GetMessageErrorsFault{
-        List<? extends ErrorResult> errorsForMessage = null;
+        List<? extends ErrorResult> errorsForMessage = new ArrayList<>();
         try {
             errorsForMessage = wsPlugin.getMessageRetriever().getErrorsForMessage(messageErrorsRequest.getMessageID());
         } catch (Exception e) {

@@ -109,7 +109,7 @@ public interface BackendConnector<U, T> {
      * @param messageId id of the message the errors are requested for
      * @return the list of error log entries {@link java.util.List} of {@link ErrorResult}
      */
-    List<ErrorResult> getErrorsForMessage(final String messageId);
+    List<ErrorResult> getErrorsForMessage(final String messageId) throws MessageNotFoundException;
 
     /**
      * Delivers the message with the associated messageId to the backend application. Plugins MUST OVERRIDE this method.

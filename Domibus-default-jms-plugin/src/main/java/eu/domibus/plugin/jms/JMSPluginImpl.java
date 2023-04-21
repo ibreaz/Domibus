@@ -34,7 +34,7 @@ import static eu.domibus.plugin.jms.JMSMessageConstants.*;
 /**
  * @author Christian Koch, Stefan Mueller
  * @author Cosmin Baciu
-*/
+ */
 public class JMSPluginImpl extends AbstractBackendConnector<MapMessage, MapMessage> {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(JMSPluginImpl.class);
@@ -171,9 +171,15 @@ public class JMSPluginImpl extends AbstractBackendConnector<MapMessage, MapMessa
     }
 
     protected ErrorResult getErrorResult(String messageId) {
-        List<ErrorResult> errors = super.getErrorsForMessage(messageId);
-        if(CollectionUtils.isEmpty(errors)) {
-            return null;
+        List<ErrorResult> errors = null;
+        boolean messageExists = false;
+        try {
+            errors = super.getErrorsForMessage(messageId);
+            messageExists = true;
+        } catch (MessageNotFoundException messageNotFoundException) {
+            if (!messageExists && CollectionUtils.isEmpty(errors)) {
+                return null;
+            }
         }
 
         return errors.get(errors.size() - 1);
@@ -230,39 +236,39 @@ public class JMSPluginImpl extends AbstractBackendConnector<MapMessage, MapMessa
         }
     }
 
-    private class DownloadMessageCreator implements MessageCreator {
-        private String destination;
-        private long messageEntityId;
+private class DownloadMessageCreator implements MessageCreator {
+    private String destination;
+    private long messageEntityId;
 
-        public DownloadMessageCreator(final long messageEntityId, String destination) {
-            this.messageEntityId = messageEntityId;
-            this.destination = destination;
-        }
-
-        @Override
-        @MDCKey(value = {DomibusLogger.MDC_MESSAGE_ID, DomibusLogger.MDC_MESSAGE_ENTITY_ID}, cleanOnStart = true)
-        public MapMessage createMessage(final Session session) throws JMSException {
-            final MapMessage mapMessage = session.createMapMessage();
-            try {
-                downloadMessage(messageEntityId, mapMessage);
-            } catch (final MessageNotFoundException e) {
-                throw new DefaultJmsPluginException("Unable to create push message", e);
-            }
-            mapMessage.setStringProperty(JMSMessageConstants.JMS_BACKEND_MESSAGE_TYPE_PROPERTY_KEY, JMSMessageConstants.MESSAGE_TYPE_INCOMING);
-            final DomainDTO currentDomain = domainContextExtService.getCurrentDomain();
-            mapMessage.setStringProperty(MessageConstants.DOMAIN, currentDomain.getCode());
-
-            String queueName = destination;
-            if (jndiDestinationResolver != null) {
-                Destination jmsDestination = jndiDestinationResolver.resolveDestinationName(session, destination, false);
-                LOG.debug("Jms destination [{}] resolved to: [{}]", destination, jmsDestination);
-                if (jmsDestination instanceof Queue) {
-                    queueName = ((Queue) jmsDestination).getQueueName();
-                }
-            }
-            mapMessage.setStringProperty(JMSMessageConstants.PROPERTY_ORIGINAL_QUEUE, queueName);
-
-            return mapMessage;
-        }
+    public DownloadMessageCreator(final long messageEntityId, String destination) {
+        this.messageEntityId = messageEntityId;
+        this.destination = destination;
     }
+
+    @Override
+    @MDCKey(value = {DomibusLogger.MDC_MESSAGE_ID, DomibusLogger.MDC_MESSAGE_ENTITY_ID}, cleanOnStart = true)
+    public MapMessage createMessage(final Session session) throws JMSException {
+        final MapMessage mapMessage = session.createMapMessage();
+        try {
+            downloadMessage(messageEntityId, mapMessage);
+        } catch (final MessageNotFoundException e) {
+            throw new DefaultJmsPluginException("Unable to create push message", e);
+        }
+        mapMessage.setStringProperty(JMSMessageConstants.JMS_BACKEND_MESSAGE_TYPE_PROPERTY_KEY, JMSMessageConstants.MESSAGE_TYPE_INCOMING);
+        final DomainDTO currentDomain = domainContextExtService.getCurrentDomain();
+        mapMessage.setStringProperty(MessageConstants.DOMAIN, currentDomain.getCode());
+
+        String queueName = destination;
+        if (jndiDestinationResolver != null) {
+            Destination jmsDestination = jndiDestinationResolver.resolveDestinationName(session, destination, false);
+            LOG.debug("Jms destination [{}] resolved to: [{}]", destination, jmsDestination);
+            if (jmsDestination instanceof Queue) {
+                queueName = ((Queue) jmsDestination).getQueueName();
+            }
+        }
+        mapMessage.setStringProperty(JMSMessageConstants.PROPERTY_ORIGINAL_QUEUE, queueName);
+
+        return mapMessage;
+    }
+}
 }

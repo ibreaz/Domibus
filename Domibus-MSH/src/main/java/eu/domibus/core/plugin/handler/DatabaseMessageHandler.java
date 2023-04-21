@@ -46,6 +46,7 @@ import eu.domibus.plugin.Submission;
 import eu.domibus.plugin.handler.MessagePuller;
 import eu.domibus.plugin.handler.MessageRetriever;
 import eu.domibus.plugin.handler.MessageSubmitter;
+import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
@@ -245,8 +246,18 @@ public class DatabaseMessageHandler implements MessageSubmitter, MessageRetrieve
 
 
     @Override
-    public List<? extends ErrorResult> getErrorsForMessage(final String messageId) {
-        userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(messageId);
+    public List<? extends ErrorResult> getErrorsForMessage(final String messageId) throws MessageNotFoundException {
+        boolean messageExists = false;
+        try {
+            userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(messageId);
+            messageExists = true;
+        } catch (eu.domibus.api.messaging.MessageNotFoundException e) {
+            LOG.info("Message [" + messageId + "] does not exist");
+        }
+        List<ErrorResult> errors = errorLogService.getErrors(messageId);
+        if (!messageExists && CollectionUtils.isEmpty(errors)) {
+            throw new MessageNotFoundException("Message [" + messageId + "] does not exist");
+        }
         return errorLogService.getErrors(messageId);
     }
 

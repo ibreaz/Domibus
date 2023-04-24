@@ -433,11 +433,16 @@ public class CachingPModeProvider extends PModeProvider {
      */
     private Set<LegConfiguration> filterMatchingLegConfigurations(List<Process> matchingProcessesList, LegFilterCriteria legFilterCriteria) {
         Set<LegConfiguration> candidateLegs = new LinkedHashSet<>();
+        Set<String> mismatchedMPcs = new HashSet<>();
         matchingProcessesList.forEach(process -> candidateLegs.addAll(process.getLegs()));
         for (LegConfiguration candidateLeg : candidateLegs) {
             checkServiceMismatch(candidateLeg, legFilterCriteria);
             checkActionMismatch(candidateLeg, legFilterCriteria);
-            checkMpcMismatch(candidateLeg, legFilterCriteria);
+            checkMpcMismatch(candidateLeg, legFilterCriteria, mismatchedMPcs);
+        }
+        if(!mismatchedMPcs.isEmpty()) {
+            String joinedMismatchedMPcs = String.join(", ", mismatchedMPcs);
+            LOG.warn("The PMode Mpc value [{}] doesn't match with the Mpc value [{}] in the message.",  joinedMismatchedMPcs, legFilterCriteria.getMpc());
         }
         candidateLegs.removeAll(legFilterCriteria.listLegConfigurationsWitMismatchErrors());
         if (LOG.isDebugEnabled()) {
@@ -466,12 +471,12 @@ public class CachingPModeProvider extends PModeProvider {
         legFilterCriteria.appendLegMismatchErrors(candidateLeg, "Action:[" + legFilterCriteria.getAction() + DOES_NOT_MATCH_END_STRING);
     }
 
-    protected void checkMpcMismatch(LegConfiguration candidateLeg, LegFilterCriteria legFilterCriteria) {
-        boolean mpcEnabled = domibusPropertyProvider.getBooleanProperty(DOMIBUS_PMODE_LEGCONFIGURATION_MPC_VALIDATION_ENABLED);
-        if (!mpcEnabled) {
+    protected void checkMpcMismatch(LegConfiguration candidateLeg, LegFilterCriteria legFilterCriteria, Set<String> mismatchedMPcs) {
+        boolean mpcValidationEnabled = domibusPropertyProvider.getBooleanProperty(DOMIBUS_PMODE_LEGCONFIGURATION_MPC_VALIDATION_ENABLED);
+        if (!mpcValidationEnabled) {
             LOG.debug("Mpc validation disabled");
             if (!equalsIgnoreCase(candidateLeg.getDefaultMpc().getQualifiedName(), legFilterCriteria.getMpc())) {
-                LOG.warn("For legConfiguration [{}], the PMode Mpc value [{}] doesn't match with the Mpc value [{}] in the message.", candidateLeg.getName(), candidateLeg.getDefaultMpc().getQualifiedName(), legFilterCriteria.getMpc());
+                mismatchedMPcs.add(candidateLeg.getDefaultMpc().getQualifiedName());
             }
             return;
         }

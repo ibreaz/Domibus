@@ -440,9 +440,9 @@ public class CachingPModeProvider extends PModeProvider {
             checkActionMismatch(candidateLeg, legFilterCriteria);
             checkMpcMismatch(candidateLeg, legFilterCriteria, mismatchedMPcs);
         }
-        if(!mismatchedMPcs.isEmpty()) {
+        if (!mismatchedMPcs.isEmpty()) {
             String joinedMismatchedMPcs = String.join(", ", mismatchedMPcs);
-            LOG.warn("The PMode Mpc value [{}] doesn't match with the Mpc value [{}] in the message.",  joinedMismatchedMPcs, legFilterCriteria.getMpc());
+            LOG.warn("The PMode Mpc value [{}] doesn't match with the Mpc value [{}] in the message.", joinedMismatchedMPcs, legFilterCriteria.getMpc());
         }
         candidateLegs.removeAll(legFilterCriteria.listLegConfigurationsWitMismatchErrors());
         if (LOG.isDebugEnabled()) {

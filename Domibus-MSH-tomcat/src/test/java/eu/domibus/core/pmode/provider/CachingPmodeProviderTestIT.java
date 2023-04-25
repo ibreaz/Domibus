@@ -10,10 +10,11 @@ import eu.domibus.messaging.XmlProcessingException;
 import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
+import eu.domibus.common.model.configuration.*;
+import eu.domibus.core.property.DomibusPropertyResourceHelperImpl;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -37,6 +38,15 @@ public class CachingPmodeProviderTestIT extends AbstractIT {
 
     @Autowired
     protected FinalRecipientService finalRecipientService;
+
+    @Autowired
+    LegConfiguration  legConfiguration;
+
+    @Autowired
+    CachingPModeProvider cachingPModeProvider;
+
+    @Autowired
+    DomibusPropertyResourceHelperImpl configurationPropertyResourceHelper;
 
     @Test
     public void testGetFinalParticipantEndpointFromParty() {
@@ -114,5 +124,17 @@ public class CachingPmodeProviderTestIT extends AbstractIT {
         meps.add(MessageExchangePattern.TWO_WAY_PUSH_PULL);
         meps.add(MessageExchangePattern.TWO_WAY_PULL_PUSH);
         return meps;
+    }
+
+    @Test
+    public void checkMpcMismatch() {
+        LegConfiguration legConfiguration = new LegConfiguration();
+        LegFilterCriteria legFilterCriteria = new LegFilterCriteria(null, null, null, null, null, null, null, null, "defaultMpc");
+
+        Set<String> mismatchedMPcs = new HashSet<>();
+        configurationPropertyResourceHelper.setPropertyValue("domibus.pmode.legconfiguration.mpc.validation.enabled", false, "false");
+
+        cachingPModeProvider.checkMpcMismatch(legConfiguration, legFilterCriteria, mismatchedMPcs);
+        assertTrue(mismatchedMPcs.size() == 1);
     }
 }

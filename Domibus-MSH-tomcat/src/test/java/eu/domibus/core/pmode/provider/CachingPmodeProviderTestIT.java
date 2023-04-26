@@ -4,17 +4,22 @@ import eu.domibus.AbstractIT;
 import eu.domibus.api.ebms3.Ebms3Constants;
 import eu.domibus.api.ebms3.MessageExchangePattern;
 import eu.domibus.api.multitenancy.DomainContextProvider;
+import eu.domibus.api.property.DomibusProperty;
+import eu.domibus.common.model.configuration.LegConfiguration;
+import eu.domibus.common.model.configuration.Mpc;
 import eu.domibus.common.model.configuration.Party;
 import eu.domibus.core.participant.FinalRecipientDao;
+import eu.domibus.core.property.DomibusPropertyResourceHelperImpl;
 import eu.domibus.messaging.XmlProcessingException;
 import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
-import eu.domibus.common.model.configuration.*;
-import eu.domibus.core.property.DomibusPropertyResourceHelperImpl;
 
 import java.io.IOException;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -38,12 +43,6 @@ public class CachingPmodeProviderTestIT extends AbstractIT {
 
     @Autowired
     protected FinalRecipientService finalRecipientService;
-
-    @Autowired
-    LegConfiguration  legConfiguration;
-
-    @Autowired
-    CachingPModeProvider cachingPModeProvider;
 
     @Autowired
     DomibusPropertyResourceHelperImpl configurationPropertyResourceHelper;
@@ -129,12 +128,20 @@ public class CachingPmodeProviderTestIT extends AbstractIT {
     @Test
     public void checkMpcMismatch() {
         LegConfiguration legConfiguration = new LegConfiguration();
+        final Mpc mpc = new Mpc();
+        mpc.setQualifiedName("defaultMpc1");
+        legConfiguration.setDefaultMpc(mpc);
         LegFilterCriteria legFilterCriteria = new LegFilterCriteria(null, null, null, null, null, null, null, null, "defaultMpc");
+        final CachingPModeProvider pmodeProvider = (CachingPModeProvider) pModeProviderFactory.createDomainPModeProvider(domainContextProvider.getCurrentDomain());
 
         Set<String> mismatchedMPcs = new HashSet<>();
-        configurationPropertyResourceHelper.setPropertyValue("domibus.pmode.legconfiguration.mpc.validation.enabled", false, "false");
+        String DOMIBUS_PMODE_LEGCONFIGURATION_MPC_VALIDATION_ENABLED = "domibus.pmode.legconfiguration.mpc.validation.enabled";
+        DomibusProperty initialValue = configurationPropertyResourceHelper.getProperty(DOMIBUS_PMODE_LEGCONFIGURATION_MPC_VALIDATION_ENABLED);
+        configurationPropertyResourceHelper.setPropertyValue(DOMIBUS_PMODE_LEGCONFIGURATION_MPC_VALIDATION_ENABLED, true, "false");
 
-        cachingPModeProvider.checkMpcMismatch(legConfiguration, legFilterCriteria, mismatchedMPcs);
-        assertTrue(mismatchedMPcs.size() == 1);
+        pmodeProvider.checkMpcMismatch(legConfiguration, legFilterCriteria, mismatchedMPcs);
+
+        assertEquals(mismatchedMPcs.size(), 1);
+        configurationPropertyResourceHelper.setPropertyValue(DOMIBUS_PMODE_LEGCONFIGURATION_MPC_VALIDATION_ENABLED, true, initialValue.getValue());
     }
 }

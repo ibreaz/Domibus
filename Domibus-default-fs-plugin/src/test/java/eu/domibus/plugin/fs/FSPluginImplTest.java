@@ -595,7 +595,7 @@ public class FSPluginImplTest {
         }};
 
     }
-@Ignore
+
     @Test
     public void testMessageStatusChanged_SendFailedDelete() throws FileSystemException {
         MessageStatusChangeEvent event = new MessageStatusChangeEvent();
@@ -629,7 +629,7 @@ public class FSPluginImplTest {
             fsSendMessagesService.handleSendFailedMessage(contentFile, anyString, anyString);
         }};
     }
-    @Ignore
+
     @Test
     public void testMessageStatusChanged_SendFailedArchive() throws FileSystemException {
         MessageStatusChangeEvent event = new MessageStatusChangeEvent();

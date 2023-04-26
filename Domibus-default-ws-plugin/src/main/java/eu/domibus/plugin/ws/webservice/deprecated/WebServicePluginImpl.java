@@ -413,16 +413,14 @@ public class WebServicePluginImpl implements BackendInterface {
     }
 
     @Override
-    public ErrorResultImplArray getMessageErrors(final GetErrorsRequest messageErrorsRequest) throws GetMessageErrorsFault{
+    public ErrorResultImplArray getMessageErrors(final GetErrorsRequest messageErrorsRequest){
         List<? extends ErrorResult> errorsForMessage = new ArrayList<>();
         try {
             errorsForMessage = wsPlugin.getMessageRetriever().getErrorsForMessage(messageErrorsRequest.getMessageID());
         } catch (Exception e) {
             LOG.businessError(DomibusMessageCode.BUS_MSG_NOT_FOUND, messageErrorsRequest.getMessageID());
-            throw new GetMessageErrorsFault(MESSAGE_NOT_FOUND_ID + messageErrorsRequest.getMessageID() + "]", webServicePluginExceptionFactory.createFault("MessageId is empty"));
         }
         return transformFromErrorResults(errorsForMessage);
-      //  return transformFromErrorResults(wsPlugin.getMessageRetriever().getErrorsForMessage(messageErrorsRequest.getMessageID()));
     }
 
     public ErrorResultImplArray transformFromErrorResults(List<? extends ErrorResult> errors) {

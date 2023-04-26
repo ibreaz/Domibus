@@ -30,7 +30,6 @@ import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
 
-
 import static eu.domibus.plugin.jms.JMSMessageConstants.*;
 
 /**
@@ -183,7 +182,9 @@ public class JMSPluginImpl extends AbstractBackendConnector<MapMessage, MapMessa
                 return null;
             }
         }
-
+        if(CollectionUtils.isEmpty(errors)) {
+            return null;
+        }
         return errors.get(errors.size() - 1);
     }
 

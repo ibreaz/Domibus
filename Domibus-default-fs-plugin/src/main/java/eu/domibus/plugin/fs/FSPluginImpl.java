@@ -371,7 +371,7 @@ public class FSPluginImpl extends AbstractBackendConnector<FSMessage, FSMessage>
 
         List<ErrorResult> errors = new ArrayList<>();
         boolean messageExists = false;
-        String content;
+        String content = null;
         try {
             errors = super.getErrorsForMessage(messageId);
             messageExists = true;
@@ -382,17 +382,10 @@ public class FSPluginImpl extends AbstractBackendConnector<FSMessage, FSMessage>
                 LOG.error("[{}] for [{}]", content, messageId);
             }
         }
-
-        //  List<ErrorResult> errors = super.getErrorsForMessage(messageId);
-        //String content;
-
-        ErrorResult lastError = errors.get(errors.size() - 1);
-        content = String.valueOf(getErrorFileContent(lastError));
-        /*} else {
-            // This might occur when the destination host is unreachable
-            content = "Error detail information is not available";
-            LOG.error("[{}] for [{}]", content, messageId);
-        }*/
+        if (!errors.isEmpty()) {
+            ErrorResult lastError = errors.get(errors.size() - 1);
+            content = String.valueOf(getErrorFileContent(lastError));
+        }
         return content;
     }
 

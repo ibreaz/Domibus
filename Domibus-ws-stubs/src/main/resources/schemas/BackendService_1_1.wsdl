@@ -35,10 +35,6 @@
         <wsdl:part element="tns:getErrorsRequest" name="getErrorsRequest">
         </wsdl:part>
     </wsdl:message>
-    <wsdl:message name="GetMessageErrorsFault">
-        <wsdl:part element="tns:FaultDetail" name="GetMessageErrorsFault">
-        </wsdl:part>
-    </wsdl:message>
     <wsdl:message name="retrieveMessage">
         <wsdl:part element="tns:retrieveMessageRequest" name="retrieveMessageRequest">
         </wsdl:part>
@@ -119,8 +115,6 @@
             </wsdl:input>
             <wsdl:output message="tns:getMessageErrorsResponse" name="getMessageErrorsResponse">
             </wsdl:output>
-            <wsdl:fault message="tns:GetMessageErrorsFault" name="GetMessageErrorsFault">
-            </wsdl:fault>
         </wsdl:operation>
         <wsdl:operation name="retrieveMessage">
             <wsdl:input message="tns:retrieveMessage" name="retrieveMessage">
@@ -167,9 +161,6 @@
             <wsdl:output name="getMessageErrorsResponse">
                 <soap12:body use="literal"/>
             </wsdl:output>
-            <wsdl:fault name="GetMessageErrorsFault">
-                <soap12:fault name="GetMessageErrorsFault" use="literal"/>
-            </wsdl:fault>
         </wsdl:operation>
         <wsdl:operation name="listPendingMessages">
             <soap12:operation soapAction="" style="document"/>

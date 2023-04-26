@@ -2,6 +2,7 @@ package eu.domibus.core.message.retention;
 
 import eu.domibus.api.alerts.AlertEvent;
 import eu.domibus.api.alerts.AlertLevel;
+import eu.domibus.api.alerts.PluginEventService;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.AuthUtils;
@@ -9,18 +10,13 @@ import eu.domibus.core.earchive.EArchiveBatchUserMessage;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.pmode.ConfigurationDAO;
 import eu.domibus.core.scheduler.DomibusQuartzJobBean;
-import eu.domibus.ext.domain.AlertEventDTOBuilder;
-import eu.domibus.ext.domain.AlertLevelDTO;
-import eu.domibus.ext.services.PluginEventExtService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import org.apache.commons.text.StringSubstitutor;
 import org.quartz.DisallowConcurrentExecution;
 import org.quartz.JobExecutionContext;
 import org.quartz.JobExecutionException;
 import org.springframework.beans.factory.annotation.Autowired;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -43,7 +39,7 @@ public class OngoingMessagesSanitizingWorker  extends DomibusQuartzJobBean {
     private ConfigurationDAO configurationDAO;
 
     @Autowired
-    private PluginEventExtService pluginEventExtService;
+    private PluginEventService pluginEventService;
 
     @Autowired
     private DomibusPropertyProvider domibusPropertyProvider;
@@ -78,10 +74,12 @@ public class OngoingMessagesSanitizingWorker  extends DomibusQuartzJobBean {
         String subject = domibusPropertyProvider.getProperty(DOMIBUS_ONGOING_MESSAGES_SANITIZING_ALERT_SUBJECT);
         String body = domibusPropertyProvider.getProperty(DOMIBUS_ONGOING_MESSAGES_SANITIZING_ALERT_BODY);
 
-        pluginEventExtService.enqueueMessageEvent(AlertEventDTOBuilder.getInstance()
-                .alertLevelDTO(AlertLevelDTO.valueOf(alertLevel))
-                .emailBody(body.replace("{" + MESSAGES + "}", messageIds))
-                .emailSubject(subject)
-                .build());
+        AlertEvent alertEvent = new AlertEvent();
+        alertEvent.setAlertLevel(AlertLevel.valueOf(alertLevel));
+        alertEvent.setEmailBody(body.replace("{" + MESSAGES + "}", messageIds));
+        alertEvent.setEmailSubject(subject);
+        alertEvent.setName(subject);
+
+        pluginEventService.enqueueMessageEvent(alertEvent);
     }
 }

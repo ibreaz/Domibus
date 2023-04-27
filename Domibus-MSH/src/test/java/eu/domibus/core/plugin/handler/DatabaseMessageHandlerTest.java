@@ -909,7 +909,7 @@ public class DatabaseMessageHandlerTest {
     }
 
     @Test
-    public void testGetErrorsForMessageOk() throws MessageNotFoundException {
+    public void testGetErrorsForMessageOk() {
 
 
         new Expectations() {{

@@ -31,7 +31,6 @@ import org.apache.tika.mime.MimeTypeException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.util.CollectionUtils;
 
 import javax.activation.DataHandler;
 import javax.validation.constraints.NotNull;
@@ -368,23 +367,15 @@ public class FSPluginImpl extends AbstractBackendConnector<FSMessage, FSMessage>
 
 
     protected String getErrorMessage(String messageId) {
-
-        List<ErrorResult> errors = new ArrayList<>();
-        boolean messageExists = false;
-        String content = null;
-        try {
-            errors = super.getErrorsForMessage(messageId);
-            messageExists = true;
-        } catch (MessageNotFoundException messageNotFoundException) {
-            if (!messageExists && CollectionUtils.isEmpty(errors)) {
-                // This might occur when the destination host is unreachable
-                content = "Error detail information is not available";
-                LOG.error("[{}] for [{}]", content, messageId);
-            }
-        }
+        List<ErrorResult> errors = super.getErrorsForMessage(messageId);
+        String content;
         if (!errors.isEmpty()) {
             ErrorResult lastError = errors.get(errors.size() - 1);
             content = String.valueOf(getErrorFileContent(lastError));
+        } else {
+            // This might occur when the destination host is unreachable
+            content = "Error detail information is not available";
+            LOG.error("[{}] for [{}]", content, messageId);
         }
         return content;
     }

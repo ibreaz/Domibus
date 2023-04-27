@@ -14,7 +14,6 @@ import org.junit.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -623,7 +622,7 @@ public class UserMessageLogDaoIT extends AbstractIT {
         List<MessageLogInfo> backend = userMessageLogDao.findAllInfoPaged(0, 5, "BACKEND", true, new HashMap<>());
         assertEquals(5, backend.size());
     }
-    @Ignore
+
     @Test
     public void findMessagesToDeleteInFinalStatus() {
         messageDaoTestUtil.clear();
@@ -658,7 +657,7 @@ public class UserMessageLogDaoIT extends AbstractIT {
         assertEquals(2, msgs.size());
     }
 
-    @Ignore
+
     @Test
     public void findMessagesToDeleteNotInFinalStatus() {
         messageDaoTestUtil.clear();

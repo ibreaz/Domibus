@@ -2205,7 +2205,7 @@
          <messageID>?</messageID>\r
       </eu:sendSuccess>\r
    </soap:Body>\r
-</soap:Envelope>]]></con:request><con:credentials><con:authType>No Authorization</con:authType></con:credentials><con:jmsConfig JMSDeliveryMode="PERSISTENT"/><con:jmsPropertyConfig/><con:wsaConfig mustUnderstand="NONE" version="200508" action="eu.domibus/BackendInterface/sendSuccess"/><con:wsrmConfig version="1.2"/></con:call></con:operation><con:operation id="2a0ec2b3-4669-4e11-a4ca-ff775ba42595" isOneWay="false" action="" name="submitMessage" bindingOperationName="submitMessage" outputName="submitMessageResponse" inputName="submitMessage" receivesAttachments="false" sendsAttachments="false" anonymous="optional"><con:settings/><con:call id="60048dd9-2e99-4d08-a66e-f0d4e64e20ef" name="Request 1"><con:settings><con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers">&lt;xml-fragment/></con:setting></con:settings><con:encoding>UTF-8</con:encoding><con:endpoint>http://localhost:8080/backend</con:endpoint><con:request><![CDATA[<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope" xmlns:eu="eu.domibus">\r
+</soap:Envelope>]]></con:request><con:credentials><con:authType>No Authorization</con:authType></con:credentials><con:jmsConfig JMSDeliveryMode="PERSISTENT"/><con:jmsPropertyConfig/><con:wsaConfig mustUnderstand="NONE" version="200508" action="eu.domibus/BackendInterface/sendSuccess"/><con:wsrmConfig version="1.2"/></con:call></con:operation><con:operation id="2a0ec2b3-4669-4e11-a4ca-ff775ba42595" isOneWay="false" action="" name="submitMessage" bindingOperationName="submitMessage" outputName="submitMessageResponse" inputName="submitMessage" receivesAttachments="false" sendsAttachments="false" anonymous="optional" type="Request-Response"><con:settings/><con:call id="60048dd9-2e99-4d08-a66e-f0d4e64e20ef" name="Request 1"><con:settings><con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers">&lt;xml-fragment/></con:setting></con:settings><con:encoding>UTF-8</con:encoding><con:endpoint>http://localhost:8080/backend</con:endpoint><con:request><![CDATA[<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope" xmlns:eu="eu.domibus">\r
    <soap:Header/>\r
    <soap:Body>\r
       <eu:submitMessage>\r
@@ -48910,9 +48910,9 @@ test.cleanDBMessageIDStartsWith(context.expand('-DomXXXX4-'))
 test.finalize();
 </script></con:config></con:testStep><con:tearDownScript>Domibus.reportTestCaseCsv(testRunner, log)
 
-def test = new Domibus(log,null,context);
-test.cleanDBMessageIDStartsWith("-DomXXXX4-");
-test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCase id="b37da0cf-9c81-4499-a3f3-c17160d9b17c" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXXX5-Multitenancy-Tenant selection-Outgoing message-Default properties-ws" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Configuration" id="f101028c-94f1-4def-b14d-537d014f45f8" disabled="true"><con:settings/><con:config><script>Domibus.showPopUpForManualConfigurationChange("""\
+//def test = new Domibus(log,null,context);
+//test.cleanDBMessageIDStartsWith("-DomXXXX4-");
+//test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCase id="b37da0cf-9c81-4499-a3f3-c17160d9b17c" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXXX5-Multitenancy-Tenant selection-Outgoing message-Default properties-ws" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Configuration" id="f101028c-94f1-4def-b14d-537d014f45f8" disabled="true"><con:settings/><con:config><script>Domibus.showPopUpForManualConfigurationChange("""\
 - Create general DB schemas.
 - Plugin security is enabled for C2.
 - domain "domibus_C2Dom1" is configured for C2.
@@ -49031,9 +49031,9 @@ test.cleanDBMessageIDStartsWith(context.expand('-DomXXXX5-'))
 test.finalize();
 </script></con:config></con:testStep><con:tearDownScript>Domibus.reportTestCaseCsv(testRunner, log)
 
-def test = new Domibus(log,null,context);
-test.cleanDBMessageIDStartsWith("-DomXXXX5-");
-test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCase id="14419d2e-b58b-4078-919f-bbeda8a6672a" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXXX6-Multitenancy-Tenant selection-Outgoing message-Select correct-ws" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Configuration" id="67f2fa48-a6c9-4c4c-9998-9397b701a4a6" disabled="true"><con:settings/><con:config><script>Domibus.showPopUpForManualConfigurationChange("""\
+//def test = new Domibus(log,null,context);
+//test.cleanDBMessageIDStartsWith("-DomXXXX5-");
+//test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCase id="14419d2e-b58b-4078-919f-bbeda8a6672a" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXXX6-Multitenancy-Tenant selection-Outgoing message-Select correct-ws" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Configuration" id="67f2fa48-a6c9-4c4c-9998-9397b701a4a6" disabled="true"><con:settings/><con:config><script>Domibus.showPopUpForManualConfigurationChange("""\
 - Configure Multitenancy for C2 (enable plugin security, create domain properties file, create domain schema ...)
 - Domain "domibus_C2Dom1" is configured for C2.
 - Multitenany is not configured for C3.
@@ -49151,9 +49151,9 @@ test.cleanDBMessageIDStartsWith(context.expand('-DomXXXX6-'))
 test.finalize();
 </script></con:config></con:testStep><con:tearDownScript>Domibus.reportTestCaseCsv(testRunner, log)
 
-def test = new Domibus(log,null,context);
-test.cleanDBMessageIDStartsWith("-DomXXXX6-");
-test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCase id="efe2b965-4994-4611-ba48-c6cdcf685006" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXXX7-Multitenancy-Tenant selection-Outgoing message-Select wrong-ws" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Configuration" id="76ea06b5-7107-4eef-bbd7-3796a9869a79" disabled="true"><con:settings/><con:config><script>Domibus.showPopUpForManualConfigurationChange("""\
+//def test = new Domibus(log,null,context);
+//test.cleanDBMessageIDStartsWith("-DomXXXX6-");
+//test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCase id="efe2b965-4994-4611-ba48-c6cdcf685006" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXXX7-Multitenancy-Tenant selection-Outgoing message-Select wrong-ws" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Configuration" id="76ea06b5-7107-4eef-bbd7-3796a9869a79" disabled="true"><con:settings/><con:config><script>Domibus.showPopUpForManualConfigurationChange("""\
 - Create general DB schemas.
 - Configure Multitenancy for C2 (enable plugin security, create domain properties file, create domain schema ...)
 - Domains "domibus_C2Dom1" and "domibus_C2Dom2" are configured for C2.
@@ -49211,9 +49211,9 @@ test.cleanDBMessageIDStartsWith(context.expand('-DomXXXX7-'))
 test.finalize();
 </script></con:config></con:testStep><con:tearDownScript>Domibus.reportTestCaseCsv(testRunner, log)
 
-def test = new Domibus(log,null,context);
-test.cleanDBMessageIDStartsWith("-DomXXXX7-");
-test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCase id="950a8058-bb31-4f07-a020-f237cecac48c" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXXX8-Multitenancy-Tenant selection-Outgoing message-Domain name length-Min-ws" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Configuration" id="4f11d28b-17b5-4b6e-95db-2a3a126c8895" disabled="true"><con:settings/><con:config><script>Domibus.showPopUpForManualConfigurationChange("""\
+//def test = new Domibus(log,null,context);
+//test.cleanDBMessageIDStartsWith("-DomXXXX7-");
+//test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCase id="950a8058-bb31-4f07-a020-f237cecac48c" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXXX8-Multitenancy-Tenant selection-Outgoing message-Domain name length-Min-ws" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Configuration" id="4f11d28b-17b5-4b6e-95db-2a3a126c8895" disabled="true"><con:settings/><con:config><script>Domibus.showPopUpForManualConfigurationChange("""\
 - Create general DB schemas.
 - Plugin security is enabled for C2.
 - domain with name "a" is configured for C2.
@@ -49332,9 +49332,9 @@ test.cleanDBMessageIDStartsWith(context.expand('-DomXXXX8-'))
 test.finalize();
 </script></con:config></con:testStep><con:tearDownScript>Domibus.reportTestCaseCsv(testRunner, log)
 
-def test = new Domibus(log,null,context);
-test.cleanDBMessageIDStartsWith("-DomXXXX8-");
-test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCase id="0488f632-1029-4687-bf33-771a524587c2" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXXX9-Multitenancy-Tenant selection-Outgoing message-Domain name length-Max limit-ws" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Configuration" id="cbc2465a-d726-4aba-a8ec-775534363fb4" disabled="true"><con:settings/><con:config><script>Domibus.showPopUpForManualConfigurationChange("""\
+//def test = new Domibus(log,null,context);
+//test.cleanDBMessageIDStartsWith("-DomXXXX8-");
+//test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCase id="0488f632-1029-4687-bf33-771a524587c2" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXXX9-Multitenancy-Tenant selection-Outgoing message-Domain name length-Max limit-ws" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Configuration" id="cbc2465a-d726-4aba-a8ec-775534363fb4" disabled="true"><con:settings/><con:config><script>Domibus.showPopUpForManualConfigurationChange("""\
 - Create general DB schemas.
 - domain with name.length=50 is configured for C2 (domain_equal_max).
 - Multitenany is not configured for C3.
@@ -49449,9 +49449,9 @@ test.finalize();</scriptText></con:configuration></con:assertion><con:assertion 
    </soap:Body>
 </soap:Envelope>]]></con:request><con:assertion type="SOAP Response" id="c3e807f9-9f0f-409b-869a-de7fd6986876" name="SOAP Response"/><con:assertion type="SOAP Fault Assertion" id="12bff200-da1f-4be0-adcf-294122960054" name="Not SOAP Fault"/><con:assertion type="Valid HTTP Status Codes" id="d1f6174b-4cb5-432c-803a-3d5cd6dc5d28" name="Valid HTTP Status Codes"><con:configuration><codes>200</codes></con:configuration></con:assertion><con:credentials><con:username>${#Project#userC4DomDefault}</con:username><con:password>${#Project#usersPassword}</con:password><con:selectedAuthProfile>Basic</con:selectedAuthProfile><con:addedBasicAuthenticationTypes>Basic</con:addedBasicAuthenticationTypes><con:preemptive>true</con:preemptive><con:authType>Preemptive</con:authType></con:credentials><con:jmsConfig JMSDeliveryMode="PERSISTENT"/><con:jmsPropertyConfig/><con:wsaConfig mustUnderstand="NONE" version="200508" action="http://eu.domibus.wsplugin/WebServicePluginInterface/getMessageErrors"/><con:wsrmConfig version="1.2"/></con:request></con:config></con:testStep><con:tearDownScript>Domibus.reportTestCaseCsv(testRunner, log)
 
-def test = new Domibus(log,null,context);
-test.cleanDBMessageIDStartsWith("-DomXXXX9-");
-test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCase id="9b5234a5-20f4-4a40-bf21-4fa929e3d679" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXX15-Multitenancy-Tenant selection-Outgoing message-Basic flow-ws" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Configuration" id="150e8b36-c788-4fe9-a048-5b5554c84a30" disabled="true"><con:settings/><con:config><script>Domibus.showPopUpForManualConfigurationChange("""\
+//def test = new Domibus(log,null,context);
+//test.cleanDBMessageIDStartsWith("-DomXXXX9-");
+//test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCase id="9b5234a5-20f4-4a40-bf21-4fa929e3d679" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXX15-Multitenancy-Tenant selection-Outgoing message-Basic flow-ws" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Configuration" id="150e8b36-c788-4fe9-a048-5b5554c84a30" disabled="true"><con:settings/><con:config><script>Domibus.showPopUpForManualConfigurationChange("""\
 - Create general DB schemas.
 - Configure Multitenancy for C2 and C3 (enable plugin security, create domain properties file, create domain schema ...)
 - Domains "domibus_C2Dom1" and "domibus_C2Dom2" are configured for C2.
@@ -49619,9 +49619,9 @@ test.finalize();</scriptText></con:configuration></con:assertion><con:assertion 
    </soap:Body>
 </soap:Envelope>]]></con:request><con:assertion type="SOAP Response" id="c3e807f9-9f0f-409b-869a-de7fd6986876" name="SOAP Response"/><con:assertion type="SOAP Fault Assertion" id="12bff200-da1f-4be0-adcf-294122960054" name="Not SOAP Fault"/><con:assertion type="Valid HTTP Status Codes" id="d1f6174b-4cb5-432c-803a-3d5cd6dc5d28" name="Valid HTTP Status Codes"><con:configuration><codes>200</codes></con:configuration></con:assertion><con:credentials><con:username>${#Project#userC4Dom2}</con:username><con:password>${#Project#usersPassword}</con:password><con:selectedAuthProfile>Basic</con:selectedAuthProfile><con:addedBasicAuthenticationTypes>Basic</con:addedBasicAuthenticationTypes><con:preemptive>true</con:preemptive><con:authType>Preemptive</con:authType></con:credentials><con:jmsConfig JMSDeliveryMode="PERSISTENT"/><con:jmsPropertyConfig/><con:wsaConfig mustUnderstand="NONE" version="200508" action="http://eu.domibus.wsplugin/WebServicePluginInterface/getMessageErrors"/><con:wsrmConfig version="1.2"/></con:request></con:config></con:testStep><con:tearDownScript>Domibus.reportTestCaseCsv(testRunner, log)
 
-def test = new Domibus(log,null,context);
-test.cleanDBMessageIDStartsWith("-DomXXX15-");
-test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCase id="685adae0-71a5-4596-bf1e-b8489628eee1" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXX42-Multitenancy-Tenant selection-Incoming message-Domain found-ws" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Configuration" id="6cffd520-af79-4fc4-a2ce-389ce7fed645" disabled="true"><con:settings/><con:config><script>Domibus.showPopUpForManualConfigurationChange("""\
+//def test = new Domibus(log,null,context);
+//test.cleanDBMessageIDStartsWith("-DomXXX15-");
+//test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCase id="685adae0-71a5-4596-bf1e-b8489628eee1" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXX42-Multitenancy-Tenant selection-Incoming message-Domain found-ws" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Configuration" id="6cffd520-af79-4fc4-a2ce-389ce7fed645" disabled="true"><con:settings/><con:config><script>Domibus.showPopUpForManualConfigurationChange("""\
 - Create general DB schemas.
 - Configure Multitenancy for C2 and C3 (enable plugin security, create domain properties file, create domain schema ...)
 - Domains "domibus_C2Dom1" and "domibus_C2Dom2" are configured for C2.
@@ -49679,9 +49679,9 @@ test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCa
 test.waitForStatus("ACKNOWLEDGED", "RECEIVED", null, null, null, "C2Dom1", "C3Dom2")
 test.finalize();</scriptText></con:configuration></con:assertion><con:assertion type="SOAP Fault Assertion" id="4a0dbaeb-3549-47d9-aef2-e3aba6ad54bb" name="Not SOAP Fault"/><con:credentials><con:username>${#Project#userC1Dom1}</con:username><con:password>${#Project#usersPassword}</con:password><con:selectedAuthProfile>Basic</con:selectedAuthProfile><con:addedBasicAuthenticationTypes>Basic</con:addedBasicAuthenticationTypes><con:preemptive>true</con:preemptive><con:authType>Preemptive</con:authType></con:credentials><con:jmsConfig JMSDeliveryMode="PERSISTENT"/><con:jmsPropertyConfig/><con:wsaConfig mustUnderstand="NONE" version="200508" action="http://eu.domibus.wsplugin/WebServicePluginInterface/submitMessage"/><con:wsrmConfig version="1.2"/></con:request></con:config></con:testStep><con:tearDownScript>Domibus.reportTestCaseCsv(testRunner, log)
 
-def test = new Domibus(log,null,context);
-test.cleanDBMessageIDStartsWith("-DomXXX42-");
-test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCase id="f06c067d-36d9-43c9-b195-7d0945c3ad96" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXX43-Multitenancy-Tenant selection-Incoming message-Domain not found-ws" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Configuration" id="68e68a93-fc7b-4657-af1b-d984e05ee28e" disabled="true"><con:settings/><con:config><script>Domibus.showPopUpForManualConfigurationChange("""\
+//def test = new Domibus(log,null,context);
+//test.cleanDBMessageIDStartsWith("-DomXXX42-");
+//test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCase id="f06c067d-36d9-43c9-b195-7d0945c3ad96" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXX43-Multitenancy-Tenant selection-Incoming message-Domain not found-ws" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Configuration" id="68e68a93-fc7b-4657-af1b-d984e05ee28e" disabled="true"><con:settings/><con:config><script>Domibus.showPopUpForManualConfigurationChange("""\
 - Create general DB schemas.
 - Configure Multitenancy for C2 and C3 (enable plugin security, create domain properties file, create domain schema ...)
 - Domains "domibus_C2Dom1" and "domibus_C2Dom2" are configured for C2.
@@ -49739,9 +49739,9 @@ test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCa
 test.waitForStatus("WAITING_FOR_RETRY", "", null, null, null, "C2Dom1", "C3Dom2")
 test.finalize();</scriptText></con:configuration></con:assertion><con:assertion type="SOAP Fault Assertion" id="4a0dbaeb-3549-47d9-aef2-e3aba6ad54bb" name="Not SOAP Fault"/><con:credentials><con:username>${#Project#userC1Dom1}</con:username><con:password>${#Project#usersPassword}</con:password><con:selectedAuthProfile>Basic</con:selectedAuthProfile><con:addedBasicAuthenticationTypes>Basic</con:addedBasicAuthenticationTypes><con:preemptive>true</con:preemptive><con:authType>Preemptive</con:authType></con:credentials><con:jmsConfig JMSDeliveryMode="PERSISTENT"/><con:jmsPropertyConfig/><con:wsaConfig mustUnderstand="NONE" version="200508" action="http://eu.domibus.wsplugin/WebServicePluginInterface/submitMessage"/><con:wsrmConfig version="1.2"/></con:request></con:config></con:testStep><con:tearDownScript>Domibus.reportTestCaseCsv(testRunner, log)
 
-def test = new Domibus(log,null,context);
-test.cleanDBMessageIDStartsWith("-DomXXX43-");
-test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCase id="91e6986f-bbdc-4944-ac0d-179b83076ed2" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXX44-Multitenancy-Tenant selection-Incoming message-Domain wrong-ws" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Configuration" id="9932a875-cb55-4954-9fad-f0642e2c6b74" disabled="true"><con:settings/><con:config><script>Domibus.showPopUpForManualConfigurationChange("""\
+//def test = new Domibus(log,null,context);
+//test.cleanDBMessageIDStartsWith("-DomXXX43-");
+//test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCase id="91e6986f-bbdc-4944-ac0d-179b83076ed2" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXX44-Multitenancy-Tenant selection-Incoming message-Domain wrong-ws" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Configuration" id="9932a875-cb55-4954-9fad-f0642e2c6b74" disabled="true"><con:settings/><con:config><script>Domibus.showPopUpForManualConfigurationChange("""\
 - Create general DB schemas.
 - Configure Multitenancy for C2 and C3 (enable plugin security, create domain properties file, create domain schema ...)
 - Domains "domibus_C2Dom1" and "domibus_C2Dom2" are configured for C2.
@@ -49799,9 +49799,9 @@ test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCa
 test.waitForStatus("WAITING_FOR_RETRY", "", null, null, null, "C2Dom1", "C3Dom1")
 test.finalize();</scriptText></con:configuration></con:assertion><con:assertion type="SOAP Fault Assertion" id="4a0dbaeb-3549-47d9-aef2-e3aba6ad54bb" name="Not SOAP Fault"/><con:credentials><con:username>${#Project#userC1Dom1}</con:username><con:password>${#Project#usersPassword}</con:password><con:selectedAuthProfile>Basic</con:selectedAuthProfile><con:addedBasicAuthenticationTypes>Basic</con:addedBasicAuthenticationTypes><con:preemptive>true</con:preemptive><con:authType>Preemptive</con:authType></con:credentials><con:jmsConfig JMSDeliveryMode="PERSISTENT"/><con:jmsPropertyConfig/><con:wsaConfig mustUnderstand="NONE" version="200508" action="http://eu.domibus.wsplugin/WebServicePluginInterface/submitMessage"/><con:wsrmConfig version="1.2"/></con:request></con:config></con:testStep><con:tearDownScript>Domibus.reportTestCaseCsv(testRunner, log)
 
-def test = new Domibus(log,null,context);
-test.cleanDBMessageIDStartsWith("-DomXXX44-");
-test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCase id="729fbf2a-381c-4e09-8b87-c142bcc633c6" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXX54-Multitenancy-Security-Outgoing message-wrong user password-ws" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Configuration" id="f4a5a657-d19f-4303-91fe-be821011e9c0" disabled="true"><con:settings/><con:config><script>Domibus.showPopUpForManualConfigurationChange("""\
+//def test = new Domibus(log,null,context);
+//test.cleanDBMessageIDStartsWith("-DomXXX44-");
+//test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCase id="729fbf2a-381c-4e09-8b87-c142bcc633c6" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXX54-Multitenancy-Security-Outgoing message-wrong user password-ws" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Configuration" id="f4a5a657-d19f-4303-91fe-be821011e9c0" disabled="true"><con:settings/><con:config><script>Domibus.showPopUpForManualConfigurationChange("""\
 - Create general DB schemas.
 - Configure Multitenancy for C2 and C3 (enable plugin security, create domain properties file, create domain schema ...)
 - Domains "domibus_C2Dom1" and "domibus_C2Dom2" are configured for C2.
@@ -49927,9 +49927,9 @@ test.finalize();</scriptText></con:configuration></con:assertion><con:assertion 
    </soap:Body>
 </soap:Envelope>]]></con:request><con:assertion type="SOAP Response" id="c3e807f9-9f0f-409b-869a-de7fd6986876" name="SOAP Response"/><con:assertion type="Not SOAP Fault Assertion" id="9600f50c-4667-4330-be3e-90281fc75940" name="SOAP Fault"/><con:credentials><con:username>${#Project#userC1Dom1}</con:username><con:password>wrong</con:password><con:selectedAuthProfile>Basic</con:selectedAuthProfile><con:addedBasicAuthenticationTypes>Basic</con:addedBasicAuthenticationTypes><con:preemptive>true</con:preemptive><con:authType>Preemptive</con:authType></con:credentials><con:jmsConfig JMSDeliveryMode="PERSISTENT"/><con:jmsPropertyConfig/><con:wsaConfig mustUnderstand="NONE" version="200508" action="http://eu.domibus.wsplugin/WebServicePluginInterface/getMessageErrors"/><con:wsrmConfig version="1.2"/></con:request></con:config></con:testStep><con:tearDownScript>Domibus.reportTestCaseCsv(testRunner, log)
 
-def test = new Domibus(log,null,context);
-test.cleanDBMessageIDStartsWith("-DomXXX54-");
-test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCase id="8ffa95d1-3a38-492f-8e47-044ef315067e" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXX55-Multitenancy-Self sending-Different Domain-ws" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Configuration" id="27188063-798a-4063-b0ea-622bc23b4fdb" disabled="true"><con:settings/><con:config><script>Domibus.showPopUpForManualConfigurationChange("""\
+//def test = new Domibus(log,null,context);
+//test.cleanDBMessageIDStartsWith("-DomXXX54-");
+//test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCase id="8ffa95d1-3a38-492f-8e47-044ef315067e" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXX55-Multitenancy-Self sending-Different Domain-ws" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Configuration" id="27188063-798a-4063-b0ea-622bc23b4fdb" disabled="true"><con:settings/><con:config><script>Domibus.showPopUpForManualConfigurationChange("""\
 - Create general DB schemas.
 - Configure Multitenancy for C2 (enable plugin security, create domain properties file, create domain schema ...)
 - Domains "domibus_C2Dom1" and "domibus_C2Dom2" are configured for C2.
@@ -50048,9 +50048,9 @@ test.finalize();</scriptText></con:configuration></con:assertion><con:assertion 
    </soap:Body>
 </soap:Envelope>]]></con:request><con:assertion type="SOAP Response" id="c3e807f9-9f0f-409b-869a-de7fd6986876" name="SOAP Response"/><con:assertion type="SOAP Fault Assertion" id="12bff200-da1f-4be0-adcf-294122960054" name="Not SOAP Fault"/><con:assertion type="Valid HTTP Status Codes" id="d1f6174b-4cb5-432c-803a-3d5cd6dc5d28" name="Valid HTTP Status Codes"><con:configuration><codes>200</codes></con:configuration></con:assertion><con:credentials><con:username>${#Project#userC1Dom2SelfC4}</con:username><con:password>${#Project#usersPassword}</con:password><con:selectedAuthProfile>Basic</con:selectedAuthProfile><con:addedBasicAuthenticationTypes>Basic</con:addedBasicAuthenticationTypes><con:preemptive>true</con:preemptive><con:authType>Preemptive</con:authType></con:credentials><con:jmsConfig JMSDeliveryMode="PERSISTENT"/><con:jmsPropertyConfig/><con:wsaConfig mustUnderstand="NONE" version="200508" action="http://eu.domibus.wsplugin/WebServicePluginInterface/getMessageErrors"/><con:wsrmConfig version="1.2"/></con:request></con:config></con:testStep><con:tearDownScript>Domibus.reportTestCaseCsv(testRunner, log)
 
-def test = new Domibus(log,null,context);
-test.cleanDBMessageIDStartsWith("-DomXXX55-");
-test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCase id="571f78c7-1631-4d3e-9334-397b6f4061a3" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXX56-Multitenancy-Self sending-Same Domain-ws" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Configuration" id="876d3b9d-1dcc-4b45-8d3f-68560114c6d5" disabled="true"><con:settings/><con:config><script>Domibus.showPopUpForManualConfigurationChange("""\
+//def test = new Domibus(log,null,context);
+//test.cleanDBMessageIDStartsWith("-DomXXX55-");
+//test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCase id="571f78c7-1631-4d3e-9334-397b6f4061a3" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXX56-Multitenancy-Self sending-Same Domain-ws" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Configuration" id="876d3b9d-1dcc-4b45-8d3f-68560114c6d5" disabled="true"><con:settings/><con:config><script>Domibus.showPopUpForManualConfigurationChange("""\
 - Create general DB schemas.
 - Configure Multitenancy for C2 (enable plugin security, create domain properties file, create domain schema ...)
 - Domains "domibus_C2Dom1" and "domibus_C2Dom2" are configured for C2.
@@ -50173,9 +50173,9 @@ test.finalize();</scriptText></con:configuration></con:assertion><con:assertion 
 //
 //Domibus.reportTestCaseCsv(testRunner, log)
 
-def test = new Domibus(log,null,context);
-test.cleanDBMessageIDStartsWith("-DomXXX56-");
-test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCase id="28ae049d-8716-41bc-8ee5-3b3606a6dea0" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXX57-Multitenancy-Pull MEP-Basic flow-ws" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Configuration" id="52b280c9-2831-4d64-a021-f6a8f4602d98" disabled="true"><con:settings/><con:config><script>Domibus.showPopUpForManualConfigurationChange("""\
+//def test = new Domibus(log,null,context);
+//test.cleanDBMessageIDStartsWith("-DomXXX56-");
+//test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCase id="28ae049d-8716-41bc-8ee5-3b3606a6dea0" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXX57-Multitenancy-Pull MEP-Basic flow-ws" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Configuration" id="52b280c9-2831-4d64-a021-f6a8f4602d98" disabled="true"><con:settings/><con:config><script>Domibus.showPopUpForManualConfigurationChange("""\
 - Create general DB schemas.
 - Configure Multitenancy for C2 and C3 (enable plugin security, create domain properties file, create domain schema ...)
 - Domains "domibus_C2Dom1" and "domibus_C2Dom2" are configured for C2.
@@ -50289,9 +50289,9 @@ test.finalize();</scriptText></con:configuration></con:assertion><con:assertion 
    </soap:Body>
 </soap:Envelope>]]></con:request><con:assertion type="SOAP Response" id="fe2d8d67-ae9c-4b30-9e1a-f917d2541843" name="SOAP Response"/><con:assertion type="SOAP Fault Assertion" id="0101ad7d-42c7-4929-81af-543908e80d02" name="Not SOAP Fault"/><con:assertion type="Simple Contains" id="70aa8f8d-f51c-41fa-bc8e-9ffad941f174" name="Contains"><con:configuration><token>RECEIVED</token><ignoreCase>true</ignoreCase><useRegEx>false</useRegEx></con:configuration></con:assertion><con:credentials><con:username>${#Project#userC4Dom2}</con:username><con:password>${#Project#usersPassword}</con:password><con:selectedAuthProfile>Basic</con:selectedAuthProfile><con:addedBasicAuthenticationTypes>Basic</con:addedBasicAuthenticationTypes><con:preemptive>true</con:preemptive><con:authType>Preemptive</con:authType></con:credentials><con:jmsConfig JMSDeliveryMode="PERSISTENT"/><con:jmsPropertyConfig/><con:wsaConfig mustUnderstand="NONE" version="200508" action="http://eu.domibus.wsplugin/WebServicePluginInterface/getStatus"/><con:wsrmConfig version="1.2"/></con:request></con:config></con:testStep><con:tearDownScript>Domibus.reportTestCaseCsv(testRunner, log)
 
-def test = new Domibus(log,null,context);
-test.cleanDBMessageIDStartsWith("-DomXXX57-");
-test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCase id="255ad50a-e993-4714-b6d7-dcf808610d45" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXX73-Multitenancy-Submit Message-New-Old-Plugin" searchProperties="true"><con:settings/><con:testStep type="request" id="bb37a4ac-9b30-4eed-b3ca-4f3af75b7a52" name="Submit Message New Plugin"><con:settings/><con:config xsi:type="con:RequestStep" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><con:interface>WebServicePluginSoapBinding</con:interface><con:operation>submitMessage</con:operation><con:request name="Submit Message New Plugin" outgoingWss="" incomingWss="" timeout="" sslKeystore="" useWsAddressing="false" useWsReliableMessaging="false" wssPasswordType="" id="9641d73e-05ac-440c-be71-8c00a446c1fb"><con:settings><con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers">&lt;xml-fragment/></con:setting></con:settings><con:encoding>UTF-8</con:encoding><con:endpoint>${#Project#localUrl}/services/wsplugin</con:endpoint><con:request><![CDATA[<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope" xmlns:ns="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/" xmlns:eu="http://eu.domibus.wsplugin/">
+//def test = new Domibus(log,null,context);
+//test.cleanDBMessageIDStartsWith("-DomXXX57-");
+//test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCase id="255ad50a-e993-4714-b6d7-dcf808610d45" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXX73-Multitenancy-Submit Message-New-Old-Plugin" searchProperties="true"><con:settings/><con:testStep type="request" id="bb37a4ac-9b30-4eed-b3ca-4f3af75b7a52" name="Submit Message New Plugin"><con:settings/><con:config xsi:type="con:RequestStep" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><con:interface>WebServicePluginSoapBinding</con:interface><con:operation>submitMessage</con:operation><con:request name="Submit Message New Plugin" outgoingWss="" incomingWss="" timeout="" sslKeystore="" useWsAddressing="false" useWsReliableMessaging="false" wssPasswordType="" id="9641d73e-05ac-440c-be71-8c00a446c1fb"><con:settings><con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers">&lt;xml-fragment/></con:setting></con:settings><con:encoding>UTF-8</con:encoding><con:endpoint>${#Project#localUrl}/services/wsplugin</con:endpoint><con:request><![CDATA[<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope" xmlns:ns="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/" xmlns:eu="http://eu.domibus.wsplugin/">
    <soap:Header>
       <ns:Messaging>
          <ns:UserMessage mpc="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/defaultMPC">
@@ -50383,9 +50383,9 @@ test.finalize();</scriptText></con:configuration></con:assertion><con:assertion 
 test.waitForStatus("ACKNOWLEDGED", "RECEIVED", null, null, null, "C2Dom1", "C3Dom2")
 test.finalize();</scriptText></con:configuration></con:assertion><con:credentials><con:username>${#Project#userC1Dom1}</con:username><con:password>${#Project#usersPassword}</con:password><con:selectedAuthProfile>Basic</con:selectedAuthProfile><con:addedBasicAuthenticationTypes>Basic</con:addedBasicAuthenticationTypes><con:preemptive>true</con:preemptive><con:authType>Preemptive</con:authType></con:credentials><con:jmsConfig JMSDeliveryMode="PERSISTENT"/><con:jmsPropertyConfig/><con:wsaConfig mustUnderstand="NONE" version="200508" action="http://org.ecodex.backend/1_1/BackendInterface/submitMessage"/><con:wsrmConfig version="1.2"/></con:request></con:config></con:testStep><con:tearDownScript>Domibus.reportTestCaseCsv(testRunner, log)
 
-def test = new Domibus(log,null,context);
-test.cleanDBMessageIDStartsWith("-DomXXX73-");
-test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCase id="f3733f23-9169-4310-98e7-bffeb79dddb6" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXX83-Multitenancy-Tenant selection-Domain name-Case sensitivity" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Update domain name with upper case" id="8af53e75-b440-42c5-96d4-239be53c5337"><con:settings/><con:config><script>def side="c2"
+//def test = new Domibus(log,null,context);
+//test.cleanDBMessageIDStartsWith("-DomXXX73-");
+//test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:testCase id="f3733f23-9169-4310-98e7-bffeb79dddb6" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXX83-Multitenancy-Tenant selection-Domain name-Case sensitivity" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Update domain name with upper case" id="8af53e75-b440-42c5-96d4-239be53c5337"><con:settings/><con:config><script>def side="c2"
 def domainValue="domibus_c2dom1"
 def target="domain=domibus_c3dom2"
 def targetRep="domain=domibus_c3DOM2"
@@ -50455,9 +50455,9 @@ target="domain=domibus_c2DOM1"
 targetRep="domain=domibus_c2dom1"
 PModeUtils.updatePmodeStringRest(side,context,log,testRunner,domainValue,target,targetRep)</script></con:config></con:testStep><con:tearDownScript>Domibus.reportTestCaseCsv(testRunner, log)
 
-def test = new Domibus(log,null,context);
-test.cleanDBMessageIDStartsWith("-DomXXX83-");
-test.finalize();
+//def test = new Domibus(log,null,context);
+//test.cleanDBMessageIDStartsWith("-DomXXX83-");
+//test.finalize();
 
 testRunner.testCase.testSteps['ResetPmode'].run(testRunner, context);</con:tearDownScript><con:properties/></con:testCase><con:testCase id="ac8c4790-c83b-4ce8-8eca-9fa01a20ae19" failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="DomXXX84-Multitenancy-DisableEnableDomain" searchProperties="true"><con:settings/><con:testStep type="groovy" name="Disable domain 2 on C3" id="d7ae1fef-84c9-489b-b40a-b9446a3a4354"><con:settings/><con:config><script>Domibus.disableDomain("C3", context, log, "domibus_c3dom2")
 </script></con:config></con:testStep><con:testStep type="delay" name="D1" id="5d2df46e-f0c5-48b9-a285-2d0c66b9a7ae"><con:settings/><con:config><delay>1000</delay></con:config></con:testStep><con:testStep type="request" id="29a1bbe0-9d50-4c00-9733-f5a9185d666a" name="Submit Message 1"><con:settings/><con:config xsi:type="con:RequestStep" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><con:interface>WebServicePluginSoapBinding</con:interface><con:operation>submitMessage</con:operation><con:request name="Submit Message 1" outgoingWss="" incomingWss="" timeout="" sslKeystore="" useWsAddressing="false" useWsReliableMessaging="false" wssPasswordType="" id="9641d73e-05ac-440c-be71-8c00a446c1fb"><con:settings><con:setting id="com.eviware.soapui.impl.wsdl.WsdlRequest@request-headers">&lt;xml-fragment/></con:setting></con:settings><con:encoding>UTF-8</con:encoding><con:endpoint>${#Project#localUrl}/services/wsplugin</con:endpoint><con:request><![CDATA[<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope" xmlns:ns="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/" xmlns:eu="http://eu.domibus.wsplugin/">
@@ -50638,9 +50638,9 @@ test.finalize();</scriptText></con:configuration></con:assertion><con:assertion 
    </soap:Body>
 </soap:Envelope>]]></con:request><con:assertion type="SOAP Response" id="fe2d8d67-ae9c-4b30-9e1a-f917d2541843" name="SOAP Response"/><con:assertion type="SOAP Fault Assertion" id="e916d346-f202-4893-bac7-b5a3800b2312" name="Not SOAP Fault"/><con:assertion type="Valid HTTP Status Codes" id="881eed42-0bfa-4240-82dc-5f8c3394d328" name="Valid HTTP Status Codes"><con:configuration><codes>200</codes></con:configuration></con:assertion><con:assertion type="Simple Contains" id="3f4fab27-b157-4d49-8e26-2031fc68b626" name="Contains"><con:configuration><token>(?s).*[DOWNLOADED|DELETED].*</token><ignoreCase>true</ignoreCase><useRegEx>true</useRegEx></con:configuration></con:assertion><con:credentials><con:username>${#Project#userC4Dom2}</con:username><con:password>${#Project#usersPassword}</con:password><con:selectedAuthProfile>Basic</con:selectedAuthProfile><con:addedBasicAuthenticationTypes>Basic</con:addedBasicAuthenticationTypes><con:preemptive>true</con:preemptive><con:authType>Preemptive</con:authType></con:credentials><con:jmsConfig JMSDeliveryMode="PERSISTENT"/><con:jmsPropertyConfig/><con:wsaConfig mustUnderstand="NONE" version="200508" action="http://eu.domibus.wsplugin/WebServicePluginInterface/getStatus"/><con:wsrmConfig version="1.2"/></con:request></con:config></con:testStep><con:tearDownScript>Domibus.reportTestCaseCsv(testRunner, log)
 
-def test = new Domibus(log,null,context);
-test.cleanDBMessageIDStartsWith("-DomXXX84-");
-test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:properties><con:property><con:name>domainsNamesList</con:name><con:value>{"C30":"default","C20":"default","C32":"domibus_c3dom2","C24":"length_equal_50_aaaabbbbbbbbbbbbbbbbbbbbcccccccccc","C23":"a","C22":"domibus_c2dom2","C21":"domibus_c2dom1","C31":"domibus_c3dom1"}</con:value></con:property></con:properties></con:testSuite><con:testSuite id="e07119e8-c1eb-475d-b7ec-86f7ce002b10" name="Multitenancy-WS-Standard-Tests-Automated"><con:description>Re-run most of the tests from "WS-Auto-for-Bamboo" in multitenancy mode.</con:description><con:settings><con:setting id="IncludeOverview">true</con:setting><con:setting id="IncludeResults">true</con:setting><con:setting id="FlowLayout">false</con:setting><con:setting id="ErrorDetails">true</con:setting><con:setting id="IncludeCoverage">true</con:setting><con:setting id="GeneratableJUnitReport@Style">Single Page (Print)</con:setting><con:setting id="GeneratableJUnitReport@Folder"/></con:settings><con:runType>SEQUENTIAL</con:runType><con:testCase failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="Dom00000-SMOKE TEST-System Clean and Setup" searchProperties="true" id="6c3cfeb9-0147-40bb-96e1-eea805f9a3ed">
+//def test = new Domibus(log,null,context);
+//test.cleanDBMessageIDStartsWith("-DomXXX84-");
+//test.finalize();</con:tearDownScript><con:properties/></con:testCase><con:properties><con:property><con:name>domainsNamesList</con:name><con:value>{"C30":"default","C20":"default","C32":"domibus_c3dom2","C24":"length_equal_50_aaaabbbbbbbbbbbbbbbbbbbbcccccccccc","C23":"a","C22":"domibus_c2dom2","C21":"domibus_c2dom1","C31":"domibus_c3dom1"}</con:value></con:property></con:properties></con:testSuite><con:testSuite id="e07119e8-c1eb-475d-b7ec-86f7ce002b10" name="Multitenancy-WS-Standard-Tests-Automated"><con:description>Re-run most of the tests from "WS-Auto-for-Bamboo" in multitenancy mode.</con:description><con:settings><con:setting id="IncludeOverview">true</con:setting><con:setting id="IncludeResults">true</con:setting><con:setting id="FlowLayout">false</con:setting><con:setting id="ErrorDetails">true</con:setting><con:setting id="IncludeCoverage">true</con:setting><con:setting id="GeneratableJUnitReport@Style">Single Page (Print)</con:setting><con:setting id="GeneratableJUnitReport@Folder"/></con:settings><con:runType>SEQUENTIAL</con:runType><con:testCase failOnError="true" failTestCaseOnErrors="true" keepSession="false" maxResults="0" name="Dom00000-SMOKE TEST-System Clean and Setup" searchProperties="true" id="6c3cfeb9-0147-40bb-96e1-eea805f9a3ed">
             <con:settings/>
 
 

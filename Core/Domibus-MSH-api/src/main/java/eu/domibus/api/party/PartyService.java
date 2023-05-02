@@ -1,5 +1,6 @@
 package eu.domibus.api.party;
 
+import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.pmode.PModeException;
 import eu.domibus.api.pmode.PModeValidationException;
 import eu.domibus.api.pmode.ValidationIssue;
@@ -106,4 +107,12 @@ public interface PartyService {
      * @param certificateContent
      */
     void updateParty(Party party, String certificateContent) throws PModeException;
+
+    /**
+     * Retrieves the party name based on the partyId
+     *
+     * @param partyId
+     * @throws DomibusCoreException if the Party corresponding to the partyId was not found
+     */
+    String getPartyName(String partyId) throws DomibusCoreException;
 }

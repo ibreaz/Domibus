@@ -139,7 +139,7 @@ public class PullMessageServiceImpl implements PullMessageService {
         final String messageId = userMessage.getMessageId();
         LOG.debug("[releaseLockAfterReceipt]:Message:[{}] release lock]", messageId);
 
-        securityProfileService.checkIfAcknowledgmentSigningCertificateIsInTheTrustStore(legConfiguration, userMessage);
+        securityProfileService.checkIfAcknowledgmentSigningCertificateIsInTheTrustStore(legConfiguration, String.valueOf(userMessage.getPartyInfo().getToParty()));
 
         switch (reliabilityCheckSuccessful) {
             case OK:

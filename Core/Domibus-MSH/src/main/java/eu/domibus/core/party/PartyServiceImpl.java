@@ -5,6 +5,7 @@ import com.google.common.collect.ImmutableMap;
 import eu.domibus.api.ebms3.Ebms3Constants;
 import eu.domibus.api.ebms3.MessageExchangePattern;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
+import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.party.Party;
@@ -18,6 +19,7 @@ import eu.domibus.api.pmode.PModeException;
 import eu.domibus.api.pmode.PModeValidationException;
 import eu.domibus.api.pmode.ValidationIssue;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.common.DomibusCacheConstants;
 import eu.domibus.common.model.configuration.Process;
 import eu.domibus.common.model.configuration.*;
 import eu.domibus.core.converter.PartyCoreMapper;
@@ -29,8 +31,10 @@ import eu.domibus.messaging.XmlProcessingException;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
+import javax.persistence.NoResultException;
 import java.security.KeyStore;
 import java.security.cert.X509Certificate;
 import java.time.ZoneOffset;
@@ -80,6 +84,9 @@ public class PartyServiceImpl implements PartyService {
 
     @Autowired
     PartyCoreMapper partyCoreMapper;
+
+    @Autowired
+    protected PartyDao partyDao;
 
     /**
      * {@inheritDoc}
@@ -884,6 +891,18 @@ public class PartyServiceImpl implements PartyService {
             addPartyCertificate(map);
         }
 
+    }
+
+    @Cacheable(cacheManager = DomibusCacheConstants.CACHE_MANAGER, value = "senderName", key="#partyId")
+    public String getPartyName(String partyId) throws DomibusCoreException {
+        eu.domibus.common.model.configuration.Party party;
+        try {
+            party = partyDao.findById(partyId);
+        } catch (NoResultException e) {
+            throw new DomibusCoreException("No party was found for partyId: [" + partyId + "]");
+        }
+
+        return party.getName();
     }
 
     /**

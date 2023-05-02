@@ -2,12 +2,13 @@ package eu.domibus.core.crypto;
 
 
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
-import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.multitenancy.DomainContextProvider;
+import eu.domibus.api.party.PartyService;
 import eu.domibus.api.pki.MultiDomainCryptoService;
+import eu.domibus.api.security.CertificateException;
 import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.common.model.configuration.LegConfiguration;
-import eu.domibus.core.ebms3.EbMS3Exception;
+import eu.domibus.core.crypto.api.DomainCryptoService;
 import eu.domibus.core.ebms3.ws.algorithm.DomibusAlgorithmSuiteLoader;
 import eu.domibus.core.ebms3.ws.policy.PolicyService;
 import eu.domibus.core.exception.ConfigurationException;
@@ -42,12 +43,27 @@ public class SecurityProfileService {
 
     protected final DomainContextProvider domainContextProvider;
 
-    public SecurityProfileService(DomibusAlgorithmSuiteLoader domibusAlgorithmSuiteLoader, PolicyService policyService, PModeProvider pModeProvider, MultiDomainCryptoService multiDomainCertificateProvider, DomainContextProvider domainContextProvider) {
+    protected final DomainCryptoServiceFactory domainCryptoServiceFactory;
+
+    protected final PartyService partyService;
+
+    protected DomainCryptoService domainCryptoService;
+
+
+    public SecurityProfileService(DomibusAlgorithmSuiteLoader domibusAlgorithmSuiteLoader,
+                                  PolicyService policyService,
+                                  PModeProvider pModeProvider,
+                                  MultiDomainCryptoService multiDomainCertificateProvider,
+                                  DomainContextProvider domainContextProvider,
+                                  DomainCryptoServiceFactory domainCryptoServiceFactory,
+                                  PartyService partyService) {
         this.domibusAlgorithmSuiteLoader = domibusAlgorithmSuiteLoader;
         this.policyService = policyService;
         this.pModeProvider = pModeProvider;
         this.multiDomainCertificateProvider = multiDomainCertificateProvider;
         this.domainContextProvider = domainContextProvider;
+        this.domainCryptoServiceFactory = domainCryptoServiceFactory;
+        this.partyService = partyService;
     }
 
     public boolean isSecurityPolicySet(LegConfiguration legConfiguration) {
@@ -119,28 +135,25 @@ public class SecurityProfileService {
     /**
      * Checks if the signing certificate of the acknowledgement message sender is in the TrustStore
      * @param legConfiguration - the legConfiguration
-     * @param userMessage - the UserMessage that was sent
+     * @param partyId - the partyId for which the certificate is retrieved
      */
-    public void checkIfAcknowledgmentSigningCertificateIsInTheTrustStore(final LegConfiguration legConfiguration, UserMessage userMessage) {
-        String acknowledgementSenderName;
-        try {
-            acknowledgementSenderName = pModeProvider.findReceiverParty(userMessage);
-        } catch (EbMS3Exception e) {
-            String exceptionMessage = String.format("Error while retrieving senderParty from UserMessage: %s", e.getMessage());
-            throw new ConfigurationException(exceptionMessage);
+    public void checkIfAcknowledgmentSigningCertificateIsInTheTrustStore(final LegConfiguration legConfiguration, String partyId) {
+        if (domainCryptoService == null) {
+            domainCryptoService = domainCryptoServiceFactory.domainCryptoService(domainContextProvider.getCurrentDomain());
         }
 
-        String aliasForSigning = getAliasForSigning(legConfiguration, acknowledgementSenderName);
+        String senderName = partyService.getPartyName(partyId);
+        String aliasForSigning = getAliasForSigning(legConfiguration, senderName);
 
         try {
-            X509Certificate cert = multiDomainCertificateProvider.getCertificateFromTruststore(domainContextProvider.getCurrentDomain(), aliasForSigning);
+            X509Certificate cert = domainCryptoService.getCertificateFromTrustStore(aliasForSigning);
             if (cert == null) {
-                String exceptionMessage = String.format("Signing certificate for sender [%s] could not be found in the TrustStore", acknowledgementSenderName);
-                throw new eu.domibus.api.security.CertificateException(DomibusCoreErrorCode.DOM_005, exceptionMessage);
+                String exceptionMessage = String.format("Signing certificate for sender [%s] could not be found in the TrustStore", senderName);
+                throw new CertificateException(DomibusCoreErrorCode.DOM_005, exceptionMessage);
             }
         } catch (KeyStoreException e) {
-            String exceptionMessage = String.format("Failed to get signing certificate for sender [%s] from truststore: %s", acknowledgementSenderName, e.getMessage());
-            throw new eu.domibus.api.security.CertificateException(DomibusCoreErrorCode.DOM_005, exceptionMessage);
+            String exceptionMessage = String.format("Failed to get signing certificate for sender [%s] from truststore: %s", senderName, e.getMessage());
+            throw new CertificateException(DomibusCoreErrorCode.DOM_005, exceptionMessage);
         }
     }
 }

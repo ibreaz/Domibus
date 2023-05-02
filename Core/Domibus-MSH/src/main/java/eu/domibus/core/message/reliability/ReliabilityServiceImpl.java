@@ -92,7 +92,7 @@ public class ReliabilityServiceImpl implements ReliabilityService {
     public void handleReliability(UserMessage userMessage, UserMessageLog userMessageLog, final ReliabilityChecker.CheckResult reliabilityCheckResult, String requestRawXMLMessage, SOAPMessage responseSoapMessage, final ResponseResult responseResult, final LegConfiguration legConfiguration, final MessageAttempt attempt) {
         LOG.debug("Handling reliability");
 
-        securityProfileService.checkIfAcknowledgmentSigningCertificateIsInTheTrustStore(legConfiguration, userMessage);
+        securityProfileService.checkIfAcknowledgmentSigningCertificateIsInTheTrustStore(legConfiguration, String.valueOf(userMessage.getPartyInfo().getToParty()));
 
         switch (reliabilityCheckResult) {
             case OK:

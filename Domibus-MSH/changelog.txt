@@ -1,4 +1,5 @@
 Domibus 5.0.5
+- Added domain properties domibus.ongoingMessagesSanitizing.* to configure the job searching for messages stuck in ongoing statuses and the resulting email alert
 - Improved upload time for large (MB) pMode files
 - Disabled metrics features by default (logging, memory, garbage collector, cached threads and jms queues)
 - Added domain properties domibus.logging.remote.certificates.print and domibus.logging.local.certificates.print to enable printing of the remote and local certificates used to encrypt, decrypt, sign or verify trust for outgoing and incoming messages. Default to false.

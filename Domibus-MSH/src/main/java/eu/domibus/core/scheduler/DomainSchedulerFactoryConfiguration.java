@@ -20,6 +20,7 @@ import eu.domibus.core.ebms3.sender.retry.SendRetryWorker;
 import eu.domibus.core.error.ErrorLogCleanerJob;
 import eu.domibus.core.message.pull.MessagePullerJob;
 import eu.domibus.core.message.pull.PullRetryWorker;
+import eu.domibus.core.message.retention.OngoingMessagesSanitizingWorker;
 import eu.domibus.core.message.retention.PartitionWorker;
 import eu.domibus.core.message.retention.RetentionWorker;
 import eu.domibus.core.message.splitandjoin.SplitAndJoinExpirationWorker;
@@ -178,6 +179,28 @@ public class DomainSchedulerFactoryConfiguration {
         CronTriggerFactoryBean obj = new CronTriggerFactoryBean();
         obj.setJobDetail(partitionsWorkerJob().getObject());
         obj.setCronExpression(domibusPropertyProvider.getProperty(DOMIBUS_PARTITIONS_WORKER_CRON));
+        obj.setStartDelay(JOB_START_DELAY_IN_MS);
+        return obj;
+    }
+
+    @Bean
+    public JobDetailFactoryBean ongoingMessagesSanitizingWorkerJob() {
+        JobDetailFactoryBean obj = new JobDetailFactoryBean();
+        obj.setJobClass(OngoingMessagesSanitizingWorker.class);
+        obj.setDurability(true);
+        return obj;
+    }
+
+    @Bean
+    @Scope(BeanDefinition.SCOPE_PROTOTYPE)
+    public CronTriggerFactoryBean ongoingMessagesSanitizingWorkerTrigger() {
+        if (domainContextProvider.getCurrentDomainSafely() == null) {
+            return null;
+        }
+
+        CronTriggerFactoryBean obj = new CronTriggerFactoryBean();
+        obj.setJobDetail(ongoingMessagesSanitizingWorkerJob().getObject());
+        obj.setCronExpression(domibusPropertyProvider.getProperty(DOMIBUS_ONGOING_MESSAGES_SANITIZING_WORKER_CRON));
         obj.setStartDelay(JOB_START_DELAY_IN_MS);
         return obj;
     }

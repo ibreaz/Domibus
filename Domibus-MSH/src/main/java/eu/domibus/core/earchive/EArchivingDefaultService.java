@@ -264,7 +264,9 @@ public class EArchivingDefaultService implements DomibusEArchiveService {
     @Transactional
     public void executeBatchIsArchived(EArchiveBatchEntity eArchiveBatchByBatchId, List<EArchiveBatchUserMessage> userMessageDtos) {
         userMessageLogDefaultService.updateStatusToArchived(eArchiveBatchUtils.getEntityIds(userMessageDtos));
-        setStatus(eArchiveBatchByBatchId, EArchiveBatchStatus.ARCHIVED);
+        if(eArchiveBatchByBatchId.getEArchiveBatchStatus() != EArchiveBatchStatus.ARCHIVED) {
+            setStatus(eArchiveBatchByBatchId, EArchiveBatchStatus.ARCHIVED);
+        }
         if(userMessageDtos.size() > 0 ) {
             LOG.businessInfo(DomibusMessageCode.BUS_ARCHIVE_BATCH_ARCHIVED,
                     eArchiveBatchByBatchId.getBatchId(), eArchiveBatchByBatchId.getStorageLocation(),

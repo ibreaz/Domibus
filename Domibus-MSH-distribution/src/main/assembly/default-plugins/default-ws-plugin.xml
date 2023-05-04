@@ -56,12 +56,12 @@
         <!-- Backend -->
         <file>
             <source>${project.basedir}/../Domibus-default-ws-plugin-backend-ws-stubs/src/main/resources/schemas/BackendService.wsdl</source>
-            <outputDirectory>conf/domibus/plugins/backend</outputDirectory>
+            <outputDirectory>conf/domibus/plugins/BackendPushArtefacts</outputDirectory>
             <filtered>false</filtered>
         </file>
         <file>
             <source>${project.basedir}/../Domibus-default-ws-plugin-backend-ws-stubs/src/main/resources/schemas/BackendService.xsd</source>
-            <outputDirectory>conf/domibus/plugins/backend</outputDirectory>
+            <outputDirectory>conf/domibus/plugins/BackendPushArtefacts</outputDirectory>
             <filtered>false</filtered>
         </file>
 

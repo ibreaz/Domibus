@@ -30,11 +30,16 @@ import org.springframework.web.context.support.AnnotationConfigWebApplicationCon
 import org.springframework.web.filter.DelegatingFilterProxy;
 import org.springframework.web.servlet.DispatcherServlet;
 
+import javax.naming.Context;
+import javax.naming.InitialContext;
+import javax.naming.NamingException;
 import javax.servlet.*;
 import java.io.File;
 import java.io.IOException;
 import java.net.MalformedURLException;
 import java.nio.file.Paths;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -53,6 +58,44 @@ public class DomibusApplicationInitializer implements WebApplicationInitializer 
     public static final String PLUGINS_LOCATION = "/plugins/lib";
     public static final String EXTENSIONS_LOCATION = "/extensions/lib";
 
+    public void init() throws ServletException {
+        LOG.info("## Checkup JNDI ##");
+        final Timer timer = new Timer();
+        timer.schedule(
+                new TimerTask() {
+                    @Override
+                    public void run() {
+                        Context ctx = null;
+                        try {
+                            LOG.info("Initialize context.");
+                            ctx = new InitialContext();
+                        } catch (NamingException e) {
+                            LOG.error("jnditest Initial context lookup failed", e);
+                        }
+                        try {
+                            LOG.info("jnditest-->#########################In run()##############################");
+//                            String queueName = "jms.domibus.internal.alert.queue";
+//                            findQueue(ctx, queueName);
+                            String queueName = "jms/domibus.internal.alert.queue";
+                            findQueue(ctx, queueName);
+                        } catch (Exception e) {
+                            LOG.error("jnditest-->Exception", e);
+                        }
+                    }
+                },
+                Date.from(Instant.now()),
+                Duration.ofSeconds(15).toMillis()
+        );
+    }
+
+    private void findQueue(Context ctx, String queueName) throws NamingException {
+        if (ctx.lookup(queueName) != null) {
+            LOG.info("jnditest domibus.backend.jms.inQueue -->look up not null");
+        } else {
+            LOG.warn("jnditest-->look up returns null");
+        }
+    }
+
     @Override
     public void onStartup(ServletContext servletContext) throws ServletException {
         String domibusConfigLocation = new DomibusConfigLocationProvider().getDomibusConfigLocation(servletContext);
@@ -67,6 +110,8 @@ public class DomibusApplicationInitializer implements WebApplicationInitializer 
 
         PluginClassLoader pluginClassLoader = createPluginClassLoader(normalizedDomibusConfigLocation);
         Thread.currentThread().setContextClassLoader(pluginClassLoader);
+
+        init();
 
         AnnotationConfigWebApplicationContext rootContext = new AnnotationConfigWebApplicationContext();
         rootContext.register(DomibusRootConfiguration.class, DomibusSessionConfiguration.class);

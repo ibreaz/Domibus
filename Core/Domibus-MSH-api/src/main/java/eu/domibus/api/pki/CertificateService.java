@@ -1,6 +1,5 @@
 package eu.domibus.api.pki;
 
-import eu.domibus.api.crypto.CryptoException;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.security.TrustStoreEntry;
 
@@ -134,46 +133,48 @@ public interface CertificateService {
     /**
      * Adds the specified certificate to the truststore pointed by the parameters
      *
-     * @param trustName          the location of the trust on disc
+     * @param keystorePersistenceInfo          the location of the trust on disc
      * @param certificateContent the content of the certificate
      * @param alias              the name of the certificate
      * @param overwrite          if overwrite an existing certificate
      * @return the id of the store with {@param trustName}
      */
-    boolean addCertificate(KeystorePersistenceInfo trustName, byte[] certificateContent, String alias, boolean overwrite);
+    boolean addCertificate(KeystorePersistenceInfo keystorePersistenceInfo, byte[] certificateContent, String alias, boolean overwrite);
 
     /**
      * Adds the specified certificates to the truststore pointed by the parameters
      *
-     * @param trustName    the location of the trust on disc
+     * @param keystorePersistenceInfo    the location of the trust on disc
      * @param certificates the list of certificate entries( name and value)
      * @param overwrite    if overwrite an existing certificate
      *
      * @return true if at least one was added
      */
-    boolean addCertificates(KeystorePersistenceInfo trustName, List<CertificateEntry> certificates, boolean overwrite);
+    boolean addCertificates(KeystorePersistenceInfo keystorePersistenceInfo, List<CertificateEntry> certificates, boolean overwrite);
 
     /**
      * Removes the specified certificate from the truststore pointed by the parameters
      *
-     * @param trustName the location of the trust on disc
+     * @param keystorePersistenceInfo the location of the trust on disc
      * @param alias     the certificate name
      *
      * @return the id of the store with {@param trustName}.
      */
-    boolean removeCertificate(KeystorePersistenceInfo trustName, String alias);
+    boolean removeCertificate(KeystorePersistenceInfo keystorePersistenceInfo, String alias);
 
     /**
      * Removes the specified certificates from the truststore pointed by the parameters
      *
-     * @param trustName the location of the trust on disc
+     * @param keystorePersistenceInfo the location of the trust on disc
      * @param aliases   the list of certificate names
      *
      * @return the id of the store with {@param trustName}.
      */
-    boolean removeCertificates(KeystorePersistenceInfo trustName, List<String> aliases);
+    boolean removeCertificates(KeystorePersistenceInfo keystorePersistenceInfo, List<String> aliases);
 
     KeyStoreContentInfo getStoreContent(KeystorePersistenceInfo keystorePersistenceInfo);
+
+    KeyStore loadStore(KeyStoreContentInfo storeInfo);
 
     KeyStoreContentInfo getStoreContent(KeyStore store, String storeName, String password);
 
@@ -195,4 +196,6 @@ public interface CertificateService {
      * @return true if they are different
      */
     boolean isStoreChangedOnDisk(KeyStore store, KeystorePersistenceInfo persistenceInfo);
+
+    KeyStore getNewKeystore(String storeType) throws KeyStoreException;
 }

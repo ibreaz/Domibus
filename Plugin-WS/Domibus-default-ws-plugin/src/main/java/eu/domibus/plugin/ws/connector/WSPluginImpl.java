@@ -2,6 +2,7 @@ package eu.domibus.plugin.ws.connector;
 
 import eu.domibus.common.*;
 import eu.domibus.ext.domain.CronJobInfoDTO;
+import eu.domibus.ext.services.DomibusPropertyExtService;
 import eu.domibus.ext.services.DomibusPropertyManagerExt;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -14,12 +15,14 @@ import eu.domibus.plugin.AbstractBackendConnector;
 import eu.domibus.plugin.Submission;
 import eu.domibus.plugin.exception.TransformationException;
 import eu.domibus.plugin.handler.MessageRetriever;
+import eu.domibus.plugin.initialize.PluginInitializer;
 import eu.domibus.plugin.transformer.MessageRetrievalTransformer;
 import eu.domibus.plugin.transformer.MessageSubmissionTransformer;
 import eu.domibus.plugin.ws.backend.dispatch.WSPluginBackendService;
 import eu.domibus.plugin.ws.backend.reliability.queue.WSSendMessageListenerContainer;
 import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.Messaging;
 import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.UserMessage;
+import eu.domibus.plugin.ws.initialize.WSPluginInitializer;
 import eu.domibus.plugin.ws.message.WSMessageLogEntity;
 import eu.domibus.plugin.ws.message.WSMessageLogService;
 import eu.domibus.plugin.ws.property.WSPluginPropertyManager;
@@ -32,6 +35,7 @@ import java.util.stream.Stream;
 
 import static eu.domibus.plugin.ws.backend.WSBackendMessageType.*;
 import static eu.domibus.plugin.ws.property.WSPluginPropertyManager.DOMAIN_ENABLED;
+import static eu.domibus.plugin.ws.property.WSPluginPropertyManager.MESSAGE_NOTIFICATIONS;
 import static eu.domibus.plugin.ws.property.listeners.WSPluginDispatcherCronExpressionChangeListener.SEND_RETRY_JOB_NAME;
 
 /**
@@ -56,16 +60,25 @@ public class WSPluginImpl extends AbstractBackendConnector<Messaging, UserMessag
 
     private final WSSendMessageListenerContainer wsSendMessageListenerContainer;
 
+    protected WSPluginInitializer wsPluginInitializer;
+
     public WSPluginImpl(StubDtoTransformer defaultTransformer,
                         WSMessageLogService wsMessageLogService,
                         WSPluginBackendService wsPluginBackendService,
-                        WSPluginPropertyManager wsPluginPropertyManager, WSSendMessageListenerContainer wsSendMessageListenerContainer) {
+                        WSPluginPropertyManager wsPluginPropertyManager,
+                        WSSendMessageListenerContainer wsSendMessageListenerContainer,
+                        DomibusPropertyExtService domibusPropertyExtService,
+                        WSPluginInitializer wsPluginInitializer) {
         super(PLUGIN_NAME);
         this.defaultTransformer = defaultTransformer;
         this.wsMessageLogService = wsMessageLogService;
         this.wsPluginBackendService = wsPluginBackendService;
         this.wsPluginPropertyManager = wsPluginPropertyManager;
         this.wsSendMessageListenerContainer = wsSendMessageListenerContainer;
+        this.domibusPropertyExtService = domibusPropertyExtService;
+        this.wsPluginInitializer = wsPluginInitializer;
+
+        setRequiredNotifications();
     }
 
     @Override
@@ -119,7 +132,6 @@ public class WSPluginImpl extends AbstractBackendConnector<Messaging, UserMessag
             throw mpEx;
         }
     }
-
 
     @Override
     public void messageReceiveFailed(final MessageReceiveFailureEvent event) {
@@ -210,6 +222,17 @@ public class WSPluginImpl extends AbstractBackendConnector<Messaging, UserMessag
     @Override
     public PluginMessageListenerContainer getMessageListenerContainerFactory() {
         return wsSendMessageListenerContainer;
+    }
+
+    @Override
+    public PluginInitializer getPluginInitializer() {
+        return wsPluginInitializer;
+    }
+
+    public void setRequiredNotifications() {
+        List<NotificationType> messageNotifications = domibusPropertyExtService.getConfiguredNotifications(MESSAGE_NOTIFICATIONS);
+        LOG.debug("Using the following message notifications [{}]", messageNotifications);
+        setRequiredNotifications(messageNotifications);
     }
 
 }

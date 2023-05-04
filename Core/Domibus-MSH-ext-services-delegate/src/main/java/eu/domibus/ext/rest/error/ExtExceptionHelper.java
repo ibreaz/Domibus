@@ -1,5 +1,6 @@
 package eu.domibus.ext.rest.error;
 
+import eu.domibus.api.crypto.SameResourceCryptoException;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.pki.DomibusCertificateException;
@@ -7,8 +8,10 @@ import eu.domibus.api.pmode.PModeValidationException;
 import eu.domibus.api.pmode.ValidationIssue;
 import eu.domibus.api.security.AuthenticationException;
 import eu.domibus.ext.domain.ErrorDTO;
+import eu.domibus.ext.exceptions.CryptoExtException;
 import eu.domibus.ext.exceptions.DomibusErrorCode;
 import eu.domibus.ext.exceptions.DomibusServiceExtException;
+import eu.domibus.ext.exceptions.PModeExtException;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.MessageNotFoundException;
@@ -52,8 +55,20 @@ public class ExtExceptionHelper {
             return createResponseFromCoreException(cause, HttpStatus.UNAUTHORIZED);
         }
 
+        if (cause instanceof CryptoExtException) {
+            return createResponse(cause, HttpStatus.NOT_FOUND, true);
+        }
+
+        if (cause instanceof PModeExtException) {
+            return createResponse(cause, HttpStatus.NOT_FOUND, true);
+        }
+
         if (cause instanceof MessageNotFoundException) {
             return createResponse(cause, HttpStatus.NOT_FOUND, true);
+        }
+
+        if (cause instanceof SameResourceCryptoException) {
+            return createResponse(cause, HttpStatus.OK, true);
         }
 
         if (cause instanceof DomibusCoreException) {
@@ -82,6 +97,10 @@ public class ExtExceptionHelper {
         return createResponse(accessDeniedException.getMessage(), HttpStatus.UNAUTHORIZED);
     }
 
+    public ResponseEntity<ErrorDTO> handleExtException(AuthenticationException authenticationException) {
+        LOG.error("Access denied due to incorrect role:", authenticationException);
+        return createResponse(authenticationException.getMessage(), HttpStatus.UNAUTHORIZED);
+    }
 
     protected ResponseEntity<ErrorDTO> createResponseFromCoreException(Throwable ex, HttpStatus httpStatus) {
         Throwable cause = extractCause(ex);
@@ -95,11 +114,19 @@ public class ExtExceptionHelper {
 
     protected ResponseEntity<ErrorDTO> createResponse(Throwable ex, HttpStatus status, boolean showErrorDetails) {
         String errorMessage = getErrorMessage(ex, showErrorDetails);
-        LOG.error(errorMessage, ex);
+        logException(ex, status, errorMessage);
 
         HttpHeaders headers = new HttpHeaders();
         ErrorDTO body = new ErrorDTO(errorMessage);
         return new ResponseEntity<>(body, headers, status);
+    }
+
+    private void logException(Throwable ex, HttpStatus status, String errorMessage) {
+        if (status == HttpStatus.OK) {
+            LOG.info(errorMessage);
+            return;
+        }
+        LOG.error(errorMessage, ex);
     }
 
     private String getErrorMessage(Throwable ex, boolean showErrorDetails) {
@@ -107,7 +134,7 @@ public class ExtExceptionHelper {
         if (showErrorDetails) {
             errorMessage = ex.getMessage();
             Throwable cause = extractCause(ex);
-            if (cause != null) {
+            if (cause != null && cause != ex) {
                 errorMessage += ":" + cause.getMessage();
             }
         }
@@ -138,14 +165,15 @@ public class ExtExceptionHelper {
         }
         if (e.getIssues() != null) {
             strBuilder.append(". Validation issues: ").append(e.getIssues().stream().map(ValidationIssue::getMessage).collect(Collectors.joining(", ")));
-
         }
         return strBuilder.toString();
     }
 
     private Throwable extractCause(Throwable e) {
         //first level of cause exception
-        return (e.getCause() == null ? e : e.getCause());
+        if (e.getCause() != null)
+            return e.getCause();
+        return e;
     }
 
     /**

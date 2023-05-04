@@ -1,6 +1,7 @@
 package eu.domibus.core.crypto;
 
 import eu.domibus.api.crypto.CryptoException;
+import eu.domibus.api.crypto.SameResourceCryptoException;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.pki.*;
@@ -9,15 +10,14 @@ import eu.domibus.api.security.TrustStoreEntry;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.core.converter.DomibusCoreMapper;
 import eu.domibus.core.crypto.api.DomainCryptoService;
-import eu.domibus.core.crypto.spi.CertificateEntrySpi;
-import eu.domibus.core.crypto.spi.DomainCryptoServiceSpi;
-import eu.domibus.core.crypto.spi.DomainSpi;
-import eu.domibus.core.crypto.spi.model.KeyStoreContentInfoDTO;
+import eu.domibus.core.crypto.spi.*;
 import eu.domibus.core.crypto.spi.model.AuthenticationError;
 import eu.domibus.core.crypto.spi.model.AuthenticationException;
+import eu.domibus.core.crypto.spi.model.KeyStoreContentInfoDTO;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.wss4j.common.crypto.CryptoType;
 import org.apache.wss4j.common.ext.WSSecurityException;
 
@@ -33,7 +33,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_EXTENSION_IAM_AUTHENTICATION_IDENTIFIER;
 import static eu.domibus.core.crypto.spi.AbstractCryptoServiceSpi.DEFAULT_AUTHENTICATION_SPI;
 
 /**
@@ -44,7 +44,6 @@ public class DomainCryptoServiceImpl implements DomainCryptoService {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DomainCryptoServiceImpl.class);
 
-    protected static final String IAM_AUTHENTICATION_IDENTIFIER = DOMIBUS_EXTENSION_IAM_AUTHENTICATION_IDENTIFIER;
 
     private DomainCryptoServiceSpi iamProvider;
 
@@ -170,20 +169,27 @@ public class DomainCryptoServiceImpl implements DomainCryptoService {
     }
 
     @Override
-    public void replaceTrustStore(byte[] storeContent, String storeFileName, String storePassword) throws CryptoException {
-        iamProvider.replaceTrustStore(storeContent, storeFileName, storePassword);
-    }
-
-    @Override
     public void replaceTrustStore(eu.domibus.api.pki.KeyStoreContentInfo storeInfo) {
-        KeyStoreContentInfoDTO keyStoreContentInfoDTO = coreMapper.keyStoreContentInfoToKeyStoreContentInfoSpi(storeInfo);
-        iamProvider.replaceTrustStore(keyStoreContentInfoDTO);
+        try {
+            KeyStoreContentInfoDTO keyStoreContentInfoDTO = coreMapper.keyStoreContentInfoToKeyStoreContentInfoDTO(storeInfo);
+            iamProvider.replaceTrustStore(keyStoreContentInfoDTO);
+        } catch (SameResourceCryptoSpiException ex) {
+            throw new SameResourceCryptoException(ex.getName(), ex.getLocation(), ex.getMessage());
+        } catch (CryptoSpiException ex) {
+            throw new CryptoException(ex);
+        }
     }
 
     @Override
     public void replaceKeyStore(eu.domibus.api.pki.KeyStoreContentInfo storeInfo) {
-        KeyStoreContentInfoDTO keyStoreContentInfoDTO = coreMapper.keyStoreContentInfoToKeyStoreContentInfoSpi(storeInfo);
-        iamProvider.replaceKeyStore(keyStoreContentInfoDTO);
+        try {
+            KeyStoreContentInfoDTO keyStoreContentInfoDTO = coreMapper.keyStoreContentInfoToKeyStoreContentInfoDTO(storeInfo);
+            iamProvider.replaceKeyStore(keyStoreContentInfoDTO);
+        } catch (SameResourceCryptoSpiException ex) {
+            throw new SameResourceCryptoException(ex.getName(), ex.getLocation(), ex.getMessage());
+        } catch (CryptoSpiException ex) {
+            throw new CryptoException(ex);
+        }
     }
 
     @Override
@@ -290,14 +296,14 @@ public class DomainCryptoServiceImpl implements DomainCryptoService {
         return iamProvider.isKeyStoreChanged();
     }
 
-    private void getIAMProvider() {
-        String spiIdentifier = domibusPropertyProvider.getProperty(domain, IAM_AUTHENTICATION_IDENTIFIER);
-        if (spiIdentifier.equals(DEFAULT_AUTHENTICATION_SPI) && domainCryptoServiceSpiList.size() > 1) {
+    protected void getIAMProvider() {
+        String spiIdentifier = getSpiIdentifier();
+        if (DEFAULT_AUTHENTICATION_SPI.equals(spiIdentifier) && domainCryptoServiceSpiList.size() > 1) {
             LOG.warn("A custom authentication implementation has been provided but property:[{}}] is configured with default value:[{}]",
                     DOMIBUS_EXTENSION_IAM_AUTHENTICATION_IDENTIFIER, spiIdentifier);
         }
         final List<DomainCryptoServiceSpi> providerList = domainCryptoServiceSpiList.stream().
-                filter(domainCryptoServiceSpi -> spiIdentifier.equals(domainCryptoServiceSpi.getIdentifier())).
+                filter(domainCryptoServiceSpi -> StringUtils.equals(spiIdentifier, domainCryptoServiceSpi.getIdentifier())).
                 collect(Collectors.toList());
 
         if (LOG.isDebugEnabled()) {
@@ -316,6 +322,10 @@ public class DomainCryptoServiceImpl implements DomainCryptoService {
         iamProvider.setDomain(new DomainSpi(domain.getCode(), domain.getName()));
 
         LOG.info("Active IAM provider identifier:[{}] for domain:[{}]", iamProvider.getIdentifier(), domain.getName());
+    }
+
+    protected String getSpiIdentifier() {
+        return domibusPropertyProvider.getProperty(domain, DOMIBUS_EXTENSION_IAM_AUTHENTICATION_IDENTIFIER);
     }
 
 }

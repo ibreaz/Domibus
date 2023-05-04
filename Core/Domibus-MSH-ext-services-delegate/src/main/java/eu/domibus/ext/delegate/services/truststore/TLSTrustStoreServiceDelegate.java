@@ -1,5 +1,6 @@
 package eu.domibus.ext.delegate.services.truststore;
 
+import eu.domibus.api.crypto.SameResourceCryptoException;
 import eu.domibus.api.crypto.TLSCertificateManager;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.exceptions.DomibusCoreException;
@@ -8,7 +9,6 @@ import eu.domibus.api.security.TrustStoreEntry;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
 import eu.domibus.ext.domain.KeyStoreContentInfoDTO;
 import eu.domibus.ext.domain.TrustStoreDTO;
-import eu.domibus.ext.exceptions.TruststoreExtException;
 import eu.domibus.ext.services.TLSTrustStoreExtService;
 import org.springframework.stereotype.Service;
 
@@ -34,22 +34,14 @@ public class TLSTrustStoreServiceDelegate implements TLSTrustStoreExtService {
 
     @Override
     public KeyStoreContentInfoDTO downloadTruststoreContent() {
-        try {
-            KeyStoreContentInfo contentInfo = tlsCertificateManager.getTruststoreContent();
-            return domibusExtMapper.keyStoreContentInfoToKeyStoreContentInfoDTO(contentInfo);
-        } catch (Exception e) {
-            throw new TruststoreExtException(e);
-        }
+        KeyStoreContentInfo contentInfo = tlsCertificateManager.getTruststoreContent();
+        return domibusExtMapper.keyStoreContentInfoToKeyStoreContentInfoDTO(contentInfo);
     }
 
     @Override
     public List<TrustStoreDTO> getTrustStoreEntries() {
-        try {
-            List<TrustStoreEntry> trustStoreEntries = tlsCertificateManager.getTrustStoreEntries();
-            return domibusExtMapper.trustStoreEntriesToTrustStoresDTO(trustStoreEntries);
-        } catch (Exception ex) {
-            throw new TruststoreExtException(ex);
-        }
+        List<TrustStoreEntry> trustStoreEntries = tlsCertificateManager.getTrustStoreEntries();
+        return domibusExtMapper.trustStoreEntriesToTrustStoresDTO(trustStoreEntries);
     }
 
     @Override
@@ -62,7 +54,7 @@ public class TLSTrustStoreServiceDelegate implements TLSTrustStoreExtService {
     public void addCertificate(byte[] fileContent, String alias) {
         boolean added = tlsCertificateManager.addCertificate(fileContent, alias);
         if (!added) {
-            throw new DomibusCoreException(DomibusCoreErrorCode.DOM_011,
+            throw new SameResourceCryptoException(alias, null,
                     "Certificate [" + alias + "] was not added to the [" + TLS_TRUSTSTORE_NAME + "] most probably because it already contains the same certificate.");
         }
     }

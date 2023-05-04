@@ -1,5 +1,8 @@
 package eu.domibus.ext.delegate.services.truststore;
 
+import eu.domibus.api.crypto.SameResourceCryptoException;
+import eu.domibus.api.exceptions.DomibusCoreErrorCode;
+import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.exceptions.RequestValidationException;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
@@ -62,16 +65,24 @@ public class TrustStoreServiceDelegate implements TrustStoreExtService {
     }
 
     @Override
-    public boolean addCertificate(byte[] certificateFile, String alias) throws RequestValidationException {
+    public void addCertificate(byte[] certificateFile, String alias) throws RequestValidationException {
         Domain currentDomain = domainProvider.getCurrentDomain();
         X509Certificate cert = certificateService.loadCertificate(certificateFile);
-        return multiDomainCertificateProvider.addCertificate(currentDomain, cert, alias, true);
+        boolean added = multiDomainCertificateProvider.addCertificate(currentDomain, cert, alias, true);
+        if (!added) {
+            throw new SameResourceCryptoException(alias, null,
+                    "Certificate [" + alias + "] was not added to the Domibus TrustStore most probably because it already contains the same certificate.");
+        }
     }
 
     @Override
-    public boolean removeCertificate(String alias) throws RequestValidationException {
+    public void removeCertificate(String alias) throws RequestValidationException {
         Domain currentDomain = domainProvider.getCurrentDomain();
-        return multiDomainCertificateProvider.removeCertificate(currentDomain, alias);
+        boolean removed = multiDomainCertificateProvider.removeCertificate(currentDomain, alias);
+        if (!removed) {
+            throw new DomibusCoreException(DomibusCoreErrorCode.DOM_009,
+                    "Certificate [" + alias + "] was not removed from the Domibus TrustStore because it does not exist.");
+        }
     }
 
     @Override

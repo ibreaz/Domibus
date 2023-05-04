@@ -1,6 +1,5 @@
 package eu.domibus.ext.rest;
 
-
 import eu.domibus.api.exceptions.RequestValidationException;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.api.util.MultiPartFileUtil;
@@ -9,7 +8,7 @@ import eu.domibus.ext.domain.DomainDTO;
 import eu.domibus.ext.domain.ErrorDTO;
 import eu.domibus.ext.domain.KeyStoreContentInfoDTO;
 import eu.domibus.ext.domain.TrustStoreDTO;
-import eu.domibus.ext.exceptions.TruststoreExtException;
+import eu.domibus.ext.exceptions.CryptoExtException;
 import eu.domibus.ext.rest.error.ExtExceptionHelper;
 import eu.domibus.ext.services.DomainContextExtService;
 import eu.domibus.ext.services.DomibusConfigurationExtService;
@@ -64,8 +63,10 @@ public class TLSTrustStoreExtResource {
 
     final DomibusConfigurationExtService domibusConfigurationExtService;
 
-    public TLSTrustStoreExtResource(TLSTrustStoreExtService tlsTruststoreExtService, ExtExceptionHelper extExceptionHelper,
-                                    MultiPartFileUtil multiPartFileUtil, DomainContextExtService domainContextExtService,
+    public TLSTrustStoreExtResource(TLSTrustStoreExtService tlsTruststoreExtService,
+                                    ExtExceptionHelper extExceptionHelper,
+                                    MultiPartFileUtil multiPartFileUtil,
+                                    DomainContextExtService domainContextExtService,
                                     DomibusConfigurationExtService domibusConfigurationExtService) {
         this.tlsTruststoreExtService = tlsTruststoreExtService;
         this.extExceptionHelper = extExceptionHelper;
@@ -74,8 +75,8 @@ public class TLSTrustStoreExtResource {
         this.domibusConfigurationExtService = domibusConfigurationExtService;
     }
 
-    @ExceptionHandler(TruststoreExtException.class)
-    protected ResponseEntity<ErrorDTO> handleTrustStoreExtException(TruststoreExtException e) {
+    @ExceptionHandler(CryptoExtException.class)
+    protected ResponseEntity<ErrorDTO> handleTrustStoreExtException(CryptoExtException e) {
         return extExceptionHelper.handleExtException(e);
     }
 
@@ -88,22 +89,20 @@ public class TLSTrustStoreExtResource {
 
     @Operation(summary = "Download TLS truststore", description = "Upload the TLS truststore file",
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
-    @GetMapping(value = "/download", produces = "application/octet-stream")
+    @GetMapping(value = "/download", produces = {MediaType.APPLICATION_OCTET_STREAM_VALUE, MediaType.APPLICATION_JSON_VALUE})
     public ResponseEntity<ByteArrayResource> downloadTLSTrustStore() {
         KeyStoreContentInfoDTO contentInfoDTO;
         byte[] content;
         try {
             contentInfoDTO = tlsTruststoreExtService.downloadTruststoreContent();
             content = contentInfoDTO.getContent();
-        } catch (Exception e) {
-            LOG.error("Could not download TLS truststore.", e);
-            return ResponseEntity.notFound().build();
+        } catch (Exception exception) {
+            throw new CryptoExtException("Could not download TLS truststore.", exception);
         }
         HttpStatus status = HttpStatus.OK;
         if (content.length == 0) {
             status = HttpStatus.NO_CONTENT;
         }
-
         return ResponseEntity.status(status)
                 .contentType(MediaType.parseMediaType("application/octet-stream"))
                 .header("content-disposition", "attachment; filename=" + getFileName())
@@ -125,6 +124,7 @@ public class TLSTrustStoreExtResource {
 
         KeyStoreContentInfoDTO contentInfo = new KeyStoreContentInfoDTO(TLS_TRUSTSTORE_NAME, truststoreFileContent, truststoreFile.getOriginalFilename(), password);
         tlsTruststoreExtService.uploadTruststoreFile(contentInfo);
+
         return "TLS truststore file has been successfully replaced.";
     }
 

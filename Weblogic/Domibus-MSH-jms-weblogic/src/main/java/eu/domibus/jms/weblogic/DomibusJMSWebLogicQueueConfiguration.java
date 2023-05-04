@@ -8,6 +8,7 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.jms.connection.CachingConnectionFactory;
 import org.springframework.jms.support.destination.JndiDestinationResolver;
 import org.springframework.jndi.JndiObjectFactoryBean;
@@ -99,6 +100,7 @@ public class DomibusJMSWebLogicQueueConfiguration {
     }
 
     @Bean(ALERT_MESSAGE_QUEUE)
+    @Lazy
     public JndiObjectFactoryBean alertMessageQueue() {
         JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
         jndiObjectFactoryBean.setJndiName("jms/domibus.internal.alert.queue");

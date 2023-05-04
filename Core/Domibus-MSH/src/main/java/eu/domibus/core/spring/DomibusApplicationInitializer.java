@@ -58,44 +58,6 @@ public class DomibusApplicationInitializer implements WebApplicationInitializer 
     public static final String PLUGINS_LOCATION = "/plugins/lib";
     public static final String EXTENSIONS_LOCATION = "/extensions/lib";
 
-    public void init() throws ServletException {
-        LOG.info("## Checkup JNDI ##");
-        final Timer timer = new Timer();
-        timer.schedule(
-                new TimerTask() {
-                    @Override
-                    public void run() {
-                        Context ctx = null;
-                        try {
-                            LOG.info("Initialize context.");
-                            ctx = new InitialContext();
-                        } catch (NamingException e) {
-                            LOG.error("jnditest Initial context lookup failed", e);
-                        }
-                        try {
-                            LOG.info("jnditest-->#########################In run()##############################");
-//                            String queueName = "jms.domibus.internal.alert.queue";
-//                            findQueue(ctx, queueName);
-                            String queueName = "jms/domibus.internal.alert.queue";
-                            findQueue(ctx, queueName);
-                        } catch (Exception e) {
-                            LOG.error("jnditest-->Exception", e);
-                        }
-                    }
-                },
-                Date.from(Instant.now()),
-                Duration.ofSeconds(15).toMillis()
-        );
-    }
-
-    private void findQueue(Context ctx, String queueName) throws NamingException {
-        if (ctx.lookup(queueName) != null) {
-            LOG.info("jnditest domibus.backend.jms.inQueue -->look up not null");
-        } else {
-            LOG.warn("jnditest-->look up returns null");
-        }
-    }
-
     @Override
     public void onStartup(ServletContext servletContext) throws ServletException {
         String domibusConfigLocation = new DomibusConfigLocationProvider().getDomibusConfigLocation(servletContext);
@@ -151,6 +113,44 @@ public class DomibusApplicationInitializer implements WebApplicationInitializer 
         configureMetrics(servletContext);
     }
 
+    public void init() throws ServletException {
+        LOG.info("## Checkup JNDI ##");
+        final Timer timer = new Timer();
+        timer.schedule(
+                new TimerTask() {
+                    @Override
+                    public void run() {
+                        Context ctx = null;
+                        try {
+                            LOG.info("Initialize context.");
+                            ctx = new InitialContext();
+                        } catch (NamingException e) {
+                            LOG.error("jnditest Initial context lookup failed", e);
+                        }
+                        try {
+                            LOG.info("jnditest-->#########################In run()##############################");
+//                            String queueName = "jms.domibus.internal.alert.queue";
+//                            findQueue(ctx, queueName);
+                            String queueName = "jms/domibus.internal.alert.queue";
+                            findQueue(ctx, queueName);
+                        } catch (Exception e) {
+                            LOG.error("jnditest-->Exception", e);
+                        }
+                    }
+                },
+                Date.from(Instant.now()),
+                Duration.ofSeconds(15).toMillis()
+        );
+    }
+
+    private void findQueue(Context ctx, String queueName) throws NamingException {
+        if (ctx.lookup(queueName) != null) {
+            LOG.info("jnditest domibus.backend.jms.inQueue -->look up not null");
+        } else {
+            LOG.warn("jnditest-->look up returns null");
+        }
+    }
+    
     protected void configureMetrics(ServletContext servletContext) {
         servletContext.addListener(new MetricsServletContextListener());
         servletContext.addListener(new HealthCheckServletContextListener());

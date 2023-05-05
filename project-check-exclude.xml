@@ -588,7 +588,6 @@
         <notes><![CDATA[
    file name: json-xxx-yyy.jar
    ]]></notes>
-        <packageUrl regex="true">^pkg:maven/net\.minidev/json\-.*@.*$</packageUrl>
         <cve>CVE-2021-27568</cve>
         <!-- Domibus does not use the XML.toJSONObject component of hutool-json v5.8.10 -->
         <cve>CVE-2022-45688</cve>
@@ -624,14 +623,5 @@
         <packageUrl regex="true">^pkg:maven/org\.codehaus\.woodstox/stax2\-api@.*$</packageUrl>
         <!-- In Domibus we do not run the woodstock XML parser on user supplied input -->
         <cve>CVE-2022-40152</cve>
-    </suppress>
-    <suppress>
-        <notes><![CDATA[
-   file name: moment:2.29.3
-   ]]></notes>
-        <packageUrl regex="true">^pkg:npm/moment@.*$</packageUrl>
-        <!-- Domibus does not use string-to-date parsing in moment -->
-        <vulnerabilityName>CVE-2022-31129</vulnerabilityName>
-        <vulnerabilityName>1090141</vulnerabilityName>
     </suppress>
 </suppressions>

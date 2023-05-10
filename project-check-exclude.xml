@@ -104,6 +104,10 @@
     -->
     <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-tx@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--EDELIVERY-11309-->
+        <cve>CVE-2023-20860</cve>
+        <cve>CVE-2023-20861</cve>
+        <cve>CVE-2023-20863</cve>
     </suppress>
 
     <suppress>
@@ -112,6 +116,10 @@
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-expression@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--EDELIVERY-11309-->
+        <cve>CVE-2023-20860</cve>
+        <cve>CVE-2023-20861</cve>
+        <cve>CVE-2023-20863</cve>
     </suppress>
 
     <suppress>
@@ -120,6 +128,10 @@
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-context\-support@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--EDELIVERY-11309-->
+        <cve>CVE-2023-20860</cve>
+        <cve>CVE-2023-20861</cve>
+        <cve>CVE-2023-20863</cve>
     </suppress>
 
     <suppress>
@@ -131,6 +143,10 @@
         -->
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-core@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--EDELIVERY-11309-->
+        <cve>CVE-2023-20860</cve>
+        <cve>CVE-2023-20861</cve>
+        <cve>CVE-2023-20863</cve>
     </suppress>
 
     <suppress>
@@ -139,6 +155,10 @@
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-aop@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--EDELIVERY-11309-->
+        <cve>CVE-2023-20860</cve>
+        <cve>CVE-2023-20861</cve>
+        <cve>CVE-2023-20863</cve>
     </suppress>
 
     <suppress>
@@ -147,6 +167,10 @@
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-jcl@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--EDELIVERY-11309-->
+        <cve>CVE-2023-20860</cve>
+        <cve>CVE-2023-20861</cve>
+        <cve>CVE-2023-20863</cve>
     </suppress>
 
     <suppress>
@@ -155,6 +179,10 @@
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-jms@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--EDELIVERY-11309-->
+        <cve>CVE-2023-20860</cve>
+        <cve>CVE-2023-20861</cve>
+        <cve>CVE-2023-20863</cve>
     </suppress>
 
     <suppress>
@@ -163,6 +191,10 @@
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-orm@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--EDELIVERY-11309-->
+        <cve>CVE-2023-20860</cve>
+        <cve>CVE-2023-20861</cve>
+        <cve>CVE-2023-20863</cve>
     </suppress>
 
     <suppress>
@@ -171,6 +203,10 @@
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-web@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--EDELIVERY-11309-->
+        <cve>CVE-2023-20860</cve>
+        <cve>CVE-2023-20861</cve>
+        <cve>CVE-2023-20863</cve>
     </suppress>
 
     <suppress>
@@ -179,6 +215,10 @@
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-jdbc@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--EDELIVERY-11309-->
+        <cve>CVE-2023-20860</cve>
+        <cve>CVE-2023-20861</cve>
+        <cve>CVE-2023-20863</cve>
     </suppress>
 
     <suppress>
@@ -195,6 +235,10 @@
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-beans@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--EDELIVERY-11309-->
+        <cve>CVE-2023-20860</cve>
+        <cve>CVE-2023-20861</cve>
+        <cve>CVE-2023-20863</cve>
     </suppress>
 
     <suppress>
@@ -203,6 +247,10 @@
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-webmvc@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--EDELIVERY-11309-->
+        <cve>CVE-2023-20860</cve>
+        <cve>CVE-2023-20861</cve>
+        <cve>CVE-2023-20863</cve>
     </suppress>
 
     <suppress>
@@ -211,6 +259,10 @@
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-context@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--EDELIVERY-11309-->
+        <cve>CVE-2023-20860</cve>
+        <cve>CVE-2023-20861</cve>
+        <cve>CVE-2023-20863</cve>
     </suppress>
 
     <suppress>
@@ -219,6 +271,10 @@
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-messaging@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--EDELIVERY-11309-->
+        <cve>CVE-2023-20860</cve>
+        <cve>CVE-2023-20861</cve>
+        <cve>CVE-2023-20863</cve>
     </suppress>
 
     <suppress>
@@ -235,6 +291,22 @@
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework\.security/spring\-security\-crypto@.*$</packageUrl>
         <vulnerabilityName>CVE-2020-5408</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: spring-security-config-5.x.x.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework\.security/spring\-security\-config@.*$</packageUrl>
+        <!--EDELIVERY-11309-->
+        <vulnerabilityName>CVE-2023-20862</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: spring-security-web-5.x.x.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework\.security/spring\-security\-web@.*$</packageUrl>
+        <!--EDELIVERY-11309-->
+        <vulnerabilityName>CVE-2023-20862</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[

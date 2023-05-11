@@ -544,9 +544,33 @@
             <artifactId>tika-core</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.weblogic</groupId>
+            <groupId>com.oracle.weblogic</groupId>
             <artifactId>wls-api</artifactId>
-            <version>1.0</version>
+            <version>12.2.1.4.0</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.oracle.weblogic</groupId>
+            <artifactId>management-base</artifactId>
+            <version>12.2.1.4.0</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.oracle.weblogic</groupId>
+            <artifactId>security-subject</artifactId>
+            <version>12.2.1.4.0</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.oracle.weblogic</groupId>
+            <artifactId>security-service-ffapi</artifactId>
+            <version>12.2.1.4.0</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.oracle.weblogic</groupId>
+            <artifactId>bea-core-management-core</artifactId>
+            <version>12.2.1.4.0</version>
             <scope>provided</scope>
         </dependency>
         <dependency>

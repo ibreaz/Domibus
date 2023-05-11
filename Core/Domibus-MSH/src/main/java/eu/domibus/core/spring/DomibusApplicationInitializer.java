@@ -143,6 +143,7 @@ public class DomibusApplicationInitializer implements WebApplicationInitializer 
         }
 */
 
+        if (jndiListener != null) return; // don't start the rest of domibus, for test only!
 
         AnnotationConfigWebApplicationContext rootContext = new AnnotationConfigWebApplicationContext();
         rootContext.register(DomibusRootConfiguration.class, DomibusSessionConfiguration.class);

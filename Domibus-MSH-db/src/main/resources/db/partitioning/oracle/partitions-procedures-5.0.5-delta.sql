@@ -34,3 +34,11 @@ CREATE OR REPLACE PROCEDURE drop_partition (partition_name IN VARCHAR2) IS
       execute immediate 'ALTER TABLE TB_USER_MESSAGE DROP PARTITION ' || partition_name || ' UPDATE INDEXES';
    END;
 /
+
+DROP FUNCTION generate_partition;
+DROP PROCEDURE PARTITIONSGEN;
+
+BEGIN
+    dbms_scheduler.drop_job(job_name => 'GENERATE_PARTITIONS_JOB');
+END;
+/

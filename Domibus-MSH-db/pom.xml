@@ -155,7 +155,7 @@
                    </execution>
                    <!-- partitioning 5.0.5 ends here -->
 
-                   <!-- partitioning delta to 5.0.5 starts here -->
+                   <!-- partitioning delta from 5.0.4 to 5.0.5 starts here -->
                    <execution>
                        <id>generate-oracle-script-partitioning-migration</id>
                        <phase>generate-resources</phase>
@@ -170,11 +170,11 @@
                                offline:oracle?version=11.2.0&amp;changeLogFile=${project.build.directory}/liquibase/changelog-partitioning-5.0.5-delta.oracle
                            </url>
                            <migrationSqlOutputFile>
-                               ${project.build.directory}/sql-scripts/oracle-5.0-to-5.0.5-partitioning-migration.ddl
+                               ${project.build.directory}/sql-scripts/oracle-5.0.4-to-5.0.5-partitioning-migration.ddl
                            </migrationSqlOutputFile>
                        </configuration>
                    </execution>
-                   <!-- partitioning delta to 5.0.5 ends here -->
+                   <!-- partitioning delta from 5.0.4 to 5.0.5 ends here -->
 
                    <!-- 5.0.5 starts here -->
                    <execution>

@@ -3,6 +3,9 @@ Domibus 5.0.5
 - Improved upload time for large (MB) pMode files
 - Disabled metrics features by default (logging, memory, garbage collector, cached threads and jms queues)
 - Added domain properties domibus.logging.remote.certificates.print and domibus.logging.local.certificates.print to enable printing of the remote and local certificates used to encrypt, decrypt, sign or verify trust for outgoing and incoming messages. Default to false.
+- Add reverse index to improve the performance of the Admin Console
+- Implement interval partitioning
+- Fix duplicate signal message id error
 Domibus 5.0.4
 - Fixed OWASP vulnerabilities
 Domibus 5.0.3

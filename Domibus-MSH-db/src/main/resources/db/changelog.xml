@@ -1007,6 +1007,13 @@
     </changeSet>
     <!--End UserMessage Tables -->
 
+    <changeSet dbms="oracle" author="idragusa" id="EDELIVERY-10924">
+        <sql>
+            DROP INDEX IDX_USER_LOG_RECEIVED;
+            CREATE INDEX IDX_USER_LOG_RECEIVED ON TB_USER_MESSAGE_LOG(RECEIVED) REVERSE;
+        </sql>
+    </changeSet>
+
     <!-- Start Miscellaneous Tables -->
     <changeSet author="Cosmin Baciu" id="EDELIVERY-7803-Miscellaneous Tables">
         <createTable tableName="TB_CERTIFICATE">

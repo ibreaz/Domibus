@@ -211,8 +211,10 @@ public class FSPluginImpl extends AbstractBackendConnector<FSMessage, FSMessage>
 
             try (FileObject fileObject = incomingFolderByMessageId.resolveFile(fileName);
                  FileContent fileContent = fileObject.getContent()) {
-                dataHandler.writeTo(fileContent.getOutputStream());
-                LOG.info("Message payload with cid [{}] received: [{}]", contentId, fileObject.getName());
+                try (OutputStream outputStream = fileContent.getOutputStream()) {
+                    dataHandler.writeTo(outputStream);
+                    LOG.info("Message payload with cid [{}] received: [{}]", contentId, fileObject.getName());
+                }
             } catch (IOException e) {
                 LOG.businessError(DomibusMessageCode.BUS_MESSAGE_RETRIEVE_FAILED, e);
                 throw new FSPluginException("An error occurred persisting downloaded message " + messageId, e);

@@ -300,7 +300,16 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
             String messageInfoId = persistReceivedSourceMessage(request, legConfiguration, pmodeKey, null, backendName, userMessage, partInfoList, null);
             LOG.debug("Source message saved: [{}]", messageInfoId);
 
-            notifyMessageReceived(userMessage, messageId, matchingBackendFilter, backendName);
+            try {
+                notifyMessageReceived(userMessage, messageId, matchingBackendFilter, backendName);
+            } catch (PluginMessageReceiveException e) {
+                throw EbMS3ExceptionBuilder.getInstance()
+                        .ebMS3ErrorCode(e.getEbMS3ErrorCode())
+                        .message(e.getMessage())
+                        .refToMessageId(messageId)
+                        .cause(e)
+                        .build();
+            }
         }
     }
 
@@ -353,7 +362,17 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
                             .build();
                 }
 
-                persistReceivedMessage(request, legConfiguration, pmodeKey, userMessage, partInfoList, ebms3MessageFragmentType, backendName, signalMessageResult, () -> notifyMessageReceived(userMessage, messageId, matchingBackendFilter, backendName));
+                try {
+                    persistReceivedMessage(request, legConfiguration, pmodeKey, userMessage, partInfoList, ebms3MessageFragmentType, backendName, signalMessageResult, () -> notifyMessageReceived(userMessage, messageId, matchingBackendFilter, backendName));
+                } catch (PluginMessageReceiveException e) {
+                    LOG.businessError(DomibusMessageCode.BUS_MESSAGE_PLUGIN_RECEIVE_FAILED, backendName);
+                    throw EbMS3ExceptionBuilder.getInstance()
+                            .ebMS3ErrorCode(e.getEbMS3ErrorCode())
+                            .message(e.getMessage())
+                            .refToMessageId(messageId)
+                            .cause(e)
+                            .build();
+                }
 
                 // we add this objects for use in out Interceptor to notify when reply is sent
                 userMessageContextKeyProvider.setObjectOnTheCurrentMessage(BACKEND_FILTER, matchingBackendFilter);
@@ -367,18 +386,8 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
         }
     }
 
-    private void notifyMessageReceived(UserMessage userMessage, String messageId, BackendFilter matchingBackendFilter, String backendName) throws EbMS3Exception {
-        try {
+    private void notifyMessageReceived(UserMessage userMessage, String messageId, BackendFilter matchingBackendFilter, String backendName) throws PluginMessageReceiveException {
             backendNotificationService.notifyMessageReceived(matchingBackendFilter, userMessage);
-        } catch (PluginMessageReceiveException e) {
-            LOG.businessError(DomibusMessageCode.BUS_MESSAGE_PLUGIN_RECEIVE_FAILED, backendName);
-            throw EbMS3ExceptionBuilder.getInstance()
-                    .ebMS3ErrorCode(e.getEbMS3ErrorCode())
-                    .message(e.getMessage())
-                    .refToMessageId(messageId)
-                    .cause(e)
-                    .build();
-        }
     }
 
     /**

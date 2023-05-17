@@ -9,6 +9,6 @@ package eu.domibus.core.ebms3;
 @FunctionalInterface
 public interface EbMS3Runnable {
 
-    public abstract void run() throws EbMS3Exception;
+    public abstract void run();
 
 }

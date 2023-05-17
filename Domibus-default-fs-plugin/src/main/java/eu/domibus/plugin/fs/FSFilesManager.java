@@ -72,10 +72,10 @@ public class FSFilesManager {
         SftpFileSystemConfigBuilder.getInstance().setSessionTimeoutMillis(opts, TEN_SECONDS);
 
         FileSystemManager fsManager = getVFSManager();
-        try (FileObject rootDir = fsManager.resolveFile(location, opts)) {
-            checkRootDirExists(rootDir);
-            return rootDir;
-        }
+        FileObject rootDir = fsManager.resolveFile(location, opts);
+        checkRootDirExists(rootDir);
+
+        return rootDir;
     }
 
     protected void checkRootDirExists(FileObject rootDir) throws FileSystemException {
@@ -86,10 +86,9 @@ public class FSFilesManager {
 
     public FileObject getEnsureRootLocation(final String location) throws FileSystemException {
         FileSystemManager fsManager = getVFSManager();
-        try (FileObject rootDir = fsManager.resolveFile(location)) {
-            checkRootDirExists(rootDir);
-            return rootDir;
-        }
+        FileObject rootDir = fsManager.resolveFile(location);
+        checkRootDirExists(rootDir);
+        return rootDir;
     }
 
     protected FileSystemManager getVFSManager() throws FileSystemException {
@@ -99,16 +98,15 @@ public class FSFilesManager {
     public FileObject getEnsureChildFolder(FileObject rootDir, String folderName) {
         try {
             checkRootDirExists(rootDir);
-            try (FileObject outgoingDir = rootDir.resolveFile(folderName)) {
-                if (!outgoingDir.exists()) {
-                    outgoingDir.createFolder();
-                } else {
-                    if (outgoingDir.getType() != FileType.FOLDER) {
-                        throw new FSSetUpException("Child path exists and is not a folder");
-                    }
+            FileObject outgoingDir = rootDir.resolveFile(folderName);
+            if (!outgoingDir.exists()) {
+                outgoingDir.createFolder();
+            } else {
+                if (outgoingDir.getType() != FileType.FOLDER) {
+                    throw new FSSetUpException("Child path exists and is not a folder");
                 }
-                return outgoingDir;
             }
+            return outgoingDir;
         } catch (FileSystemException ex) {
             throw new FSSetUpException("IO error setting up folders", ex);
         }
@@ -127,9 +125,7 @@ public class FSFilesManager {
     }
 
     public FileObject resolveSibling(FileObject file, String siblingName) throws FileSystemException {
-        try (FileObject sibling = file.resolveFile(PARENT_RELATIVE_PATH + siblingName)) {
-            return sibling;
-        }
+        return file.resolveFile(PARENT_RELATIVE_PATH + siblingName);
     }
 
     /**

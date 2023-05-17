@@ -97,7 +97,6 @@
                     </expressionVars>
                </configuration>
                <executions>
-
                    <execution>
                        <id>generate-h2-script-full</id>
                        <phase>generate-resources</phase>
@@ -135,8 +134,7 @@
                        </configuration>
                    </execution>
 
-                   <!-- partitioning starts here -->
-                   <!-- 5.0.1 starts here -->
+                   <!-- partitioning 5.0.5 starts here -->
                    <execution>
                        <id>generate-oracle-script-partitioning</id>
                        <phase>generate-resources</phase>
@@ -155,35 +153,30 @@
                            </migrationSqlOutputFile>
                        </configuration>
                    </execution>
-                   <!-- 5.0.1 ends here -->
+                   <!-- partitioning 5.0.5 ends here -->
 
-
-                   <!-- partitioning migration 5.0 to 5.0.1 starts here -->
-                   <!-- partitioning migration 5.0 to 5.0.1 ends here -->
-
-                   <!-- 5.0 starts here -->
+                   <!-- partitioning delta from 5.0.4 to 5.0.5 starts here -->
                    <execution>
-                       <id>generate-oracle-script-partitioning-5.0</id>
+                       <id>generate-oracle-script-partitioning-migration</id>
                        <phase>generate-resources</phase>
                        <goals>
                            <goal>updateSQL</goal>
                        </goals>
                        <configuration>
                            <changeLogFile>
-                               src/main/resources/db/archive/5.0/partitioning/oracle/changelog-5.0-partitioning.xml
+                               src/main/resources/db/partitioning/oracle/changelog-partitioning-5.0.5-delta.xml
                            </changeLogFile>
                            <url>
-                               offline:oracle?version=11.2.0&amp;changeLogFile=${project.build.directory}/liquibase/changelog-5.0-partitioning.oracle
+                               offline:oracle?version=11.2.0&amp;changeLogFile=${project.build.directory}/liquibase/changelog-partitioning-5.0.5-delta.oracle
                            </url>
                            <migrationSqlOutputFile>
-                               ${project.build.directory}/sql-scripts/oracle-5.0-partitioning.ddl
+                               ${project.build.directory}/sql-scripts/oracle-5.0.4-to-5.0.5-partitioning-migration.ddl
                            </migrationSqlOutputFile>
                        </configuration>
                    </execution>
-                   <!-- 5.0 ends here -->
-                   <!-- partitioning ends here -->
+                   <!-- partitioning delta from 5.0.4 to 5.0.5 ends here -->
 
-                   <!-- 5.0.1 starts here -->
+                   <!-- 5.0.5 starts here -->
                    <execution>
                        <id>generate-mysql-script-data</id>
                        <phase>generate-resources</phase>
@@ -328,10 +321,166 @@
                            </migrationSqlOutputFile>
                        </configuration>
                    </execution>
-                   <!-- 5.0.1 ends here -->
+                   <!-- 5.0.5 ends here -->
 
-                   <!-- data migration 5.0 to 5.0.1 starts here -->
-                   <!-- data migration 5.0 to 5.0.1 ends here -->
+                   <!-- delta 5.0.4 to 5.0.5 starts here -->
+                   <execution>
+                       <id>generate-mysql-script-delta-5.0.5</id>
+                       <phase>generate-resources</phase>
+                       <goals>
+                           <goal>updateSQL</goal>
+                       </goals>
+                       <configuration>
+                           <changeLogFile>
+                               src/main/resources/db/changelog-5.0.5-delta.xml
+                           </changeLogFile>
+                           <url>
+                               offline:mysql?changeLogFile=${project.build.directory}/liquibase/changelog-5.0.5-delta.mysql
+                           </url>
+                           <migrationSqlOutputFile>
+                               ${project.build.directory}/sql-scripts/mysql-5.0.4-to-5.0.5-migration.ddl
+                           </migrationSqlOutputFile>
+                       </configuration>
+                   </execution>
+                   <execution>
+                       <id>generate-oracle-script-delta-5.0.5</id>
+                       <phase>generate-resources</phase>
+                       <goals>
+                           <goal>updateSQL</goal>
+                       </goals>
+                       <configuration>
+                           <changeLogFile>
+                               src/main/resources/db/changelog-5.0.5-delta.xml
+                           </changeLogFile>
+                           <url>
+                               offline:oracle?version=11.2.0&amp;changeLogFile=${project.build.directory}/liquibase/changelog-5.0.5-delta.oracle
+                           </url>
+                           <migrationSqlOutputFile>
+                               ${project.build.directory}/sql-scripts/oracle-5.0.4-to-5.0.5-migration.ddl
+                           </migrationSqlOutputFile>
+                       </configuration>
+                   </execution>
+                   <!-- delta 5.0.4 to 5.0.5 ends here -->
+
+                   <!-- delta 5.0.3 to 5.0.4 starts here -->
+                   <execution>
+                       <id>generate-mysql-script-delta-5.0.4</id>
+                       <phase>generate-resources</phase>
+                       <goals>
+                           <goal>updateSQL</goal>
+                       </goals>
+                       <configuration>
+                           <changeLogFile>
+                               src/main/resources/db/changelog-5.0.4-delta.xml
+                           </changeLogFile>
+                           <url>
+                               offline:mysql?changeLogFile=${project.build.directory}/liquibase/changelog-5.0.4-delta.mysql
+                           </url>
+                           <migrationSqlOutputFile>
+                               ${project.build.directory}/sql-scripts/mysql-5.0.3-to-5.0.4-migration.ddl
+                           </migrationSqlOutputFile>
+                       </configuration>
+                   </execution>
+                   <execution>
+                       <id>generate-oracle-script-delta-5.0.4</id>
+                       <phase>generate-resources</phase>
+                       <goals>
+                           <goal>updateSQL</goal>
+                       </goals>
+                       <configuration>
+                           <changeLogFile>
+                               src/main/resources/db/changelog-5.0.4-delta.xml
+                           </changeLogFile>
+                           <url>
+                               offline:oracle?version=11.2.0&amp;changeLogFile=${project.build.directory}/liquibase/changelog-5.0.4-delta.oracle
+                           </url>
+                           <migrationSqlOutputFile>
+                               ${project.build.directory}/sql-scripts/oracle-5.0.3-to-5.0.4-migration.ddl
+                           </migrationSqlOutputFile>
+                       </configuration>
+                   </execution>
+                   <!-- delta 5.0.3 to 5.0.4 ends here -->
+
+                   <!-- delta 5.0.2 to 5.0.3 starts here -->
+                   <!-- delta 5.0.2 to 5.0.3 ends here -->
+
+                   <!-- delta 5.0.1 to 5.0.2 starts here -->
+                   <execution>
+                       <id>generate-mysql-script-delta-5.0.2</id>
+                       <phase>generate-resources</phase>
+                       <goals>
+                           <goal>updateSQL</goal>
+                       </goals>
+                       <configuration>
+                           <changeLogFile>
+                               src/main/resources/db/changelog-5.0.2-delta.xml
+                           </changeLogFile>
+                           <url>
+                               offline:mysql?changeLogFile=${project.build.directory}/liquibase/changelog-5.0.2-delta.mysql
+                           </url>
+                           <migrationSqlOutputFile>
+                               ${project.build.directory}/sql-scripts/mysql-5.0.1-to-5.0.2-migration.ddl
+                           </migrationSqlOutputFile>
+                       </configuration>
+                   </execution>
+                   <execution>
+                       <id>generate-oracle-script-delta-5.0.2</id>
+                       <phase>generate-resources</phase>
+                       <goals>
+                           <goal>updateSQL</goal>
+                       </goals>
+                       <configuration>
+                           <changeLogFile>
+                               src/main/resources/db/changelog-5.0.2-delta.xml
+                           </changeLogFile>
+                           <url>
+                               offline:oracle?version=11.2.0&amp;changeLogFile=${project.build.directory}/liquibase/changelog-5.0.2-delta.oracle
+                           </url>
+                           <migrationSqlOutputFile>
+                               ${project.build.directory}/sql-scripts/oracle-5.0.1-to-5.0.2-migration.ddl
+                           </migrationSqlOutputFile>
+                       </configuration>
+                   </execution>
+                   <!-- delta 5.0.1 to 5.0.2 ends here -->
+
+                   <!-- delta 5.0 to 5.0.1 starts here -->
+                   <execution>
+                       <id>generate-mysql-script-delta-5.0.1</id>
+                       <phase>generate-resources</phase>
+                       <goals>
+                           <goal>updateSQL</goal>
+                       </goals>
+                       <configuration>
+                           <changeLogFile>
+                               src/main/resources/db/changelog-5.0.1-delta.xml
+                           </changeLogFile>
+                           <url>
+                               offline:mysql?changeLogFile=${project.build.directory}/liquibase/changelog-5.0.1-delta.mysql
+                           </url>
+                           <migrationSqlOutputFile>
+                               ${project.build.directory}/sql-scripts/mysql-5.0-to-5.0.1-migration.ddl
+                           </migrationSqlOutputFile>
+                       </configuration>
+                   </execution>
+                   <execution>
+                       <id>generate-oracle-script-delta-5.0.1</id>
+                       <phase>generate-resources</phase>
+                       <goals>
+                           <goal>updateSQL</goal>
+                       </goals>
+                       <configuration>
+                           <changeLogFile>
+                               src/main/resources/db/changelog-5.0.1-delta.xml
+                           </changeLogFile>
+                           <url>
+                               offline:oracle?version=11.2.0&amp;changeLogFile=${project.build.directory}/liquibase/changelog-5.0.1-delta.oracle
+                           </url>
+                           <migrationSqlOutputFile>
+                               ${project.build.directory}/sql-scripts/oracle-5.0-to-5.0.1-migration.ddl
+                           </migrationSqlOutputFile>
+                       </configuration>
+                   </execution>
+                   <!-- delta 5.0 to 5.0.1 ends here -->
 
                    <!-- data migration 4.2.9 to 5.0 starts here -->
                    <execution>
@@ -345,7 +494,7 @@
                                src/main/resources/db/archive/5.0/migration/changelog-42-50-data-migration-single-tenancy-step1.xml
                            </changeLogFile>
                            <url>
-                                offline:mysql?changeLogFile=${project.build.directory}/liquibase/changelog-42-50-data-migration-single-tenancy-step1.mysql
+                               offline:mysql?changeLogFile=${project.build.directory}/liquibase/changelog-42-50-data-migration-single-tenancy-step1.mysql
                            </url>
                            <migrationSqlOutputFile>
                                ${project.build.directory}/sql-scripts/mysql-4.2.9-to-5.0-data-migration-step1.ddl
@@ -363,7 +512,7 @@
                                src/main/resources/db/archive/5.0/migration/changelog-42-50-data-migration-single-tenancy-step2.xml
                            </changeLogFile>
                            <url>
-                                offline:mysql?changeLogFile=${project.build.directory}/liquibase/changelog-42-50-data-migration-single-tenancy-step2.mysql
+                               offline:mysql?changeLogFile=${project.build.directory}/liquibase/changelog-42-50-data-migration-single-tenancy-step2.mysql
                            </url>
                            <migrationSqlOutputFile>
                                ${project.build.directory}/sql-scripts/mysql-4.2.9-to-5.0-data-migration-step2.ddl
@@ -381,7 +530,7 @@
                                src/main/resources/db/archive/5.0/migration/changelog-42-50-data-migration-single-tenancy-step3.xml
                            </changeLogFile>
                            <url>
-                                offline:mysql?changeLogFile=${project.build.directory}/liquibase/changelog-42-50-data-migration-single-tenancy-step3.mysql
+                               offline:mysql?changeLogFile=${project.build.directory}/liquibase/changelog-42-50-data-migration-single-tenancy-step3.mysql
                            </url>
                            <migrationSqlOutputFile>
                                ${project.build.directory}/sql-scripts/mysql-4.2.9-to-5.0-data-migration-step3.ddl
@@ -406,7 +555,6 @@
                            </migrationSqlOutputFile>
                        </configuration>
                    </execution>
-
                    <execution>
                        <id>generate-oracle-script-migration-single-tenancy-step1-5.0</id>
                        <phase>generate-resources</phase>
@@ -625,165 +773,6 @@
                        </configuration>
                    </execution>
                    <!-- data migration 4.2.9 to 5.0 ends here -->
-
-                   <!-- delta 5.0.4 to 5.0.5 starts here -->
-                   <execution>
-                       <id>generate-mysql-script-delta-5.0.5</id>
-                       <phase>generate-resources</phase>
-                       <goals>
-                           <goal>updateSQL</goal>
-                       </goals>
-                       <configuration>
-                           <changeLogFile>
-                               src/main/resources/db/changelog-5.0.5-delta.xml
-                           </changeLogFile>
-                           <url>
-                               offline:mysql?changeLogFile=${project.build.directory}/liquibase/changelog-5.0.5-delta.mysql
-                           </url>
-                           <migrationSqlOutputFile>
-                               ${project.build.directory}/sql-scripts/mysql-5.0.4-to-5.0.5-migration.ddl
-                           </migrationSqlOutputFile>
-                       </configuration>
-                   </execution>
-                   <execution>
-                       <id>generate-oracle-script-delta-5.0.5</id>
-                       <phase>generate-resources</phase>
-                       <goals>
-                           <goal>updateSQL</goal>
-                       </goals>
-                       <configuration>
-                           <changeLogFile>
-                               src/main/resources/db/changelog-5.0.5-delta.xml
-                           </changeLogFile>
-                           <url>
-                               offline:oracle?version=11.2.0&amp;changeLogFile=${project.build.directory}/liquibase/changelog-5.0.5-delta.oracle
-                           </url>
-                           <migrationSqlOutputFile>
-                               ${project.build.directory}/sql-scripts/oracle-5.0.4-to-5.0.5-migration.ddl
-                           </migrationSqlOutputFile>
-                       </configuration>
-                   </execution>
-                   <!-- delta 5.0.4 to 5.0.5 ends here -->
-
-                   <!-- delta 5.0.3 to 5.0.4 starts here -->
-                   <execution>
-                       <id>generate-mysql-script-delta-5.0.4</id>
-                       <phase>generate-resources</phase>
-                       <goals>
-                           <goal>updateSQL</goal>
-                       </goals>
-                       <configuration>
-                           <changeLogFile>
-                               src/main/resources/db/changelog-5.0.4-delta.xml
-                           </changeLogFile>
-                           <url>
-                               offline:mysql?changeLogFile=${project.build.directory}/liquibase/changelog-5.0.4-delta.mysql
-                           </url>
-                           <migrationSqlOutputFile>
-                               ${project.build.directory}/sql-scripts/mysql-5.0.3-to-5.0.4-migration.ddl
-                           </migrationSqlOutputFile>
-                       </configuration>
-                   </execution>
-                   <execution>
-                       <id>generate-oracle-script-delta-5.0.4</id>
-                       <phase>generate-resources</phase>
-                       <goals>
-                           <goal>updateSQL</goal>
-                       </goals>
-                       <configuration>
-                           <changeLogFile>
-                               src/main/resources/db/changelog-5.0.4-delta.xml
-                           </changeLogFile>
-                           <url>
-                               offline:oracle?version=11.2.0&amp;changeLogFile=${project.build.directory}/liquibase/changelog-5.0.4-delta.oracle
-                           </url>
-                           <migrationSqlOutputFile>
-                               ${project.build.directory}/sql-scripts/oracle-5.0.3-to-5.0.4-migration.ddl
-                           </migrationSqlOutputFile>
-                       </configuration>
-                   </execution>
-                   <!-- delta 5.0.3 to 5.0.4 ends here -->
-
-                   <!-- delta 5.0.2 to 5.0.3 starts here -->
-                   <!-- delta 5.0.2 to 5.0.3 ends here -->
-
-                   <!-- delta 5.0.1 to 5.0.2 starts here -->
-                   <execution>
-                       <id>generate-mysql-script-delta-5.0.2</id>
-                       <phase>generate-resources</phase>
-                       <goals>
-                           <goal>updateSQL</goal>
-                       </goals>
-                       <configuration>
-                           <changeLogFile>
-                               src/main/resources/db/changelog-5.0.2-delta.xml
-                           </changeLogFile>
-                           <url>
-                               offline:mysql?changeLogFile=${project.build.directory}/liquibase/changelog-5.0.2-delta.mysql
-                           </url>
-                           <migrationSqlOutputFile>
-                               ${project.build.directory}/sql-scripts/mysql-5.0.1-to-5.0.2-migration.ddl
-                           </migrationSqlOutputFile>
-                       </configuration>
-                   </execution>
-                   <execution>
-                       <id>generate-oracle-script-delta-5.0.2</id>
-                       <phase>generate-resources</phase>
-                       <goals>
-                           <goal>updateSQL</goal>
-                       </goals>
-                       <configuration>
-                           <changeLogFile>
-                               src/main/resources/db/changelog-5.0.2-delta.xml
-                           </changeLogFile>
-                           <url>
-                               offline:oracle?version=11.2.0&amp;changeLogFile=${project.build.directory}/liquibase/changelog-5.0.2-delta.oracle
-                           </url>
-                           <migrationSqlOutputFile>
-                               ${project.build.directory}/sql-scripts/oracle-5.0.1-to-5.0.2-migration.ddl
-                           </migrationSqlOutputFile>
-                       </configuration>
-                   </execution>
-                   <!-- delta 5.0.1 to 5.0.2 ends here -->
-
-                   <!-- delta 5.0 to 5.0.1 starts here -->
-                   <execution>
-                       <id>generate-mysql-script-delta-5.0.1</id>
-                       <phase>generate-resources</phase>
-                       <goals>
-                           <goal>updateSQL</goal>
-                       </goals>
-                       <configuration>
-                           <changeLogFile>
-                               src/main/resources/db/changelog-5.0.1-delta.xml
-                           </changeLogFile>
-                           <url>
-                               offline:mysql?changeLogFile=${project.build.directory}/liquibase/changelog-5.0.1-delta.mysql
-                           </url>
-                           <migrationSqlOutputFile>
-                               ${project.build.directory}/sql-scripts/mysql-5.0-to-5.0.1-migration.ddl
-                           </migrationSqlOutputFile>
-                       </configuration>
-                   </execution>
-                   <execution>
-                       <id>generate-oracle-script-delta-5.0.1</id>
-                       <phase>generate-resources</phase>
-                       <goals>
-                           <goal>updateSQL</goal>
-                       </goals>
-                       <configuration>
-                           <changeLogFile>
-                               src/main/resources/db/changelog-5.0.1-delta.xml
-                           </changeLogFile>
-                           <url>
-                               offline:oracle?version=11.2.0&amp;changeLogFile=${project.build.directory}/liquibase/changelog-5.0.1-delta.oracle
-                           </url>
-                           <migrationSqlOutputFile>
-                               ${project.build.directory}/sql-scripts/oracle-5.0-to-5.0.1-migration.ddl
-                           </migrationSqlOutputFile>
-                       </configuration>
-                   </execution>
-                   <!-- delta 5.0 to 5.0.1 ends here -->
 
                    <!-- delta 4.2.9 to 5.0 starts here -->
                    <execution>

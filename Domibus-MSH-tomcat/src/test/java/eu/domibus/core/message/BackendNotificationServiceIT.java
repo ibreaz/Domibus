@@ -223,7 +223,6 @@ public class BackendNotificationServiceIT extends DeleteMessageAbstractIT {
 
     @Test
     @Transactional
-    @Ignore //TODO FIXME
     public void testValidateAndNotifyAsync() throws SOAPException, IOException, ParserConfigurationException, SAXException, EbMS3Exception {
 
         BackendFilter backendFilter = Mockito.mock(BackendFilter.class);

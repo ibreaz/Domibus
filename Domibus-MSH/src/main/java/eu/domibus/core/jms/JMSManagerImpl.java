@@ -243,6 +243,7 @@ public class JMSManagerImpl implements JMSManager {
 
     @Override
     public void sendMessageToQueue(JmsMessage message, Queue destination) {
+        LOG.info("\n\n\n~~~~~~~~~~~ sendMessageToQueue\n\n\n");
         sendMessageToQueue(message, destination, InternalJmsMessage.MessageType.TEXT_MESSAGE);
     }
 
@@ -257,6 +258,7 @@ public class JMSManagerImpl implements JMSManager {
     }
 
     protected void sendMessageToQueue(JmsMessage message, Queue destination, InternalJmsMessage.MessageType messageType) {
+        LOG.info("\n ~~~~~~~~~~~~~~~~~sendMessageToQueue\n\n\n");
         addOriginalQueueToMessage(message, destination);
         sendMessageToDestination(message, destination, messageType);
     }

@@ -465,6 +465,8 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
     }
 
     private boolean changeCertificates(BiFunction<KeystorePersistenceInfo, KeyStore, Boolean> storeChanger, Consumer<KeystorePersistenceInfo> auditer) {
+        sleep();
+
         KeystorePersistenceInfo persistenceInfo = keystorePersistenceService.getTrustStorePersistenceInfo();
         String storeName = persistenceInfo.getName();
 
@@ -487,6 +489,7 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
             auditer.accept(persistenceInfo);
 
             LOG.info("Reloading store [{}].", storeName);
+            sleep();
             reloadTrustStore();
         } else {
             LOG.info("Current store [{}] is identical with the persisted one, no reloading.", storeName);
@@ -497,6 +500,7 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
     protected boolean replaceStore(byte[] storeContent, String storeFileName, String storePassword,
                                    String storeName, Supplier<KeystorePersistenceInfo> persistenceInfoGetter,
                                    Runnable storeReloader, Consumer<KeyStore> certificateTypeValidator) throws CryptoSpiException {
+        sleep();
         boolean replaced;
         try {
             KeyStoreContentInfo storeContentInfo = certificateHelper.createStoreContentInfo(storeName, storeFileName, storeContent, storePassword);
@@ -516,6 +520,7 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
                             storeName, storeFileName));
         }
         storeReloader.run();
+        sleep();
         return true;
     }
 
@@ -736,6 +741,7 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
                                 BiConsumer<KeyStore, SecurityProfileAliasConfiguration> storeSetter,
                                 Consumer<Domain> signaller,
                                 Consumer<KeyStore> certificateTypeValidator) throws CryptoSpiException {
+        sleep();
         KeystorePersistenceInfo persistenceInfo = persistenceGetter.get();
         String storeLocation = persistenceInfo.getFileLocation();
         try {
@@ -757,6 +763,7 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
             });
 
             signaller.accept(domain);
+            sleep();
             return true;
         } catch (CryptoException ex) {
             throw new CryptoSpiException("Error while replacing the keystore from file " + storeLocation, ex);
@@ -772,6 +779,14 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
                 throw (CryptoSpiException) cause;
             }
             throw new CryptoSpiException(cause);
+        }
+    }
+
+    private void sleep() {
+        try {
+            Thread.sleep(3000);
+        } catch (InterruptedException e) {
+            LOG.error("Sleep interruped");
         }
     }
 }

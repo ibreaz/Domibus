@@ -29,19 +29,14 @@ public class NotifyMessageCreator {
     }
 
     public JmsMessage createMessage() {
-        LOG.info("\n\n~~~~~~~~~~~~~~~~~ createMessage\n\n\n");
         final JMSMessageBuilder jmsMessageBuilder = JMSMessageBuilder.create();
-        LOG.info("\n\n~~~~~~~~~~~~~~~~~ createMessage 2\n\n\n");
         if (properties != null) {
-            LOG.info("\n\n~~~~~~~~~~~~~~~~~ createMessage 3\n\n\n");
             jmsMessageBuilder.properties(properties);
         }
-        LOG.info("\n\n~~~~~~~~~~~~~~~~~ createMessage 4\n\n\n");
         jmsMessageBuilder.property(MessageConstants.MESSAGE_ENTITY_ID, String.valueOf(messageEntityId));
         jmsMessageBuilder.property(MessageConstants.MESSAGE_ID, messageId);
         jmsMessageBuilder.property(MessageConstants.NOTIFICATION_TYPE, notificationType.name());
 
-        LOG.info("\n\n~~~~~~~~~~~~~~~~~ createMessage 5\n\n\n");
         return jmsMessageBuilder.build();
     }
 

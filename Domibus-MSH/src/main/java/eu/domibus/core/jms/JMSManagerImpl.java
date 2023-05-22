@@ -258,7 +258,6 @@ public class JMSManagerImpl implements JMSManager {
     }
 
     protected void sendMessageToQueue(JmsMessage message, Queue destination, InternalJmsMessage.MessageType messageType) {
-        LOG.info("\n ~~~~~~~~~~~~~~~~~sendMessageToQueue\n\n\n");
         addOriginalQueueToMessage(message, destination);
         sendMessageToDestination(message, destination, messageType);
     }
@@ -274,20 +273,16 @@ public class JMSManagerImpl implements JMSManager {
     }
 
     protected void sendMessageToDestination(JmsMessage message, Destination destination, InternalJmsMessage.MessageType messageType) {
-        LOG.info("\n ~~~~~~~~~~~~~~~~~sendMessageToDestination");
         InternalJmsMessage internalJmsMessage = getInternalJmsMessage(message, messageType);
         internalJmsManager.sendMessage(internalJmsMessage, destination);
-        LOG.info("\n~~~~~~~~~~~~~ end sendMessageToDestination");
     }
 
     protected void addOriginalQueueToMessage(JmsMessage message, Queue destination) {
-        LOG.info("\n ~~~~~~~~~~~~~~~~~addOriginalQueueToMessage");
         try {
             message.getProperties().put(JmsMessage.PROPERTY_ORIGINAL_QUEUE, destination.getQueueName());
         } catch (JMSException e) {
             LOG.warn("Could not add the property [" + JmsMessage.PROPERTY_ORIGINAL_QUEUE + "] on the destination", e);
         }
-        LOG.info("\n ~~~~~~~~~~~~~~~~~ end addOriginalQueueToMessage");
     }
 
     protected void addOriginalQueueToMessage(JmsMessage message, String destination) {
@@ -311,7 +306,6 @@ public class JMSManagerImpl implements JMSManager {
 
     protected InternalJmsMessage getInternalJmsMessage(JmsMessage message, InternalJmsMessage.MessageType messageType) {
         final Domain currentDomain = domainContextProvider.getCurrentDomainSafely();
-        LOG.info("\n~~~~~~~~~~~~~ getInternalJmsMessage");
         if (currentDomain != null) {
             LOG.debug("Adding jms message property DOMAIN: [{}]", currentDomain.getCode());
             message.getProperties().put(MessageConstants.DOMAIN, currentDomain.getCode());

@@ -179,6 +179,7 @@ public class BackendNotificationServiceIT extends DeleteMessageAbstractIT {
     BackendConnectorMock backendConnector;
     String messageId, filename;
 
+    @Transactional
     @Before
     public void before() throws IOException, XmlProcessingException {
         messageId = UUID.randomUUID() + "@domibus.eu";
@@ -191,6 +192,7 @@ public class BackendNotificationServiceIT extends DeleteMessageAbstractIT {
                 .thenReturn(backendConnector);
     }
 
+    @Transactional
     @After
     public void after() {
         backendConnector.clear();
@@ -204,6 +206,7 @@ public class BackendNotificationServiceIT extends DeleteMessageAbstractIT {
     }
 
     @Test
+    @Transactional
     public void testNotifyMessageReceivedSync() throws SOAPException, IOException, ParserConfigurationException, SAXException, EbMS3Exception {
         BackendFilter backendFilter = Mockito.mock(BackendFilter.class);
         Mockito.when(routingService.getMatchingBackendFilter(Mockito.any(UserMessage.class))).thenReturn(backendFilter);
@@ -219,6 +222,7 @@ public class BackendNotificationServiceIT extends DeleteMessageAbstractIT {
     }
 
     @Test
+    @Transactional
     public void testValidateAndNotifyAsync() throws SOAPException, IOException, ParserConfigurationException, SAXException, EbMS3Exception {
 
         BackendFilter backendFilter = Mockito.mock(BackendFilter.class);
@@ -263,6 +267,7 @@ public class BackendNotificationServiceIT extends DeleteMessageAbstractIT {
     }
 
     @Test
+    @Transactional
     public void notifyPayloadEvent() throws MessagingProcessingException {
         Submission submission = submissionUtil.createSubmission();
         messageId = databaseMessageHandler.submit(submission, backendConnector.getName());

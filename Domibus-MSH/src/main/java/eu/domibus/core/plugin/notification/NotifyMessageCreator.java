@@ -14,8 +14,6 @@ import java.util.Map;
  */
 public class NotifyMessageCreator {
 
-    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(NotifyMessageCreator.class);
-
     private final Long messageEntityId;
     private final String messageId;
     private NotificationType notificationType;

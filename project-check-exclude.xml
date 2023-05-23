@@ -140,6 +140,7 @@
    file name: spring-boot-autoconfigure-2.3.5.RELEASE.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework\.boot/spring\-boot\-autoconfigure@.*$</packageUrl>
+        <!--Used in testing environment-->
         <vulnerabilityName>CVE-2023-20883</vulnerabilityName>
     </suppress>
 

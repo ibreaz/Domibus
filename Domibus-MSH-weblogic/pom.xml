@@ -151,6 +151,15 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-enforcer-plugin</artifactId>
+                <version>3.3.0</version>
+                <dependencies>
+                    <!-- dependencies to your artifact contains rule implementation -->
+                    <dependency>
+                        <groupId>eu.domibus</groupId>
+                        <artifactId>domibus-MSH</artifactId>
+                        <version>${project.version}</version>
+                    </dependency>
+                </dependencies>
                 <executions>
                     <execution>
                         <id>check dependency duplicated</id>
@@ -160,33 +169,9 @@
                         <phase>pre-integration-test</phase>
                         <configuration>
                             <rules>
-                                <evaluateBeanshell>
-                                    <condition>
-                                        List duplicates = new ArrayList();
-                                        Map fileNames = new HashMap();
-
-                                        File[] files = new java.io.File(URI.create("${project.baseUri}").getPath() +
-                                                        "target/${project.artifactId}-${project.version}/WEB-INF/lib").listFiles();
-
-                                        for (File file : files) {
-                                            if (file.isFile()) {
-                                                String key = org.apache.commons.lang3.StringUtils.left(
-                                                                file.getName(),
-                                                                org.apache.commons.lang3.StringUtils.lastIndexOf(file.getName(), "-"));
-                                                String value = (String) fileNames.get(key);
-                                                if(value == null) {
-                                                    fileNames.put(key, file.getName());
-                                                } else {
-                                                    print("Duplicate found for " + value + "->" + file.getName());
-                                                    duplicates.add(value +"->" + file.getName());
-                                                }
-                                            }
-                                        }
-
-                                        duplicates.isEmpty();</condition>
-                                </evaluateBeanshell>
+                                <!-- rule name -->
+                                <duplicateDependenciesRule/>
                             </rules>
-                            <fail>true</fail>
                         </configuration>
                     </execution>
                 </executions>

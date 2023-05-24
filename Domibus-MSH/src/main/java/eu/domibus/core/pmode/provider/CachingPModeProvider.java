@@ -484,6 +484,7 @@ public class CachingPModeProvider extends PModeProvider {
                 return true;
             } else {
                 mismatchedMPcs.add(candidateLeg.getDefaultMpc().getQualifiedName());
+                LOG.debug("Mpc:[{}] does not match for Leg:[{}]", legFilterCriteria.getMpc(), candidateLeg.getName());
                 return false;
             }
         }
@@ -492,7 +493,7 @@ public class CachingPModeProvider extends PModeProvider {
             LOG.debug("Mpc:[{}] matched for Leg:[{}]", legFilterCriteria.getMpc(), candidateLeg.getName());
             return true;
         }
-
+        LOG.debug("Mpc:[{}] does not match for Leg:[{}]", legFilterCriteria.getMpc(), candidateLeg.getName());
         legFilterCriteria.appendLegMismatchErrors(candidateLeg, "Mpc:[" + legFilterCriteria.getMpc() + DOES_NOT_MATCH_END_STRING);
         return false;
     }

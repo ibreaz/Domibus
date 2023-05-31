@@ -157,7 +157,13 @@ public abstract class AbstractBackendConnector<U, T> implements BackendConnector
 
     @Override
     public List<ErrorResult> getErrorsForMessage(final String messageId) {
-        return new ArrayList<>(this.messageRetriever.getErrorsForMessage(messageId));
+        List<ErrorResult> errorResults = new ArrayList<>();
+        try{
+            errorResults= new ArrayList<>(this.messageRetriever.getErrorsForMessage(messageId));
+        } catch (MessageNotFoundException e) {
+            LOG.info("Message [" + messageId + "] does not exist");
+        }
+        return errorResults;
     }
 
     @Override

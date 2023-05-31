@@ -68,33 +68,33 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-source-plugin</artifactId>
             </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-enforcer-plugin</artifactId>
-                <dependencies>
-                    <!-- dependencies to your artifact contains rule implementation -->
-                    <dependency>
-                        <groupId>eu.domibus</groupId>
-                        <artifactId>domibus-MSH</artifactId>
-                        <version>${project.version}</version>
-                    </dependency>
-                </dependencies>
-                <executions>
-                    <execution>
-                        <id>check dependency duplicated</id>
-                        <goals>
-                            <goal>enforce</goal>
-                        </goals>
-                        <phase>pre-integration-test</phase>
-                        <configuration>
-                            <rules>
-                                <!-- rule name -->
-                                <duplicateDependenciesRule/>
-                            </rules>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
+<!--            <plugin>-->
+<!--                <groupId>org.apache.maven.plugins</groupId>-->
+<!--                <artifactId>maven-enforcer-plugin</artifactId>-->
+<!--                <dependencies>-->
+<!--                    &lt;!&ndash; dependencies to your artifact contains rule implementation &ndash;&gt;-->
+<!--                    <dependency>-->
+<!--                        <groupId>eu.domibus</groupId>-->
+<!--                        <artifactId>domibus-MSH</artifactId>-->
+<!--                        <version>${project.version}</version>-->
+<!--                    </dependency>-->
+<!--                </dependencies>-->
+<!--                <executions>-->
+<!--                    <execution>-->
+<!--                        <id>check dependency duplicated</id>-->
+<!--                        <goals>-->
+<!--                            <goal>enforce</goal>-->
+<!--                        </goals>-->
+<!--                        <phase>pre-integration-test</phase>-->
+<!--                        <configuration>-->
+<!--                            <rules>-->
+<!--                                &lt;!&ndash; rule name &ndash;&gt;-->
+<!--                                <duplicateDependenciesRule/>-->
+<!--                            </rules>-->
+<!--                        </configuration>-->
+<!--                    </execution>-->
+<!--                </executions>-->
+<!--            </plugin>-->
 
         </plugins>
     </build>

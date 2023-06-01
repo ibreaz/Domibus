@@ -1,4 +1,4 @@
-package eu.domibus.distribution;
+package eu.domibus.test.distribution;
 
 import org.apache.maven.enforcer.rule.api.AbstractEnforcerRule;
 import org.apache.maven.enforcer.rule.api.EnforcerRuleException;

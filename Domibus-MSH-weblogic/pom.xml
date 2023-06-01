@@ -155,7 +155,7 @@
                     <!-- dependencies to your artifact contains rule implementation -->
                     <dependency>
                         <groupId>eu.domibus</groupId>
-                        <artifactId>domibus-MSH</artifactId>
+                        <artifactId>domibus-test-common</artifactId>
                         <version>${project.version}</version>
                     </dependency>
                 </dependencies>

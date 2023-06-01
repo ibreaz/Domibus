@@ -1,5 +1,6 @@
 package eu.domibus.core.message;
 
+import com.codahale.metrics.MetricRegistry;
 import eu.domibus.api.ebms3.Ebms3Constants;
 import eu.domibus.api.ebms3.model.Ebms3Messaging;
 import eu.domibus.api.ebms3.model.Ebms3PartInfo;
@@ -201,6 +202,9 @@ public class UserMessageHandlerServiceImplTest {
 
     @Injectable
     protected UserMessageContextKeyProvider userMessageContextKeyProvider;
+
+    @Injectable
+    protected MetricRegistry metricRegistry;
 
     String pmodeKey = "pmodeKey";
 

@@ -25,6 +25,7 @@ public enum AlertType {
     PLUGIN_PASSWORD_IMMINENT_EXPIRATION("password_imminent_expiration.ftl", DOMIBUS_ALERT_PLUGIN_PASSWORD_IMMINENT_EXPIRATION_PREFIX, "Plugin password imminent expiration"),
     PLUGIN_PASSWORD_EXPIRED("password_expired.ftl", DOMIBUS_ALERT_PLUGIN_PASSWORD_EXPIRED_PREFIX, "Plugin password expired"),
     PLUGIN("plugin.ftl", null, "Plugin Alert"),
+    OLD_ONGOING_MESSAGES("plugin.ftl", null, "Ongoing messages not processed anymore"),
     ARCHIVING_NOTIFICATION_FAILED("archiving_notification_failed.ftl"),
     ARCHIVING_MESSAGES_NON_FINAL("archiving_messages_non_final.ftl"),
     ARCHIVING_START_DATE_STOPPED("archiving_start_date_stopped.ftl"),

@@ -416,7 +416,7 @@ public class WebServicePluginImpl implements BackendInterface {
     public ErrorResultImplArray getMessageErrors(final GetErrorsRequest messageErrorsRequest) {
         List<? extends ErrorResult> errorResults = new ArrayList<>();
         try {
-            errorResults=  wsPlugin.getMessageRetriever().getErrorsForMessage(messageErrorsRequest.getMessageID());
+            errorResults = wsPlugin.getMessageRetriever().getErrorsForMessage(messageErrorsRequest.getMessageID());
         } catch (MessageNotFoundException messageNotFoundException) {
             LOG.info("Message [" + messageErrorsRequest.getMessageID() + "] does not exist");
         }

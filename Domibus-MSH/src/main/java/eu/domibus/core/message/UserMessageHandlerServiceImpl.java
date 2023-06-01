@@ -1,5 +1,6 @@
 package eu.domibus.core.message;
 
+import com.codahale.metrics.MetricRegistry;
 import eu.domibus.api.ebms3.Ebms3Constants;
 import eu.domibus.api.ebms3.model.mf.Ebms3MessageFragmentType;
 import eu.domibus.api.model.*;
@@ -57,6 +58,7 @@ import javax.xml.transform.TransformerException;
 import java.io.IOException;
 import java.util.List;
 
+import static com.codahale.metrics.MetricRegistry.name;
 import static eu.domibus.core.message.UserMessageContextKeyProvider.BACKEND_FILTER;
 import static eu.domibus.core.message.UserMessageContextKeyProvider.USER_MESSAGE;
 
@@ -157,6 +159,9 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
 
     @Autowired
     protected UserMessageContextKeyProvider userMessageContextKeyProvider;
+
+    @Autowired
+    protected MetricRegistry metricRegistry;
 
     @Transactional
     @Timer(clazz = UserMessageHandlerServiceImpl.class, value = "persistSentMessage")
@@ -522,7 +527,9 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
                     .build();
         }
 
+        com.codahale.metrics.Timer.Context methodTimer = metricRegistry.timer(name("saveIncomingMessage.timer")).time();
         userMessagePersistenceService.saveIncomingMessage(userMessage, partInfoList, notificationStatus, backendName, userMessageRaw, signalMessageResult, notifyBackend);
+        methodTimer.stop();
 
         return userMessage.getMessageId();
     }

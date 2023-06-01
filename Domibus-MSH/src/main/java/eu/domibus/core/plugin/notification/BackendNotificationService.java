@@ -1,5 +1,6 @@
 package eu.domibus.core.plugin.notification;
 
+import com.codahale.metrics.MetricRegistry;
 import eu.domibus.api.jms.JMSManager;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.*;
@@ -42,6 +43,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static com.codahale.metrics.MetricRegistry.name;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PLUGIN_NOTIFICATION_ACTIVE;
 import static eu.domibus.jms.spi.InternalJMSConstants.UNKNOWN_RECEIVER_QUEUE;
 import static eu.domibus.messaging.MessageConstants.*;
@@ -104,6 +106,9 @@ public class BackendNotificationService {
 
     @Autowired
     protected BackendConnectorHelper backendConnectorHelper;
+
+    @Autowired
+    protected MetricRegistry metricRegistry;
 
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -376,7 +381,9 @@ public class BackendNotificationService {
     protected void notifyAsync(AsyncNotificationConfiguration asyncNotificationConfiguration, Long messageEntityId, String messageId, NotificationType notificationType, Map<String, String> properties) {
         Queue backendNotificationQueue = asyncNotificationConfiguration.getBackendNotificationQueue();
         LOG.debug("Notifying plugin [{}] using queue", asyncNotificationConfiguration.getBackendConnector().getName());
+        com.codahale.metrics.Timer.Context methodTimer = metricRegistry.timer(name("sendMessageToQueue.timer")).time();
         jmsManager.sendMessageToQueue(new NotifyMessageCreator(messageEntityId, messageId, notificationType, properties).createMessage(), backendNotificationQueue);
+        methodTimer.stop();
     }
 
     protected void notifySync(BackendConnector<?, ?> backendConnector,

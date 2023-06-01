@@ -1,12 +1,14 @@
 
 package eu.domibus.plugin.ws;
 
+import eu.domibus.api.earchive.DomibusEArchiveException;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.core.error.ErrorLogDao;
 import eu.domibus.core.error.ErrorLogEntry;
 import eu.domibus.core.message.dictionary.MshRoleDao;
+import eu.domibus.messaging.MessageNotFoundException;
 import eu.domibus.plugin.ws.generated.GetMessageErrorsFault;
 import eu.domibus.plugin.ws.generated.body.ErrorResultImplArray;
 import eu.domibus.plugin.ws.generated.body.GetErrorsRequest;
@@ -60,14 +62,13 @@ public class GetMessageErrorsIT extends AbstractBackendWSIT {
     /**
      * Tests that the list of errors is empty for a certain message since there were no errors in the transaction.
      */
-    @Test
+    @Test(expected = GetMessageErrorsFault.class)
     public void testGetEmptyMessageErrorsList() throws GetMessageErrorsFault {
 
         String messageId = "notFound";
         GetErrorsRequest errorsRequest = createMessageErrorsRequest(messageId);
 
-        ErrorResultImplArray response = webServicePluginInterface.getMessageErrors(errorsRequest);
-        Assert.assertTrue(response.getItem().isEmpty());
+        webServicePluginInterface.getMessageErrors(errorsRequest);
     }
 
     private GetErrorsRequest createMessageErrorsRequest(final String messageId) {

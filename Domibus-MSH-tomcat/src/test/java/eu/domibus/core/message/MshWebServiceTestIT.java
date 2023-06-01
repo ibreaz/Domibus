@@ -175,9 +175,10 @@ public class MshWebServiceTestIT extends AbstractIT {
 
     @Test
     public void testAsyncNotifInError() throws Exception {
+        Object saveField = ReflectionTestUtils.getField(backendNotificationService, "jmsManager");
         ReflectionTestUtils.setField(backendNotificationService, "jmsManager", new JMSManagerImpl() {
             public void sendMessageToQueue(JmsMessage message, Queue destination) {
-                throw new UncategorizedJmsException("Jms Error");
+                throw new UncategorizedJmsException("Expected Jms Error");
             }
         });
 
@@ -206,6 +207,7 @@ public class MshWebServiceTestIT extends AbstractIT {
         UserMessageLog byMessageId = userMessageLogService.findByMessageId(messageId);
 
         assertNull(byMessageId);
+        ReflectionTestUtils.setField(backendNotificationService, "jmsManager", saveField);
     }
 
     @Transactional

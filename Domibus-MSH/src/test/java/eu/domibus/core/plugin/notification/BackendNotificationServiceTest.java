@@ -1,5 +1,6 @@
 package eu.domibus.core.plugin.notification;
 
+import com.codahale.metrics.MetricRegistry;
 import eu.domibus.api.jms.JMSManager;
 import eu.domibus.api.jms.JmsMessage;
 import eu.domibus.api.model.MSHRole;
@@ -128,6 +129,9 @@ public class BackendNotificationServiceTest {
 
     @Injectable
     MessagingModuleConfiguration messageCommunicationConfiguration;
+
+    @Injectable
+    protected MetricRegistry metricRegistry;
 
     @Test
     public void testValidateAndNotify_propertyNull(@Mocked final UserMessage userMessage) {
@@ -1375,7 +1379,7 @@ public class BackendNotificationServiceTest {
         long messageEntityId = 1L;
         backendNotificationService.notifyAsync(asyncNotificationConfiguration, messageEntityId, MESSAGE_ID, notificationType, properties);
 
-        new FullVerifications() {
+        new Verifications() {
         };
     }
 

@@ -161,7 +161,7 @@ public abstract class AbstractBackendConnector<U, T> implements BackendConnector
         try{
             errorResults= new ArrayList<>(this.messageRetriever.getErrorsForMessage(messageId));
         } catch (MessageNotFoundException e) {
-            LOG.info("Message [" + messageId + "] does not exist");
+            LOG.error("Message [{}] does not exist", messageId);
         }
         return errorResults;
     }

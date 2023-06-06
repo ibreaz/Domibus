@@ -66,4 +66,14 @@
         </file>
 
     </files>
+    <fileSets>
+        <!-- WSPlugin -->
+        <fileSet>
+            <directory>${project.basedir}/../Domibus-default-ws-plugin-stubs/src/main/resources/schemas</directory>
+            <outputDirectory>conf/domibus/plugins/wsplugin</outputDirectory>
+            <useDefaultExcludes>true</useDefaultExcludes>
+            <filtered>false</filtered>
+            <lineEnding>unix</lineEnding>
+        </fileSet>
+    </fileSets>
 </assembly>

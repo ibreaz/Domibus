@@ -42,9 +42,10 @@ public class CertificateHelper {
             throw new DomibusCertificateException("Store file name is empty");
         }
 
+        LOG.debug("Checking file extension for file named [{}]", storeFileName);
         String fileType = FilenameUtils.getExtension(storeFileName).toLowerCase();
         if (StringUtils.isBlank(fileType)) {
-            throw new DomibusCertificateException("Store file extension is empty");
+            throw new DomibusCertificateException("Store file extension is empty for the file named [" + storeFileName + "]");
         }
 
         switch (storeType.toLowerCase()) {

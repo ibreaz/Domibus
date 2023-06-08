@@ -60,6 +60,8 @@
         while upgrading to 30.0-jre will cause issues on Wildfly 20.x (EDELIVERY-7423)
         -->
         <cve>CVE-2020-8908</cve>
+        <!-- only used at compile time, medium vulnerability for creating files with insecure permissions -->
+        <vulnerabilityName>CVE-2023-2976</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[

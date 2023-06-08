@@ -68,8 +68,7 @@ public class AlertEvent {
         return eventType;
     }
 
-    public AlertEvent setEventType(EventType eventType) {
+    public void setEventType(EventType eventType) {
         this.eventType = eventType;
-        return this;
     }
 }

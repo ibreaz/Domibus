@@ -1,4 +1,6 @@
 Domibus 4.2.13:
+- Add support for TLSv1.3 in Dss extension (requires a Java 8 version newer than 261 - to support TLS 1.3)
+Domibus 4.2.13:
 - Fix OWASP vulnerabilities
 Domibus 4.2.12:
 - Added a timer in order to load drop wizard queue metrics after application initialization.

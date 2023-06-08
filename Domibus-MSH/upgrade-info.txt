@@ -1,3 +1,6 @@
+Domibus 4.2.14 (from 4.2.13):
+                - Replace the Domibus war
+                - Replace the default dss extension jar into  "/conf/domibus/extensions/lib"
 Domibus 4.2.13 (from 4.2.12):
                 - Replace the Domibus war
                 - Replace the default plugins property files and jars into "/conf/domibus/plugins/config" respectively into "/conf/domibus/plugins/lib"

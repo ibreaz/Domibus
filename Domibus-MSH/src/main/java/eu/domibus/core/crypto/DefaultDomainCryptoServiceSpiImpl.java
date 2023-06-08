@@ -226,16 +226,24 @@ public class DefaultDomainCryptoServiceSpiImpl extends Merlin implements DomainC
     }
 
     protected boolean addCertificates(boolean overwrite, List<CertificateEntry> certificates) {
-        boolean added = certificateService.addCertificates(keystorePersistenceService.getTrustStorePersistenceInfo(), certificates, overwrite);
-        if (added) {
+        KeystorePersistenceInfo persistenceInfo = keystorePersistenceService.getTrustStorePersistenceInfo();
+        boolean added = certificateService.addCertificates(persistenceInfo, certificates, overwrite);
+
+        KeyStore diskStore = certificateService.getStore(persistenceInfo);
+        boolean identical = securityUtil.areKeystoresIdentical(getTrustStore(), diskStore);
+        if (!identical) {
             resetTrustStore();
         }
         return added;
     }
 
     protected boolean removeCertificates(List<String> aliases) {
-        boolean removed = certificateService.removeCertificates(keystorePersistenceService.getTrustStorePersistenceInfo(), aliases);
-        if (removed) {
+        KeystorePersistenceInfo persistenceInfo = keystorePersistenceService.getTrustStorePersistenceInfo();
+        boolean removed = certificateService.removeCertificates(persistenceInfo, aliases);
+
+        KeyStore diskStore = certificateService.getStore(persistenceInfo);
+        boolean identical = securityUtil.areKeystoresIdentical(getTrustStore(), diskStore);
+        if (!identical) {
             resetTrustStore();
         }
         return removed;

@@ -60,14 +60,13 @@ public class GetMessageErrorsIT extends AbstractBackendWSIT {
     /**
      * Tests that the list of errors is empty for a certain message since there were no errors in the transaction.
      */
-    @Test
+    @Test(expected = GetMessageErrorsFault.class)
     public void testGetEmptyMessageErrorsList() throws GetMessageErrorsFault {
 
         String messageId = "notFound";
         GetErrorsRequest errorsRequest = createMessageErrorsRequest(messageId);
 
-        ErrorResultImplArray response = webServicePluginInterface.getMessageErrors(errorsRequest);
-        Assert.assertTrue(response.getItem().isEmpty());
+        webServicePluginInterface.getMessageErrors(errorsRequest);
     }
 
     private GetErrorsRequest createMessageErrorsRequest(final String messageId) {

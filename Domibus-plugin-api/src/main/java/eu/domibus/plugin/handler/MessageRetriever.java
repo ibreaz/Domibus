@@ -74,5 +74,5 @@ public interface MessageRetriever {
      * @param messageId id of the message the errors are requested for
      * @return the list of error log entries {@link java.util.List} of {@link ErrorResult}
      */
-    List<? extends ErrorResult> getErrorsForMessage(String messageId);
+    List<? extends ErrorResult> getErrorsForMessage(String messageId) throws MessageNotFoundException;
 }

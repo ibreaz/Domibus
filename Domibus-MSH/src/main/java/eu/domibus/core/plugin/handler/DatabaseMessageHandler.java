@@ -246,7 +246,7 @@ public class DatabaseMessageHandler implements MessageSubmitter, MessageRetrieve
 
 
     @Override
-    public List<? extends ErrorResult> getErrorsForMessage(final String messageId) {
+    public List<? extends ErrorResult> getErrorsForMessage(final String messageId) throws MessageNotFoundException {
         boolean messageExists = false;
         try {
             userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(messageId);
@@ -257,9 +257,9 @@ public class DatabaseMessageHandler implements MessageSubmitter, MessageRetrieve
         List<ErrorResult> errors = errorLogService.getErrors(messageId);
         if (!messageExists && CollectionUtils.isEmpty(errors)) {
             LOG.error("Message with id [{}] has not been found", messageId);
-            return errors;
+            throw new MessageNotFoundException(messageId);
         }
-        return errorLogService.getErrors(messageId);
+        return errors;
     }
 
     //TODO refactor this method in order to reuse existing code from the method submit

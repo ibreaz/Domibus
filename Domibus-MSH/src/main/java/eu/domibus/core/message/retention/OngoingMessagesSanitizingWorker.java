@@ -7,6 +7,7 @@ import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.AuthUtils;
 import eu.domibus.api.util.DateUtil;
+import eu.domibus.core.alerts.model.common.EventType;
 import eu.domibus.core.earchive.EArchiveBatchUserMessage;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.pmode.ConfigurationDAO;
@@ -96,6 +97,7 @@ public class OngoingMessagesSanitizingWorker  extends DomibusQuartzJobBean {
         alertEvent.setEmailBody(body.replace("{" + MESSAGES + "}", messageIds));
         alertEvent.setEmailSubject(subject);
         alertEvent.setName(subject);
+        alertEvent.setEventType(EventType.OLD_ONGOING_MESSAGES);
 
         pluginEventService.enqueueMessageEvent(alertEvent);
     }

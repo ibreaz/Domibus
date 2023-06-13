@@ -148,10 +148,10 @@ public abstract class DomibusPropertyExtServiceDelegateAbstract implements Domib
         if (propMeta.isStoredGlobally()) {
             final DomainDTO domain = domainExtService.getDomain(domainCode);
             domibusPropertyExtService.setProperty(domain, propertyName, propertyValue, broadcast);
+        } else {
+            LOG.debug("Property [{}] is not stored globally so onSetLocalPropertyValue is called.", propertyName);
+            onSetLocalPropertyValue(domainCode, propertyName, propertyValue, broadcast);
         }
-
-        LOG.debug("Property [{}] is not stored globally so onSetLocalPropertyValue is called.", propertyName);
-        onSetLocalPropertyValue(domainCode, propertyName, propertyValue, broadcast);
     }
 
     /**
@@ -170,9 +170,10 @@ public abstract class DomibusPropertyExtServiceDelegateAbstract implements Domib
         DomibusPropertyMetadataDTO propMeta = getPropertyMetadataIfExists(propertyName);
         if (propMeta.isStoredGlobally()) {
             domibusPropertyExtService.setProperty(propertyName, propertyValue);
+        } else {
+            LOG.debug("Property [{}] is not stored globally so onSetLocalPropertyValue is called.", propertyName);
+            onSetLocalPropertyValue(propertyName, propertyValue);
         }
-        LOG.debug("Property [{}] is not stored globally so onSetLocalPropertyValue is called.", propertyName);
-        onSetLocalPropertyValue(propertyName, propertyValue);
     }
 
     protected abstract String getPropertiesFileName();

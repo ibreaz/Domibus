@@ -99,7 +99,7 @@ public class LoggingResourceIT extends AbstractIT {
 
         LoggingFilterRequestRO loggingFilterRequestRO = new LoggingFilterRequestRO();
         loggingFilterRequestRO.setAsc(Boolean.TRUE);
-        loggingFilterRequestRO.setLoggerName("eu.domibus2");
+        loggingFilterRequestRO.setLoggerName("eu.domibus");
         loggingFilterRequestRO.setOrderBy("");
         loggingFilterRequestRO.setPageSize(20);
         loggingFilterRequestRO.setPage(0);

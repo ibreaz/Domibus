@@ -42,8 +42,6 @@ public class MessageRetentionDefaultServiceIT extends DeleteMessageAbstractIT {
 
     public static final String MPC_URI = "http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/defaultMPC";
 
-    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(MessageRetentionDefaultServiceIT.class);
-
     @Autowired
     private UserMessageLogDao userMessageLogDao;
 
@@ -59,17 +57,7 @@ public class MessageRetentionDefaultServiceIT extends DeleteMessageAbstractIT {
     @Autowired
     private BackendConnectorHelper backendConnectorHelper;
 
-    @Autowired
-    private BackendConnector backendConnector;
-
-    @Configuration
-    static class ContextConfiguration {
-        @Primary
-        @Bean
-        public BackendConnector backendConnector() {
-            return Mockito.mock(BackendConnector.class);
-        }
-    }
+    private BackendConnector backendConnector = Mockito.mock(BackendConnector.class);
 
     @Before
     public void setup() {

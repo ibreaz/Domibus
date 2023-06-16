@@ -152,6 +152,7 @@ public class BackendNotificationServiceIT extends DeleteMessageAbstractIT {
                 userMessageLogDao.deleteMessageLogs(Arrays.asList(res.getEntityId()));
             });
         }
+        Mockito.when(pluginAsyncNotificationConfiguration.getBackendNotificationQueue()).thenReturn(null);
     }
 
     @Test

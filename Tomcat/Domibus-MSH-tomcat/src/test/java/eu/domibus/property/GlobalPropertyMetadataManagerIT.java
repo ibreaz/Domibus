@@ -3,7 +3,10 @@ package eu.domibus.property;
 import eu.domibus.AbstractIT;
 import eu.domibus.api.property.DomibusPropertyMetadata;
 import eu.domibus.core.property.GlobalPropertyMetadataManager;
+import org.apache.commons.lang3.StringUtils;
+import org.junit.After;
 import org.junit.Assert;
+import org.junit.Before;
 import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -18,6 +21,20 @@ public class GlobalPropertyMetadataManagerIT extends AbstractIT {
 
     @Autowired
     private GlobalPropertyMetadataManager globalPropertyMetadataManager;
+
+    private String globalPropertyName;
+
+    @Before
+    public void setup() {
+        globalPropertyName = "";
+    }
+
+    @After
+    public void tearDown() {
+        if (StringUtils.isNotBlank(globalPropertyName)) {
+            globalPropertyMetadataManager.getAllProperties().remove(globalPropertyName);
+        }
+    }
 
     @Test
     public void hasKnownProperty_nonexistent() {
@@ -56,11 +73,11 @@ public class GlobalPropertyMetadataManagerIT extends AbstractIT {
 
     @Test
     public void getProperty_createNested() {
-        String composablePropertyName = "composable_property";
-        String nestedPropertyName = composablePropertyName + ".prop1";
-        DomibusPropertyMetadata propertyMetadata = DomibusPropertyMetadata.getGlobalProperty(composablePropertyName);
+        globalPropertyName = "composable_property";
+        String nestedPropertyName = globalPropertyName + ".prop1";
+        DomibusPropertyMetadata propertyMetadata = DomibusPropertyMetadata.getGlobalProperty(globalPropertyName);
         propertyMetadata.setComposable(true);
-        globalPropertyMetadataManager.getAllProperties().put(composablePropertyName, propertyMetadata);
+        globalPropertyMetadataManager.getAllProperties().put(globalPropertyName, propertyMetadata);
 
         DomibusPropertyMetadata res = globalPropertyMetadataManager.getPropertyMetadata(nestedPropertyName);
 
@@ -71,16 +88,16 @@ public class GlobalPropertyMetadataManagerIT extends AbstractIT {
 
     @Test
     public void getComposableProperty_createNested() {
-        String composablePropertyName = "composable_property";
-        String nestedPropertyName = composablePropertyName + ".prop1";
-        DomibusPropertyMetadata propertyMetadata = DomibusPropertyMetadata.getGlobalProperty(composablePropertyName);
+        globalPropertyName = "composable_property";
+        String nestedPropertyName = globalPropertyName + ".prop1";
+        DomibusPropertyMetadata propertyMetadata = DomibusPropertyMetadata.getGlobalProperty(globalPropertyName);
         propertyMetadata.setComposable(true);
-        globalPropertyMetadataManager.getAllProperties().put(composablePropertyName, propertyMetadata);
+        globalPropertyMetadataManager.getAllProperties().put(globalPropertyName, propertyMetadata);
 
         DomibusPropertyMetadata res = globalPropertyMetadataManager.getComposableProperty(nestedPropertyName);
 
         Assert.assertNotNull(res);
-        Assert.assertEquals(composablePropertyName, res.getName());
+        Assert.assertEquals(globalPropertyName, res.getName());
         Assert.assertEquals(true, res.isComposable());
     }
 

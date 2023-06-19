@@ -431,20 +431,20 @@ public class CachingPModeProvider extends PModeProvider {
      * @param legFilterCriteria
      * @return Set of {@link LegConfiguration} having no mismatch errors.
      */
-    private Set<LegConfiguration> filterMatchingLegConfigurations(List<Process> matchingProcessesList, LegFilterCriteria legFilterCriteria) {
+    protected  Set<LegConfiguration> filterMatchingLegConfigurations(List<Process> matchingProcessesList, LegFilterCriteria legFilterCriteria) {
         Set<LegConfiguration> candidateLegs = new LinkedHashSet<>();
         Set<String> mismatchedMpcs = new HashSet<>();
-        boolean matchedMpc = false;
+        boolean foundMatchedMpc = false;
         matchingProcessesList.forEach(process -> candidateLegs.addAll(process.getLegs()));
         for (LegConfiguration candidateLeg : candidateLegs) {
             checkServiceMismatch(candidateLeg, legFilterCriteria);
             checkActionMismatch(candidateLeg, legFilterCriteria);
-            matchedMpc = checkMpcMismatch(candidateLeg, legFilterCriteria, mismatchedMpcs);
+            boolean matchedMpc = checkMpcMismatch(candidateLeg, legFilterCriteria, mismatchedMpcs);
             if (matchedMpc == true) {
-                break;
+                foundMatchedMpc = true;
             }
         }
-        if (matchedMpc == false && !mismatchedMpcs.isEmpty()) {
+        if (foundMatchedMpc == false && !mismatchedMpcs.isEmpty()) {
             String joinedMismatchedMPcs = String.join(", ", mismatchedMpcs);
             LOG.warn("The PMode Mpc value [{}] doesn't match with the Mpc value [{}] in the message.", joinedMismatchedMPcs, legFilterCriteria.getMpc());
         }

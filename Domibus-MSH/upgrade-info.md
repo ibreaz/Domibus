@@ -4,29 +4,17 @@
                 - Replace the default dss extension jar into  "/conf/domibus/extensions/lib"
                 - Run the appropriate DB migration script (mysql-5.0.4-to-5.0.5-migration.ddl for MySQL or oracle-5.0.4-to-5.0.5-migration.ddl for Oracle)
 ### Partitioning (only oracle)
-#### Situation A: upgrading an existing 5.0.3 database, that contains user messages and was partitioned and
+#### Situation A: upgrading an existing 5.0.4 database, that contains user messages and was partitioned
                     - Run as edelivery_user:
     @oracle-5.0.4-to-5.0.5-migration.ddl
     @oracle-5.0.4-to-5.0.5-partitioning-migration.ddl
 
 Note that the first script generates a ORA-01408 error when executing `ALTER TABLE TB_SIGNAL_MESSAGE ADD CONSTRAINT UK_SIGNAL_MSG_MESSAGE_ID UNIQUE (SIGNAL_MESSAGE_ID)`. This error can be ignored as it will not affect the normal running of the application.
 
-#### Situation B: upgrading an existing 5.0.3 database, that contains user messages and was not partitioned
-                    - Run as sys:
-    GRANT REDEFINE ANY TABLE TO <edelivery_user>;
-    GRANT CREATE MATERIALIZED VIEW TO <edelivery_user>;
-    GRANT EXECUTE ON DBMS_REDEFINITION TO <edelivery_user>;
-    GRANT SELECT ON USER_CONSTRAINTS TO <edelivery_user>;
-    GRANT EXECUTE ON DBMS_LOCK TO <edelivery_user>;
-
-                - Run as edelivery_user:
-    @oracle-5.0-partitioning-populated-table.ddl
-    SET SERVEROUTPUT ON;
-    EXECUTE PARTITION_USER_MESSAGE('<your_edelivery_schema>');
-    SET SERVEROUTPUT OFF;
-    @oracle-5.0-partition-detail-tables.sql
-    ALTER TABLE TB_USER_MESSAGE SET INTERVAL (10000000000);
-
+#### Situation B: upgrading an existing 5.0.4 database, that contains user messages and was not partitioned
+               - Run as edelivery_user:
+    @oracle-5.0.4-to-5.0.5-migration.ddl
+    @oracle-5.0.5-partitioning-fix.ddl
 
 ## Domibus 5.0.4 (from 5.0.3):
                 - Replace the Domibus war
@@ -34,6 +22,8 @@ Note that the first script generates a ORA-01408 error when executing `ALTER TAB
 ### Partitioning (only oracle)
 #### Situation A: upgrading an existing 5.0.3 database, that contains user messages and was partitioned and - no changes needed
 #### Situation B: upgrading an existing 5.0.3 database, that contains user messages and was not partitioned
+From website containing the release artefacts on the Digital site (see "Binaries repository" the Administration Guide) download and unzip domibus-msh-distribution-5.1-sql-scripts.zip. There you will find the scripts oracle-5.0-partitioning-populated-table.ddl, @oracle-5.0-partitioning-populated-table.ddl, @oracle-5.0-partition-detail-tables.sql needed for the following step.
+
                     - Run as sys:
     GRANT REDEFINE ANY TABLE TO <edelivery_user>;
     GRANT CREATE MATERIALIZED VIEW TO <edelivery_user>;
@@ -55,6 +45,8 @@ Note that the first script generates a ORA-01408 error when executing `ALTER TAB
                     - Run as edelivery_user:
     ALTER TABLE TB_USER_MESSAGE SPLIT PARTITION P22000000 AT (19700102) INTO (PARTITION P19700000, PARTITION P22000000) UPDATE GLOBAL INDEXES;
 #### Situation B: upgrading an existing 5.0.2 database, that contains user messages and was not partitioned
+From website containing the release artefacts on the Digital site (see "Binaries repository" the Administration Guide) download and unzip domibus-msh-distribution-5.1-sql-scripts.zip. There you will find the scripts oracle-5.0-partitioning-populated-table.ddl, @oracle-5.0-partitioning-populated-table.ddl, @oracle-5.0-partition-detail-tables.sql needed for the following step.
+
                     - Run as sys:
     GRANT REDEFINE ANY TABLE TO <edelivery_user>;
     GRANT CREATE MATERIALIZED VIEW TO <edelivery_user>;

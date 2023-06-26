@@ -510,6 +510,8 @@ public class DatabaseMessageHandler implements MessageSubmitter, MessageRetrieve
                     .cause(e)
                     .mshRole(MSHRole.SENDING)
                     .build();
+        } catch (Exception e) {//TODO catch constraint violation for duplicate message id
+            throw e;
         }
     }
 

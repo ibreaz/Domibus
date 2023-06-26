@@ -721,7 +721,8 @@ public class CachingPModeProvider extends PModeProvider {
 
     @Override
     public String getReceiverPartyEndpoint(Party receiverParty, String finalRecipient) {
-        String finalRecipientAPUrl = finalRecipientService.getEndpointURL(finalRecipient);
+        //TODO if dyn disc is not true, return receiverParty.getEndpoint()
+        String finalRecipientAPUrl = null;//finalRecipientService.getEndpointURL(finalRecipient);
 
         if (StringUtils.isNotBlank(finalRecipientAPUrl)) {
             LOG.debug("Determined from cache the endpoint URL [{}] for party [{}] and final recipient [{}]", finalRecipientAPUrl, receiverParty.getName(), finalRecipient);

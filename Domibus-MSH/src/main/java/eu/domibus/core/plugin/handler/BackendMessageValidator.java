@@ -127,11 +127,14 @@ public class BackendMessageValidator {
 
         validateMessageIdPattern(messageId, "eb:Messaging/eb:UserMessage/eb:MessageInfo/eb:MessageId");
 
+        //TODO remove this and catch constraint exception when saving into DB
         // handle if the messageId is unique. This should only fail if the ID is set from the outside
-        if (!MessageStatus.NOT_FOUND.equals(userMessageLogDao.getMessageStatus(messageId))) {
+        /*final MessageStatus messageStatus = userMessageLogDao.getMessageStatus(messageId);
+
+        if (!MessageStatus.NOT_FOUND.equals(messageStatus)) {
             LOG.businessError(DUPLICATE_MESSAGEID, messageId);
             throw new DuplicateMessageException(MESSAGE_WITH_ID_STR + messageId + "] already exists. Message identifiers must be unique.");
-        }
+        }*/
     }
 
 

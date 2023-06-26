@@ -58,10 +58,18 @@ public class XMLUtilImpl implements XMLUtil {
 
     private static final ThreadLocal<DocumentBuilderFactory> documentBuilderFactoryThreadLocal =
             ThreadLocal.withInitial(() -> {
-                DocumentBuilderFactory documentBuilderFactory = DocumentBuilderFactory.newInstance();
-                makeSafe(documentBuilderFactory);
+                DocumentBuilderFactory documentBuilderFactory = XMLUtilImpl.createDocumentBuilderFactory();
                 return documentBuilderFactory;
             });
+
+    public static DocumentBuilderFactory createDocumentBuilderFactory() {
+        //TODO add it in a property
+        String factoryClassName = "com.sun.org.apache.xerces.internal.jaxp.DocumentBuilderFactoryImpl";
+        ClassLoader classLoader = XMLUtilImpl.class.getClassLoader();
+        DocumentBuilderFactory documentBuilderFactory = DocumentBuilderFactory.newInstance(factoryClassName, classLoader);
+        makeSafe(documentBuilderFactory);
+        return documentBuilderFactory;
+    }
 
     private static final ThreadLocal<DocumentBuilderFactory> documentBuilderFactoryNamespaceAwareThreadLocal = ThreadLocal.withInitial(() -> {
         DocumentBuilderFactory documentBuilderFactory = DocumentBuilderFactory.newInstance();
@@ -99,7 +107,10 @@ public class XMLUtilImpl implements XMLUtil {
     }
 
     public static TransformerFactory createTransformerFactory() {
-        TransformerFactory transformerFactory = TransformerFactory.newInstance();
+        //TODO give possibility to override this
+        String factoryClassName = "com.sun.org.apache.xalan.internal.xsltc.trax.TransformerFactoryImpl";
+        ClassLoader classLoader = XMLUtilImpl.class.getClassLoader();
+        TransformerFactory transformerFactory = TransformerFactory.newInstance(factoryClassName, classLoader);
         try {
             transformerFactory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
         } catch (TransformerConfigurationException e) {
@@ -213,6 +224,8 @@ public class XMLUtilImpl implements XMLUtil {
 
             feature = "http://apache.org/xml/features/nonvalidating/load-external-dtd";
             dbf.setFeature(feature, false);
+
+            dbf.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, Boolean.TRUE);
         } catch (ParserConfigurationException e) {
             throw new DomibusXMLException(String.format("The feature [%s] is probably not supported by your XML processor", feature), e);
         }

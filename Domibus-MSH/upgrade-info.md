@@ -62,6 +62,28 @@ From website containing the release artefacts on the Digital site (see "Binaries
 ## Domibus 5.0.2 (from 5.0.1):
                 - Replace the Domibus war
                 - Run the appropriate DB migration script(mysql-5.0.1-to-5.0.2-migration.ddl for MySQL or oracle-5.0.1-to-5.0.2-migration.ddl for Oracle)
+### Partitioning (only oracle)
+#### Situation A: partitioning an existing 5.0.2 database, that contains user messages
+From website containing the release artefacts on the Digital site (see "Binaries repository" the Administration Guide) download and unzip domibus-msh-distribution-5.1-sql-scripts.zip. There you will find the scripts oracle-5.0-partitioning-populated-table.ddl, @oracle-5.0-partitioning-populated-table.ddl, @oracle-5.0-partition-detail-tables.sql needed for the following step.
+
+                    - Run as sys:
+    GRANT REDEFINE ANY TABLE TO <edelivery_user>;
+    GRANT CREATE MATERIALIZED VIEW TO <edelivery_user>;
+    GRANT EXECUTE ON DBMS_REDEFINITION TO <edelivery_user>;
+    GRANT SELECT ON USER_CONSTRAINTS TO <edelivery_user>;
+    GRANT EXECUTE ON DBMS_LOCK TO <edelivery_user>;
+
+                - Run as edelivery_user:
+    @oracle-5.0-partitioning-populated-table.ddl
+    SET SERVEROUTPUT ON;
+    EXECUTE PARTITION_USER_MESSAGE('<your_edelivery_schema>');
+    SET SERVEROUTPUT OFF;
+    @oracle-5.0-partition-detail-tables.sql
+    @oracle-5.0-create-partitions-job.sql
+#### Situation B: partitioning an empty 5.0.2 database
+
+                - Run as edelivery_user:
+    @oracle-5.0.2-partitioning.ddl
 
 ## Domibus 5.0.1 (from 5.0):
                 - Replace the Domibus war

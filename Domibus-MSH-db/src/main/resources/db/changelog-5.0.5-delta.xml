@@ -28,7 +28,7 @@
     </changeSet>
 
     <changeSet author="idragusa" id="EDELIVERY-10998">
-        <sql endDelimiter="\n/">
+        <sql dbms="oracle" endDelimiter="\n/">
             DECLARE
                index_not_exists EXCEPTION;
                PRAGMA EXCEPTION_INIT (index_not_exists, -1418);

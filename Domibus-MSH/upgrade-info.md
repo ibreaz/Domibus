@@ -6,14 +6,12 @@
 ### Partitioning (only oracle)
 #### Situation A: upgrading an existing 5.0.4 database, that contains user messages and was partitioned
                     - Run as edelivery_user:
-    @oracle-5.0.4-to-5.0.5-migration.ddl
+    @oracle-5.0.4-to-5.0.5-migration-fix.ddl
     @oracle-5.0.4-to-5.0.5-partitioning-migration.ddl
-
-Note that the first script generates a ORA-01408 error when executing `ALTER TABLE TB_SIGNAL_MESSAGE ADD CONSTRAINT UK_SIGNAL_MSG_MESSAGE_ID UNIQUE (SIGNAL_MESSAGE_ID)`. This error can be ignored as it will not affect the normal running of the application.
 
 #### Situation B: upgrading an existing 5.0.4 database, that contains user messages and was not partitioned
                - Run as edelivery_user:
-    @oracle-5.0.4-to-5.0.5-migration.ddl
+    @oracle-5.0.4-to-5.0.5-migration-fix.ddl
     @oracle-5.0.5-partitioning-fix.ddl
 
 ## Domibus 5.0.4 (from 5.0.3):

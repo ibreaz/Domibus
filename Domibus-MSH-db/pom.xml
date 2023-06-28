@@ -356,7 +356,7 @@
                                offline:oracle?version=11.2.0&amp;changeLogFile=${project.build.directory}/liquibase/changelog-5.0.5-delta.oracle
                            </url>
                            <migrationSqlOutputFile>
-                               ${project.build.directory}/sql-scripts/oracle-5.0.4-to-5.0.5-migration.ddl
+                               ${project.build.directory}/sql-scripts/oracle-5.0.4-to-5.0.5-migration-fix.ddl
                            </migrationSqlOutputFile>
                        </configuration>
                    </execution>

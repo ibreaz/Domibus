@@ -164,6 +164,14 @@
     </suppress>
     <suppress>
         <notes><![CDATA[
+   file name: spring-boot-starter-validation-2.3.5.RELEASE.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework\.boot/spring\-boot\-starter\-validation@.*$</packageUrl>
+        <!--Used in testing environment, dependency brought by cxf-spring-boot-starter-jaxws-3.4.1.jar-->
+        <cve>CVE-2023-20883</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
    file name: spring-boot-starter-logging-2.3.5.RELEASE.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework\.boot/spring\-boot\-starter\-logging@.*$</packageUrl>

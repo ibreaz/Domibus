@@ -26,6 +26,8 @@
         while upgrading to 30.0-jre will cause issues on Wildfly 20.x (EDELIVERY-7423)
         -->
         <cve>CVE-2020-8908</cve>
+        <!-- we don't use com.google.common.io.createTempDir com.google.common.io.FileBackedOutputStream-->
+        <cve>CVE-2023-2976</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -146,6 +148,24 @@
 
     <suppress>
         <notes><![CDATA[
+   file name: spring-boot-starter-web-2.3.5.RELEASE.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework\.boot/spring\-boot\-starter\-web@.*$</packageUrl>
+        <!--Used in testing environment, dependency brought by cxf-spring-boot-starter-jaxws-3.4.1.jar-->
+        <cve>CVE-2023-20883</cve>
+    </suppress>
+
+    <suppress>
+        <notes><![CDATA[
+   file name: spring-boot-2.3.5.RELEASE.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework\.boot/spring\-boot@.*$</packageUrl>
+        <!--Used in testing environment, dependency brought by cxf-spring-boot-starter-jaxws-3.4.1.jar-->
+        <cve>CVE-2023-20883</cve>
+    </suppress>
+
+    <suppress>
+        <notes><![CDATA[
    file name: json-smart-2.4.6.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/net\.minidev/json\-smart@.*$</packageUrl>
@@ -173,6 +193,7 @@
         <vulnerabilityName>Fixed an mXSS-based bypass caused by nested forms inside MathML</vulnerabilityName>
         <vulnerabilityName>Fixed another bypass causing mXSS by using MathML</vulnerabilityName>
         <vulnerabilityName>Fixed several possible mXSS patterns, thanks @hackvertor</vulnerabilityName>
+        <cve>CVE-2020-26870</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -633,5 +654,23 @@
         <packageUrl regex="true">^pkg:maven/org\.codehaus\.woodstox/stax2\-api@.*$</packageUrl>
         <!-- In Domibus we do not run the woodstock XML parser on user supplied input -->
         <cve>CVE-2022-40152</cve>
+    </suppress>
+
+    <suppress>
+        <notes><![CDATA[
+   file name: woodstox-core-6.4.0.jar (shaded: com.sun.xml.bind.jaxb:isorelax:20090621)
+   ]]></notes>
+        <!-- woodstox-core-6.4.0.jar is not used in production - used in swagger -->
+        <packageUrl regex="true">^pkg:maven/com\.sun\.xml\.bind\.jaxb/isorelax@.*$</packageUrl>
+        <cpe>cpe:/a:xml_library_project:xml_library</cpe>
+    </suppress>
+
+    <suppress>
+        <notes><![CDATA[
+   file name: tomcat-embed-core-9.0.72.jar
+   ]]></notes>
+        <!--Used in testing environment-->
+        <packageUrl regex="true">^pkg:maven/org\.apache\.tomcat\.embed/tomcat\-embed\-core@.*$</packageUrl>
+        <cve>CVE-2023-28709</cve>
     </suppress>
 </suppressions>

@@ -49,6 +49,8 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 public class XMLUtilImpl implements XMLUtil {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(XMLUtilImpl.class);
+    public static final String DOCUMENT_BUILDER_FACTORY_IMPL = "com.sun.org.apache.xerces.internal.jaxp.DocumentBuilderFactoryImpl";
+    public static final String TRANSFORMER_FACTORY_IMPL = "com.sun.org.apache.xalan.internal.xsltc.trax.TransformerFactoryImpl";
 
     protected DomibusPropertyProvider domibusPropertyProvider;
 
@@ -63,10 +65,8 @@ public class XMLUtilImpl implements XMLUtil {
             });
 
     public static DocumentBuilderFactory createDocumentBuilderFactory() {
-        //TODO add it in a property
-        String factoryClassName = "com.sun.org.apache.xerces.internal.jaxp.DocumentBuilderFactoryImpl";
         ClassLoader classLoader = XMLUtilImpl.class.getClassLoader();
-        DocumentBuilderFactory documentBuilderFactory = DocumentBuilderFactory.newInstance(factoryClassName, classLoader);
+        DocumentBuilderFactory documentBuilderFactory = DocumentBuilderFactory.newInstance(DOCUMENT_BUILDER_FACTORY_IMPL, classLoader);
         makeSafe(documentBuilderFactory);
         return documentBuilderFactory;
     }
@@ -107,10 +107,8 @@ public class XMLUtilImpl implements XMLUtil {
     }
 
     public static TransformerFactory createTransformerFactory() {
-        //TODO give possibility to override this
-        String factoryClassName = "com.sun.org.apache.xalan.internal.xsltc.trax.TransformerFactoryImpl";
         ClassLoader classLoader = XMLUtilImpl.class.getClassLoader();
-        TransformerFactory transformerFactory = TransformerFactory.newInstance(factoryClassName, classLoader);
+        TransformerFactory transformerFactory = TransformerFactory.newInstance(TRANSFORMER_FACTORY_IMPL, classLoader);
         try {
             transformerFactory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
         } catch (TransformerConfigurationException e) {

@@ -53,6 +53,10 @@
                                     <sourceFile>${basedir}/src/main/resources/db/scripts/oracle-VERSION-multi-tenancy-rights.sql</sourceFile>
                                     <destinationFile>${project.build.directory}/db/scripts/oracle-${project.version}-multi-tenancy-rights.sql</destinationFile>
                                 </fileSet>
+                                <fileSet>
+                                    <sourceFile>${basedir}/src/main/resources/db/partitioning/oracle/oracle-5.0.5-partitioning-fix.ddl</sourceFile>
+                                    <destinationFile>${project.build.directory}/sql-scripts/oracle-5.0.5-partitioning-fix.ddl</destinationFile>
+                                </fileSet>
                             </fileSets>
                         </configuration>
                     </execution>

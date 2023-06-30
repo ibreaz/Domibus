@@ -50,6 +50,7 @@ import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -83,7 +84,7 @@ public class DatabaseMessageHandler implements MessageSubmitter, MessageRetrieve
 
     @Autowired
     protected UserMessageDefaultService userMessageService;
-    
+
     @Autowired
     protected SplitAndJoinHelper splitAndJoinHelper;
 
@@ -162,7 +163,9 @@ public class DatabaseMessageHandler implements MessageSubmitter, MessageRetrieve
         return getSubmission(userMessage, messageLog);
     }
 
-    /** Publishes a download event to be caught in case of transaction rollback
+    /**
+     * Publishes a download event to be caught in case of transaction rollback
+     *
      * @param messageId message id of the message that is being downloaded
      */
     protected void publishDownloadEvent(String messageId) {
@@ -427,7 +430,7 @@ public class DatabaseMessageHandler implements MessageSubmitter, MessageRetrieve
             final Boolean testMessage = userMessageHandlerService.checkTestMessage(userMessage.getServiceValue(), userMessage.getActionValue());
             userMessage.setTestMessage(testMessage);
 
-            if(splitAndJoin) {
+            if (splitAndJoin) {
                 saveSplitAndJoinMessage(backendName, messageId, userMessage, partInfos, messageStatus, pModeKey, legConfiguration);
             } else {
                 saveMessage(backendName, messageId, userMessage, partInfos, messageStatus, pModeKey, legConfiguration);
@@ -510,8 +513,15 @@ public class DatabaseMessageHandler implements MessageSubmitter, MessageRetrieve
                     .cause(e)
                     .mshRole(MSHRole.SENDING)
                     .build();
-        } catch (Exception e) {//TODO catch constraint violation for duplicate message id
-            throw e;
+        } catch (DataIntegrityViolationException e) {
+            LOG.error("Could not persist message [{}]", messageId, e);
+            throw EbMS3ExceptionBuilder.getInstance()
+                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0004)
+                    .message("Could not persist message [" + messageId + "]. It could be that you are submitting a message with an id which already exists.")
+                    .refToMessageId(messageId)
+                    .cause(e)
+                    .mshRole(MSHRole.SENDING)
+                    .build();
         }
     }
 

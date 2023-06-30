@@ -36,10 +36,6 @@ public class SignalMessageRawService {
         signalMessageRaw.setRawXML(rawXml);
         signalMessageRaw.setSignalMessage(signalMessage);
 
-        try {
-            signalMessageRawEnvelopeDao.create(signalMessageRaw);
-        } catch (Exception e) {//TODO catch a specific hibernate exception when we save with an existing primary key
-            throw new DomibusCoreException("SignalMessageRaw already exists for ID_PK: [" + signalMessageId + "]");
-        }
+        signalMessageRawEnvelopeDao.create(signalMessageRaw);
     }
 }

@@ -1,4 +1,4 @@
--- creates a Job that runs daily and creates partitions for the day a week from now.
+-- creates a Job that runs daily and creates daily partitions, for up to one week ahead.
 BEGIN
     DBMS_SCHEDULER.CREATE_JOB (
             job_name => '"GENERATE_PARTITIONS_JOB"',

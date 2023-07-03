@@ -110,36 +110,16 @@ public class DefaultDomainCryptoServiceSpiImpl extends Merlin implements DomainC
         try {
             initTrustStore();
         } catch (Exception ex) {
-            LOG.error("Exception while trying to initialize the domibus trust-store", ex);
+            LOG.error("Exception while trying to initialize the domibus truststore", ex);
         }
         try {
             initKeyStore();
         } catch (Exception ex) {
-            LOG.error("Exception while trying to initialize the domibus key-store", ex);
+            LOG.error("Exception while trying to initialize the domibus keystore", ex);
         }
         LOG.debug("Finished initializing the certificate provider for domain [{}]", domain);
     }
-
-    @Override
-    public KeyStore getTrustStore() {
-        KeyStore store = super.getTrustStore();
-        if (store == null) {
-            initTrustStore();
-            return super.getTrustStore();
-        }
-        return store;
-    }
-
-    @Override
-    public KeyStore getKeyStore() {
-        KeyStore store = super.getKeyStore();
-        if (store == null) {
-            initKeyStore();
-            return super.getKeyStore();
-        }
-        return store;
-    }
-
+    
     @Override
     public X509Certificate getCertificateFromKeyStore(String alias) throws KeyStoreException {
         return (X509Certificate) getKeyStore().getCertificate(alias);

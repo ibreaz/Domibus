@@ -126,7 +126,7 @@ public interface CertificateService {
      * @param persistenceInfo the info with file location, type and password
      * @throws CryptoException
      */
-    boolean replaceStore(KeyStoreContentInfo storeInfo, KeystorePersistenceInfo persistenceInfo);
+    boolean replaceStore(KeyStoreContentInfo storeInfo, KeystorePersistenceInfo persistenceInfo, boolean checkEqual);
 
     /**
      * Returns the truststore pointed by the location/password parameters
@@ -217,6 +217,5 @@ public interface CertificateService {
      */
     boolean isStoreChangedOnDisk(KeyStore store, KeystorePersistenceInfo persistenceInfo);
 
-    KeyStore getNewKeystore(String storeType) throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException;
-
+    KeyStore loadStore(KeyStoreContentInfo storeInfo);
 }

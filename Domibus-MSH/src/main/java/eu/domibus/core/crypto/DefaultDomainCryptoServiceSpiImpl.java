@@ -188,13 +188,13 @@ public class DefaultDomainCryptoServiceSpiImpl extends Merlin implements DomainC
     @Override
     public synchronized void replaceTrustStore(byte[] storeContent, String storeFileName, String storePassword) throws CryptoSpiException {
         replaceStore(storeContent, storeFileName, storePassword, DOMIBUS_TRUSTSTORE_NAME,
-                keystorePersistenceService::getTrustStorePersistenceInfo, this::reloadTrustStore);
+                keystorePersistenceService::getTrustStorePersistenceInfo, this::reloadTrustStore, this::getTrustStore);
     }
 
     @Override
     public synchronized void replaceKeyStore(byte[] storeContent, String storeFileName, String storePassword) throws CryptoSpiException {
         replaceStore(storeContent, storeFileName, storePassword, DOMIBUS_KEYSTORE_NAME,
-                keystorePersistenceService::getKeyStorePersistenceInfo, this::reloadKeyStore);
+                keystorePersistenceService::getKeyStorePersistenceInfo, this::reloadKeyStore, this::getKeyStore);
     }
 
     @Override
@@ -277,22 +277,24 @@ public class DefaultDomainCryptoServiceSpiImpl extends Merlin implements DomainC
         return removed;
     }
 
-    protected synchronized void replaceStore(byte[] storeContent, String storeFileName, String storePassword,
-                                             String storeName, Supplier<KeystorePersistenceInfo> persistenceInfoGetter, Runnable storeReloader) throws CryptoSpiException {
-        boolean replaced;
+    protected synchronized void replaceStore(byte[] storeContent, String storeFileName, String storePassword, String storeName,
+                                             Supplier<KeystorePersistenceInfo> persistenceInfoGetter, Runnable storeReloader,
+                                             Supplier<KeyStore> storeGetter) throws CryptoSpiException {
+        KeyStoreContentInfo storeContentInfo = certificateHelper.createStoreContentInfo(storeName, storeFileName, storeContent, storePassword);
+        KeyStore newStore = certificateService.loadStore(storeContentInfo);
+        if (securityUtil.areKeystoresIdentical(newStore, storeGetter.get())) {
+            LOG.info("Current in-memory store [{}] is identical with the new one, so no replacing.", storeName);
+            throw new SameResourceCryptoSpiException(storeName, storeFileName,
+                    String.format("Current store [%s] was not replaced with the content of the file [%s] because they are identical.", storeName, storeFileName));
+        }
+
         try {
-            KeyStoreContentInfo storeContentInfo = certificateHelper.createStoreContentInfo(storeName, storeFileName, storeContent, storePassword);
             KeystorePersistenceInfo persistenceInfo = persistenceInfoGetter.get();
-            replaced = certificateService.replaceStore(storeContentInfo, persistenceInfo);
+            certificateService.replaceStore(storeContentInfo, persistenceInfo, false);
         } catch (CryptoException ex) {
             throw new CryptoSpiException(String.format("Error while replacing the store [%s] with content of the file named [%s].", storeName, storeFileName), ex);
         }
 
-        if (!replaced) {
-            throw new SameResourceCryptoSpiException(storeName, storeFileName,
-                    String.format("Current store [%s] was not replaced with the content of the file [%s] because they are identical.",
-                            storeName, storeFileName));
-        }
         storeReloader.run();
     }
 

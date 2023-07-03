@@ -408,7 +408,7 @@ public class CertificateServiceImpl implements CertificateService {
     }
 
     @Override
-    public boolean replaceStore(KeyStoreContentInfo storeInfo, KeystorePersistenceInfo persistenceInfo) {
+    public boolean replaceStore(KeyStoreContentInfo storeInfo, KeystorePersistenceInfo persistenceInfo, boolean checkEqual) {
         String storeName = persistenceInfo.getName();
         KeyStore diskStore = getStore(persistenceInfo);
 
@@ -417,11 +417,13 @@ public class CertificateServiceImpl implements CertificateService {
             storeInfo.setType(certificateHelper.getStoreType(storeInfo.getFileName()));
         }
         try {
-            // probably move this in caller services
+            // move this in caller services??
             KeyStore uploadedStore = loadStore(storeInfo);
-            if (securityUtil.areKeystoresIdentical(uploadedStore, diskStore)) {
-                LOG.info("Current store [{}] is identical with the new one, so no replacing.", storeName);
-                return false;
+            if(checkEqual) {
+                if (securityUtil.areKeystoresIdentical(uploadedStore, diskStore)) {
+                    LOG.info("Current store [{}] is identical with the new one, so no replacing.", storeName);
+                    return false;
+                }
             }
             if (StringUtils.equals(storeInfo.getType(), persistenceInfo.getType())
                     && StringUtils.equals(storeInfo.getPassword(), persistenceInfo.getPassword())) {
@@ -431,27 +433,14 @@ public class CertificateServiceImpl implements CertificateService {
                 // we need to copy the certificates to a store with the same props as the ones on disk store
                 KeyStore destStore = getNewKeystore(persistenceInfo.getType());
                 copyStoreCertificates(uploadedStore, destStore);
-                    keystorePersistenceService.saveStore(destStore, persistenceInfo);
-                }
+                keystorePersistenceService.saveStore(destStore, persistenceInfo);
+            }
             LOG.info("Store [{}] successfully replaced with entries [{}].", storeName, getStoreEntries(diskStore));
 
             auditService.addStoreReplacedAudit(storeName);
             return true;
         } catch (Exception exc) {
             throw new CryptoException("Could not replace store " + storeName, exc);
-        }
-    }
-
-    private static void copyStoreCertificates(KeyStore srcStore, KeyStore destStore) {
-        try {
-            final Enumeration<String> aliases = srcStore.aliases();
-            while (aliases.hasMoreElements()) {
-                final String alias = aliases.nextElement();
-                final X509Certificate certificate = (X509Certificate) srcStore.getCertificate(alias);
-                destStore.setCertificateEntry(alias, certificate);
-            }
-        } catch (Exception e) {
-            throw new DomibusCertificateException("Error while copying certificates from source store", e);
         }
     }
 
@@ -527,10 +516,37 @@ public class CertificateServiceImpl implements CertificateService {
     }
 
     @Override
-    public KeyStore getNewKeystore(String storeType) throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException {
+    public KeyStore loadStore(KeyStoreContentInfo storeInfo) {
+        if (storeInfo == null) {
+            throw new ConfigurationException("Could not load a null store.");
+        }
+
+        try (InputStream contentStream = new ByteArrayInputStream(storeInfo.getContent())) {
+            KeyStore keystore = getNewKeystore(storeInfo.getType());
+            keystore.load(contentStream, storeInfo.getPassword().toCharArray());
+            return keystore;
+        } catch (Exception ex) {
+            throw new CryptoException("Could not load store named " + storeInfo.getName(), ex);
+        }
+    }
+
+    protected KeyStore getNewKeystore(String storeType) throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException {
         KeyStore instance = KeyStore.getInstance(storeType);
         instance.load(null, null);
         return instance;
+    }
+
+    protected void copyStoreCertificates(KeyStore srcStore, KeyStore destStore) {
+        try {
+            final Enumeration<String> aliases = srcStore.aliases();
+            while (aliases.hasMoreElements()) {
+                final String alias = aliases.nextElement();
+                final X509Certificate certificate = (X509Certificate) srcStore.getCertificate(alias);
+                destStore.setCertificateEntry(alias, certificate);
+            }
+        } catch (Exception e) {
+            throw new DomibusCertificateException("Error while copying certificates from source store", e);
+        }
     }
 
     protected boolean doAddCertificates(KeystorePersistenceInfo persistenceInfo, List<CertificateEntry> certificates, boolean overwrite) {
@@ -618,20 +634,6 @@ public class CertificateServiceImpl implements CertificateService {
             return true;
         } catch (final KeyStoreException e) {
             throw new ConfigurationException(e);
-        }
-    }
-
-    protected KeyStore loadStore(KeyStoreContentInfo storeInfo) {
-        if (storeInfo == null) {
-            throw new ConfigurationException("Could not load a null store.");
-        }
-
-        try (InputStream contentStream = new ByteArrayInputStream(storeInfo.getContent())) {
-            KeyStore keystore = getNewKeystore(storeInfo.getType());
-            keystore.load(contentStream, storeInfo.getPassword().toCharArray());
-            return keystore;
-        } catch (Exception ex) {
-            throw new CryptoException("Could not load store named " + storeInfo.getName(), ex);
         }
     }
 

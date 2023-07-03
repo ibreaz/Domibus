@@ -57,8 +57,8 @@
                 - Run as edelivery_user:
     @oracle-5.0-partition-migration-procedures.sql
     EXECUTE MIGRATE_5_0_1_PARTITIONED_TO_5_0_2;
-    @/home/maierga/Documents/tasks/tmp/new/oracle-5.0-partition-detail-tables.sql
-    @/home/maierga/Documents/tasks/tmp/new/oracle-5.0-create-partitions-job.sql
+    @oracle-5.0-partition-detail-tables.sql
+    @oracle-5.0-create-partitions-job.sql
 #### Situation B: partitioning an empty 5.0.2 database
 
                 - Run as edelivery_user:

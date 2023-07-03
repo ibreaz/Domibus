@@ -22,7 +22,7 @@
 - no changes needed
 #### Situation B: upgrading an existing 5.0.3 database, that contains user messages and was not partitioned
                     - Run as sys:
-    GRANT EXECUTE ON DBMS_LOCK TO domibus;
+    GRANT EXECUTE ON DBMS_LOCK TO <edelivery_user>;
 
                 - Run as edelivery_user:
     @oracle-5.0-partition-migration-procedures.sql

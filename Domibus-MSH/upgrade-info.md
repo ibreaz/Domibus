@@ -52,7 +52,7 @@
 #### Situation A: partitioning an existing 5.0.2 database, that contains user messages
 
                     - Run as sys:
-    GRANT EXECUTE ON DBMS_LOCK TO domibus;
+    GRANT EXECUTE ON DBMS_LOCK TO <edelivery_user>;
 
                 - Run as edelivery_user:
     @oracle-5.0-partition-migration-procedures.sql

@@ -263,7 +263,6 @@ public class DefaultDomainCryptoServiceSpiImpl extends Merlin implements DomainC
         KeyStoreContentInfo storeContentInfo = certificateHelper.createStoreContentInfo(storeName, storeFileName, storeContent, storePassword);
         KeyStore newStore = certificateService.loadStore(storeContentInfo);
         if (securityUtil.areKeystoresIdentical(newStore, storeGetter.get())) {
-            LOG.info("Current in-memory store [{}] is identical with the new one, so no replacing.", storeName);
             throw new SameResourceCryptoSpiException(storeName, storeFileName,
                     String.format("Current store [%s] was not replaced with the content of the file [%s] because they are identical.", storeName, storeFileName));
         }

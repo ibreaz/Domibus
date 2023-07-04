@@ -417,16 +417,13 @@ public class CertificateServiceImpl implements CertificateService {
             storeInfo.setType(certificateHelper.getStoreType(storeInfo.getFileName()));
         }
         try {
-            // move this in caller services??
             KeyStore uploadedStore = loadStore(storeInfo);
-            if(checkEqual) {
-                if (securityUtil.areKeystoresIdentical(uploadedStore, diskStore)) {
-                    LOG.info("Current store [{}] is identical with the new one, so no replacing.", storeName);
-                    return false;
-                }
+            if (checkEqual && securityUtil.areKeystoresIdentical(uploadedStore, diskStore)) {
+                LOG.info("Current store [{}] is identical with the new one, so no replacing.", storeName);
+                return false;
             }
-            if (StringUtils.equals(storeInfo.getType(), persistenceInfo.getType())
-                    && StringUtils.equals(storeInfo.getPassword(), persistenceInfo.getPassword())) {
+
+            if (sameProperties(storeInfo, persistenceInfo)) {
                 // same props, so just save the store on disk
                 keystorePersistenceService.saveStore(storeInfo, persistenceInfo);
             } else {
@@ -528,6 +525,11 @@ public class CertificateServiceImpl implements CertificateService {
         } catch (Exception ex) {
             throw new CryptoException("Could not load store named " + storeInfo.getName(), ex);
         }
+    }
+
+    private boolean sameProperties(KeyStoreContentInfo storeInfo, KeystorePersistenceInfo persistenceInfo) {
+        return StringUtils.equals(storeInfo.getType(), persistenceInfo.getType())
+                && StringUtils.equals(storeInfo.getPassword(), persistenceInfo.getPassword());
     }
 
     protected KeyStore getNewKeystore(String storeType) throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException {

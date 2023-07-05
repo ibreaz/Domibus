@@ -520,6 +520,7 @@ public class CertificateServiceImpl implements CertificateService {
 
         try (InputStream contentStream = new ByteArrayInputStream(storeInfo.getContent())) {
             KeyStore keystore = getNewKeystore(storeInfo.getType());
+            LOG.debug("Creating a new store [{}] to load content", storeInfo);
             keystore.load(contentStream, storeInfo.getPassword().toCharArray());
             return keystore;
         } catch (Exception ex) {
@@ -545,6 +546,7 @@ public class CertificateServiceImpl implements CertificateService {
                 final String alias = aliases.nextElement();
                 final X509Certificate certificate = (X509Certificate) srcStore.getCertificate(alias);
                 destStore.setCertificateEntry(alias, certificate);
+                LOG.debug("Copy certificate [{}] named [{}]", certificate, alias);
             }
         } catch (Exception e) {
             throw new DomibusCertificateException("Error while copying certificates from source store", e);

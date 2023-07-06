@@ -110,7 +110,7 @@ public class SoapServiceImpl implements SoapService {
             Document doc = dbf.newDocumentBuilder().newDocument();
             StaxToDOMConverter.readDocElements(doc, doc, reader);
             return doc.getDocumentElement();
-        } catch (ParserConfigurationException ex) {
+        } catch (ParserConfigurationException | XMLStreamException ex) {
             throw new ConverterException(ex);
         } catch (XMLStreamException ex) {
             throw new ConverterException(ex);

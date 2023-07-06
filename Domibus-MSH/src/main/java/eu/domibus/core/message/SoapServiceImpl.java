@@ -112,8 +112,6 @@ public class SoapServiceImpl implements SoapService {
             return doc.getDocumentElement();
         } catch (ParserConfigurationException | XMLStreamException ex) {
             throw new ConverterException(ex);
-        } catch (XMLStreamException ex) {
-            throw new ConverterException(ex);
         }
     }
 }

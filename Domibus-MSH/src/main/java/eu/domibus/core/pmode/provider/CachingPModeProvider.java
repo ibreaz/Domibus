@@ -18,12 +18,14 @@ import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.pull.PullMessageService;
 import eu.domibus.core.pmode.ProcessPartyExtractorProvider;
 import eu.domibus.core.pmode.ProcessTypePartyExtractor;
+import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import eu.domibus.messaging.XmlProcessingException;
 import eu.domibus.plugin.ProcessingType;
 import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Propagation;
@@ -196,7 +198,7 @@ public class CachingPModeProvider extends PModeProvider {
      * The match means that either there is no initiator and it is allowed
      * by configuration OR the initiator name matches
      *
-     * @param process                   the process containing the initiators
+     * @param process     the process containing the initiators
      * @param senderParty the senderParty
      */
     protected boolean matchInitiator(final Process process, final String senderParty) {
@@ -226,8 +228,8 @@ public class CachingPModeProvider extends PModeProvider {
     /**
      * The match requires that the responder exists in the process
      *
-     * @param process        the process containing the responder
-     * @param receiverParty  the receiverParty
+     * @param process       the process containing the responder
+     * @param receiverParty the receiverParty
      */
     protected boolean matchResponder(final Process process, final String receiverParty) {
         //Responder is always required for this method to return true
@@ -431,7 +433,7 @@ public class CachingPModeProvider extends PModeProvider {
      * @param legFilterCriteria
      * @return Set of {@link LegConfiguration} having no mismatch errors.
      */
-    protected  Set<LegConfiguration> filterMatchingLegConfigurations(List<Process> matchingProcessesList, LegFilterCriteria legFilterCriteria) {
+    protected Set<LegConfiguration> filterMatchingLegConfigurations(List<Process> matchingProcessesList, LegFilterCriteria legFilterCriteria) {
         Set<LegConfiguration> candidateLegs = new LinkedHashSet<>();
         Set<String> mismatchedMpcs = new HashSet<>();
         boolean foundMatchedMpc = false;
@@ -721,13 +723,17 @@ public class CachingPModeProvider extends PModeProvider {
 
     @Override
     public String getReceiverPartyEndpoint(Party receiverParty, String finalRecipient) {
-        String finalRecipientAPUrl = finalRecipientService.getEndpointURL(finalRecipient);
+        final boolean useDynamicDiscovery = BooleanUtils.isTrue(domibusPropertyProvider.getBooleanProperty(DynamicDiscoveryService.USE_DYNAMIC_DISCOVERY));
+        if (useDynamicDiscovery) {
+            //try to get the party URL from the cached final participant URLs
+            String finalRecipientAPUrl = finalRecipientService.getEndpointURL(finalRecipient);
 
-        if (StringUtils.isNotBlank(finalRecipientAPUrl)) {
-            LOG.debug("Determined from cache the endpoint URL [{}] for party [{}] and final recipient [{}]", finalRecipientAPUrl, receiverParty.getName(), finalRecipient);
-            return finalRecipientAPUrl;
+            if (StringUtils.isNotBlank(finalRecipientAPUrl)) {
+                LOG.debug("Determined from cache the endpoint URL [{}] for party [{}] and final recipient [{}]", finalRecipientAPUrl, receiverParty.getName(), finalRecipient);
+                return finalRecipientAPUrl;
+            }
         }
-
+        //in case of dynamic discovery, we default to the PMode endpoint which is added dynamically at runtime
         final String receiverPartyEndpoint = receiverParty.getEndpoint();
         LOG.debug("Determined from PMode the endpoint URL [{}] for party [{}]", receiverPartyEndpoint, receiverParty.getName());
         return receiverPartyEndpoint;
@@ -1061,7 +1067,7 @@ public class CachingPModeProvider extends PModeProvider {
         for (Process process : processes) {
             for (LegConfiguration legConfiguration : process.getLegs()) {
                 LOG.trace("Find Party in leg [{}]", legConfiguration.getName());
-                if (legConfiguration.getService()!= null && equalsIgnoreCase(legConfiguration.getService().getValue(), service)
+                if (legConfiguration.getService() != null && equalsIgnoreCase(legConfiguration.getService().getValue(), service)
                         && legConfiguration.getAction() != null && equalsIgnoreCase(legConfiguration.getAction().getValue(), action)) {
                     result.addAll(getProcessPartiesId(process, getCorrespondingPartiesFn));
                 }

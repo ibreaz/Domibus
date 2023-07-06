@@ -733,7 +733,7 @@ public class CachingPModeProvider extends PModeProvider {
                 return finalRecipientAPUrl;
             }
         }
-        //in case of dynamic discovery, we default to the endpoint from the PMode which is added dynamically at runtime
+        //in case of dynamic discovery, we default to the PMode endpoint which is added dynamically at runtime
         final String receiverPartyEndpoint = receiverParty.getEndpoint();
         LOG.debug("Determined from PMode the endpoint URL [{}] for party [{}]", receiverPartyEndpoint, receiverParty.getName());
         return receiverPartyEndpoint;

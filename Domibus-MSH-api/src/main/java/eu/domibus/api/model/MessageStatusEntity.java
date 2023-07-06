@@ -16,7 +16,8 @@ import javax.persistence.*;
 @Table(name = "TB_D_MESSAGE_STATUS")
 @NamedQuery(name = "MessageStatusEntity.findByStatus", hints = {
         @QueryHint(name = "org.hibernate.cacheRegion", value = CacheConstants.DICTIONARY_QUERIES),
-        @QueryHint(name = "org.hibernate.cacheable", value = "true")}, query = "select ms from MessageStatusEntity ms where ms.messageStatus=:MESSAGE_STATUS")
+        @QueryHint(name = "org.hibernate.cacheable", value = "true")
+    }, query = "select ms from MessageStatusEntity ms where ms.messageStatus=:MESSAGE_STATUS and :DOMAIN=:DOMAIN")
 @org.hibernate.annotations.Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
 public class MessageStatusEntity extends AbstractBaseEntity {
 

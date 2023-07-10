@@ -174,7 +174,7 @@
         <hazelcast-all.version>4.2.7</hazelcast-all.version>
 
         <!-- For increased readability, please leave these Java properties at the very end -->
-        <jdk.version>8</jdk.version>
+        <jdk.version>11</jdk.version>
         <maven.compiler.source>${jdk.version}</maven.compiler.source>
         <maven.compiler.target>${jdk.version}</maven.compiler.target>
         <javassist.version>3.28.0-GA</javassist.version>

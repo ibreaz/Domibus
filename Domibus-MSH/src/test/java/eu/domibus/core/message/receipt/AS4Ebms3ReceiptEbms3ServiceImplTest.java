@@ -140,21 +140,21 @@ public class AS4Ebms3ReceiptEbms3ServiceImplTest {
 
             soapResponseMessage.getSOAPPart();
             result = soapPart;
+
+            userMessage.getMessageId();
+            result = "1234";
         }};
 
         as4ReceiptService.generateReceipt(soapRequestMessage, userMessage, ReplyPattern.RESPONSE, false, false, false);
 
         new FullVerifications(as4ReceiptService) {{
             transformer.setParameter(anyString, any);
-            times = 3;
+            times = 4;
 
             transformer.transform(withAny(messageToReceiptTransform), withAny(domResult));
             times = 1;
 
             soapPart.setContent((Source) any);
-            times = 1;
-
-            as4ReceiptService.setMessagingId(soapResponseMessage, userMessage);
             times = 1;
         }};
     }
@@ -217,7 +217,7 @@ public class AS4Ebms3ReceiptEbms3ServiceImplTest {
 
         new FullVerifications() {{
             transformer.setParameter(anyString, any);
-            times = 3;
+            times = 4;
         }};
     }
 

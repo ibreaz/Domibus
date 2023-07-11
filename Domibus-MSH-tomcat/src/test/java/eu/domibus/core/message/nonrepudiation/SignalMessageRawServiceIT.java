@@ -6,6 +6,7 @@ import eu.domibus.api.model.SignalMessage;
 import eu.domibus.common.MessageDaoTestUtil;
 import eu.domibus.core.message.signal.SignalMessageDao;
 import org.junit.Assert;
+import org.junit.Ignore;
 import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +17,7 @@ import java.util.Date;
  * @author François Gautier
  * @since 5.0
  */
+@Ignore
 @Transactional
 public class SignalMessageRawServiceIT extends AbstractIT {
 

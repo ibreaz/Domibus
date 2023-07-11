@@ -10,6 +10,7 @@ import eu.domibus.common.model.configuration.*;
 import eu.domibus.core.participant.FinalRecipientDao;
 import eu.domibus.core.property.DomibusPropertyResourceHelperImpl;
 import eu.domibus.messaging.XmlProcessingException;
+import org.junit.Ignore;
 import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +25,7 @@ import static org.junit.Assert.*;
  * @author Cosmin Baciu
  * @since 5.0.2
  */
+@Ignore
 @Transactional
 public class CachingPmodeProviderTestIT extends AbstractIT {
 

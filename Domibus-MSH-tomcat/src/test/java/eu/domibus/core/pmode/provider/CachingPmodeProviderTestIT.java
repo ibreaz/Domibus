@@ -25,7 +25,6 @@ import static org.junit.Assert.*;
  * @author Cosmin Baciu
  * @since 5.0.2
  */
-@Ignore
 @Transactional
 public class CachingPmodeProviderTestIT extends AbstractIT {
 
@@ -64,6 +63,7 @@ public class CachingPmodeProviderTestIT extends AbstractIT {
         assertEquals(partyEndpoint, receiverPartyEndpoint);
     }
 
+    @Ignore //TODO: to be removed by EDELIVERY-11795
     @Test
     public void testGetFinalParticipantEndpointFromFinalParticipantEndpointURL() {
         final CachingPModeProvider pmodeProvider = (CachingPModeProvider) pModeProviderFactory.createDomainPModeProvider(domainContextProvider.getCurrentDomain());

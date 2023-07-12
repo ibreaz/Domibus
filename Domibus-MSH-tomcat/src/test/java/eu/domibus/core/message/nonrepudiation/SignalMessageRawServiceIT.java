@@ -17,7 +17,6 @@ import java.util.Date;
  * @author François Gautier
  * @since 5.0
  */
-@Ignore
 @Transactional
 public class SignalMessageRawServiceIT extends AbstractIT {
 
@@ -33,6 +32,7 @@ public class SignalMessageRawServiceIT extends AbstractIT {
     protected SignalMessageRawEnvelopeDao signalMessageRawEnvelopeDao;
 
 
+    @Ignore //TODO: to be removed by EDELIVERY-11795
     @Test
     public void noSignalFound() {
         try {

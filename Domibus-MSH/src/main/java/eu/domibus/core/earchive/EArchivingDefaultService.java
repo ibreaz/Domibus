@@ -202,11 +202,12 @@ public class EArchivingDefaultService implements DomibusEArchiveService {
         if (eArchiveBatchEntity == null) {
             throw new DomibusEArchiveException(DomibusCoreErrorCode.DOM_009, "EArchive batch not found batchId: [" + batchId + "]");
         }
-       ;
-        DomibusMessageCode messageCode;
+
         if (EArchiveBatchStatus.getNonArchivableBatchStatuses().contains(currentStatus)) {
             throw new DomibusEArchiveException("Cannot change the current batch status [" + currentStatus.name() + "] to [" + batchStatus.name() + "]. Only batches in QUEUED or EXPORTED statuses are allowed to change the status.");
         }
+
+        DomibusMessageCode messageCode;
         if (batchStatus == EArchiveBatchStatus.ARCHIVED) {
             messageCode = DomibusMessageCode.BUS_ARCHIVE_BATCH_ARCHIVED_NOTIFICATION_RECEIVED;
             // submit jms message to update batch messages to "archived"

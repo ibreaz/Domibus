@@ -304,6 +304,6 @@ public class EArchivingDefaultServiceIT extends AbstractIT {
     public void testSetBatchClientStatusFail() {
         Assert.assertEquals(EArchiveBatchStatus.FAILED, batch2.getEArchiveBatchStatus());
         String message = UUID.randomUUID().toString();
-        eArchivingService.setBatchClientStatus(batch1.getBatchId(), EArchiveBatchStatus.FAILED, EArchiveBatchStatus.ARCHIVED, message);
+        eArchivingService.setBatchClientStatus(batch2.getBatchId(), EArchiveBatchStatus.FAILED, EArchiveBatchStatus.ARCHIVED, message);
     }
 }

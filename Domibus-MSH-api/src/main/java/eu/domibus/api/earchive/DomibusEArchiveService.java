@@ -64,5 +64,5 @@ public interface DomibusEArchiveService {
 
     EArchiveBatchRequestDTO getBatch(String batchId);
 
-    EArchiveBatchRequestDTO setBatchClientStatus(String batchId, EArchiveBatchStatus batchStatus, String message);
+    EArchiveBatchRequestDTO setBatchClientStatus(String batchId, EArchiveBatchStatus currentStatus, EArchiveBatchStatus newBatchStatus, String message);
 }

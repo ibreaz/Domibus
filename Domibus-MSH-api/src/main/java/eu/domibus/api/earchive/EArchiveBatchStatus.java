@@ -1,5 +1,8 @@
 package eu.domibus.api.earchive;
 
+import java.util.Arrays;
+import java.util.List;
+
 /**
  * @author François Gautier
  * @since 5.0
@@ -39,5 +42,16 @@ public enum EArchiveBatchStatus {
      *
      * Deletes only filesystem data!
      */
-    DELETED,
+    DELETED;
+
+    public static List<EArchiveBatchStatus> getNonArchivableBatchStatuses() {
+        return Arrays.asList(
+                QUEUED,
+                STARTED,
+                FAILED,
+                EXPIRED,
+                ARCHIVED,
+                ARCHIVE_FAILED,
+                DELETED);
+    }
 }

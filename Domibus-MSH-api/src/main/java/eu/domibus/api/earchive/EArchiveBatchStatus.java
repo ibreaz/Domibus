@@ -46,7 +46,6 @@ public enum EArchiveBatchStatus {
 
     public static List<EArchiveBatchStatus> getNonArchivableBatchStatuses() {
         return Arrays.asList(
-                QUEUED,
                 STARTED,
                 FAILED,
                 EXPIRED,

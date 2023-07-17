@@ -3,6 +3,7 @@ package eu.domibus.core.ebms3.receiver;
 import eu.domibus.api.ebms3.model.Ebms3Messaging;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.common.ErrorCode;
+import eu.domibus.core.crypto.spi.model.AuthenticationException;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.ebms3.mapper.Ebms3Converter;
@@ -79,7 +80,7 @@ public class FaultInHandler extends AbstractFaultHandler {
         }
 
         final Exception exception = (Exception) context.get(Exception.class.getName());
-        final Throwable cause = exception.getCause();
+        Throwable cause = exception.getCause();
         EbMS3Exception ebMS3Exception = null;
         final String messageId = (String) PhaseInterceptorChain.getCurrentMessage().getContextualProperty("ebms.messageid");
 
@@ -106,6 +107,11 @@ public class FaultInHandler extends AbstractFaultHandler {
 
                         ErrorCode.EbMS3ErrorCode ebMS3ErrorCode = ErrorCode.EbMS3ErrorCode.EBMS_0004;
                         String errorMessage = "unknown error occurred";
+
+                        if (cause instanceof AuthenticationException) {
+                            cause = cause.getCause();
+                        }
+
                         if (cause instanceof WSSecurityException) {
                             errorMessage = cause.getMessage();
                             ebMS3ErrorCode = ErrorCode.EbMS3ErrorCode.EBMS_0103;
@@ -124,11 +130,11 @@ public class FaultInHandler extends AbstractFaultHandler {
             } else {
                 ebMS3Exception = (EbMS3Exception) cause;
             }
-            if (ebMS3Exception != null){
+            if (ebMS3Exception != null) {
                 if (StringUtils.isBlank(ebMS3Exception.getRefToMessageId()) && StringUtils.isNotBlank(messageId)) {
                     ebMS3Exception.setRefToMessageId(messageId);
                 }
-        }
+            }
             this.processEbMSError(context, ebMS3Exception);
 
         } else {
@@ -175,7 +181,7 @@ public class FaultInHandler extends AbstractFaultHandler {
         context.setMessage(soapMessageWithEbMS3Error);
 
         final Ebms3Messaging ebms3Messaging = this.extractMessaging(soapMessageWithEbMS3Error);
-        if(ebms3Messaging == null) {
+        if (ebms3Messaging == null) {
             LOG.trace("Messaging header is null, error log not created");
             return;
         }

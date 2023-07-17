@@ -282,7 +282,7 @@ public class DomibusEArchiveExtResource {
      * @param batchStatus: Status of the batch ARCHIVED if successfully archived or  FAILED if archival system fail to archive it
      * @return status of the queued export request
      */
-    @Operation(summary = "Sets final status to batch as archived or failed.",
+    @Operation(summary = "Sets final status of batches in EXPORTED status to batch as ARCHIVED or ARCHIVE_FAILED.",
             description = "This REST endpoint will be used by the archiving client to confirm that a batch was archived " +
                     "successfully or that it failed to archive it. The request contains the batch identifier which allows " +
                     "Domibus to identify all messages in the batch to mark them as archived or failed and eligible for purging. " +
@@ -310,7 +310,7 @@ public class DomibusEArchiveExtResource {
             EArchiveBatchStatus currentStatus = EArchiveBatchStatus.valueOf(batch.getStatus().name());
 
             if (EArchiveBatchStatus.getNonArchivableBatchStatuses().contains(currentStatus)) {
-                throw new DomibusEArchiveException("Cannot change the current batch status [" + currentStatus.name() + "] to [" + newBatchStatus.name() + "]. Only batches in EXPORTED statuses are allowed to change the status.");
+                throw new DomibusEArchiveException("Cannot change the current batch status [" + currentStatus.name() + "] to [" + newBatchStatus.name() + "]. Only batches in EXPORTED status are allowed to change the status.");
             }
         }
     }

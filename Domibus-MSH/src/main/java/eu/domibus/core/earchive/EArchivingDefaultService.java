@@ -196,26 +196,25 @@ public class EArchivingDefaultService implements DomibusEArchiveService {
 
     @Override
     @Transactional
-    public EArchiveBatchRequestDTO setBatchClientStatus(String batchId, @NotNull EArchiveBatchStatus newBatchStatus, String message) {
-        LOG.debug("Got status notification with status: [{}] and message: [{}] for batchId: [{}]", newBatchStatus, message, batchId);
+    public EArchiveBatchRequestDTO setBatchClientStatus(String batchId, @NotNull EArchiveBatchStatus batchStatus, String message) {
+        LOG.debug("Got status notification with status: [{}] and message: [{}] for batchId: [{}]", batchStatus, message, batchId);
         EArchiveBatchEntity eArchiveBatchEntity = eArchiveBatchDao.findEArchiveBatchByBatchId(batchId);
         if (eArchiveBatchEntity == null) {
             throw new DomibusEArchiveException(DomibusCoreErrorCode.DOM_009, "EArchive batch not found batchId: [" + batchId + "]");
         }
-
         DomibusMessageCode messageCode;
-        if (newBatchStatus == EArchiveBatchStatus.ARCHIVED) {
+        if (batchStatus == EArchiveBatchStatus.ARCHIVED) {
             messageCode = DomibusMessageCode.BUS_ARCHIVE_BATCH_ARCHIVED_NOTIFICATION_RECEIVED;
             // submit jms message to update batch messages to "archived"
             eArchiveBatchDispatcherService.enqueueEArchive(eArchiveBatchEntity, domainContextProvider.getCurrentDomain(), EArchiveBatchStatus.ARCHIVED.name());
-        } else if (newBatchStatus == EArchiveBatchStatus.ARCHIVE_FAILED) {
+        } else if (batchStatus == EArchiveBatchStatus.ARCHIVE_FAILED) {
             messageCode = DomibusMessageCode.BUS_ARCHIVE_BATCH_ERROR_NOTIFICATION_RECEIVED;
         } else {
-            throw new DomibusEArchiveException("Client submitted invalid batch status [" + newBatchStatus + "] for batchId: [" + batchId + "]. " +
+            throw new DomibusEArchiveException("Client submitted invalid batch status [" + batchStatus + "] for batchId: [" + batchId + "]. " +
                     "Only ARCHIVED and ARCHIVE_FAILED are allowed!");
         }
 
-        EArchiveBatchEntity result = eArchiveBatchDao.setStatus(eArchiveBatchEntity, newBatchStatus, message, messageCode.getCode());
+        EArchiveBatchEntity result = eArchiveBatchDao.setStatus(eArchiveBatchEntity, batchStatus, message, messageCode.getCode());
         LOG.businessInfo(messageCode, batchId, message);
         return eArchiveBatchMapper.eArchiveBatchRequestEntityToDto(result);
     }

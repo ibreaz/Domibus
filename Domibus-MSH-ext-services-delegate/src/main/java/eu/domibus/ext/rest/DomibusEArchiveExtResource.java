@@ -1,6 +1,7 @@
 package eu.domibus.ext.rest;
 
 import eu.domibus.api.earchive.DomibusEArchiveException;
+import eu.domibus.api.earchive.EArchiveBatchStatus;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.ext.domain.ErrorDTO;
 import eu.domibus.ext.domain.archive.*;
@@ -296,12 +297,23 @@ public class DomibusEArchiveExtResource {
         LOG.info("Set client's final status [{}] for batch with ID: [{}] and message [{}].", batchStatus, batchId, message);
         //not covered
         try {
+            validateBatchArchiveStatus(batchId, batchStatus);
             return domibusEArchiveExtService.setBatchClientStatus(batchId, batchStatus, message);
         } catch (DomibusEArchiveException coreEArchiveException) {
             throw new DomibusEArchiveExtException(extExceptionHelper.identifyExtErrorCodeFromCoreErrorCode(coreEArchiveException.getError()), coreEArchiveException.getMessage(), coreEArchiveException);
         }
     }
 
+    private void validateBatchArchiveStatus(String batchId, BatchArchiveStatusType newBatchStatus) {
+        BatchDTO batch = domibusEArchiveExtService.getBatch(batchId);
+        if (batch.getStatus() != null) {
+            EArchiveBatchStatus currentStatus = EArchiveBatchStatus.valueOf(batch.getStatus().name());
+
+            if (EArchiveBatchStatus.getNonArchivableBatchStatuses().contains(currentStatus)) {
+                throw new DomibusEArchiveException("Cannot change the current batch status [" + currentStatus.name() + "] to [" + newBatchStatus.name() + "]. Only batches in EXPORTED statuses are allowed to change the status.");
+            }
+        }
+    }
     /**
      * Get messages which were not archived within a specific period
      * <p>

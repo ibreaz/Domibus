@@ -196,15 +196,11 @@ public class EArchivingDefaultService implements DomibusEArchiveService {
 
     @Override
     @Transactional
-    public EArchiveBatchRequestDTO setBatchClientStatus(String batchId, EArchiveBatchStatus currentStatus, @NotNull EArchiveBatchStatus newBatchStatus, String message) {
+    public EArchiveBatchRequestDTO setBatchClientStatus(String batchId, @NotNull EArchiveBatchStatus newBatchStatus, String message) {
         LOG.debug("Got status notification with status: [{}] and message: [{}] for batchId: [{}]", newBatchStatus, message, batchId);
         EArchiveBatchEntity eArchiveBatchEntity = eArchiveBatchDao.findEArchiveBatchByBatchId(batchId);
         if (eArchiveBatchEntity == null) {
             throw new DomibusEArchiveException(DomibusCoreErrorCode.DOM_009, "EArchive batch not found batchId: [" + batchId + "]");
-        }
-
-        if (EArchiveBatchStatus.getNonArchivableBatchStatuses().contains(currentStatus)) {
-            throw new DomibusEArchiveException("Cannot change the current batch status [" + currentStatus.name() + "] to [" + newBatchStatus.name() + "]. Only batches in QUEUED or EXPORTED statuses are allowed to change the status.");
         }
 
         DomibusMessageCode messageCode;

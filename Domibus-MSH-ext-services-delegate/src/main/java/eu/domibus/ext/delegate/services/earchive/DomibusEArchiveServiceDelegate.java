@@ -116,10 +116,8 @@ public class DomibusEArchiveServiceDelegate implements DomibusEArchiveExtService
 
     @Override
     public BatchStatusDTO setBatchClientStatus(String batchId, BatchArchiveStatusType batchStatus, String message) {
-        EArchiveBatchStatus newStatus = EArchiveBatchStatus.valueOf(batchStatus.name());
-        EArchiveBatchRequestDTO batch = domibusEArchiveService.getBatch(batchId);
-        EArchiveBatchStatus currentStatus = EArchiveBatchStatus.valueOf(batch.getStatus());
-        EArchiveBatchRequestDTO batchDTO = domibusEArchiveService.setBatchClientStatus(batchId, currentStatus, newStatus, message);
+        EArchiveBatchStatus status = EArchiveBatchStatus.valueOf(batchStatus.name());
+        EArchiveBatchRequestDTO batchDTO = domibusEArchiveService.setBatchClientStatus(batchId, status, message);
         return eArchiveExtMapper.archiveBatchToBatchStatus(batchDTO);
     }
 

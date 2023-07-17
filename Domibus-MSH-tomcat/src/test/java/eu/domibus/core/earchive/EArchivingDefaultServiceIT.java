@@ -1,7 +1,10 @@
 package eu.domibus.core.earchive;
 
 import eu.domibus.AbstractIT;
-import eu.domibus.api.earchive.*;
+import eu.domibus.api.earchive.EArchiveBatchFilter;
+import eu.domibus.api.earchive.EArchiveBatchRequestDTO;
+import eu.domibus.api.earchive.EArchiveBatchStatus;
+import eu.domibus.api.earchive.EArchiveRequestType;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.common.JPAConstants;
 import eu.domibus.common.MessageDaoTestUtil;
@@ -288,22 +291,15 @@ public class EArchivingDefaultServiceIT extends AbstractIT {
     }
 
     @Test
-    public void testSetBatchClientStatus() {
+    public void testSetBatchClientStatusFail() {
         // given
-        Assert.assertEquals(EArchiveBatchStatus.EXPORTED, batch1.getEArchiveBatchStatus());
+        Assert.assertNotEquals(EArchiveBatchStatus.ARCHIVE_FAILED, batch1.getEArchiveBatchStatus());
         String message = UUID.randomUUID().toString();
         // when
-        eArchivingService.setBatchClientStatus(batch1.getBatchId(), EArchiveBatchStatus.EXPORTED, EArchiveBatchStatus.ARCHIVED, message);
+        eArchivingService.setBatchClientStatus(batch1.getBatchId(), EArchiveBatchStatus.ARCHIVE_FAILED, message);
         //then
         EArchiveBatchEntity batchUpdated = eArchiveBatchDao.findEArchiveBatchByBatchId(batch1.getBatchId());
-        Assert.assertEquals(EArchiveBatchStatus.ARCHIVED, batchUpdated.getEArchiveBatchStatus());
+        Assert.assertEquals(EArchiveBatchStatus.ARCHIVE_FAILED, batchUpdated.getEArchiveBatchStatus());
         Assert.assertEquals(message, batchUpdated.getMessage());
-    }
-
-    @Test(expected = DomibusEArchiveException.class)
-    public void testSetBatchClientStatusFail() {
-        Assert.assertEquals(EArchiveBatchStatus.FAILED, batch2.getEArchiveBatchStatus());
-        String message = UUID.randomUUID().toString();
-        eArchivingService.setBatchClientStatus(batch2.getBatchId(), EArchiveBatchStatus.FAILED, EArchiveBatchStatus.ARCHIVED, message);
     }
 }

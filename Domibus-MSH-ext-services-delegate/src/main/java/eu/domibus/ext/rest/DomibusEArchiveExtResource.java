@@ -306,12 +306,13 @@ public class DomibusEArchiveExtResource {
 
     private void validateBatchArchiveStatus(String batchId, BatchArchiveStatusType newBatchStatus) {
         BatchDTO batch = domibusEArchiveExtService.getBatch(batchId);
-        if (batch.getStatus() != null) {
-            EArchiveBatchStatus currentStatus = EArchiveBatchStatus.valueOf(batch.getStatus().name());
+        if (batch == null) {
+            throw new DomibusEArchiveException("Couldn't find the batch with batch Id [" + batchId + "].");
+        }
+        EArchiveBatchStatus currentStatus = EArchiveBatchStatus.valueOf(batch.getStatus().name());
 
-            if (EArchiveBatchStatus.getNonArchivableBatchStatuses().contains(currentStatus)) {
-                throw new DomibusEArchiveException("Cannot change the current batch status [" + currentStatus.name() + "] to [" + newBatchStatus.name() + "]. Only batches in EXPORTED status are allowed to change the status.");
-            }
+        if (EArchiveBatchStatus.getNonArchivableBatchStatuses().contains(currentStatus)) {
+            throw new DomibusEArchiveException("Cannot change the current batch status [" + currentStatus.name() + "] to [" + newBatchStatus.name() + "]. Only batches in [" + EArchiveBatchStatus.EXPORTED + "] status are allowed to change the status.");
         }
     }
     /**

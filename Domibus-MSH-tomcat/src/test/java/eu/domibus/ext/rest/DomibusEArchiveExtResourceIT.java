@@ -232,7 +232,7 @@ public class DomibusEArchiveExtResourceIT extends AbstractIT {
                 .andReturn();
         // then
         String content = result.getResponse().getContentAsString();
-        Assert.assertEquals("{\"message\":\"DOM_00[1]:Couldn't find the batch with batch Id [unknown].\"}", content);
+        Assert.assertEquals("{\"message\":\"[DOM_001]:Couldn't find the batch with batch Id [unknown].\"}", content);
     }
 
     @Test
@@ -249,7 +249,7 @@ public class DomibusEArchiveExtResourceIT extends AbstractIT {
                 .andReturn();
         // then
         String content = result.getResponse().getContentAsString();
-        Assert.assertEquals("{\"message\":\"DOM_00[1]:Cannot change the current batch status [FAILED] to [ARCHIVED]. Only batches in [EXPORTED] status are allowed to change the status.\"}", content);
+        Assert.assertEquals("{\"message\":\"[DOM_001]:Cannot change the current batch status [FAILED] to [ARCHIVED]. Only batches in [EXPORTED] status are allowed to change the status.\"}", content);
     }
 
     @Test

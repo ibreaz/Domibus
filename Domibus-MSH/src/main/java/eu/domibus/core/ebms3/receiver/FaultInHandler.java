@@ -86,7 +86,7 @@ public class FaultInHandler extends AbstractFaultHandler {
 
         if (exception instanceof ConverterException) {
             ebMS3Exception = EbMS3ExceptionBuilder.getInstance()
-                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0065)
+                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0004)
                     .message(cause.getMessage())
                     .cause(cause)
                     .mshRole(MSHRole.RECEIVING)

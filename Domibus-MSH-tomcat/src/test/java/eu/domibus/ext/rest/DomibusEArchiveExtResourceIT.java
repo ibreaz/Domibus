@@ -233,7 +233,7 @@ public class DomibusEArchiveExtResourceIT extends AbstractIT {
                 .andReturn();
         // then
         String content = result.getResponse().getContentAsString();
-        Assert.assertEquals("{\"message\":\"[DOM_009]:EArchive batch not found batchId: [unknown]\"}", content);
+        Assert.assertEquals("{\"message\":\"DOM_00[1]:Couldn't find the batch with batch Id [unknown].\"}", content);
     }
 
     @Test
@@ -241,7 +241,7 @@ public class DomibusEArchiveExtResourceIT extends AbstractIT {
     public void testClose_ARCHIVED() throws Exception {
 
         // when
-        MvcResult result = mockMvc.perform(put(TEST_ENDPOINT_BATCH_CLOSE, batch1.getBatchId())
+        MvcResult result = mockMvc.perform(put(TEST_ENDPOINT_BATCH_CLOSE, batch3.getBatchId())
                         .with(httpBasic(TEST_PLUGIN_USERNAME, TEST_PLUGIN_PASSWORD))
                         .with(csrf())
                         .param("status", "ARCHIVED")
@@ -251,7 +251,7 @@ public class DomibusEArchiveExtResourceIT extends AbstractIT {
                 .andReturn();
         // then
         String content = result.getResponse().getContentAsString();
-        Assert.assertTrue(StringUtils.contains(content, batch1.getBatchId()) && StringUtils.contains(content, "ARCHIVED"));
+        Assert.assertTrue(StringUtils.contains(content, batch3.getBatchId()) && StringUtils.contains(content, "ARCHIVED"));
     }
 
     @Test

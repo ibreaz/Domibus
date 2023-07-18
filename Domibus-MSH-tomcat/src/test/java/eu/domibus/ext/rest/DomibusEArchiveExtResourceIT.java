@@ -221,7 +221,6 @@ public class DomibusEArchiveExtResourceIT extends AbstractIT {
     @Test
     @Transactional
     public void testClose_notFound() throws Exception {
-
         // when
         MvcResult result = mockMvc.perform(put(TEST_ENDPOINT_BATCH_CLOSE, "unknown")
                         .with(httpBasic(TEST_PLUGIN_USERNAME, TEST_PLUGIN_PASSWORD))
@@ -233,13 +232,12 @@ public class DomibusEArchiveExtResourceIT extends AbstractIT {
                 .andReturn();
         // then
         String content = result.getResponse().getContentAsString();
-        Assert.assertEquals("{\"message\":\"DOM_00[1]:Couldn't find the batch with batch Id [unknown].\"}", content);
+        Assert.assertEquals("{\"message\":\"[DOM_001]:Couldn't find the batch with batch Id [unknown].\"}", content);
     }
 
     @Test
     @Transactional
     public void testClose_FAILED() throws Exception {
-
         // when
         MvcResult result = mockMvc.perform(put(TEST_ENDPOINT_BATCH_CLOSE, batch2.getBatchId())
                         .with(httpBasic(TEST_PLUGIN_USERNAME, TEST_PLUGIN_PASSWORD))
@@ -251,13 +249,12 @@ public class DomibusEArchiveExtResourceIT extends AbstractIT {
                 .andReturn();
         // then
         String content = result.getResponse().getContentAsString();
-        Assert.assertEquals("{\"message\":\"DOM_00[1]:Cannot change the current batch status FAILED to ARCHIVED. Only batches in EXPORTED status are allowed to change the status.\"}", content);
+        Assert.assertEquals("{\"message\":\"[DOM_001]:Cannot change the current batch status [FAILED] to [ARCHIVED]. Only batches in [EXPORTED] status are allowed to change the status.\"}", content);
     }
 
     @Test
     @Transactional
     public void testClose_ARCHIVED() throws Exception {
-
         // when
         MvcResult result = mockMvc.perform(put(TEST_ENDPOINT_BATCH_CLOSE, batch3.getBatchId())
                         .with(httpBasic(TEST_PLUGIN_USERNAME, TEST_PLUGIN_PASSWORD))

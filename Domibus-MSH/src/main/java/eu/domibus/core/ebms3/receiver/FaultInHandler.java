@@ -3,7 +3,6 @@ package eu.domibus.core.ebms3.receiver;
 import eu.domibus.api.ebms3.model.Ebms3Messaging;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.common.ErrorCode;
-import eu.domibus.core.crypto.spi.model.AuthenticationException;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.ebms3.mapper.Ebms3Converter;
@@ -19,6 +18,7 @@ import eu.domibus.logging.DomibusMessageCode;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.cxf.phase.PhaseInterceptorChain;
 import org.apache.cxf.ws.policy.PolicyException;
+import org.apache.neethi.builders.converters.ConverterException;
 import org.apache.wss4j.common.ext.WSSecurityException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -84,6 +84,15 @@ public class FaultInHandler extends AbstractFaultHandler {
         EbMS3Exception ebMS3Exception = null;
         final String messageId = (String) PhaseInterceptorChain.getCurrentMessage().getContextualProperty("ebms.messageid");
 
+        if (exception instanceof ConverterException) {
+            ebMS3Exception = EbMS3ExceptionBuilder.getInstance()
+                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0065)
+                    .message(cause.getMessage())
+                    .cause(cause)
+                    .mshRole(MSHRole.RECEIVING)
+                    .build();
+        }
+
         if (cause != null) {
 
             if (!(cause instanceof EbMS3Exception)) {
@@ -108,7 +117,7 @@ public class FaultInHandler extends AbstractFaultHandler {
                         ErrorCode.EbMS3ErrorCode ebMS3ErrorCode = ErrorCode.EbMS3ErrorCode.EBMS_0004;
                         String errorMessage = "unknown error occurred";
 
-                        if (cause instanceof AuthenticationException) {
+                        if (cause instanceof eu.domibus.core.crypto.spi.model.AuthenticationException) {
                             cause = cause.getCause();
                         }
 

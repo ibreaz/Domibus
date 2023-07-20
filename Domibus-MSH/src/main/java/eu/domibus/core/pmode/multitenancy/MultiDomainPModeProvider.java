@@ -380,4 +380,9 @@ public class MultiDomainPModeProvider extends PModeProvider {
     public String getLegConfigurationNameFromPModeKey(String pModeKey) {
         return getCurrentPModeProvider().getLegConfigurationNameFromPModeKey(pModeKey);
     }
+
+    @Override
+    public boolean hasLegWithSplittingConfiguration() {
+        return getCurrentPModeProvider().hasLegWithSplittingConfiguration();
+    }
 }

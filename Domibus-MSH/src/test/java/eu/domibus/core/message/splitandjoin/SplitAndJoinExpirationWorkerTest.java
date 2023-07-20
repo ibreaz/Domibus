@@ -49,6 +49,8 @@ public class SplitAndJoinExpirationWorkerTest {
         new Expectations() {{
             configurationDAO.configurationExists();
             result = true;
+            pModeProvider.hasLegWithSplittingConfiguration();
+            result = true;
         }};
 
         splitAndJoinExpirationWorker.executeJob(context, domain);

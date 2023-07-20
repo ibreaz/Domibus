@@ -53,6 +53,22 @@
                                     <sourceFile>${basedir}/src/main/resources/db/scripts/oracle-VERSION-multi-tenancy-rights.sql</sourceFile>
                                     <destinationFile>${project.build.directory}/db/scripts/oracle-${project.version}-multi-tenancy-rights.sql</destinationFile>
                                 </fileSet>
+                                <fileSet>
+                                    <sourceFile>${basedir}/src/main/resources/db/partitioning/oracle/oracle-5.0.5-partitioning-fix.ddl</sourceFile>
+                                    <destinationFile>${project.build.directory}/sql-scripts/oracle-5.0.5-partitioning-fix.ddl</destinationFile>
+                                </fileSet>
+                                <fileSet>
+                                    <sourceFile>${basedir}/src/main/resources/db/partitioning/oracle/common/oracle-5.0-create-partitions-job.sql</sourceFile>
+                                    <destinationFile>${project.build.directory}/db/scripts/oracle-5.0-create-partitions-job.sql</destinationFile>
+                                </fileSet>
+                                <fileSet>
+                                    <sourceFile>${basedir}/src/main/resources/db/partitioning/oracle/common/oracle-5.0-partition-detail-tables.sql</sourceFile>
+                                    <destinationFile>${project.build.directory}/db/scripts/oracle-5.0-partition-detail-tables.sql</destinationFile>
+                                </fileSet>
+                                <fileSet>
+                                    <sourceFile>${basedir}/src/main/resources/db/partitioning/oracle/common/oracle-5.0-partition-migration-procedures.sql</sourceFile>
+                                    <destinationFile>${project.build.directory}/db/scripts/oracle-5.0-partition-migration-procedures.sql</destinationFile>
+                                </fileSet>
                             </fileSets>
                         </configuration>
                     </execution>
@@ -85,16 +101,10 @@
                 <version>${liquibase.version}</version>
                 <configuration>
                     <outputFileEncoding>UTF-8</outputFileEncoding>
-                    <expressionVars>
-                        <property>
-                            <name>DomibusVersion</name>
-                            <value>${project.version}</value>
-                        </property>
-                        <property>
-                            <name>DomibusBuildTime</name>
-                            <value>${timestamp}</value>
-                        </property>
-                    </expressionVars>
+                    <expressionVariables>
+                        <DomibusVersion>${project.version}</DomibusVersion>
+                        <DomibusBuildTime>${timestamp}</DomibusBuildTime>
+                    </expressionVariables>
                </configuration>
                <executions>
                    <execution>
@@ -340,6 +350,9 @@
                            <migrationSqlOutputFile>
                                ${project.build.directory}/sql-scripts/mysql-5.0.4-to-5.0.5-migration.ddl
                            </migrationSqlOutputFile>
+                           <expressionVariables>
+                               <DomibusVersion>5.0.5</DomibusVersion>
+                           </expressionVariables>
                        </configuration>
                    </execution>
                    <execution>
@@ -356,8 +369,11 @@
                                offline:oracle?version=11.2.0&amp;changeLogFile=${project.build.directory}/liquibase/changelog-5.0.5-delta.oracle
                            </url>
                            <migrationSqlOutputFile>
-                               ${project.build.directory}/sql-scripts/oracle-5.0.4-to-5.0.5-migration.ddl
+                               ${project.build.directory}/sql-scripts/oracle-5.0.4-to-5.0.5-migration-fix.ddl
                            </migrationSqlOutputFile>
+                           <expressionVariables>
+                               <DomibusVersion>5.0.5</DomibusVersion>
+                           </expressionVariables>
                        </configuration>
                    </execution>
                    <!-- delta 5.0.4 to 5.0.5 ends here -->
@@ -379,6 +395,9 @@
                            <migrationSqlOutputFile>
                                ${project.build.directory}/sql-scripts/mysql-5.0.3-to-5.0.4-migration.ddl
                            </migrationSqlOutputFile>
+                           <expressionVariables>
+                               <DomibusVersion>5.0.4</DomibusVersion>
+                           </expressionVariables>
                        </configuration>
                    </execution>
                    <execution>
@@ -397,6 +416,9 @@
                            <migrationSqlOutputFile>
                                ${project.build.directory}/sql-scripts/oracle-5.0.3-to-5.0.4-migration.ddl
                            </migrationSqlOutputFile>
+                           <expressionVariables>
+                               <DomibusVersion>5.0.4</DomibusVersion>
+                           </expressionVariables>
                        </configuration>
                    </execution>
                    <!-- delta 5.0.3 to 5.0.4 ends here -->
@@ -421,6 +443,9 @@
                            <migrationSqlOutputFile>
                                ${project.build.directory}/sql-scripts/mysql-5.0.1-to-5.0.2-migration.ddl
                            </migrationSqlOutputFile>
+                           <expressionVariables>
+                               <DomibusVersion>5.0.2</DomibusVersion>
+                           </expressionVariables>
                        </configuration>
                    </execution>
                    <execution>
@@ -439,6 +464,9 @@
                            <migrationSqlOutputFile>
                                ${project.build.directory}/sql-scripts/oracle-5.0.1-to-5.0.2-migration.ddl
                            </migrationSqlOutputFile>
+                           <expressionVariables>
+                               <DomibusVersion>5.0.2</DomibusVersion>
+                           </expressionVariables>
                        </configuration>
                    </execution>
                    <!-- delta 5.0.1 to 5.0.2 ends here -->
@@ -460,6 +488,9 @@
                            <migrationSqlOutputFile>
                                ${project.build.directory}/sql-scripts/mysql-5.0-to-5.0.1-migration.ddl
                            </migrationSqlOutputFile>
+                           <expressionVariables>
+                               <DomibusVersion>5.0.1</DomibusVersion>
+                           </expressionVariables>
                        </configuration>
                    </execution>
                    <execution>
@@ -478,6 +509,9 @@
                            <migrationSqlOutputFile>
                                ${project.build.directory}/sql-scripts/oracle-5.0-to-5.0.1-migration.ddl
                            </migrationSqlOutputFile>
+                           <expressionVariables>
+                               <DomibusVersion>5.0.1</DomibusVersion>
+                           </expressionVariables>
                        </configuration>
                    </execution>
                    <!-- delta 5.0 to 5.0.1 ends here -->
@@ -791,6 +825,9 @@
                            <migrationSqlOutputFile>
                                ${project.build.directory}/sql-scripts/mysql-4.2.9-to-5.0-migration.ddl
                            </migrationSqlOutputFile>
+                           <expressionVariables>
+                               <DomibusVersion>5.0</DomibusVersion>
+                           </expressionVariables>
                        </configuration>
                    </execution>
                    <execution>
@@ -809,6 +846,9 @@
                            <migrationSqlOutputFile>
                                ${project.build.directory}/sql-scripts/mysql-4.2.9-to-5.0-multi-tenancy-migration.ddl
                            </migrationSqlOutputFile>
+                           <expressionVariables>
+                               <DomibusVersion>5.0</DomibusVersion>
+                           </expressionVariables>
                        </configuration>
                    </execution>
                    <execution>
@@ -827,6 +867,9 @@
                            <migrationSqlOutputFile>
                                ${project.build.directory}/sql-scripts/oracle-4.2.9-to-5.0-migration.ddl
                            </migrationSqlOutputFile>
+                           <expressionVariables>
+                               <DomibusVersion>5.0</DomibusVersion>
+                           </expressionVariables>
                        </configuration>
                    </execution>
                    <execution>
@@ -845,6 +888,9 @@
                            <migrationSqlOutputFile>
                                ${project.build.directory}/sql-scripts/oracle-4.2.9-to-5.0-multi-tenancy-migration.ddl
                            </migrationSqlOutputFile>
+                           <expressionVariables>
+                               <DomibusVersion>5.0</DomibusVersion>
+                           </expressionVariables>
                        </configuration>
                    </execution>
                    <!-- delta 4.2.9 to 5.0 ends here -->

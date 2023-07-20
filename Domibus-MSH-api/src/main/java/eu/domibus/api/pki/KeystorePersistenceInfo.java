@@ -43,5 +43,4 @@ public interface KeystorePersistenceInfo {
      */
     String getPassword();
 
-    void updateTypeAndFileLocation(String type, String fileLocation);
 }

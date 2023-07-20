@@ -63,7 +63,7 @@ public class DomainServiceImpl implements DomainService, DomainsAware {
     }
 
     @Override
-    public synchronized List<Domain> getDomains() {
+    public List<Domain> getDomains() {
         LOG.debug("Getting active domains.");
         return domains;
     }
@@ -209,7 +209,8 @@ public class DomainServiceImpl implements DomainService, DomainsAware {
             throw new DomibusDomainException("Domain is empty.");
         }
 
-        Domain domain = findByCode(domainCode, getDomains());
+        final List<Domain> domainList = getDomains();
+        Domain domain = findByCode(domainCode, domainList);
         if (domain == null) {
             throw new DomibusDomainException(String.format("Domain [%s] is not enabled.", domainCode));
         }

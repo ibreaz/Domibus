@@ -65,7 +65,7 @@ public class DynamicDiscoveryServicePEPPOL extends AbstractDynamicDiscoveryServi
 
     private final ObjectProvider<DomibusCertificateValidator> domibusCertificateValidators;
 
-    private final ObjectProvider<BusdoxLocator> busdoxLocators;
+    private final ObjectProvider<DomibusBusdoxLocator> busdoxLocators;
 
     private final ObjectProvider<DomibusApacheFetcher> domibusApacheFetchers;
 
@@ -78,7 +78,7 @@ public class DynamicDiscoveryServicePEPPOL extends AbstractDynamicDiscoveryServi
                                          CertificateService certificateService,
                                          DomibusHttpRoutePlanner domibusHttpRoutePlanner,
                                          ObjectProvider<DomibusCertificateValidator> domibusCertificateValidators,
-                                         ObjectProvider<BusdoxLocator> busdoxLocators,
+                                         ObjectProvider<DomibusBusdoxLocator> busdoxLocators,
                                          ObjectProvider<DomibusApacheFetcher> domibusApacheFetchers,
                                          ObjectProvider<EndpointInfo> endpointInfos) {
         this.domibusPropertyProvider = domibusPropertyProvider;

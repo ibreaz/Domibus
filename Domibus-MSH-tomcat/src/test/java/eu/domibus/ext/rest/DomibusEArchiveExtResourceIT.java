@@ -221,7 +221,6 @@ public class DomibusEArchiveExtResourceIT extends AbstractIT {
     @Test
     @Transactional
     public void testClose_notFound() throws Exception {
-
         // when
         MvcResult result = mockMvc.perform(put(TEST_ENDPOINT_BATCH_CLOSE, "unknown")
                         .with(httpBasic(TEST_PLUGIN_USERNAME, TEST_PLUGIN_PASSWORD))
@@ -233,15 +232,31 @@ public class DomibusEArchiveExtResourceIT extends AbstractIT {
                 .andReturn();
         // then
         String content = result.getResponse().getContentAsString();
-        Assert.assertEquals("{\"message\":\"[DOM_009]:EArchive batch not found batchId: [unknown]\"}", content);
+        Assert.assertEquals("{\"message\":\"[DOM_001]:Couldn't find the batch with batch Id [unknown].\"}", content);
+    }
+
+    @Test
+    @Transactional
+    public void testClose_FAILED() throws Exception {
+        // when
+        MvcResult result = mockMvc.perform(put(TEST_ENDPOINT_BATCH_CLOSE, batch2.getBatchId())
+                        .with(httpBasic(TEST_PLUGIN_USERNAME, TEST_PLUGIN_PASSWORD))
+                        .with(csrf())
+                        .param("status", "ARCHIVED")
+                        .param("message", "close")
+                )
+                .andExpect(status().is4xxClientError())
+                .andReturn();
+        // then
+        String content = result.getResponse().getContentAsString();
+        Assert.assertEquals("{\"message\":\"[DOM_001]:Cannot change the current batch status [FAILED] to [ARCHIVED]. Only batches in [EXPORTED] status are allowed to change the status.\"}", content);
     }
 
     @Test
     @Transactional
     public void testClose_ARCHIVED() throws Exception {
-
         // when
-        MvcResult result = mockMvc.perform(put(TEST_ENDPOINT_BATCH_CLOSE, batch1.getBatchId())
+        MvcResult result = mockMvc.perform(put(TEST_ENDPOINT_BATCH_CLOSE, batch3.getBatchId())
                         .with(httpBasic(TEST_PLUGIN_USERNAME, TEST_PLUGIN_PASSWORD))
                         .with(csrf())
                         .param("status", "ARCHIVED")
@@ -251,7 +266,7 @@ public class DomibusEArchiveExtResourceIT extends AbstractIT {
                 .andReturn();
         // then
         String content = result.getResponse().getContentAsString();
-        Assert.assertTrue(StringUtils.contains(content, batch1.getBatchId()) && StringUtils.contains(content, "ARCHIVED"));
+        Assert.assertTrue(StringUtils.contains(content, batch3.getBatchId()) && StringUtils.contains(content, "ARCHIVED"));
     }
 
     @Test

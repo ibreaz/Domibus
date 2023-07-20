@@ -1,11 +1,10 @@
 package eu.domibus.core.pmode.provider.dynamicdiscovery;
 
 import eu.domibus.api.multitenancy.DomainContextProvider;
+import eu.domibus.api.pki.CertificateService;
 import eu.domibus.api.pki.MultiDomainCryptoService;
 import eu.domibus.api.property.DomibusConfigurationService;
-import eu.domibus.api.pki.CertificateService;
 import eu.domibus.api.property.DomibusPropertyProvider;
-import eu.domibus.api.pki.MultiDomainCryptoService;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.exception.ConfigurationException;
 import eu.domibus.core.proxy.ProxyUtil;
@@ -14,7 +13,6 @@ import mockit.integration.junit4.JMockit;
 import network.oxalis.vefa.peppol.common.lang.PeppolParsingException;
 import network.oxalis.vefa.peppol.common.model.*;
 import network.oxalis.vefa.peppol.lookup.LookupClient;
-import network.oxalis.vefa.peppol.lookup.locator.BusdoxLocator;
 import network.oxalis.vefa.peppol.mode.Mode;
 import org.junit.Assert;
 import org.junit.Before;
@@ -85,7 +83,7 @@ public class DynamicDiscoveryEbms3ServicePEPPOLTest {
     private ObjectProvider<DomibusCertificateValidator> domibusCertificateValidators;
 
     @Injectable
-    private ObjectProvider<BusdoxLocator> busdoxLocators;
+    private ObjectProvider<DomibusBusdoxLocator> busdoxLocators;
 
     @Injectable
     private ObjectProvider<DomibusApacheFetcher> domibusApacheFetchers;
@@ -97,7 +95,7 @@ public class DynamicDiscoveryEbms3ServicePEPPOLTest {
     private DomibusCertificateValidator domibusCertificateValidator;
 
     @Injectable
-    private BusdoxLocator busdoxLocator;
+    private DomibusBusdoxLocator busdoxLocator;
 
     @Injectable
     private DomibusApacheFetcher domibusApacheFetcher;

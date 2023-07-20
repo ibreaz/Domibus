@@ -42,7 +42,7 @@ public class SplitAndJoinExpirationWorker extends DomibusQuartzJobBean {
         }
         final boolean hasLegWithSplittingConfiguration = pModeProvider.hasLegWithSplittingConfiguration();
         if (!hasLegWithSplittingConfiguration) {
-            LOG.debug("Nothing to do: no legs found with splitting configuration");
+            LOG.trace("Nothing to do: no legs found with splitting configuration");
             return;
         }
 

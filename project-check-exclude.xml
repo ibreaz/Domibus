@@ -301,6 +301,8 @@
         <packageUrl regex="true">^pkg:maven/org\.springframework\.security/spring\-security\-config@.*$</packageUrl>
         <!--EDELIVERY-11309-->
         <vulnerabilityName>CVE-2023-20862</vulnerabilityName>
+        <!--Domibus does not use Spring Webflux-->
+        <vulnerabilityName>CVE-2023-34034</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -309,6 +311,8 @@
         <packageUrl regex="true">^pkg:maven/org\.springframework\.security/spring\-security\-web@.*$</packageUrl>
         <!--EDELIVERY-11309-->
         <vulnerabilityName>CVE-2023-20862</vulnerabilityName>
+        <!--Domibus does not use Spring Webflux-->
+        <vulnerabilityName>CVE-2023-34034</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[

@@ -2,6 +2,7 @@ package eu.domibus.core.earchive.eark;
 
 import com.codahale.metrics.MetricRegistry;
 import eu.domibus.api.earchive.DomibusEArchiveException;
+import eu.domibus.api.util.xml.XMLUtil;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.logging.DomibusLogger;
@@ -52,6 +53,9 @@ public class EARKSIPFileService {
 
     @Autowired
     private MetricRegistry metricRegistry;
+
+    @Autowired
+    protected XMLUtil xmlUtil;
 
     public void setMetricRegistry(MetricRegistry metricRegistry) {
         this.metricRegistry = metricRegistry;
@@ -147,7 +151,7 @@ public class EARKSIPFileService {
 
     public void setFileBasicInformation(ArchivingFileDTO archivingFileDTO, FileType fileType) {
         initMimeTypeInfo(archivingFileDTO, fileType);
-        initDateCreation(fileType, getFileName(archivingFileDTO));
+        initDateCreation(fileType);
         if (archivingFileDTO != null) {
             initSizeInfo(archivingFileDTO, fileType);
             initChecksum(archivingFileDTO, fileType);
@@ -166,12 +170,9 @@ public class EARKSIPFileService {
 
     }
 
-    private void initDateCreation(FileType fileType, String name) {
-        try {
-            fileType.setCREATED(getDatatypeFactory().newXMLGregorianCalendar(GregorianCalendar.from(ZonedDateTime.now(ZoneOffset.UTC))));
-        } catch (DatatypeConfigurationException e) {
-            throw new DomibusEArchiveException("Error getting curent calendar [" + name + "]", e);
-        }
+    private void initDateCreation(FileType fileType) {
+        final DatatypeFactory datatypeFactory = xmlUtil.getDatatypeFactory();
+        fileType.setCREATED(datatypeFactory.newXMLGregorianCalendar(GregorianCalendar.from(ZonedDateTime.now(ZoneOffset.UTC))));
     }
 
     private void initMimeTypeInfo(ArchivingFileDTO archivingFileDTO, FileType fileType) {
@@ -206,10 +207,6 @@ public class EARKSIPFileService {
             crtFile.stop();
         }
 
-    }
-
-    private DatatypeFactory getDatatypeFactory() throws DatatypeConfigurationException {
-        return DatatypeFactory.newInstance();
     }
 
     private String getFileMimetype(@Nullable ArchivingFileDTO archivingFileDTO) throws IOException {

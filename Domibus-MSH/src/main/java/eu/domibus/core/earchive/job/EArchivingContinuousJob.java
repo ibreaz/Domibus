@@ -2,8 +2,6 @@ package eu.domibus.core.earchive.job;
 
 import eu.domibus.api.earchive.EArchiveRequestType;
 import eu.domibus.api.multitenancy.Domain;
-import eu.domibus.core.message.retention.MessageRetentionService;
-import eu.domibus.core.message.retention.RetentionWorker;
 import eu.domibus.core.pmode.ConfigurationDAO;
 import eu.domibus.core.scheduler.DomibusQuartzJobBean;
 import eu.domibus.logging.DomibusLogger;
@@ -12,8 +10,6 @@ import org.quartz.DisallowConcurrentExecution;
 import org.quartz.JobExecutionContext;
 import org.quartz.JobExecutionException;
 import org.springframework.beans.factory.annotation.Autowired;
-
-import java.util.List;
 
 /**
  * @author François Gautier

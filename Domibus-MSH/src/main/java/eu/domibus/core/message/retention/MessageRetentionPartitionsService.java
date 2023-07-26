@@ -24,8 +24,10 @@ import org.apache.commons.lang3.time.DateUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.stream.Collectors;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_EARCHIVE_ACTIVE;
@@ -154,6 +156,10 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
         }
     }
 
+    /**
+     * @param maxRetention the maximum of all retention values, apart from -1
+     * @return the names of the partitions older than this retention, except the DEFAULT_PARTITION and the oldest non default partition
+     */
     protected List<String> getExpiredPartitions(int maxRetention) {
         List<DatabasePartition> partitions;
         if (domibusConfigurationService.isMultiTenantAware()) {
@@ -166,11 +172,20 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
 
         Date newestPartitionToCheckDate = DateUtils.addMinutes(dateUtil.getUtcDate(), maxRetention * -1);
         LOG.debug("Date to check partitions expiration: [{}]", newestPartitionToCheckDate);
-        Long maxHighValue = partitionService.getExpiredPartitionsHighValue(partitions, newestPartitionToCheckDate);
+        Long expiredHighValue = partitionService.getPartitionHighValueFromDate(newestPartitionToCheckDate);
+
+        //we have to keep the oldest non default partition, otherwise the hourly interval partitioning will generate more
+        //than the maximum nr of partitions allowed by Oracle (ORA-14300) when we would insert a new message
+        DatabasePartition oldestNonDefaultPartition = partitions.stream()
+                .filter(p -> !DEFAULT_PARTITION.equalsIgnoreCase(p.getPartitionName() ))
+                .min(Comparator.comparing(DatabasePartition::getHighValue))
+                .orElseThrow(NoSuchElementException::new);
+
         List<String> partitionNames =
                 partitions.stream()
-                        .filter(p -> !StringUtils.equalsIgnoreCase(p.getPartitionName(), DEFAULT_PARTITION))
-                        .filter(p -> p.getHighValue() < maxHighValue )
+                        .filter(p -> !DEFAULT_PARTITION.equalsIgnoreCase(p.getPartitionName()))
+                        .filter(p -> p.getHighValue() < expiredHighValue )
+                        .filter(p -> !p.equals(oldestNonDefaultPartition))
                         .map(DatabasePartition::getPartitionName)
                         .collect(Collectors.toList());
         LOG.debug("Found [{}] partitions to verify expired messages: [{}]", partitionNames.size());

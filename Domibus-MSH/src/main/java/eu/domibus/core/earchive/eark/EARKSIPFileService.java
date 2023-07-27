@@ -2,6 +2,7 @@ package eu.domibus.core.earchive.eark;
 
 import com.codahale.metrics.MetricRegistry;
 import eu.domibus.api.earchive.DomibusEArchiveException;
+import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.api.util.xml.XMLUtil;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
@@ -25,7 +26,6 @@ import org.springframework.stereotype.Service;
 
 import javax.annotation.Nullable;
 import javax.xml.bind.JAXBException;
-import javax.xml.datatype.DatatypeConfigurationException;
 import javax.xml.datatype.DatatypeFactory;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -57,6 +57,9 @@ public class EARKSIPFileService {
     @Autowired
     protected XMLUtil xmlUtil;
 
+    @Autowired
+    protected FileServiceUtil fileServiceUtil;
+
     public void setMetricRegistry(MetricRegistry metricRegistry) {
         this.metricRegistry = metricRegistry;
     }
@@ -85,7 +88,7 @@ public class EARKSIPFileService {
     @Counter(clazz = EARKSIPFileService.class, value = "earchive_createDataFile")
     public void createDataFile(Path path, InputStream value) {
         try {
-            FileUtils.copyToFile(value, path.toFile());
+            fileServiceUtil.copyToFile(value, path.toFile());
         } catch (IOException e) {
             throw new DomibusEArchiveException("Could not create file [" + path.toFile().getAbsolutePath() + "]", e);
         }

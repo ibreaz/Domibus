@@ -81,6 +81,11 @@ export class PropertiesService {
     return prop && prop.value && prop.value.toLowerCase() == 'true';
   }
 
+  async useBasicMessageLogPage(): Promise<boolean> {
+    var prop = await this.getProperty('domibus.ui.pages.messageLogs.basic.enabled');
+    return prop && prop.value && prop.value.toLowerCase() == 'true';
+  }
+
   async getResendButtonEnabledReceivedMinutesProperty(): Promise<PropertyModel> {
     return this.getProperty('domibus.ui.resend.action.enabled.received.minutes');
   }

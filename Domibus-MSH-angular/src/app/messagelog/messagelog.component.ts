@@ -311,6 +311,10 @@ export class MessageLogComponent extends mix(BaseListComponent)
       }
     );
 
+    if (!this.showFullPage) {
+      this.columnPicker.allColumns.forEach(col => col.sortable = false);
+    }
+
     this.columnPicker.selectedColumns = this.columnPicker.allColumns.filter(col => {
       return ['Message Id', 'From Party Id', 'To Party Id', 'Message Status', 'Received', 'AP Role', 'Message Type', 'Actions'].indexOf(col.name) != -1
     });

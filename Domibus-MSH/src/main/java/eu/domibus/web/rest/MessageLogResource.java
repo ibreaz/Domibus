@@ -7,6 +7,7 @@ import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.MessageType;
 import eu.domibus.api.model.NotificationStatus;
 import eu.domibus.api.property.DomibusConfigurationService;
+import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.core.message.MessageLogInfo;
 import eu.domibus.core.message.MessagesLogService;
@@ -15,6 +16,7 @@ import eu.domibus.core.message.testservice.TestServiceException;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.web.rest.ro.*;
+import org.apache.commons.lang3.BooleanUtils;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,6 +29,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_UI_MESSAGE_LOGS_BASIC;
 import static eu.domibus.core.message.MessageLogInfoFilter.*;
 
 /**
@@ -75,11 +78,14 @@ public class MessageLogResource extends BaseResource {
 
     private final DomibusConfigurationService domibusConfigurationService;
 
-    public MessageLogResource(TestService testService, DateUtil dateUtil, MessagesLogService messagesLogService, DomibusConfigurationService domibusConfigurationService) {
+    private final DomibusPropertyProvider domibusPropertyProvider;
+
+    public MessageLogResource(TestService testService, DateUtil dateUtil, MessagesLogService messagesLogService, DomibusConfigurationService domibusConfigurationService, DomibusPropertyProvider domibusPropertyProvider) {
         this.testService = testService;
         this.dateUtil = dateUtil;
         this.messagesLogService = messagesLogService;
         this.domibusConfigurationService = domibusConfigurationService;
+        this.domibusPropertyProvider = domibusPropertyProvider;
     }
 
     @GetMapping
@@ -186,6 +192,14 @@ public class MessageLogResource extends BaseResource {
         if (!domibusConfigurationService.isFourCornerEnabled()) {
             excludedProperties.add(PROPERTY_ORIGINAL_SENDER);
             excludedProperties.add(PROPERTY_FINAL_RECIPIENT);
+        }
+        if (BooleanUtils.isTrue(domibusPropertyProvider.getBooleanProperty(DOMIBUS_UI_MESSAGE_LOGS_BASIC))) {
+            excludedProperties.add(PROPERTY_ORIGINAL_SENDER);
+            excludedProperties.add(PROPERTY_FINAL_RECIPIENT);
+            excludedProperties.add(PROPERTY_NEXTATTEMPT_TIMEZONEID);
+            excludedProperties.add(MESSAGE_ACTION);
+            excludedProperties.add(MESSAGE_SERVICE_TYPE);
+            excludedProperties.add(MESSAGE_SERVICE_VALUE);
         }
         LOG.debug("Found properties to exclude from the generated CSV file: {}", excludedProperties);
         return excludedProperties;

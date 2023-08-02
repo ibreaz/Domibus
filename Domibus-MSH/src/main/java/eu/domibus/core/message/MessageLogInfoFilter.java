@@ -85,10 +85,10 @@ public abstract class MessageLogInfoFilter {
                 return PARTY_TO_VALUE;
             case "refToMessageId":
                 return INFO_REF_TO_MESSAGE_ID;
-            case "originalSender":
-                return PROPS_FROM_VALUE;
-            case "finalRecipient":
-                return PROPS_TO_VALUE;
+//            case "originalSender":
+//                return PROPS_FROM_VALUE;
+//            case "finalRecipient":
+//                return PROPS_TO_VALUE;
             case "conversationId":
                 return MESSAGE_COLLABORATION_INFO_CONVERSATION_ID;
             case "failed":
@@ -97,12 +97,12 @@ public abstract class MessageLogInfoFilter {
                 return LOG_RESTORED;
             case "testMessage":
                 return MESSAGE_TEST_MESSAGE;
-            case MESSAGE_ACTION:
-                return MESSAGE_COLLABORATION_INFO_ACTION;
-            case MESSAGE_SERVICE_TYPE:
-                return MESSAGE_COLLABORATION_INFO_SERVICE_TYPE;
-            case MESSAGE_SERVICE_VALUE:
-                return MESSAGE_COLLABORATION_INFO_SERVICE_VALUE;
+//            case MESSAGE_ACTION:
+//                return MESSAGE_COLLABORATION_INFO_ACTION;
+//            case MESSAGE_SERVICE_TYPE:
+//                return MESSAGE_COLLABORATION_INFO_SERVICE_TYPE;
+//            case MESSAGE_SERVICE_VALUE:
+//                return MESSAGE_COLLABORATION_INFO_SERVICE_VALUE;
             default:
                 return "";
         }
@@ -114,12 +114,10 @@ public abstract class MessageLogInfoFilter {
             handleFilter(result, query, filter);
         }
 
-        if (sortColumn != null) {
-            String usedColumn = getHQLKey(sortColumn);
-            if (!StringUtils.isBlank(usedColumn)) {
-                result.append(" order by ").append(usedColumn).append(asc ? " asc" : " desc");
-            }
-        }
+        result.append(" order by ").append(LOG_MESSAGE_ENTITY_ID).append(" desc");
+
+
+
 
         return result;
     }

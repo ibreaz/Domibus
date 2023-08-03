@@ -89,25 +89,25 @@
                      [(ngModel)]="filter.refToMessageId"
                      #refToMessageId="ngModel" id="referencemessageid_id" advanced-filter-behaviour [parent]="this">
             </mat-form-field>
-            <mat-form-field *ngIf="advancedSearch && fourCornerEnabled">
+            <mat-form-field *ngIf="advancedSearch && fourCornerEnabled && showFullPage">
               <input matInput placeholder="Original Sender" name="originalSender" [(ngModel)]="filter.originalSender"
                      #originalSender="ngModel" id="originalsender_id" advanced-filter-behaviour [parent]="this">
             </mat-form-field>
-            <mat-form-field *ngIf="advancedSearch && fourCornerEnabled">
+            <mat-form-field *ngIf="advancedSearch && fourCornerEnabled && showFullPage">
               <input matInput placeholder="Final Recipient" name="finalRecipient" [(ngModel)]="filter.finalRecipient"
                      #finalRecipient="ngModel" id="finalrecipient_id" advanced-filter-behaviour [parent]="this">
             </mat-form-field>
 
             <ng-container *ngIf="advancedSearch">
-              <mat-form-field>
+              <mat-form-field *ngIf="showFullPage">
                 <input matInput placeholder="Action" name="action" [(ngModel)]="filter.action"
                        #action="ngModel" id="action_id" advanced-filter-behaviour [parent]="this">
               </mat-form-field>
-              <mat-form-field>
+              <mat-form-field *ngIf="showFullPage">
                 <input matInput placeholder="Service Type" name="serviceType" [(ngModel)]="filter.serviceType"
                        #serviceType="ngModel" id="serviceType_id" advanced-filter-behaviour [parent]="this">
               </mat-form-field>
-              <mat-form-field>
+              <mat-form-field *ngIf="showFullPage">
                 <input matInput placeholder="Service Value" name="serviceValue" [(ngModel)]="filter.serviceValue"
                        #serviceValue="ngModel" id="serviceValue_id" advanced-filter-behaviour [parent]="this">
               </mat-form-field>

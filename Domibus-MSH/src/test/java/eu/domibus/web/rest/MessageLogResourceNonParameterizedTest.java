@@ -2,6 +2,7 @@ package eu.domibus.web.rest;
 
 import com.google.common.collect.Sets;
 import eu.domibus.api.property.DomibusConfigurationService;
+import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.core.csv.CsvServiceImpl;
 import eu.domibus.core.message.MessagesLogService;
@@ -40,6 +41,9 @@ public class MessageLogResourceNonParameterizedTest {
 
     @Injectable
     private DomibusConfigurationService domibusConfigurationService;
+
+    @Injectable
+    DomibusPropertyProvider domibusPropertyProvider;
 
     @Test
     public void getCsv_fourCornersModeEnabled(@Injectable MessageLogFilterRequestRO messageLogFilter) {

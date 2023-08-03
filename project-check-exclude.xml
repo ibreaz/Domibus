@@ -293,6 +293,8 @@
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework\.security/spring\-security\-crypto@.*$</packageUrl>
         <vulnerabilityName>CVE-2020-5408</vulnerabilityName>
+        <!--Domibus does not use Spring Webflux-->
+        <cve>CVE-2023-34034</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[

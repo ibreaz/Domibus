@@ -153,6 +153,7 @@
         <packageUrl regex="true">^pkg:maven/org\.springframework\.boot/spring\-boot\-starter\-web@.*$</packageUrl>
         <!--Used in testing environment, dependency brought by cxf-spring-boot-starter-jaxws-3.4.1.jar-->
         <cve>CVE-2023-20883</cve>
+        <cve>CVE-2023-20873</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -193,6 +194,7 @@
         <packageUrl regex="true">^pkg:maven/org\.springframework\.boot/spring\-boot\-starter@.*$</packageUrl>
         <!--Used in testing environment, dependency brought by cxf-spring-boot-starter-jaxws-3.4.1.jar-->
         <cve>CVE-2023-20883</cve>
+        <cve>CVE-2023-20873</cve>
     </suppress>
 
     <suppress>
@@ -420,6 +422,14 @@
         <packageUrl regex="true">^pkg:maven/org\.springframework\.security/spring\-security\-web@.*$</packageUrl>
         <!--Domibus does not use Spring Webflux-->
         <vulnerabilityName>CVE-2023-34034</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: spring-security-core-5.7.8.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework\.security/spring\-security\-core@.*$</packageUrl>
+        <!--Domibus does not use Spring Webflux-->
+        <cve>CVE-2023-34034</cve>
     </suppress>
 
     <suppress>

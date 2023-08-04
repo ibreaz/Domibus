@@ -162,6 +162,7 @@
         <packageUrl regex="true">^pkg:maven/org\.springframework\.boot/spring\-boot\-starter\-json@.*$</packageUrl>
         <!--Used in testing environment, dependency brought by cxf-spring-boot-starter-jaxws-3.4.1.jar-->
         <cve>CVE-2023-20883</cve>
+        <cve>CVE-2023-20873</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -405,6 +406,8 @@
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework\.security/spring\-security\-crypto@.*$</packageUrl>
         <vulnerabilityName>CVE-2020-5408</vulnerabilityName>
+        <!--Domibus does not use Spring Webflux-->
+        <cve>CVE-2023-34034</cve>
     </suppress>
 
     <suppress>

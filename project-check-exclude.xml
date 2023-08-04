@@ -144,6 +144,7 @@
         <packageUrl regex="true">^pkg:maven/org\.springframework\.boot/spring\-boot\-autoconfigure@.*$</packageUrl>
         <!--Used in testing environment-->
         <vulnerabilityName>CVE-2023-20883</vulnerabilityName>
+        <cve>CVE-2023-20873</cve>
     </suppress>
 
     <suppress>

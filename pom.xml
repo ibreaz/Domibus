@@ -165,7 +165,12 @@
         <commons-compress.version>1.21</commons-compress.version>
         <commons-configuration2.version>2.8.0</commons-configuration2.version>
         <httpmime.version>4.5.13</httpmime.version>
-        <jdom2.version>2.0.6.1</jdom2.version> 
+        <jdom2.version>2.0.6.1</jdom2.version>
+
+        <project.scm.id>edelivery-scm</project.scm.id>
+        <maven-install-plugin.version>2.5.2</maven-install-plugin.version>
+        <maven-deploy-plugin.version>2.8.2</maven-deploy-plugin.version>
+        <maven-release-plugin.version>3.0.1</maven-release-plugin.version>
 
         <!-- For increased readability, please leave these Java properties at the very end -->
         <jdk.version>8</jdk.version>
@@ -175,6 +180,10 @@
         <maven-core.version>3.1.1</maven-core.version>
         <maven-enforcer-plugin.version>3.3.0</maven-enforcer-plugin.version>
     </properties>
+
+    <scm>
+        <developerConnection>scm:git:https://ec.europa.eu/digital-building-blocks/code/scm/edelivery/domibus.git</developerConnection>
+    </scm>
 
     <!-- Where to deploy the binaries -->
     <distributionManagement>
@@ -1235,10 +1244,28 @@
             <plugins>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-install-plugin</artifactId>
+                    <version>${maven-install-plugin.version}</version>
+                    <configuration>
+                        <installAtEnd>true</installAtEnd>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-release-plugin</artifactId>
+                    <version>${maven-release-plugin.version}</version>
+                    <configuration>
+                        <autoVersionSubmodules>true</autoVersionSubmodules>
+                        <preparationGoals>clean install -Dmaven.test.skip=true -DinstallAtEnd=false</preparationGoals>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-deploy-plugin</artifactId>
-                    <version>2.8.2</version>
+                    <version>${maven-deploy-plugin.version}</version>
                     <configuration>
                         <retryFailedDeploymentCount>3</retryFailedDeploymentCount>
+                        <deployAtEnd>true</deployAtEnd>
                     </configuration>
                     <dependencies>
                         <dependency>

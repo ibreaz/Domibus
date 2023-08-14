@@ -1,14 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xmlns="http://maven.apache.org/POM/4.0.0"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
         <groupId>eu.domibus</groupId>
         <artifactId>domibus</artifactId>
-        <version>5.0.6-SNAPSHOT</version>
+        <version>5.0.6</version>
     </parent>
 
     <artifactId>Domibus-archive-webhook-swagger</artifactId>
@@ -136,21 +134,16 @@
                         </goals>
                         <configuration>
                             <target>
-                                <echo message="download archive"/>
-                                <get src="${upstream.url}"
-                                     dest="${project.build.directory}/${project.artifactId}.zip"/>
-                                <echo message="unzip archive"/>
-                                <unzip src="${project.build.directory}/${project.artifactId}.zip"
-                                       dest="${project.build.directory}"/>
-                                <echo message="moving resources"/>
+                                <echo message="download archive" />
+                                <get src="${upstream.url}" dest="${project.build.directory}/${project.artifactId}.zip" />
+                                <echo message="unzip archive" />
+                                <unzip src="${project.build.directory}/${project.artifactId}.zip" dest="${project.build.directory}" />
+                                <echo message="moving resources" />
                                 <move todir="${openapi.webapp.folder}">
-                                    <fileset
-                                            dir="${project.build.directory}/swagger-ui-${swagger-ui.version}/dist"/>
+                                    <fileset dir="${project.build.directory}/swagger-ui-${swagger-ui.version}/dist" />
                                 </move>
-                                <echo message="replace swagger openapi name"/>
-                                <replace file="${openapi.webapp.folder}/index.html"
-                                         token="https://petstore.swagger.io/v2/swagger.json"
-                                         value="domibus-archive-webhook-openapi.json"/>
+                                <echo message="replace swagger openapi name" />
+                                <replace file="${openapi.webapp.folder}/index.html" token="https://petstore.swagger.io/v2/swagger.json" value="domibus-archive-webhook-openapi.json" />
                             </target>
                         </configuration>
                     </execution>

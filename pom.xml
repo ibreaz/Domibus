@@ -1247,7 +1247,7 @@
                     <artifactId>maven-install-plugin</artifactId>
                     <version>${maven-install-plugin.version}</version>
                     <configuration>
-                        <installAtEnd>true</installAtEnd>
+                        <installAtEnd>false</installAtEnd>
                     </configuration>
                 </plugin>
                 <plugin>

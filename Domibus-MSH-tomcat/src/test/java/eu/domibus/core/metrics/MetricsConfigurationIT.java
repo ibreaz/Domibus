@@ -13,13 +13,18 @@ import java.util.concurrent.TimeUnit;
 import static com.codahale.metrics.MetricRegistry.name;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.greaterThan;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.*;
 
 public class MetricsConfigurationIT extends AbstractIT {
     private Thread threadExecutingMethodToTime;
     @Autowired
     private MetricRegistry metricRegistry;
+
+    private static class SomeRuntimeException extends RuntimeException{
+    }
+
+    private static class SomeException extends Exception{
+    }
 
     @Test
     public void testMetricRegistryWithoutException() {
@@ -65,8 +70,10 @@ public class MetricsConfigurationIT extends AbstractIT {
         try {
             Runnable runnable = this::methodToTimeThrowingException;
             timer.time(runnable);
-        }catch (Throwable t){
-
+            fail("Runtime exception from runnable should propagate");
+        } catch (SomeRuntimeException e) {
+        } catch (Exception e) {
+            fail("Expected SomeRuntimeException");
         }
 
         long countTwo = timer.getCount();
@@ -74,9 +81,29 @@ public class MetricsConfigurationIT extends AbstractIT {
         assertEquals("The method to time should not be executed in a new thread", currentThread, threadExecutingMethodToTime);
     }
 
+    @Test
+    public void testMetricRegistryRunnableWithCheckedException() {
+        Timer timer = metricRegistry.timer(name("timer"));
+        long countOne = timer.getCount();
+        Thread currentThread = Thread.currentThread();
+
+        try {
+            timer.time(() -> {
+                throw new SomeException();
+            });
+            fail("Exception from Callable should propagate");
+        } catch (SomeException e) {
+        } catch (Exception e) {
+            fail("Expected SomeException");
+        }
+
+        long countTwo = timer.getCount();
+        MatcherAssert.assertThat("Expected to register time even if the method to time throws an exception", countTwo, greaterThan(countOne));
+    }
+
     private void methodToTimeThrowingException() {
         threadExecutingMethodToTime = Thread.currentThread();
-        throw new RuntimeException();
+        throw new SomeRuntimeException();
     }
 
     private void methodToTime() {

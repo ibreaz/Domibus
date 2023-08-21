@@ -113,6 +113,8 @@ public class FileSystemEArchivePersistence implements EArchivePersistence {
             return new DomibusEARKSIPResult(batchDirectory, checksum);
         } catch (IPException | IOException e) {
             throw new DomibusEArchiveException("Could not create eArchiving structure for batch [" + batchEArchiveDTO + "]", e);
+        } catch (DomibusEArchiveException e) {
+            throw e;
         }
         catch (Exception e) {
             throw new DomibusEArchiveException("Could not create eArchiving structure for batch [" + batchEArchiveDTO + "] - unexpected failure", e);       //should never happen

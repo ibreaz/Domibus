@@ -4,6 +4,8 @@ import com.codahale.metrics.MetricRegistry;
 import com.codahale.metrics.Snapshot;
 import com.codahale.metrics.Timer;
 import eu.domibus.AbstractIT;
+import eu.domibus.logging.DomibusLogger;
+import eu.domibus.logging.DomibusLoggerFactory;
 import org.hamcrest.MatcherAssert;
 import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,14 +18,16 @@ import static org.hamcrest.Matchers.greaterThan;
 import static org.junit.Assert.*;
 
 public class MetricsConfigurationIT extends AbstractIT {
+    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(MetricsConfigurationIT.class);
+
     private Thread threadExecutingMethodToTime;
     @Autowired
     private MetricRegistry metricRegistry;
 
-    private static class SomeRuntimeException extends RuntimeException{
+    private static class SomeRuntimeException extends RuntimeException {
     }
 
-    private static class SomeException extends Exception{
+    private static class SomeException extends Exception {
     }
 
     @Test
@@ -31,13 +35,9 @@ public class MetricsConfigurationIT extends AbstractIT {
         Timer timer = metricRegistry.timer(name("timer"));
         Snapshot snapshotOne = timer.getSnapshot();
 
-        try {
-            Timer.Context context = timer.time();
-            methodToTime();
-            context.stop();
-        }catch (Throwable t){
-
-        }
+        Timer.Context context = timer.time();
+        methodToTime();
+        context.stop();
 
         Snapshot snapshotTwo = timer.getSnapshot();
         MatcherAssert.assertThat("Expected to register time when the method to time doesn't throw any exceptions", snapshotTwo.getValues().length, greaterThan(snapshotOne.getValues().length));
@@ -53,8 +53,8 @@ public class MetricsConfigurationIT extends AbstractIT {
             Timer.Context context = timer.time();
             methodToTimeThrowingException();
             context.stop();
-        }catch (Throwable t){
-
+        } catch (Throwable t) {
+            LOG.debug("Caught exception as expected", t);
         }
 
         long countTwo = timer.getCount();
@@ -110,6 +110,7 @@ public class MetricsConfigurationIT extends AbstractIT {
         try {
             TimeUnit.SECONDS.sleep(1);
         } catch (InterruptedException e) {
+            LOG.warn("Exception during sleep", e);
         }
     }
 }

@@ -382,9 +382,11 @@ public class BackendNotificationService {
     protected void notifyAsync(AsyncNotificationConfiguration asyncNotificationConfiguration, Long messageEntityId, String messageId, NotificationType notificationType, Map<String, String> properties) {
         Queue backendNotificationQueue = asyncNotificationConfiguration.getBackendNotificationQueue();
         LOG.debug("Notifying plugin [{}] using queue", asyncNotificationConfiguration.getBackendConnector().getName());
-        JmsMessage message = new NotifyMessageCreator(messageEntityId, messageId, notificationType, properties).createMessage();
         metricRegistry.timer(name("sendMessageToQueue.timer")).time(
-                () -> jmsManager.sendMessageToQueue(message, backendNotificationQueue)
+                () -> {
+                    JmsMessage message = new NotifyMessageCreator(messageEntityId, messageId, notificationType, properties).createMessage();
+                    jmsManager.sendMessageToQueue(message, backendNotificationQueue);
+                }
         );
     }
 

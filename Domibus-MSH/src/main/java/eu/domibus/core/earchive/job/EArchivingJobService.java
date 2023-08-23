@@ -5,7 +5,6 @@ import eu.domibus.api.earchive.DomibusEArchiveException;
 import eu.domibus.api.earchive.EArchiveBatchStatus;
 import eu.domibus.api.earchive.EArchiveRequestType;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
-import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.earchive.*;
@@ -96,8 +95,8 @@ public class EArchivingJobService {
 
     @Transactional
     public EArchiveBatchEntity createEArchiveBatchWithMessages(String originalBatchId, Long firstEntityIdProcessed, Long lastEntityIdProcessed, List<EArchiveBatchUserMessage> userMessageToBeArchived, EArchiveRequestType requestType) {
-        EArchiveBatchEntity eArchiveBatch = createEArchiveBatch(originalBatchId,userMessageToBeArchived!=null?userMessageToBeArchived.size():0, firstEntityIdProcessed, lastEntityIdProcessed, requestType);
-        if(CollectionUtils.isNotEmpty(userMessageToBeArchived)) {
+        EArchiveBatchEntity eArchiveBatch = createEArchiveBatch(originalBatchId, userMessageToBeArchived != null ? userMessageToBeArchived.size() : 0, firstEntityIdProcessed, lastEntityIdProcessed, requestType);
+        if (CollectionUtils.isNotEmpty(userMessageToBeArchived)) {
             eArchiveBatchUserMessageDao.create(eArchiveBatch, userMessageToBeArchived);
         }
         return eArchiveBatch;
@@ -115,7 +114,7 @@ public class EArchivingJobService {
     public EArchiveBatchEntity reExportEArchiveBatch(String batchId) {
         EArchiveBatchEntity originEntity = eArchiveBatchDao.findEArchiveBatchByBatchId(batchId);
         if (originEntity == null) {
-            throw new DomibusEArchiveException(DomibusCoreErrorCode.DOM_009,"EArchive batch not found batchId: [" + batchId + "]");
+            throw new DomibusEArchiveException(DomibusCoreErrorCode.DOM_009, "EArchive batch not found batchId: [" + batchId + "]");
         }
         List<EArchiveBatchUserMessage> messages = eArchiveBatchUserMessageDao.getBatchMessageList(originEntity.getBatchId(), null, null);
 
@@ -156,7 +155,11 @@ public class EArchivingJobService {
     @Transactional(readOnly = true)
     public long getMaxEntityIdToArchived(EArchiveRequestType eArchiveRequestType) {
         if (eArchiveRequestType == EArchiveRequestType.SANITIZER) {
-            return eArchiveBatchStartDao.findByReference(EArchivingDefaultService.CONTINUOUS_ID).getLastPkUserMessage();
+            return Long.min(eArchiveBatchStartDao.findByReference(EArchivingDefaultService.CONTINUOUS_ID).getLastPkUserMessage(),
+                    Long.parseLong(ZonedDateTime
+                            .now(ZoneOffset.UTC)
+                            .minusHours(getSanitizerDelay())
+                            .format(ofPattern(DATETIME_FORMAT_DEFAULT, ENGLISH)) + MAX));
         }
         return Long.parseLong(ZonedDateTime
                 .now(ZoneOffset.UTC)
@@ -177,6 +180,14 @@ public class EArchivingJobService {
         }
         long hours = retryTimeOut / 60L;
         return (hours + 1) * 60;
+    }
+
+    protected long getSanitizerDelay() {
+        Long delay = domibusPropertyProvider.getLongProperty(DOMIBUS_EARCHIVE_SANITY_DELAY);
+        if (delay == null) {
+            return 0L;
+        }
+        return delay;
     }
 
     protected long getRetryTimeOut() {

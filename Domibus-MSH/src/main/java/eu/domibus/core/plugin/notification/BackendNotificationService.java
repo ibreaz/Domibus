@@ -2,6 +2,7 @@ package eu.domibus.core.plugin.notification;
 
 import com.codahale.metrics.MetricRegistry;
 import eu.domibus.api.jms.JMSManager;
+import eu.domibus.api.jms.JmsMessage;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.*;
 import eu.domibus.api.property.DomibusPropertyProvider;
@@ -381,9 +382,12 @@ public class BackendNotificationService {
     protected void notifyAsync(AsyncNotificationConfiguration asyncNotificationConfiguration, Long messageEntityId, String messageId, NotificationType notificationType, Map<String, String> properties) {
         Queue backendNotificationQueue = asyncNotificationConfiguration.getBackendNotificationQueue();
         LOG.debug("Notifying plugin [{}] using queue", asyncNotificationConfiguration.getBackendConnector().getName());
-        com.codahale.metrics.Timer.Context methodTimer = metricRegistry.timer(name("sendMessageToQueue.timer")).time();
-        jmsManager.sendMessageToQueue(new NotifyMessageCreator(messageEntityId, messageId, notificationType, properties).createMessage(), backendNotificationQueue);
-        methodTimer.stop();
+        metricRegistry.timer(name("sendMessageToQueue.timer")).time(
+                () -> {
+                    JmsMessage message = new NotifyMessageCreator(messageEntityId, messageId, notificationType, properties).createMessage();
+                    jmsManager.sendMessageToQueue(message, backendNotificationQueue);
+                }
+        );
     }
 
     protected void notifySync(BackendConnector<?, ?> backendConnector,

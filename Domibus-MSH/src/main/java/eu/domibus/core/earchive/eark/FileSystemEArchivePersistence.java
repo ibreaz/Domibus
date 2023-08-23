@@ -24,6 +24,7 @@ import java.nio.file.Paths;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -71,43 +72,52 @@ public class FileSystemEArchivePersistence implements EArchivePersistence {
         String batchId = batchEArchiveDTO.getBatchId();
         LOG.info("Create earchive structure for batchId [{}] with [{}] messages", batchId, userMessageEntityIds.size());
         try {
-            com.codahale.metrics.Timer.Context methodTimer = metricRegistry.timer(name("createEArkSipStructure", "batchDirectory", "timer")).time();
-            Path batchDirectory = Paths.get(storageProvider.getCurrentStorage().getStorageDirectory().getAbsolutePath(), batchId);
-            methodTimer.stop();
-            com.codahale.metrics.Timer.Context cleanTimer = metricRegistry.timer(name("createEArkSipStructure", "createParentDirectories", "timer")).time();
-            FileUtils.forceMkdir(batchDirectory.toFile());
-            cleanTimer.stop();
-            com.codahale.metrics.Timer.Context eArkSi = metricRegistry.timer(name("createEArkSipStructure", "getMetsWrapper", "timer")).time();
-            MetsWrapper mainMETSWrapper = eArkSipBuilderService.getMetsWrapper(
-                    domibusVersionService.getArtifactName(),
-                    domibusVersionService.getDisplayVersion(),
-                    batchId);
-            eArkSi.stop();
+            Path batchDirectory = metricRegistry.timer(name("createEArkSipStructure", "batchDirectory", "timer")).time(
+                () -> Paths.get(storageProvider.getCurrentStorage().getStorageDirectory().getAbsolutePath(), batchId)
+            );
+            metricRegistry.timer(name("createEArkSipStructure", "createParentDirectories", "timer")).time(
+                    () -> {
+                        FileUtils.forceMkdir(batchDirectory.toFile());
+                        return null;
+                    }
+            );
 
-            com.codahale.metrics.Timer.Context addRep = metricRegistry.timer(name("createEArkSipStructure", "addRepresentation1", "timer")).time();
-            addRepresentation1(userMessageEntityIds, batchDirectory, mainMETSWrapper);
-            addRep.stop();
+            MetsWrapper mainMETSWrapper = metricRegistry.timer(name("createEArkSipStructure", "getMetsWrapper", "timer")).time(
+                    () -> eArkSipBuilderService.getMetsWrapper(
+                            domibusVersionService.getArtifactName(),
+                            domibusVersionService.getDisplayVersion(),
+                            batchId)
+            );
 
+            metricRegistry.timer(name("createEArkSipStructure", "addRepresentation1", "timer")).time(
+                    () -> addRepresentation1(userMessageEntityIds, batchDirectory, mainMETSWrapper)
+            );
 
-            com.codahale.metrics.Timer.Context addMes = metricRegistry.timer(name("createEArkSipStructure", "addMetsFileToFolder", "timer")).time();
-            Path path = eArkSipBuilderService.addMetsFileToFolder(batchDirectory, mainMETSWrapper);
-            addMes.stop();
-            com.codahale.metrics.Timer.Context chkSum = metricRegistry.timer(name("createEArkSipStructure", "getChecksum", "timer")).time();
-            String checksum = eArkSipBuilderService.getChecksum(path);
-            chkSum.stop();
+            Path path = metricRegistry.timer(name("createEArkSipStructure", "addMetsFileToFolder", "timer")).time(
+                    () -> eArkSipBuilderService.addMetsFileToFolder(batchDirectory, mainMETSWrapper)
+            );
+            String checksum = metricRegistry.timer(name("createEArkSipStructure", "getChecksum", "timer")).time(
+                    () -> eArkSipBuilderService.getChecksum(path)
+            );
             batchEArchiveDTO.setManifestChecksum(checksum);
-            com.codahale.metrics.Timer.Context crtBatch = metricRegistry.timer(name("createEArkSipStructure", "createBatchJson", "timer")).time();
-
-            if (messageStartDate != null && messageEndDate != null) {
-                batchEArchiveDTO.setMessageStartDate(DateTimeFormatter.ISO_DATE_TIME.format(messageStartDate.toInstant().atZone(ZoneOffset.UTC)));
-                batchEArchiveDTO.setMessageEndDate(DateTimeFormatter.ISO_DATE_TIME.format(messageEndDate.toInstant().atZone(ZoneOffset.UTC)));
-            }
-            createBatchJson(batchEArchiveDTO, batchDirectory);
-            crtBatch.stop();
+            metricRegistry.timer(name("createEArkSipStructure", "createBatchJson", "timer")).time(
+                    () -> {
+                        if (messageStartDate != null && messageEndDate != null) {
+                            batchEArchiveDTO.setMessageStartDate(DateTimeFormatter.ISO_DATE_TIME.format(messageStartDate.toInstant().atZone(ZoneOffset.UTC)));
+                            batchEArchiveDTO.setMessageEndDate(DateTimeFormatter.ISO_DATE_TIME.format(messageEndDate.toInstant().atZone(ZoneOffset.UTC)));
+                        }
+                        createBatchJson(batchEArchiveDTO, batchDirectory);
+                    }
+            );
 
             return new DomibusEARKSIPResult(batchDirectory, checksum);
         } catch (IPException | IOException e) {
             throw new DomibusEArchiveException("Could not create eArchiving structure for batch [" + batchEArchiveDTO + "]", e);
+        } catch (DomibusEArchiveException e) {
+            throw e;
+        }
+        catch (Exception e) {
+            throw new DomibusEArchiveException("Could not create eArchiving structure for batch [" + batchEArchiveDTO + "] - unexpected failure", e);       //should never happen
         }
     }
 
@@ -123,46 +133,69 @@ public class FileSystemEArchivePersistence implements EArchivePersistence {
     }
 
     protected void addRepresentation1(List<EArchiveBatchUserMessage> userMessageEntityIds, Path batchDirectory, MetsWrapper mainMETSWrapper) {
-        com.codahale.metrics.Timer.Context addB = metricRegistry.timer(name("addRepresentation1", "addBatchJsonToMETS", "timer")).time();
-        eArkSipBuilderService.addBatchJsonToMETS(mainMETSWrapper, BATCH_JSON_PATH);
-        addB.stop();
-        com.codahale.metrics.Timer.Context filLoc = metricRegistry.timer(name("addRepresentation1", "loop", "timer")).time();
-        for (EArchiveBatchUserMessage eArchiveBatchUserMessage : userMessageEntityIds) {
-            LOG.debug("Add messageId [{}]", eArchiveBatchUserMessage.getMessageId());
-            com.codahale.metrics.Timer.Context addMess = metricRegistry.timer(name("addRepresentation1", "addUserMessage", "timer")).time();
-            addUserMessage(eArchiveBatchUserMessage, batchDirectory, mainMETSWrapper);
-            addMess.stop();
-        }
-        filLoc.stop();
+        metricRegistry.timer(name("addRepresentation1", "addBatchJsonToMETS", "timer")).time(
+                () -> eArkSipBuilderService.addBatchJsonToMETS(mainMETSWrapper, BATCH_JSON_PATH)
+        );
+
+        metricRegistry.timer(name("addRepresentation1", "loop", "timer")).time(
+                () -> {
+                    for (EArchiveBatchUserMessage eArchiveBatchUserMessage : userMessageEntityIds) {
+                        LOG.debug("Add messageId [{}]", eArchiveBatchUserMessage.getMessageId());
+                        metricRegistry.timer(name("addRepresentation1", "addUserMessage", "timer")).time(
+                                () -> addUserMessage(eArchiveBatchUserMessage, batchDirectory, mainMETSWrapper)
+                        );
+                    }
+                }
+        );
     }
 
     private void addUserMessage(EArchiveBatchUserMessage messageId, Path batchDirectory, MetsWrapper mainMETSWrapper) {
-        com.codahale.metrics.Timer.Context getArch = metricRegistry.timer(name("addUserMessage", "getArchivingFiles", "timer")).time();
-        Map<String, ArchivingFileDTO> archivingFile = eArchivingFileService.getArchivingFiles(messageId.getUserMessageEntityId());
-        getArch.stop();
+        try {
+            Map<String, ArchivingFileDTO> archivingFile = metricRegistry.timer(name("addUserMessage", "getArchivingFiles", "timer")).time(
+                    () -> eArchivingFileService.getArchivingFiles(messageId.getUserMessageEntityId())
+            );
 
-        for (Map.Entry<String, ArchivingFileDTO> file : archivingFile.entrySet()) {
-            LOG.trace("Process file [{}]", file.getKey());
-            String relativePathToMessageFolder = IPConstants.DATA_FOLDER + messageId.getMessageId() + IPConstants.ZIP_PATH_SEPARATOR + file.getKey();
+            for (Map.Entry<String, ArchivingFileDTO> file : archivingFile.entrySet()) {
+                LOG.trace("Process file [{}]", file.getKey());
+                String relativePathToMessageFolder = IPConstants.DATA_FOLDER + messageId.getMessageId() + IPConstants.ZIP_PATH_SEPARATOR + file.getKey();
 
-            com.codahale.metrics.Timer.Context getPath = metricRegistry.timer(name("addUserMessage", "getPath", "timer")).time();
-            Path dir = Paths.get(batchDirectory.toFile().getAbsolutePath(), "representations", "representation1", "data", messageId.getMessageId());
-            Path path = Paths.get(dir.toFile().getAbsolutePath(), file.getKey());
-            getPath.stop();
+                final String dirKey = "dir";
+                final String pathKey = "path";
+                Map<String, Path> pathMap = metricRegistry.timer(name("addUserMessage", "getPath", "timer")).time(
+                        () -> {
+                            Path dir = Paths.get(batchDirectory.toFile().getAbsolutePath(), "representations", "representation1", "data", messageId.getMessageId());
+                            Path path =  Paths.get(dir.toFile().getAbsolutePath(), file.getKey());
+                            Map<String, Path> map = new HashMap<>(2);
+                            map.put(dirKey, dir);
+                            map.put(pathKey, path);
+                            return map;
+                        }
+                );
 
-            com.codahale.metrics.Timer.Context crtFile = metricRegistry.timer(name("addUserMessage", "createDataFile", "timer")).time();
-            ArchivingFileDTO archivingFileDTO = file.getValue();
-            archivingFileDTO.setPath(path);
-            try (InputStream inputStream = archivingFileDTO.getInputStream()) {
-                eArkSipBuilderService.createDataFile(path, inputStream);
-            } catch (IOException e) {
-                throw new DomibusEArchiveException("Could not createDataFile on dir [" + dir + "] and file [" + archivingFileDTO + "]", e);
+                Path dir = pathMap.get(dirKey);
+                Path path =  pathMap.get(pathKey);
+                ArchivingFileDTO archivingFileDTO = metricRegistry.timer(name("addUserMessage", "createDataFile", "timer")).time(
+                        () -> {
+                            ArchivingFileDTO dto = file.getValue();
+                            dto.setPath(path);
+                            try (InputStream inputStream = dto.getInputStream()) {
+                                eArkSipBuilderService.createDataFile(path, inputStream);
+                            } catch (IOException e) {
+                                throw new DomibusEArchiveException("Could not createDataFile on dir [" + dir + "] and file [" + dto + "]", e);
+                            }
+                            return dto;
+                        }
+                );
+
+                metricRegistry.timer(name("addUserMessage", "addDataFileInfoToMETS", "timer")).time(
+                        () -> eArkSipBuilderService.addDataFileInfoToMETS(mainMETSWrapper, relativePathToMessageFolder, archivingFileDTO)
+                );
             }
-            crtFile.stop();
-            com.codahale.metrics.Timer.Context mets = metricRegistry.timer(name("addUserMessage", "addDataFileInfoToMETS", "timer")).time();
-            eArkSipBuilderService.addDataFileInfoToMETS(mainMETSWrapper, relativePathToMessageFolder, archivingFileDTO);
-            mets.stop();
-
+        } catch (DomibusEArchiveException e){
+            throw e;
+        }
+        catch (Exception e) {
+            throw new DomibusEArchiveException("Could not create eArchiving structure for message id [" + messageId.getUserMessageEntityId() + "] - unexpected failure", e);    //should never happen
         }
     }
 

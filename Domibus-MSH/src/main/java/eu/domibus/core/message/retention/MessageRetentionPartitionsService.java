@@ -196,7 +196,7 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
     protected static DatabasePartition getOldestNonDefaultPartition(List<DatabasePartition> partitions) {
         return partitions.stream()
                 .filter(p -> !DEFAULT_PARTITION.equalsIgnoreCase(p.getPartitionName()))
-                .min(Comparator.comparing(DatabasePartition::getHighValue))
+                .max(Comparator.comparing(DatabasePartition::getHighValue))
                 .orElseThrow(NoSuchElementException::new);
     }
 

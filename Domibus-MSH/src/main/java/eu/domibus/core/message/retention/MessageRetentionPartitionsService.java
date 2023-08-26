@@ -109,17 +109,17 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
     @Override
     @Timer(clazz = MessageRetentionPartitionsService.class, value = "retention_deleteExpiredMessages")
     @Counter(clazz = MessageRetentionPartitionsService.class, value = "retention_deleteExpiredMessages")
-    @Transactional(readOnly = true)
+    //@Transactional(readOnly = true)
     public void deleteExpiredMessages() {
-        LOG.debug("Using MessageRetentionPartitionsService to deleteExpiredMessages");
+        LOG.info("Using MessageRetentionPartitionsService to deleteExpiredMessages");
         // A partition may have messages with all statuses, received/sent on any MPC
         // We only consider for deletion those partitions older than the maximum retention over all the MPCs defined in the pMode
         int maxRetention = getMaxRetention();
-        LOG.debug("Max retention time configured in pMode is [{}] minutes", maxRetention);
+        LOG.info("Max retention time configured in pMode is [{}] minutes", maxRetention);
         List<String> partitionNames = getExpiredPartitionNames(maxRetention);
-        LOG.debug("Verify if all messages expired for partitions older than [{}] days", maxRetention/60/24);
+        LOG.info("Verify if all messages expired for partitions older than [{}] days", maxRetention/60/24);
         for (String partitionName : partitionNames) {
-            LOG.debug("Verify partition [{}]", partitionName);
+            LOG.info("Verify partition [{}]", partitionName);
             // To avoid SQL injection issues, check the partition name used in the next checks, inside native SQL queries
             if (!partitionName.matches(PARTITION_NAME_REGEXP)) {
                 LOG.error("Partition [{}] has invalid name", partitionName);
@@ -167,10 +167,10 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
         } else {
             partitions = userMessageDao.findAllPartitions();
         }
-        LOG.debug("There are [{}] partitions.", partitions.size());
+        LOG.info("There are [{}] partitions.", partitions.size());
 
         Date newestPartitionToCheckDate = DateUtils.addMinutes(dateUtil.getUtcDate(), maxRetention * -1);
-        LOG.debug("Date to check partitions expiration: [{}]", newestPartitionToCheckDate);
+        LOG.info("Date to check partitions expiration: [{}]", newestPartitionToCheckDate);
         Long expiredHighValue = partitionService.getPartitionHighValueFromDate(newestPartitionToCheckDate);
 
         //we have to keep the oldest non default partition, otherwise the hourly interval partitioning will generate more
@@ -184,10 +184,10 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
                         .filter(p -> !p.equals(oldestNonDefaultPartition))
                         .map(DatabasePartition::getPartitionName)
                         .collect(Collectors.toList());
-        LOG.debug("Found [{}] partitions to verify expired messages: [{}]", partitionNames.size());
+        LOG.info("Found [{}] partitions to verify expired messages: [{}]", partitionNames.size());
         if(LOG.isDebugEnabled()) {
-            LOG.debug("Expired Partitions are: ");
-            partitionNames.stream().forEach(p->LOG.debug("["  + p + "] "));
+            LOG.info("Expired Partitions are: ");
+            partitionNames.stream().forEach(p->LOG.info("["  + p + "] "));
         }
 
         return partitionNames;
@@ -202,41 +202,41 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
 
     protected boolean verifyIfAllMessagesAreArchived(String partitionName) {
         if (!domibusPropertyProvider.getBooleanProperty(DOMIBUS_EARCHIVE_ACTIVE)) {
-            LOG.debug("Archiving messages mechanism is disabled.");
+            LOG.info("Archiving messages mechanism is disabled.");
             if (!domibusPropertyProvider.getBooleanProperty(DOMIBUS_PARTITIONS_DROP_CHECK_MESSAGES_EARCHIVED)) {
-                LOG.debug("The property [{}] is set to false, it is allowed to drop partitions containing unarchived messages.", DOMIBUS_PARTITIONS_DROP_CHECK_MESSAGES_EARCHIVED);
+                LOG.info("The property [{}] is set to false, it is allowed to drop partitions containing unarchived messages.", DOMIBUS_PARTITIONS_DROP_CHECK_MESSAGES_EARCHIVED);
                 return true;
             }
-            LOG.debug("The property [{}] is set to true, partitions containing unarchived messages will not be dropped.", DOMIBUS_PARTITIONS_DROP_CHECK_MESSAGES_EARCHIVED);
+            LOG.info("The property [{}] is set to true, partitions containing unarchived messages will not be dropped.", DOMIBUS_PARTITIONS_DROP_CHECK_MESSAGES_EARCHIVED);
         }
-        LOG.debug("Verify if all successful messages are archived on partition [{}]", partitionName);
+        LOG.info("Verify if all successful messages are archived on partition [{}]", partitionName);
         int count = userMessageLogDao.countMessagesNotArchivedOnPartition(partitionName);
         if (count != 0) {
-            LOG.debug("There are [{}] successful messages not archived on partition [{}]", count, partitionName);
+            LOG.info("There are [{}] successful messages not archived on partition [{}]", count, partitionName);
             return false;
         }
-        LOG.debug("All successful messages are archived on partition [{}]", partitionName);
+        LOG.info("All successful messages are archived on partition [{}]", partitionName);
         return true;
     }
 
     protected boolean verifyIfAllMessagesAreExpired(String partitionName) {
 
-        LOG.debug("Verify if all messages expired on partition [{}]", partitionName);
+        LOG.info("Verify if all messages expired on partition [{}]", partitionName);
         List<String> messageStatuses = MessageStatus.getFinalStatesForDroppingPartitionAsString();
 
-        LOG.debug("Counting ongoing messages for partition [{}]", partitionName);
+        LOG.info("Counting ongoing messages for partition [{}]", partitionName);
         // check for messages that are not in final status
         int count = userMessageLogDao.countMessagesOnPartitionWithStatusNotInList(messageStatuses, partitionName);
         if (count != 0) {
             LOG.warn("There are still [{}] ongoing messages on partition [{}]", count, partitionName);
             return false;
         }
-        LOG.debug("There is no ongoing message on partition [{}]", partitionName);
+        LOG.info("There is no ongoing message on partition [{}]", partitionName);
 
         // check (not)expired messages based on retention values for each MPC
         final List<String> mpcs = pModeProvider.getMpcURIList();
         for (final String mpc : mpcs) {
-            LOG.debug("Verify expired messages for mpc [{}] on partition [{}]", mpc, partitionName);
+            LOG.info("Verify expired messages for mpc [{}] on partition [{}]", mpc, partitionName);
             boolean allMessagesExpired = checkByMessageStatusAndMpcOnPartition(mpc, MessageStatus.DOWNLOADED, partitionName) &&
                     checkByMessageStatusAndMpcOnPartition(mpc, MessageStatus.ACKNOWLEDGED, partitionName) &&
                     checkByMessageStatusAndMpcOnPartition(mpc, MessageStatus.SEND_FAILURE, partitionName) &&
@@ -246,10 +246,10 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
                 LOG.warn("There are messages that did not yet expired for mpc [{}] on partition [{}]", mpc, partitionName);
                 return false;
             }
-            LOG.debug("All messages expired for mpc [{}] on partition [{}].", mpc, partitionName);
+            LOG.info("All messages expired for mpc [{}] on partition [{}].", mpc, partitionName);
         }
 
-        LOG.debug("All messages expired on partition [{}]", partitionName);
+        LOG.info("All messages expired on partition [{}]", partitionName);
         return true;
     }
 
@@ -257,9 +257,11 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
         int retention = getRetention(mpc, messageStatus);
         int count;
         if(retention == -1){
+            LOG.info("getAllMessagesWithStatus [{}]  retention [{}] on partition [{}]", messageStatus, retention, partitionName);
             count = userMessageLogDao.getAllMessagesWithStatus(mpc, messageStatus, partitionName);
         }
         else {
+            LOG.info("getAllMessagesWithStatus [{}]  retention [{}] on partition [{}]", messageStatus, retention, partitionName);
             count = userMessageLogDao.getMessagesNewerThan(
                     DateUtils.addMinutes(new Date(), retention * -1), mpc, messageStatus, partitionName);
         }
@@ -267,7 +269,7 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
             LOG.warn("[{}] [{}] messages newer than retention [{}] on partition [{}]", messageStatus, count, retention, partitionName);
             return false;
         }
-        LOG.debug("All [{}] messages are older than retention [{}] on partition [{}]", messageStatus, retention, partitionName);
+        LOG.info("All [{}] messages are older than retention [{}] on partition [{}]", messageStatus, retention, partitionName);
         return true;
     }
 
@@ -287,7 +289,7 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
             default:
                 retention = -1;
         }
-        LOG.debug("Retention value for MPC [{}] and messageStatus [{}] is [{}]", mpc, messageStatus, retention);
+        LOG.info("Retention value for MPC [{}] and messageStatus [{}] is [{}]", mpc, messageStatus, retention);
         return retention;
     }
 
@@ -317,7 +319,7 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
             }
         }
 
-        LOG.debug("Max retention for all MPCs and message statuses is [{}]", maxRetention);
+        LOG.info("Max retention for all MPCs and message statuses is [{}]", maxRetention);
         return maxRetention;
     }
 }

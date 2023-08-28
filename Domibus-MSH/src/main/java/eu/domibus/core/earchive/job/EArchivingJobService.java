@@ -5,8 +5,8 @@ import eu.domibus.api.earchive.DomibusEArchiveException;
 import eu.domibus.api.earchive.EArchiveBatchStatus;
 import eu.domibus.api.earchive.EArchiveRequestType;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
-import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.util.DateUtil;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.earchive.*;
 import eu.domibus.core.earchive.alerts.EArchivingEventService;
@@ -56,6 +56,7 @@ public class EArchivingJobService {
     private final UserMessageLogDao userMessageLogDao;
 
     private final EArchivingEventService eArchivingEventService;
+    private final DateUtil dateUtil;
 
     public EArchivingJobService(EArchiveBatchUserMessageDao eArchiveBatchUserMessageDao,
                                 DomibusPropertyProvider domibusPropertyProvider,
@@ -64,7 +65,8 @@ public class EArchivingJobService {
                                 EArchiveBatchStartDao eArchiveBatchStartDao,
                                 NoArgGenerator uuidGenerator,
                                 UserMessageLogDao userMessageLogDao,
-                                EArchivingEventService eArchivingEventService) {
+                                EArchivingEventService eArchivingEventService,
+                                DateUtil dateUtil) {
         this.eArchiveBatchUserMessageDao = eArchiveBatchUserMessageDao;
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.pModeProvider = pModeProvider;
@@ -73,6 +75,7 @@ public class EArchivingJobService {
         this.uuidGenerator = uuidGenerator;
         this.userMessageLogDao = userMessageLogDao;
         this.eArchivingEventService = eArchivingEventService;
+        this.dateUtil = dateUtil;
     }
 
     @Transactional(readOnly = true)
@@ -96,8 +99,8 @@ public class EArchivingJobService {
 
     @Transactional
     public EArchiveBatchEntity createEArchiveBatchWithMessages(String originalBatchId, Long firstEntityIdProcessed, Long lastEntityIdProcessed, List<EArchiveBatchUserMessage> userMessageToBeArchived, EArchiveRequestType requestType) {
-        EArchiveBatchEntity eArchiveBatch = createEArchiveBatch(originalBatchId,userMessageToBeArchived!=null?userMessageToBeArchived.size():0, firstEntityIdProcessed, lastEntityIdProcessed, requestType);
-        if(CollectionUtils.isNotEmpty(userMessageToBeArchived)) {
+        EArchiveBatchEntity eArchiveBatch = createEArchiveBatch(originalBatchId, userMessageToBeArchived != null ? userMessageToBeArchived.size() : 0, firstEntityIdProcessed, lastEntityIdProcessed, requestType);
+        if (CollectionUtils.isNotEmpty(userMessageToBeArchived)) {
             eArchiveBatchUserMessageDao.create(eArchiveBatch, userMessageToBeArchived);
         }
         return eArchiveBatch;
@@ -115,7 +118,7 @@ public class EArchivingJobService {
     public EArchiveBatchEntity reExportEArchiveBatch(String batchId) {
         EArchiveBatchEntity originEntity = eArchiveBatchDao.findEArchiveBatchByBatchId(batchId);
         if (originEntity == null) {
-            throw new DomibusEArchiveException(DomibusCoreErrorCode.DOM_009,"EArchive batch not found batchId: [" + batchId + "]");
+            throw new DomibusEArchiveException(DomibusCoreErrorCode.DOM_009, "EArchive batch not found batchId: [" + batchId + "]");
         }
         List<EArchiveBatchUserMessage> messages = eArchiveBatchUserMessageDao.getBatchMessageList(originEntity.getBatchId(), null, null);
 
@@ -156,7 +159,10 @@ public class EArchivingJobService {
     @Transactional(readOnly = true)
     public long getMaxEntityIdToArchived(EArchiveRequestType eArchiveRequestType) {
         if (eArchiveRequestType == EArchiveRequestType.SANITIZER) {
-            return eArchiveBatchStartDao.findByReference(EArchivingDefaultService.CONTINUOUS_ID).getLastPkUserMessage();
+            ZonedDateTime dateHour = dateUtil.getDateHour("" + eArchiveBatchStartDao.findByReference(EArchivingDefaultService.CONTINUOUS_ID).getLastPkUserMessage());
+            return Long.parseLong(dateHour
+                    .minusHours(getSanitizerDelay())
+                    .format(ofPattern(DATETIME_FORMAT_DEFAULT, ENGLISH)) + MAX);
         }
         return Long.parseLong(ZonedDateTime
                 .now(ZoneOffset.UTC)
@@ -177,6 +183,15 @@ public class EArchivingJobService {
         }
         long hours = retryTimeOut / 60L;
         return (hours + 1) * 60;
+    }
+
+    protected long getSanitizerDelay() {
+        Long delay = domibusPropertyProvider.getLongProperty(DOMIBUS_EARCHIVE_SANITY_DELAY);
+        if (delay == null) {
+            LOG.debug("No value found for [{}]. Use no further delay", DOMIBUS_EARCHIVE_SANITY_DELAY);
+            return 0L;
+        }
+        return delay;
     }
 
     protected long getRetryTimeOut() {

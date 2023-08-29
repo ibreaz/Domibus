@@ -8,6 +8,7 @@ import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.converter.EArchiveBatchMapper;
 import eu.domibus.core.earchive.job.EArchiveBatchDispatcherService;
+import eu.domibus.core.earchive.job.EArchivingRetentionService;
 import eu.domibus.core.message.UserMessageLogDefaultService;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
@@ -53,6 +54,8 @@ public class EArchivingDefaultService implements DomibusEArchiveService {
 
     private final EArchiveBatchDispatcherService eArchiveBatchDispatcherService;
 
+    private final EArchivingRetentionService eArchivingRetentionService;
+
     private final EArchiveBatchUtils eArchiveBatchUtils;
 
     private final DomainContextProvider domainContextProvider;
@@ -73,6 +76,7 @@ public class EArchivingDefaultService implements DomibusEArchiveService {
                                     @Qualifier(InternalJMSConstants.EARCHIVE_NOTIFICATION_QUEUE) Queue eArchiveNotificationQueue,
                                     EArchiveBatchMapper eArchiveBatchMapper,
                                     EArchiveBatchDispatcherService eArchiveBatchDispatcherService,
+                                    EArchivingRetentionService eArchivingRetentionService,
                                     EArchiveBatchUtils eArchiveBatchUtils,
                                     DomainContextProvider domainContextProvider,
                                     DomibusPropertyProvider domibusPropertyProvider) {
@@ -81,6 +85,7 @@ public class EArchivingDefaultService implements DomibusEArchiveService {
         this.eArchiveBatchUserMessageDao = eArchiveBatchUserMessageDao;
         this.eArchiveBatchMapper = eArchiveBatchMapper;
         this.eArchiveBatchDispatcherService = eArchiveBatchDispatcherService;
+        this.eArchivingRetentionService = eArchivingRetentionService;
         this.eArchiveBatchUtils = eArchiveBatchUtils;
         this.domainContextProvider = domainContextProvider;
         this.domibusPropertyProvider = domibusPropertyProvider;
@@ -266,6 +271,7 @@ public class EArchivingDefaultService implements DomibusEArchiveService {
         userMessageLogDefaultService.updateStatusToArchived(eArchiveBatchUtils.getEntityIds(userMessageDtos));
         if (eArchiveBatchByBatchId.getEArchiveBatchStatus() != EArchiveBatchStatus.ARCHIVED) {
             setStatus(eArchiveBatchByBatchId, EArchiveBatchStatus.ARCHIVED);
+            eArchivingRetentionService.deleteBatch(eArchiveBatchByBatchId);
         }
         if (userMessageDtos.size() > 0) {
             LOG.businessInfo(DomibusMessageCode.BUS_ARCHIVE_BATCH_ARCHIVED,

@@ -182,6 +182,7 @@ public class FileSystemEArchivePersistence implements EArchivePersistence {
                         () -> {
                             ArchivingFileDTO dto = file.getValue();
                             dto.setPath(path);
+                            MessageDigest instance = getMessageDigest();
                             try (InputStream inputStream = dto.getInputStream();
                                  InputStream digestInputStream = new DigestInputStream(inputStream, instance)) {
                                 eArkSipBuilderService.createDataFile(path, digestInputStream);

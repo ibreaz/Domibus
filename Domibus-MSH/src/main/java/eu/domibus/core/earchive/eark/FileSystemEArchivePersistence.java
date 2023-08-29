@@ -2,6 +2,7 @@ package eu.domibus.core.earchive.eark;
 
 import com.codahale.metrics.MetricRegistry;
 import eu.domibus.api.earchive.DomibusEArchiveException;
+import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.core.earchive.BatchEArchiveDTO;
 import eu.domibus.core.earchive.EArchiveBatchUserMessage;
 import eu.domibus.core.earchive.storage.EArchiveFileStorageProvider;
@@ -10,6 +11,7 @@ import eu.domibus.core.metrics.Timer;
 import eu.domibus.core.property.DomibusVersionService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import org.apache.commons.codec.binary.Hex;
 import org.apache.commons.io.FileUtils;
 import org.roda_project.commons_ip.utils.IPException;
 import org.roda_project.commons_ip2.model.IPConstants;
@@ -21,6 +23,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Date;
@@ -171,15 +176,15 @@ public class FileSystemEArchivePersistence implements EArchivePersistence {
                             return map;
                         }
                 );
-
                 Path dir = pathMap.get(dirKey);
                 Path path =  pathMap.get(pathKey);
                 ArchivingFileDTO archivingFileDTO = metricRegistry.timer(name("addUserMessage", "createDataFile", "timer")).time(
                         () -> {
                             ArchivingFileDTO dto = file.getValue();
                             dto.setPath(path);
-                            try (InputStream inputStream = dto.getInputStream()) {
-                                eArkSipBuilderService.createDataFile(path, inputStream);
+                            try (InputStream inputStream = dto.getInputStream();
+                                 InputStream digestInputStream = new DigestInputStream(inputStream, instance)) {
+                                eArkSipBuilderService.createDataFile(path, digestInputStream);
                             } catch (IOException e) {
                                 throw new DomibusEArchiveException("Could not createDataFile on dir [" + dir + "] and file [" + dto + "]", e);
                             }
@@ -196,6 +201,14 @@ public class FileSystemEArchivePersistence implements EArchivePersistence {
         }
         catch (Exception e) {
             throw new DomibusEArchiveException("Could not create eArchiving structure for message id [" + messageId.getUserMessageEntityId() + "] - unexpected failure", e);    //should never happen
+        }
+    }
+
+    private static MessageDigest getMessageDigest() {
+        try {
+            return MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException e) {
+            throw new DomibusEArchiveException(DomibusCoreErrorCode.DOM_001, "SHA-256 should be supported");
         }
     }
 

@@ -20,6 +20,7 @@ import {LoggingComponent} from './logging/logging.component';
 import {ChangePasswordComponent} from './security/change-password/change-password.component';
 import {LogoutAuthExtProviderComponent} from './security/logout/logout.components';
 import {RedirectHomeGuard} from './common/guards/redirect-home.guard';
+import {LandingPageGuard} from './common/guards/landing-page.guard';
 import {NotAuthorizedComponent} from './security/not-authorized/not-authorized.components';
 import {SecurityService} from './security/security.service';
 import {PropertiesComponent} from './properties/properties.component';
@@ -34,7 +35,7 @@ export const appRoutes: Routes = [
   {
     path: '',
     component: MessageLogComponent,
-    canActivate: [AuthenticatedAuthorizedGuard, DefaultPasswordGuard],
+    canActivate: [AuthenticatedAuthorizedGuard, DefaultPasswordGuard, LandingPageGuard],
     data: {
       checkRoles: SecurityService.USER_ROLES,
       helpPage: 'Messages'

@@ -268,15 +268,22 @@ public class EArchivingDefaultService implements DomibusEArchiveService {
 
     @Transactional
     public void executeBatchIsArchived(EArchiveBatchEntity eArchiveBatchByBatchId, List<EArchiveBatchUserMessage> userMessageDtos) {
-        userMessageLogDefaultService.updateStatusToArchived(eArchiveBatchUtils.getEntityIds(userMessageDtos));
-        if (eArchiveBatchByBatchId.getEArchiveBatchStatus() != EArchiveBatchStatus.ARCHIVED) {
+        LOG.debug("Update messages archived date for batch [{}]", eArchiveBatchByBatchId.batchId);
+        userMessageLogDefaultService.updateUserMessagesArchived(eArchiveBatchUtils.getEntityIds(userMessageDtos));
+        if (eArchiveBatchByBatchId.getEArchiveBatchStatus() != EArchiveBatchStatus.ARCHIVED &&
+                eArchiveBatchByBatchId.getEArchiveBatchStatus() != EArchiveBatchStatus.DELETED) {
+            LOG.debug("Set batch status ARCHIVED, for batch [{}], previous status [{}]", eArchiveBatchByBatchId.batchId, eArchiveBatchByBatchId.eArchiveBatchStatus);
             setStatus(eArchiveBatchByBatchId, EArchiveBatchStatus.ARCHIVED);
-            eArchivingRetentionService.deleteBatch(eArchiveBatchByBatchId);
         }
         if (userMessageDtos.size() > 0) {
             LOG.businessInfo(DomibusMessageCode.BUS_ARCHIVE_BATCH_ARCHIVED,
                     eArchiveBatchByBatchId.getBatchId(), eArchiveBatchByBatchId.getStorageLocation(),
                     userMessageDtos.get(userMessageDtos.size() - 1), userMessageDtos.get(0));
         }
+    }
+
+    public void executeDeleteBatch(EArchiveBatchEntity eArchiveBatchByBatchId) {
+        LOG.debug("Execute delete batch [{}]", eArchiveBatchByBatchId.batchId);
+        eArchivingRetentionService.deleteBatch(eArchiveBatchByBatchId);
     }
 }

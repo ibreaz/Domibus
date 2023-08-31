@@ -1269,6 +1269,7 @@
                     <configuration>
                         <autoVersionSubmodules>true</autoVersionSubmodules>
                         <preparationGoals>clean install -Dmaven.test.skip=true -DinstallAtEnd=false</preparationGoals>
+                        <goals>clean deploy -Dmaven.test.skip=true</goals>
                     </configuration>
                 </plugin>
                 <plugin>

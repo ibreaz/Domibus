@@ -188,7 +188,7 @@ public class MessageRetentionPartitionsServiceTest {
 
         List<String> expiredPartitions = messageRetentionPartitionsService.getExpiredPartitionNames(1);
 
-        assertThat(expiredPartitions, containsInAnyOrder(DB_PARTITION_MESSAGES_BEFORE_PARTIONING.getPartitionName()));
+        assertThat(expiredPartitions, containsInAnyOrder(DB_PARTITION_UNTIL_NOW_MINUS_1H.getPartitionName()));
     }
 
     @Test

@@ -118,6 +118,7 @@ import {DomibusFutureDatePipe} from './common/customDate/domibusFutureDatePipe';
 import {DomainsComponent} from './domains/domains.component';
 import {DataTablePagerComponent} from './common/page-grid/datatable-pager.comonent';
 import {KeystoreComponent} from './truststore/keystore.component';
+import {LandingPageGuard} from './common/guards/landing-page.guard';
 
 @NgModule({
   declarations: [
@@ -253,6 +254,7 @@ import {KeystoreComponent} from './truststore/keystore.component';
     AuthExternalProviderGuard,
     AuthInternalProviderGuard,
     RedirectHomeGuard,
+    LandingPageGuard,
     HttpEventService,
     SecurityService,
     SessionService,

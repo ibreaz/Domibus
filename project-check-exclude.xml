@@ -144,6 +144,7 @@
         <packageUrl regex="true">^pkg:maven/org\.springframework\.boot/spring\-boot\-autoconfigure@.*$</packageUrl>
         <!--Used in testing environment-->
         <vulnerabilityName>CVE-2023-20883</vulnerabilityName>
+        <cve>CVE-2023-20873</cve>
     </suppress>
 
     <suppress>
@@ -153,6 +154,7 @@
         <packageUrl regex="true">^pkg:maven/org\.springframework\.boot/spring\-boot\-starter\-web@.*$</packageUrl>
         <!--Used in testing environment, dependency brought by cxf-spring-boot-starter-jaxws-3.4.1.jar-->
         <cve>CVE-2023-20883</cve>
+        <cve>CVE-2023-20873</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -161,6 +163,7 @@
         <packageUrl regex="true">^pkg:maven/org\.springframework\.boot/spring\-boot\-starter\-json@.*$</packageUrl>
         <!--Used in testing environment, dependency brought by cxf-spring-boot-starter-jaxws-3.4.1.jar-->
         <cve>CVE-2023-20883</cve>
+        <cve>CVE-2023-20873</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -169,6 +172,7 @@
         <packageUrl regex="true">^pkg:maven/org\.springframework\.boot/spring\-boot\-starter\-validation@.*$</packageUrl>
         <!--Used in testing environment, dependency brought by cxf-spring-boot-starter-jaxws-3.4.1.jar-->
         <cve>CVE-2023-20883</cve>
+        <cve>CVE-2023-20873</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -177,6 +181,7 @@
         <packageUrl regex="true">^pkg:maven/org\.springframework\.boot/spring\-boot\-starter\-logging@.*$</packageUrl>
         <!--Used in testing environment, dependency brought by cxf-spring-boot-starter-jaxws-3.4.1.jar-->
         <cve>CVE-2023-20883</cve>
+        <cve>CVE-2023-20873</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -185,6 +190,7 @@
         <packageUrl regex="true">^pkg:maven/org\.springframework\.boot/spring\-boot\-starter\-tomcat@.*$</packageUrl>
         <!--Used in testing environment, dependency brought by cxf-spring-boot-starter-jaxws-3.4.1.jar-->
         <cve>CVE-2023-20883</cve>
+        <cve>CVE-2023-20873</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -193,6 +199,7 @@
         <packageUrl regex="true">^pkg:maven/org\.springframework\.boot/spring\-boot\-starter@.*$</packageUrl>
         <!--Used in testing environment, dependency brought by cxf-spring-boot-starter-jaxws-3.4.1.jar-->
         <cve>CVE-2023-20883</cve>
+        <cve>CVE-2023-20873</cve>
     </suppress>
 
     <suppress>
@@ -202,6 +209,7 @@
         <packageUrl regex="true">^pkg:maven/org\.springframework\.boot/spring\-boot@.*$</packageUrl>
         <!--Used in testing environment, dependency brought by cxf-spring-boot-starter-jaxws-3.4.1.jar-->
         <cve>CVE-2023-20883</cve>
+        <cve>CVE-2023-20873</cve>
     </suppress>
 
     <suppress>
@@ -402,6 +410,8 @@
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework\.security/spring\-security\-crypto@.*$</packageUrl>
         <vulnerabilityName>CVE-2020-5408</vulnerabilityName>
+        <!--Domibus does not use Spring Webflux-->
+        <cve>CVE-2023-34034</cve>
     </suppress>
 
     <suppress>
@@ -419,6 +429,14 @@
         <packageUrl regex="true">^pkg:maven/org\.springframework\.security/spring\-security\-web@.*$</packageUrl>
         <!--Domibus does not use Spring Webflux-->
         <vulnerabilityName>CVE-2023-34034</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: spring-security-core-5.7.8.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework\.security/spring\-security\-core@.*$</packageUrl>
+        <!--Domibus does not use Spring Webflux-->
+        <cve>CVE-2023-34034</cve>
     </suppress>
 
     <suppress>
@@ -770,5 +788,13 @@
         <packageUrl regex="true">^pkg:maven/org\.bouncycastle/bcprov\-jdk18on@.*$</packageUrl>
         <!-- We're not using the affected functionality-->
         <vulnerabilityName>CVE-2023-33201</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: quartz-2.3.2.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.quartz\-scheduler/quartz@.*$</packageUrl>
+        <!-- params are received only from the admin user, no unchecked params are passed in-->
+        <cve>CVE-2023-39017</cve>
     </suppress>
 </suppressions>

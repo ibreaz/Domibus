@@ -175,7 +175,7 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
 
         //we have to keep the oldest non default partition, otherwise the hourly interval partitioning will generate more
         //than the maximum nr of partitions allowed by Oracle (ORA-14300) when we would insert a new message
-        DatabasePartition oldestNonDefaultPartition = getOldestNonDefaultPartition(partitions);
+        DatabasePartition oldestNonDefaultPartition = getNewestNonDefaultPartition(partitions);
 
         List<String> partitionNames =
                 partitions.stream()
@@ -193,7 +193,7 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
         return partitionNames;
     }
 
-    protected static DatabasePartition getOldestNonDefaultPartition(List<DatabasePartition> partitions) {
+    protected static DatabasePartition getNewestNonDefaultPartition(List<DatabasePartition> partitions) {
         return partitions.stream()
                 .filter(p -> !DEFAULT_PARTITION.equalsIgnoreCase(p.getPartitionName()))
                 .max(Comparator.comparing(DatabasePartition::getHighValue))

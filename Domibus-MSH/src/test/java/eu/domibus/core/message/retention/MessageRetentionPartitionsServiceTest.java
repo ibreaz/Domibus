@@ -154,10 +154,7 @@ public class MessageRetentionPartitionsServiceTest {
             userMessageDao.findAllPartitions();
             result = Arrays.asList(
                     DB_PARTITION_DEFAULT,
-                    DB_PARTITION_MESSAGES_BEFORE_PARTIONING,
-                    DB_PARTITION_UNTIL_NOW_MINUS_1H,
-                    DB_PARTITION_UNTIL_NOW,
-                    DB_PARTITION_UNTIL_NOW_PLUS_1H
+                    DB_PARTITION_MESSAGES_BEFORE_PARTIONING
             );
 
             partitionService.getPartitionHighValueFromDate(withAny(new Date()));
@@ -191,17 +188,17 @@ public class MessageRetentionPartitionsServiceTest {
 
         List<String> expiredPartitions = messageRetentionPartitionsService.getExpiredPartitionNames(1);
 
-        assertThat(expiredPartitions, containsInAnyOrder(DB_PARTITION_UNTIL_NOW_MINUS_1H.getPartitionName()));
+        assertThat(expiredPartitions, containsInAnyOrder(DB_PARTITION_MESSAGES_BEFORE_PARTIONING.getPartitionName()));
     }
 
     @Test
-    public void testGetOldestNonDefaultPartition(){
-        DatabasePartition oldestNonDefaultPartition = MessageRetentionPartitionsService.getOldestNonDefaultPartition(Arrays.asList(
+    public void testGetNewestNonDefaultPartition(){
+        DatabasePartition newestNonDefaultPartition = MessageRetentionPartitionsService.getNewestNonDefaultPartition(Arrays.asList(
                 DB_PARTITION_DEFAULT,
                 DB_PARTITION_MESSAGES_BEFORE_PARTIONING,
                 DB_PARTITION_UNTIL_NOW_MINUS_1H,
                 DB_PARTITION_UNTIL_NOW_PLUS_1H
         ));
-        assertEquals(DB_PARTITION_MESSAGES_BEFORE_PARTIONING, oldestNonDefaultPartition);
+        assertEquals(DB_PARTITION_UNTIL_NOW_PLUS_1H, newestNonDefaultPartition);
     }
 }

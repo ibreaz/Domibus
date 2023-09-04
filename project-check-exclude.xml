@@ -584,6 +584,7 @@
         <packageUrl regex="true">^pkg:npm/minimatch@.*$</packageUrl>
         <!-- Domibus does not use directly the braceExpand function-->
         <vulnerabilityName>1091174</vulnerabilityName>
+        <vulnerabilityName>1092637</vulnerabilityName>
     </suppress>
 
     <suppress>
@@ -595,6 +596,7 @@
         <vulnerabilityName>1090532</vulnerabilityName>
         <vulnerabilityName>CVE-2022-25881</vulnerabilityName>
         <vulnerabilityName>1091807</vulnerabilityName>
+        <vulnerabilityName>1092316</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[

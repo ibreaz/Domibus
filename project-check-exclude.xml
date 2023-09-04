@@ -763,6 +763,7 @@
         <!--Used in testing environment-->
         <packageUrl regex="true">^pkg:maven/org\.apache\.tomcat\.embed/tomcat\-embed\-core@.*$</packageUrl>
         <cve>CVE-2023-28709</cve>
+        <cve>CVE-2023-41080</cve>
     </suppress>
 
     <suppress>
@@ -772,6 +773,7 @@
         <packageUrl regex="true">^pkg:maven/org\.apache\.tomcat\.embed/tomcat\-embed\-websocket@.*$</packageUrl>
         <!--Used in testing environment-->
         <cve>CVE-2023-28709</cve>
+        <cve>CVE-2023-41080</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[

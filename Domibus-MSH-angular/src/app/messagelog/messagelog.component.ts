@@ -9,7 +9,7 @@ import {
   TemplateRef,
   ViewChild
 } from '@angular/core';
-import {HttpClient} from '@angular/common/http';
+import {HttpClient, HttpParams} from '@angular/common/http';
 import {MessageLogResult} from './support/messagelogresult';
 import {AlertService} from '../common/alert/alert.service';
 import {MatDialog, MatSelectChange} from '@angular/material';
@@ -246,29 +246,29 @@ export class MessageLogComponent extends mix(BaseListComponent)
       },
     ];
 
-      this.columnPicker.allColumns.push(
-        {
-          name: 'Action',
-          prop: 'action'
-        },
-        {
-          name: 'Service Type',
-          prop: 'serviceType'
-        },
-        {
-          name: 'Service Value',
-          prop: 'serviceValue'
-        });
+    this.columnPicker.allColumns.push(
+      {
+        name: 'Action',
+        prop: 'action'
+      },
+      {
+        name: 'Service Type',
+        prop: 'serviceType'
+      },
+      {
+        name: 'Service Value',
+        prop: 'serviceValue'
+      });
 
-      this.columnPicker.allColumns.push(
-        {
-          name: 'Original Sender',
-          cellTemplate: this.rawTextTpl
-        },
-        {
-          name: 'Final Recipient',
-          cellTemplate: this.rawTextTpl
-        });
+    this.columnPicker.allColumns.push(
+      {
+        name: 'Original Sender',
+        cellTemplate: this.rawTextTpl
+      },
+      {
+        name: 'Final Recipient',
+        cellTemplate: this.rawTextTpl
+      });
 
     this.columnPicker.allColumns.push(
       {
@@ -311,6 +311,13 @@ export class MessageLogComponent extends mix(BaseListComponent)
 
   protected get GETUrl(): string {
     return MessageLogComponent.MESSAGE_LOG_URL;
+  }
+
+  protected createAndSetParameters(): HttpParams {
+    let filterParams = super.createAndSetParameters();
+    this.columnPicker.selectedColumns.forEach(col => filterParams = filterParams.append('fields', col.prop));
+    console.log('filterParams====', filterParams)
+    return filterParams;
   }
 
   public setServerResults(result: MessageLogResult) {

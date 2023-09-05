@@ -6,8 +6,6 @@ import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.MessageType;
 import eu.domibus.api.model.NotificationStatus;
-import eu.domibus.api.property.DomibusConfigurationService;
-import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.core.message.MessageLogInfo;
 import eu.domibus.core.message.MessagesLogService;
@@ -16,7 +14,6 @@ import eu.domibus.core.message.testservice.TestServiceException;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.web.rest.ro.*;
-import org.apache.commons.lang3.BooleanUtils;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -75,16 +72,10 @@ public class MessageLogResource extends BaseResource {
 
     private final MessagesLogService messagesLogService;
 
-    private final DomibusConfigurationService domibusConfigurationService;
-
-    private final DomibusPropertyProvider domibusPropertyProvider;
-
-    public MessageLogResource(TestService testService, DateUtil dateUtil, MessagesLogService messagesLogService, DomibusConfigurationService domibusConfigurationService, DomibusPropertyProvider domibusPropertyProvider) {
+    public MessageLogResource(TestService testService, DateUtil dateUtil, MessagesLogService messagesLogService) {
         this.testService = testService;
         this.dateUtil = dateUtil;
         this.messagesLogService = messagesLogService;
-        this.domibusConfigurationService = domibusConfigurationService;
-        this.domibusPropertyProvider = domibusPropertyProvider;
     }
 
     @GetMapping

@@ -29,7 +29,6 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_UI_MESSAGE_LOGS_BASIC;
 import static eu.domibus.core.message.MessageLogInfoFilter.*;
 
 /**
@@ -193,14 +192,14 @@ public class MessageLogResource extends BaseResource {
             excludedProperties.add(PROPERTY_ORIGINAL_SENDER);
             excludedProperties.add(PROPERTY_FINAL_RECIPIENT);
         }
-        if (BooleanUtils.isTrue(domibusPropertyProvider.getBooleanProperty(DOMIBUS_UI_MESSAGE_LOGS_BASIC))) {
+//        if (BooleanUtils.isTrue(domibusPropertyProvider.getBooleanProperty(DOMIBUS_UI_MESSAGE_LOGS_BASIC))) {
             excludedProperties.add(PROPERTY_ORIGINAL_SENDER);
             excludedProperties.add(PROPERTY_FINAL_RECIPIENT);
             excludedProperties.add(PROPERTY_NEXTATTEMPT_TIMEZONEID);
             excludedProperties.add(MESSAGE_ACTION);
             excludedProperties.add(MESSAGE_SERVICE_TYPE);
             excludedProperties.add(MESSAGE_SERVICE_VALUE);
-        }
+//        }
         LOG.debug("Found properties to exclude from the generated CSV file: {}", excludedProperties);
         return excludedProperties;
     }

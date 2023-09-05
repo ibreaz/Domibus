@@ -87,9 +87,9 @@ public abstract class MessageLogInfoFilter {
             case "refToMessageId":
                 return INFO_REF_TO_MESSAGE_ID;
             case "originalSender":
-                return useLightweightQuery() ? null : PROPS_FROM_VALUE;
+                return PROPS_FROM_VALUE;
             case "finalRecipient":
-                return useLightweightQuery() ? null : PROPS_TO_VALUE;
+                return PROPS_TO_VALUE;
             case "conversationId":
                 return MESSAGE_COLLABORATION_INFO_CONVERSATION_ID;
             case "failed":
@@ -99,11 +99,11 @@ public abstract class MessageLogInfoFilter {
             case "testMessage":
                 return MESSAGE_TEST_MESSAGE;
             case MESSAGE_ACTION:
-                return useLightweightQuery() ? null : MESSAGE_COLLABORATION_INFO_ACTION;
+                return MESSAGE_COLLABORATION_INFO_ACTION;
             case MESSAGE_SERVICE_TYPE:
-                return useLightweightQuery() ? null : MESSAGE_COLLABORATION_INFO_SERVICE_TYPE;
+                return MESSAGE_COLLABORATION_INFO_SERVICE_TYPE;
             case MESSAGE_SERVICE_VALUE:
-                return useLightweightQuery() ? null : MESSAGE_COLLABORATION_INFO_SERVICE_VALUE;
+                return MESSAGE_COLLABORATION_INFO_SERVICE_VALUE;
             default:
                 return "";
         }
@@ -115,16 +115,16 @@ public abstract class MessageLogInfoFilter {
             handleFilter(result, query, filter);
         }
 
-        if (useLightweightQuery()) {
-            result.append(" order by ").append(LOG_MESSAGE_ENTITY_ID).append(" desc");
-        } else {
+//        if (useLightweightQuery()) {
+//            result.append(" order by ").append(LOG_MESSAGE_ENTITY_ID).append(" desc");
+//        } else {
             if (sortColumn != null) {
                 String usedColumn = getHQLKey(sortColumn);
                 if (!StringUtils.isBlank(usedColumn)) {
                     result.append(" order by ").append(usedColumn).append(asc ? " asc" : " desc");
                 }
             }
-        }
+//        }
 
         return result;
     }
@@ -197,9 +197,9 @@ public abstract class MessageLogInfoFilter {
         return domibusPropertyProvider.getBooleanProperty(DomibusConfigurationService.FOURCORNERMODEL_ENABLED_KEY);
     }
 
-    protected boolean useLightweightQuery() {
-        return domibusPropertyProvider.getBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_UI_MESSAGE_LOGS_BASIC);
-    }
+//    protected boolean useLightweightQuery() {
+//        return domibusPropertyProvider.getBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_UI_MESSAGE_LOGS_BASIC);
+//    }
 
     public abstract String filterMessageLogQuery(String column, boolean asc, Map<String, Object> filters);
 

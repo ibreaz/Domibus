@@ -65,7 +65,6 @@ export class MessageLogComponent extends mix(BaseListComponent)
   notifStatus: Array<String>;
 
   fourCornerEnabled: boolean;
-  showFullPage: boolean;
 
   messageResent: EventEmitter<boolean>;
 
@@ -149,8 +148,6 @@ export class MessageLogComponent extends mix(BaseListComponent)
 
     this.fourCornerEnabled = await this.domibusInfoService.isFourCornerEnabled();
 
-    this.showFullPage = !(await this.propertiesService.useBasicMessageLogPage());
-
     if (this.isCurrentUserAdmin()) {
       this.resendReceivedMinutes = await this.getResendButtonEnabledReceivedMinutes();
     }
@@ -189,7 +186,6 @@ export class MessageLogComponent extends mix(BaseListComponent)
 
   async ngAfterViewInit() {
     this.fourCornerEnabled = await this.domibusInfoService.isFourCornerEnabled();
-    this.showFullPage = !(await this.propertiesService.useBasicMessageLogPage());
     this.configureColumnPicker();
   }
 
@@ -255,7 +251,6 @@ export class MessageLogComponent extends mix(BaseListComponent)
       },
     ];
 
-    if (this.showFullPage) {
       this.columnPicker.allColumns.push(
         {
           name: 'Action',
@@ -269,9 +264,9 @@ export class MessageLogComponent extends mix(BaseListComponent)
           name: 'Service Value',
           prop: 'serviceValue'
         });
-    }
 
-    if (this.fourCornerEnabled && this.showFullPage) {
+
+    if (this.fourCornerEnabled) {
       this.columnPicker.allColumns.push(
         {
           name: 'Original Sender',
@@ -310,10 +305,6 @@ export class MessageLogComponent extends mix(BaseListComponent)
         sortable: false
       }
     );
-
-    if (!this.showFullPage) {
-      this.columnPicker.allColumns.forEach(col => col.sortable = false);
-    }
 
     this.columnPicker.selectedColumns = this.columnPicker.allColumns.filter(col => {
       return ['Message Id', 'From Party Id', 'To Party Id', 'Message Status', 'Received', 'AP Role', 'Message Type', 'Actions'].indexOf(col.name) != -1

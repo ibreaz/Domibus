@@ -27,22 +27,22 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
                 "log.sendAttempts," +
                 "log.sendAttemptsMax," +
                 "log.nextAttempt," +
-                (useLightweightQuery() ? "''," : "timezoneOffset.nextAttemptTimezoneId,") +
-                (useLightweightQuery() ? "0," : "timezoneOffset.nextAttemptOffsetSeconds,") +
+                "timezoneOffset.nextAttemptTimezoneId," +
+                "timezoneOffset.nextAttemptOffsetSeconds," +
                 "message.conversationId," +
                 "partyFrom.value," +
                 "partyTo.value," +
-                (useLightweightQuery() || !isFourCornerModel() ? "''," : "propsFrom.value,") +
-                (useLightweightQuery() || !isFourCornerModel() ? "''," : "propsTo.value,") +
+                (!isFourCornerModel() ? "''," : "propsFrom.value,") +
+                (!isFourCornerModel() ? "''," : "propsTo.value,") +
                 "message.refToMessageId," +
                 "log.failed," +
                 "log.restored," +
                 "message.testMessage," +
                 "message.messageFragment," +
                 "message.sourceMessage," +
-                (useLightweightQuery() ? "''," : MESSAGE_COLLABORATION_INFO_ACTION + ",") +
-                (useLightweightQuery() ? "''," : MESSAGE_COLLABORATION_INFO_SERVICE_TYPE + ",") +
-                (useLightweightQuery() ? "''," : MESSAGE_COLLABORATION_INFO_SERVICE_VALUE + ",") +
+                (MESSAGE_COLLABORATION_INFO_ACTION + ",") +
+                (MESSAGE_COLLABORATION_INFO_SERVICE_TYPE + ",") +
+                (MESSAGE_COLLABORATION_INFO_SERVICE_VALUE + ",") +
                 "log.backend" + "," +
                 "0L," +
                 "log.archived" +
@@ -58,13 +58,13 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
      */
     @Override
     public String getQueryBody(Map<String, Object> filters) {
-        if (useLightweightQuery()) {
-            return
-                    " from UserMessageLog log " +
-                            "join log.userMessage message " +
-                            "left join message.partyInfo.from.fromPartyId partyFrom " +
-                            "left join message.partyInfo.to.toPartyId partyTo ";
-        } else {
+//        if (useLightweightQuery()) {
+//            return
+//                    " from UserMessageLog log " +
+//                            "join log.userMessage message " +
+//                            "left join message.partyInfo.from.fromPartyId partyFrom " +
+//                            "left join message.partyInfo.to.toPartyId partyTo ";
+//        } else {
             return
                     " from UserMessageLog log " +
                             "join log.userMessage message " +
@@ -77,7 +77,7 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
                             (isFourCornerModel() ?
                                     "where propsFrom.name = 'originalSender' " +
                                             "and propsTo.name = 'finalRecipient' " : StringUtils.EMPTY);
-        }
+//        }
     }
 
 
@@ -93,10 +93,10 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
 
         mappings.put("message", Arrays.asList(messageTable));
         // mappings.put("info", Arrays.asList(messageTable));
-        if (!useLightweightQuery()) {
+//        if (!useLightweightQuery()) {
             mappings.put("propsFrom", Arrays.asList(messageTable, "left join message.messageProperties propsFrom "));
             mappings.put("propsTo", Arrays.asList(messageTable, "left join message.messageProperties propsTo "));
-        }
+//        }
         mappings.put("partyFrom", Arrays.asList(messageTable, "left join message.partyInfo.from.fromPartyId partyFrom "));
         mappings.put("partyTo", Arrays.asList(messageTable, "left join message.partyInfo.to.toPartyId partyTo "));
         return mappings;
@@ -107,10 +107,10 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
         Map<String, List<String>> mappings = new HashMap<>();
         String messageCriteria = "1=1";
         mappings.put("message", Arrays.asList(messageCriteria));
-        if (!useLightweightQuery()) {
+//        if (!useLightweightQuery()) {
             mappings.put("propsFrom", Arrays.asList(messageCriteria, "and propsFrom.name = 'originalSender' "));
             mappings.put("propsTo", Arrays.asList(messageCriteria, "and propsTo.name = 'finalRecipient' "));
-        }
+//        }
         return mappings;
     }
 

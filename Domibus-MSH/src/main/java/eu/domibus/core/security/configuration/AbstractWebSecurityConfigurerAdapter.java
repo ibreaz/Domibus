@@ -122,7 +122,6 @@ public abstract class AbstractWebSecurityConfigurerAdapter extends WebSecurityCo
                         "/rest/security/authentication",
                         "/rest/application/info",
                         "/rest/application/name",
-                        "/rest/application/fourcornerenabled",
                         "/rest/application/extauthproviderenabled",
                         "/rest/application/multitenancy",
                         "/rest/application/supportteam",

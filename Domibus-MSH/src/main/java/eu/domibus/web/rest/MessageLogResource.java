@@ -188,17 +188,17 @@ public class MessageLogResource extends BaseResource {
 
     private List<String> getExcludedProperties() {
         List<String> excludedProperties = Lists.newArrayList(PROPERTY_SOURCE_MESSAGE, PROPERTY_MESSAGE_FRAGMENT, PROPERTY_NEXTATTEMPT_TIMEZONEID, PROPERTY_NEXTATTEMPT_OFFSET, "testMessage", "pluginType", "partLength");
-        if (!domibusConfigurationService.isFourCornerEnabled()) {
-            excludedProperties.add(PROPERTY_ORIGINAL_SENDER);
-            excludedProperties.add(PROPERTY_FINAL_RECIPIENT);
-        }
+//        if (!domibusConfigurationService.isFourCornerEnabled()) {
+//            excludedProperties.add(PROPERTY_ORIGINAL_SENDER);
+//            excludedProperties.add(PROPERTY_FINAL_RECIPIENT);
+//        }
 //        if (BooleanUtils.isTrue(domibusPropertyProvider.getBooleanProperty(DOMIBUS_UI_MESSAGE_LOGS_BASIC))) {
-            excludedProperties.add(PROPERTY_ORIGINAL_SENDER);
-            excludedProperties.add(PROPERTY_FINAL_RECIPIENT);
-            excludedProperties.add(PROPERTY_NEXTATTEMPT_TIMEZONEID);
-            excludedProperties.add(MESSAGE_ACTION);
-            excludedProperties.add(MESSAGE_SERVICE_TYPE);
-            excludedProperties.add(MESSAGE_SERVICE_VALUE);
+//            excludedProperties.add(PROPERTY_ORIGINAL_SENDER);
+//            excludedProperties.add(PROPERTY_FINAL_RECIPIENT);
+//            excludedProperties.add(PROPERTY_NEXTATTEMPT_TIMEZONEID);
+//            excludedProperties.add(MESSAGE_ACTION);
+//            excludedProperties.add(MESSAGE_SERVICE_TYPE);
+//            excludedProperties.add(MESSAGE_SERVICE_VALUE);
 //        }
         LOG.debug("Found properties to exclude from the generated CSV file: {}", excludedProperties);
         return excludedProperties;

@@ -94,6 +94,9 @@ export class MessageLogComponent extends mix(BaseListComponent)
 
   MS_PER_MINUTE = 60000;
   _messageInterval: DateInterval;
+  detailedSearch: boolean;
+  detailedSearchFields = ['originalSender', 'finalRecipient', 'action', 'serviceType', 'serviceValue'];
+
   get messageInterval(): DateInterval {
     return this._messageInterval;
   }
@@ -249,25 +252,30 @@ export class MessageLogComponent extends mix(BaseListComponent)
     this.columnPicker.allColumns.push(
       {
         name: 'Action',
-        prop: 'action'
+        prop: 'action',
+        disabled: () => !this.detailedSearch
       },
       {
         name: 'Service Type',
-        prop: 'serviceType'
+        prop: 'serviceType',
+        disabled: () => !this.detailedSearch
       },
       {
         name: 'Service Value',
-        prop: 'serviceValue'
+        prop: 'serviceValue',
+        disabled: () => !this.detailedSearch
       });
 
     this.columnPicker.allColumns.push(
       {
         name: 'Original Sender',
-        cellTemplate: this.rawTextTpl
+        cellTemplate: this.rawTextTpl,
+        disabled: () => !this.detailedSearch
       },
       {
         name: 'Final Recipient',
-        cellTemplate: this.rawTextTpl
+        cellTemplate: this.rawTextTpl,
+        disabled: () => !this.detailedSearch
       });
 
     this.columnPicker.allColumns.push(
@@ -553,6 +561,13 @@ export class MessageLogComponent extends mix(BaseListComponent)
 
   protected onAfterResetFilters() {
   }
+
+  detailedSearchChanged() {
+    if (!this.detailedSearch) {
+      this.detailedSearchFields.forEach(field => this.filter[field] = null);
+    }
+  }
+
 }
 
 interface DateInterval {

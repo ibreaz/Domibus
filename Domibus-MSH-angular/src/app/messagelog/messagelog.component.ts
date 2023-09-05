@@ -64,8 +64,6 @@ export class MessageLogComponent extends mix(BaseListComponent)
   msgStatuses: Array<String>;
   notifStatus: Array<String>;
 
-  fourCornerEnabled: boolean;
-
   messageResent: EventEmitter<boolean>;
 
   searchUserMessages: boolean;
@@ -146,8 +144,6 @@ export class MessageLogComponent extends mix(BaseListComponent)
 
     this.searchUserMessages = true;
 
-    this.fourCornerEnabled = await this.domibusInfoService.isFourCornerEnabled();
-
     if (this.isCurrentUserAdmin()) {
       this.resendReceivedMinutes = await this.getResendButtonEnabledReceivedMinutes();
     }
@@ -185,7 +181,6 @@ export class MessageLogComponent extends mix(BaseListComponent)
   }
 
   async ngAfterViewInit() {
-    this.fourCornerEnabled = await this.domibusInfoService.isFourCornerEnabled();
     this.configureColumnPicker();
   }
 
@@ -265,8 +260,6 @@ export class MessageLogComponent extends mix(BaseListComponent)
           prop: 'serviceValue'
         });
 
-
-    if (this.fourCornerEnabled) {
       this.columnPicker.allColumns.push(
         {
           name: 'Original Sender',
@@ -276,7 +269,6 @@ export class MessageLogComponent extends mix(BaseListComponent)
           name: 'Final Recipient',
           cellTemplate: this.rawTextTpl
         });
-    }
 
     this.columnPicker.allColumns.push(
       {
@@ -497,7 +489,7 @@ export class MessageLogComponent extends mix(BaseListComponent)
 
   showDetails(selectedRow: any) {
     this.dialog.open(MessagelogDetailsComponent, {
-      data: {message: selectedRow, fourCornerEnabled: this.fourCornerEnabled}
+      data: {message: selectedRow}
     });
   }
 

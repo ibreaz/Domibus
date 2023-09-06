@@ -84,27 +84,24 @@ public class SignalMessageLogInfoFilter extends MessageLogInfoFilter {
 
     @Override
     protected Map<String, List<String>> createFromMappings() {
-        Map<String, List<String>> mappings = new HashMap<>();
-        String messageTable = " join log.signalMessage signal join signal.userMessage message ";
+        Map<String, List<String>> mappings = super.createFromMappings();
 
-        mappings.put("messaging", Arrays.asList(messageTable));
-        mappings.put("message", Arrays.asList(messageTable));
-        mappings.put("signal", Arrays.asList(messageTable));
-        mappings.put("propsFrom", Arrays.asList(messageTable, "left join message.messageProperties propsFrom "));
-        mappings.put("propsTo", Arrays.asList(messageTable, "left join message.messageProperties propsTo "));
-        mappings.put("partyFrom", Arrays.asList(messageTable, "left join message.partyInfo.from.fromPartyId partyFrom "));
-        mappings.put("partyTo", Arrays.asList(messageTable, "left join message.partyInfo.to.toPartyId partyTo "));
+        mappings.put("messaging", Arrays.asList(getMessageTable()));
+        mappings.put("signal", Arrays.asList(getMessageTable()));
+
         return mappings;
+    }
+
+    protected String getMessageTable() {
+        return " join log.signalMessage signal join signal.userMessage message ";
     }
 
     @Override
     protected Map<String, List<String>> createWhereMappings() {
-        Map<String, List<String>> mappings = new HashMap<>();
-        String messageCriteria = " 1=1 ";
-        mappings.put("message", Arrays.asList(messageCriteria));
-        mappings.put("signal", Arrays.asList(messageCriteria));
-        mappings.put("propsFrom", Arrays.asList(messageCriteria, "and propsFrom.name = 'originalSender' "));
-        mappings.put("propsTo", Arrays.asList(messageCriteria, "and propsTo.name = 'finalRecipient' "));
+        Map<String, List<String>> mappings = super.createWhereMappings();
+
+        mappings.put("signal", Arrays.asList(" 1=1 "));
+
         return mappings;
     }
 }

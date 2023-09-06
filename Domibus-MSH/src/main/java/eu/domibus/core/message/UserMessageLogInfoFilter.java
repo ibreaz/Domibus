@@ -64,27 +64,8 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
         return "UserMessageLog log ";
     }
 
-    @Override
-    protected Map<String, List<String>> createFromMappings() {
-        Map<String, List<String>> mappings = new HashMap<>();
-        String messageTable = " join log.userMessage message ";
-
-        mappings.put("message", Arrays.asList(messageTable));
-        mappings.put("propsFrom", Arrays.asList(messageTable, "left join message.messageProperties propsFrom "));
-        mappings.put("propsTo", Arrays.asList(messageTable, "left join message.messageProperties propsTo "));
-        mappings.put("partyFrom", Arrays.asList(messageTable, "left join message.partyInfo.from.fromPartyId partyFrom "));
-        mappings.put("partyTo", Arrays.asList(messageTable, "left join message.partyInfo.to.toPartyId partyTo "));
-        return mappings;
-    }
-
-    @Override
-    protected Map<String, List<String>> createWhereMappings() {
-        Map<String, List<String>> mappings = new HashMap<>();
-        String messageCriteria = " 1=1 ";
-        mappings.put("message", Arrays.asList(messageCriteria));
-        mappings.put("propsFrom", Arrays.asList(messageCriteria, "and propsFrom.name = 'originalSender' "));
-        mappings.put("propsTo", Arrays.asList(messageCriteria, "and propsTo.name = 'finalRecipient' "));
-        return mappings;
+    protected String getMessageTable() {
+        return " join log.userMessage message ";
     }
 
 }

@@ -40,7 +40,7 @@ public abstract class MessageLogInfoFilter {
     public static final String PROPS_FROM_VALUE = "propsFrom.value";
     public static final String ORIGINAL_SENDER = "originalSender";
     public static final String PROPS_TO_VALUE = "propsTo.value";
-    public static final String FINAL_RECIPIENT = "finalrecipient";
+    public static final String FINAL_RECIPIENT = "finalRecipient";
     private static final String MESSAGE_COLLABORATION_INFO_CONVERSATION_ID = "message.conversationId";
     private static final String LOG_FAILED = "log.failed";
     private static final String LOG_RESTORED = "log.restored";
@@ -193,7 +193,7 @@ public abstract class MessageLogInfoFilter {
      *
      * @return String query body
      */
-    public String getQueryBody(Map<String, Object> filters, List<String> fields){
+    public String getQueryBody(Map<String, Object> filters, List<String> fields) {
         String query = getBaseQueryBody();
 
         query += "left join message.partyInfo.from.fromPartyId partyFrom " +
@@ -305,8 +305,30 @@ public abstract class MessageLogInfoFilter {
 
     protected abstract String getMainTable();
 
-    protected abstract Map<String, List<String>> createFromMappings();
+    protected Map<String, List<String>> createFromMappings() {
+        Map<String, List<String>> mappings = new HashMap<>();
+        String messageTable = getMessageTable();
 
-    protected abstract Map<String, List<String>> createWhereMappings();
+        mappings.put("message", Arrays.asList(messageTable));
+        mappings.put("propsFrom", Arrays.asList(messageTable, "left join message.messageProperties propsFrom "));
+        mappings.put("propsTo", Arrays.asList(messageTable, "left join message.messageProperties propsTo "));
+        mappings.put("partyFrom", Arrays.asList(messageTable, "left join message.partyInfo.from.fromPartyId partyFrom "));
+        mappings.put("partyTo", Arrays.asList(messageTable, "left join message.partyInfo.to.toPartyId partyTo "));
+
+        return mappings;
+    }
+
+    protected abstract String getMessageTable();
+
+    protected Map<String, List<String>> createWhereMappings() {
+        Map<String, List<String>> mappings = new HashMap<>();
+
+        String messageCriteria = " 1=1 ";
+        mappings.put("message", Arrays.asList(messageCriteria));
+        mappings.put("propsFrom", Arrays.asList(messageCriteria, "and propsFrom.name = 'originalSender' "));
+        mappings.put("propsTo", Arrays.asList(messageCriteria, "and propsTo.name = 'finalRecipient' "));
+
+        return mappings;
+    }
 
 }

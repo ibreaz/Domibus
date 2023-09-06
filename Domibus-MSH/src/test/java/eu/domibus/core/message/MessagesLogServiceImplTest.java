@@ -63,7 +63,7 @@ public class MessagesLogServiceImplTest {
             result = resultList;
         }};
 
-        List<MessageLogInfo> res = messagesLogServiceImpl.countAndFilter(userMessageLogDao, from, max, column, asc, filters, null, resultRo);
+        List<MessageLogInfo> res = messagesLogServiceImpl.countAndFilter(userMessageLogDao, from, max, column, asc, filters, Collections.emptyList(), resultRo);
 
         new Verifications() {{
             userMessageLogDao.findAllInfoPaged(from, max, column, asc, filters, Collections.emptyList());

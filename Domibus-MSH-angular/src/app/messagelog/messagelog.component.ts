@@ -96,7 +96,7 @@ export class MessageLogComponent extends mix(BaseListComponent)
   _messageInterval: DateInterval;
   detailedSearch: boolean;
   detailedSearchFields = ['originalSender', 'finalRecipient', 'action', 'serviceType', 'serviceValue'];
-  sortedColumns: [];
+  sortedColumns: [{ prop: string; dir: string }];
 
   get messageInterval(): DateInterval {
     return this._messageInterval;
@@ -155,8 +155,7 @@ export class MessageLogComponent extends mix(BaseListComponent)
     super.filter = {testMessage: false};
     this.messageInterval = await this.getMessageLogInitialInterval();
     this.filterData();
-
-    this.sortedColumns = [{prop: 'received', dir: 'desc'}]
+    this.columnPicker.allColumns.forEach(col => col.sortable = this.detailedSearch);
   }
 
   private async getMessageLogInitialInterval(): Promise<DateInterval> {
@@ -332,7 +331,7 @@ export class MessageLogComponent extends mix(BaseListComponent)
       .filter(col => col.isSelected)
       .forEach(col => filterParams = filterParams.append('fields', col.prop));
 
-    if (this.detailedSearch) {
+    if (!this.detailedSearch) {
       filterParams = filterParams.delete('orderBy');
       filterParams = filterParams.delete('asc');
     }
@@ -586,10 +585,9 @@ export class MessageLogComponent extends mix(BaseListComponent)
         }
       });
     }
-    if (this.detailedSearch) {
-      this.sortedColumns = [];
-    }
-    this.columnPicker.allColumns.forEach(col => col.sortable = !this.detailedSearch);
+
+    this.sortedColumns = this.detailedSearch ? this.sortedColumns = [{prop: 'received', dir: 'desc'}] : null;
+    this.columnPicker.allColumns.forEach(col => col.sortable = this.detailedSearch);
   }
 
 }

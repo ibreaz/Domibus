@@ -51,7 +51,7 @@ public class SignalMessageLogInfoFilter extends MessageLogInfoFilter {
     }
 
     @Override
-    public String filterMessageLogQuery(String column, boolean asc, Map<String, Object> filters) {
+    public String filterMessageLogQuery(String column, boolean asc, Map<String, Object> filters, List<String> fields) {
         String query = "select new eu.domibus.core.message.MessageLogInfo(" +
                 "signal.signalMessageId," +
                 "log.messageStatus.messageStatus," +
@@ -65,13 +65,13 @@ public class SignalMessageLogInfoFilter extends MessageLogInfoFilter {
                 (" propsTo.value,") +
                 "signal.refToMessageId," +
                 "message.testMessage" +
-                ")" + getQueryBody(filters);
+                ")" + getQueryBody(filters, fields);
         StringBuilder result = filterQuery(query, column, asc, filters);
         return result.toString();
     }
 
     @Override
-    public String getQueryBody(Map<String, Object> filters) {
+    public String getQueryBody(Map<String, Object> filters, List<String> fields) {
         return
             " from SignalMessageLog log " +
                     "join log.signalMessage signal " +

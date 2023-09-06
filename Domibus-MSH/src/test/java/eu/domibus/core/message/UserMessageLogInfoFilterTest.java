@@ -11,6 +11,7 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -51,7 +52,7 @@ public class UserMessageLogInfoFilterTest {
             result = QUERY;
         }};
 
-        String query = userMessageLogInfoFilter.filterMessageLogQuery("column", true, filters);
+        String query = userMessageLogInfoFilter.filterMessageLogQuery("column", true, filters, Collections.emptyList());
 
         Assert.assertEquals(QUERY, query);
     }

@@ -1,8 +1,6 @@
 package eu.domibus.core.message;
 
 import com.google.common.collect.Maps;
-import eu.domibus.api.property.DomibusConfigurationService;
-import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -37,10 +35,10 @@ public abstract class MessageLogInfoFilter {
     private static final String LOG_SEND_ATTEMPTS_MAX = "log.sendAttemptsMax";
     private static final String LOG_NEXT_ATTEMPT = "log.nextAttempt";
     private static final String PARTY_FROM_VALUE = "partyFrom.value";
-    private static final String PARTY_TO_VALUE = "partyTo.value";
-    private static final String INFO_REF_TO_MESSAGE_ID = "message.refToMessageId";
-    private static final String PROPS_FROM_VALUE = "propsFrom.value";
-    private static final String PROPS_TO_VALUE = "propsTo.value";
+    public static final String PARTY_TO_VALUE = "partyTo.value";
+    public static final String INFO_REF_TO_MESSAGE_ID = "message.refToMessageId";
+    public static final String PROPS_FROM_VALUE = "propsFrom.value";
+    public static final String PROPS_TO_VALUE = "propsTo.value";
     private static final String MESSAGE_COLLABORATION_INFO_CONVERSATION_ID = "message.conversationId";
     private static final String LOG_FAILED = "log.failed";
     private static final String LOG_RESTORED = "log.restored";
@@ -188,9 +186,9 @@ public abstract class MessageLogInfoFilter {
         return query;
     }
 
-    public abstract String filterMessageLogQuery(String column, boolean asc, Map<String, Object> filters);
+    public abstract String filterMessageLogQuery(String column, boolean asc, Map<String, Object> filters, List<String> fields);
 
-    public abstract String getQueryBody(Map<String, Object> filters);
+    public abstract String getQueryBody(Map<String, Object> filters, List<String> fields);
 
     public String getCountMessageLogQuery(Map<String, Object> filters) {
         String expression = "select count(log.id)";

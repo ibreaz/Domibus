@@ -16,7 +16,7 @@ import java.util.Map;
 public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
 
     @Override
-    public String filterMessageLogQuery(String column, boolean asc, Map<String, Object> filters) {
+    public String filterMessageLogQuery(String column, boolean asc, Map<String, Object> filters, List<String> fields) {
         String query = "select new eu.domibus.core.message.MessageLogInfo(" +
                 "message.messageId," +
                 "log.messageStatus.messageStatus," +
@@ -32,21 +32,22 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
                 "message.conversationId," +
                 "partyFrom.value," +
                 "partyTo.value," +
-                ("propsFrom.value,") +
-                ("propsTo.value,") +
+                (fields.contains(PROPS_FROM_VALUE) ? PROPS_FROM_VALUE + "," : "'',") +
+                (fields.contains(PROPS_TO_VALUE) ? PROPS_TO_VALUE + "," : "'',") +
                 "message.refToMessageId," +
                 "log.failed," +
                 "log.restored," +
                 "message.testMessage," +
                 "message.messageFragment," +
                 "message.sourceMessage," +
-                (MESSAGE_COLLABORATION_INFO_ACTION + ",") +
-                (MESSAGE_COLLABORATION_INFO_SERVICE_TYPE + ",") +
-                (MESSAGE_COLLABORATION_INFO_SERVICE_VALUE + ",") +
+                (fields.contains(MESSAGE_COLLABORATION_INFO_ACTION) ? MESSAGE_COLLABORATION_INFO_ACTION + "," : "'',") +
+                (fields.contains(MESSAGE_COLLABORATION_INFO_SERVICE_TYPE) ? MESSAGE_COLLABORATION_INFO_SERVICE_TYPE + "," : "'',") +
+                (fields.contains(MESSAGE_COLLABORATION_INFO_SERVICE_VALUE) ? MESSAGE_COLLABORATION_INFO_SERVICE_VALUE + "," : "'',") +
                 "log.backend" + "," +
                 "0L," +
                 "log.archived" +
-                ")" + getQueryBody(filters);
+                ")" +
+                getQueryBody(filters, fields);
         StringBuilder result = filterQuery(query, column, asc, filters);
         return result.toString();
     }
@@ -57,20 +58,37 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
      * @return String query body
      */
     @Override
-    public String getQueryBody(Map<String, Object> filters) {
-        return
+    public String getQueryBody(Map<String, Object> filters, List<String> fields) {
+        String query =
                 " from UserMessageLog log " +
                         "join log.userMessage message " +
 
                         "left join log.timezoneOffset timezoneOffset " +
+
                         "left join message.partyInfo.from.fromPartyId partyFrom " +
-                        "left join message.partyInfo.to.toPartyId partyTo " +
+                        "left join message.partyInfo.to.toPartyId partyTo ";
 
-                        "left join message.messageProperties propsFrom " +
-                        "left join message.messageProperties propsTo " +
+        if (!fields.contains(PROPS_FROM_VALUE) && fields.contains(PROPS_TO_VALUE)) {
+            return query;
+        }
 
-                        "where propsFrom.name = 'originalSender' " +
-                        "and propsTo.name = 'finalRecipient' ";
+        if (fields.contains(PROPS_FROM_VALUE)) {
+            query += "left join message.messageProperties propsFrom ";
+        }
+        if (fields.contains(PROPS_TO_VALUE)) {
+            query += "left join message.messageProperties propsTo ";
+        }
+        query += "where ";
+        if (fields.contains(PROPS_FROM_VALUE)) {
+            query += "propsFrom.name = 'originalSender' ";
+        }
+        if (fields.contains(PROPS_FROM_VALUE)) {
+            if(query.contains("'originalSender'")){
+                query += "and ";
+            }
+            query += "propsTo.name = 'finalRecipient' ";
+        }
+        return query;
     }
 
 

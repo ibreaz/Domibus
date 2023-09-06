@@ -17,6 +17,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 
@@ -58,14 +59,14 @@ public class MessagesLogServiceImplTest {
         new Expectations() {{
             messagesLogServiceHelper.calculateNumberOfMessages((MessageLogDaoBase)any, filters, (MessageLogResultRO)any);
             result = numberOfUserMessageLogs;
-            userMessageLogDao.findAllInfoPaged(from, max, column, asc, filters);
+            userMessageLogDao.findAllInfoPaged(from, max, column, asc, filters, Collections.emptyList());
             result = resultList;
         }};
 
         List<MessageLogInfo> res = messagesLogServiceImpl.countAndFilter(userMessageLogDao, from, max, column, asc, filters, null, resultRo);
 
         new Verifications() {{
-            userMessageLogDao.findAllInfoPaged(from, max, column, asc, filters);
+            userMessageLogDao.findAllInfoPaged(from, max, column, asc, filters, Collections.emptyList());
             times = 1;
         }};
 
@@ -114,7 +115,7 @@ public class MessagesLogServiceImplTest {
         new Expectations(messagesLogServiceImpl) {{
             messagesLogServiceHelper.calculateNumberOfMessages((MessageLogDaoBase)any, filters, (MessageLogResultRO)any);
             result = numberOfLogs;
-            userMessageLogDao.findAllInfoPaged(from, max, column, asc, filters);
+            userMessageLogDao.findAllInfoPaged(from, max, column, asc, filters, Collections.emptyList());
             result = resultList;
             messageCoreConverter.messageLogInfoToMessageLogRO(item1);
             result = converted;

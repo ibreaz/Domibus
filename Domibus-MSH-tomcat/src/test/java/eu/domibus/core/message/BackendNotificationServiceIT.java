@@ -196,7 +196,7 @@ public class BackendNotificationServiceIT extends DeleteMessageAbstractIT {
     @After
     public void after() {
         backendConnector.clear();
-        List<MessageLogInfo> list = userMessageLogDao.findAllInfoPaged(0, 100, "ID_PK", true, new HashMap<>());
+        List<MessageLogInfo> list = userMessageLogDao.findAllInfoPaged(0, 100, "ID_PK", true, new HashMap<>(), Collections.emptyList());
         if (list.size() > 0) {
             list.forEach(el -> {
                 UserMessageLog res = userMessageLogDao.findByMessageId(el.getMessageId());

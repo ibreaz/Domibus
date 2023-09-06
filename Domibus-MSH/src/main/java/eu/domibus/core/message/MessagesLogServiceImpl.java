@@ -84,7 +84,7 @@ public class MessagesLogServiceImpl implements MessagesLogService {
     @Override
     public List<MessageLogInfo> findAllInfoCSV(MessageType messageType, int max, String orderByColumn, boolean asc, Map<String, Object> filters) {
         MessageLogDao dao = getMessageLogDao(messageType);
-        return dao.findAllInfoPaged(0, max, orderByColumn, asc, filters);
+        return dao.findAllInfoPaged(0, max, orderByColumn, asc, filters, Collections.emptyList());
     }
 
     /**
@@ -112,7 +112,7 @@ public class MessagesLogServiceImpl implements MessagesLogService {
         List<MessageLogInfo> resultList = new ArrayList<>();
         long number = messagesLogServiceHelper.calculateNumberOfMessages(dao, filters, result);
         if (number > 0) {
-            resultList = dao.findAllInfoPaged(from, max, column, asc, filters);
+            resultList = dao.findAllInfoPaged(from, max, column, asc, filters, fields);
         }
 
         return resultList;

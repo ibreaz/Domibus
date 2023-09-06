@@ -61,30 +61,20 @@ public class SignalMessageLogInfoFilter extends MessageLogInfoFilter {
                 EMPTY_CONVERSATION_ID +
                 " partyFrom.value," +
                 " partyTo.value," +
-                (" propsFrom.value,") +
-                (" propsTo.value,") +
+                (fields.contains(ORIGINAL_SENDER) ? PROPS_FROM_VALUE + "," : "'',") +
+                (fields.contains(FINAL_RECIPIENT) ? PROPS_TO_VALUE + "," : "'',") +
                 "signal.refToMessageId," +
                 "message.testMessage" +
-                ")" + getQueryBody(filters, fields);
+                ")" +
+                getQueryBody(filters, fields);
         StringBuilder result = filterQuery(query, column, asc, filters);
         return result.toString();
     }
 
-    @Override
-    public String getQueryBody(Map<String, Object> filters, List<String> fields) {
-        return
-            " from SignalMessageLog log " +
-                    "join log.signalMessage signal " +
-                    "join signal.userMessage message " +
-
-                    "left join message.messageProperties propsFrom " +
-                    "left join message.messageProperties propsTo "  +
-
-                    "left join message.partyInfo.from.fromPartyId partyFrom " +
-                    "left join message.partyInfo.to.toPartyId partyTo " +
-
-                    "where propsFrom.name = 'originalSender' " +
-                    "and propsTo.name = 'finalRecipient' ";
+    protected String getBaseQueryBody() {
+        return " from SignalMessageLog log " +
+                "join log.signalMessage signal " +
+                "join signal.userMessage message ";
     }
 
     @Override

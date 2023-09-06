@@ -188,7 +188,42 @@ public abstract class MessageLogInfoFilter {
 
     public abstract String filterMessageLogQuery(String column, boolean asc, Map<String, Object> filters, List<String> fields);
 
-    public abstract String getQueryBody(Map<String, Object> filters, List<String> fields);
+    /**
+     * Constructs the query body based on different conditions
+     *
+     * @return String query body
+     */
+    public String getQueryBody(Map<String, Object> filters, List<String> fields){
+        String query = getBaseQueryBody();
+
+        query += "left join message.partyInfo.from.fromPartyId partyFrom " +
+                "left join message.partyInfo.to.toPartyId partyTo ";
+
+        if (!fields.contains(ORIGINAL_SENDER) && !fields.contains(FINAL_RECIPIENT)
+                && !filters.containsKey(ORIGINAL_SENDER) && !filters.containsKey(FINAL_RECIPIENT)) {
+            return query;
+        }
+
+        if (fields.contains(ORIGINAL_SENDER) || filters.containsKey(ORIGINAL_SENDER)) {
+            query += "left join message.messageProperties propsFrom ";
+        }
+        if (fields.contains(FINAL_RECIPIENT) || filters.containsKey(FINAL_RECIPIENT)) {
+            query += "left join message.messageProperties propsTo ";
+        }
+        query += "where ";
+        if (fields.contains(ORIGINAL_SENDER) || filters.containsKey(ORIGINAL_SENDER)) {
+            query += "propsFrom.name = '" + ORIGINAL_SENDER + "' ";
+        }
+        if (fields.contains(FINAL_RECIPIENT) || filters.containsKey(FINAL_RECIPIENT)) {
+            if (query.contains(ORIGINAL_SENDER)) {
+                query += "and ";
+            }
+            query += "propsTo.name = '" + FINAL_RECIPIENT + "' ";
+        }
+        return query;
+    }
+
+    protected abstract String getBaseQueryBody();
 
     public String getCountMessageLogQuery(Map<String, Object> filters) {
         String expression = "select count(log.id)";

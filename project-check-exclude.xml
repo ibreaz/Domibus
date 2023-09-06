@@ -622,4 +622,24 @@
         <!-- params are received only from the admin user, no unchecked params are passed in-->
         <cve>CVE-2023-39017</cve>
     </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: semver:5.7.1
+   ]]></notes>
+        <packageUrl regex="true">^pkg:npm/semver@.*$</packageUrl>
+        <!-- not affecting Domibus because it requires an authentication first -->
+        <vulnerabilityName>CVE-2022-25883</vulnerabilityName>
+        <vulnerabilityName>1092459</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: semver:7.3.7
+   ]]></notes>
+        <packageUrl regex="true">^pkg:npm/semver@.*$</packageUrl>
+        <!-- not affecting Domibus because it requires an authentication first -->
+        <vulnerabilityName>CVE-2022-25883</vulnerabilityName>
+        <vulnerabilityName>1092461</vulnerabilityName>
+    </suppress>
+
+
 </suppressions>

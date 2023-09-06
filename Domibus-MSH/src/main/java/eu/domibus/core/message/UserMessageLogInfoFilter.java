@@ -58,27 +58,19 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
      */
     @Override
     public String getQueryBody(Map<String, Object> filters) {
-//        if (useLightweightQuery()) {
-//            return
-//                    " from UserMessageLog log " +
-//                            "join log.userMessage message " +
-//                            "left join message.partyInfo.from.fromPartyId partyFrom " +
-//                            "left join message.partyInfo.to.toPartyId partyTo ";
-//        } else {
-            return
-                    " from UserMessageLog log " +
-                            "join log.userMessage message " +
+        return
+                " from UserMessageLog log " +
+                        "join log.userMessage message " +
 
-                            "left join message.messageProperties propsFrom " +
-                            "left join message.messageProperties propsTo " +
+                        "left join log.timezoneOffset timezoneOffset " +
+                        "left join message.partyInfo.from.fromPartyId partyFrom " +
+                        "left join message.partyInfo.to.toPartyId partyTo " +
 
-                            "left join log.timezoneOffset timezoneOffset " +
-                            "left join message.partyInfo.from.fromPartyId partyFrom " +
-                            "left join message.partyInfo.to.toPartyId partyTo " +
+                        "left join message.messageProperties propsFrom " +
+                        "left join message.messageProperties propsTo " +
 
-                            "where propsFrom.name = 'originalSender' " +
-                            "and propsTo.name = 'finalRecipient' ";
-//        }
+                        "where propsFrom.name = 'originalSender' " +
+                        "and propsTo.name = 'finalRecipient' ";
     }
 
 
@@ -93,11 +85,8 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
         String messageTable = " join log.userMessage message ";
 
         mappings.put("message", Arrays.asList(messageTable));
-        // mappings.put("info", Arrays.asList(messageTable));
-//        if (!useLightweightQuery()) {
-            mappings.put("propsFrom", Arrays.asList(messageTable, "left join message.messageProperties propsFrom "));
-            mappings.put("propsTo", Arrays.asList(messageTable, "left join message.messageProperties propsTo "));
-//        }
+        mappings.put("propsFrom", Arrays.asList(messageTable, "left join message.messageProperties propsFrom "));
+        mappings.put("propsTo", Arrays.asList(messageTable, "left join message.messageProperties propsTo "));
         mappings.put("partyFrom", Arrays.asList(messageTable, "left join message.partyInfo.from.fromPartyId partyFrom "));
         mappings.put("partyTo", Arrays.asList(messageTable, "left join message.partyInfo.to.toPartyId partyTo "));
         return mappings;
@@ -106,12 +95,10 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
     @Override
     protected Map<String, List<String>> createWhereMappings() {
         Map<String, List<String>> mappings = new HashMap<>();
-        String messageCriteria = "1=1";
+        String messageCriteria = " 1=1 ";
         mappings.put("message", Arrays.asList(messageCriteria));
-//        if (!useLightweightQuery()) {
-            mappings.put("propsFrom", Arrays.asList(messageCriteria, "and propsFrom.name = 'originalSender' "));
-            mappings.put("propsTo", Arrays.asList(messageCriteria, "and propsTo.name = 'finalRecipient' "));
-//        }
+        mappings.put("propsFrom", Arrays.asList(messageCriteria, "and propsFrom.name = 'originalSender' "));
+        mappings.put("propsTo", Arrays.asList(messageCriteria, "and propsTo.name = 'finalRecipient' "));
         return mappings;
     }
 

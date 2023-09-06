@@ -62,7 +62,7 @@ public class MessagesLogServiceImplTest {
             result = resultList;
         }};
 
-        List<MessageLogInfo> res = messagesLogServiceImpl.countAndFilter(userMessageLogDao, from, max, column, asc, filters, resultRo);
+        List<MessageLogInfo> res = messagesLogServiceImpl.countAndFilter(userMessageLogDao, from, max, column, asc, filters, null, resultRo);
 
         new Verifications() {{
             userMessageLogDao.findAllInfoPaged(from, max, column, asc, filters);
@@ -83,11 +83,11 @@ public class MessagesLogServiceImplTest {
         List<MessageLogInfo> resultList = Arrays.asList(item1);
 
         new Expectations(messagesLogServiceImpl) {{
-            messagesLogServiceImpl.countAndFilter((MessageLogDao)any, from, max, column, asc, filters, (MessageLogResultRO)any);
+            messagesLogServiceImpl.countAndFilter((MessageLogDao)any, from, max, column, asc, filters, null, (MessageLogResultRO)any);
             result = resultList;
         }};
 
-        MessageLogResultRO res = messagesLogServiceImpl.countAndFindPaged(messageType, from, max, column, asc, filters);
+        MessageLogResultRO res = messagesLogServiceImpl.countAndFindPaged(messageType, from, max, column, asc, filters, null);
 
         new Verifications() {{
             messagesLogServiceImpl.getMessageLogDao(messageType);

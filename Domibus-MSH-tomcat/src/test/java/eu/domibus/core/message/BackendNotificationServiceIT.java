@@ -279,7 +279,7 @@ public class BackendNotificationServiceIT extends DeleteMessageAbstractIT {
 
         final HashMap<String, Object> filters = new HashMap<>();
         filters.put("receivedTo", new Date());
-        MessageLogResultRO result = messagesLogService.countAndFindPaged(MessageType.USER_MESSAGE, 0, 10, "received", false, filters);
+        MessageLogResultRO result = messagesLogService.countAndFindPaged(MessageType.USER_MESSAGE, 0, 10, "received", false, filters, tablesToExclude);
         assertNotNull(result);
         assertEquals(1, result.getMessageLogEntries().size());
         assertEquals(messageId, result.getMessageLogEntries().get(0).getMessageId());

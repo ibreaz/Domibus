@@ -269,11 +269,13 @@ export class MessageLogComponent extends mix(BaseListComponent)
     this.columnPicker.allColumns.push(
       {
         name: 'Original Sender',
+        prop: 'originalSender',
         cellTemplate: this.rawTextTpl,
         disabled: () => !this.detailedSearch
       },
       {
         name: 'Final Recipient',
+        prop: 'finalRecipient',
         cellTemplate: this.rawTextTpl,
         disabled: () => !this.detailedSearch
       });
@@ -323,8 +325,10 @@ export class MessageLogComponent extends mix(BaseListComponent)
 
   protected createAndSetParameters(): HttpParams {
     let filterParams = super.createAndSetParameters();
-    this.columnPicker.selectedColumns.forEach(col => filterParams = filterParams.append('fields', col.prop));
-    console.log('filterParams====', filterParams)
+    this.columnPicker.allColumns
+      .filter(col => col.isSelected)
+      .forEach(col => filterParams = filterParams.append('fields', col.prop));
+    // console.log('filterParams====', filterParams)
     return filterParams;
   }
 
@@ -564,7 +568,15 @@ export class MessageLogComponent extends mix(BaseListComponent)
 
   detailedSearchChanged() {
     if (!this.detailedSearch) {
-      this.detailedSearchFields.forEach(field => this.filter[field] = null);
+      this.detailedSearchFields.forEach(field => {
+        this.filter[field] = null;
+
+        let selectedColumns = this.columnPicker.selectedColumns;
+        const col = selectedColumns.find(el => el.prop == field);
+        if (col) {
+          col.isSelected = false;
+        }
+      });
     }
   }
 

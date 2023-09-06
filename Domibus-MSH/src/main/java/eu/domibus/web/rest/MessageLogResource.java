@@ -88,7 +88,7 @@ public class MessageLogResource extends BaseResource {
         setDefaultFilters(request, filters);
 
         MessageLogResultRO result = messagesLogService.countAndFindPaged(request.getMessageType(), request.getPageSize() * request.getPage(),
-                request.getPageSize(), request.getOrderBy(), request.getAsc(), filters);
+                request.getPageSize(), request.getOrderBy(), request.getAsc(), filters, request.getFields());
 
         // return also the current messageType to be shown in GUI
         filters.put(PROPERTY_MESSAGE_TYPE, request.getMessageType());

@@ -38,7 +38,9 @@ public abstract class MessageLogInfoFilter {
     public static final String PARTY_TO_VALUE = "partyTo.value";
     public static final String INFO_REF_TO_MESSAGE_ID = "message.refToMessageId";
     public static final String PROPS_FROM_VALUE = "propsFrom.value";
+    public static final String ORIGINAL_SENDER = "originalSender";
     public static final String PROPS_TO_VALUE = "propsTo.value";
+    public static final String FINAL_RECIPIENT = "finalrecipient";
     private static final String MESSAGE_COLLABORATION_INFO_CONVERSATION_ID = "message.conversationId";
     private static final String LOG_FAILED = "log.failed";
     private static final String LOG_RESTORED = "log.restored";
@@ -84,9 +86,9 @@ public abstract class MessageLogInfoFilter {
                 return PARTY_TO_VALUE;
             case "refToMessageId":
                 return INFO_REF_TO_MESSAGE_ID;
-            case "originalSender":
+            case ORIGINAL_SENDER:
                 return PROPS_FROM_VALUE;
-            case "finalRecipient":
+            case FINAL_RECIPIENT:
                 return PROPS_TO_VALUE;
             case "conversationId":
                 return MESSAGE_COLLABORATION_INFO_CONVERSATION_ID;
@@ -113,16 +115,14 @@ public abstract class MessageLogInfoFilter {
             handleFilter(result, query, filter);
         }
 
-//        if (useLightweightQuery()) {
-//            result.append(" order by ").append(LOG_MESSAGE_ENTITY_ID).append(" desc");
-//        } else {
-            if (sortColumn != null) {
-                String usedColumn = getHQLKey(sortColumn);
-                if (!StringUtils.isBlank(usedColumn)) {
-                    result.append(" order by ").append(usedColumn).append(asc ? " asc" : " desc");
-                }
+        if (sortColumn == null) {
+            result.append(" order by ").append(LOG_MESSAGE_ENTITY_ID).append(" desc");
+        } else {
+            String usedColumn = getHQLKey(sortColumn);
+            if (!StringUtils.isBlank(usedColumn)) {
+                result.append(" order by ").append(usedColumn).append(asc ? " asc" : " desc");
             }
-//        }
+        }
 
         return result;
     }

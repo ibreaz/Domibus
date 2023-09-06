@@ -32,8 +32,8 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
                 "message.conversationId," +
                 "partyFrom.value," +
                 "partyTo.value," +
-                (fields.contains(PROPS_FROM_VALUE) ? PROPS_FROM_VALUE + "," : "'',") +
-                (fields.contains(PROPS_TO_VALUE) ? PROPS_TO_VALUE + "," : "'',") +
+                (fields.contains(ORIGINAL_SENDER) ? PROPS_FROM_VALUE + "," : "'',") +
+                (fields.contains(FINAL_RECIPIENT) ? PROPS_TO_VALUE + "," : "'',") +
                 "message.refToMessageId," +
                 "log.failed," +
                 "log.restored," +
@@ -58,7 +58,8 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
      * @return String query body
      */
     @Override
-    public String getQueryBody(Map<String, Object> filters, List<String> fields) {
+    public String getQueryBody(Map<String, Object> allFilters, List<String> fields) {
+        final Map<String, Object> filters = getNonEmptyParams(allFilters);
         String query =
                 " from UserMessageLog log " +
                         "join log.userMessage message " +
@@ -68,25 +69,26 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
                         "left join message.partyInfo.from.fromPartyId partyFrom " +
                         "left join message.partyInfo.to.toPartyId partyTo ";
 
-        if (!fields.contains(PROPS_FROM_VALUE) && fields.contains(PROPS_TO_VALUE)) {
+        if (!fields.contains(ORIGINAL_SENDER) && !fields.contains(FINAL_RECIPIENT)
+                && !filters.containsKey(ORIGINAL_SENDER) && !filters.containsKey(FINAL_RECIPIENT)) {
             return query;
         }
 
-        if (fields.contains(PROPS_FROM_VALUE)) {
+        if (fields.contains(ORIGINAL_SENDER) || filters.containsKey(ORIGINAL_SENDER)) {
             query += "left join message.messageProperties propsFrom ";
         }
-        if (fields.contains(PROPS_TO_VALUE)) {
+        if (fields.contains(FINAL_RECIPIENT) || filters.containsKey(FINAL_RECIPIENT)) {
             query += "left join message.messageProperties propsTo ";
         }
         query += "where ";
-        if (fields.contains(PROPS_FROM_VALUE)) {
-            query += "propsFrom.name = 'originalSender' ";
+        if (fields.contains(ORIGINAL_SENDER) || filters.containsKey(ORIGINAL_SENDER)) {
+            query += "propsFrom.name = '" + ORIGINAL_SENDER + "' ";
         }
-        if (fields.contains(PROPS_FROM_VALUE)) {
-            if(query.contains("'originalSender'")){
+        if (fields.contains(FINAL_RECIPIENT) || filters.containsKey(FINAL_RECIPIENT)) {
+            if (query.contains(ORIGINAL_SENDER)) {
                 query += "and ";
             }
-            query += "propsTo.name = 'finalRecipient' ";
+            query += "propsTo.name = '" + FINAL_RECIPIENT + "' ";
         }
         return query;
     }

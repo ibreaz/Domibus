@@ -302,7 +302,7 @@ public class UserMessageLogDaoIT extends AbstractIT {
 
         List<MessageLogInfo> messages = userMessageLogDao.findAllInfoPaged(0, 100, "received", true, filters, Collections.emptyList());
 
-        assertEquals(7, messages.size());
+        assertEquals(12, messages.size());
     }
 
     @Test

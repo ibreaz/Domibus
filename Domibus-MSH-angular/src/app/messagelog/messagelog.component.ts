@@ -137,9 +137,6 @@ export class MessageLogComponent extends mix(BaseListComponent)
     this.timestampToMinDate = null;
     this.timestampToMaxDate = new Date();
 
-    super.orderBy = 'received';
-    super.asc = false;
-
     this.additionalPages = 0;
     this.totalRowsMessage = '$1 total';
     this.estimatedCount = false;
@@ -326,15 +323,14 @@ export class MessageLogComponent extends mix(BaseListComponent)
   }
 
   protected createAndSetParameters(): HttpParams {
+    super.orderBy = this.detailedSearch ? 'received' : 'entityId';
+    super.asc = false;
+
     let filterParams = super.createAndSetParameters();
     this.columnPicker.allColumns
       .filter(col => col.isSelected)
       .forEach(col => filterParams = filterParams.append('fields', col.prop));
 
-    if (!this.detailedSearch) {
-      filterParams = filterParams.delete('orderBy');
-      filterParams = filterParams.delete('asc');
-    }
     console.log('filterParams==', filterParams);
     return filterParams;
   }

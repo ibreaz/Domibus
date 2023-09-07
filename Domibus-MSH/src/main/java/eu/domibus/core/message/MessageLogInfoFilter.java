@@ -114,16 +114,14 @@ public abstract class MessageLogInfoFilter {
         for (Map.Entry<String, Object> filter : filters.entrySet()) {
             handleFilter(result, query, filter);
         }
-
         if (sortColumn == null) {
-            result.append(" order by ").append(LOG_MESSAGE_ENTITY_ID).append(" desc");
-        } else {
-            String usedColumn = getHQLKey(sortColumn);
-            if (!StringUtils.isBlank(usedColumn)) {
-                result.append(" order by ").append(usedColumn).append(asc ? " asc" : " desc");
-            }
+            return result;
         }
 
+        String usedColumn = getHQLKey(sortColumn);
+        if (!StringUtils.isBlank(usedColumn)) {
+            result.append(" order by ").append(usedColumn).append(asc ? " asc" : " desc");
+        }
         return result;
     }
 

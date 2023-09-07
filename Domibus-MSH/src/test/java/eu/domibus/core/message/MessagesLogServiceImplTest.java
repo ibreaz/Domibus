@@ -88,7 +88,7 @@ public class MessagesLogServiceImplTest {
             result = resultList;
         }};
 
-        MessageLogResultRO res = messagesLogServiceImpl.countAndFindPaged(messageType, from, max, column, asc, filters, null);
+        MessageLogResultRO res = messagesLogServiceImpl.countAndFindPaged(messageType, from, max, column, asc, filters, Collections.emptyList());
 
         new Verifications() {{
             messagesLogServiceImpl.getMessageLogDao(messageType);

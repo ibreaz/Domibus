@@ -300,7 +300,7 @@ public class UserMessageLogDaoIT extends AbstractIT {
                 {"receivedTo", after},
         }).collect(Collectors.toMap(data -> (String) data[0], data -> data[1]));
 
-        List<MessageLogInfo> messages = userMessageLogDao.findAllInfoPaged(0, 10, "received", true, filters, Collections.emptyList());
+        List<MessageLogInfo> messages = userMessageLogDao.findAllInfoPaged(0, 100, "received", true, filters, Collections.emptyList());
 
         assertEquals(7, messages.size());
     }

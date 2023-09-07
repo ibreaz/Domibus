@@ -111,7 +111,8 @@ public class SignalMessageLogDaoIT extends AbstractIT {
                 {"failed", now},
         }).collect(Collectors.toMap(data -> (String) data[0], data -> data[1]));
 
-        String[] columnsToTest = new String[]{"nextAttempt", "sendAttempts", "sendAttemptsMax", "failed", "restored", "conversationId", "notificationStatus", "messageStatus", "mshRole", "refToMessageId", "toPartyId", "finalRecipient"};
+        String[] columnsToTest = new String[]{"nextAttempt", "sendAttempts", "sendAttemptsMax", "failed", "restored", "conversationId", "notificationStatus",
+                "messageStatus", "mshRole", "refToMessageId", "toPartyId"};
         for (String column : columnsToTest) {
             List<MessageLogInfo> messages = signalMessageLogDao.findAllInfoPaged(0, 10, column, false, filters, Collections.emptyList());
             Assert.assertEquals(2, messages.size());

@@ -91,7 +91,7 @@ public class MessageLogResourceParamTest {
         expectedMessageLogResult.setMessageLogEntries(resultList);
 
         new Expectations() {{
-            messagesLogService.countAndFindPaged(messageType, anyInt, anyInt, anyString, anyBoolean, (HashMap<String, Object>) any, null);
+            messagesLogService.countAndFindPaged(messageType, anyInt, anyInt, anyString, anyBoolean, (HashMap<String, Object>) any, Collections.emptyList());
             result = expectedMessageLogResult;
         }};
 

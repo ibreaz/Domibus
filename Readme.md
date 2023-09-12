@@ -54,6 +54,52 @@ In order to build Domibus for Tomcat including all release artifacts use the fol
     mvn clean install -Ptomcat -Pdefault-plugins -Pdatabase -Psample-configuration -PUI -Pdistribution
 
 
+
+[Top](#top)
+
+### Weblogic 12.2.1.x
+
+In order to build Domibus for Weblogic including all release artifacts, you must first import the required Weblogic
+12.2.1.x libraries as dependencies into your local Maven repository. You must first change your working directory to
+the ```modules``` directory inside your ```<WL_HOME>``` (i.e. the root directory of your WebLogic installation or the
+```wlserver``` directory inside the directory where you installed Weblogic).
+
+```shell
+cd <WL_HOME>
+
+cd modules
+```
+
+To install the Weblogic dependencies into your local Maven repository please run the following from within the
+```modules``` directory inside your ```<WL_HOME>```:
+
+```shell
+mvn install:install-file -Dfile=com.bea.core.weblogic.workmanager.jar -DgroupId=com.oracle.weblogic -DartifactId=com.bea.core.weblogic.workmanager -Dversion=12.2.1.4.0 -Dpackaging=jar
+
+mvn install:install-file -Dfile=com.oracle.weblogic.security.encryption.jar -DgroupId=com.oracle.weblogic -DartifactId=com.oracle.weblogic.security.encryption -Dversion=12.2.1.4.0 -Dpackaging=jar
+
+mvn install:install-file -Dfile=com.oracle.weblogic.security.jar -DgroupId=com.oracle.weblogic -DartifactId=com.oracle.weblogic.security -Dversion=12.2.1.4.0 -Dpackaging=jar
+
+mvn install:install-file -Dfile=com.oracle.weblogic.jms.jar -DgroupId=com.oracle.weblogic -DartifactId=com.oracle.weblogic.jms -Dversion=12.2.1.4.0 -Dpackaging=jar
+```
+
+Finally, build Domibus for Weblogic including all release artifacts using the following profiles:
+
+```shell
+mvn clean install -Pweblogic,default-plugins,database,sample-configuration,UI,distribution
+```
+
+[Top](#top)
+
+### Weblogic 12.2.1.x with EU Login Support
+In order to build Domibus for Weblogic with EU-Login support including all release artifacts, follow the steps you would
+normally take to build [Domibus for Weblogic](#weblogic-1221x) above, but use the following profiles instead when
+running the last ```maven clean install``` build command:
+
+```shell
+mvn clean install -Pweblogic-ecas,default-plugins,database,sample-configuration,UI,distribution
+```
+
 [Top](#top)
 
 ## Install and run

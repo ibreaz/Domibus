@@ -16,7 +16,7 @@ import java.util.Map;
 public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
 
     @Override
-    public String filterMessageLogQuery(String column, boolean asc, Map<String, Object> filters) {
+    public String filterMessageLogQuery(String column, boolean asc, Map<String, Object> filters, List<String> fields) {
         String query = "select new eu.domibus.core.message.MessageLogInfo(" +
                 "message.messageId," +
                 "log.messageStatus.messageStatus," +
@@ -27,57 +27,35 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
                 "log.sendAttempts," +
                 "log.sendAttemptsMax," +
                 "log.nextAttempt," +
-                (useLightweightQuery() ? "''," : "timezoneOffset.nextAttemptTimezoneId,") +
-                (useLightweightQuery() ? "0," : "timezoneOffset.nextAttemptOffsetSeconds,") +
+                "timezoneOffset.nextAttemptTimezoneId," +
+                "timezoneOffset.nextAttemptOffsetSeconds," +
                 "message.conversationId," +
                 "partyFrom.value," +
                 "partyTo.value," +
-                (useLightweightQuery() || !isFourCornerModel() ? "''," : "propsFrom.value,") +
-                (useLightweightQuery() || !isFourCornerModel() ? "''," : "propsTo.value,") +
+                (fields.contains(ORIGINAL_SENDER) ? PROPS_FROM_VALUE + "," : "'',") +
+                (fields.contains(FINAL_RECIPIENT) ? PROPS_TO_VALUE + "," : "'',") +
                 "message.refToMessageId," +
                 "log.failed," +
                 "log.restored," +
                 "message.testMessage," +
                 "message.messageFragment," +
                 "message.sourceMessage," +
-                (useLightweightQuery() ? "''," : MESSAGE_COLLABORATION_INFO_ACTION + ",") +
-                (useLightweightQuery() ? "''," : MESSAGE_COLLABORATION_INFO_SERVICE_TYPE + ",") +
-                (useLightweightQuery() ? "''," : MESSAGE_COLLABORATION_INFO_SERVICE_VALUE + ",") +
+                (fields.contains(MESSAGE_ACTION) ? MESSAGE_COLLABORATION_INFO_ACTION + "," : "'',") +
+                (fields.contains(MESSAGE_SERVICE_TYPE) ? MESSAGE_COLLABORATION_INFO_SERVICE_TYPE + "," : "'',") +
+                (fields.contains(MESSAGE_SERVICE_VALUE) ? MESSAGE_COLLABORATION_INFO_SERVICE_VALUE + "," : "'',") +
                 "log.backend" + "," +
                 "0L," +
                 "log.archived" +
-                ")" + getQueryBody(filters);
+                ")" +
+                getQueryBody(filters, fields);
         StringBuilder result = filterQuery(query, column, asc, filters);
         return result.toString();
     }
 
-    /**
-     * Constructs the query body based on different conditions
-     *
-     * @return String query body
-     */
-    @Override
-    public String getQueryBody(Map<String, Object> filters) {
-        if (useLightweightQuery()) {
-            return
-                    " from UserMessageLog log " +
-                            "join log.userMessage message " +
-                            "left join message.partyInfo.from.fromPartyId partyFrom " +
-                            "left join message.partyInfo.to.toPartyId partyTo ";
-        } else {
-            return
-                    " from UserMessageLog log " +
-                            "join log.userMessage message " +
-                            (isFourCornerModel() ?
-                                    "left join message.messageProperties propsFrom " +
-                                            "left join message.messageProperties propsTo " : StringUtils.EMPTY) +
-                            "left join log.timezoneOffset timezoneOffset " +
-                            "left join message.partyInfo.from.fromPartyId partyFrom " +
-                            "left join message.partyInfo.to.toPartyId partyTo " +
-                            (isFourCornerModel() ?
-                                    "where propsFrom.name = 'originalSender' " +
-                                            "and propsTo.name = 'finalRecipient' " : StringUtils.EMPTY);
-        }
+    protected String getBaseQueryBody() {
+        return " from UserMessageLog log " +
+                "join log.userMessage message " +
+                "left join log.timezoneOffset timezoneOffset ";
     }
 
 
@@ -86,32 +64,8 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
         return "UserMessageLog log ";
     }
 
-    @Override
-    protected Map<String, List<String>> createFromMappings() {
-        Map<String, List<String>> mappings = new HashMap<>();
-        String messageTable = " join log.userMessage message ";
-
-        mappings.put("message", Arrays.asList(messageTable));
-        // mappings.put("info", Arrays.asList(messageTable));
-        if (!useLightweightQuery()) {
-            mappings.put("propsFrom", Arrays.asList(messageTable, "left join message.messageProperties propsFrom "));
-            mappings.put("propsTo", Arrays.asList(messageTable, "left join message.messageProperties propsTo "));
-        }
-        mappings.put("partyFrom", Arrays.asList(messageTable, "left join message.partyInfo.from.fromPartyId partyFrom "));
-        mappings.put("partyTo", Arrays.asList(messageTable, "left join message.partyInfo.to.toPartyId partyTo "));
-        return mappings;
-    }
-
-    @Override
-    protected Map<String, List<String>> createWhereMappings() {
-        Map<String, List<String>> mappings = new HashMap<>();
-        String messageCriteria = "1=1";
-        mappings.put("message", Arrays.asList(messageCriteria));
-        if (!useLightweightQuery()) {
-            mappings.put("propsFrom", Arrays.asList(messageCriteria, "and propsFrom.name = 'originalSender' "));
-            mappings.put("propsTo", Arrays.asList(messageCriteria, "and propsTo.name = 'finalRecipient' "));
-        }
-        return mappings;
+    protected String getMessageTable() {
+        return " join log.userMessage message ";
     }
 
 }

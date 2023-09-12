@@ -1,14 +1,7 @@
 package eu.domibus.core.message;
 
 import eu.domibus.api.model.DomibusBaseEntity;
-import eu.domibus.common.MSHRole;
-import eu.domibus.common.MessageStatus;
 import eu.domibus.core.dao.ListDao;
-import eu.domibus.logging.DomibusLogger;
-import eu.domibus.logging.DomibusLoggerFactory;
-import eu.domibus.logging.DomibusMessageCode;
-import eu.domibus.logging.MDCKey;
-import org.apache.commons.lang3.StringUtils;
 
 import javax.persistence.TypedQuery;
 import javax.persistence.criteria.CriteriaBuilder;
@@ -89,9 +82,9 @@ public abstract class MessageLogDao<F extends DomibusBaseEntity> extends ListDao
         return results.size() > 0;
     }
 
-    public List<MessageLogInfo> findAllInfoPaged(int from, int max, String column, boolean asc, Map<String, Object> filters) {
+    public List<MessageLogInfo> findAllInfoPaged(int from, int max, String column, boolean asc, Map<String, Object> filters, List<String> fields) {
         MessageLogInfoFilter filterService = getMessageLogInfoFilter();
-        String filteredMessageLogQuery = filterService.filterMessageLogQuery(column, asc, filters);
+        String filteredMessageLogQuery = filterService.filterMessageLogQuery(column, asc, filters, fields);
         TypedQuery<MessageLogInfo> typedQuery = em.createQuery(filteredMessageLogQuery, MessageLogInfo.class);
         TypedQuery<MessageLogInfo> queryParameterized = filterService.applyParameters(typedQuery, filters);
         queryParameterized.setFirstResult(from);

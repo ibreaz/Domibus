@@ -17,6 +17,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 
@@ -58,14 +59,14 @@ public class MessagesLogServiceImplTest {
         new Expectations() {{
             messagesLogServiceHelper.calculateNumberOfMessages((MessageLogDaoBase)any, filters, (MessageLogResultRO)any);
             result = numberOfUserMessageLogs;
-            userMessageLogDao.findAllInfoPaged(from, max, column, asc, filters);
+            userMessageLogDao.findAllInfoPaged(from, max, column, asc, filters, Collections.emptyList());
             result = resultList;
         }};
 
-        List<MessageLogInfo> res = messagesLogServiceImpl.countAndFilter(userMessageLogDao, from, max, column, asc, filters, resultRo);
+        List<MessageLogInfo> res = messagesLogServiceImpl.countAndFilter(userMessageLogDao, from, max, column, asc, filters, Collections.emptyList(), resultRo);
 
         new Verifications() {{
-            userMessageLogDao.findAllInfoPaged(from, max, column, asc, filters);
+            userMessageLogDao.findAllInfoPaged(from, max, column, asc, filters, Collections.emptyList());
             times = 1;
         }};
 
@@ -83,11 +84,11 @@ public class MessagesLogServiceImplTest {
         List<MessageLogInfo> resultList = Arrays.asList(item1);
 
         new Expectations(messagesLogServiceImpl) {{
-            messagesLogServiceImpl.countAndFilter((MessageLogDao)any, from, max, column, asc, filters, (MessageLogResultRO)any);
+            messagesLogServiceImpl.countAndFilter((MessageLogDao)any, from, max, column, asc, filters, null, (MessageLogResultRO)any);
             result = resultList;
         }};
 
-        MessageLogResultRO res = messagesLogServiceImpl.countAndFindPaged(messageType, from, max, column, asc, filters);
+        MessageLogResultRO res = messagesLogServiceImpl.countAndFindPaged(messageType, from, max, column, asc, filters, Collections.emptyList());
 
         new Verifications() {{
             messagesLogServiceImpl.getMessageLogDao(messageType);
@@ -114,7 +115,7 @@ public class MessagesLogServiceImplTest {
         new Expectations(messagesLogServiceImpl) {{
             messagesLogServiceHelper.calculateNumberOfMessages((MessageLogDaoBase)any, filters, (MessageLogResultRO)any);
             result = numberOfLogs;
-            userMessageLogDao.findAllInfoPaged(from, max, column, asc, filters);
+            userMessageLogDao.findAllInfoPaged(from, max, column, asc, filters, Collections.emptyList());
             result = resultList;
             messageCoreConverter.messageLogInfoToMessageLogRO(item1);
             result = converted;

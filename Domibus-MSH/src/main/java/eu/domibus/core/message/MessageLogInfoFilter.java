@@ -1,8 +1,6 @@
 package eu.domibus.core.message;
 
 import com.google.common.collect.Maps;
-import eu.domibus.api.property.DomibusConfigurationService;
-import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -37,10 +35,12 @@ public abstract class MessageLogInfoFilter {
     private static final String LOG_SEND_ATTEMPTS_MAX = "log.sendAttemptsMax";
     private static final String LOG_NEXT_ATTEMPT = "log.nextAttempt";
     private static final String PARTY_FROM_VALUE = "partyFrom.value";
-    private static final String PARTY_TO_VALUE = "partyTo.value";
-    private static final String INFO_REF_TO_MESSAGE_ID = "message.refToMessageId";
-    private static final String PROPS_FROM_VALUE = "propsFrom.value";
-    private static final String PROPS_TO_VALUE = "propsTo.value";
+    public static final String PARTY_TO_VALUE = "partyTo.value";
+    public static final String INFO_REF_TO_MESSAGE_ID = "message.refToMessageId";
+    public static final String PROPS_FROM_VALUE = "propsFrom.value";
+    public static final String ORIGINAL_SENDER = "originalSender";
+    public static final String PROPS_TO_VALUE = "propsTo.value";
+    public static final String FINAL_RECIPIENT = "finalRecipient";
     private static final String MESSAGE_COLLABORATION_INFO_CONVERSATION_ID = "message.conversationId";
     private static final String LOG_FAILED = "log.failed";
     private static final String LOG_RESTORED = "log.restored";
@@ -86,10 +86,10 @@ public abstract class MessageLogInfoFilter {
                 return PARTY_TO_VALUE;
             case "refToMessageId":
                 return INFO_REF_TO_MESSAGE_ID;
-            case "originalSender":
-                return useLightweightQuery() ? null : PROPS_FROM_VALUE;
-            case "finalRecipient":
-                return useLightweightQuery() ? null : PROPS_TO_VALUE;
+            case ORIGINAL_SENDER:
+                return PROPS_FROM_VALUE;
+            case FINAL_RECIPIENT:
+                return PROPS_TO_VALUE;
             case "conversationId":
                 return MESSAGE_COLLABORATION_INFO_CONVERSATION_ID;
             case "failed":
@@ -99,11 +99,11 @@ public abstract class MessageLogInfoFilter {
             case "testMessage":
                 return MESSAGE_TEST_MESSAGE;
             case MESSAGE_ACTION:
-                return useLightweightQuery() ? null : MESSAGE_COLLABORATION_INFO_ACTION;
+                return MESSAGE_COLLABORATION_INFO_ACTION;
             case MESSAGE_SERVICE_TYPE:
-                return useLightweightQuery() ? null : MESSAGE_COLLABORATION_INFO_SERVICE_TYPE;
+                return MESSAGE_COLLABORATION_INFO_SERVICE_TYPE;
             case MESSAGE_SERVICE_VALUE:
-                return useLightweightQuery() ? null : MESSAGE_COLLABORATION_INFO_SERVICE_VALUE;
+                return MESSAGE_COLLABORATION_INFO_SERVICE_VALUE;
             default:
                 return "";
         }
@@ -114,18 +114,14 @@ public abstract class MessageLogInfoFilter {
         for (Map.Entry<String, Object> filter : filters.entrySet()) {
             handleFilter(result, query, filter);
         }
-
-        if (useLightweightQuery()) {
-            result.append(" order by ").append(LOG_MESSAGE_ENTITY_ID).append(" desc");
-        } else {
-            if (sortColumn != null) {
-                String usedColumn = getHQLKey(sortColumn);
-                if (!StringUtils.isBlank(usedColumn)) {
-                    result.append(" order by ").append(usedColumn).append(asc ? " asc" : " desc");
-                }
-            }
+        if (sortColumn == null) {
+            return result;
         }
 
+        String usedColumn = getHQLKey(sortColumn);
+        if (!StringUtils.isBlank(usedColumn)) {
+            result.append(" order by ").append(usedColumn).append(asc ? " asc" : " desc");
+        }
         return result;
     }
 
@@ -188,22 +184,44 @@ public abstract class MessageLogInfoFilter {
         return query;
     }
 
+    public abstract String filterMessageLogQuery(String column, boolean asc, Map<String, Object> filters, List<String> fields);
+
     /**
-     * in four corner model finalRecipient and originalSender exist as default properties
+     * Constructs the query body based on different conditions
      *
-     * @return true by default
+     * @return String query body
      */
-    public boolean isFourCornerModel() {
-        return domibusPropertyProvider.getBooleanProperty(DomibusConfigurationService.FOURCORNERMODEL_ENABLED_KEY);
+    public String getQueryBody(Map<String, Object> filters, List<String> fields) {
+        String query = getBaseQueryBody();
+
+        query += "left join message.partyInfo.from.fromPartyId partyFrom " +
+                "left join message.partyInfo.to.toPartyId partyTo ";
+
+        if (!fields.contains(ORIGINAL_SENDER) && !fields.contains(FINAL_RECIPIENT)
+                && !filters.containsKey(ORIGINAL_SENDER) && !filters.containsKey(FINAL_RECIPIENT)) {
+            return query;
+        }
+
+        if (fields.contains(ORIGINAL_SENDER) || filters.containsKey(ORIGINAL_SENDER)) {
+            query += "left join message.messageProperties propsFrom ";
+        }
+        if (fields.contains(FINAL_RECIPIENT) || filters.containsKey(FINAL_RECIPIENT)) {
+            query += "left join message.messageProperties propsTo ";
+        }
+        query += "where ";
+        if (fields.contains(ORIGINAL_SENDER) || filters.containsKey(ORIGINAL_SENDER)) {
+            query += "propsFrom.name = '" + ORIGINAL_SENDER + "' ";
+        }
+        if (fields.contains(FINAL_RECIPIENT) || filters.containsKey(FINAL_RECIPIENT)) {
+            if (query.contains(ORIGINAL_SENDER)) {
+                query += "and ";
+            }
+            query += "propsTo.name = '" + FINAL_RECIPIENT + "' ";
+        }
+        return query;
     }
 
-    protected boolean useLightweightQuery() {
-        return domibusPropertyProvider.getBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_UI_MESSAGE_LOGS_BASIC);
-    }
-
-    public abstract String filterMessageLogQuery(String column, boolean asc, Map<String, Object> filters);
-
-    public abstract String getQueryBody(Map<String, Object> filters);
+    protected abstract String getBaseQueryBody();
 
     public String getCountMessageLogQuery(Map<String, Object> filters) {
         String expression = "select count(log.id)";
@@ -285,8 +303,30 @@ public abstract class MessageLogInfoFilter {
 
     protected abstract String getMainTable();
 
-    protected abstract Map<String, List<String>> createFromMappings();
+    protected Map<String, List<String>> createFromMappings() {
+        Map<String, List<String>> mappings = new HashMap<>();
+        String messageTable = getMessageTable();
 
-    protected abstract Map<String, List<String>> createWhereMappings();
+        mappings.put("message", Arrays.asList(messageTable));
+        mappings.put("propsFrom", Arrays.asList(messageTable, "left join message.messageProperties propsFrom "));
+        mappings.put("propsTo", Arrays.asList(messageTable, "left join message.messageProperties propsTo "));
+        mappings.put("partyFrom", Arrays.asList(messageTable, "left join message.partyInfo.from.fromPartyId partyFrom "));
+        mappings.put("partyTo", Arrays.asList(messageTable, "left join message.partyInfo.to.toPartyId partyTo "));
+
+        return mappings;
+    }
+
+    protected abstract String getMessageTable();
+
+    protected Map<String, List<String>> createWhereMappings() {
+        Map<String, List<String>> mappings = new HashMap<>();
+
+        String messageCriteria = " 1=1 ";
+        mappings.put("message", Arrays.asList(messageCriteria));
+        mappings.put("propsFrom", Arrays.asList(messageCriteria, "and propsFrom.name = 'originalSender' "));
+        mappings.put("propsTo", Arrays.asList(messageCriteria, "and propsTo.name = 'finalRecipient' "));
+
+        return mappings;
+    }
 
 }

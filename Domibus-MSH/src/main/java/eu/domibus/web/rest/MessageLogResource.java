@@ -6,8 +6,6 @@ import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.MessageType;
 import eu.domibus.api.model.NotificationStatus;
-import eu.domibus.api.property.DomibusConfigurationService;
-import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.core.message.MessageLogInfo;
 import eu.domibus.core.message.MessagesLogService;
@@ -16,7 +14,6 @@ import eu.domibus.core.message.testservice.TestServiceException;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.web.rest.ro.*;
-import org.apache.commons.lang3.BooleanUtils;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,11 +22,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import javax.validation.Valid;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_UI_MESSAGE_LOGS_BASIC;
 import static eu.domibus.core.message.MessageLogInfoFilter.*;
 
 /**
@@ -76,16 +73,10 @@ public class MessageLogResource extends BaseResource {
 
     private final MessagesLogService messagesLogService;
 
-    private final DomibusConfigurationService domibusConfigurationService;
-
-    private final DomibusPropertyProvider domibusPropertyProvider;
-
-    public MessageLogResource(TestService testService, DateUtil dateUtil, MessagesLogService messagesLogService, DomibusConfigurationService domibusConfigurationService, DomibusPropertyProvider domibusPropertyProvider) {
+    public MessageLogResource(TestService testService, DateUtil dateUtil, MessagesLogService messagesLogService) {
         this.testService = testService;
         this.dateUtil = dateUtil;
         this.messagesLogService = messagesLogService;
-        this.domibusConfigurationService = domibusConfigurationService;
-        this.domibusPropertyProvider = domibusPropertyProvider;
     }
 
     @GetMapping
@@ -98,7 +89,7 @@ public class MessageLogResource extends BaseResource {
         setDefaultFilters(request, filters);
 
         MessageLogResultRO result = messagesLogService.countAndFindPaged(request.getMessageType(), request.getPageSize() * request.getPage(),
-                request.getPageSize(), request.getOrderBy(), request.getAsc(), filters);
+                request.getPageSize(), request.getOrderBy(), request.getAsc(), filters, request.getFields());
 
         // return also the current messageType to be shown in GUI
         filters.put(PROPERTY_MESSAGE_TYPE, request.getMessageType());
@@ -156,7 +147,7 @@ public class MessageLogResource extends BaseResource {
         return exportToCSV(resultList,
                 MessageLogInfo.class,
                 ImmutableMap.of(PROPERTY_MSH_ROLE.toUpperCase(), COLUMN_NAME_AP_ROLE),
-                getExcludedProperties(),
+                getExcludedProperties(request.getFields()),
                 MODULE_NAME_MESSAGES);
     }
 
@@ -187,20 +178,14 @@ public class MessageLogResource extends BaseResource {
         return ResponseEntity.ok().body(testServiceMessageInfoRO);
     }
 
-    private List<String> getExcludedProperties() {
-        List<String> excludedProperties = Lists.newArrayList(PROPERTY_SOURCE_MESSAGE, PROPERTY_MESSAGE_FRAGMENT, PROPERTY_NEXTATTEMPT_TIMEZONEID, PROPERTY_NEXTATTEMPT_OFFSET, "testMessage", "pluginType", "partLength");
-        if (!domibusConfigurationService.isFourCornerEnabled()) {
-            excludedProperties.add(PROPERTY_ORIGINAL_SENDER);
-            excludedProperties.add(PROPERTY_FINAL_RECIPIENT);
-        }
-        if (BooleanUtils.isTrue(domibusPropertyProvider.getBooleanProperty(DOMIBUS_UI_MESSAGE_LOGS_BASIC))) {
-            excludedProperties.add(PROPERTY_ORIGINAL_SENDER);
-            excludedProperties.add(PROPERTY_FINAL_RECIPIENT);
-            excludedProperties.add(PROPERTY_NEXTATTEMPT_TIMEZONEID);
-            excludedProperties.add(MESSAGE_ACTION);
-            excludedProperties.add(MESSAGE_SERVICE_TYPE);
-            excludedProperties.add(MESSAGE_SERVICE_VALUE);
-        }
+    private List<String> getExcludedProperties(List<String> displayedFields) {
+        final List<String> excludedProperties = Lists.newArrayList(PROPERTY_SOURCE_MESSAGE, PROPERTY_MESSAGE_FRAGMENT, PROPERTY_NEXTATTEMPT_TIMEZONEID, PROPERTY_NEXTATTEMPT_OFFSET, "testMessage", "pluginType", "partLength");
+        List<String> optionalFields = Lists.newArrayList(PROPERTY_ORIGINAL_SENDER, PROPERTY_FINAL_RECIPIENT, MESSAGE_ACTION, MESSAGE_SERVICE_TYPE, MESSAGE_SERVICE_VALUE);
+        optionalFields.forEach(field -> {
+            if (!displayedFields.contains(field)) {
+                excludedProperties.add(field);
+            }
+        });
         LOG.debug("Found properties to exclude from the generated CSV file: {}", excludedProperties);
         return excludedProperties;
     }

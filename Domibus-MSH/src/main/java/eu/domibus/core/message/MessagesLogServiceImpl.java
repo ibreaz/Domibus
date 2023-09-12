@@ -15,8 +15,6 @@ import org.springframework.stereotype.Service;
 import java.util.*;
 import java.util.stream.Collectors;
 
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MESSAGE_DOWNLOAD_MAX_SIZE;
-
 /**
  * @author Federico Martini
  * @author Ion Perpegel
@@ -67,11 +65,11 @@ public class MessagesLogServiceImpl implements MessagesLogService {
      * {@inheritDoc}
      */
     @Override
-    public MessageLogResultRO countAndFindPaged(MessageType messageType, int from, int max, String column, boolean asc, Map<String, Object> filters) {
+    public MessageLogResultRO countAndFindPaged(MessageType messageType, int from, int max, String column, boolean asc, Map<String, Object> filters, List<String> fields) {
         MessageLogResultRO result = new MessageLogResultRO();
 
         MessageLogDao dao = getMessageLogDao(messageType);
-        List<MessageLogInfo> resultList = countAndFilter(dao, from, max, column, asc, filters, result);
+        List<MessageLogInfo> resultList = countAndFilter(dao, from, max, column, asc, filters, fields, result);
 
         List<MessageLogRO> convertedList = resultList.stream()
                 .map(messageLogInfo -> messageCoreConverter.messageLogInfoToMessageLogRO(messageLogInfo))
@@ -86,7 +84,7 @@ public class MessagesLogServiceImpl implements MessagesLogService {
     @Override
     public List<MessageLogInfo> findAllInfoCSV(MessageType messageType, int max, String orderByColumn, boolean asc, Map<String, Object> filters) {
         MessageLogDao dao = getMessageLogDao(messageType);
-        return dao.findAllInfoPaged(0, max, orderByColumn, asc, filters);
+        return dao.findAllInfoPaged(0, max, orderByColumn, asc, filters, Collections.emptyList());
     }
 
     /**
@@ -96,7 +94,7 @@ public class MessagesLogServiceImpl implements MessagesLogService {
     public MessageLogRO findUserMessageById(String messageId) {
         HashMap<String, Object> filters = new HashMap<>();
         filters.put("messageId", messageId);
-        MessageLogResultRO result = countAndFindPaged(MessageType.USER_MESSAGE, 0, 1, null, true, filters);
+        MessageLogResultRO result = countAndFindPaged(MessageType.USER_MESSAGE, 0, 1, null, true, filters, Collections.emptyList());
 
         List<MessageLogRO> messages = result.getMessageLogEntries();
         if (messages.size() == 0) {
@@ -109,11 +107,12 @@ public class MessagesLogServiceImpl implements MessagesLogService {
         return messages.get(0);
     }
 
-    protected List<MessageLogInfo> countAndFilter(MessageLogDao dao, int from, int max, String column, boolean asc, Map<String, Object> filters, MessageLogResultRO result) {
+    protected List<MessageLogInfo> countAndFilter(MessageLogDao dao, int from, int max, String column, boolean asc, Map<String, Object> filters,
+                                                  List<String> fields, MessageLogResultRO result) {
         List<MessageLogInfo> resultList = new ArrayList<>();
         long number = messagesLogServiceHelper.calculateNumberOfMessages(dao, filters, result);
         if (number > 0) {
-            resultList = dao.findAllInfoPaged(from, max, column, asc, filters);
+            resultList = dao.findAllInfoPaged(from, max, column, asc, filters, fields);
         }
 
         return resultList;

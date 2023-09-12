@@ -12,6 +12,7 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -51,12 +52,9 @@ public class SignalMessageLogInfoFilterTest {
         new Expectations(signalMessageLogInfoFilter) {{
             signalMessageLogInfoFilter.filterQuery(anyString,anyString,anyBoolean,filters);
             result = QUERY;
-
-            signalMessageLogInfoFilter.isFourCornerModel();
-            result = true;
         }};
 
-        String query = signalMessageLogInfoFilter.filterMessageLogQuery("column", true, filters);
+        String query = signalMessageLogInfoFilter.filterMessageLogQuery("column", true, filters, Collections.emptyList());
 
         Assert.assertEquals(QUERY, query);
     }

@@ -11,6 +11,7 @@ import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
+import javax.persistence.EntityNotFoundException;
 import java.util.Date;
 
 /**
@@ -31,17 +32,15 @@ public class SignalMessageRawServiceIT extends AbstractIT {
     @Autowired
     protected SignalMessageRawEnvelopeDao signalMessageRawEnvelopeDao;
 
-
-    @Ignore //TODO: to be removed by EDELIVERY-11795
     @Test
     public void noSignalFound() {
         try {
             signalMessageRawService.saveSignalMessageRawService("", 1L);
-            Assert.fail();
-        } catch (DomibusCoreException e) {
-            //OK
+        } catch (EntityNotFoundException exc) {
+            Assert.assertEquals(exc.getMessage(), "Unable to find eu.domibus.api.model.SignalMessage with id 1");
         }
     }
+
 
     @Test
     @Transactional

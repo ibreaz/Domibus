@@ -137,6 +137,7 @@ public class MessageLogResourceParamTest {
             setOrderBy("received");
             setMessageType(messageType);
             setTestMessage(testMessage);
+            setFields(new ArrayList<>());
         }});
 
         // Then

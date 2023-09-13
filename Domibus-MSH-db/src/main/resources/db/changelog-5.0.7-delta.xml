@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<databaseChangeLog
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.7.xsd">
+
+    <!-- properties - to be used in column definitions -->
+    <include file="common/changelog-properties-v2.xml" relativeToChangelogFile="true"/>
+
+    <!--    todo: test pe oracle si de vazut in 5.2-->
+    <changeSet author="Gabriel Maier" id="EDELIVERY-11796">
+        <addColumn tableName="TB_COMMAND_PROPERTY">
+            <column name="ID_PK" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"
+                             primaryKeyName="PK_TB_COMMAND_PROPERTY"/>
+            </column>
+        </addColumn>
+        <addColumn tableName="TB_PM_JOIN_PAYLOAD_PROFILE">
+            <column name="ID_PK" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"
+                             primaryKeyName="PK_TB_PM_JOIN_PAYLOAD_PROFILE"/>
+            </column>
+        </addColumn>
+        <addColumn tableName="TB_PM_JOIN_PROCESS_INIT_PARTY">
+            <column name="ID_PK" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"
+                             primaryKeyName="PK_TB_PM_JOIN_PROCESS_INIT_PARTY"/>
+            </column>
+        </addColumn>
+        <addColumn tableName="TB_PM_JOIN_PROCESS_LEG">
+            <column name="ID_PK" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"
+                             primaryKeyName="PK_TB_PM_JOIN_PROCESS_LEG"/>
+            </column>
+        </addColumn>
+        <addColumn tableName="TB_PM_JOIN_PROCESS_RESP_PARTY">
+            <column name="ID_PK" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"
+                             primaryKeyName="PK_TB_PM_JOIN_PROCESS_RESP_PARTY"/>
+            </column>
+        </addColumn>
+        <addColumn tableName="TB_PM_JOIN_PROPERTY_SET">
+            <column name="ID_PK" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"
+                             primaryKeyName="PK_TB_PM_JOIN_PROPERTY_SET"/>
+            </column>
+        </addColumn>
+        <addColumn tableName="TB_USER_ROLES">
+            <column name="ID_PK" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false" primaryKeyName="PK_TB_USER_ROLES"/>
+            </column>
+        </addColumn>
+        <addColumn tableName="TB_VERSION">
+            <column name="ID_PK" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false" primaryKeyName="PK_TB_VERSION"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+    <!-- this file must be included in every future changelog-xx-delta.xml or changelog-multi-tenancy-xx-delta.xml -->
+    <include file="common/changelog-version-inserts.xml" relativeToChangelogFile="true"/>
+
+</databaseChangeLog>

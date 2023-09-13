@@ -1125,7 +1125,12 @@
             <column name="MODIFIED_BY" type="VARCHAR(255)"/>
         </createTable>
 
-        <createTable tableName="TB_COMMAND_PROPERTY" remarks="Stores properties/parameters of the commands to be executed by different nodes in clustered environments">
+        <createTable tableName="TB_COMMAND_PROPERTY"
+                     remarks="Stores properties/parameters of the commands to be executed by different nodes in clustered environments">
+            <column name="ID_PK" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"
+                             primaryKeyName="PK_TB_COMMAND_PROPERTY"/>
+            </column>
             <column name="PROPERTY_NAME" type="VARCHAR(50)">
                 <constraints nullable="false"/>
             </column>
@@ -1216,6 +1221,9 @@
         </createIndex>
 
         <createTable tableName="TB_VERSION" remarks="Stores Domibus version and build time">
+            <column name="ID_PK" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false" primaryKeyName="PK_TB_VERSION"/>
+            </column>
             <column name="VERSION" type="VARCHAR(30)"/>
             <column name="BUILD_TIME" type="VARCHAR(30)"/>
             <column name="CREATION_TIME" type="TIMESTAMP" defaultValueComputed="${now}">
@@ -1551,6 +1559,10 @@
         </createIndex>
 
         <createTable tableName="TB_PM_JOIN_PAYLOAD_PROFILE">
+            <column name="ID_PK" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"
+                             primaryKeyName="PK_TB_PM_JOIN_PAYLOAD_PROFILE"/>
+            </column>
             <column name="FK_PAYLOAD" type="BIGINT">
                 <constraints nullable="false"/>
             </column>
@@ -1724,6 +1736,10 @@
         </createIndex>
 
         <createTable tableName="TB_PM_JOIN_PROCESS_INIT_PARTY">
+            <column name="ID_PK" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"
+                             primaryKeyName="PK_TB_PM_JOIN_PROCESS_INIT_PARTY"/>
+            </column>
             <column name="PROCESS_FK" type="BIGINT">
                 <constraints nullable="false"/>
             </column>
@@ -2044,6 +2060,10 @@
         </createIndex>
 
         <createTable tableName="TB_PM_JOIN_PROCESS_LEG">
+            <column name="ID_PK" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"
+                             primaryKeyName="PK_TB_PM_JOIN_PROCESS_LEG"/>
+            </column>
             <column name="PROCESS_FK" type="BIGINT">
                 <constraints nullable="false"/>
             </column>
@@ -2075,6 +2095,10 @@
         </createIndex>
 
         <createTable tableName="TB_PM_JOIN_PROCESS_RESP_PARTY">
+            <column name="ID_PK" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"
+                             primaryKeyName="PK_TB_PM_JOIN_PROCESS_RESP_PARTY"/>
+            </column>
             <column name="PROCESS_FK" type="BIGINT">
                 <constraints nullable="false"/>
             </column>
@@ -2132,6 +2156,10 @@
         </createIndex>
 
         <createTable tableName="TB_PM_JOIN_PROPERTY_SET">
+            <column name="ID_PK" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"
+                             primaryKeyName="PK_TB_PM_JOIN_PROPERTY_SET"/>
+            </column>
             <column name="PROPERTY_FK" type="BIGINT">
                 <constraints nullable="false"/>
             </column>
@@ -2855,6 +2883,9 @@
         <addUniqueConstraint columnNames="ROLE_NAME" constraintName="UK_ROLE_NAME" tableName="TB_USER_ROLE"/>
 
         <createTable tableName="TB_USER_ROLES">
+            <column name="ID_PK" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false" primaryKeyName="PK_TB_USER_ROLES"/>
+            </column>
             <column name="USER_ID" type="BIGINT">
                 <constraints primaryKey="true" primaryKeyName="PK_PRIMARY"/>
             </column>

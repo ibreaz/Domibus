@@ -41,7 +41,6 @@ public class SignalMessageRawServiceIT extends AbstractIT {
         }
     }
 
-
     @Test
     @Transactional
     public void SignalFoundNoRaw() {

@@ -49,11 +49,11 @@ public class MessageLogResource extends BaseResource {
     private static final String PROPERTY_FROM_PARTY_ID = "fromPartyId";
     private static final String PROPERTY_MESSAGE_FRAGMENT = "messageFragment";
     private static final String PROPERTY_MESSAGE_ID = "messageId";
-    private static final String PROPERTY_MESSAGE_STATUS = "messageStatus";
+    public static final String PROPERTY_MESSAGE_STATUS = "messageStatus";
     private static final String PROPERTY_TEST_MESSAGE = "testMessage";
     private static final String PROPERTY_MESSAGE_TYPE = "messageType";
-    private static final String PROPERTY_MSH_ROLE = "mshRole";
-    private static final String PROPERTY_NOTIFICATION_STATUS = "notificationStatus";
+    public static final String PROPERTY_MSH_ROLE = "mshRole";
+    public static final String PROPERTY_NOTIFICATION_STATUS = "notificationStatus";
     private static final String PROPERTY_ORIGINAL_SENDER = "originalSender";
     private static final String PROPERTY_RECEIVED_FROM = "receivedFrom";
     private static final String PROPERTY_RECEIVED_TO = "receivedTo";

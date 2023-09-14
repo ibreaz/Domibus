@@ -2,20 +2,21 @@ package eu.domibus.core.message;
 
 import eu.domibus.api.model.*;
 import eu.domibus.core.converter.MessageCoreMapper;
-import eu.domibus.core.dao.DictionaryDao;
 import eu.domibus.core.message.dictionary.DictionaryDispatcherService;
 import eu.domibus.core.message.dictionary.MshRoleDao;
+import eu.domibus.core.message.dictionary.NotificationStatusDao;
 import eu.domibus.core.message.signal.SignalMessageLogDao;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.web.rest.ro.MessageLogRO;
 import eu.domibus.web.rest.ro.MessageLogResultRO;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
 import java.util.stream.Collectors;
+
+import static eu.domibus.web.rest.MessageLogResource.*;
 
 /**
  * @author Federico Martini
@@ -114,18 +115,30 @@ public class MessagesLogServiceImpl implements MessagesLogService {
         if (number > 0) {
             resultList = dao.findAllInfoPaged(from, max, column, asc, filters, fields);
 
-            resultList.forEach(msgInfo -> {
-                MessageStatusDao messageStatusDao = (MessageStatusDao) dictionaryDispatcherService.getDao(MessageStatus.class);
-                MessageStatusEntity messageStatusEntity = messageStatusDao.findByReference(msgInfo.getMessageStatusId());
-                msgInfo.setMessageStatus(messageStatusEntity.getMessageStatus());
-
-                MshRoleDao mshRoleDao = (MshRoleDao) dictionaryDispatcherService.getDao(MSHRole.class);
-                MSHRoleEntity mshRoleEntity = mshRoleDao.findByReference(msgInfo.getMshRoleId());
-                msgInfo.setMshRole(mshRoleEntity.getRole());
-            });
+            addDictionaryData(resultList, fields);
         }
 
         return resultList;
+    }
+
+    private void addDictionaryData(List<MessageLogInfo> resultList, List<String> fields) {
+        resultList.forEach(msgInfo -> {
+            if(fields.contains(PROPERTY_MESSAGE_STATUS)) {
+                MessageStatusDao messageStatusDao = (MessageStatusDao) dictionaryDispatcherService.getDao(MessageStatus.class);
+                MessageStatusEntity messageStatusEntity = messageStatusDao.findByReference(msgInfo.getMessageStatusId());
+                msgInfo.setMessageStatus(messageStatusEntity.getMessageStatus());
+            }
+            if(fields.contains(PROPERTY_MSH_ROLE)) {
+                MshRoleDao mshRoleDao = (MshRoleDao) dictionaryDispatcherService.getDao(MSHRole.class);
+                MSHRoleEntity mshRoleEntity = mshRoleDao.findByReference(msgInfo.getMshRoleId());
+                msgInfo.setMshRole(mshRoleEntity.getRole());
+            }
+            if(fields.contains(PROPERTY_NOTIFICATION_STATUS)) {
+                NotificationStatusDao notificationStatusDao = (NotificationStatusDao) dictionaryDispatcherService.getDao(NotificationStatus.class);
+                NotificationStatusEntity notificationStatusEntity = notificationStatusDao.findByReference(msgInfo.getNotificationStatusId());
+                msgInfo.setNotificationStatus(notificationStatusEntity.getStatus());
+            }
+        });
     }
 
     protected void setCanDownloadMessageAndEnvelope(List<MessageLogRO> resultList) {

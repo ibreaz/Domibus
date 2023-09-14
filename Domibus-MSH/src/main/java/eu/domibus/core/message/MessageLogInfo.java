@@ -26,6 +26,8 @@ public class MessageLogInfo {
 
     private MessageStatus messageStatus;
 
+    private long notificationStatusId;
+
     private NotificationStatus notificationStatus;
 
     private Date received;
@@ -115,7 +117,7 @@ public class MessageLogInfo {
     //constructor for user messages
     public MessageLogInfo(final String messageId,
                           final long messageStatusId,
-                          final NotificationStatus notificationStatus,
+                          final long notificationStatusId,
                           final long mshRoleId,
                           final Date deleted,
                           final Date received,
@@ -146,7 +148,7 @@ public class MessageLogInfo {
                 originalSender, finalRecipient, refToMessageId, testMessage);
 
         this.messageType = MessageType.USER_MESSAGE;
-        this.notificationStatus = notificationStatus;
+        this.notificationStatusId = notificationStatusId;
         this.sendAttempts = sendAttempts;
         this.sendAttemptsMax = sendAttemptsMax;
         this.nextAttempt = nextAttempt;
@@ -274,6 +276,10 @@ public class MessageLogInfo {
 
     public MessageStatus getMessageStatus() {
         return messageStatus;
+    }
+
+    public long getNotificationStatusId() {
+        return notificationStatusId;
     }
 
     public NotificationStatus getNotificationStatus() {

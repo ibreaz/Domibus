@@ -17,6 +17,7 @@ import java.time.ZonedDateTime;
 import java.util.*;
 
 import static eu.domibus.api.model.DomibusDatePrefixedSequenceIdGeneratorGenerator.*;
+import static eu.domibus.web.rest.MessageLogResource.*;
 import static java.time.format.DateTimeFormatter.ofPattern;
 import static java.util.Locale.ENGLISH;
 
@@ -32,7 +33,7 @@ public abstract class MessageLogInfoFilter {
     private static final String LOG_MESSAGE_ID = "message.messageId";
     private static final String LOG_MSH_ROLE = "log.mshRole";
     private static final String LOG_MESSAGE_STATUS = "log.messageStatus";
-    private static final String LOG_NOTIFICATION_STATUS = "log.notificationStatus.status";
+    private static final String LOG_NOTIFICATION_STATUS = "log.notificationStatus";
     private static final String LOG_DELETED = "log.deleted";
     private static final String LOG_RECEIVED = "log.received";
     private static final String LOG_SEND_ATTEMPTS = "log.sendAttempts";
@@ -63,11 +64,11 @@ public abstract class MessageLogInfoFilter {
         switch (originalColumn) {
             case "messageId":
                 return LOG_MESSAGE_ID;
-            case "mshRole":
+            case PROPERTY_MSH_ROLE:
                 return LOG_MSH_ROLE;
-            case "messageStatus":
+            case PROPERTY_MESSAGE_STATUS:
                 return LOG_MESSAGE_STATUS;
-            case "notificationStatus":
+            case PROPERTY_NOTIFICATION_STATUS:
                 return LOG_NOTIFICATION_STATUS;
             case "deleted":
                 return LOG_DELETED;

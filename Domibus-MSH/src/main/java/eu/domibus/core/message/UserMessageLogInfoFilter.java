@@ -20,7 +20,7 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
         String query = "select new eu.domibus.core.message.MessageLogInfo(" +
                 "message.messageId," +
                 "log.messageStatus.entityId," +
-                "log.notificationStatus.status," +
+                "log.notificationStatus.entityId," +
                 "log.mshRole.entityId," +
                 "log.deleted," +
                 "log.received," +

@@ -3,6 +3,7 @@ package eu.domibus.core.message;
 import com.google.common.collect.Maps;
 import eu.domibus.core.dao.DictionaryDao;
 import eu.domibus.core.message.dictionary.DictionaryDispatcherService;
+import eu.domibus.core.message.dictionary.ServiceDao;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
@@ -51,6 +52,7 @@ public abstract class MessageLogInfoFilter {
     public static final String MESSAGE_SERVICE_TYPE = "serviceType";
     public static final String MESSAGE_SERVICE_VALUE = "serviceValue";
     public static final String MESSAGE_COLLABORATION_INFO_ACTION = "message.action";
+    public static final String MESSAGE_COLLABORATION_INFO_SERVICE = "message.service";
     public static final String MESSAGE_COLLABORATION_INFO_SERVICE_TYPE = "message.service.type";
     public static final String MESSAGE_COLLABORATION_INFO_SERVICE_VALUE = "message.service.value";
 
@@ -103,9 +105,9 @@ public abstract class MessageLogInfoFilter {
             case MESSAGE_ACTION:
                 return MESSAGE_COLLABORATION_INFO_ACTION;
             case MESSAGE_SERVICE_TYPE:
-                return MESSAGE_COLLABORATION_INFO_SERVICE_TYPE;
+                return MESSAGE_COLLABORATION_INFO_SERVICE;
             case MESSAGE_SERVICE_VALUE:
-                return MESSAGE_COLLABORATION_INFO_SERVICE_VALUE;
+                return MESSAGE_COLLABORATION_INFO_SERVICE;
             default:
                 return "";
         }
@@ -128,29 +130,35 @@ public abstract class MessageLogInfoFilter {
     }
 
     private void handleFilter(StringBuilder result, String query, Map.Entry<String, Object> filter) {
-        if (filter.getValue() != null) {
-            String tableName = getHQLKey(filter.getKey());
-            if (StringUtils.isBlank(tableName)) {
-                return;
-            }
+        if (filter.getValue() == null) {
+            return;
+        }
+        String fieldName = getHQLKey(filter.getKey());
+        if (StringUtils.isBlank(fieldName)) {
+            return;
+        }
 
-            // de scos conditia de not empty prima
-            setSeparator(query, result);
-            if (!(filter.getValue() instanceof Date)) {
-                if (!(filter.getValue().toString().isEmpty())) {
-                    result.append(tableName).append(" = :").append(filter.getKey());
+        // de scos conditia de not empty prima??
+        setSeparator(query, result);
+        if (!(filter.getValue() instanceof Date)) {
+            if (!(filter.getValue().toString().isEmpty())) {
+                if (isServiceDictionary(filter)) {
+                    result.append(fieldName).append(" IN :").append(filter.getKey());
+                } else {
+                    result.append(fieldName).append(" = :").append(filter.getKey());
                 }
-            } else {
-                if (StringUtils.isNotBlank(filter.getValue().toString())) {
-                    String s = filter.getKey();
-                    if (StringUtils.equals(s, "receivedFrom") || StringUtils.equals(s, "minEntityId")) {
-                        result.append(tableName).append(" >= :").append(filter.getKey());
-                    } else if (StringUtils.equals(s, "receivedTo") || StringUtils.equals(s, "maxEntityId")) {
-                        result.append(tableName).append(" <= :").append(filter.getKey());
-                    }
+            }
+        } else {
+            if (StringUtils.isNotBlank(filter.getValue().toString())) {
+                String s = filter.getKey();
+                if (StringUtils.equals(s, "receivedFrom") || StringUtils.equals(s, "minEntityId")) {
+                    result.append(fieldName).append(" >= :").append(filter.getKey());
+                } else if (StringUtils.equals(s, "receivedTo") || StringUtils.equals(s, "maxEntityId")) {
+                    result.append(fieldName).append(" <= :").append(filter.getKey());
                 }
             }
         }
+
     }
 
     private void setSeparator(String query, StringBuilder result) {
@@ -169,6 +177,8 @@ public abstract class MessageLogInfoFilter {
                     value = handleDates(filter, value);
                 } else if (isDictionary(filter)) {
                     value = handleDictionary(filter);
+                } else if (isServiceDictionary(filter)) {
+                    value = handleServiceDictionary(filter);
                 }
                 query.setParameter(filter.getKey(), value);
             }
@@ -184,9 +194,30 @@ public abstract class MessageLogInfoFilter {
                 .contains(filter.getKey());
     }
 
+    private boolean isServiceDictionary(Map.Entry<String, Object> filter) {
+        return Arrays.asList(MESSAGE_SERVICE_TYPE,
+                        MESSAGE_SERVICE_VALUE)
+                .contains(filter.getKey());
+    }
+
     private Object handleDictionary(Map.Entry<String, Object> filter) {
         DictionaryDao dao = dictionaryDispatcherService.getDao(filter.getKey());
         return dao.findByValue(filter.getValue());
+    }
+
+    @Autowired
+    ServiceDao serviceDao;
+
+    private Object handleServiceDictionary(Map.Entry<String, Object> filter) {
+        if (filter.getKey().equals(MESSAGE_SERVICE_TYPE)) {
+            return serviceDao.searchByType(filter.getValue());
+        }
+
+        if (filter.getKey().equals(MESSAGE_SERVICE_VALUE)) {
+            return serviceDao.searchByValue(filter.getValue());
+        }
+
+        throw new RuntimeException("");
     }
 
     private static Object handleDates(Map.Entry<String, Object> filter, Object value) {

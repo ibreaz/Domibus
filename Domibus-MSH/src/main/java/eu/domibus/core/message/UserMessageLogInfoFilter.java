@@ -1,10 +1,7 @@
 package eu.domibus.core.message;
 
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
-import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -40,9 +37,9 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
                 "message.testMessage," +
                 "message.messageFragment," +
                 "message.sourceMessage," +
-                "message.action.entityId," +
-                (fields.contains(MESSAGE_SERVICE_TYPE) ? MESSAGE_COLLABORATION_INFO_SERVICE_TYPE + "," : "'',") +
-                (fields.contains(MESSAGE_SERVICE_VALUE) ? MESSAGE_COLLABORATION_INFO_SERVICE_VALUE + "," : "'',") +
+                (fields.contains(MESSAGE_ACTION) ? "message.action.entityId," : "0L,") +
+                (fields.contains(MESSAGE_SERVICE_TYPE) || fields.contains(MESSAGE_SERVICE_VALUE) ? "message.service.entityId," : "0L,") +
+//                (fields.contains(MESSAGE_SERVICE_VALUE) ? "message.service.entityId," : "'',") +
                 "log.backend" + "," +
                 "0L," +
                 "log.archived" +

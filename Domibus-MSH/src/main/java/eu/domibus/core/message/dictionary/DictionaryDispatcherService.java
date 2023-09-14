@@ -29,20 +29,6 @@ public class DictionaryDispatcherService {
     @Autowired
     ServiceDao serviceDao;
 
-//    public DictionaryDao getDao(Class type) {
-//        if (type == MessageStatus.class) {
-//            return messageStatusDao;
-//        }
-//        if (type == MSHRole.class) {
-//            return mshRoleDao;
-//        }
-//        if (type == NotificationStatus.class) {
-//            return notificationStatusDao;
-//        }
-//
-//        throw new TypeNotPresentException(type.getTypeName(), null);
-//    }
-
     public DictionaryDao getDao(String type) {
         switch (type) {
             case PROPERTY_MESSAGE_STATUS:
@@ -62,13 +48,4 @@ public class DictionaryDispatcherService {
         }
     }
 
-//    public <T extends DictionaryDao> T getDaoByType(Class daoType) {
-//        if (daoType == MessageStatusDao.class) {
-//            return messageStatusDao;
-//        }
-//        if (daoType == MshRoleDao.class) {
-//            return mshRoleDao;
-//        }
-//        return null;
-//    }
 }

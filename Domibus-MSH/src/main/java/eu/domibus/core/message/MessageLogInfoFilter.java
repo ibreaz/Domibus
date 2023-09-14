@@ -1,6 +1,8 @@
 package eu.domibus.core.message;
 
 import com.google.common.collect.Maps;
+import eu.domibus.api.model.MessageStatus;
+import eu.domibus.api.model.MessageStatusEntity;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -27,7 +29,7 @@ public abstract class MessageLogInfoFilter {
     private static final String LOG_MESSAGE_ENTITY_ID = "log.entityId";
     private static final String LOG_MESSAGE_ID = "message.messageId";
     private static final String LOG_MSH_ROLE = "log.mshRole.role";
-    private static final String LOG_MESSAGE_STATUS = "log.messageStatus.messageStatus";
+    private static final String LOG_MESSAGE_STATUS = "log.messageStatus";
     private static final String LOG_NOTIFICATION_STATUS = "log.notificationStatus.status";
     private static final String LOG_DELETED = "log.deleted";
     private static final String LOG_RECEIVED = "log.received";
@@ -132,6 +134,7 @@ public abstract class MessageLogInfoFilter {
                 return;
             }
 
+            // de scos conditia de not empty prima
             setSeparator(query, result);
             if (!(filter.getValue() instanceof Date)) {
                 if (!(filter.getValue().toString().isEmpty())) {
@@ -162,26 +165,44 @@ public abstract class MessageLogInfoFilter {
         for (Map.Entry<String, Object> filter : filters.entrySet()) {
             if (filter.getValue() != null && StringUtils.isNotBlank(filter.getValue().toString())) {
                 Object value = filter.getValue();
-                if (filter.getValue() instanceof Date) {
-                    ZonedDateTime zonedDateTime = ZonedDateTime.ofInstant(((Date) filter.getValue()).toInstant(), ZoneOffset.UTC);
-                    LOG.trace(" zonedDateTime is [{}]", zonedDateTime);
-                    switch (filter.getKey()) {
-                        case "minEntityId":
-                            value = Long.parseLong(zonedDateTime.format(ofPattern(DATETIME_FORMAT_DEFAULT, ENGLISH)) + MIN);
-                            LOG.debug("Turned [{}] into min entityId [{}]", filter.getValue(), (Long) value);
-                            break;
-                        case "maxEntityId":
-                            value = Long.parseLong(zonedDateTime.format(ofPattern(DATETIME_FORMAT_DEFAULT, ENGLISH)) + MAX);
-                            LOG.debug("Turned [{}] into max entityId [{}]", filter.getValue(), (Long) value);
-                            break;
-                        default: // includes receivedFrom and receivedTo
-                            break;
-                    }
+                if (value instanceof Date) {
+                    value = handleDates(filter, value);
+                } else if (value.getClass().isEnum()) {
+                    value = handleDictionary(filter, value);
                 }
                 query.setParameter(filter.getKey(), value);
             }
         }
         return query;
+    }
+
+    @Autowired
+    protected MessageStatusDao messageStatusDao;
+
+    private Object handleDictionary(Map.Entry<String, Object> filter, Object value) {
+        if (value instanceof MessageStatus) {
+            MessageStatusEntity messageStatusEntity = messageStatusDao.findMessageStatus((MessageStatus) value);
+            return messageStatusEntity;
+        }
+        return value;
+    }
+
+    private static Object handleDates(Map.Entry<String, Object> filter, Object value) {
+        ZonedDateTime zonedDateTime = ZonedDateTime.ofInstant(((Date) filter.getValue()).toInstant(), ZoneOffset.UTC);
+        LOG.trace(" zonedDateTime is [{}]", zonedDateTime);
+        switch (filter.getKey()) {
+            case "minEntityId":
+                value = Long.parseLong(zonedDateTime.format(ofPattern(DATETIME_FORMAT_DEFAULT, ENGLISH)) + MIN);
+                LOG.debug("Turned [{}] into min entityId [{}]", filter.getValue(), (Long) value);
+                break;
+            case "maxEntityId":
+                value = Long.parseLong(zonedDateTime.format(ofPattern(DATETIME_FORMAT_DEFAULT, ENGLISH)) + MAX);
+                LOG.debug("Turned [{}] into max entityId [{}]", filter.getValue(), (Long) value);
+                break;
+            default: // includes receivedFrom and receivedTo
+                break;
+        }
+        return value;
     }
 
     public abstract String filterMessageLogQuery(String column, boolean asc, Map<String, Object> filters, List<String> fields);

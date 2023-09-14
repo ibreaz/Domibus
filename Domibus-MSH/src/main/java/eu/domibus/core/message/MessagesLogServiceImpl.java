@@ -1,6 +1,7 @@
 package eu.domibus.core.message;
 
 import eu.domibus.api.model.MessageStatus;
+import eu.domibus.api.model.MessageStatusEntity;
 import eu.domibus.api.model.MessageType;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.converter.MessageCoreMapper;
@@ -10,7 +11,9 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.web.rest.ro.MessageLogRO;
 import eu.domibus.web.rest.ro.MessageLogResultRO;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -65,6 +68,7 @@ public class MessagesLogServiceImpl implements MessagesLogService {
      * {@inheritDoc}
      */
     @Override
+    @Transactional(readOnly = true)
     public MessageLogResultRO countAndFindPaged(MessageType messageType, int from, int max, String column, boolean asc, Map<String, Object> filters, List<String> fields) {
         MessageLogResultRO result = new MessageLogResultRO();
 
@@ -107,12 +111,20 @@ public class MessagesLogServiceImpl implements MessagesLogService {
         return messages.get(0);
     }
 
+    @Autowired
+    protected MessageStatusDao messageStatusDao;
+
     protected List<MessageLogInfo> countAndFilter(MessageLogDao dao, int from, int max, String column, boolean asc, Map<String, Object> filters,
                                                   List<String> fields, MessageLogResultRO result) {
         List<MessageLogInfo> resultList = new ArrayList<>();
         long number = messagesLogServiceHelper.calculateNumberOfMessages(dao, filters, result);
         if (number > 0) {
             resultList = dao.findAllInfoPaged(from, max, column, asc, filters, fields);
+
+            resultList.forEach(msgInfo -> {
+                MessageStatusEntity messageStatusEntity = messageStatusDao.findByReference(msgInfo.getMessageStatusId());
+                msgInfo.setMessageStatus(messageStatusEntity.getMessageStatus());
+            });
         }
 
         return resultList;

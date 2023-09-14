@@ -89,7 +89,8 @@ public abstract class MessageLogDao<F extends DomibusBaseEntity> extends ListDao
         TypedQuery<MessageLogInfo> queryParameterized = filterService.applyParameters(typedQuery, filters);
         queryParameterized.setFirstResult(from);
         queryParameterized.setMaxResults(max);
-        return queryParameterized.getResultList();
+        List<MessageLogInfo> result = queryParameterized.getResultList();
+        return result;
     }
 
 }

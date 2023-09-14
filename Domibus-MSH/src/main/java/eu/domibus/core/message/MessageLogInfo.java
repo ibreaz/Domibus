@@ -22,6 +22,8 @@ public class MessageLogInfo {
 
     private String toPartyId;
 
+    private long messageStatusId;
+
     private MessageStatus messageStatus;
 
     private NotificationStatus notificationStatus;
@@ -79,7 +81,7 @@ public class MessageLogInfo {
 
     //constructor for signal messages
     public MessageLogInfo(final String messageId,
-                          final MessageStatus messageStatus,
+                          final long messageStatusId,
                           final MSHRole mshRole,
                           final Date deleted,
                           final Date received,
@@ -92,7 +94,7 @@ public class MessageLogInfo {
                           final Boolean testMessage) {
         this.messageType = MessageType.SIGNAL_MESSAGE;
         this.messageId = messageId;
-        this.messageStatus = messageStatus;
+        this.messageStatusId = messageStatusId;
         this.mshRole = mshRole;
         this.deleted = deleted;
         this.received = received;
@@ -110,7 +112,7 @@ public class MessageLogInfo {
 
     //constructor for user messages
     public MessageLogInfo(final String messageId,
-                          final MessageStatus messageStatus,
+                          final long messageStatusId,
                           final NotificationStatus notificationStatus,
                           final MSHRole mshRole,
                           final Date deleted,
@@ -138,7 +140,7 @@ public class MessageLogInfo {
                           final Long partLength,
                           final Date archived
     ) {
-        this(messageId, messageStatus, mshRole, deleted, received, conversationId, fromPartyId, toPartyId,
+        this(messageId, messageStatusId, mshRole, deleted, received, conversationId, fromPartyId, toPartyId,
                 originalSender, finalRecipient, refToMessageId, testMessage);
 
         this.messageType = MessageType.USER_MESSAGE;
@@ -262,6 +264,10 @@ public class MessageLogInfo {
 
     public String getMessageId() {
         return messageId;
+    }
+
+    public long getMessageStatusId() {
+        return messageStatusId;
     }
 
     public MessageStatus getMessageStatus() {

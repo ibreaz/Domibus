@@ -21,7 +21,7 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
                 "message.messageId," +
                 "log.messageStatus.entityId," +
                 "log.notificationStatus.status," +
-                "log.mshRole.role," +
+                "log.mshRole.entityId," +
                 "log.deleted," +
                 "log.received," +
                 "log.sendAttempts," +

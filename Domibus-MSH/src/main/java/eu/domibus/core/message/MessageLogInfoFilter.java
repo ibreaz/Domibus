@@ -1,9 +1,12 @@
 package eu.domibus.core.message;
 
 import com.google.common.collect.Maps;
+import eu.domibus.api.model.MSHRole;
+import eu.domibus.api.model.MSHRoleEntity;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.MessageStatusEntity;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.core.message.dictionary.MshRoleDao;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
@@ -28,7 +31,7 @@ public abstract class MessageLogInfoFilter {
 
     private static final String LOG_MESSAGE_ENTITY_ID = "log.entityId";
     private static final String LOG_MESSAGE_ID = "message.messageId";
-    private static final String LOG_MSH_ROLE = "log.mshRole.role";
+    private static final String LOG_MSH_ROLE = "log.mshRole";
     private static final String LOG_MESSAGE_STATUS = "log.messageStatus";
     private static final String LOG_NOTIFICATION_STATUS = "log.notificationStatus.status";
     private static final String LOG_DELETED = "log.deleted";
@@ -179,10 +182,17 @@ public abstract class MessageLogInfoFilter {
     @Autowired
     protected MessageStatusDao messageStatusDao;
 
+    @Autowired
+    private MshRoleDao mshRoleDao;
+
     private Object handleDictionary(Map.Entry<String, Object> filter, Object value) {
         if (value instanceof MessageStatus) {
             MessageStatusEntity messageStatusEntity = messageStatusDao.findMessageStatus((MessageStatus) value);
             return messageStatusEntity;
+        }
+        if (value instanceof MSHRole) {
+            MSHRoleEntity mshRoleEntity = mshRoleDao.findByRole((MSHRole) value);
+            return mshRoleEntity;
         }
         return value;
     }

@@ -30,6 +30,8 @@ public class MessageLogInfo {
 
     private Date received;
 
+    private long mshRoleId;
+
     private MSHRole mshRole;
 
     private int sendAttempts;
@@ -82,7 +84,7 @@ public class MessageLogInfo {
     //constructor for signal messages
     public MessageLogInfo(final String messageId,
                           final long messageStatusId,
-                          final MSHRole mshRole,
+                          final long mshRoleId,
                           final Date deleted,
                           final Date received,
                           final String conversationId,
@@ -95,7 +97,7 @@ public class MessageLogInfo {
         this.messageType = MessageType.SIGNAL_MESSAGE;
         this.messageId = messageId;
         this.messageStatusId = messageStatusId;
-        this.mshRole = mshRole;
+        this.mshRoleId = mshRoleId;
         this.deleted = deleted;
         this.received = received;
         //message information UserMessage/SignalMessage
@@ -114,7 +116,7 @@ public class MessageLogInfo {
     public MessageLogInfo(final String messageId,
                           final long messageStatusId,
                           final NotificationStatus notificationStatus,
-                          final MSHRole mshRole,
+                          final long mshRoleId,
                           final Date deleted,
                           final Date received,
                           final int sendAttempts,
@@ -140,7 +142,7 @@ public class MessageLogInfo {
                           final Long partLength,
                           final Date archived
     ) {
-        this(messageId, messageStatusId, mshRole, deleted, received, conversationId, fromPartyId, toPartyId,
+        this(messageId, messageStatusId, mshRoleId, deleted, received, conversationId, fromPartyId, toPartyId,
                 originalSender, finalRecipient, refToMessageId, testMessage);
 
         this.messageType = MessageType.USER_MESSAGE;
@@ -276,6 +278,10 @@ public class MessageLogInfo {
 
     public NotificationStatus getNotificationStatus() {
         return notificationStatus;
+    }
+
+    public long getMshRoleId() {
+        return mshRoleId;
     }
 
     public MSHRole getMshRole() {

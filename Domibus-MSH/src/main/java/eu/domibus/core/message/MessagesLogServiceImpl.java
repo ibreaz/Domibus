@@ -1,10 +1,12 @@
 package eu.domibus.core.message;
 
+import eu.domibus.api.model.MSHRoleEntity;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.MessageStatusEntity;
 import eu.domibus.api.model.MessageType;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.converter.MessageCoreMapper;
+import eu.domibus.core.message.dictionary.MshRoleDao;
 import eu.domibus.core.message.nonrepudiation.NonRepudiationService;
 import eu.domibus.core.message.signal.SignalMessageLogDao;
 import eu.domibus.logging.DomibusLogger;
@@ -112,7 +114,10 @@ public class MessagesLogServiceImpl implements MessagesLogService {
     }
 
     @Autowired
-    protected MessageStatusDao messageStatusDao;
+    private MessageStatusDao messageStatusDao;
+
+    @Autowired
+    private MshRoleDao mshRoleDao;
 
     protected List<MessageLogInfo> countAndFilter(MessageLogDao dao, int from, int max, String column, boolean asc, Map<String, Object> filters,
                                                   List<String> fields, MessageLogResultRO result) {
@@ -124,6 +129,9 @@ public class MessagesLogServiceImpl implements MessagesLogService {
             resultList.forEach(msgInfo -> {
                 MessageStatusEntity messageStatusEntity = messageStatusDao.findByReference(msgInfo.getMessageStatusId());
                 msgInfo.setMessageStatus(messageStatusEntity.getMessageStatus());
+
+                MSHRoleEntity mshRoleEntity = mshRoleDao.findByReference(msgInfo.getMshRoleId());
+                msgInfo.setMshRole(mshRoleEntity.getRole());
             });
         }
 

@@ -1,33 +1,28 @@
 package eu.domibus.core.message.dictionary;
 
-import eu.domibus.api.model.MSHRole;
-import eu.domibus.api.model.MessageStatus;
-import eu.domibus.api.model.NotificationStatus;
 import eu.domibus.core.dao.DictionaryDao;
 import eu.domibus.core.message.MessageStatusDao;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import static eu.domibus.core.message.MessageLogInfoFilter.*;
+import static eu.domibus.core.message.MessageLogInfoFilter.MESSAGE_ACTION;
 import static eu.domibus.web.rest.MessageLogResource.*;
 
 @Service
 public class DictionaryDispatcherService {
+    private final MessageStatusDao messageStatusDao;
 
-    @Autowired
-    private MessageStatusDao messageStatusDao;
+    private final MshRoleDao mshRoleDao;
 
-    @Autowired
-    private MshRoleDao mshRoleDao;
+    private final NotificationStatusDao notificationStatusDao;
 
-    @Autowired
-    private NotificationStatusDao notificationStatusDao;
+    private final ActionDao actionDao;
 
-    @Autowired
-    private ActionDao actionDao;
-
-    @Autowired
-    ServiceDao serviceDao;
+    public DictionaryDispatcherService(MessageStatusDao messageStatusDao, MshRoleDao mshRoleDao, NotificationStatusDao notificationStatusDao, ActionDao actionDao){
+        this.messageStatusDao = messageStatusDao;
+        this.mshRoleDao = mshRoleDao;
+        this.notificationStatusDao = notificationStatusDao;
+        this.actionDao = actionDao;
+    }
 
     public DictionaryDao getDao(String type) {
         switch (type) {
@@ -39,10 +34,6 @@ public class DictionaryDispatcherService {
                 return notificationStatusDao;
             case MESSAGE_ACTION:
                 return actionDao;
-//            case MESSAGE_SERVICE_TYPE:
-//                return serviceDao;
-//            case MESSAGE_SERVICE_VALUE:
-//                return serviceDao;
             default:
                 throw new RuntimeException("");
         }

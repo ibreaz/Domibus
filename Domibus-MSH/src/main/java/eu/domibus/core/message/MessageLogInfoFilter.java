@@ -252,7 +252,7 @@ public abstract class MessageLogInfoFilter {
                 "left join message.partyInfo.to.toPartyId partyTo ";
 
         if (!fields.contains(ORIGINAL_SENDER) && !fields.contains(FINAL_RECIPIENT)
-                && !filters.containsKey(ORIGINAL_SENDER) && !filters.containsKey(FINAL_RECIPIENT)) {
+                && filters.get(ORIGINAL_SENDER) == null && filters.get(FINAL_RECIPIENT) == null) {
             return query;
         }
 

@@ -39,7 +39,6 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
                 "message.sourceMessage," +
                 (fields.contains(MESSAGE_ACTION) ? "message.action.entityId," : "0L,") +
                 (fields.contains(MESSAGE_SERVICE_TYPE) || fields.contains(MESSAGE_SERVICE_VALUE) ? "message.service.entityId," : "0L,") +
-//                (fields.contains(MESSAGE_SERVICE_VALUE) ? "message.service.entityId," : "'',") +
                 "log.backend" + "," +
                 "0L," +
                 "log.archived" +

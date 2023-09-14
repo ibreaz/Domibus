@@ -1,8 +1,10 @@
 package eu.domibus.core.message;
 
+import eu.domibus.api.model.AbstractBaseEntity;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.MessageStatusEntity;
 import eu.domibus.core.dao.BasicDao;
+import eu.domibus.core.dao.DictionaryDao;
 import org.springframework.dao.support.DataAccessUtils;
 import org.springframework.stereotype.Service;
 
@@ -15,7 +17,7 @@ import javax.persistence.TypedQuery;
  * @since 3.2
  */
 @Service
-public class MessageStatusDao extends BasicDao<MessageStatusEntity> {
+public class MessageStatusDao extends DictionaryDao<MessageStatusEntity> {
 
     public MessageStatusDao() {
         super(MessageStatusEntity.class);
@@ -33,6 +35,15 @@ public class MessageStatusDao extends BasicDao<MessageStatusEntity> {
     }
 
     public MessageStatusEntity findMessageStatus(final MessageStatus messageStatus) {
+        return getEntity(messageStatus);
+    }
+
+    @Override
+    public MessageStatusEntity findByValue(final Enum messageStatus) {
+        return getEntity(messageStatus);
+    }
+
+    private MessageStatusEntity getEntity(Enum messageStatus) {
         TypedQuery<MessageStatusEntity> query = em.createNamedQuery("MessageStatusEntity.findByStatus", MessageStatusEntity.class);
         query.setParameter("MESSAGE_STATUS", messageStatus);
         return DataAccessUtils.singleResult(query.getResultList());

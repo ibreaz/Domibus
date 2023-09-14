@@ -1,0 +1,11 @@
+package eu.domibus.core.dao;
+
+import eu.domibus.api.model.AbstractBaseEntity;
+
+public abstract class DictionaryDao<T extends AbstractBaseEntity> extends BasicDao<T> {
+    public DictionaryDao(final Class typeOfT) {
+        super(typeOfT);
+    }
+
+    public abstract T findByValue(Enum value);
+}

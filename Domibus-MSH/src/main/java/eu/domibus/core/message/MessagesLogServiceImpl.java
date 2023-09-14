@@ -1,13 +1,10 @@
 package eu.domibus.core.message;
 
-import eu.domibus.api.model.MSHRoleEntity;
-import eu.domibus.api.model.MessageStatus;
-import eu.domibus.api.model.MessageStatusEntity;
-import eu.domibus.api.model.MessageType;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.model.*;
 import eu.domibus.core.converter.MessageCoreMapper;
+import eu.domibus.core.dao.DictionaryDao;
+import eu.domibus.core.message.dictionary.DictionaryDispatcherService;
 import eu.domibus.core.message.dictionary.MshRoleDao;
-import eu.domibus.core.message.nonrepudiation.NonRepudiationService;
 import eu.domibus.core.message.signal.SignalMessageLogDao;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -44,20 +41,17 @@ public class MessagesLogServiceImpl implements MessagesLogService {
 
     private final MessagesLogServiceHelper messagesLogServiceHelper;
 
-    private final DomibusPropertyProvider domibusPropertyProvider;
-
-    private final NonRepudiationService nonRepudiationService;
+    private final DictionaryDispatcherService dictionaryDispatcherService;
 
     public MessagesLogServiceImpl(UserMessageLogDao userMessageLogDao, SignalMessageLogDao signalMessageLogDao,
                                   MessageCoreMapper messageCoreConverter, MessagesLogServiceHelper messagesLogServiceHelper,
-                                  DomibusPropertyProvider domibusPropertyProvider, NonRepudiationService nonRepudiationService) {
+                                  DictionaryDispatcherService dictionaryDispatcherService) {
         this.userMessageLogDao = userMessageLogDao;
         this.signalMessageLogDao = signalMessageLogDao;
         this.messageCoreConverter = messageCoreConverter;
 
         this.messagesLogServiceHelper = messagesLogServiceHelper;
-        this.domibusPropertyProvider = domibusPropertyProvider;
-        this.nonRepudiationService = nonRepudiationService;
+        this.dictionaryDispatcherService = dictionaryDispatcherService;
     }
 
     @Override
@@ -113,12 +107,6 @@ public class MessagesLogServiceImpl implements MessagesLogService {
         return messages.get(0);
     }
 
-    @Autowired
-    private MessageStatusDao messageStatusDao;
-
-    @Autowired
-    private MshRoleDao mshRoleDao;
-
     protected List<MessageLogInfo> countAndFilter(MessageLogDao dao, int from, int max, String column, boolean asc, Map<String, Object> filters,
                                                   List<String> fields, MessageLogResultRO result) {
         List<MessageLogInfo> resultList = new ArrayList<>();
@@ -127,9 +115,11 @@ public class MessagesLogServiceImpl implements MessagesLogService {
             resultList = dao.findAllInfoPaged(from, max, column, asc, filters, fields);
 
             resultList.forEach(msgInfo -> {
+                MessageStatusDao messageStatusDao = (MessageStatusDao) dictionaryDispatcherService.getDao(MessageStatus.class);
                 MessageStatusEntity messageStatusEntity = messageStatusDao.findByReference(msgInfo.getMessageStatusId());
                 msgInfo.setMessageStatus(messageStatusEntity.getMessageStatus());
 
+                MshRoleDao mshRoleDao = (MshRoleDao) dictionaryDispatcherService.getDao(MSHRole.class);
                 MSHRoleEntity mshRoleEntity = mshRoleDao.findByReference(msgInfo.getMshRoleId());
                 msgInfo.setMshRole(mshRoleEntity.getRole());
             });

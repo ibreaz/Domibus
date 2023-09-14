@@ -1,11 +1,10 @@
 package eu.domibus.core.message;
 
 import com.google.common.collect.Maps;
-import eu.domibus.api.model.MSHRole;
-import eu.domibus.api.model.MSHRoleEntity;
-import eu.domibus.api.model.MessageStatus;
-import eu.domibus.api.model.MessageStatusEntity;
+import eu.domibus.api.model.*;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.core.dao.DictionaryDao;
+import eu.domibus.core.message.dictionary.DictionaryDispatcherService;
 import eu.domibus.core.message.dictionary.MshRoleDao;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -58,7 +57,7 @@ public abstract class MessageLogInfoFilter {
     public static final String MESSAGE_COLLABORATION_INFO_SERVICE_VALUE = "message.service.value";
 
     @Autowired
-    private DomibusPropertyProvider domibusPropertyProvider;
+    DictionaryDispatcherService dictionaryDispatcherService;
 
     protected String getHQLKey(String originalColumn) {
         switch (originalColumn) {
@@ -171,7 +170,7 @@ public abstract class MessageLogInfoFilter {
                 if (value instanceof Date) {
                     value = handleDates(filter, value);
                 } else if (value.getClass().isEnum()) {
-                    value = handleDictionary(filter, value);
+                    value = handleDictionary(filter, (Enum) value);
                 }
                 query.setParameter(filter.getKey(), value);
             }
@@ -179,20 +178,10 @@ public abstract class MessageLogInfoFilter {
         return query;
     }
 
-    @Autowired
-    protected MessageStatusDao messageStatusDao;
-
-    @Autowired
-    private MshRoleDao mshRoleDao;
-
-    private Object handleDictionary(Map.Entry<String, Object> filter, Object value) {
-        if (value instanceof MessageStatus) {
-            MessageStatusEntity messageStatusEntity = messageStatusDao.findMessageStatus((MessageStatus) value);
-            return messageStatusEntity;
-        }
-        if (value instanceof MSHRole) {
-            MSHRoleEntity mshRoleEntity = mshRoleDao.findByRole((MSHRole) value);
-            return mshRoleEntity;
+    private Object handleDictionary(Map.Entry<String, Object> filter, Enum value) {
+        DictionaryDao dao = dictionaryDispatcherService.getDao(value.getClass());
+        if(dao != null) {
+            return dao.findByValue(value);
         }
         return value;
     }

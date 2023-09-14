@@ -1,11 +1,8 @@
 package eu.domibus.core.message;
 
 import com.google.common.collect.Maps;
-import eu.domibus.api.model.*;
-import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.dao.DictionaryDao;
 import eu.domibus.core.message.dictionary.DictionaryDispatcherService;
-import eu.domibus.core.message.dictionary.MshRoleDao;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
@@ -53,7 +50,7 @@ public abstract class MessageLogInfoFilter {
     public static final String MESSAGE_ACTION = "action";
     public static final String MESSAGE_SERVICE_TYPE = "serviceType";
     public static final String MESSAGE_SERVICE_VALUE = "serviceValue";
-    public static final String MESSAGE_COLLABORATION_INFO_ACTION = "message.action.value";
+    public static final String MESSAGE_COLLABORATION_INFO_ACTION = "message.action";
     public static final String MESSAGE_COLLABORATION_INFO_SERVICE_TYPE = "message.service.type";
     public static final String MESSAGE_COLLABORATION_INFO_SERVICE_VALUE = "message.service.value";
 
@@ -170,8 +167,8 @@ public abstract class MessageLogInfoFilter {
                 Object value = filter.getValue();
                 if (value instanceof Date) {
                     value = handleDates(filter, value);
-                } else if (value.getClass().isEnum()) {
-                    value = handleDictionary(filter, (Enum) value);
+                } else if (isDictionary(filter)) {
+                    value = handleDictionary(filter);
                 }
                 query.setParameter(filter.getKey(), value);
             }
@@ -179,12 +176,17 @@ public abstract class MessageLogInfoFilter {
         return query;
     }
 
-    private Object handleDictionary(Map.Entry<String, Object> filter, Enum value) {
-        DictionaryDao dao = dictionaryDispatcherService.getDao(value.getClass());
-        if(dao != null) {
-            return dao.findByValue(value);
-        }
-        return value;
+    private boolean isDictionary(Map.Entry<String, Object> filter) {
+        return Arrays.asList(PROPERTY_MESSAGE_STATUS,
+                        PROPERTY_NOTIFICATION_STATUS,
+                        PROPERTY_MSH_ROLE,
+                        MESSAGE_ACTION)
+                .contains(filter.getKey());
+    }
+
+    private Object handleDictionary(Map.Entry<String, Object> filter) {
+        DictionaryDao dao = dictionaryDispatcherService.getDao(filter.getKey());
+        return dao.findByValue(filter.getValue());
     }
 
     private static Object handleDates(Map.Entry<String, Object> filter, Object value) {

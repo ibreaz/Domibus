@@ -7,5 +7,5 @@ public abstract class DictionaryDao<T extends AbstractBaseEntity> extends BasicD
         super(typeOfT);
     }
 
-    public abstract T findByValue(Enum value);
+    public abstract T findByValue(Object value);
 }

@@ -2,6 +2,7 @@ package eu.domibus.core.message;
 
 import eu.domibus.api.model.*;
 import eu.domibus.core.converter.MessageCoreMapper;
+import eu.domibus.core.message.dictionary.ActionDao;
 import eu.domibus.core.message.dictionary.DictionaryDispatcherService;
 import eu.domibus.core.message.dictionary.MshRoleDao;
 import eu.domibus.core.message.dictionary.NotificationStatusDao;
@@ -16,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.*;
 import java.util.stream.Collectors;
 
+import static eu.domibus.core.message.MessageLogInfoFilter.MESSAGE_ACTION;
 import static eu.domibus.web.rest.MessageLogResource.*;
 
 /**
@@ -124,19 +126,24 @@ public class MessagesLogServiceImpl implements MessagesLogService {
     private void addDictionaryData(List<MessageLogInfo> resultList, List<String> fields) {
         resultList.forEach(msgInfo -> {
             if(fields.contains(PROPERTY_MESSAGE_STATUS)) {
-                MessageStatusDao messageStatusDao = (MessageStatusDao) dictionaryDispatcherService.getDao(MessageStatus.class);
+                MessageStatusDao messageStatusDao = (MessageStatusDao) dictionaryDispatcherService.getDao(PROPERTY_MESSAGE_STATUS);
                 MessageStatusEntity messageStatusEntity = messageStatusDao.findByReference(msgInfo.getMessageStatusId());
                 msgInfo.setMessageStatus(messageStatusEntity.getMessageStatus());
             }
             if(fields.contains(PROPERTY_MSH_ROLE)) {
-                MshRoleDao mshRoleDao = (MshRoleDao) dictionaryDispatcherService.getDao(MSHRole.class);
+                MshRoleDao mshRoleDao = (MshRoleDao) dictionaryDispatcherService.getDao(PROPERTY_MSH_ROLE);
                 MSHRoleEntity mshRoleEntity = mshRoleDao.findByReference(msgInfo.getMshRoleId());
                 msgInfo.setMshRole(mshRoleEntity.getRole());
             }
             if(fields.contains(PROPERTY_NOTIFICATION_STATUS)) {
-                NotificationStatusDao notificationStatusDao = (NotificationStatusDao) dictionaryDispatcherService.getDao(NotificationStatus.class);
+                NotificationStatusDao notificationStatusDao = (NotificationStatusDao) dictionaryDispatcherService.getDao(PROPERTY_NOTIFICATION_STATUS);
                 NotificationStatusEntity notificationStatusEntity = notificationStatusDao.findByReference(msgInfo.getNotificationStatusId());
                 msgInfo.setNotificationStatus(notificationStatusEntity.getStatus());
+            }
+            if(fields.contains(MESSAGE_ACTION)) {
+                ActionDao actionDao = (ActionDao) dictionaryDispatcherService.getDao(MESSAGE_ACTION);
+                ActionEntity actionEntity = actionDao.findByReference(msgInfo.getActionId());
+                msgInfo.setAction(actionEntity.getValue());
             }
         });
     }

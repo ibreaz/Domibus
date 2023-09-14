@@ -41,11 +41,11 @@ public class NotificationStatusDao extends DictionaryDao<NotificationStatusEntit
     }
 
     @Override
-    public NotificationStatusEntity findByValue(Enum value) {
+    public NotificationStatusEntity findByValue(Object value) {
         return getEntity(value);
     }
 
-    private NotificationStatusEntity getEntity(Enum notificationStatus) {
+    private NotificationStatusEntity getEntity(Object notificationStatus) {
         TypedQuery<NotificationStatusEntity> query = em.createNamedQuery("NotificationStatusEntity.findByStatus", NotificationStatusEntity.class);
         query.setParameter("NOTIFICATION_STATUS", notificationStatus);
         return DataAccessUtils.singleResult(query.getResultList());

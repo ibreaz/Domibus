@@ -14,6 +14,7 @@ import java.util.Date;
  * @since 3.3
  */
 public class MessageLogInfo {
+
     // order of the fields is important for CSV generation
 
     private String messageId;
@@ -67,6 +68,8 @@ public class MessageLogInfo {
     private Boolean messageFragment;
 
     private Boolean sourceMessage;
+
+    private long actionId;
 
     private String action;
 
@@ -137,7 +140,7 @@ public class MessageLogInfo {
                           final Boolean testMessage,
                           final Boolean messageFragment,
                           final Boolean sourceMessage,
-                          final String action,
+                          final long actionId,
                           final String serviceType,
                           final String serviceValue,
                           final String pluginType,
@@ -156,7 +159,7 @@ public class MessageLogInfo {
         this.nextAttemptOffsetSeconds = nextAttemptOffsetSeconds;
         this.messageFragment = messageFragment;
         this.sourceMessage = sourceMessage;
-        this.action = action;
+        this.actionId = actionId;
         this.serviceType = serviceType;
         this.serviceValue = serviceValue;
         this.failed = failed;
@@ -348,6 +351,10 @@ public class MessageLogInfo {
 
     public void setSourceMessage(Boolean sourceMessage) {
         this.sourceMessage = sourceMessage;
+    }
+
+    public long getActionId() {
+        return actionId;
     }
 
     public String getAction() {

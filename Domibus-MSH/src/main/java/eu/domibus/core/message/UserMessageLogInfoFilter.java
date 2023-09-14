@@ -40,7 +40,7 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
                 "message.testMessage," +
                 "message.messageFragment," +
                 "message.sourceMessage," +
-                (fields.contains(MESSAGE_ACTION) ? MESSAGE_COLLABORATION_INFO_ACTION + "," : "'',") +
+                "message.action.entityId," +
                 (fields.contains(MESSAGE_SERVICE_TYPE) ? MESSAGE_COLLABORATION_INFO_SERVICE_TYPE + "," : "'',") +
                 (fields.contains(MESSAGE_SERVICE_VALUE) ? MESSAGE_COLLABORATION_INFO_SERVICE_VALUE + "," : "'',") +
                 "log.backend" + "," +

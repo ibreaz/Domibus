@@ -42,11 +42,11 @@ public class MshRoleDao extends DictionaryDao<MSHRoleEntity>  {
         return getEntity(role);
     }
 
-    public MSHRoleEntity findByValue(final Enum role) {
+    public MSHRoleEntity findByValue(final Object role) {
         return getEntity(role);
     }
 
-    private MSHRoleEntity getEntity(Enum role) {
+    private MSHRoleEntity getEntity(Object role) {
         final TypedQuery<MSHRoleEntity> query = this.em.createNamedQuery("MSHRoleEntity.findByValue", MSHRoleEntity.class);
         query.setParameter("ROLE", role);
         return DataAccessUtils.singleResult(query.getResultList());

@@ -39,11 +39,11 @@ public class MessageStatusDao extends DictionaryDao<MessageStatusEntity> {
     }
 
     @Override
-    public MessageStatusEntity findByValue(final Enum messageStatus) {
+    public MessageStatusEntity findByValue(final Object messageStatus) {
         return getEntity(messageStatus);
     }
 
-    private MessageStatusEntity getEntity(Enum messageStatus) {
+    private MessageStatusEntity getEntity(Object messageStatus) {
         TypedQuery<MessageStatusEntity> query = em.createNamedQuery("MessageStatusEntity.findByStatus", MessageStatusEntity.class);
         query.setParameter("MESSAGE_STATUS", messageStatus);
         return DataAccessUtils.singleResult(query.getResultList());

@@ -1,5 +1,7 @@
 package eu.domibus.core.message.dictionary;
 
+import eu.domibus.api.exceptions.DomibusCoreErrorCode;
+import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.core.dao.DictionaryDao;
 import eu.domibus.core.message.MessageStatusDao;
 import org.springframework.stereotype.Service;
@@ -17,15 +19,15 @@ public class DictionaryDispatcherService {
 
     private final ActionDao actionDao;
 
-    public DictionaryDispatcherService(MessageStatusDao messageStatusDao, MshRoleDao mshRoleDao, NotificationStatusDao notificationStatusDao, ActionDao actionDao){
+    public DictionaryDispatcherService(MessageStatusDao messageStatusDao, MshRoleDao mshRoleDao, NotificationStatusDao notificationStatusDao, ActionDao actionDao) {
         this.messageStatusDao = messageStatusDao;
         this.mshRoleDao = mshRoleDao;
         this.notificationStatusDao = notificationStatusDao;
         this.actionDao = actionDao;
     }
 
-    public DictionaryDao getDao(String type) {
-        switch (type) {
+    public DictionaryDao getDao(String field) {
+        switch (field) {
             case PROPERTY_MESSAGE_STATUS:
                 return messageStatusDao;
             case PROPERTY_MSH_ROLE:
@@ -35,7 +37,7 @@ public class DictionaryDispatcherService {
             case MESSAGE_ACTION:
                 return actionDao;
             default:
-                throw new RuntimeException("");
+                throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "No DAO service found for field [" + field + "]");
         }
     }
 

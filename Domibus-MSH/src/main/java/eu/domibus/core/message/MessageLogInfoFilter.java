@@ -215,7 +215,8 @@ public abstract class MessageLogInfoFilter {
             return serviceDao.searchByValue(filter.getValue());
         }
 
-        throw new RuntimeException("");
+        LOG.info("filter.getKey() out of bounds");
+        return null;
     }
 
     private boolean isPartyIdDictionary(Map.Entry<String, Object> filter) {
@@ -227,11 +228,13 @@ public abstract class MessageLogInfoFilter {
     PartyIdDao partyIdDao;
 
     private Object handlePartyIdDictionary(Map.Entry<String, Object> filter) {
-        if (filter.getKey().equals(PROPERTY_FROM_PARTY_ID) || filter.getKey().equals(PROPERTY_TO_PARTY_ID)) {
+        if (filter.getKey().equals(PROPERTY_FROM_PARTY_ID)
+                || filter.getKey().equals(PROPERTY_TO_PARTY_ID)) {
             return partyIdDao.searchByValue((String) filter.getValue());
         }
 
-        throw new RuntimeException("");
+        LOG.info("filter.getKey() out of bounds");
+        return null;
     }
 
     private static Object handleDates(Map.Entry<String, Object> filter, Object value) {

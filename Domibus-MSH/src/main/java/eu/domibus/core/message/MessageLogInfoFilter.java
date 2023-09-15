@@ -58,6 +58,8 @@ public abstract class MessageLogInfoFilter {
 
     protected String getHQLKey(String originalColumn) {
         switch (originalColumn) {
+            case "entityId":
+                return "message.entityId";
             case "messageId":
                 return LOG_MESSAGE_ID;
             case PROPERTY_MSH_ROLE:

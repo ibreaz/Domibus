@@ -127,32 +127,30 @@ public abstract class MessageLogInfoFilter {
     }
 
     private void handleFilter(StringBuilder result, String query, Map.Entry<String, Object> filter) {
-        if (filter.getValue() == null) {
+        if (filter.getValue() == null || StringUtils.isBlank(filter.getValue().toString())) {
+            LOG.trace("Filter value for key [{}] is empty; exit", filter.getKey());
             return;
         }
         String fieldName = getHQLKey(filter.getKey());
         if (StringUtils.isBlank(fieldName)) {
+            LOG.info("HQLKey for filter param [{}] is empty; exit", filter.getKey());
             return;
         }
 
-        // de scos conditia de not empty prima??
         setSeparator(query, result);
-        if (!(filter.getValue() instanceof Date)) {
-            if (!(filter.getValue().toString().isEmpty())) {
-                if (isServiceDictionary(filter) || isPartyIdDictionary(filter)) {
-                    result.append(fieldName).append(" IN :").append(filter.getKey());
-                } else {
-                    result.append(fieldName).append(" = :").append(filter.getKey());
-                }
+        if (filter.getValue() instanceof Date) {
+            String s = filter.getKey();
+            if (StringUtils.equals(s, "receivedFrom") || StringUtils.equals(s, "minEntityId")) {
+                result.append(fieldName).append(" >= :").append(filter.getKey());
+            } else if (StringUtils.equals(s, "receivedTo") || StringUtils.equals(s, "maxEntityId")) {
+                result.append(fieldName).append(" <= :").append(filter.getKey());
             }
         } else {
-            if (StringUtils.isNotBlank(filter.getValue().toString())) {
-                String s = filter.getKey();
-                if (StringUtils.equals(s, "receivedFrom") || StringUtils.equals(s, "minEntityId")) {
-                    result.append(fieldName).append(" >= :").append(filter.getKey());
-                } else if (StringUtils.equals(s, "receivedTo") || StringUtils.equals(s, "maxEntityId")) {
-                    result.append(fieldName).append(" <= :").append(filter.getKey());
-                }
+            // unify??
+            if (isServiceDictionary(filter) || isPartyIdDictionary(filter)) {
+                result.append(fieldName).append(" IN :").append(filter.getKey());
+            } else {
+                result.append(fieldName).append(" = :").append(filter.getKey());
             }
         }
 
@@ -168,19 +166,20 @@ public abstract class MessageLogInfoFilter {
 
     public <E> TypedQuery<E> applyParameters(TypedQuery<E> query, Map<String, Object> filters) {
         for (Map.Entry<String, Object> filter : filters.entrySet()) {
-            if (filter.getValue() != null && StringUtils.isNotBlank(filter.getValue().toString())) {
-                Object value = filter.getValue();
-                if (value instanceof Date) {
-                    value = handleDates(filter, value);
-                } else if (isDictionary(filter)) {
-                    value = handleDictionary(filter);
-                } else if (isServiceDictionary(filter)) {
-                    value = handleServiceDictionary(filter);
-                } else if (isPartyIdDictionary(filter)) {
-                    value = handlePartyIdDictionary(filter);
-                }
-                query.setParameter(filter.getKey(), value);
+            if (filter.getValue() == null || StringUtils.isBlank(filter.getValue().toString())) {
+                continue;
             }
+            Object value = filter.getValue();
+            if (value instanceof Date) {
+                value = handleDates(filter, value);
+            } else if (isDictionary(filter)) {
+                value = handleDictionary(filter);
+            } else if (isServiceDictionary(filter)) {
+                value = handleServiceDictionary(filter);
+            } else if (isPartyIdDictionary(filter)) {
+                value = handlePartyIdDictionary(filter);
+            }
+            query.setParameter(filter.getKey(), value);
         }
         return query;
     }
@@ -263,9 +262,6 @@ public abstract class MessageLogInfoFilter {
     public String getQueryBody(Map<String, Object> filters, List<String> fields) {
         String query = getBaseQueryBody();
 
-//        query += "left join message.partyInfo.from.fromPartyId partyFrom " +
-//                "left join message.partyInfo.to.toPartyId partyTo ";
-
         if (!fields.contains(ORIGINAL_SENDER) && !fields.contains(FINAL_RECIPIENT)
                 && filters.get(ORIGINAL_SENDER) == null && filters.get(FINAL_RECIPIENT) == null) {
             return query;
@@ -334,6 +330,7 @@ public abstract class MessageLogInfoFilter {
         filters.keySet().stream().forEach(filterParam -> {
             String hqlKey = getHQLKey(filterParam);
             if (StringUtils.isEmpty(hqlKey)) {
+                LOG.info("HQLKey for filter param [{}] is empty; exit", filterParam);
                 return;
             }
             String table = hqlKey.substring(0, hqlKey.indexOf("."));
@@ -379,9 +376,6 @@ public abstract class MessageLogInfoFilter {
         mappings.put("message", Arrays.asList(messageTable));
         mappings.put("propsFrom", Arrays.asList(messageTable, "left join message.messageProperties propsFrom "));
         mappings.put("propsTo", Arrays.asList(messageTable, "left join message.messageProperties propsTo "));
-        // probabil de eliminat??
-//        mappings.put("partyFrom", Arrays.asList(messageTable, "left join message.partyInfo.from.fromPartyId partyFrom "));
-//        mappings.put("partyTo", Arrays.asList(messageTable, "left join message.partyInfo.to.toPartyId partyTo "));
 
         return mappings;
     }

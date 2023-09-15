@@ -16,9 +16,9 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
     public String filterMessageLogQuery(String column, boolean asc, Map<String, Object> filters, List<String> fields) {
         String query = "select new eu.domibus.core.message.MessageLogInfo(" +
                 "message.messageId," +
-                "log.messageStatus.entityId," +
-                "log.notificationStatus.entityId," +
-                "log.mshRole.entityId," +
+                LOG_MESSAGE_STATUS + ".entityId," +
+                LOG_NOTIFICATION_STATUS + ".entityId," +
+                LOG_MSH_ROLE + ".entityId," +
                 "log.deleted," +
                 "log.received," +
                 "log.sendAttempts," +
@@ -27,8 +27,8 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
                 "timezoneOffset.nextAttemptTimezoneId," +
                 "timezoneOffset.nextAttemptOffsetSeconds," +
                 "message.conversationId," +
-                "message.partyInfo.from.fromPartyId.entityId," +
-                "message.partyInfo.to.toPartyId.entityId," +
+                MESSAGE_PARTY_INFO_FROM_FROM_PARTY_ID + ".entityId," +
+                MESSAGE_PARTY_INFO_TO_TO_PARTY_ID + ".entityId," +
                 (fields.contains(ORIGINAL_SENDER) ? PROPS_FROM_VALUE + "," : "'',") +
                 (fields.contains(FINAL_RECIPIENT) ? PROPS_TO_VALUE + "," : "'',") +
                 "message.refToMessageId," +
@@ -37,8 +37,9 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
                 "message.testMessage," +
                 "message.messageFragment," +
                 "message.sourceMessage," +
-                (fields.contains(MESSAGE_ACTION) ? "message.action.entityId," : "0L,") +
-                (fields.contains(MESSAGE_SERVICE_TYPE) || fields.contains(MESSAGE_SERVICE_VALUE) ? "message.service.entityId," : "0L,") +
+                (fields.contains(MESSAGE_ACTION) ? MESSAGE_COLLABORATION_INFO_ACTION + ".entityId," : "0L,") +
+                (fields.contains(MESSAGE_SERVICE_TYPE) || fields.contains(MESSAGE_SERVICE_VALUE)
+                        ? MESSAGE_COLLABORATION_INFO_SERVICE + ".entityId," : "0L,") +
                 "log.backend" + "," +
                 "0L," +
                 "log.archived" +

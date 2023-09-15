@@ -30,9 +30,9 @@ public abstract class MessageLogInfoFilter {
 
     private static final String LOG_MESSAGE_ENTITY_ID = "log.entityId";
     private static final String LOG_MESSAGE_ID = "message.messageId";
-    private static final String LOG_MSH_ROLE = "log.mshRole";
-    private static final String LOG_MESSAGE_STATUS = "log.messageStatus";
-    private static final String LOG_NOTIFICATION_STATUS = "log.notificationStatus";
+    public static final String LOG_MSH_ROLE = "log.mshRole";
+    public static final String LOG_MESSAGE_STATUS = "log.messageStatus";
+    public static final String LOG_NOTIFICATION_STATUS = "log.notificationStatus";
     private static final String LOG_DELETED = "log.deleted";
     private static final String LOG_RECEIVED = "log.received";
     private static final String LOG_SEND_ATTEMPTS = "log.sendAttempts";
@@ -52,6 +52,8 @@ public abstract class MessageLogInfoFilter {
     public static final String MESSAGE_SERVICE_VALUE = "serviceValue";
     public static final String MESSAGE_COLLABORATION_INFO_ACTION = "message.action";
     public static final String MESSAGE_COLLABORATION_INFO_SERVICE = "message.service";
+    public static final String MESSAGE_PARTY_INFO_FROM_FROM_PARTY_ID = "message.partyInfo.from.fromPartyId";
+    public static final String MESSAGE_PARTY_INFO_TO_TO_PARTY_ID = "message.partyInfo.to.toPartyId";
 
     @Autowired
     DictionaryDispatcherService dictionaryDispatcherService;
@@ -84,9 +86,9 @@ public abstract class MessageLogInfoFilter {
             case "nextAttempt":
                 return LOG_NEXT_ATTEMPT;
             case PROPERTY_FROM_PARTY_ID:
-                return "message.partyInfo.from.fromPartyId";
+                return MESSAGE_PARTY_INFO_FROM_FROM_PARTY_ID;
             case PROPERTY_TO_PARTY_ID:
-                return "message.partyInfo.to.toPartyId";
+                return MESSAGE_PARTY_INFO_TO_TO_PARTY_ID;
             case "refToMessageId":
                 return INFO_REF_TO_MESSAGE_ID;
             case ORIGINAL_SENDER:
@@ -104,7 +106,6 @@ public abstract class MessageLogInfoFilter {
             case MESSAGE_ACTION:
                 return MESSAGE_COLLABORATION_INFO_ACTION;
             case MESSAGE_SERVICE_TYPE:
-                return MESSAGE_COLLABORATION_INFO_SERVICE;
             case MESSAGE_SERVICE_VALUE:
                 return MESSAGE_COLLABORATION_INFO_SERVICE;
             default:

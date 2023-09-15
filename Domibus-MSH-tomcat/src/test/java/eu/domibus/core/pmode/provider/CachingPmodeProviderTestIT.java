@@ -3,6 +3,7 @@ package eu.domibus.core.pmode.provider;
 import eu.domibus.AbstractIT;
 import eu.domibus.api.ebms3.Ebms3Constants;
 import eu.domibus.api.ebms3.MessageExchangePattern;
+import eu.domibus.api.model.participant.FinalRecipientEntity;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.property.DomibusProperty;
 import eu.domibus.common.model.configuration.Process;
@@ -63,7 +64,6 @@ public class CachingPmodeProviderTestIT extends AbstractIT {
         assertEquals(partyEndpoint, receiverPartyEndpoint);
     }
 
-    @Ignore //TODO: to be removed by EDELIVERY-11795
     @Test
     public void testGetFinalParticipantEndpointFromFinalParticipantEndpointURL() {
         final CachingPModeProvider pmodeProvider = (CachingPModeProvider) pModeProviderFactory.createDomainPModeProvider(domainContextProvider.getCurrentDomain());
@@ -85,6 +85,8 @@ public class CachingPmodeProviderTestIT extends AbstractIT {
         pmodeProvider.setReceiverPartyEndpoint(finalRecipient, finalRecipientURL);
         //final recipient should be saved in the database after we retrieved the URL
         assertEquals(1, finalRecipientDao.findAll().size());
+        FinalRecipientEntity  finalRecipientEntity = finalRecipientDao.findAll().get(0);
+        party.setEndpoint(finalRecipientEntity.getEndpointURL());
 
         //get the endpoint URL from the database
         receiverPartyEndpoint = pmodeProvider.getReceiverPartyEndpoint(party, finalRecipient);

@@ -3,6 +3,7 @@ package eu.domibus.core.message;
 import com.google.common.collect.Maps;
 import eu.domibus.core.dao.DictionaryDao;
 import eu.domibus.core.message.dictionary.DictionaryDispatcherService;
+import eu.domibus.core.message.dictionary.PartyIdDao;
 import eu.domibus.core.message.dictionary.ServiceDao;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -37,8 +38,6 @@ public abstract class MessageLogInfoFilter {
     private static final String LOG_SEND_ATTEMPTS = "log.sendAttempts";
     private static final String LOG_SEND_ATTEMPTS_MAX = "log.sendAttemptsMax";
     private static final String LOG_NEXT_ATTEMPT = "log.nextAttempt";
-    private static final String PARTY_FROM_VALUE = "partyFrom.value";
-    public static final String PARTY_TO_VALUE = "partyTo.value";
     public static final String INFO_REF_TO_MESSAGE_ID = "message.refToMessageId";
     public static final String PROPS_FROM_VALUE = "propsFrom.value";
     public static final String ORIGINAL_SENDER = "originalSender";
@@ -53,8 +52,6 @@ public abstract class MessageLogInfoFilter {
     public static final String MESSAGE_SERVICE_VALUE = "serviceValue";
     public static final String MESSAGE_COLLABORATION_INFO_ACTION = "message.action";
     public static final String MESSAGE_COLLABORATION_INFO_SERVICE = "message.service";
-    public static final String MESSAGE_COLLABORATION_INFO_SERVICE_TYPE = "message.service.type";
-    public static final String MESSAGE_COLLABORATION_INFO_SERVICE_VALUE = "message.service.value";
 
     @Autowired
     DictionaryDispatcherService dictionaryDispatcherService;
@@ -84,10 +81,10 @@ public abstract class MessageLogInfoFilter {
                 return LOG_SEND_ATTEMPTS_MAX;
             case "nextAttempt":
                 return LOG_NEXT_ATTEMPT;
-            case "fromPartyId":
-                return PARTY_FROM_VALUE;
-            case "toPartyId":
-                return PARTY_TO_VALUE;
+            case PROPERTY_FROM_PARTY_ID:
+                return "message.partyInfo.from.fromPartyId";
+            case PROPERTY_TO_PARTY_ID:
+                return "message.partyInfo.to.toPartyId";
             case "refToMessageId":
                 return INFO_REF_TO_MESSAGE_ID;
             case ORIGINAL_SENDER:
@@ -142,7 +139,7 @@ public abstract class MessageLogInfoFilter {
         setSeparator(query, result);
         if (!(filter.getValue() instanceof Date)) {
             if (!(filter.getValue().toString().isEmpty())) {
-                if (isServiceDictionary(filter)) {
+                if (isServiceDictionary(filter) || isPartyIdDictionary(filter)) {
                     result.append(fieldName).append(" IN :").append(filter.getKey());
                 } else {
                     result.append(fieldName).append(" = :").append(filter.getKey());
@@ -179,6 +176,8 @@ public abstract class MessageLogInfoFilter {
                     value = handleDictionary(filter);
                 } else if (isServiceDictionary(filter)) {
                     value = handleServiceDictionary(filter);
+                } else if (isPartyIdDictionary(filter)) {
+                    value = handlePartyIdDictionary(filter);
                 }
                 query.setParameter(filter.getKey(), value);
             }
@@ -194,15 +193,15 @@ public abstract class MessageLogInfoFilter {
                 .contains(filter.getKey());
     }
 
+    private Object handleDictionary(Map.Entry<String, Object> filter) {
+        DictionaryDao dao = dictionaryDispatcherService.getDao(filter.getKey());
+        return dao.findByValue(filter.getValue());
+    }
+
     private boolean isServiceDictionary(Map.Entry<String, Object> filter) {
         return Arrays.asList(MESSAGE_SERVICE_TYPE,
                         MESSAGE_SERVICE_VALUE)
                 .contains(filter.getKey());
-    }
-
-    private Object handleDictionary(Map.Entry<String, Object> filter) {
-        DictionaryDao dao = dictionaryDispatcherService.getDao(filter.getKey());
-        return dao.findByValue(filter.getValue());
     }
 
     @Autowired
@@ -215,6 +214,22 @@ public abstract class MessageLogInfoFilter {
 
         if (filter.getKey().equals(MESSAGE_SERVICE_VALUE)) {
             return serviceDao.searchByValue(filter.getValue());
+        }
+
+        throw new RuntimeException("");
+    }
+
+    private boolean isPartyIdDictionary(Map.Entry<String, Object> filter) {
+        return Arrays.asList(PROPERTY_FROM_PARTY_ID, PROPERTY_TO_PARTY_ID)
+                .contains(filter.getKey());
+    }
+
+    @Autowired
+    PartyIdDao partyIdDao;
+
+    private Object handlePartyIdDictionary(Map.Entry<String, Object> filter) {
+        if (filter.getKey().equals(PROPERTY_FROM_PARTY_ID) || filter.getKey().equals(PROPERTY_TO_PARTY_ID)) {
+            return partyIdDao.searchByValue((String) filter.getValue());
         }
 
         throw new RuntimeException("");
@@ -248,8 +263,8 @@ public abstract class MessageLogInfoFilter {
     public String getQueryBody(Map<String, Object> filters, List<String> fields) {
         String query = getBaseQueryBody();
 
-        query += "left join message.partyInfo.from.fromPartyId partyFrom " +
-                "left join message.partyInfo.to.toPartyId partyTo ";
+//        query += "left join message.partyInfo.from.fromPartyId partyFrom " +
+//                "left join message.partyInfo.to.toPartyId partyTo ";
 
         if (!fields.contains(ORIGINAL_SENDER) && !fields.contains(FINAL_RECIPIENT)
                 && filters.get(ORIGINAL_SENDER) == null && filters.get(FINAL_RECIPIENT) == null) {
@@ -364,8 +379,9 @@ public abstract class MessageLogInfoFilter {
         mappings.put("message", Arrays.asList(messageTable));
         mappings.put("propsFrom", Arrays.asList(messageTable, "left join message.messageProperties propsFrom "));
         mappings.put("propsTo", Arrays.asList(messageTable, "left join message.messageProperties propsTo "));
-        mappings.put("partyFrom", Arrays.asList(messageTable, "left join message.partyInfo.from.fromPartyId partyFrom "));
-        mappings.put("partyTo", Arrays.asList(messageTable, "left join message.partyInfo.to.toPartyId partyTo "));
+        // probabil de eliminat??
+//        mappings.put("partyFrom", Arrays.asList(messageTable, "left join message.partyInfo.from.fromPartyId partyFrom "));
+//        mappings.put("partyTo", Arrays.asList(messageTable, "left join message.partyInfo.to.toPartyId partyTo "));
 
         return mappings;
     }

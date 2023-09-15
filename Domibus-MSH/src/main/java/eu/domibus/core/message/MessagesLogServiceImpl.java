@@ -124,6 +124,9 @@ public class MessagesLogServiceImpl implements MessagesLogService {
     @Autowired
     ServiceDao serviceDao;
 
+    @Autowired
+    PartyIdDao partyIdDao;
+
     private void addDictionaryData(List<MessageLogInfo> resultList, List<String> fields) {
         resultList.forEach(msgInfo -> {
             if (fields.contains(PROPERTY_MESSAGE_STATUS)) {
@@ -154,6 +157,14 @@ public class MessagesLogServiceImpl implements MessagesLogService {
                 if (fields.contains(MESSAGE_SERVICE_VALUE)) {
                     msgInfo.setServiceValue(serviceEntity.getValue());
                 }
+            }
+            if (fields.contains(PROPERTY_FROM_PARTY_ID)) {
+                PartyId partyId = partyIdDao.findByReference(msgInfo.getFromPartyIdPk());
+                msgInfo.setFromPartyId(partyId.getValue());
+            }
+            if (fields.contains(PROPERTY_TO_PARTY_ID)) {
+                PartyId partyId = partyIdDao.findByReference(msgInfo.getToPartyIdPk());
+                msgInfo.setToPartyId(partyId.getValue());
             }
         });
     }

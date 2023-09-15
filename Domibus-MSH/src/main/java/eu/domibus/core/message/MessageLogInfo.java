@@ -18,8 +18,10 @@ public class MessageLogInfo {
 
     private String messageId;
 
+    private long fromPartyIdPk;
     private String fromPartyId;
 
+    private long toPartyIdPk;
     private String toPartyId;
 
     private long messageStatusId;
@@ -94,8 +96,8 @@ public class MessageLogInfo {
                           final Date deleted,
                           final Date received,
                           final String conversationId,
-                          final String fromPartyId,
-                          final String toPartyId,
+                          final long fromPartyIdPk,
+                          final long toPartyIdPk,
                           final String originalSender,
                           final String finalRecipient,
                           final String refToMessageId,
@@ -108,8 +110,8 @@ public class MessageLogInfo {
         this.received = received;
         //message information UserMessage/SignalMessage
         this.conversationId = conversationId;
-        this.fromPartyId = fromPartyId;
-        this.toPartyId = toPartyId;
+        this.fromPartyIdPk = fromPartyIdPk;
+        this.toPartyIdPk = toPartyIdPk;
         this.originalSender = originalSender;
         this.finalRecipient = finalRecipient;
         this.refToMessageId = refToMessageId;
@@ -131,8 +133,8 @@ public class MessageLogInfo {
                           final String nextAttemptTimezoneId,
                           final Integer nextAttemptOffsetSeconds,
                           final String conversationId,
-                          final String fromPartyId,
-                          final String toPartyId,
+                          final long fromPartyIdPk,
+                          final long toPartyIdPk,
                           final String originalSender,
                           final String finalRecipient,
                           final String refToMessageId,
@@ -147,7 +149,7 @@ public class MessageLogInfo {
                           final Long partLength,
                           final Date archived
     ) {
-        this(messageId, messageStatusId, mshRoleId, deleted, received, conversationId, fromPartyId, toPartyId,
+        this(messageId, messageStatusId, mshRoleId, deleted, received, conversationId, fromPartyIdPk, toPartyIdPk,
                 originalSender, finalRecipient, refToMessageId, testMessage);
 
         this.messageType = MessageType.USER_MESSAGE;
@@ -228,12 +230,20 @@ public class MessageLogInfo {
         this.conversationId = conversationId;
     }
 
+    public long getFromPartyIdPk() {
+        return fromPartyIdPk;
+    }
+
     public String getFromPartyId() {
         return fromPartyId;
     }
 
     public void setFromPartyId(String fromPartyId) {
         this.fromPartyId = fromPartyId;
+    }
+
+    public long getToPartyIdPk() {
+        return toPartyIdPk;
     }
 
     public String getToPartyId() {

@@ -46,8 +46,9 @@ public class MessageLogResource extends BaseResource {
 
     private static final String PROPERTY_CONVERSATION_ID = "conversationId";
     private static final String PROPERTY_FINAL_RECIPIENT = "finalRecipient";
-    private static final String PROPERTY_FROM_PARTY_ID = "fromPartyId";
-    private static final String PROPERTY_MESSAGE_FRAGMENT = "messageFragment";
+    public static final String PROPERTY_FROM_PARTY_ID = "fromPartyId";
+    public static final String PROPERTY_TO_PARTY_ID = "toPartyId";
+    public static final String PROPERTY_MESSAGE_FRAGMENT = "messageFragment";
     private static final String PROPERTY_MESSAGE_ID = "messageId";
     public static final String PROPERTY_MESSAGE_STATUS = "messageStatus";
     private static final String PROPERTY_TEST_MESSAGE = "testMessage";
@@ -61,7 +62,6 @@ public class MessageLogResource extends BaseResource {
     private static final String PROPERTY_MAX_ENTITY_ID = "maxEntityId";
     private static final String PROPERTY_REF_TO_MESSAGE_ID = "refToMessageId";
     private static final String PROPERTY_SOURCE_MESSAGE = "sourceMessage";
-    private static final String PROPERTY_TO_PARTY_ID = "toPartyId";
     private static final String PROPERTY_NEXTATTEMPT_TIMEZONEID = "nextAttemptTimezoneId";
     private static final String PROPERTY_NEXTATTEMPT_OFFSET = "nextAttemptOffsetSeconds";
 

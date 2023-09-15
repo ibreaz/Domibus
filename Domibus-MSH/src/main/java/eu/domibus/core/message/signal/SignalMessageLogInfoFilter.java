@@ -54,13 +54,13 @@ public class SignalMessageLogInfoFilter extends MessageLogInfoFilter {
     public String filterMessageLogQuery(String column, boolean asc, Map<String, Object> filters, List<String> fields) {
         String query = "select new eu.domibus.core.message.MessageLogInfo(" +
                 "signal.signalMessageId," +
-                "log.messageStatus.messageStatus," +
-                "log.mshRole.role," +
+                "log.messageStatus.entityId," +
+                "log.mshRole.entityId," +
                 "log.deleted," +
                 "log.received," +
                 EMPTY_CONVERSATION_ID +
-                " partyFrom.value," +
-                " partyTo.value," +
+                "message.partyInfo.from.fromPartyId.entityId," +
+                "message.partyInfo.to.toPartyId.entityId," +
                 (fields.contains(ORIGINAL_SENDER) ? PROPS_FROM_VALUE + "," : "'',") +
                 (fields.contains(FINAL_RECIPIENT) ? PROPS_TO_VALUE + "," : "'',") +
                 "signal.refToMessageId," +

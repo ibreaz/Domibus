@@ -2,7 +2,6 @@ package eu.domibus.core.message;
 
 import com.google.common.collect.ImmutableMap;
 import eu.domibus.api.property.DomibusPropertyProvider;
-import eu.domibus.core.message.dictionary.DictionaryDispatcherService;
 import eu.domibus.core.message.dictionary.PartyIdDao;
 import eu.domibus.core.message.dictionary.ServiceDao;
 import mockit.Expectations;
@@ -34,9 +33,6 @@ public class MessageLogInfoFilterTest {
 
     @Injectable
     private DomibusPropertyProvider domibusProperties;
-
-    @Injectable
-    DictionaryDispatcherService dictionaryDispatcherService;
 
     @Injectable
     ServiceDao serviceDao;

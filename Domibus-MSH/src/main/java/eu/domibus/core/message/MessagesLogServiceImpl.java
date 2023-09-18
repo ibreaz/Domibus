@@ -1,8 +1,8 @@
 package eu.domibus.core.message;
 
-import eu.domibus.api.model.*;
+import eu.domibus.api.model.MessageStatus;
+import eu.domibus.api.model.MessageType;
 import eu.domibus.core.converter.MessageCoreMapper;
-import eu.domibus.core.message.dictionary.*;
 import eu.domibus.core.message.signal.SignalMessageLogDao;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -13,8 +13,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
 import java.util.stream.Collectors;
-
-import static eu.domibus.web.rest.MessageLogResource.*;
 
 /**
  * @author Federico Martini
@@ -40,19 +38,16 @@ public class MessagesLogServiceImpl implements MessagesLogService {
 
     private final MessagesLogServiceHelper messagesLogServiceHelper;
 
-    private final DictionaryDispatcherService dictionaryDispatcherService;
-
     private final MessageLogDictionaryDataService messageLogDictionaryDataService;
 
     public MessagesLogServiceImpl(UserMessageLogDao userMessageLogDao, SignalMessageLogDao signalMessageLogDao,
                                   MessageCoreMapper messageCoreConverter, MessagesLogServiceHelper messagesLogServiceHelper,
-                                  DictionaryDispatcherService dictionaryDispatcherService, MessageLogDictionaryDataService messageLogDictionaryDataService) {
+                                  MessageLogDictionaryDataService messageLogDictionaryDataService) {
         this.userMessageLogDao = userMessageLogDao;
         this.signalMessageLogDao = signalMessageLogDao;
         this.messageCoreConverter = messageCoreConverter;
 
         this.messagesLogServiceHelper = messagesLogServiceHelper;
-        this.dictionaryDispatcherService = dictionaryDispatcherService;
         this.messageLogDictionaryDataService = messageLogDictionaryDataService;
     }
 

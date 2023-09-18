@@ -3,7 +3,6 @@ package eu.domibus.core.message.signal;
 import com.google.common.collect.ImmutableMap;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.message.MessageLogInfoFilterTest;
-import eu.domibus.core.message.dictionary.DictionaryDispatcherService;
 import eu.domibus.core.message.dictionary.PartyIdDao;
 import eu.domibus.core.message.dictionary.ServiceDao;
 import mockit.Expectations;
@@ -30,9 +29,6 @@ public class SignalMessageLogInfoFilterTest {
     private DomibusPropertyProvider domibusProperties;
 
     @Injectable
-    DictionaryDispatcherService dictionaryDispatcherService;
-
-    @Injectable
     ServiceDao serviceDao;
 
     @Injectable
@@ -43,8 +39,6 @@ public class SignalMessageLogInfoFilterTest {
             "left join log.messageInfo info " +
             "left join message.messageProperties.property propsFrom " +
             "left join message.messageProperties.property propsTo " +
-//            "left join message.partyInfo.from.fromPartyId partyFrom " +
-//            "left join message.partyInfo.to.toPartyId partyTo " +
             "where message.messageInfo = info " +
             "and propsFrom.name = 'originalSender'" +
             "and propsTo.name = 'finalRecipient'";

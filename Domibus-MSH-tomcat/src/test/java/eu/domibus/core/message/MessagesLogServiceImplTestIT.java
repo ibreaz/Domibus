@@ -2,9 +2,9 @@ package eu.domibus.core.message;
 
 import eu.domibus.AbstractIT;
 import eu.domibus.ITTestsService;
-import eu.domibus.api.model.MessageType;
-import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.model.*;
 import eu.domibus.api.routing.BackendFilter;
+import eu.domibus.api.util.DateUtil;
 import eu.domibus.common.MessageDaoTestUtil;
 import eu.domibus.core.plugin.routing.RoutingService;
 import eu.domibus.messaging.XmlProcessingException;
@@ -17,9 +17,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
-import java.util.Collections;
-import java.util.Date;
-import java.util.HashMap;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
+import java.util.*;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import static eu.domibus.api.model.MessageStatus.RECEIVED;
+import static java.util.UUID.randomUUID;
+import static org.junit.Assert.assertEquals;
 
 /**
  * @author Ion Perpegel
@@ -27,6 +33,7 @@ import java.util.HashMap;
  */
 @Transactional
 public class MessagesLogServiceImplTestIT extends AbstractIT {
+    public static final String MPC = "UserMessageLogDaoITMpc";
 
     @Autowired
     MessagesLogServiceImpl messagesLogService;
@@ -40,11 +47,64 @@ public class MessagesLogServiceImplTestIT extends AbstractIT {
     @Autowired
     protected RoutingService routingService;
 
+    @Autowired
+    DateUtil dateUtil;
+
+    private Date before;
+    private Date timeT;
+    private Date after;
+    private Date old;
+
+    private final String deletedNoProperties = randomUUID().toString();
+    private final String deletedWithProperties = randomUUID().toString();
+    private final String receivedNoProperties = randomUUID().toString();
+    private final String receivedWithProperties = randomUUID().toString();
+    private final String downloadedNoProperties = randomUUID().toString();
+    private final String downloadedWithProperties = randomUUID().toString();
+    private final String waitingForRetryNoProperties = randomUUID().toString();
+    private final String waitingForRetryWithProperties = randomUUID().toString();
+    private final String sendFailureNoProperties = randomUUID().toString();
+    private final String sendFailureWithProperties = randomUUID().toString();
+    private final String testDate = randomUUID().toString();
+    private long maxEntityId;
+    private UserMessageLog msg1;
+    private UserMessageLog msg2;
+    private UserMessageLog msg3;
+
     @Before
+    @Transactional
     public void before() throws IOException, XmlProcessingException {
         uploadPmode();
+
+        addMessages();
+
         BackendFilter backendFilter = Mockito.mock(BackendFilter.class);
         Mockito.when(routingService.getMatchingBackendFilter(Mockito.any(UserMessage.class))).thenReturn(backendFilter);
+    }
+
+    private void addMessages() {
+        before = dateUtil.fromString("2019-01-01T12:00:00Z");
+        timeT = dateUtil.fromString("2020-01-01T12:00:00Z");
+        after = dateUtil.fromString("2021-01-01T12:00:00Z");
+        old = Date.from(before.toInstant().minusSeconds(60 * 60 * 24)); // one day older than "before"
+
+        msg1 = messageDaoTestUtil.createUserMessageLog("msg1-" + UUID.randomUUID(), timeT);
+        msg2 = messageDaoTestUtil.createUserMessageLog("msg2-" + randomUUID(), timeT);
+        msg3 = messageDaoTestUtil.createUserMessageLog("msg3-" + UUID.randomUUID(), old);
+
+        messageDaoTestUtil.createUserMessageLog(testDate, Date.from(ZonedDateTime.now(ZoneOffset.UTC).toInstant()), MSHRole.RECEIVING, MessageStatus.NOT_FOUND, true, MPC, new Date());
+
+        messageDaoTestUtil.createUserMessageLog(deletedNoProperties, timeT, MSHRole.SENDING, MessageStatus.DELETED, false, MPC, new Date());
+        messageDaoTestUtil.createUserMessageLog(receivedNoProperties, timeT, MSHRole.SENDING, RECEIVED, false, MPC, new Date());
+        messageDaoTestUtil.createUserMessageLog(downloadedNoProperties, timeT, MSHRole.SENDING, MessageStatus.DOWNLOADED, false, MPC, new Date());
+        messageDaoTestUtil.createUserMessageLog(waitingForRetryNoProperties, timeT, MSHRole.SENDING, MessageStatus.WAITING_FOR_RETRY, false, MPC, new Date());
+        messageDaoTestUtil.createUserMessageLog(sendFailureNoProperties, timeT, MSHRole.SENDING, MessageStatus.SEND_FAILURE, false, MPC, new Date());
+
+        messageDaoTestUtil.createUserMessageLog(deletedWithProperties, timeT, MSHRole.SENDING, MessageStatus.DELETED, true, MPC, null);
+        messageDaoTestUtil.createUserMessageLog(receivedWithProperties, timeT, MSHRole.SENDING, RECEIVED, true, MPC, null);
+        messageDaoTestUtil.createUserMessageLog(downloadedWithProperties, timeT, MSHRole.SENDING, MessageStatus.DOWNLOADED, true, MPC, null);
+        messageDaoTestUtil.createUserMessageLog(waitingForRetryWithProperties, timeT, MSHRole.SENDING, MessageStatus.WAITING_FOR_RETRY, true, MPC, null);
+        messageDaoTestUtil.createUserMessageLog(sendFailureWithProperties, timeT, MSHRole.SENDING, MessageStatus.SEND_FAILURE, true, MPC, null);
     }
 
     @Test
@@ -56,6 +116,19 @@ public class MessagesLogServiceImplTestIT extends AbstractIT {
         final HashMap<String, Object> filters = new HashMap<>();
         filters.put("receivedTo", new Date());
         messagesLogService.countAndFindPaged(MessageType.USER_MESSAGE, 0, 10, "received", false, filters, Collections.emptyList());
+    }
+
+    @Test
+    @Transactional
+    public void testFindAllInfoPaged() {
+        Map<String, Object> filters = Stream.of(new Object[][]{
+                {"receivedFrom", before},
+                {"receivedTo", after},
+        }).collect(Collectors.toMap(data -> (String) data[0], data -> data[1]));
+
+        List<MessageLogInfo> messages = userMessageLogDao.findAllInfoPaged(0, 100, "received", true, filters, Collections.emptyList());
+
+        assertEquals(12, messages.size());
     }
 
     @Test

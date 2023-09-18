@@ -4,9 +4,7 @@ import com.google.common.collect.Maps;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.core.dao.SingleValueDictionaryDao;
-import eu.domibus.core.message.dictionary.DictionaryDispatcherService;
-import eu.domibus.core.message.dictionary.PartyIdDao;
-import eu.domibus.core.message.dictionary.ServiceDao;
+import eu.domibus.core.message.dictionary.*;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
@@ -58,13 +56,22 @@ public abstract class MessageLogInfoFilter {
     public static final String MESSAGE_PARTY_INFO_TO_TO_PARTY_ID = "message.partyInfo.to.toPartyId";
 
     @Autowired
-    DictionaryDispatcherService dictionaryDispatcherService;
-
-    @Autowired
     ServiceDao serviceDao;
 
     @Autowired
     PartyIdDao partyIdDao;
+
+    @Autowired
+    private MessageStatusDao messageStatusDao;
+
+    @Autowired
+    private MshRoleDao mshRoleDao;
+
+    @Autowired
+    private NotificationStatusDao notificationStatusDao;
+
+    @Autowired
+    private ActionDao actionDao;
 
     protected String getHQLKey(String originalColumn) {
         switch (originalColumn) {
@@ -208,8 +215,23 @@ public abstract class MessageLogInfoFilter {
     }
 
     private Object handleSingleValueDictionary(Map.Entry<String, Object> filter) {
-        SingleValueDictionaryDao dao = dictionaryDispatcherService.getSingleValueDao(filter.getKey());
+        SingleValueDictionaryDao dao = getSingleValueDao(filter.getKey());
         return dao.findByValue(filter.getValue().toString());
+    }
+
+    private SingleValueDictionaryDao getSingleValueDao(String field) {
+        switch (field) {
+            case PROPERTY_MESSAGE_STATUS:
+                return messageStatusDao;
+            case PROPERTY_MSH_ROLE:
+                return mshRoleDao;
+            case PROPERTY_NOTIFICATION_STATUS:
+                return notificationStatusDao;
+            case MESSAGE_ACTION:
+                return actionDao;
+            default:
+                throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "No DAO service found for field [" + field + "]");
+        }
     }
 
     private boolean isListDictionary(Map.Entry<String, Object> filter) {

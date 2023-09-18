@@ -21,10 +21,30 @@ public class MessageLogDictionaryDataService {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(MessageLogDictionaryDataService.class);
 
-    private final DictionaryDispatcherService dictionaryDispatcherService;
+    private final MessageStatusDao messageStatusDao;
 
-    public MessageLogDictionaryDataService(DictionaryDispatcherService dictionaryDispatcherService) {
-        this.dictionaryDispatcherService = dictionaryDispatcherService;
+    private final MshRoleDao mshRoleDao;
+
+    private final NotificationStatusDao notificationStatusDao;
+
+    private final ActionDao actionDao;
+
+    private final ServiceDao serviceDao;
+
+    private final PartyIdDao partyIdDao;
+
+    private final TimezoneOffsetDao timezoneOffsetDao;
+
+    public MessageLogDictionaryDataService(MessageStatusDao messageStatusDao, MshRoleDao mshRoleDao,
+                                           NotificationStatusDao notificationStatusDao, ActionDao actionDao,
+                                           ServiceDao serviceDao, PartyIdDao partyIdDao, TimezoneOffsetDao timezoneOffsetDao) {
+        this.messageStatusDao = messageStatusDao;
+        this.mshRoleDao = mshRoleDao;
+        this.notificationStatusDao = notificationStatusDao;
+        this.actionDao = actionDao;
+        this.serviceDao = serviceDao;
+        this.partyIdDao = partyIdDao;
+        this.timezoneOffsetDao = timezoneOffsetDao;
     }
 
     public void addDictionaryData(List<String> fields, MessageLogInfo msgInfo) {
@@ -65,8 +85,7 @@ public class MessageLogDictionaryDataService {
             return;
         }
         LOG.debug("Adding TimezoneOffset.");
-        TimezoneOffsetDao dao = (TimezoneOffsetDao) dictionaryDispatcherService.getDao(PROPERTY_NEXT_ATTEMPT_TIMEZONEID);
-        TimezoneOffset entity = dao.findByReference(msgInfo.getNextAttemptTimezonePk());
+        TimezoneOffset entity = timezoneOffsetDao.findByReference(msgInfo.getNextAttemptTimezonePk());
         if (entity == null) {
             LOG.warn("Could not find TimezoneOffset with id [{}]", msgInfo.getNextAttemptTimezonePk());
             return;
@@ -81,8 +100,7 @@ public class MessageLogDictionaryDataService {
             return;
         }
         LOG.debug("Adding ToPartyIdPk.");
-        PartyIdDao dao = (PartyIdDao) dictionaryDispatcherService.getDao(PROPERTY_TO_PARTY_ID);
-        PartyId entity = dao.findByReference(msgInfo.getToPartyIdPk());
+        PartyId entity = partyIdDao.findByReference(msgInfo.getToPartyIdPk());
         if (entity == null) {
             LOG.warn("Could not find PartyId with id [{}]", msgInfo.getToPartyIdPk());
             return;
@@ -96,8 +114,7 @@ public class MessageLogDictionaryDataService {
             return;
         }
         LOG.debug("Adding FromPartyIdPk.");
-        PartyIdDao dao = (PartyIdDao) dictionaryDispatcherService.getDao(PROPERTY_FROM_PARTY_ID);
-        PartyId entity = dao.findByReference(msgInfo.getFromPartyIdPk());
+        PartyId entity = partyIdDao.findByReference(msgInfo.getFromPartyIdPk());
         if (entity == null) {
             LOG.warn("Could not find PartyId with id [{}]", msgInfo.getFromPartyIdPk());
             return;
@@ -111,8 +128,7 @@ public class MessageLogDictionaryDataService {
             return;
         }
         LOG.debug("Adding ServiceId.");
-        ServiceDao dao = (ServiceDao) dictionaryDispatcherService.getDao(MESSAGE_SERVICE_TYPE);
-        ServiceEntity entity = dao.findByReference(msgInfo.getServiceId());
+        ServiceEntity entity = serviceDao.findByReference(msgInfo.getServiceId());
         if (entity == null) {
             LOG.warn("Could not find ServiceEntity with id [{}]", msgInfo.getServiceId());
             return;
@@ -131,8 +147,7 @@ public class MessageLogDictionaryDataService {
             return;
         }
         LOG.debug("Adding ActionId.");
-        ActionDao dao = (ActionDao) dictionaryDispatcherService.getDao(MESSAGE_ACTION);
-        ActionEntity entity = dao.findByReference(msgInfo.getActionId());
+        ActionEntity entity = actionDao.findByReference(msgInfo.getActionId());
         if (entity == null) {
             LOG.warn("Could not find ActionEntity with id [{}]", msgInfo.getActionId());
             return;
@@ -146,8 +161,7 @@ public class MessageLogDictionaryDataService {
             return;
         }
         LOG.debug("Adding NotificationStatusId.");
-        NotificationStatusDao dao = (NotificationStatusDao) dictionaryDispatcherService.getDao(PROPERTY_NOTIFICATION_STATUS);
-        NotificationStatusEntity entity = dao.findByReference(msgInfo.getNotificationStatusId());
+        NotificationStatusEntity entity = notificationStatusDao.findByReference(msgInfo.getNotificationStatusId());
         if (entity == null) {
             LOG.warn("Could not find NotificationStatusEntity with id [{}]", msgInfo.getNotificationStatusId());
             return;
@@ -161,8 +175,7 @@ public class MessageLogDictionaryDataService {
             return;
         }
         LOG.debug("Adding MshRoleId.");
-        MshRoleDao dao = (MshRoleDao) dictionaryDispatcherService.getDao(PROPERTY_MSH_ROLE);
-        MSHRoleEntity entity = dao.findByReference(msgInfo.getMshRoleId());
+        MSHRoleEntity entity = mshRoleDao.findByReference(msgInfo.getMshRoleId());
         if (entity == null) {
             LOG.warn("Could not find MSHRoleEntity with id [{}]", msgInfo.getMshRoleId());
             return;
@@ -176,8 +189,7 @@ public class MessageLogDictionaryDataService {
             return;
         }
         LOG.debug("Adding MessageStatusId.");
-        MessageStatusDao dao = (MessageStatusDao) dictionaryDispatcherService.getDao(PROPERTY_MESSAGE_STATUS);
-        MessageStatusEntity entity = dao.findByReference(msgInfo.getMessageStatusId());
+        MessageStatusEntity entity = messageStatusDao.findByReference(msgInfo.getMessageStatusId());
         if (entity == null) {
             LOG.warn("Could not find MessageStatusEntity with id [{}]", msgInfo.getMessageStatusId());
             return;

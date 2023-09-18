@@ -37,7 +37,7 @@ public class MessageStatusDao extends SingleValueDictionaryDao<MessageStatusEnti
     }
 
     @Override
-    public MessageStatusEntity findByValue(final Object messageStatus) {
+    public MessageStatusEntity findByValue(final String messageStatus) {
         return getEntity(messageStatus);
     }
 

@@ -40,7 +40,8 @@ public class MshRoleDao extends SingleValueDictionaryDao<MSHRoleEntity> {
         return getEntity(role);
     }
 
-    public MSHRoleEntity findByValue(final Object role) {
+    @Override
+    public MSHRoleEntity findByValue(final String role) {
         return getEntity(role);
     }
 

@@ -163,7 +163,7 @@ public class MessagesLogServiceImpl implements MessagesLogService {
         TimezoneOffsetDao dao = (TimezoneOffsetDao) dictionaryDispatcherService.getDao(PROPERTY_NEXT_ATTEMPT_TIMEZONEID);
         TimezoneOffset entity = dao.findByReference(msgInfo.getNextAttemptTimezonePk());
         if (entity == null) {
-            LOG.info("Could not find TimezoneOffset with id [{}]", msgInfo.getNextAttemptTimezonePk());
+            LOG.warn("Could not find TimezoneOffset with id [{}]", msgInfo.getNextAttemptTimezonePk());
             return;
         }
         msgInfo.setNextAttemptTimezoneId(entity.getNextAttemptTimezoneId());
@@ -178,7 +178,7 @@ public class MessagesLogServiceImpl implements MessagesLogService {
         PartyIdDao dao = (PartyIdDao) dictionaryDispatcherService.getDao(PROPERTY_TO_PARTY_ID);
         PartyId entity = dao.findByReference(msgInfo.getToPartyIdPk());
         if (entity == null) {
-            LOG.info("Could not find PartyId with id [{}]", msgInfo.getToPartyIdPk());
+            LOG.warn("Could not find PartyId with id [{}]", msgInfo.getToPartyIdPk());
             return;
         }
         msgInfo.setToPartyId(entity.getValue());
@@ -192,7 +192,7 @@ public class MessagesLogServiceImpl implements MessagesLogService {
         PartyIdDao dao = (PartyIdDao) dictionaryDispatcherService.getDao(PROPERTY_FROM_PARTY_ID);
         PartyId entity = dao.findByReference(msgInfo.getFromPartyIdPk());
         if (entity == null) {
-            LOG.info("Could not find PartyId with id [{}]", msgInfo.getFromPartyIdPk());
+            LOG.warn("Could not find PartyId with id [{}]", msgInfo.getFromPartyIdPk());
             return;
         }
         msgInfo.setFromPartyId(entity.getValue());
@@ -206,7 +206,7 @@ public class MessagesLogServiceImpl implements MessagesLogService {
         ServiceDao dao = (ServiceDao) dictionaryDispatcherService.getDao(MESSAGE_SERVICE_TYPE);
         ServiceEntity entity = dao.findByReference(msgInfo.getServiceId());
         if (entity == null) {
-            LOG.info("Could not find ServiceEntity with id [{}]", msgInfo.getServiceId());
+            LOG.warn("Could not find ServiceEntity with id [{}]", msgInfo.getServiceId());
             return;
         }
         if (fields.contains(MESSAGE_SERVICE_TYPE)) {
@@ -225,7 +225,7 @@ public class MessagesLogServiceImpl implements MessagesLogService {
         ActionDao dao = (ActionDao) dictionaryDispatcherService.getDao(MESSAGE_ACTION);
         ActionEntity entity = dao.findByReference(msgInfo.getActionId());
         if (entity == null) {
-            LOG.info("Could not find ActionEntity with id [{}]", msgInfo.getActionId());
+            LOG.warn("Could not find ActionEntity with id [{}]", msgInfo.getActionId());
             return;
         }
         msgInfo.setAction(entity.getValue());
@@ -239,7 +239,7 @@ public class MessagesLogServiceImpl implements MessagesLogService {
         NotificationStatusDao dao = (NotificationStatusDao) dictionaryDispatcherService.getDao(PROPERTY_NOTIFICATION_STATUS);
         NotificationStatusEntity entity = dao.findByReference(msgInfo.getNotificationStatusId());
         if (entity == null) {
-            LOG.info("Could not find NotificationStatusEntity with id [{}]", msgInfo.getNotificationStatusId());
+            LOG.warn("Could not find NotificationStatusEntity with id [{}]", msgInfo.getNotificationStatusId());
             return;
         }
         msgInfo.setNotificationStatus(entity.getStatus());
@@ -253,7 +253,7 @@ public class MessagesLogServiceImpl implements MessagesLogService {
         MshRoleDao dao = (MshRoleDao) dictionaryDispatcherService.getDao(PROPERTY_MSH_ROLE);
         MSHRoleEntity entity = dao.findByReference(msgInfo.getMshRoleId());
         if (entity == null) {
-            LOG.info("Could not find MSHRoleEntity with id [{}]", msgInfo.getMshRoleId());
+            LOG.warn("Could not find MSHRoleEntity with id [{}]", msgInfo.getMshRoleId());
             return;
         }
         msgInfo.setMshRole(entity.getRole());
@@ -267,7 +267,7 @@ public class MessagesLogServiceImpl implements MessagesLogService {
         MessageStatusDao dao = (MessageStatusDao) dictionaryDispatcherService.getDao(PROPERTY_MESSAGE_STATUS);
         MessageStatusEntity entity = dao.findByReference(msgInfo.getMessageStatusId());
         if (entity == null) {
-            LOG.info("Could not find MessageStatusEntity with id [{}]", msgInfo.getMessageStatusId());
+            LOG.warn("Could not find MessageStatusEntity with id [{}]", msgInfo.getMessageStatusId());
             return;
         }
         msgInfo.setMessageStatus(entity.getMessageStatus());

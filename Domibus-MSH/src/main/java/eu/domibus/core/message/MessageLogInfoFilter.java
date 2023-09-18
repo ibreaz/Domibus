@@ -176,22 +176,27 @@ public abstract class MessageLogInfoFilter {
 
     public <E> TypedQuery<E> applyParameters(TypedQuery<E> query, Map<String, Object> filters) {
         for (Map.Entry<String, Object> filter : filters.entrySet()) {
-            if (filter.getValue() == null || StringUtils.isBlank(filter.getValue().toString())) {
-                continue;
-            }
-            Object value = filter.getValue();
-            if (value instanceof Date) {
-                value = handleDates(filter, value);
-            } else if (isSingleValueDictionary(filter)) {
-                value = handleSingleValueDictionary(filter);
-            } else if (isServiceDictionary(filter)) {
-                value = handleServiceDictionary(filter);
-            } else if (isPartyIdDictionary(filter)) {
-                value = handlePartyIdDictionary(filter);
-            }
-            query.setParameter(filter.getKey(), value);
+            setFilterParameter(query, filter);
         }
         return query;
+    }
+
+    private <E> void setFilterParameter(TypedQuery<E> query, Map.Entry<String, Object> filter) {
+        if (filter.getValue() == null || StringUtils.isBlank(filter.getValue().toString())) {
+            LOG.debug("Filter value for field [{}] is empty", filter.getKey());
+            return;
+        }
+        Object value = filter.getValue();
+        if (value instanceof Date) {
+            value = handleDates(filter, value);
+        } else if (isSingleValueDictionary(filter)) {
+            value = handleSingleValueDictionary(filter);
+        } else if (isServiceDictionary(filter)) {
+            value = handleServiceDictionary(filter);
+        } else if (isPartyIdDictionary(filter)) {
+            value = handlePartyIdDictionary(filter);
+        }
+        query.setParameter(filter.getKey(), value);
     }
 
     private boolean isSingleValueDictionary(Map.Entry<String, Object> filter) {
@@ -204,7 +209,7 @@ public abstract class MessageLogInfoFilter {
 
     private Object handleSingleValueDictionary(Map.Entry<String, Object> filter) {
         SingleValueDictionaryDao dao = dictionaryDispatcherService.getSingleValueDao(filter.getKey());
-        return dao.findByValue(filter.getValue());
+        return dao.findByValue(filter.getValue().toString());
     }
 
     private boolean isListDictionary(Map.Entry<String, Object> filter) {

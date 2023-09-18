@@ -7,5 +7,5 @@ public abstract class SingleValueDictionaryDao<T extends AbstractBaseEntity> ext
         super(typeOfT);
     }
 
-    public abstract T findByValue(Object value);
+    public abstract T findByValue(String value);
 }

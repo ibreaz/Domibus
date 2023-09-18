@@ -40,7 +40,7 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
                 (fields.contains(MESSAGE_SERVICE_TYPE) || fields.contains(MESSAGE_SERVICE_VALUE)
                         ? MESSAGE_COLLABORATION_INFO_SERVICE + ".entityId," : "0L,") +
                 "log.backend," +
-                "0L," + // keep????
+                "0L," +
                 "log.archived" +
                 ")" +
                 getQueryBody(filters, fields);

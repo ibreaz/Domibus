@@ -3,6 +3,9 @@ package eu.domibus.core.message.signal;
 import com.google.common.collect.ImmutableMap;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.message.MessageLogInfoFilterTest;
+import eu.domibus.core.message.dictionary.DictionaryDispatcherService;
+import eu.domibus.core.message.dictionary.PartyIdDao;
+import eu.domibus.core.message.dictionary.ServiceDao;
 import mockit.Expectations;
 import mockit.Injectable;
 import mockit.Tested;
@@ -25,6 +28,15 @@ public class SignalMessageLogInfoFilterTest {
 
     @Injectable
     private DomibusPropertyProvider domibusProperties;
+
+    @Injectable
+    DictionaryDispatcherService dictionaryDispatcherService;
+
+    @Injectable
+    ServiceDao serviceDao;
+
+    @Injectable
+    PartyIdDao partyIdDao;
 
     public static final String QUERY = "select new eu.domibus.core.message.MessageLogInfo(log, partyFrom.value, partyTo.value, propsFrom.value, propsTo.value, info.refToMessageId) from SignalMessageLog log, " +
             "SignalMessage message " +
@@ -76,7 +88,6 @@ public class SignalMessageLogInfoFilterTest {
         String resultQueryString = resultQuery.toString();
 
         Assert.assertFalse(resultQueryString.contains("log.notificationStatus.status = :notificationStatus"));
-        Assert.assertTrue(resultQueryString.contains("partyFrom.value = :fromPartyId"));
         Assert.assertFalse(resultQueryString.contains("log.sendAttemptsMax = :sendAttemptsMax"));
         Assert.assertTrue(resultQueryString.contains("propsFrom.value = :originalSender"));
         Assert.assertTrue(resultQueryString.contains("log.received <= :receivedTo"));
@@ -86,11 +97,11 @@ public class SignalMessageLogInfoFilterTest {
         Assert.assertFalse(resultQueryString.contains("log.sendAttempts = :sendAttempts"));
         Assert.assertTrue(resultQueryString.contains("propsTo.value = :finalRecipient"));
         Assert.assertFalse(resultQueryString.contains("log.nextAttempt = :nextAttempt"));
-        Assert.assertTrue(resultQueryString.contains("log.messageStatus.messageStatus = :messageStatus"));
+        Assert.assertTrue(resultQueryString.contains("log.messageStatus = :messageStatus"));
         Assert.assertTrue(resultQueryString.contains("log.deleted = :deleted"));
         Assert.assertTrue(resultQueryString.contains("log.received >= :receivedFrom"));
-        Assert.assertTrue(resultQueryString.contains("partyTo.value = :toPartyId"));
-        Assert.assertTrue(resultQueryString.contains("log.mshRole.role = :mshRole"));
+        Assert.assertTrue(resultQueryString.contains("message.partyInfo.to.toPartyId IN :toPartyId"));
+        Assert.assertTrue(resultQueryString.contains("log.mshRole = :mshRole"));
         Assert.assertTrue(resultQueryString.contains("order by signal.signalMessageId asc"));
 
         Assert.assertFalse(resultQueryString.contains("conversationId"));
@@ -105,14 +116,12 @@ public class SignalMessageLogInfoFilterTest {
                 "originalSender", "333");
 
         String messageTable = "join log.signalMessage signal join signal.userMessage message";
-        String partyFromTable = "left join message.partyInfo.from.fromPartyId partyFrom ";
         String propsCriteria = "and propsFrom.name = 'originalSender' ";
 
         String result = signalMessageLogInfoFilter.getCountQueryBody(filters);
 
         Assert.assertTrue(result.contains(signalMessageLogInfoFilter.getMainTable()));
         Assert.assertTrue(result.contains(messageTable));
-        Assert.assertTrue(result.contains(partyFromTable));
         Assert.assertTrue(result.contains(propsCriteria));
     }
 }

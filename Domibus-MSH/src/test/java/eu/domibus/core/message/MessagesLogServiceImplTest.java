@@ -3,6 +3,7 @@ package eu.domibus.core.message;
 import eu.domibus.api.model.MessageType;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.converter.MessageCoreMapper;
+import eu.domibus.core.message.dictionary.DictionaryDispatcherService;
 import eu.domibus.core.message.nonrepudiation.NonRepudiationService;
 import eu.domibus.core.message.signal.SignalMessageLogDao;
 import eu.domibus.web.rest.ro.MessageLogRO;
@@ -44,6 +45,9 @@ public class MessagesLogServiceImplTest {
 
     @Injectable
     NonRepudiationService nonRepudiationService;
+
+    @Injectable
+    DictionaryDispatcherService dictionaryDispatcherService;
 
     @Test
     public void countAndFilter1() {

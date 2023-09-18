@@ -31,9 +31,10 @@ public class SignalMessageLogInfoFilterTest {
             "left join log.messageInfo info " +
             "left join message.messageProperties.property propsFrom " +
             "left join message.messageProperties.property propsTo " +
-            "left join message.partyInfo.from.fromPartyId partyFrom " +
-            "left join message.partyInfo.to.toPartyId partyTo " +
-            "where message.messageInfo = info and propsFrom.name = 'originalSender'" +
+//            "left join message.partyInfo.from.fromPartyId partyFrom " +
+//            "left join message.partyInfo.to.toPartyId partyTo " +
+            "where message.messageInfo = info " +
+            "and propsFrom.name = 'originalSender'" +
             "and propsTo.name = 'finalRecipient'";
 
     @Tested

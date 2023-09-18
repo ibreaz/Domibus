@@ -44,6 +44,8 @@ public class MessageLogInfo {
 
     private Date nextAttempt;
 
+    private Long nextAttemptTimezonePk;
+
     private String nextAttemptTimezoneId;
 
     private Integer nextAttemptOffsetSeconds;
@@ -130,8 +132,9 @@ public class MessageLogInfo {
                           final int sendAttempts,
                           final int sendAttemptsMax,
                           final Date nextAttempt,
-                          final String nextAttemptTimezoneId,
-                          final Integer nextAttemptOffsetSeconds,
+                          final Long nextAttemptTimezonePk,
+//                          final String nextAttemptTimezoneId,
+//                          final Integer nextAttemptOffsetSeconds,
                           final String conversationId,
                           final long fromPartyIdPk,
                           final long toPartyIdPk,
@@ -157,8 +160,9 @@ public class MessageLogInfo {
         this.sendAttempts = sendAttempts;
         this.sendAttemptsMax = sendAttemptsMax;
         this.nextAttempt = nextAttempt;
-        this.nextAttemptTimezoneId = nextAttemptTimezoneId;
-        this.nextAttemptOffsetSeconds = nextAttemptOffsetSeconds;
+        this.nextAttemptTimezonePk = nextAttemptTimezonePk;
+//        this.nextAttemptTimezoneId = nextAttemptTimezoneId;
+//        this.nextAttemptOffsetSeconds = nextAttemptOffsetSeconds;
         this.messageFragment = messageFragment;
         this.sourceMessage = sourceMessage;
         this.actionId = actionId;
@@ -328,6 +332,10 @@ public class MessageLogInfo {
 
     public Date getNextAttempt() {
         return nextAttempt;
+    }
+
+    public Long getNextAttemptTimezonePk() {
+        return nextAttemptTimezonePk;
     }
 
     public String getNextAttemptTimezoneId() {

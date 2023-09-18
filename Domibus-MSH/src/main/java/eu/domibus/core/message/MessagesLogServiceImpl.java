@@ -4,6 +4,7 @@ import eu.domibus.api.model.*;
 import eu.domibus.core.converter.MessageCoreMapper;
 import eu.domibus.core.message.dictionary.*;
 import eu.domibus.core.message.signal.SignalMessageLogDao;
+import eu.domibus.core.time.TimezoneOffsetDao;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.web.rest.ro.MessageLogRO;
@@ -127,48 +128,55 @@ public class MessagesLogServiceImpl implements MessagesLogService {
     @Autowired
     PartyIdDao partyIdDao;
 
+    @Autowired
+    TimezoneOffsetDao timezoneOffsetDao;
+
     private void addDictionaryData(List<MessageLogInfo> resultList, List<String> fields) {
         resultList.forEach(msgInfo -> {
             if (fields.contains(PROPERTY_MESSAGE_STATUS) && msgInfo.getMessageStatusId() > 0) {
                 MessageStatusDao dao = (MessageStatusDao) dictionaryDispatcherService.getDao(PROPERTY_MESSAGE_STATUS);
                 MessageStatusEntity entity = dao.findByReference(msgInfo.getMessageStatusId());
-                if(entity == null) {
+                if (entity == null) {
                     LOG.info("Could not find MessageStatusEntity with id [{}]", msgInfo.getMessageStatusId());
                     return;
                 }
                 msgInfo.setMessageStatus(entity.getMessageStatus());
 
             }
+
             if (fields.contains(PROPERTY_MSH_ROLE) && msgInfo.getMshRoleId() > 0) {
                 MshRoleDao dao = (MshRoleDao) dictionaryDispatcherService.getDao(PROPERTY_MSH_ROLE);
                 MSHRoleEntity entity = dao.findByReference(msgInfo.getMshRoleId());
-                if(entity == null) {
+                if (entity == null) {
                     LOG.info("Could not find MSHRoleEntity with id [{}]", msgInfo.getMshRoleId());
                     return;
                 }
                 msgInfo.setMshRole(entity.getRole());
             }
+
             if (fields.contains(PROPERTY_NOTIFICATION_STATUS) && msgInfo.getNotificationStatusId() > 0) {
                 NotificationStatusDao dao = (NotificationStatusDao) dictionaryDispatcherService.getDao(PROPERTY_NOTIFICATION_STATUS);
                 NotificationStatusEntity entity = dao.findByReference(msgInfo.getNotificationStatusId());
-                if(entity == null) {
+                if (entity == null) {
                     LOG.info("Could not find NotificationStatusEntity with id [{}]", msgInfo.getNotificationStatusId());
                     return;
                 }
                 msgInfo.setNotificationStatus(entity.getStatus());
             }
+
             if (fields.contains(MESSAGE_ACTION) && msgInfo.getActionId() > 0) {
                 ActionDao dao = (ActionDao) dictionaryDispatcherService.getDao(MESSAGE_ACTION);
                 ActionEntity entity = dao.findByReference(msgInfo.getActionId());
-                if(entity == null) {
+                if (entity == null) {
                     LOG.info("Could not find ActionEntity with id [{}]", msgInfo.getActionId());
                     return;
                 }
                 msgInfo.setAction(entity.getValue());
             }
+
             if ((fields.contains(MESSAGE_SERVICE_TYPE) || fields.contains(MESSAGE_SERVICE_VALUE)) && msgInfo.getServiceId() > 0) {
                 ServiceEntity entity = serviceDao.findByReference(msgInfo.getServiceId());
-                if(entity == null) {
+                if (entity == null) {
                     LOG.info("Could not find ServiceEntity with id [{}]", msgInfo.getServiceId());
                     return;
                 }
@@ -179,22 +187,36 @@ public class MessagesLogServiceImpl implements MessagesLogService {
                     msgInfo.setServiceValue(entity.getValue());
                 }
             }
+
             if (fields.contains(PROPERTY_FROM_PARTY_ID) && msgInfo.getFromPartyIdPk() > 0) {
                 PartyId entity = partyIdDao.findByReference(msgInfo.getFromPartyIdPk());
-                if(entity == null) {
+                if (entity == null) {
                     LOG.info("Could not find PartyId with id [{}]", msgInfo.getFromPartyIdPk());
                     return;
                 }
                 msgInfo.setFromPartyId(entity.getValue());
             }
+
             if (fields.contains(PROPERTY_TO_PARTY_ID) && msgInfo.getToPartyIdPk() > 0) {
                 PartyId entity = partyIdDao.findByReference(msgInfo.getToPartyIdPk());
-                if(entity == null) {
+                if (entity == null) {
                     LOG.info("Could not find PartyId with id [{}]", msgInfo.getToPartyIdPk());
                     return;
                 }
                 msgInfo.setToPartyId(entity.getValue());
             }
+
+            if(msgInfo.getNextAttemptTimezonePk() == null){
+                LOG.debug("TimezoneOffset id is null.");
+                return;
+            }
+            TimezoneOffset entity = timezoneOffsetDao.findByReference(msgInfo.getNextAttemptTimezonePk());
+            if (entity == null) {
+                LOG.info("Could not find TimezoneOffset with id [{}]", msgInfo.getNextAttemptTimezonePk());
+                return;
+            }
+            msgInfo.setNextAttemptTimezoneId(entity.getNextAttemptTimezoneId());
+            msgInfo.setNextAttemptOffsetSeconds(entity.getNextAttemptOffsetSeconds());
         });
     }
 

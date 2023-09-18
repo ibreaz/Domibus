@@ -9,6 +9,7 @@ import eu.domibus.common.MessageDaoTestUtil;
 import eu.domibus.core.plugin.routing.RoutingService;
 import eu.domibus.messaging.XmlProcessingException;
 import eu.domibus.web.rest.ro.MessageLogRO;
+import eu.domibus.web.rest.ro.MessageLogResultRO;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
@@ -26,6 +27,7 @@ import java.util.stream.Stream;
 import static eu.domibus.api.model.MessageStatus.RECEIVED;
 import static java.util.UUID.randomUUID;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 
 /**
  * @author Ion Perpegel
@@ -109,34 +111,37 @@ public class MessagesLogServiceImplTestIT extends AbstractIT {
 
     @Test
     public void countMessages() {
-    }
-
-    @Test
-    public void countAndFindPaged() {
-        final HashMap<String, Object> filters = new HashMap<>();
-        filters.put("receivedTo", new Date());
-        messagesLogService.countAndFindPaged(MessageType.USER_MESSAGE, 0, 10, "received", false, filters, Collections.emptyList());
-    }
-
-    @Test
-    @Transactional
-    public void testFindAllInfoPaged() {
         Map<String, Object> filters = Stream.of(new Object[][]{
                 {"receivedFrom", before},
                 {"receivedTo", after},
         }).collect(Collectors.toMap(data -> (String) data[0], data -> data[1]));
 
-        List<MessageLogInfo> messages = userMessageLogDao.findAllInfoPaged(0, 100, "received", true, filters, Collections.emptyList());
+        long count = messagesLogService.countMessages(MessageType.USER_MESSAGE, filters);
+        assertEquals(12, count);
+    }
 
-        assertEquals(12, messages.size());
+    @Test
+    public void countAndFindPaged() {
+        Map<String, Object> filters = Stream.of(new Object[][]{
+                {"receivedFrom", before},
+                {"receivedTo", after},
+        }).collect(Collectors.toMap(data -> (String) data[0], data -> data[1]));
+
+        MessageLogResultRO res = messagesLogService.countAndFindPaged(MessageType.USER_MESSAGE, 0, 100, "received", false, filters, Collections.emptyList());
+        assertEquals(12, res.getMessageLogEntries().size());
+        assertNull(res.getMessageLogEntries().get(0).getAction());
+        assertNull(res.getMessageLogEntries().get(0).getServiceType());
+    }
+
+    @Test
+    public void testMax() {
+        int max = 5;
+        MessageLogResultRO res = messagesLogService.countAndFindPaged(MessageType.USER_MESSAGE, 0, max, "received", true, new HashMap<>(), Collections.emptyList());
+        assertEquals(max, res.getMessageLogEntries().size());
     }
 
     @Test
     public void findAllInfoCSV() {
-    }
-
-    @Test
-    public void convertMessageLogInfo() {
     }
 
     @Test

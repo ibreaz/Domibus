@@ -1,7 +1,9 @@
 package eu.domibus.core.message;
 
 import com.google.common.collect.Maps;
-import eu.domibus.core.dao.DictionaryDao;
+import eu.domibus.api.exceptions.DomibusCoreErrorCode;
+import eu.domibus.api.exceptions.DomibusCoreException;
+import eu.domibus.core.dao.SingleValueDictionaryDao;
 import eu.domibus.core.message.dictionary.DictionaryDispatcherService;
 import eu.domibus.core.message.dictionary.PartyIdDao;
 import eu.domibus.core.message.dictionary.ServiceDao;
@@ -57,6 +59,12 @@ public abstract class MessageLogInfoFilter {
 
     @Autowired
     DictionaryDispatcherService dictionaryDispatcherService;
+
+    @Autowired
+    ServiceDao serviceDao;
+
+    @Autowired
+    PartyIdDao partyIdDao;
 
     protected String getHQLKey(String originalColumn) {
         switch (originalColumn) {
@@ -149,8 +157,7 @@ public abstract class MessageLogInfoFilter {
                 result.append(fieldName).append(" <= :").append(filter.getKey());
             }
         } else {
-            // unify??
-            if (isServiceDictionary(filter) || isPartyIdDictionary(filter)) {
+            if (isListDictionary(filter)) {
                 result.append(fieldName).append(" IN :").append(filter.getKey());
             } else {
                 result.append(fieldName).append(" = :").append(filter.getKey());
@@ -196,8 +203,12 @@ public abstract class MessageLogInfoFilter {
     }
 
     private Object handleDictionary(Map.Entry<String, Object> filter) {
-        DictionaryDao dao = dictionaryDispatcherService.getDao(filter.getKey());
+        SingleValueDictionaryDao dao = dictionaryDispatcherService.getSingleValueDao(filter.getKey());
         return dao.findByValue(filter.getValue());
+    }
+
+    private boolean isListDictionary(Map.Entry<String, Object> filter) {
+        return isServiceDictionary(filter) || isPartyIdDictionary(filter);
     }
 
     private boolean isServiceDictionary(Map.Entry<String, Object> filter) {
@@ -205,9 +216,6 @@ public abstract class MessageLogInfoFilter {
                         MESSAGE_SERVICE_VALUE)
                 .contains(filter.getKey());
     }
-
-    @Autowired
-    ServiceDao serviceDao;
 
     private Object handleServiceDictionary(Map.Entry<String, Object> filter) {
         if (filter.getKey().equals(MESSAGE_SERVICE_TYPE)) {
@@ -218,8 +226,8 @@ public abstract class MessageLogInfoFilter {
             return serviceDao.searchByValue(filter.getValue());
         }
 
-        LOG.info("filter.getKey() out of bounds");
-        return null;
+        throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "ServiceDao can be searched only by [" + MESSAGE_SERVICE_TYPE + "] or "
+                + "[" + MESSAGE_SERVICE_VALUE + "]. Received " + "[" + filter.getKey() + "]");
     }
 
     private boolean isPartyIdDictionary(Map.Entry<String, Object> filter) {
@@ -227,17 +235,14 @@ public abstract class MessageLogInfoFilter {
                 .contains(filter.getKey());
     }
 
-    @Autowired
-    PartyIdDao partyIdDao;
-
     private Object handlePartyIdDictionary(Map.Entry<String, Object> filter) {
         if (filter.getKey().equals(PROPERTY_FROM_PARTY_ID)
                 || filter.getKey().equals(PROPERTY_TO_PARTY_ID)) {
             return partyIdDao.searchByValue((String) filter.getValue());
         }
 
-        LOG.info("filter.getKey() out of bounds");
-        return null;
+        throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "PartyIdDao can be searched only by [" + PROPERTY_FROM_PARTY_ID + "] or "
+                + "[" + PROPERTY_TO_PARTY_ID + "]. Received " + "[" + filter.getKey() + "]");
     }
 
     private static Object handleDates(Map.Entry<String, Object> filter, Object value) {

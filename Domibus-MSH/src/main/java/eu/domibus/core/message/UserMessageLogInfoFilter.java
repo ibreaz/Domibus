@@ -25,8 +25,6 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
                 "log.sendAttemptsMax," +
                 "log.nextAttempt," +
                 "log.timezoneOffset.entityId," +
-//                "timezoneOffset.nextAttemptTimezoneId," +
-//                "timezoneOffset.nextAttemptOffsetSeconds," +
                 "message.conversationId," +
                 MESSAGE_PARTY_INFO_FROM_FROM_PARTY_ID + ".entityId," +
                 MESSAGE_PARTY_INFO_TO_TO_PARTY_ID + ".entityId," +
@@ -53,7 +51,6 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
     protected String getBaseQueryBody() {
         return " from UserMessageLog log " +
                 "join log.userMessage message ";
-//                "left join log.timezoneOffset timezoneOffset ";
     }
 
 

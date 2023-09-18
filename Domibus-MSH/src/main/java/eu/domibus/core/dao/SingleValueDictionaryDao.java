@@ -2,8 +2,8 @@ package eu.domibus.core.dao;
 
 import eu.domibus.api.model.AbstractBaseEntity;
 
-public abstract class DictionaryDao<T extends AbstractBaseEntity> extends BasicDao<T> {
-    public DictionaryDao(final Class typeOfT) {
+public abstract class SingleValueDictionaryDao<T extends AbstractBaseEntity> extends BasicDao<T> {
+    public SingleValueDictionaryDao(final Class typeOfT) {
         super(typeOfT);
     }
 

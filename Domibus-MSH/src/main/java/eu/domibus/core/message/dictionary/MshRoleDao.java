@@ -1,10 +1,8 @@
 package eu.domibus.core.message.dictionary;
 
-import eu.domibus.api.model.AbstractBaseEntity;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.MSHRoleEntity;
-import eu.domibus.core.dao.BasicDao;
-import eu.domibus.core.dao.DictionaryDao;
+import eu.domibus.core.dao.SingleValueDictionaryDao;
 import org.springframework.dao.support.DataAccessUtils;
 import org.springframework.stereotype.Repository;
 
@@ -16,7 +14,7 @@ import javax.transaction.Transactional;
  * @since 5.0
  */
 @Repository
-public class MshRoleDao extends DictionaryDao<MSHRoleEntity>  {
+public class MshRoleDao extends SingleValueDictionaryDao<MSHRoleEntity> {
 
     public MshRoleDao() {
         super(MSHRoleEntity.class);

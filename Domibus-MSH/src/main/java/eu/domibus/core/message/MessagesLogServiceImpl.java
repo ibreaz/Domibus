@@ -9,7 +9,6 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.web.rest.ro.MessageLogRO;
 import eu.domibus.web.rest.ro.MessageLogResultRO;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -122,15 +121,6 @@ public class MessagesLogServiceImpl implements MessagesLogService {
         return resultList;
     }
 
-    @Autowired
-    ServiceDao serviceDao;
-
-    @Autowired
-    PartyIdDao partyIdDao;
-
-    @Autowired
-    TimezoneOffsetDao timezoneOffsetDao;
-
     private void addDictionaryData(List<MessageLogInfo> resultList, List<String> fields) {
         resultList.forEach(msgInfo -> {
             if (fields.contains(PROPERTY_MESSAGE_STATUS) && msgInfo.getMessageStatusId() > 0) {
@@ -175,7 +165,8 @@ public class MessagesLogServiceImpl implements MessagesLogService {
             }
 
             if ((fields.contains(MESSAGE_SERVICE_TYPE) || fields.contains(MESSAGE_SERVICE_VALUE)) && msgInfo.getServiceId() > 0) {
-                ServiceEntity entity = serviceDao.findByReference(msgInfo.getServiceId());
+                ServiceDao dao = (ServiceDao) dictionaryDispatcherService.getDao(MESSAGE_SERVICE_TYPE);
+                ServiceEntity entity = dao.findByReference(msgInfo.getServiceId());
                 if (entity == null) {
                     LOG.info("Could not find ServiceEntity with id [{}]", msgInfo.getServiceId());
                     return;
@@ -189,7 +180,8 @@ public class MessagesLogServiceImpl implements MessagesLogService {
             }
 
             if (fields.contains(PROPERTY_FROM_PARTY_ID) && msgInfo.getFromPartyIdPk() > 0) {
-                PartyId entity = partyIdDao.findByReference(msgInfo.getFromPartyIdPk());
+                PartyIdDao dao = (PartyIdDao) dictionaryDispatcherService.getDao(PROPERTY_FROM_PARTY_ID);
+                PartyId entity = dao.findByReference(msgInfo.getFromPartyIdPk());
                 if (entity == null) {
                     LOG.info("Could not find PartyId with id [{}]", msgInfo.getFromPartyIdPk());
                     return;
@@ -198,7 +190,8 @@ public class MessagesLogServiceImpl implements MessagesLogService {
             }
 
             if (fields.contains(PROPERTY_TO_PARTY_ID) && msgInfo.getToPartyIdPk() > 0) {
-                PartyId entity = partyIdDao.findByReference(msgInfo.getToPartyIdPk());
+                PartyIdDao dao = (PartyIdDao) dictionaryDispatcherService.getDao(PROPERTY_TO_PARTY_ID);
+                PartyId entity = dao.findByReference(msgInfo.getToPartyIdPk());
                 if (entity == null) {
                     LOG.info("Could not find PartyId with id [{}]", msgInfo.getToPartyIdPk());
                     return;
@@ -206,11 +199,12 @@ public class MessagesLogServiceImpl implements MessagesLogService {
                 msgInfo.setToPartyId(entity.getValue());
             }
 
-            if(msgInfo.getNextAttemptTimezonePk() == null){
+            if (msgInfo.getNextAttemptTimezonePk() == null) {
                 LOG.debug("TimezoneOffset id is null.");
                 return;
             }
-            TimezoneOffset entity = timezoneOffsetDao.findByReference(msgInfo.getNextAttemptTimezonePk());
+            TimezoneOffsetDao dao = (TimezoneOffsetDao) dictionaryDispatcherService.getDao(PROPERTY_NEXT_ATTEMPT_TIMEZONEID);
+            TimezoneOffset entity = dao.findByReference(msgInfo.getNextAttemptTimezonePk());
             if (entity == null) {
                 LOG.info("Could not find TimezoneOffset with id [{}]", msgInfo.getNextAttemptTimezonePk());
                 return;

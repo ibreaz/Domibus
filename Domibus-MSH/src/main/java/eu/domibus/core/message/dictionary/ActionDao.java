@@ -2,8 +2,7 @@ package eu.domibus.core.message.dictionary;
 
 
 import eu.domibus.api.model.ActionEntity;
-import eu.domibus.core.dao.BasicDao;
-import eu.domibus.core.dao.DictionaryDao;
+import eu.domibus.core.dao.SingleValueDictionaryDao;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.dao.support.DataAccessUtils;
 import org.springframework.stereotype.Repository;
@@ -18,7 +17,7 @@ import javax.persistence.TypedQuery;
  * @since 5.0
  */
 @Repository
-public class ActionDao extends DictionaryDao<ActionEntity> {
+public class ActionDao extends SingleValueDictionaryDao<ActionEntity> {
 
     public ActionDao() {
         super(ActionEntity.class);

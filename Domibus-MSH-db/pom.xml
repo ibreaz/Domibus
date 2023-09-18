@@ -327,7 +327,7 @@
                                offline:mysql?changeLogFile=${project.build.directory}/liquibase/changelog-5.0.7-delta.mysql
                            </url>
                            <migrationSqlOutputFile>
-                               ${project.build.directory}/sql-scripts/mysql-5.0.5-to-5.0.7-migration.ddl
+                               ${project.build.directory}/sql-scripts/mysql-5.0.6-to-5.0.7-migration.ddl
                            </migrationSqlOutputFile>
                            <expressionVariables>
                                <DomibusVersion>5.0.7</DomibusVersion>
@@ -348,7 +348,7 @@
                                offline:mysql?changeLogFile=${project.build.directory}/liquibase/changelog-5.0.7-delta.oracle
                            </url>
                            <migrationSqlOutputFile>
-                               ${project.build.directory}/sql-scripts/oracle-5.0.5-to-5.0.7-migration.ddl
+                               ${project.build.directory}/sql-scripts/oracle-5.0.6-to-5.0.7-migration.ddl
                            </migrationSqlOutputFile>
                            <expressionVariables>
                                <DomibusVersion>5.0.7</DomibusVersion>

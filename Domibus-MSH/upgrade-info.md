@@ -1,13 +1,24 @@
 # Domibus upgrade information
+
+## Domibus 5.0.7 (from 5.0.6):
+
+                - Run the appropriate DB migration script (mysql-5.0.6-to-5.0.7-migration.ddl for MySQL or oracle-5.0.6-to-5.0.7-migration.ddl for Oracle)
+
 ## Domibus 5.0.6 (from 5.0.5):
+
                 - Replace the Domibus war and the default plugin(s) config file(s), property file(s) and jar(s)
                 - Replace the default dss extension jar into  "/conf/domibus/extensions/lib"
+
 ## Domibus 5.0.5 (from 5.0.4):
+
                 - Replace the Domibus war and the default plugin(s) config file(s), property file(s) and jar(s)
                 - Replace the default dss extension jar into  "/conf/domibus/extensions/lib"
                 - Run the appropriate DB migration script (mysql-5.0.4-to-5.0.5-migration.ddl for MySQL or oracle-5.0.4-to-5.0.5-migration-fix.ddl for Oracle)
+
 ### Partitioning (only oracle)
+
 #### Situation A: upgrading an existing 5.0.4 database, that contains user messages and was partitioned
+
                     - Run as edelivery_user:
     @oracle-5.0-partition-migration-procedures.sql
     EXECUTE MIGRATE_5_0_4_PARTITIONED_TO_5_0_5;

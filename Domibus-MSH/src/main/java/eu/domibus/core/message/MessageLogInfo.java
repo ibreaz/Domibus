@@ -18,23 +18,23 @@ public class MessageLogInfo {
 
     private String messageId;
 
-    private long fromPartyIdPk;
+    private Long fromPartyIdPk;
     private String fromPartyId;
 
-    private long toPartyIdPk;
+    private Long toPartyIdPk;
     private String toPartyId;
 
-    private long messageStatusId;
+    private Long messageStatusId;
 
     private MessageStatus messageStatus;
 
-    private long notificationStatusId;
+    private Long notificationStatusId;
 
     private NotificationStatus notificationStatus;
 
     private Date received;
 
-    private long mshRoleId;
+    private Long mshRoleId;
 
     private MSHRole mshRole;
 
@@ -72,11 +72,11 @@ public class MessageLogInfo {
 
     private Boolean sourceMessage;
 
-    private long actionId;
+    private Long actionId;
 
     private String action;
 
-    private long serviceId;
+    private Long serviceId;
 
     private String serviceType;
 
@@ -93,13 +93,13 @@ public class MessageLogInfo {
 
     //constructor for signal messages
     public MessageLogInfo(final String messageId,
-                          final long messageStatusId,
-                          final long mshRoleId,
+                          final Long messageStatusId,
+                          final Long mshRoleId,
                           final Date deleted,
                           final Date received,
                           final String conversationId,
-                          final long fromPartyIdPk,
-                          final long toPartyIdPk,
+                          final Long fromPartyIdPk,
+                          final Long toPartyIdPk,
                           final String originalSender,
                           final String finalRecipient,
                           final String refToMessageId,
@@ -124,20 +124,18 @@ public class MessageLogInfo {
 
     //constructor for user messages
     public MessageLogInfo(final String messageId,
-                          final long messageStatusId,
-                          final long notificationStatusId,
-                          final long mshRoleId,
+                          final Long messageStatusId,
+                          final Long notificationStatusId,
+                          final Long mshRoleId,
                           final Date deleted,
                           final Date received,
                           final int sendAttempts,
                           final int sendAttemptsMax,
                           final Date nextAttempt,
                           final Long nextAttemptTimezonePk,
-//                          final String nextAttemptTimezoneId,
-//                          final Integer nextAttemptOffsetSeconds,
                           final String conversationId,
-                          final long fromPartyIdPk,
-                          final long toPartyIdPk,
+                          final Long fromPartyIdPk,
+                          final Long toPartyIdPk,
                           final String originalSender,
                           final String finalRecipient,
                           final String refToMessageId,
@@ -146,8 +144,8 @@ public class MessageLogInfo {
                           final Boolean testMessage,
                           final Boolean messageFragment,
                           final Boolean sourceMessage,
-                          final long actionId,
-                          final long serviceId,
+                          final Long actionId,
+                          final Long serviceId,
                           final String pluginType,
                           final Long partLength,
                           final Date archived
@@ -161,8 +159,6 @@ public class MessageLogInfo {
         this.sendAttemptsMax = sendAttemptsMax;
         this.nextAttempt = nextAttempt;
         this.nextAttemptTimezonePk = nextAttemptTimezonePk;
-//        this.nextAttemptTimezoneId = nextAttemptTimezoneId;
-//        this.nextAttemptOffsetSeconds = nextAttemptOffsetSeconds;
         this.messageFragment = messageFragment;
         this.sourceMessage = sourceMessage;
         this.actionId = actionId;
@@ -234,7 +230,7 @@ public class MessageLogInfo {
         this.conversationId = conversationId;
     }
 
-    public long getFromPartyIdPk() {
+    public Long getFromPartyIdPk() {
         return fromPartyIdPk;
     }
 
@@ -246,7 +242,7 @@ public class MessageLogInfo {
         this.fromPartyId = fromPartyId;
     }
 
-    public long getToPartyIdPk() {
+    public Long getToPartyIdPk() {
         return toPartyIdPk;
     }
 
@@ -286,7 +282,7 @@ public class MessageLogInfo {
         return messageId;
     }
 
-    public long getMessageStatusId() {
+    public Long getMessageStatusId() {
         return messageStatusId;
     }
 
@@ -294,7 +290,7 @@ public class MessageLogInfo {
         return messageStatus;
     }
 
-    public long getNotificationStatusId() {
+    public Long getNotificationStatusId() {
         return notificationStatusId;
     }
 
@@ -302,7 +298,7 @@ public class MessageLogInfo {
         return notificationStatus;
     }
 
-    public long getMshRoleId() {
+    public Long getMshRoleId() {
         return mshRoleId;
     }
 
@@ -370,7 +366,7 @@ public class MessageLogInfo {
         this.sourceMessage = sourceMessage;
     }
 
-    public long getActionId() {
+    public Long getActionId() {
         return actionId;
     }
 
@@ -386,7 +382,7 @@ public class MessageLogInfo {
         return serviceValue;
     }
 
-    public long getServiceId() {
+    public Long getServiceId() {
         return serviceId;
     }
 

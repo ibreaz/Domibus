@@ -182,8 +182,8 @@ public abstract class MessageLogInfoFilter {
             Object value = filter.getValue();
             if (value instanceof Date) {
                 value = handleDates(filter, value);
-            } else if (isDictionary(filter)) {
-                value = handleDictionary(filter);
+            } else if (isSingleValueDictionary(filter)) {
+                value = handleSingleValueDictionary(filter);
             } else if (isServiceDictionary(filter)) {
                 value = handleServiceDictionary(filter);
             } else if (isPartyIdDictionary(filter)) {
@@ -194,7 +194,7 @@ public abstract class MessageLogInfoFilter {
         return query;
     }
 
-    private boolean isDictionary(Map.Entry<String, Object> filter) {
+    private boolean isSingleValueDictionary(Map.Entry<String, Object> filter) {
         return Arrays.asList(PROPERTY_MESSAGE_STATUS,
                         PROPERTY_NOTIFICATION_STATUS,
                         PROPERTY_MSH_ROLE,
@@ -202,7 +202,7 @@ public abstract class MessageLogInfoFilter {
                 .contains(filter.getKey());
     }
 
-    private Object handleDictionary(Map.Entry<String, Object> filter) {
+    private Object handleSingleValueDictionary(Map.Entry<String, Object> filter) {
         SingleValueDictionaryDao dao = dictionaryDispatcherService.getSingleValueDao(filter.getKey());
         return dao.findByValue(filter.getValue());
     }

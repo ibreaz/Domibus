@@ -323,8 +323,10 @@ export class MessageLogComponent extends mix(BaseListComponent)
   }
 
   protected createAndSetParameters(): HttpParams {
-    super.orderBy = this.detailedSearch ? 'received' : 'entityId';
-    super.asc = false;
+    if (!this.detailedSearch) {
+      super.orderBy = 'entityId';
+      super.asc = false;
+    }
 
     let filterParams = super.createAndSetParameters();
     this.columnPicker.allColumns

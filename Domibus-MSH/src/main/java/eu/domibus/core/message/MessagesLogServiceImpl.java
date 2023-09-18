@@ -123,95 +123,154 @@ public class MessagesLogServiceImpl implements MessagesLogService {
 
     private void addDictionaryData(List<MessageLogInfo> resultList, List<String> fields) {
         resultList.forEach(msgInfo -> {
-            if (fields.contains(PROPERTY_MESSAGE_STATUS) && msgInfo.getMessageStatusId() > 0) {
-                MessageStatusDao dao = (MessageStatusDao) dictionaryDispatcherService.getDao(PROPERTY_MESSAGE_STATUS);
-                MessageStatusEntity entity = dao.findByReference(msgInfo.getMessageStatusId());
-                if (entity == null) {
-                    LOG.info("Could not find MessageStatusEntity with id [{}]", msgInfo.getMessageStatusId());
-                    return;
-                }
-                msgInfo.setMessageStatus(entity.getMessageStatus());
-
+            if (fields.contains(PROPERTY_MESSAGE_STATUS)) {
+                addMessageStatus(msgInfo);
             }
 
-            if (fields.contains(PROPERTY_MSH_ROLE) && msgInfo.getMshRoleId() > 0) {
-                MshRoleDao dao = (MshRoleDao) dictionaryDispatcherService.getDao(PROPERTY_MSH_ROLE);
-                MSHRoleEntity entity = dao.findByReference(msgInfo.getMshRoleId());
-                if (entity == null) {
-                    LOG.info("Could not find MSHRoleEntity with id [{}]", msgInfo.getMshRoleId());
-                    return;
-                }
-                msgInfo.setMshRole(entity.getRole());
+            if (fields.contains(PROPERTY_MSH_ROLE)) {
+                addMshRole(msgInfo);
             }
 
-            if (fields.contains(PROPERTY_NOTIFICATION_STATUS) && msgInfo.getNotificationStatusId() > 0) {
-                NotificationStatusDao dao = (NotificationStatusDao) dictionaryDispatcherService.getDao(PROPERTY_NOTIFICATION_STATUS);
-                NotificationStatusEntity entity = dao.findByReference(msgInfo.getNotificationStatusId());
-                if (entity == null) {
-                    LOG.info("Could not find NotificationStatusEntity with id [{}]", msgInfo.getNotificationStatusId());
-                    return;
-                }
-                msgInfo.setNotificationStatus(entity.getStatus());
+            if (fields.contains(PROPERTY_NOTIFICATION_STATUS)) {
+                addNotificationStatus(msgInfo);
             }
 
-            if (fields.contains(MESSAGE_ACTION) && msgInfo.getActionId() > 0) {
-                ActionDao dao = (ActionDao) dictionaryDispatcherService.getDao(MESSAGE_ACTION);
-                ActionEntity entity = dao.findByReference(msgInfo.getActionId());
-                if (entity == null) {
-                    LOG.info("Could not find ActionEntity with id [{}]", msgInfo.getActionId());
-                    return;
-                }
-                msgInfo.setAction(entity.getValue());
+            if (fields.contains(MESSAGE_ACTION)) {
+                addAction(msgInfo);
             }
 
-            if ((fields.contains(MESSAGE_SERVICE_TYPE) || fields.contains(MESSAGE_SERVICE_VALUE)) && msgInfo.getServiceId() > 0) {
-                ServiceDao dao = (ServiceDao) dictionaryDispatcherService.getDao(MESSAGE_SERVICE_TYPE);
-                ServiceEntity entity = dao.findByReference(msgInfo.getServiceId());
-                if (entity == null) {
-                    LOG.info("Could not find ServiceEntity with id [{}]", msgInfo.getServiceId());
-                    return;
-                }
-                if (fields.contains(MESSAGE_SERVICE_TYPE)) {
-                    msgInfo.setServiceType(entity.getType());
-                }
-                if (fields.contains(MESSAGE_SERVICE_VALUE)) {
-                    msgInfo.setServiceValue(entity.getValue());
-                }
+            if ((fields.contains(MESSAGE_SERVICE_TYPE) || fields.contains(MESSAGE_SERVICE_VALUE))) {
+                addService(fields, msgInfo);
             }
 
-            if (fields.contains(PROPERTY_FROM_PARTY_ID) && msgInfo.getFromPartyIdPk() > 0) {
-                PartyIdDao dao = (PartyIdDao) dictionaryDispatcherService.getDao(PROPERTY_FROM_PARTY_ID);
-                PartyId entity = dao.findByReference(msgInfo.getFromPartyIdPk());
-                if (entity == null) {
-                    LOG.info("Could not find PartyId with id [{}]", msgInfo.getFromPartyIdPk());
-                    return;
-                }
-                msgInfo.setFromPartyId(entity.getValue());
+            if (fields.contains(PROPERTY_FROM_PARTY_ID)) {
+                addFromParty(msgInfo);
             }
 
-            if (fields.contains(PROPERTY_TO_PARTY_ID) && msgInfo.getToPartyIdPk() > 0) {
-                PartyIdDao dao = (PartyIdDao) dictionaryDispatcherService.getDao(PROPERTY_TO_PARTY_ID);
-                PartyId entity = dao.findByReference(msgInfo.getToPartyIdPk());
-                if (entity == null) {
-                    LOG.info("Could not find PartyId with id [{}]", msgInfo.getToPartyIdPk());
-                    return;
-                }
-                msgInfo.setToPartyId(entity.getValue());
+            if (fields.contains(PROPERTY_TO_PARTY_ID)) {
+                addToParty(msgInfo);
             }
 
-            if (msgInfo.getNextAttemptTimezonePk() == null) {
-                LOG.debug("TimezoneOffset id is null.");
-                return;
-            }
-            TimezoneOffsetDao dao = (TimezoneOffsetDao) dictionaryDispatcherService.getDao(PROPERTY_NEXT_ATTEMPT_TIMEZONEID);
-            TimezoneOffset entity = dao.findByReference(msgInfo.getNextAttemptTimezonePk());
-            if (entity == null) {
-                LOG.info("Could not find TimezoneOffset with id [{}]", msgInfo.getNextAttemptTimezonePk());
-                return;
-            }
-            msgInfo.setNextAttemptTimezoneId(entity.getNextAttemptTimezoneId());
-            msgInfo.setNextAttemptOffsetSeconds(entity.getNextAttemptOffsetSeconds());
+            addTimeZoneOffset(msgInfo);
         });
+    }
+
+    private void addTimeZoneOffset(MessageLogInfo msgInfo) {
+        if (msgInfo.getNextAttemptTimezonePk() == null) {
+            LOG.debug("TimezoneOffset id is null.");
+            return;
+        }
+        TimezoneOffsetDao dao = (TimezoneOffsetDao) dictionaryDispatcherService.getDao(PROPERTY_NEXT_ATTEMPT_TIMEZONEID);
+        TimezoneOffset entity = dao.findByReference(msgInfo.getNextAttemptTimezonePk());
+        if (entity == null) {
+            LOG.info("Could not find TimezoneOffset with id [{}]", msgInfo.getNextAttemptTimezonePk());
+            return;
+        }
+        msgInfo.setNextAttemptTimezoneId(entity.getNextAttemptTimezoneId());
+        msgInfo.setNextAttemptOffsetSeconds(entity.getNextAttemptOffsetSeconds());
+    }
+
+    private void addToParty(MessageLogInfo msgInfo) {
+        if (msgInfo.getToPartyIdPk() <= 0) {
+            LOG.debug("ToPartyIdPk is null");
+            return;
+        }
+        PartyIdDao dao = (PartyIdDao) dictionaryDispatcherService.getDao(PROPERTY_TO_PARTY_ID);
+        PartyId entity = dao.findByReference(msgInfo.getToPartyIdPk());
+        if (entity == null) {
+            LOG.info("Could not find PartyId with id [{}]", msgInfo.getToPartyIdPk());
+            return;
+        }
+        msgInfo.setToPartyId(entity.getValue());
+    }
+
+    private void addFromParty(MessageLogInfo msgInfo) {
+        if (msgInfo.getFromPartyIdPk() <= 0) {
+            LOG.debug("FromPartyIdPk is null");
+            return;
+        }
+        PartyIdDao dao = (PartyIdDao) dictionaryDispatcherService.getDao(PROPERTY_FROM_PARTY_ID);
+        PartyId entity = dao.findByReference(msgInfo.getFromPartyIdPk());
+        if (entity == null) {
+            LOG.info("Could not find PartyId with id [{}]", msgInfo.getFromPartyIdPk());
+            return;
+        }
+        msgInfo.setFromPartyId(entity.getValue());
+    }
+
+    private void addService(List<String> fields, MessageLogInfo msgInfo) {
+        if (msgInfo.getServiceId() <= 0) {
+            LOG.debug("ServiceId is null");
+            return;
+        }
+        ServiceDao dao = (ServiceDao) dictionaryDispatcherService.getDao(MESSAGE_SERVICE_TYPE);
+        ServiceEntity entity = dao.findByReference(msgInfo.getServiceId());
+        if (entity == null) {
+            LOG.info("Could not find ServiceEntity with id [{}]", msgInfo.getServiceId());
+            return;
+        }
+        if (fields.contains(MESSAGE_SERVICE_TYPE)) {
+            msgInfo.setServiceType(entity.getType());
+        }
+        if (fields.contains(MESSAGE_SERVICE_VALUE)) {
+            msgInfo.setServiceValue(entity.getValue());
+        }
+    }
+
+    private void addAction(MessageLogInfo msgInfo) {
+        if (msgInfo.getActionId() <= 0) {
+            LOG.debug("ActionId is null");
+            return;
+        }
+        ActionDao dao = (ActionDao) dictionaryDispatcherService.getDao(MESSAGE_ACTION);
+        ActionEntity entity = dao.findByReference(msgInfo.getActionId());
+        if (entity == null) {
+            LOG.info("Could not find ActionEntity with id [{}]", msgInfo.getActionId());
+            return;
+        }
+        msgInfo.setAction(entity.getValue());
+    }
+
+    private void addNotificationStatus(MessageLogInfo msgInfo) {
+        if (msgInfo.getNotificationStatusId() <= 0) {
+            LOG.debug("NotificationStatusId is null");
+            return;
+        }
+        NotificationStatusDao dao = (NotificationStatusDao) dictionaryDispatcherService.getDao(PROPERTY_NOTIFICATION_STATUS);
+        NotificationStatusEntity entity = dao.findByReference(msgInfo.getNotificationStatusId());
+        if (entity == null) {
+            LOG.info("Could not find NotificationStatusEntity with id [{}]", msgInfo.getNotificationStatusId());
+            return;
+        }
+        msgInfo.setNotificationStatus(entity.getStatus());
+    }
+
+    private void addMshRole(MessageLogInfo msgInfo) {
+        if (msgInfo.getMshRoleId() <= 0) {
+            LOG.debug("MshRoleId is null");
+            return;
+        }
+        MshRoleDao dao = (MshRoleDao) dictionaryDispatcherService.getDao(PROPERTY_MSH_ROLE);
+        MSHRoleEntity entity = dao.findByReference(msgInfo.getMshRoleId());
+        if (entity == null) {
+            LOG.info("Could not find MSHRoleEntity with id [{}]", msgInfo.getMshRoleId());
+            return;
+        }
+        msgInfo.setMshRole(entity.getRole());
+    }
+
+    private void addMessageStatus(MessageLogInfo msgInfo) {
+        if (msgInfo.getMessageStatusId() <= 0) {
+            LOG.debug("MessageStatusId is null");
+            return;
+        }
+        MessageStatusDao dao = (MessageStatusDao) dictionaryDispatcherService.getDao(PROPERTY_MESSAGE_STATUS);
+        MessageStatusEntity entity = dao.findByReference(msgInfo.getMessageStatusId());
+        if (entity == null) {
+            LOG.info("Could not find MessageStatusEntity with id [{}]", msgInfo.getMessageStatusId());
+            return;
+        }
+        msgInfo.setMessageStatus(entity.getMessageStatus());
     }
 
     protected void setCanDownloadMessageAndEnvelope(List<MessageLogRO> resultList) {

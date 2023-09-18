@@ -55,14 +55,6 @@ public class DictionaryDispatcherService {
 
     public BasicDao getDao(String field) {
         switch (field) {
-            case PROPERTY_MESSAGE_STATUS:
-                return messageStatusDao;
-            case PROPERTY_MSH_ROLE:
-                return mshRoleDao;
-            case PROPERTY_NOTIFICATION_STATUS:
-                return notificationStatusDao;
-            case MESSAGE_ACTION:
-                return actionDao;
             case MESSAGE_SERVICE_TYPE:
             case MESSAGE_SERVICE_VALUE:
                 return serviceDao;
@@ -72,7 +64,7 @@ public class DictionaryDispatcherService {
             case PROPERTY_NEXT_ATTEMPT_TIMEZONEID:
                 return timezoneOffsetDao;
             default:
-                throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "No DAO service found for field [" + field + "]");
+                return getSingleValueDao(field);
         }
     }
 }

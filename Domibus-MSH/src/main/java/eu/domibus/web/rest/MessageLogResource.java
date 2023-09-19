@@ -22,7 +22,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import javax.validation.Valid;
 import java.time.ZoneOffset;
-import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
@@ -46,14 +45,15 @@ public class MessageLogResource extends BaseResource {
 
     private static final String PROPERTY_CONVERSATION_ID = "conversationId";
     private static final String PROPERTY_FINAL_RECIPIENT = "finalRecipient";
-    private static final String PROPERTY_FROM_PARTY_ID = "fromPartyId";
-    private static final String PROPERTY_MESSAGE_FRAGMENT = "messageFragment";
+    public static final String PROPERTY_FROM_PARTY_ID = "fromPartyId";
+    public static final String PROPERTY_TO_PARTY_ID = "toPartyId";
+    public static final String PROPERTY_MESSAGE_FRAGMENT = "messageFragment";
     private static final String PROPERTY_MESSAGE_ID = "messageId";
-    private static final String PROPERTY_MESSAGE_STATUS = "messageStatus";
+    public static final String PROPERTY_MESSAGE_STATUS = "messageStatus";
     private static final String PROPERTY_TEST_MESSAGE = "testMessage";
     private static final String PROPERTY_MESSAGE_TYPE = "messageType";
-    private static final String PROPERTY_MSH_ROLE = "mshRole";
-    private static final String PROPERTY_NOTIFICATION_STATUS = "notificationStatus";
+    public static final String PROPERTY_MSH_ROLE = "mshRole";
+    public static final String PROPERTY_NOTIFICATION_STATUS = "notificationStatus";
     private static final String PROPERTY_ORIGINAL_SENDER = "originalSender";
     private static final String PROPERTY_RECEIVED_FROM = "receivedFrom";
     private static final String PROPERTY_RECEIVED_TO = "receivedTo";
@@ -61,9 +61,8 @@ public class MessageLogResource extends BaseResource {
     private static final String PROPERTY_MAX_ENTITY_ID = "maxEntityId";
     private static final String PROPERTY_REF_TO_MESSAGE_ID = "refToMessageId";
     private static final String PROPERTY_SOURCE_MESSAGE = "sourceMessage";
-    private static final String PROPERTY_TO_PARTY_ID = "toPartyId";
-    private static final String PROPERTY_NEXTATTEMPT_TIMEZONEID = "nextAttemptTimezoneId";
-    private static final String PROPERTY_NEXTATTEMPT_OFFSET = "nextAttemptOffsetSeconds";
+    public static final String PROPERTY_NEXT_ATTEMPT_TIMEZONEID = "nextAttemptTimezoneId";
+    public static final String PROPERTY_NEXT_ATTEMPT_OFFSET = "nextAttemptOffsetSeconds";
 
     public static final String COLUMN_NAME_AP_ROLE = "AP Role";
 
@@ -141,7 +140,7 @@ public class MessageLogResource extends BaseResource {
         filters.put(PROPERTY_RECEIVED_TO, dateUtil.fromString(request.getReceivedTo()));
 
         int maxNumberRowsToExport = getCsvService().getPageSizeForExport();
-        List<MessageLogInfo> resultList = messagesLogService.findAllInfoCSV(request.getMessageType(), maxNumberRowsToExport, request.getOrderBy(), request.getAsc(), filters);
+        List<MessageLogInfo> resultList = messagesLogService.findAllInfoCSV(request.getMessageType(), maxNumberRowsToExport, request.getOrderBy(), request.getAsc(), filters, request.getFields());
         getCsvService().validateMaxRows(resultList.size(), () -> messagesLogService.countMessages(request.getMessageType(), filters));
 
         return exportToCSV(resultList,
@@ -179,8 +178,13 @@ public class MessageLogResource extends BaseResource {
     }
 
     private List<String> getExcludedProperties(List<String> displayedFields) {
-        final List<String> excludedProperties = Lists.newArrayList(PROPERTY_SOURCE_MESSAGE, PROPERTY_MESSAGE_FRAGMENT, PROPERTY_NEXTATTEMPT_TIMEZONEID, PROPERTY_NEXTATTEMPT_OFFSET, "testMessage", "pluginType", "partLength");
-        List<String> optionalFields = Lists.newArrayList(PROPERTY_ORIGINAL_SENDER, PROPERTY_FINAL_RECIPIENT, MESSAGE_ACTION, MESSAGE_SERVICE_TYPE, MESSAGE_SERVICE_VALUE);
+        final List<String> excludedProperties = Lists.newArrayList(PROPERTY_SOURCE_MESSAGE, PROPERTY_MESSAGE_FRAGMENT,
+                PROPERTY_NEXT_ATTEMPT_TIMEZONEID, PROPERTY_NEXT_ATTEMPT_OFFSET, "testMessage", "pluginType", "partLength",
+                "messageStatusId","notificationStatusId", "mshRoleId", "nextAttemptTimezonePk", "fromPartyIdPk", "toPartyIdPk",
+                "actionId", "serviceId");
+        List<String> optionalFields = Lists.newArrayList(PROPERTY_ORIGINAL_SENDER, PROPERTY_FINAL_RECIPIENT, MESSAGE_ACTION,
+                MESSAGE_SERVICE_TYPE, MESSAGE_SERVICE_VALUE, PROPERTY_MESSAGE_STATUS, PROPERTY_MSH_ROLE, PROPERTY_NOTIFICATION_STATUS,
+                PROPERTY_NEXT_ATTEMPT_TIMEZONEID, PROPERTY_FROM_PARTY_ID, PROPERTY_TO_PARTY_ID);
         optionalFields.forEach(field -> {
             if (!displayedFields.contains(field)) {
                 excludedProperties.add(field);

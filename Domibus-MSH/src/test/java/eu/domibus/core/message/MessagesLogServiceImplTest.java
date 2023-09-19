@@ -1,7 +1,6 @@
 package eu.domibus.core.message;
 
 import eu.domibus.api.model.MessageType;
-import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.converter.MessageCoreMapper;
 import eu.domibus.core.message.nonrepudiation.NonRepudiationService;
 import eu.domibus.core.message.signal.SignalMessageLogDao;
@@ -40,10 +39,10 @@ public class MessagesLogServiceImplTest {
     MessagesLogServiceHelper messagesLogServiceHelper;
 
     @Injectable
-    DomibusPropertyProvider domibusPropertyProvider;
+    NonRepudiationService nonRepudiationService;
 
     @Injectable
-    NonRepudiationService nonRepudiationService;
+    MessageLogDictionaryDataService messageLogDictionaryDataService;
 
     @Test
     public void countAndFilter1() {
@@ -57,7 +56,7 @@ public class MessagesLogServiceImplTest {
         MessageLogResultRO resultRo = new MessageLogResultRO();
 
         new Expectations() {{
-            messagesLogServiceHelper.calculateNumberOfMessages((MessageLogDaoBase)any, filters, (MessageLogResultRO)any);
+            messagesLogServiceHelper.calculateNumberOfMessages((MessageLogDaoBase) any, filters, (MessageLogResultRO) any);
             result = numberOfUserMessageLogs;
             userMessageLogDao.findAllInfoPaged(from, max, column, asc, filters, Collections.emptyList());
             result = resultList;
@@ -84,7 +83,7 @@ public class MessagesLogServiceImplTest {
         List<MessageLogInfo> resultList = Arrays.asList(item1);
 
         new Expectations(messagesLogServiceImpl) {{
-            messagesLogServiceImpl.countAndFilter((MessageLogDao)any, from, max, column, asc, filters, null, (MessageLogResultRO)any);
+            messagesLogServiceImpl.countAndFilter((MessageLogDao) any, from, max, column, asc, filters, null, (MessageLogResultRO) any);
             result = resultList;
         }};
 
@@ -113,7 +112,7 @@ public class MessagesLogServiceImplTest {
         List<MessageLogRO> convertedList = Arrays.asList(converted);
 
         new Expectations(messagesLogServiceImpl) {{
-            messagesLogServiceHelper.calculateNumberOfMessages((MessageLogDaoBase)any, filters, (MessageLogResultRO)any);
+            messagesLogServiceHelper.calculateNumberOfMessages((MessageLogDaoBase) any, filters, (MessageLogResultRO) any);
             result = numberOfLogs;
             userMessageLogDao.findAllInfoPaged(from, max, column, asc, filters, Collections.emptyList());
             result = resultList;

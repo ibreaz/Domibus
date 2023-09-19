@@ -16,7 +16,7 @@ public interface MessagesLogService {
 
     MessageLogResultRO countAndFindPaged(MessageType messageType, int from, int max, String orderByColumn, boolean asc, Map<String, Object> filters, List<String> fields);
 
-    List<MessageLogInfo> findAllInfoCSV(MessageType messageType, int max, String orderByColumn, boolean asc, Map<String, Object> filters);
+    List<MessageLogInfo> findAllInfoCSV(MessageType messageType, int max, String orderByColumn, boolean asc, Map<String, Object> filters, List<String> fields);
 
     /**
      * Retrieves the user message log entry given a messageId; if not found, returns null

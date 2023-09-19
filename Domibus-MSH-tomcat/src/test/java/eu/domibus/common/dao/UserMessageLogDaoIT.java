@@ -303,6 +303,11 @@ public class UserMessageLogDaoIT extends AbstractIT {
         List<MessageLogInfo> messages = userMessageLogDao.findAllInfoPaged(0, 100, "received", true, filters, Collections.emptyList());
 
         assertEquals(12, messages.size());
+
+        long count = userMessageLogDao.countEntries(filters);
+
+        assertEquals(count, messages.size());
+
     }
 
     @Test
@@ -661,7 +666,7 @@ public class UserMessageLogDaoIT extends AbstractIT {
     @Test
     public void findMessagesToDeleteNotInFinalStatus() {
         messageDaoTestUtil.clear();
-        
+
         String originalUser = "pluginUser1";
         String originalSender = originalUser;
         String finalRecipient = "pluginUser2";

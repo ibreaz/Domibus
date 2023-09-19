@@ -3,7 +3,7 @@ package eu.domibus.core.message.dictionary;
 import eu.domibus.api.model.NotificationStatus;
 import eu.domibus.api.model.NotificationStatusEntity;
 import eu.domibus.api.model.UserMessageLog;
-import eu.domibus.core.dao.BasicDao;
+import eu.domibus.core.dao.SingleValueDictionaryDao;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.dao.support.DataAccessUtils;
@@ -12,7 +12,7 @@ import org.springframework.stereotype.Service;
 import javax.persistence.TypedQuery;
 
 @Service
-public class NotificationStatusDao extends BasicDao<NotificationStatusEntity> {
+public class NotificationStatusDao extends SingleValueDictionaryDao<NotificationStatusEntity> {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(UserMessageLog.class);
 
@@ -36,8 +36,18 @@ public class NotificationStatusDao extends BasicDao<NotificationStatusEntity> {
     }
 
     public NotificationStatusEntity findByStatus(final NotificationStatus notificationStatus) {
+        return getEntity(notificationStatus);
+    }
+
+    @Override
+    public NotificationStatusEntity findByValue(Object value) {
+        return getEntity(value);
+    }
+
+    private NotificationStatusEntity getEntity(Object notificationStatus) {
         TypedQuery<NotificationStatusEntity> query = em.createNamedQuery("NotificationStatusEntity.findByStatus", NotificationStatusEntity.class);
         query.setParameter("NOTIFICATION_STATUS", notificationStatus);
         return DataAccessUtils.singleResult(query.getResultList());
     }
+
 }

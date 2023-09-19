@@ -1,10 +1,7 @@
 package eu.domibus.core.message;
 
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
-import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -16,22 +13,21 @@ import java.util.Map;
 public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
 
     @Override
-    public String filterMessageLogQuery(String column, boolean asc, Map<String, Object> filters, List<String> fields) {
+    public String getFilterMessageLogQuery(String column, boolean asc, Map<String, Object> filters, List<String> fields) {
         String query = "select new eu.domibus.core.message.MessageLogInfo(" +
                 "message.messageId," +
-                "log.messageStatus.messageStatus," +
-                "log.notificationStatus.status," +
-                "log.mshRole.role," +
+                LOG_MESSAGE_STATUS + ".entityId," +
+                LOG_NOTIFICATION_STATUS + ".entityId," +
+                LOG_MSH_ROLE + ".entityId," +
                 "log.deleted," +
                 "log.received," +
                 "log.sendAttempts," +
                 "log.sendAttemptsMax," +
                 "log.nextAttempt," +
-                "timezoneOffset.nextAttemptTimezoneId," +
-                "timezoneOffset.nextAttemptOffsetSeconds," +
+                "log.timezoneOffset.entityId," +
                 "message.conversationId," +
-                "partyFrom.value," +
-                "partyTo.value," +
+                MESSAGE_PARTY_INFO_FROM_FROM_PARTY_ID + ".entityId," +
+                MESSAGE_PARTY_INFO_TO_TO_PARTY_ID + ".entityId," +
                 (fields.contains(ORIGINAL_SENDER) ? PROPS_FROM_VALUE + "," : "'',") +
                 (fields.contains(FINAL_RECIPIENT) ? PROPS_TO_VALUE + "," : "'',") +
                 "message.refToMessageId," +
@@ -40,10 +36,10 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
                 "message.testMessage," +
                 "message.messageFragment," +
                 "message.sourceMessage," +
-                (fields.contains(MESSAGE_ACTION) ? MESSAGE_COLLABORATION_INFO_ACTION + "," : "'',") +
-                (fields.contains(MESSAGE_SERVICE_TYPE) ? MESSAGE_COLLABORATION_INFO_SERVICE_TYPE + "," : "'',") +
-                (fields.contains(MESSAGE_SERVICE_VALUE) ? MESSAGE_COLLABORATION_INFO_SERVICE_VALUE + "," : "'',") +
-                "log.backend" + "," +
+                (fields.contains(MESSAGE_ACTION) ? MESSAGE_COLLABORATION_INFO_ACTION + ".entityId," : "0L,") +
+                (fields.contains(MESSAGE_SERVICE_TYPE) || fields.contains(MESSAGE_SERVICE_VALUE)
+                        ? MESSAGE_COLLABORATION_INFO_SERVICE + ".entityId," : "0L,") +
+                "log.backend," +
                 "0L," +
                 "log.archived" +
                 ")" +
@@ -54,8 +50,7 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
 
     protected String getBaseQueryBody() {
         return " from UserMessageLog log " +
-                "join log.userMessage message " +
-                "left join log.timezoneOffset timezoneOffset ";
+                "join log.userMessage message ";
     }
 
 

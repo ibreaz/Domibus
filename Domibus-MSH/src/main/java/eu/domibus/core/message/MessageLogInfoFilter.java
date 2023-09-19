@@ -1,7 +1,10 @@
 package eu.domibus.core.message;
 
 import com.google.common.collect.Maps;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.exceptions.DomibusCoreErrorCode;
+import eu.domibus.api.exceptions.DomibusCoreException;
+import eu.domibus.core.dao.SingleValueDictionaryDao;
+import eu.domibus.core.message.dictionary.*;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
@@ -13,6 +16,7 @@ import java.time.ZonedDateTime;
 import java.util.*;
 
 import static eu.domibus.api.model.DomibusDatePrefixedSequenceIdGeneratorGenerator.*;
+import static eu.domibus.web.rest.MessageLogResource.*;
 import static java.time.format.DateTimeFormatter.ofPattern;
 import static java.util.Locale.ENGLISH;
 
@@ -26,16 +30,14 @@ public abstract class MessageLogInfoFilter {
 
     private static final String LOG_MESSAGE_ENTITY_ID = "log.entityId";
     private static final String LOG_MESSAGE_ID = "message.messageId";
-    private static final String LOG_MSH_ROLE = "log.mshRole.role";
-    private static final String LOG_MESSAGE_STATUS = "log.messageStatus.messageStatus";
-    private static final String LOG_NOTIFICATION_STATUS = "log.notificationStatus.status";
+    public static final String LOG_MSH_ROLE = "log.mshRole";
+    public static final String LOG_MESSAGE_STATUS = "log.messageStatus";
+    public static final String LOG_NOTIFICATION_STATUS = "log.notificationStatus";
     private static final String LOG_DELETED = "log.deleted";
     private static final String LOG_RECEIVED = "log.received";
     private static final String LOG_SEND_ATTEMPTS = "log.sendAttempts";
     private static final String LOG_SEND_ATTEMPTS_MAX = "log.sendAttemptsMax";
     private static final String LOG_NEXT_ATTEMPT = "log.nextAttempt";
-    private static final String PARTY_FROM_VALUE = "partyFrom.value";
-    public static final String PARTY_TO_VALUE = "partyTo.value";
     public static final String INFO_REF_TO_MESSAGE_ID = "message.refToMessageId";
     public static final String PROPS_FROM_VALUE = "propsFrom.value";
     public static final String ORIGINAL_SENDER = "originalSender";
@@ -48,22 +50,40 @@ public abstract class MessageLogInfoFilter {
     public static final String MESSAGE_ACTION = "action";
     public static final String MESSAGE_SERVICE_TYPE = "serviceType";
     public static final String MESSAGE_SERVICE_VALUE = "serviceValue";
-    public static final String MESSAGE_COLLABORATION_INFO_ACTION = "message.action.value";
-    public static final String MESSAGE_COLLABORATION_INFO_SERVICE_TYPE = "message.service.type";
-    public static final String MESSAGE_COLLABORATION_INFO_SERVICE_VALUE = "message.service.value";
+    public static final String MESSAGE_COLLABORATION_INFO_ACTION = "message.action";
+    public static final String MESSAGE_COLLABORATION_INFO_SERVICE = "message.service";
+    public static final String MESSAGE_PARTY_INFO_FROM_FROM_PARTY_ID = "message.partyInfo.from.fromPartyId";
+    public static final String MESSAGE_PARTY_INFO_TO_TO_PARTY_ID = "message.partyInfo.to.toPartyId";
 
     @Autowired
-    private DomibusPropertyProvider domibusPropertyProvider;
+    ServiceDao serviceDao;
+
+    @Autowired
+    PartyIdDao partyIdDao;
+
+    @Autowired
+    private MessageStatusDao messageStatusDao;
+
+    @Autowired
+    private MshRoleDao mshRoleDao;
+
+    @Autowired
+    private NotificationStatusDao notificationStatusDao;
+
+    @Autowired
+    private ActionDao actionDao;
 
     protected String getHQLKey(String originalColumn) {
         switch (originalColumn) {
+            case "entityId":
+                return "message.entityId";
             case "messageId":
                 return LOG_MESSAGE_ID;
-            case "mshRole":
+            case PROPERTY_MSH_ROLE:
                 return LOG_MSH_ROLE;
-            case "messageStatus":
+            case PROPERTY_MESSAGE_STATUS:
                 return LOG_MESSAGE_STATUS;
-            case "notificationStatus":
+            case PROPERTY_NOTIFICATION_STATUS:
                 return LOG_NOTIFICATION_STATUS;
             case "deleted":
                 return LOG_DELETED;
@@ -80,10 +100,10 @@ public abstract class MessageLogInfoFilter {
                 return LOG_SEND_ATTEMPTS_MAX;
             case "nextAttempt":
                 return LOG_NEXT_ATTEMPT;
-            case "fromPartyId":
-                return PARTY_FROM_VALUE;
-            case "toPartyId":
-                return PARTY_TO_VALUE;
+            case PROPERTY_FROM_PARTY_ID:
+                return MESSAGE_PARTY_INFO_FROM_FROM_PARTY_ID;
+            case PROPERTY_TO_PARTY_ID:
+                return MESSAGE_PARTY_INFO_TO_TO_PARTY_ID;
             case "refToMessageId":
                 return INFO_REF_TO_MESSAGE_ID;
             case ORIGINAL_SENDER:
@@ -101,9 +121,8 @@ public abstract class MessageLogInfoFilter {
             case MESSAGE_ACTION:
                 return MESSAGE_COLLABORATION_INFO_ACTION;
             case MESSAGE_SERVICE_TYPE:
-                return MESSAGE_COLLABORATION_INFO_SERVICE_TYPE;
             case MESSAGE_SERVICE_VALUE:
-                return MESSAGE_COLLABORATION_INFO_SERVICE_VALUE;
+                return MESSAGE_COLLABORATION_INFO_SERVICE;
             default:
                 return "";
         }
@@ -126,28 +145,32 @@ public abstract class MessageLogInfoFilter {
     }
 
     private void handleFilter(StringBuilder result, String query, Map.Entry<String, Object> filter) {
-        if (filter.getValue() != null) {
-            String tableName = getHQLKey(filter.getKey());
-            if (StringUtils.isBlank(tableName)) {
-                return;
-            }
+        if (filter.getValue() == null || StringUtils.isBlank(filter.getValue().toString())) {
+            LOG.trace("Filter value for key [{}] is empty; exit", filter.getKey());
+            return;
+        }
+        String fieldName = getHQLKey(filter.getKey());
+        if (StringUtils.isBlank(fieldName)) {
+            LOG.info("HQLKey for filter param [{}] is empty; exit", filter.getKey());
+            return;
+        }
 
-            setSeparator(query, result);
-            if (!(filter.getValue() instanceof Date)) {
-                if (!(filter.getValue().toString().isEmpty())) {
-                    result.append(tableName).append(" = :").append(filter.getKey());
-                }
+        setSeparator(query, result);
+        if (filter.getValue() instanceof Date) {
+            String s = filter.getKey();
+            if (StringUtils.equals(s, "receivedFrom") || StringUtils.equals(s, "minEntityId")) {
+                result.append(fieldName).append(" >= :").append(filter.getKey());
+            } else if (StringUtils.equals(s, "receivedTo") || StringUtils.equals(s, "maxEntityId")) {
+                result.append(fieldName).append(" <= :").append(filter.getKey());
+            }
+        } else {
+            if (isListDictionary(filter)) {
+                result.append(fieldName).append(" IN :").append(filter.getKey());
             } else {
-                if (StringUtils.isNotBlank(filter.getValue().toString())) {
-                    String s = filter.getKey();
-                    if (StringUtils.equals(s, "receivedFrom") || StringUtils.equals(s, "minEntityId")) {
-                        result.append(tableName).append(" >= :").append(filter.getKey());
-                    } else if (StringUtils.equals(s, "receivedTo") || StringUtils.equals(s, "maxEntityId")) {
-                        result.append(tableName).append(" <= :").append(filter.getKey());
-                    }
-                }
+                result.append(fieldName).append(" = :").append(filter.getKey());
             }
         }
+
     }
 
     private void setSeparator(String query, StringBuilder result) {
@@ -160,31 +183,116 @@ public abstract class MessageLogInfoFilter {
 
     public <E> TypedQuery<E> applyParameters(TypedQuery<E> query, Map<String, Object> filters) {
         for (Map.Entry<String, Object> filter : filters.entrySet()) {
-            if (filter.getValue() != null && StringUtils.isNotBlank(filter.getValue().toString())) {
-                Object value = filter.getValue();
-                if (filter.getValue() instanceof Date) {
-                    ZonedDateTime zonedDateTime = ZonedDateTime.ofInstant(((Date) filter.getValue()).toInstant(), ZoneOffset.UTC);
-                    LOG.trace(" zonedDateTime is [{}]", zonedDateTime);
-                    switch (filter.getKey()) {
-                        case "minEntityId":
-                            value = Long.parseLong(zonedDateTime.format(ofPattern(DATETIME_FORMAT_DEFAULT, ENGLISH)) + MIN);
-                            LOG.debug("Turned [{}] into min entityId [{}]", filter.getValue(), (Long) value);
-                            break;
-                        case "maxEntityId":
-                            value = Long.parseLong(zonedDateTime.format(ofPattern(DATETIME_FORMAT_DEFAULT, ENGLISH)) + MAX);
-                            LOG.debug("Turned [{}] into max entityId [{}]", filter.getValue(), (Long) value);
-                            break;
-                        default: // includes receivedFrom and receivedTo
-                            break;
-                    }
-                }
-                query.setParameter(filter.getKey(), value);
-            }
+            setFilterParameter(query, filter);
         }
         return query;
     }
 
-    public abstract String filterMessageLogQuery(String column, boolean asc, Map<String, Object> filters, List<String> fields);
+    private <E> void setFilterParameter(TypedQuery<E> query, Map.Entry<String, Object> filter) {
+        if (filter.getValue() == null || StringUtils.isBlank(filter.getValue().toString())) {
+            LOG.debug("Filter value for field [{}] is empty", filter.getKey());
+            return;
+        }
+        Object value = filter.getValue();
+        if (value instanceof Date) {
+            value = handleDates(filter, value);
+        } else if (isSingleValueDictionary(filter)) {
+            value = handleSingleValueDictionary(filter);
+        } else if (isServiceDictionary(filter)) {
+            value = handleServiceDictionary(filter);
+        } else if (isPartyIdDictionary(filter)) {
+            value = handlePartyIdDictionary(filter);
+        }
+        LOG.debug("Set parameter [{}] the value [{}]", filter.getKey(), value);
+        query.setParameter(filter.getKey(), value);
+    }
+
+    private boolean isSingleValueDictionary(Map.Entry<String, Object> filter) {
+        return Arrays.asList(PROPERTY_MESSAGE_STATUS,
+                        PROPERTY_NOTIFICATION_STATUS,
+                        PROPERTY_MSH_ROLE,
+                        MESSAGE_ACTION)
+                .contains(filter.getKey());
+    }
+
+    private Object handleSingleValueDictionary(Map.Entry<String, Object> filter) {
+        SingleValueDictionaryDao dao = getSingleValueDao(filter.getKey());
+        LOG.debug("Using [{}] dao service to get the value for filter param [{}]", dao.getClass(), filter);
+        return dao.findByValue(filter.getValue());
+    }
+
+    private SingleValueDictionaryDao getSingleValueDao(String field) {
+        switch (field) {
+            case PROPERTY_MESSAGE_STATUS:
+                return messageStatusDao;
+            case PROPERTY_MSH_ROLE:
+                return mshRoleDao;
+            case PROPERTY_NOTIFICATION_STATUS:
+                return notificationStatusDao;
+            case MESSAGE_ACTION:
+                return actionDao;
+            default:
+                throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "No DAO service found for field [" + field + "]");
+        }
+    }
+
+    private boolean isListDictionary(Map.Entry<String, Object> filter) {
+        return isServiceDictionary(filter) || isPartyIdDictionary(filter);
+    }
+
+    private boolean isServiceDictionary(Map.Entry<String, Object> filter) {
+        return Arrays.asList(MESSAGE_SERVICE_TYPE,
+                        MESSAGE_SERVICE_VALUE)
+                .contains(filter.getKey());
+    }
+
+    private Object handleServiceDictionary(Map.Entry<String, Object> filter) {
+        if (filter.getKey().equals(MESSAGE_SERVICE_TYPE)) {
+            return serviceDao.searchByType(filter.getValue());
+        }
+
+        if (filter.getKey().equals(MESSAGE_SERVICE_VALUE)) {
+            return serviceDao.searchByValue(filter.getValue());
+        }
+
+        throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "ServiceDao can be searched only by [" + MESSAGE_SERVICE_TYPE + "] or "
+                + "[" + MESSAGE_SERVICE_VALUE + "]. Received " + "[" + filter.getKey() + "]");
+    }
+
+    private boolean isPartyIdDictionary(Map.Entry<String, Object> filter) {
+        return Arrays.asList(PROPERTY_FROM_PARTY_ID, PROPERTY_TO_PARTY_ID)
+                .contains(filter.getKey());
+    }
+
+    private Object handlePartyIdDictionary(Map.Entry<String, Object> filter) {
+        if (filter.getKey().equals(PROPERTY_FROM_PARTY_ID)
+                || filter.getKey().equals(PROPERTY_TO_PARTY_ID)) {
+            return partyIdDao.searchByValue((String) filter.getValue());
+        }
+
+        throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "PartyIdDao can be searched only by [" + PROPERTY_FROM_PARTY_ID + "] or "
+                + "[" + PROPERTY_TO_PARTY_ID + "]. Received " + "[" + filter.getKey() + "]");
+    }
+
+    private static Object handleDates(Map.Entry<String, Object> filter, Object value) {
+        ZonedDateTime zonedDateTime = ZonedDateTime.ofInstant(((Date) filter.getValue()).toInstant(), ZoneOffset.UTC);
+        LOG.trace(" zonedDateTime is [{}]", zonedDateTime);
+        switch (filter.getKey()) {
+            case "minEntityId":
+                value = Long.parseLong(zonedDateTime.format(ofPattern(DATETIME_FORMAT_DEFAULT, ENGLISH)) + MIN);
+                LOG.debug("Turned [{}] into min entityId [{}]", filter.getValue(), (Long) value);
+                break;
+            case "maxEntityId":
+                value = Long.parseLong(zonedDateTime.format(ofPattern(DATETIME_FORMAT_DEFAULT, ENGLISH)) + MAX);
+                LOG.debug("Turned [{}] into max entityId [{}]", filter.getValue(), (Long) value);
+                break;
+            default: // includes receivedFrom and receivedTo
+                break;
+        }
+        return value;
+    }
+
+    public abstract String getFilterMessageLogQuery(String column, boolean asc, Map<String, Object> filters, List<String> fields);
 
     /**
      * Constructs the query body based on different conditions
@@ -194,11 +302,8 @@ public abstract class MessageLogInfoFilter {
     public String getQueryBody(Map<String, Object> filters, List<String> fields) {
         String query = getBaseQueryBody();
 
-        query += "left join message.partyInfo.from.fromPartyId partyFrom " +
-                "left join message.partyInfo.to.toPartyId partyTo ";
-
         if (!fields.contains(ORIGINAL_SENDER) && !fields.contains(FINAL_RECIPIENT)
-                && !filters.containsKey(ORIGINAL_SENDER) && !filters.containsKey(FINAL_RECIPIENT)) {
+                && filters.get(ORIGINAL_SENDER) == null && filters.get(FINAL_RECIPIENT) == null) {
             return query;
         }
 
@@ -265,6 +370,7 @@ public abstract class MessageLogInfoFilter {
         filters.keySet().stream().forEach(filterParam -> {
             String hqlKey = getHQLKey(filterParam);
             if (StringUtils.isEmpty(hqlKey)) {
+                LOG.info("HQLKey for filter param [{}] is empty; exit", filterParam);
                 return;
             }
             String table = hqlKey.substring(0, hqlKey.indexOf("."));
@@ -310,8 +416,6 @@ public abstract class MessageLogInfoFilter {
         mappings.put("message", Arrays.asList(messageTable));
         mappings.put("propsFrom", Arrays.asList(messageTable, "left join message.messageProperties propsFrom "));
         mappings.put("propsTo", Arrays.asList(messageTable, "left join message.messageProperties propsTo "));
-        mappings.put("partyFrom", Arrays.asList(messageTable, "left join message.partyInfo.from.fromPartyId partyFrom "));
-        mappings.put("partyTo", Arrays.asList(messageTable, "left join message.partyInfo.to.toPartyId partyTo "));
 
         return mappings;
     }

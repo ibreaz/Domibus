@@ -2,15 +2,14 @@ package eu.domibus.core.message;
 
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.MessageType;
-import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.converter.MessageCoreMapper;
-import eu.domibus.core.message.nonrepudiation.NonRepudiationService;
 import eu.domibus.core.message.signal.SignalMessageLogDao;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.web.rest.ro.MessageLogRO;
 import eu.domibus.web.rest.ro.MessageLogResultRO;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -39,20 +38,17 @@ public class MessagesLogServiceImpl implements MessagesLogService {
 
     private final MessagesLogServiceHelper messagesLogServiceHelper;
 
-    private final DomibusPropertyProvider domibusPropertyProvider;
-
-    private final NonRepudiationService nonRepudiationService;
+    private final MessageLogDictionaryDataService messageLogDictionaryDataService;
 
     public MessagesLogServiceImpl(UserMessageLogDao userMessageLogDao, SignalMessageLogDao signalMessageLogDao,
                                   MessageCoreMapper messageCoreConverter, MessagesLogServiceHelper messagesLogServiceHelper,
-                                  DomibusPropertyProvider domibusPropertyProvider, NonRepudiationService nonRepudiationService) {
+                                  MessageLogDictionaryDataService messageLogDictionaryDataService) {
         this.userMessageLogDao = userMessageLogDao;
         this.signalMessageLogDao = signalMessageLogDao;
         this.messageCoreConverter = messageCoreConverter;
 
         this.messagesLogServiceHelper = messagesLogServiceHelper;
-        this.domibusPropertyProvider = domibusPropertyProvider;
-        this.nonRepudiationService = nonRepudiationService;
+        this.messageLogDictionaryDataService = messageLogDictionaryDataService;
     }
 
     @Override
@@ -65,6 +61,7 @@ public class MessagesLogServiceImpl implements MessagesLogService {
      * {@inheritDoc}
      */
     @Override
+    @Transactional(readOnly = true)
     public MessageLogResultRO countAndFindPaged(MessageType messageType, int from, int max, String column, boolean asc, Map<String, Object> filters, List<String> fields) {
         MessageLogResultRO result = new MessageLogResultRO();
 
@@ -82,9 +79,14 @@ public class MessagesLogServiceImpl implements MessagesLogService {
     }
 
     @Override
-    public List<MessageLogInfo> findAllInfoCSV(MessageType messageType, int max, String orderByColumn, boolean asc, Map<String, Object> filters) {
+    @Transactional
+    public List<MessageLogInfo> findAllInfoCSV(MessageType messageType, int max, String orderByColumn, boolean asc, Map<String, Object> filters, List<String> fields) {
         MessageLogDao dao = getMessageLogDao(messageType);
-        return dao.findAllInfoPaged(0, max, orderByColumn, asc, filters, Collections.emptyList());
+        List<MessageLogInfo> resultList = dao.findAllInfoPaged(0, max, orderByColumn, asc, filters, Collections.emptyList());
+        resultList.forEach(msgInfo -> {
+            messageLogDictionaryDataService.addDictionaryData(fields, msgInfo);
+        });
+        return resultList;
     }
 
     /**
@@ -113,6 +115,10 @@ public class MessagesLogServiceImpl implements MessagesLogService {
         long number = messagesLogServiceHelper.calculateNumberOfMessages(dao, filters, result);
         if (number > 0) {
             resultList = dao.findAllInfoPaged(from, max, column, asc, filters, fields);
+
+            resultList.forEach(msgInfo -> {
+                messageLogDictionaryDataService.addDictionaryData(fields, msgInfo);
+            });
         }
 
         return resultList;

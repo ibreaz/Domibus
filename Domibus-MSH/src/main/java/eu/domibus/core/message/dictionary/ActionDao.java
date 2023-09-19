@@ -39,7 +39,7 @@ public class ActionDao extends SingleValueDictionaryDao<ActionEntity> {
         return newMpc;
     }
 
-    public ActionEntity findByValue(final String value) {
+    public ActionEntity findByValue(final Object value) {
         final TypedQuery<ActionEntity> query = this.em.createNamedQuery("Action.findByValue", ActionEntity.class);
         query.setParameter("VALUE", value);
         return DataAccessUtils.singleResult(query.getResultList());

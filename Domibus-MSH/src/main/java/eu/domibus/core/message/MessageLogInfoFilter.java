@@ -218,7 +218,7 @@ public abstract class MessageLogInfoFilter {
     private Object handleSingleValueDictionary(Map.Entry<String, Object> filter) {
         SingleValueDictionaryDao dao = getSingleValueDao(filter.getKey());
         LOG.debug("Using [{}] dao service to get the value for filter param [{}]", dao.getClass(), filter);
-        return dao.findByValue(filter.getValue().toString());
+        return dao.findByValue(filter.getValue());
     }
 
     private SingleValueDictionaryDao getSingleValueDao(String field) {

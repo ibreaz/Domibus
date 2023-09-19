@@ -40,7 +40,7 @@ public class NotificationStatusDao extends SingleValueDictionaryDao<Notification
     }
 
     @Override
-    public NotificationStatusEntity findByValue(String value) {
+    public NotificationStatusEntity findByValue(Object value) {
         return getEntity(value);
     }
 

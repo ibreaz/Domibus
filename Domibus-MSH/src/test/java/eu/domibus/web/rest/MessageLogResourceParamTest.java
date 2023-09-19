@@ -122,7 +122,7 @@ public class MessageLogResourceParamTest {
         List<MessageLogInfo> messageList = getMessageList(messageType, date, testMessage);
 
         new Expectations() {{
-            messagesLogService.findAllInfoCSV(messageType, anyInt, "received", true, (HashMap<String, Object>) any);
+            messagesLogService.findAllInfoCSV(messageType, anyInt, "received", true, (HashMap<String, Object>) any, Collections.emptyList());
             result = messageList;
 
             csvServiceImpl.exportToCSV(messageList, null, (Map<String, String>) any, (List<String>) any);

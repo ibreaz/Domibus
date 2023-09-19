@@ -10,6 +10,7 @@ import eu.domibus.core.plugin.routing.RoutingService;
 import eu.domibus.messaging.XmlProcessingException;
 import eu.domibus.web.rest.ro.MessageLogRO;
 import eu.domibus.web.rest.ro.MessageLogResultRO;
+import org.apache.commons.lang3.StringUtils;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
@@ -26,8 +27,7 @@ import java.util.stream.Stream;
 
 import static eu.domibus.api.model.MessageStatus.RECEIVED;
 import static java.util.UUID.randomUUID;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
+import static org.junit.Assert.*;
 
 /**
  * @author Ion Perpegel
@@ -121,7 +121,7 @@ public class MessagesLogServiceImplTestIT extends AbstractIT {
     }
 
     @Test
-    public void countAndFindPaged() {
+    public void countAndFindPaged1() {
         Map<String, Object> filters = Stream.of(new Object[][]{
                 {"receivedFrom", before},
                 {"receivedTo", after},
@@ -131,6 +131,93 @@ public class MessagesLogServiceImplTestIT extends AbstractIT {
         assertEquals(12, res.getMessageLogEntries().size());
         assertNull(res.getMessageLogEntries().get(0).getAction());
         assertNull(res.getMessageLogEntries().get(0).getServiceType());
+    }
+
+    @Test
+    public void countAndFindPagedWithOriginalSender() {
+        String originalSenderFieldName = "originalSender";
+        String originalSenderFieldValue = "originalSender1";
+        Map<String, Object> filters = Stream.of(new Object[][]{
+                {"receivedFrom", before},
+                {"receivedTo", after},
+                {originalSenderFieldName, originalSenderFieldValue},
+        }).collect(Collectors.toMap(data -> (String) data[0], data -> data[1]));
+
+        MessageLogResultRO res = messagesLogService.countAndFindPaged(MessageType.USER_MESSAGE, 0, 100, "received", false, filters, Collections.emptyList());
+        assertEquals(7, res.getMessageLogEntries().size());
+        assertTrue(StringUtils.isBlank(res.getMessageLogEntries().get(0).getOriginalSender()));
+
+        res = messagesLogService.countAndFindPaged(MessageType.USER_MESSAGE, 0, 100, "received", false, filters, Arrays.asList(originalSenderFieldName));
+        assertEquals(7, res.getMessageLogEntries().size());
+        assertEquals(originalSenderFieldValue, res.getMessageLogEntries().get(0).getOriginalSender());
+
+        long count = messagesLogService.countMessages(MessageType.USER_MESSAGE, filters);
+        assertEquals(count, res.getMessageLogEntries().size());
+    }
+
+    @Test
+    public void countAndFindPagedWithFinalRecipient() {
+        String fieldName = "finalRecipient";
+        String fieldValue = "finalRecipient2";
+        Map<String, Object> filters = Stream.of(new Object[][]{
+                {"receivedFrom", before},
+                {"receivedTo", after},
+                {fieldName, fieldValue},
+        }).collect(Collectors.toMap(data -> (String) data[0], data -> data[1]));
+
+        MessageLogResultRO res = messagesLogService.countAndFindPaged(MessageType.USER_MESSAGE, 0, 100, "received", false, filters, Collections.emptyList());
+        assertEquals(7, res.getMessageLogEntries().size());
+
+        res = messagesLogService.countAndFindPaged(MessageType.USER_MESSAGE, 0, 100, "received", false, filters, Arrays.asList(fieldName));
+        assertEquals(7, res.getMessageLogEntries().size());
+        assertEquals(fieldValue, res.getMessageLogEntries().get(0).getFinalRecipient());
+
+        long count = messagesLogService.countMessages(MessageType.USER_MESSAGE, filters);
+        assertEquals(count, res.getMessageLogEntries().size());
+    }
+
+    @Test
+    public void countAndFindPagedWithAction() {
+        String fieldName = "action";
+        String fieldValue = "TC1Leg1";
+        Map<String, Object> filters = Stream.of(new Object[][]{
+                {"receivedFrom", before},
+                {"receivedTo", after},
+                {fieldName, fieldValue},
+        }).collect(Collectors.toMap(data -> (String) data[0], data -> data[1]));
+
+        MessageLogResultRO res = messagesLogService.countAndFindPaged(MessageType.USER_MESSAGE, 0, 100, "received", false, filters, Collections.emptyList());
+        assertEquals(12, res.getMessageLogEntries().size());
+        assertNull(res.getMessageLogEntries().get(0).getAction());
+
+        res = messagesLogService.countAndFindPaged(MessageType.USER_MESSAGE, 0, 100, "received", false, filters, Arrays.asList(fieldName));
+        assertEquals(12, res.getMessageLogEntries().size());
+        assertEquals(fieldValue, res.getMessageLogEntries().get(0).getAction());
+    }
+
+    @Test
+    public void countAndFindPagedWithService() {
+        final String serviceValue = "bdx:noprocess";
+        final String serviceType = "tc1";
+        String serviceTypeFieldName = "serviceType";
+        String serviceValueFieldName = "serviceValue";
+
+        Map<String, Object> filters = Stream.of(new Object[][]{
+                {"receivedFrom", before},
+                {"receivedTo", after},
+                {serviceTypeFieldName, serviceType},
+                {serviceValueFieldName, serviceValue},
+        }).collect(Collectors.toMap(data -> (String) data[0], data -> data[1]));
+
+        MessageLogResultRO res = messagesLogService.countAndFindPaged(MessageType.USER_MESSAGE, 0, 100, "received", false, filters, Collections.emptyList());
+        assertEquals(12, res.getMessageLogEntries().size());
+        assertNull(res.getMessageLogEntries().get(0).getServiceType());
+        assertNull(res.getMessageLogEntries().get(0).getServiceValue());
+
+        res = messagesLogService.countAndFindPaged(MessageType.USER_MESSAGE, 0, 100, "received", false, filters, Arrays.asList(serviceTypeFieldName, serviceValueFieldName));
+        assertEquals(12, res.getMessageLogEntries().size());
+        assertEquals(serviceType, res.getMessageLogEntries().get(0).getServiceType());
+        assertEquals(serviceValue, res.getMessageLogEntries().get(0).getServiceValue());
     }
 
     @Test

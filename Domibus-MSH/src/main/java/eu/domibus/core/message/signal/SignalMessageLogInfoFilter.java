@@ -51,7 +51,7 @@ public class SignalMessageLogInfoFilter extends MessageLogInfoFilter {
     }
 
     @Override
-    public String filterMessageLogQuery(String column, boolean asc, Map<String, Object> filters, List<String> fields) {
+    public String getFilterMessageLogQuery(String column, boolean asc, Map<String, Object> filters, List<String> fields) {
         String query = "select new eu.domibus.core.message.MessageLogInfo(" +
                 "signal.signalMessageId," +
                 LOG_MESSAGE_STATUS + ".entityId," +

@@ -27,8 +27,6 @@ public class UserMessageLogInfoFilterTest {
             "left join log.messageInfo info " +
             "left join message.messageProperties.property propsFrom " +
             "left join message.messageProperties.property propsTo " +
-            "left join message.partyInfo.from.fromPartyId partyFrom " +
-            "left join message.partyInfo.to.toPartyId partyTo " +
             "where message.messageInfo = info and propsFrom.name = 'originalSender'" +
             "and propsTo.name = 'finalRecipient'";
 
@@ -67,7 +65,7 @@ public class UserMessageLogInfoFilterTest {
             result = QUERY;
         }};
 
-        String query = userMessageLogInfoFilter.filterMessageLogQuery("column", true, filters, Collections.emptyList());
+        String query = userMessageLogInfoFilter.getFilterMessageLogQuery("column", true, filters, Collections.emptyList());
 
         Assert.assertEquals(QUERY, query);
     }
@@ -106,18 +104,54 @@ public class UserMessageLogInfoFilterTest {
     }
 
     @Test
-    public void createFromClause_MessageTableNotDirectly() {
+    public void testCountMessageLogQuery() {
         Map<String, Object> filters = ImmutableMap.of(
                 "messageId", "111",
                 "fromPartyId", "222",
+                "serviceType", "serviceType1",
+                "serviceValue", "serviceValue1",
                 "originalSender", "333");
-        String messageTable = "join log.userMessage message";
-        String propsCriteria = "and propsFrom.name = 'originalSender' ";
 
-        String result = userMessageLogInfoFilter.getCountQueryBody(filters);
+        String result = userMessageLogInfoFilter.getCountMessageLogQuery(filters);
 
         Assert.assertTrue(result.contains(userMessageLogInfoFilter.getMainTable()));
-        Assert.assertTrue(result.contains(messageTable));
-        Assert.assertTrue(result.contains(propsCriteria));
+
+        Assert.assertTrue(result.contains("left join message.messageProperties propsFrom"));
+        Assert.assertTrue(result.contains("propsFrom.name = 'originalSender'"));
+
+        Assert.assertFalse(result.contains("left join message.messageProperties propsTo"));
+        Assert.assertFalse(result.contains("left join message.partyInfo.from.fromPartyId"));
+
+        Assert.assertTrue(result.contains("message.partyInfo.from.fromPartyId IN :fromPartyId"));
+        Assert.assertFalse(result.contains("message.partyInfo.to.toPartyId IN :toPartyId"));
+
+        Assert.assertTrue(result.contains("message.service IN :serviceType"));
+        Assert.assertTrue(result.contains("message.service IN :serviceValue"));
+    }
+
+    @Test
+    public void testCountMessageLogQuery1() {
+        Map<String, Object> filters = ImmutableMap.of(
+                "messageId", "111",
+                "fromPartyId", "222",
+                "serviceType", "serviceType1",
+                "serviceValue", "serviceValue1",
+                "originalSender", "333");
+
+        String result = userMessageLogInfoFilter.getFilterMessageLogQuery("column", true, filters, Collections.emptyList());
+
+        Assert.assertTrue(result.contains(userMessageLogInfoFilter.getMainTable()));
+
+        Assert.assertTrue(result.contains("left join message.messageProperties propsFrom"));
+        Assert.assertTrue(result.contains("propsFrom.name = 'originalSender'"));
+
+        Assert.assertFalse(result.contains("left join message.messageProperties propsTo"));
+        Assert.assertFalse(result.contains("left join message.partyInfo.from.fromPartyId"));
+
+        Assert.assertTrue(result.contains("message.partyInfo.from.fromPartyId IN :fromPartyId"));
+        Assert.assertFalse(result.contains("message.partyInfo.to.toPartyId IN :toPartyId"));
+
+        Assert.assertTrue(result.contains("message.service IN :serviceType"));
+        Assert.assertTrue(result.contains("message.service IN :serviceValue"));
     }
 }

@@ -69,7 +69,7 @@ public class SignalMessageLogInfoFilterTest {
             result = QUERY;
         }};
 
-        String query = signalMessageLogInfoFilter.filterMessageLogQuery("column", true, filters, Collections.emptyList());
+        String query = signalMessageLogInfoFilter.getFilterMessageLogQuery("column", true, filters, Collections.emptyList());
 
         Assert.assertEquals(QUERY, query);
     }
@@ -111,19 +111,30 @@ public class SignalMessageLogInfoFilterTest {
     }
 
     @Test
-    public void createFromClause_MessageTableNotDirectly() {
+    public void testCountMessageLogQuery() {
         Map<String, Object> filters = ImmutableMap.of(
                 "messageId", "111",
                 "fromPartyId", "222",
+                "action", "action1",
+                "serviceValue", "serviceValue1",
                 "originalSender", "333");
-
         String messageTable = "join log.signalMessage signal join signal.userMessage message";
-        String propsCriteria = "and propsFrom.name = 'originalSender' ";
 
-        String result = signalMessageLogInfoFilter.getCountQueryBody(filters);
+        String result = signalMessageLogInfoFilter.getCountMessageLogQuery(filters);
 
         Assert.assertTrue(result.contains(signalMessageLogInfoFilter.getMainTable()));
         Assert.assertTrue(result.contains(messageTable));
-        Assert.assertTrue(result.contains(propsCriteria));
+
+        Assert.assertTrue(result.contains("left join message.messageProperties propsFrom"));
+        Assert.assertTrue(result.contains("propsFrom.name = 'originalSender'"));
+
+        Assert.assertFalse(result.contains("left join message.messageProperties propsTo"));
+        Assert.assertFalse(result.contains("left join message.partyInfo.from.fromPartyId"));
+
+        Assert.assertTrue(result.contains("message.partyInfo.from.fromPartyId IN :fromPartyId"));
+        Assert.assertFalse(result.contains("message.partyInfo.to.toPartyId IN :toPartyId"));
+
+        Assert.assertTrue(result.contains("message.action = :action"));
+        Assert.assertTrue(result.contains("message.service IN :serviceValue"));
     }
 }

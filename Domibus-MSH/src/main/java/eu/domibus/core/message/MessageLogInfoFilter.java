@@ -291,7 +291,7 @@ public abstract class MessageLogInfoFilter {
         return value;
     }
 
-    public abstract String filterMessageLogQuery(String column, boolean asc, Map<String, Object> filters, List<String> fields);
+    public abstract String getFilterMessageLogQuery(String column, boolean asc, Map<String, Object> filters, List<String> fields);
 
     /**
      * Constructs the query body based on different conditions

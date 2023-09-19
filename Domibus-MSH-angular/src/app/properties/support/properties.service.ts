@@ -77,7 +77,13 @@ export class PropertiesService {
   }
 
   async useMessageLogLandingPage(): Promise<boolean> {
-    var prop = await this.getProperty('domibus.ui.pages.messageLogs.landingPage.enabled');
+    const prop = await this.getProperty('domibus.ui.pages.messageLogs.landingPage.enabled');
+    return prop && prop.value && prop.value.toLowerCase() == 'true';
+  }
+
+  async isMessageLogPageAdvancedSearchEnabled(): Promise<boolean> {
+    const prop = await this.getProperty('domibus.ui.pages.messageLogs.search.advanced.enabled');
+    console.log('isMessageLogPageAdvancedSearchEnabled prop.value=', '.' + prop.value.toLowerCase() + '.')
     return prop && prop.value && prop.value.toLowerCase() == 'true';
   }
 

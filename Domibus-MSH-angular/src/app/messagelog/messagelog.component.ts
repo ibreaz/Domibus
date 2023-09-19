@@ -133,6 +133,9 @@ export class MessageLogComponent extends mix(BaseListComponent)
   async ngOnInit() {
     super.ngOnInit();
 
+    this.detailedSearch = await this.propertiesService.isMessageLogPageAdvancedSearchEnabled();
+    console.log('detailedSearch=', this.detailedSearch)
+
     this.timestampFromMaxDate = new Date();
     this.timestampToMinDate = null;
     this.timestampToMaxDate = new Date();

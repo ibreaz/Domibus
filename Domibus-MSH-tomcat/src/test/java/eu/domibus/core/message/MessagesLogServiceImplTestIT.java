@@ -102,11 +102,11 @@ public class MessagesLogServiceImplTestIT extends AbstractIT {
         messageDaoTestUtil.createUserMessageLog(waitingForRetryNoProperties, timeT, MSHRole.SENDING, MessageStatus.WAITING_FOR_RETRY, false, MPC, new Date());
         messageDaoTestUtil.createUserMessageLog(sendFailureNoProperties, timeT, MSHRole.SENDING, MessageStatus.SEND_FAILURE, false, MPC, new Date());
 
-        messageDaoTestUtil.createUserMessageLog(deletedWithProperties, timeT, MSHRole.SENDING, MessageStatus.DELETED, true, MPC, null);
-        messageDaoTestUtil.createUserMessageLog(receivedWithProperties, timeT, MSHRole.SENDING, RECEIVED, true, MPC, null);
-        messageDaoTestUtil.createUserMessageLog(downloadedWithProperties, timeT, MSHRole.SENDING, MessageStatus.DOWNLOADED, true, MPC, null);
-        messageDaoTestUtil.createUserMessageLog(waitingForRetryWithProperties, timeT, MSHRole.SENDING, MessageStatus.WAITING_FOR_RETRY, true, MPC, null);
-        messageDaoTestUtil.createUserMessageLog(sendFailureWithProperties, timeT, MSHRole.SENDING, MessageStatus.SEND_FAILURE, true, MPC, null);
+        messageDaoTestUtil.createUserMessageLog(deletedWithProperties, timeT, MSHRole.SENDING, MessageStatus.DELETED, "sender1", "recipient1");
+        messageDaoTestUtil.createUserMessageLog(receivedWithProperties, timeT, MSHRole.SENDING, RECEIVED, "sender1", "recipient1");
+        messageDaoTestUtil.createUserMessageLog(downloadedWithProperties, timeT, MSHRole.SENDING, MessageStatus.DOWNLOADED, "sender1", "recipient1");
+        messageDaoTestUtil.createUserMessageLog(waitingForRetryWithProperties, timeT, MSHRole.SENDING, MessageStatus.WAITING_FOR_RETRY, "sender1", "recipient1");
+        messageDaoTestUtil.createUserMessageLog(sendFailureWithProperties, timeT, MSHRole.SENDING, MessageStatus.SEND_FAILURE, "sender1", "recipient1");
     }
 
     @Test
@@ -136,7 +136,9 @@ public class MessagesLogServiceImplTestIT extends AbstractIT {
     @Test
     public void countAndFindPagedWithOriginalSender() {
         String originalSenderFieldName = "originalSender";
-        String originalSenderFieldValue = "originalSender1";
+        String originalSenderFieldValue = "sender1";
+        int msgCount = 5;
+
         Map<String, Object> filters = Stream.of(new Object[][]{
                 {"receivedFrom", before},
                 {"receivedTo", after},
@@ -144,11 +146,11 @@ public class MessagesLogServiceImplTestIT extends AbstractIT {
         }).collect(Collectors.toMap(data -> (String) data[0], data -> data[1]));
 
         MessageLogResultRO res = messagesLogService.countAndFindPaged(MessageType.USER_MESSAGE, 0, 100, "received", false, filters, Collections.emptyList());
-        assertEquals(7, res.getMessageLogEntries().size());
+        assertEquals(msgCount, res.getMessageLogEntries().size());
         assertTrue(StringUtils.isBlank(res.getMessageLogEntries().get(0).getOriginalSender()));
 
         res = messagesLogService.countAndFindPaged(MessageType.USER_MESSAGE, 0, 100, "received", false, filters, Arrays.asList(originalSenderFieldName));
-        assertEquals(7, res.getMessageLogEntries().size());
+        assertEquals(msgCount, res.getMessageLogEntries().size());
         assertEquals(originalSenderFieldValue, res.getMessageLogEntries().get(0).getOriginalSender());
 
         long count = messagesLogService.countMessages(MessageType.USER_MESSAGE, filters);
@@ -158,7 +160,8 @@ public class MessagesLogServiceImplTestIT extends AbstractIT {
     @Test
     public void countAndFindPagedWithFinalRecipient() {
         String fieldName = "finalRecipient";
-        String fieldValue = "finalRecipient2";
+        String fieldValue = "recipient1";
+        int msgCount = 5;
         Map<String, Object> filters = Stream.of(new Object[][]{
                 {"receivedFrom", before},
                 {"receivedTo", after},
@@ -166,10 +169,10 @@ public class MessagesLogServiceImplTestIT extends AbstractIT {
         }).collect(Collectors.toMap(data -> (String) data[0], data -> data[1]));
 
         MessageLogResultRO res = messagesLogService.countAndFindPaged(MessageType.USER_MESSAGE, 0, 100, "received", false, filters, Collections.emptyList());
-        assertEquals(7, res.getMessageLogEntries().size());
+        assertEquals(msgCount, res.getMessageLogEntries().size());
 
         res = messagesLogService.countAndFindPaged(MessageType.USER_MESSAGE, 0, 100, "received", false, filters, Arrays.asList(fieldName));
-        assertEquals(7, res.getMessageLogEntries().size());
+        assertEquals(msgCount, res.getMessageLogEntries().size());
         assertEquals(fieldValue, res.getMessageLogEntries().get(0).getFinalRecipient());
 
         long count = messagesLogService.countMessages(MessageType.USER_MESSAGE, filters);

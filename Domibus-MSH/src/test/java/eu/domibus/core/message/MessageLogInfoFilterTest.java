@@ -1,9 +1,7 @@
 package eu.domibus.core.message;
 
 import com.google.common.collect.ImmutableMap;
-import eu.domibus.api.property.DomibusPropertyProvider;
-import eu.domibus.core.message.dictionary.PartyIdDao;
-import eu.domibus.core.message.dictionary.ServiceDao;
+import eu.domibus.core.message.dictionary.*;
 import mockit.Expectations;
 import mockit.Injectable;
 import mockit.Mocked;
@@ -32,13 +30,22 @@ public class MessageLogInfoFilterTest {
     MessageLogInfoFilter messageLogInfoFilter;
 
     @Injectable
-    private DomibusPropertyProvider domibusProperties;
-
-    @Injectable
     ServiceDao serviceDao;
 
     @Injectable
     PartyIdDao partyIdDao;
+
+    @Injectable
+    private MessageStatusDao messageStatusDao;
+
+    @Injectable
+    private MshRoleDao mshRoleDao;
+
+    @Injectable
+    private NotificationStatusDao notificationStatusDao;
+
+    @Injectable
+    private ActionDao actionDao;
 
     public static HashMap<String, Object> returnFilters() {
         HashMap<String, Object> filters = new HashMap<>();

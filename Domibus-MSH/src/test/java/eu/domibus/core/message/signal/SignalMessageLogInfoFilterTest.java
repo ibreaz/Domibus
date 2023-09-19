@@ -1,10 +1,9 @@
 package eu.domibus.core.message.signal;
 
 import com.google.common.collect.ImmutableMap;
-import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.message.MessageLogInfoFilterTest;
-import eu.domibus.core.message.dictionary.PartyIdDao;
-import eu.domibus.core.message.dictionary.ServiceDao;
+import eu.domibus.core.message.MessageStatusDao;
+import eu.domibus.core.message.dictionary.*;
 import mockit.Expectations;
 import mockit.Injectable;
 import mockit.Tested;
@@ -26,13 +25,22 @@ import java.util.Map;
 public class SignalMessageLogInfoFilterTest {
 
     @Injectable
-    private DomibusPropertyProvider domibusProperties;
-
-    @Injectable
     ServiceDao serviceDao;
 
     @Injectable
     PartyIdDao partyIdDao;
+
+    @Injectable
+    private MessageStatusDao messageStatusDao;
+
+    @Injectable
+    private MshRoleDao mshRoleDao;
+
+    @Injectable
+    private NotificationStatusDao notificationStatusDao;
+
+    @Injectable
+    private ActionDao actionDao;
 
     public static final String QUERY = "select new eu.domibus.core.message.MessageLogInfo(log, partyFrom.value, partyTo.value, propsFrom.value, propsTo.value, info.refToMessageId) from SignalMessageLog log, " +
             "SignalMessage message " +
@@ -57,7 +65,7 @@ public class SignalMessageLogInfoFilterTest {
     public void createSignalMessageLogInfoFilter() {
 
         new Expectations(signalMessageLogInfoFilter) {{
-            signalMessageLogInfoFilter.filterQuery(anyString,anyString,anyBoolean,filters);
+            signalMessageLogInfoFilter.filterQuery(anyString, anyString, anyBoolean, filters);
             result = QUERY;
         }};
 
@@ -78,7 +86,7 @@ public class SignalMessageLogInfoFilterTest {
 
     @Test
     public void testFilterQuery() {
-        StringBuilder resultQuery = signalMessageLogInfoFilter.filterQuery("select * from table where column = ''","messageId", true, filters);
+        StringBuilder resultQuery = signalMessageLogInfoFilter.filterQuery("select * from table where column = ''", "messageId", true, filters);
         String resultQueryString = resultQuery.toString();
 
         Assert.assertFalse(resultQueryString.contains("log.notificationStatus.status = :notificationStatus"));

@@ -1,9 +1,7 @@
 package eu.domibus.core.message;
 
 import com.google.common.collect.ImmutableMap;
-import eu.domibus.api.property.DomibusPropertyProvider;
-import eu.domibus.core.message.dictionary.PartyIdDao;
-import eu.domibus.core.message.dictionary.ServiceDao;
+import eu.domibus.core.message.dictionary.*;
 import mockit.Expectations;
 import mockit.Injectable;
 import mockit.Tested;
@@ -12,7 +10,6 @@ import org.junit.Assert;
 import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -36,13 +33,22 @@ public class UserMessageLogInfoFilterTest {
             "and propsTo.name = 'finalRecipient'";
 
     @Injectable
-    private DomibusPropertyProvider domibusProperties;
-
-    @Injectable
     ServiceDao serviceDao;
 
     @Injectable
     PartyIdDao partyIdDao;
+
+    @Injectable
+    private MessageStatusDao messageStatusDao;
+
+    @Injectable
+    private MshRoleDao mshRoleDao;
+
+    @Injectable
+    private NotificationStatusDao notificationStatusDao;
+
+    @Injectable
+    private ActionDao actionDao;
 
     @Tested
     UserMessageLogInfoFilter userMessageLogInfoFilter;

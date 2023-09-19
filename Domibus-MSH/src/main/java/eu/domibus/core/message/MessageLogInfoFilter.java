@@ -203,6 +203,7 @@ public abstract class MessageLogInfoFilter {
         } else if (isPartyIdDictionary(filter)) {
             value = handlePartyIdDictionary(filter);
         }
+        LOG.debug("Set parameter [{}] the value [{}]", filter.getKey(), value);
         query.setParameter(filter.getKey(), value);
     }
 

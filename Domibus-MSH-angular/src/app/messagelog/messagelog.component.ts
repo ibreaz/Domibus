@@ -133,6 +133,9 @@ export class MessageLogComponent extends mix(BaseListComponent)
   async ngOnInit() {
     super.ngOnInit();
 
+    this.detailedSearch = await this.isMessageLogPageAdvancedSearchEnabled();
+    console.log('detailedSearch=', this.detailedSearch)
+
     this.timestampFromMaxDate = new Date();
     this.timestampToMinDate = null;
     this.timestampToMaxDate = new Date();
@@ -571,7 +574,7 @@ export class MessageLogComponent extends mix(BaseListComponent)
   protected onAfterResetFilters() {
   }
 
-  detailedSearchChanged() {
+  async detailedSearchChanged() {
     if (!this.detailedSearch) {
       this.detailedSearchFields.forEach(field => {
         this.filter[field] = null;
@@ -586,8 +589,16 @@ export class MessageLogComponent extends mix(BaseListComponent)
 
     this.sortedColumns = this.detailedSearch ? this.sortedColumns = [{prop: 'received', dir: 'desc'}] : null;
     this.columnPicker.allColumns.forEach(col => col.sortable = this.detailedSearch);
+
+    const prop = await this.propertiesService.getMessageLogPageAdvancedSearchEnabledProperty();
+    prop.value = String(this.detailedSearch);
+    this.propertiesService.updateProperty(prop);
   }
 
+  private async isMessageLogPageAdvancedSearchEnabled(): Promise<boolean> {
+    const prop = await this.propertiesService.getMessageLogPageAdvancedSearchEnabledProperty();
+    return prop && prop.value && prop.value.toLowerCase() == 'true';
+  }
 }
 
 interface DateInterval {

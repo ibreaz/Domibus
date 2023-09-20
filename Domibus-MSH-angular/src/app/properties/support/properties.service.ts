@@ -81,10 +81,9 @@ export class PropertiesService {
     return prop && prop.value && prop.value.toLowerCase() == 'true';
   }
 
-  async isMessageLogPageAdvancedSearchEnabled(): Promise<boolean> {
+  async getMessageLogPageAdvancedSearchEnabledProperty() {
     const prop = await this.getProperty('domibus.ui.pages.messageLogs.search.advanced.enabled');
-    console.log('isMessageLogPageAdvancedSearchEnabled prop.value=', '.' + prop.value.toLowerCase() + '.')
-    return prop && prop.value && prop.value.toLowerCase() == 'true';
+    return prop;
   }
 
   async getResendButtonEnabledReceivedMinutesProperty(): Promise<PropertyModel> {

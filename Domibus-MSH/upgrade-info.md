@@ -3,6 +3,8 @@
 ## Domibus 5.0.7 (from 5.0.6):
 
                 - Run the appropriate DB migration script (mysql-5.0.6-to-5.0.7-migration.ddl for MySQL or oracle-5.0.6-to-5.0.7-migration.ddl for Oracle)
+                - Update all the domibus.UI.title.name domain property names to domibus.ui.title.name
+                - Update all the property names prefixed with domibus.metrics.sl4j to domibus.metrics.slf4j
 
 ## Domibus 5.0.6 (from 5.0.5):
 

@@ -154,8 +154,8 @@ export class MessageLogComponent extends mix(BaseListComponent)
 
     super.filter = {testMessage: false};
     this.messageInterval = await this.getMessageLogInitialInterval();
+    this.applyDetailSearchLogic();
     this.filterData();
-    this.columnPicker.allColumns.forEach(col => col.sortable = this.detailedSearch);
   }
 
   private async getMessageLogInitialInterval(): Promise<DateInterval> {
@@ -326,11 +326,6 @@ export class MessageLogComponent extends mix(BaseListComponent)
   }
 
   protected createAndSetParameters(): HttpParams {
-    if (!this.detailedSearch) {
-      super.orderBy = 'entityId';
-      super.asc = false;
-    }
-
     let filterParams = super.createAndSetParameters();
     this.columnPicker.allColumns
       .filter(col => col.isSelected)
@@ -575,6 +570,14 @@ export class MessageLogComponent extends mix(BaseListComponent)
   }
 
   async detailedSearchChanged() {
+    this.applyDetailSearchLogic();
+
+    const prop = await this.propertiesService.getMessageLogPageAdvancedSearchEnabledProperty();
+    prop.value = String(this.detailedSearch);
+    this.propertiesService.updateProperty(prop);
+  }
+
+  private applyDetailSearchLogic() {
     if (!this.detailedSearch) {
       this.detailedSearchFields.forEach(field => {
         this.filter[field] = null;
@@ -587,14 +590,13 @@ export class MessageLogComponent extends mix(BaseListComponent)
       });
     }
 
-    this.sortedColumns = this.detailedSearch ? this.sortedColumns = [{prop: 'received', dir: 'desc'}] : null;
+    let detailedDefaultSortColumn = 'received';
+    super.orderBy = this.detailedSearch ? detailedDefaultSortColumn : 'entityId';
+    super.asc = false;
+    this.sortedColumns = this.detailedSearch ? this.sortedColumns = [{prop: detailedDefaultSortColumn, dir: 'desc'}] : null;
+    console.log('this.sortedColumns =', this.sortedColumns)
     this.columnPicker.allColumns.forEach(col => col.sortable = this.detailedSearch);
-
-    const prop = await this.propertiesService.getMessageLogPageAdvancedSearchEnabledProperty();
-    prop.value = String(this.detailedSearch);
-    this.propertiesService.updateProperty(prop);
   }
-
   private async isMessageLogPageAdvancedSearchEnabled(): Promise<boolean> {
     const prop = await this.propertiesService.getMessageLogPageAdvancedSearchEnabledProperty();
     return prop && prop.value && prop.value.toLowerCase() == 'true';

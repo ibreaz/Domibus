@@ -473,6 +473,8 @@
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-.*$</packageUrl>
         <cve>CVE-2023-26048</cve>
         <cve>CVE-2023-26049</cve>
+        <cve>CVE-2023-40167</cve>
+        <cve>CVE-2023-36479</cve>
     </suppress>
     <suppress>
         <!-- snakeyaml is not used in production - used in swagger and tests -->

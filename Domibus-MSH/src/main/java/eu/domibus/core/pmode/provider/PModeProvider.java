@@ -542,6 +542,8 @@ public abstract class PModeProvider {
 
     public abstract LegConfigurationPerMpc getAllLegConfigurations();
 
+    public abstract int getMaxRetryTimeout();
+
     public abstract List<String> findPartiesByInitiatorServiceAndAction(String selfParty, String testService, String testAction, List<MessageExchangePattern> meps);
 
     public abstract List<String> findPartiesByResponderServiceAndAction(String selfParty, String testService, String testAction, List<MessageExchangePattern> meps);

@@ -1,3 +1,5 @@
+Domibus 5.0.7
+- New worker which reschedules unsent messages stuck in SEND_ENQUEUED and WAITING_FOR_RETRY statuses
 Domibus 5.0.6
 - Performance improvements for message exchange and the Messages page of the Admin Console
 - Upload truststore with different password and type (original configuration in domibus.properties is maintained)

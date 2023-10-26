@@ -222,7 +222,7 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
     protected boolean verifyIfAllMessagesAreExpired(String partitionName) {
 
         LOG.info("Verify if all messages expired on partition [{}]", partitionName);
-        List<String> messageStatuses = MessageStatus.getFinalStatesForDroppingPartitionAsString();
+        List<MessageStatus> messageStatuses = MessageStatus.getFinalStatesForDroppingPartition();
 
         LOG.info("Counting ongoing messages for partition [{}]", partitionName);
         // check for messages that are not in final status

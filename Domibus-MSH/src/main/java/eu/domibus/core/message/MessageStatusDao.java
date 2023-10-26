@@ -1,5 +1,6 @@
 package eu.domibus.core.message;
 
+import eu.domibus.api.model.AbstractBaseEntity;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.MessageStatusEntity;
 import eu.domibus.core.dao.SingleValueDictionaryDao;
@@ -7,6 +8,8 @@ import org.springframework.dao.support.DataAccessUtils;
 import org.springframework.stereotype.Service;
 
 import javax.persistence.TypedQuery;
+import java.util.List;
+import java.util.stream.Collectors;
 
 
 /**
@@ -41,9 +44,17 @@ public class MessageStatusDao extends SingleValueDictionaryDao<MessageStatusEnti
         return getEntity(messageStatus);
     }
 
+    public List<Long> getEntityIdsOf(List<MessageStatus> statuses) {
+        return statuses.stream()
+                .map(this::findByValue)
+                .map(AbstractBaseEntity::getEntityId)
+                .collect(Collectors.toList());
+    }
+
     private MessageStatusEntity getEntity(Object messageStatus) {
         TypedQuery<MessageStatusEntity> query = em.createNamedQuery("MessageStatusEntity.findByStatus", MessageStatusEntity.class);
         query.setParameter("MESSAGE_STATUS", messageStatus);
         return DataAccessUtils.singleResult(query.getResultList());
     }
+
 }

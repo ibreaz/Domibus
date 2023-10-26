@@ -62,7 +62,6 @@ public class RetryDefaultService implements RetryService {
     @Autowired
     private DateUtil dateUtil;
 
-
     /**
      * Tries to enqueue a message to be retried.
      *
@@ -87,13 +86,13 @@ public class RetryDefaultService implements RetryService {
         LOG.trace("Enqueueing message for retrial with entityId [{}]", messageEntityId);
 
         final UserMessage userMessage = userMessageDao.findByEntityId(messageEntityId);
-        if(userMessage.isSourceMessage()) {
+        if (userMessage.isSourceMessage()) {
             LOG.debug("Source message [{}] not scheduled for retry.", userMessage.getMessageId());
             return;
         }
         LOG.trace("Enqueueing message for retrial [{}]", userMessage.getMessageId());
 
-        final LegConfiguration legConfiguration  = updateRetryLoggingService.getLegConfiguration(userMessage);
+        final LegConfiguration legConfiguration = updateRetryLoggingService.getLegConfiguration(userMessage);
 
         boolean invalidConfig = updateRetryLoggingService.failIfInvalidConfig(userMessage, legConfiguration);
         if (invalidConfig) {

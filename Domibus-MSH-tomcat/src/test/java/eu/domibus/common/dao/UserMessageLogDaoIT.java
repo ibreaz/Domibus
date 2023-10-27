@@ -49,9 +49,6 @@ public class UserMessageLogDaoIT extends AbstractIT {
     UserMessageLogDao userMessageLogDao;
 
     @Autowired
-    UserMessageDao userMessageDao;
-
-    @Autowired
     DateUtil dateUtil;
 
     @Autowired
@@ -629,6 +626,7 @@ public class UserMessageLogDaoIT extends AbstractIT {
     }
 
     @Test
+    @Transactional
     public void findMessagesToDeleteInFinalStatus() {
         messageDaoTestUtil.clear();
 
@@ -664,6 +662,7 @@ public class UserMessageLogDaoIT extends AbstractIT {
 
 
     @Test
+    @Transactional
     public void findMessagesToDeleteNotInFinalStatus() {
         messageDaoTestUtil.clear();
 

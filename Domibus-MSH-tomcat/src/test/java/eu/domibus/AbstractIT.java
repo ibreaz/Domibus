@@ -11,6 +11,7 @@ import eu.domibus.common.model.configuration.Configuration;
 import eu.domibus.core.crypto.TruststoreDao;
 import eu.domibus.core.crypto.TruststoreEntity;
 import eu.domibus.core.message.UserMessageLogDao;
+import eu.domibus.core.message.dictionary.StaticDictionaryService;
 import eu.domibus.core.pmode.ConfigurationDAO;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.proxy.DomibusProxyService;
@@ -107,6 +108,9 @@ public abstract class AbstractIT {
     @Autowired
     protected TruststoreDao truststoreDao;
 
+    @Autowired
+    protected StaticDictionaryService messageDictionaryService;
+
     @PersistenceContext(unitName = JPAConstants.PERSISTENCE_UNIT_NAME)
     protected EntityManager em;
 
@@ -141,9 +145,11 @@ public abstract class AbstractIT {
     }
 
     @Before
-    public void setDomain() {
+    public void init2() {
         domainContextProvider.setCurrentDomain(DomainService.DEFAULT_DOMAIN);
+
         waitUntilDatabaseIsInitialized();
+        messageDictionaryService.createStaticDictionaryEntries();
     }
 
 

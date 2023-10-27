@@ -42,27 +42,30 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
 
     public static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(UserMessageDefaultRestoreService.class);
 
-    private MessageExchangeService messageExchangeService;
+    private final MessageExchangeService messageExchangeService;
 
-    private BackendNotificationService backendNotificationService;
+    private final BackendNotificationService backendNotificationService;
 
-    private UserMessageLogDao userMessageLogDao;
+    private final UserMessageLogDao userMessageLogDao;
 
-    private PModeProvider pModeProvider;
+    private final PModeProvider pModeProvider;
 
-    private PullMessageService pullMessageService;
+    private final PullMessageService pullMessageService;
 
-    private PModeService pModeService;
+    private final PModeService pModeService;
 
-    private PModeServiceHelper pModeServiceHelper;
+    private final PModeServiceHelper pModeServiceHelper;
 
-    private UserMessageDefaultService userMessageService;
+    private final UserMessageDefaultService userMessageService;
 
-    private UserMessageDao userMessageDao;
+    private final UserMessageDao userMessageDao;
 
-    private AuditService auditService;
+    private final AuditService auditService;
 
-    public UserMessageDefaultRestoreService(MessageExchangeService messageExchangeService, BackendNotificationService backendNotificationService, UserMessageLogDao userMessageLogDao, PModeProvider pModeProvider, PullMessageService pullMessageService, PModeService pModeService, PModeServiceHelper pModeServiceHelper, UserMessageDefaultService userMessageService, UserMessageDao userMessageDao, AuditService auditService) {
+    public UserMessageDefaultRestoreService(MessageExchangeService messageExchangeService, BackendNotificationService backendNotificationService,
+                                            UserMessageLogDao userMessageLogDao, PModeProvider pModeProvider, PullMessageService pullMessageService,
+                                            PModeService pModeService, PModeServiceHelper pModeServiceHelper, UserMessageDefaultService userMessageService,
+                                            UserMessageDao userMessageDao, AuditService auditService) {
         this.messageExchangeService = messageExchangeService;
         this.backendNotificationService = backendNotificationService;
         this.userMessageLogDao = userMessageLogDao;

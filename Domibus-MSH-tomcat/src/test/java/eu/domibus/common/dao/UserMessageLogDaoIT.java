@@ -626,6 +626,7 @@ public class UserMessageLogDaoIT extends AbstractIT {
     }
 
     @Test
+    @Transactional
     public void findMessagesToDeleteInFinalStatus() {
         messageDaoTestUtil.clear();
 
@@ -661,6 +662,7 @@ public class UserMessageLogDaoIT extends AbstractIT {
 
 
     @Test
+    @Transactional
     public void findMessagesToDeleteNotInFinalStatus() {
         messageDaoTestUtil.clear();
 

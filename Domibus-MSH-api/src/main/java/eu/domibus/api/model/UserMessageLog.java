@@ -33,9 +33,8 @@ import java.util.Date;
                 query = "SELECT new eu.domibus.api.model.UserMessageLogDto(um.entityId,um.messageId,uml.backend)"+
                         "FROM UserMessageLog uml                                                                        " +
                         "INNER JOIN uml.userMessage um  " +
-                        "INNER JOIN uml.messageStatus mstat "+
                         "INNER JOIN um.mpc mpc "+
-                        "where (mstat.messageStatus = eu.domibus.api.model.MessageStatus.DELETED )        " +
+                        "where (uml.messageStatus.entityId IN :MSG_STATUS_ID )        " +
                         "and mpc.value = :MPC                                                                        " +
                         "and uml.deleted IS NOT NULL                                                                    " +
                         "and uml.deleted < :DATE                                                                      " +
@@ -93,31 +92,28 @@ import java.util.Date;
                 query = "SELECT new eu.domibus.api.model.UserMessageLogDto(um.entityId,um.messageId,uml.backend)"+
                         "FROM UserMessageLog uml                                                                        " +
                         "INNER JOIN uml.userMessage um  " +
-                        "INNER JOIN uml.messageStatus mstat "+
                         "INNER JOIN um.mpc mpc "+
-                        "where (mstat.messageStatus = eu.domibus.api.model.MessageStatus.RECEIVED or mstat.messageStatus = eu.domibus.api.model.MessageStatus.RECEIVED_WITH_WARNINGS)        " +
-                        "and mpc.value = :MPC                                                                        " +
-                        "and uml.deleted is null                                                                 " +
-                        "and uml.received < :DATE                                                                     "+
+                        "where uml.messageStatus.entityId IN :MSG_STATUS_IDs                                            " +
+                        "and mpc.value = :MPC                                                                           " +
+                        "and uml.deleted is null                                                                        " +
+                        "and uml.received < :DATE                                                                       " +
                         "and ((:EARCHIVE_IS_ACTIVE = true and uml.archived is not null) or :EARCHIVE_IS_ACTIVE = false)"),
         @NamedQuery(name = "UserMessageLog.findDownloadedUserMessagesOlderThan",
                 query = "SELECT new eu.domibus.api.model.UserMessageLogDto(um.entityId,um.messageId,uml.backend)"+
                         "FROM UserMessageLog uml                                                                        " +
                         "INNER JOIN uml.userMessage um  " +
-                        "INNER JOIN uml.messageStatus mstat "+
                         "INNER JOIN um.mpc mpc "+
-                        "where (mstat.messageStatus = eu.domibus.api.model.MessageStatus.DOWNLOADED)        " +
-                        "and mpc.value = :MPC                                                                        " +
+                        "where uml.messageStatus.entityId IN :MSG_STATUS_IDs                                            " +
+                        "and mpc.value = :MPC                                                                           " +
                         "and uml.downloaded is not null                                                                 " +
-                        "and uml.downloaded < :DATE                                                                     "+
+                        "and uml.downloaded < :DATE                                                                     " +
                         "and ((:EARCHIVE_IS_ACTIVE = true and uml.archived is not null) or :EARCHIVE_IS_ACTIVE = false)"),
         @NamedQuery(name = "UserMessageLog.findSentUserMessagesWithPayloadNotClearedOlderThan",
                 query = "SELECT new eu.domibus.api.model.UserMessageLogDto(um.entityId,um.messageId,uml.backend)"+
                         "FROM UserMessageLog uml                                                                        " +
                         "INNER JOIN uml.userMessage um  " +
-                        "INNER JOIN uml.messageStatus mstat "+
                         "INNER JOIN um.mpc mpc "+
-                        "where (mstat.messageStatus = eu.domibus.api.model.MessageStatus.ACKNOWLEDGED or mstat.messageStatus = eu.domibus.api.model.MessageStatus.SEND_FAILURE)        " +
+                        "where uml.messageStatus.entityId IN :MSG_STATUS_IDs                                            " +
                         "and mpc.value = :MPC                                                                           " +
                         "and uml.deleted is null                                                                        " +
                         "and uml.modificationTime is not null                                                                 " +
@@ -127,12 +123,11 @@ import java.util.Date;
                 query = "SELECT new eu.domibus.api.model.UserMessageLogDto(um.entityId,um.messageId,uml.backend)"+
                         "FROM UserMessageLog uml                                                                        " +
                         "INNER JOIN uml.userMessage um  " +
-                        "INNER JOIN uml.messageStatus mstat "+
                         "INNER JOIN um.mpc mpc "+
-                        "where (mstat.messageStatus = eu.domibus.api.model.MessageStatus.ACKNOWLEDGED or mstat.messageStatus = eu.domibus.api.model.MessageStatus.SEND_FAILURE)        " +
-                        "and mpc.value = :MPC                                                                        " +
-                        "and uml.modificationTime is not null                                                                 " +
-                        "and uml.modificationTime < :DATE                                                                     "+
+                        "where uml.messageStatus.entityId IN :MSG_STATUS_IDs                                            " +
+                        "and mpc.value = :MPC                                                                           " +
+                        "and uml.modificationTime is not null                                                           " +
+                        "and uml.modificationTime < :DATE                                                               " +
                         "and ((:EARCHIVE_IS_ACTIVE = true and uml.archived is not null) or :EARCHIVE_IS_ACTIVE = false)"),
         @NamedQuery(name = "UserMessageLog.findAllMessages",
                 query = "SELECT um.entityId                 as " + UserMessageLogDto.ENTITY_ID + "             ,     " +

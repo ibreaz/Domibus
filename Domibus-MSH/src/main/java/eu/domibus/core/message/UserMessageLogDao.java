@@ -3,6 +3,7 @@ package eu.domibus.core.message;
 import eu.domibus.api.model.*;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.core.earchive.EArchiveBatchUserMessage;
+import eu.domibus.core.message.dictionary.MshRoleDao;
 import eu.domibus.core.message.dictionary.NotificationStatusDao;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
@@ -58,19 +59,23 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
 
     private final ReprogrammableService reprogrammableService;
 
+    private final MshRoleDao mshRoleDao;
+
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(UserMessageLogDao.class);
 
     public UserMessageLogDao(DateUtil dateUtil,
                              UserMessageLogInfoFilter userMessageLogInfoFilter,
                              MessageStatusDao messageStatusDao,
                              NotificationStatusDao notificationStatusDao,
-                             ReprogrammableService reprogrammableService) {
+                             ReprogrammableService reprogrammableService,
+                             MshRoleDao mshRoleDao) {
         super(UserMessageLog.class);
         this.dateUtil = dateUtil;
         this.userMessageLogInfoFilter = userMessageLogInfoFilter;
         this.messageStatusDao = messageStatusDao;
         this.notificationStatusDao = notificationStatusDao;
         this.reprogrammableService = reprogrammableService;
+        this.mshRoleDao = mshRoleDao;
     }
 
     public List<Long> findRetryMessages(final long minEntityId, final long maxEntityId) {
@@ -261,7 +266,9 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
     public UserMessageLog findByMessageId(String messageId, MSHRole mshRole) {
         TypedQuery<UserMessageLog> query = this.em.createNamedQuery("UserMessageLog.findByMessageIdAndRole", UserMessageLog.class);
         query.setParameter(STR_MESSAGE_ID, messageId);
-        query.setParameter("MSH_ROLE", mshRole);
+
+        MSHRoleEntity roleEntity = mshRoleDao.findByValue(mshRole);
+        query.setParameter("MSH_ROLE_ID", roleEntity.getEntityId());
 
         UserMessageLog userMessageLog = DataAccessUtils.singleResult(query.getResultList());
         if (userMessageLog == null) {

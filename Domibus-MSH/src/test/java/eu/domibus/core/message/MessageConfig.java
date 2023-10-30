@@ -19,7 +19,7 @@ public class MessageConfig {
                                                MessageStatusDao messageStatusDao,
                                                NotificationStatusDao notificationStatusDao,
                                                ReprogrammableService reprogrammableService) {
-        return new UserMessageLogDao(dateUtil, userMessageLogInfoFilter, messageStatusDao, notificationStatusDao, reprogrammableService);
+        return new UserMessageLogDao(dateUtil, userMessageLogInfoFilter, messageStatusDao, notificationStatusDao, reprogrammableService, mshRoleDao);
     }
 
     @Bean

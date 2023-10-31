@@ -150,8 +150,8 @@ public class TestService {
     public TestServiceMessageInfoRO getLastTestSent(String senderPartyId, String partyId) {
         LOG.debug("Getting last sent test message for partyId [{}]", partyId);
 
-        List<Long> fromPartyIds = partyIdDao.searchByValue(senderPartyId).stream().map(AbstractBaseEntity::getEntityId).collect(Collectors.toList());
-        List<Long> toPartyIds = partyIdDao.searchByValue(partyId).stream().map(AbstractBaseEntity::getEntityId).collect(Collectors.toList());
+        List<Long> fromPartyIds = getPartyIds(senderPartyId);
+        List<Long> toPartyIds = getPartyIds(partyId);
 
         ActionEntity actionEntity = actionDictionaryService.findOrCreateAction(Ebms3Constants.TEST_ACTION);
         UserMessage userMessage = userMessageDao.findLastTestMessage(fromPartyIds, toPartyIds, actionEntity.getEntityId());
@@ -205,8 +205,8 @@ public class TestService {
         } else {
             // if userMessageId is not provided, find the most recent signal message received for a test message
             ActionEntity actionEntity = actionDictionaryService.findOrCreateAction(Ebms3Constants.TEST_ACTION);
-            List<Long> fromPartyIds = partyIdDao.searchByValue(senderPartyId).stream().map(AbstractBaseEntity::getEntityId).collect(Collectors.toList());
-            List<Long> toPartyIds = partyIdDao.searchByValue(partyId).stream().map(AbstractBaseEntity::getEntityId).collect(Collectors.toList());
+            List<Long> fromPartyIds = getPartyIds(senderPartyId);
+            List<Long> toPartyIds = getPartyIds(partyId);
 
             signalMessage = signalMessageDao.findLastTestMessage(fromPartyIds, toPartyIds, actionEntity.getEntityId());
             if (signalMessage == null) {
@@ -216,6 +216,10 @@ public class TestService {
         }
 
         return getTestServiceMessageInfoRO(partyId, signalMessage);
+    }
+
+    private List<Long> getPartyIds(String senderPartyId) {
+        return partyIdDao.searchByValue(senderPartyId).stream().map(AbstractBaseEntity::getEntityId).collect(Collectors.toList());
     }
 
     protected void validateReceiver(String receiverParty) {

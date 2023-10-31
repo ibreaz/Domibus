@@ -492,7 +492,7 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
             LOG.debug("count unarchived messages result [{}]", result);
             return result;
         } catch (NoResultException nre) {
-            LOG.warn("Could not count unarchived messages for partition [{}], result [{}]", partitionName, nre);
+            LOG.warn("Could not count unarchived messages for partition [{}], result:", partitionName, nre);
             return -1;
         }
     }
@@ -510,7 +510,7 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
             LOG.debug("count by message status result [{}]", result);
             return result;
         } catch (NoResultException nre) {
-            LOG.warn("Could not count in progress messages for partition [{}], result [{}]", partitionName, nre);
+            LOG.warn("Could not count in progress messages for partition [{}], result:", partitionName, nre);
             return -1;
         }
     }

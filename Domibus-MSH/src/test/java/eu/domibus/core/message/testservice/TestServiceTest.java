@@ -12,6 +12,7 @@ import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.message.dictionary.ActionDictionaryService;
+import eu.domibus.core.message.dictionary.PartyIdDao;
 import eu.domibus.core.message.signal.SignalMessageDao;
 import eu.domibus.core.message.signal.SignalMessageLogDao;
 import eu.domibus.core.plugin.handler.DatabaseMessageHandler;
@@ -27,6 +28,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.ExpectedException;
 import org.junit.runner.RunWith;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import javax.activation.DataSource;
 import java.io.IOException;
@@ -83,6 +85,9 @@ public class TestServiceTest {
 
     @Injectable
     DatabaseMessageHandler databaseMessageHandler;
+
+    @Injectable
+    private PartyIdDao partyIdDao;
 
     @Rule
     public ExpectedException thrown = ExpectedException.none();

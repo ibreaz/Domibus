@@ -133,6 +133,11 @@
                 <constraints primaryKey="true" primaryKeyName="PK_TB_VERSION"/>
             </column>
         </addColumn>
+        <addColumn tableName="TB_USER_ROLES_AUD">
+            <column name="ID_PK" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" primaryKeyName="PK_TB_USER_ROLES_AUD"/>
+            </column>
+        </addColumn>
     </changeSet>
 
     <!-- this file must be included in every future changelog-xx-delta.xml or changelog-multi-tenancy-xx-delta.xml -->

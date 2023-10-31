@@ -1,4 +1,5 @@
 Domibus 5.0.7
+- Added property domibus.security.provider.bouncyCastle.position to define the position of the Bouncy Castle in the security providers list
 - New worker which reschedules unsent messages stuck in SEND_ENQUEUED and WAITING_FOR_RETRY statuses
 Domibus 5.0.6
 - Performance improvements for message exchange and the Messages page of the Admin Console

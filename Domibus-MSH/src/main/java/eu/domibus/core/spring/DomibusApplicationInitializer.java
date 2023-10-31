@@ -34,6 +34,7 @@ import javax.servlet.*;
 import java.io.File;
 import java.io.IOException;
 import java.net.MalformedURLException;
+import java.nio.file.Paths;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -55,13 +56,19 @@ public class DomibusApplicationInitializer implements WebApplicationInitializer 
     @Override
     public void onStartup(ServletContext servletContext) throws ServletException {
         String domibusConfigLocation = new DomibusConfigLocationProvider().getDomibusConfigLocation(servletContext);
-        LOG.debug("Configured property [{}] with value [{}]", DomibusPropertyMetadataManagerSPI.DOMIBUS_CONFIG_LOCATION, domibusConfigLocation);
+        String normalizedDomibusConfigLocation = Paths.get(domibusConfigLocation).normalize().toString();
+        LOG.debug("Configured property [{}] with value [{}]", DomibusPropertyMetadataManagerSPI.DOMIBUS_CONFIG_LOCATION, normalizedDomibusConfigLocation);
 
         configureLogging(domibusConfigLocation);
 
-        BouncyCastleInitializer bouncyCastleInitializer = new BouncyCastleInitializer();
-        bouncyCastleInitializer.registerBouncyCastle();
-        bouncyCastleInitializer.checkStrengthJurisdictionPolicyLevel();
+        try {
+            DomibusPropertiesPropertySource propertySource = createDomibusPropertiesPropertySource(normalizedDomibusConfigLocation);
+            BouncyCastleInitializer bouncyCastleInitializer = new BouncyCastleInitializer(propertySource);
+            bouncyCastleInitializer.registerBouncyCastle();
+            bouncyCastleInitializer.checkStrengthJurisdictionPolicyLevel();
+        } catch (IOException e) {
+            throw new ServletException("Error creating property source for " + normalizedDomibusConfigLocation, e);
+        }
 
         PluginClassLoader pluginClassLoader = createPluginClassLoader(domibusConfigLocation);
         Thread.currentThread().setContextClassLoader(pluginClassLoader);

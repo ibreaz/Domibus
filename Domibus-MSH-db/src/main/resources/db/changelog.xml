@@ -2887,6 +2887,9 @@
                                  referencedTableName="TB_USER_ROLE"/>
 
         <createTable tableName="TB_USER_ROLES_AUD">
+            <column name="ID_PK" type="BIGINT">
+                <constraints primaryKey="true" primaryKeyName="PK_USER_ROLES_AUD"/>
+            </column>
             <column name="REV" type="BIGINT"/>
             <column name="REVTYPE" type="TINYINT"/>
             <column name="USER_ID" type="BIGINT"/>

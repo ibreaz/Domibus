@@ -3,10 +3,7 @@ package eu.domibus.core.message.testservice;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.domibus.api.ebms3.Ebms3Constants;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
-import eu.domibus.api.model.ActionEntity;
-import eu.domibus.api.model.SignalMessage;
-import eu.domibus.api.model.UserMessage;
-import eu.domibus.api.model.UserMessageLog;
+import eu.domibus.api.model.*;
 import eu.domibus.api.party.PartyService;
 import eu.domibus.common.model.configuration.Agreement;
 import eu.domibus.common.model.configuration.Party;
@@ -15,6 +12,7 @@ import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.message.dictionary.ActionDictionaryService;
+import eu.domibus.core.message.dictionary.PartyIdDao;
 import eu.domibus.core.message.signal.SignalMessageDao;
 import eu.domibus.core.plugin.handler.DatabaseMessageHandler;
 import eu.domibus.core.pmode.provider.PModeProvider;
@@ -76,6 +74,9 @@ public class TestService {
 
     @Autowired
     private ActionDictionaryService actionDictionaryService;
+
+    @Autowired
+    private PartyIdDao partyIdDao;
 
     @Autowired
     private PartyService partyService;
@@ -141,7 +142,6 @@ public class TestService {
     /**
      * This method retrieves the last test Sent User Message for the given party Id
      *
-     *
      * @param senderPartyId
      * @param partyId
      * @return TestServiceMessageInfoRO
@@ -150,8 +150,11 @@ public class TestService {
     public TestServiceMessageInfoRO getLastTestSent(String senderPartyId, String partyId) {
         LOG.debug("Getting last sent test message for partyId [{}]", partyId);
 
+        List<Long> fromPartyIds = partyIdDao.searchByValue(senderPartyId).stream().map(AbstractBaseEntity::getEntityId).collect(Collectors.toList());
+        List<Long> toPartyIds = partyIdDao.searchByValue(partyId).stream().map(AbstractBaseEntity::getEntityId).collect(Collectors.toList());
+
         ActionEntity actionEntity = actionDictionaryService.findOrCreateAction(Ebms3Constants.TEST_ACTION);
-        UserMessage userMessage = userMessageDao.findLastTestMessage(senderPartyId, partyId, actionEntity);
+        UserMessage userMessage = userMessageDao.findLastTestMessage(fromPartyIds, toPartyIds, actionEntity.getEntityId());
         if (userMessage == null) {
             LOG.debug("Could not find last user message for party [{}]", partyId);
             return null;
@@ -165,7 +168,7 @@ public class TestService {
      * This method is to get the last Received Signal Message for a test message for the given party Id and User MessageId,
      * including errors if an acceptable signal message cannot be found.
      *
-     * @param partyId, userMessageId
+     * @param partyId,      userMessageId
      * @param senderPartyId
      * @return TestServiceMessageInfoRO
      * @throws TestServiceException
@@ -183,7 +186,7 @@ public class TestService {
     /**
      * This method retrieves the last Received Signal Message for a test message for the given party Id and User MessageId
      *
-     * @param partyId, userMessageId
+     * @param partyId,      userMessageId
      * @param senderPartyId
      * @return TestServiceMessageInfoRO
      */
@@ -202,7 +205,10 @@ public class TestService {
         } else {
             // if userMessageId is not provided, find the most recent signal message received for a test message
             ActionEntity actionEntity = actionDictionaryService.findOrCreateAction(Ebms3Constants.TEST_ACTION);
-            signalMessage = signalMessageDao.findLastTestMessage(senderPartyId, partyId, actionEntity);
+            List<Long> fromPartyIds = partyIdDao.searchByValue(senderPartyId).stream().map(AbstractBaseEntity::getEntityId).collect(Collectors.toList());
+            List<Long> toPartyIds = partyIdDao.searchByValue(partyId).stream().map(AbstractBaseEntity::getEntityId).collect(Collectors.toList());
+
+            signalMessage = signalMessageDao.findLastTestMessage(fromPartyIds, toPartyIds, actionEntity.getEntityId());
             if (signalMessage == null) {
                 LOG.debug("Could not find any signal message from party [{}]", partyId);
                 return null;

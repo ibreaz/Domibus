@@ -146,11 +146,11 @@ public class UserMessageDao extends BasicDao<UserMessage> {
         return result;
     }
     
-    public UserMessage findLastTestMessage(String senderPartyId, String partyId, ActionEntity actionEntity) {
+    public UserMessage findLastTestMessage(List<Long> fromPartyIds, List<Long> toPartyIds, Long actionEntityId) {
         final TypedQuery<UserMessage> query = this.em.createNamedQuery("UserMessage.findTestMessageDesc", UserMessage.class);
-        query.setParameter("SENDER_PARTY_ID", senderPartyId);
-        query.setParameter("PARTY_ID", partyId);
-        query.setParameter("ACTION_ID", actionEntity.getEntityId());
+        query.setParameter("SENDER_PARTY_IDS", fromPartyIds);
+        query.setParameter("PARTY_IDS", toPartyIds);
+        query.setParameter("ACTION_ID", actionEntityId);
         query.setMaxResults(1);
         return DataAccessUtils.singleResult(query.getResultList());
     }

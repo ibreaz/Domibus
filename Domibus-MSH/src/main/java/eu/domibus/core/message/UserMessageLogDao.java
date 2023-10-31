@@ -304,7 +304,7 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
                                                          List<Long> msgStatusIds) {
         Query query = em.createNamedQuery(queryName);
         query.setParameter("DATE", startDate);
-        query.setParameter("MPC", mpcId);
+        query.setParameter("MPC_ID", mpcId);
         query.setParameter("EARCHIVE_IS_ACTIVE", eArchiveIsActive);
         query.setParameter("MSG_STATUS_IDs", msgStatusIds);
 

@@ -33,7 +33,7 @@ import java.util.Date;
                 query = "SELECT new eu.domibus.api.model.UserMessageLogDto(um.entityId,um.messageId,uml.backend)"+
                         "FROM UserMessageLog uml                                                                        " +
                         "INNER JOIN uml.userMessage um  " +
-                        "where (uml.messageStatus.entityId IN :MSG_STATUS_ID )        " +
+                        "where (uml.messageStatus.entityId IN :MSG_STATUS_IDs )        " +
                         "and um.mpc.entityId = :MPC_ID                                                                        " +
                         "and uml.deleted IS NOT NULL                                                                    " +
                         "and uml.deleted < :DATE                                                                      " +

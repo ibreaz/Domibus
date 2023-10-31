@@ -56,7 +56,7 @@ public class TestServiceIT {
 
     @Injectable
     private PartyIdDao partyIdDao;
-    
+
     @Test
     public void createSubmission() throws IOException {
         // GIVEN

@@ -107,6 +107,7 @@ public class DefaultDomainCryptoServiceSpiImpl extends Merlin implements DomainC
 
     public void init() {
         LOG.debug("Initializing the certificate provider for domain [{}]", domain);
+
         try {
             initTrustStore();
         } catch (Exception ex) {
@@ -117,9 +118,12 @@ public class DefaultDomainCryptoServiceSpiImpl extends Merlin implements DomainC
         } catch (Exception ex) {
             LOG.error("Exception while trying to initialize the domibus keystore", ex);
         }
+
+        LOG.trace("Security provider for keystore: [{}]", this.getKeyStore() == null ? null : this.getKeyStore().getProvider());
+        LOG.trace("Security provider for truststore: [{}]", this.getTrustStore() == null ? null : this.getTrustStore().getProvider());
         LOG.debug("Finished initializing the certificate provider for domain [{}]", domain);
     }
-    
+
     @Override
     public X509Certificate getCertificateFromKeyStore(String alias) throws KeyStoreException {
         return (X509Certificate) getKeyStore().getCertificate(alias);

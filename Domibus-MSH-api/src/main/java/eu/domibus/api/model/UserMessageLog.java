@@ -33,9 +33,8 @@ import java.util.Date;
                 query = "SELECT new eu.domibus.api.model.UserMessageLogDto(um.entityId,um.messageId,uml.backend)"+
                         "FROM UserMessageLog uml                                                                        " +
                         "INNER JOIN uml.userMessage um  " +
-                        "INNER JOIN um.mpc mpc "+
                         "where (uml.messageStatus.entityId IN :MSG_STATUS_ID )        " +
-                        "and mpc.value = :MPC                                                                        " +
+                        "and um.mpc.entityId = :MPC_ID                                                                        " +
                         "and uml.deleted IS NOT NULL                                                                    " +
                         "and uml.deleted < :DATE                                                                      " +
                         "and ((:EARCHIVE_IS_ACTIVE = true and uml.archived is not null) or :EARCHIVE_IS_ACTIVE = false)"),
@@ -92,9 +91,8 @@ import java.util.Date;
                 query = "SELECT new eu.domibus.api.model.UserMessageLogDto(um.entityId,um.messageId,uml.backend)"+
                         "FROM UserMessageLog uml                                                                        " +
                         "INNER JOIN uml.userMessage um  " +
-                        "INNER JOIN um.mpc mpc "+
                         "where uml.messageStatus.entityId IN :MSG_STATUS_IDs                                            " +
-                        "and mpc.value = :MPC                                                                           " +
+                        "and um.mpc.entityId = :MPC_ID                                                                     " +
                         "and uml.deleted is null                                                                        " +
                         "and uml.received < :DATE                                                                       " +
                         "and ((:EARCHIVE_IS_ACTIVE = true and uml.archived is not null) or :EARCHIVE_IS_ACTIVE = false)"),
@@ -102,9 +100,8 @@ import java.util.Date;
                 query = "SELECT new eu.domibus.api.model.UserMessageLogDto(um.entityId,um.messageId,uml.backend)"+
                         "FROM UserMessageLog uml                                                                        " +
                         "INNER JOIN uml.userMessage um  " +
-                        "INNER JOIN um.mpc mpc "+
                         "where uml.messageStatus.entityId IN :MSG_STATUS_IDs                                            " +
-                        "and mpc.value = :MPC                                                                           " +
+                        "and um.mpc.entityId = :MPC_ID                                                                     " +
                         "and uml.downloaded is not null                                                                 " +
                         "and uml.downloaded < :DATE                                                                     " +
                         "and ((:EARCHIVE_IS_ACTIVE = true and uml.archived is not null) or :EARCHIVE_IS_ACTIVE = false)"),
@@ -112,9 +109,8 @@ import java.util.Date;
                 query = "SELECT new eu.domibus.api.model.UserMessageLogDto(um.entityId,um.messageId,uml.backend)"+
                         "FROM UserMessageLog uml                                                                        " +
                         "INNER JOIN uml.userMessage um  " +
-                        "INNER JOIN um.mpc mpc "+
                         "where uml.messageStatus.entityId IN :MSG_STATUS_IDs                                            " +
-                        "and mpc.value = :MPC                                                                           " +
+                        "and um.mpc.entityId = :MPC_ID                                                                     " +
                         "and uml.deleted is null                                                                        " +
                         "and uml.modificationTime is not null                                                                 " +
                         "and uml.modificationTime < :DATE                                                                     "+
@@ -123,9 +119,8 @@ import java.util.Date;
                 query = "SELECT new eu.domibus.api.model.UserMessageLogDto(um.entityId,um.messageId,uml.backend)"+
                         "FROM UserMessageLog uml                                                                        " +
                         "INNER JOIN uml.userMessage um  " +
-                        "INNER JOIN um.mpc mpc "+
                         "where uml.messageStatus.entityId IN :MSG_STATUS_IDs                                            " +
-                        "and mpc.value = :MPC                                                                           " +
+                        "and um.mpc.entityId = :MPC_ID                                                                     " +
                         "and uml.modificationTime is not null                                                           " +
                         "and uml.modificationTime < :DATE                                                               " +
                         "and ((:EARCHIVE_IS_ACTIVE = true and uml.archived is not null) or :EARCHIVE_IS_ACTIVE = false)"),

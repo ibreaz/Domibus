@@ -1,6 +1,7 @@
 package eu.domibus.core.message.signal;
 
 import eu.domibus.api.model.ActionEntity;
+import eu.domibus.api.model.PartyId;
 import eu.domibus.api.model.SignalMessage;
 import eu.domibus.core.dao.BasicDao;
 import eu.domibus.core.metrics.Counter;
@@ -103,11 +104,11 @@ public class SignalMessageDao extends BasicDao<SignalMessage> {
         return signalMessages;
     }
 
-    public SignalMessage findLastTestMessage(List<Long> fromPartyIds, List<Long> toPartyIds, Long actionEntityId) {
+    public SignalMessage findLastTestMessage(List<PartyId> fromPartyIds, List<PartyId> toPartyIds, ActionEntity actionEntity) {
         final TypedQuery<SignalMessage> query = this.em.createNamedQuery("SignalMessage.findTestMessageDesc", SignalMessage.class);
-        query.setParameter("SENDER_PARTY_IDS", fromPartyIds);
-        query.setParameter("PARTY_IDS", toPartyIds);
-        query.setParameter("ACTION_ID", actionEntityId);
+        query.setParameter("SENDER_PARTIES", fromPartyIds);
+        query.setParameter("PARTIES", toPartyIds);
+        query.setParameter("ACTION", actionEntity);
         query.setMaxResults(1);
         return DataAccessUtils.singleResult(query.getResultList());
     }

@@ -44,6 +44,12 @@ public class MessageStatusDao extends SingleValueDictionaryDao<MessageStatusEnti
         return getEntity(messageStatus);
     }
 
+    public List<MessageStatusEntity> getEntitiesOf(List<MessageStatus> statuses) {
+        return statuses.stream()
+                .map(this::findByValue)
+                .collect(Collectors.toList());
+    }
+
     public List<Long> getEntityIdsOf(List<MessageStatus> statuses) {
         return statuses.stream()
                 .map(this::findByValue)

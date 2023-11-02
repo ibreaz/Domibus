@@ -120,14 +120,14 @@ public class UserMessageDaoTestIT extends AbstractIT {
         ActionEntity actionEntity = actionDao.findOrCreateAction(Ebms3Constants.TEST_ACTION);
 
         String senderPartyId = "domibus-blue";
-        List<Long> fromPartyIds = partyIdDao.searchByValue(senderPartyId).stream().map(AbstractBaseEntity::getEntityId).collect(Collectors.toList());
-        List<Long> toPartyIds = partyIdDao.searchByValue(testParty).stream().map(AbstractBaseEntity::getEntityId).collect(Collectors.toList());
+        List<PartyId> fromPartyIds = partyIdDao.searchByValue(senderPartyId);
+        List<PartyId> toPartyIds = partyIdDao.searchByValue(testParty);
 
-        UserMessage userMessage = userMessageDao.findLastTestMessage(fromPartyIds, toPartyIds, actionEntity.getEntityId());
+        UserMessage userMessage = userMessageDao.findLastTestMessage(fromPartyIds, toPartyIds, actionEntity);
         assertNotNull(userMessage);
         assertEquals("msg-test-1", userMessage.getMessageId());
 
-        SignalMessage signalMessage = signalMessageDao.findLastTestMessage(fromPartyIds, toPartyIds, actionEntity.getEntityId());
+        SignalMessage signalMessage = signalMessageDao.findLastTestMessage(fromPartyIds, toPartyIds, actionEntity);
         assertNotNull(signalMessage);
         assertEquals("msg-test-1", signalMessage.getRefToMessageId());
         assertEquals("msg-test-1", signalMessage.getUserMessage().getMessageId());

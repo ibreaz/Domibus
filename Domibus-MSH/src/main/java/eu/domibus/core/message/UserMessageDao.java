@@ -1,9 +1,6 @@
 package eu.domibus.core.message;
 
-import eu.domibus.api.model.ActionEntity;
-import eu.domibus.api.model.DatabasePartition;
-import eu.domibus.api.model.MessageProperty;
-import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.model.*;
 import eu.domibus.core.dao.BasicDao;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
@@ -146,11 +143,11 @@ public class UserMessageDao extends BasicDao<UserMessage> {
         return result;
     }
     
-    public UserMessage findLastTestMessage(List<Long> fromPartyIds, List<Long> toPartyIds, Long actionEntityId) {
+    public UserMessage findLastTestMessage(List<PartyId> fromPartyIds, List<PartyId> toPartyIds, ActionEntity actionEntityId) {
         final TypedQuery<UserMessage> query = this.em.createNamedQuery("UserMessage.findTestMessageDesc", UserMessage.class);
-        query.setParameter("SENDER_PARTY_IDS", fromPartyIds);
-        query.setParameter("PARTY_IDS", toPartyIds);
-        query.setParameter("ACTION_ID", actionEntityId);
+        query.setParameter("SENDER_PARTIES", fromPartyIds);
+        query.setParameter("PARTIES", toPartyIds);
+        query.setParameter("ACTION", actionEntityId);
         query.setMaxResults(1);
         return DataAccessUtils.singleResult(query.getResultList());
     }

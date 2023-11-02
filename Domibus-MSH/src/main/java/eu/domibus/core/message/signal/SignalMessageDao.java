@@ -103,11 +103,11 @@ public class SignalMessageDao extends BasicDao<SignalMessage> {
         return signalMessages;
     }
 
-    public SignalMessage findLastTestMessage(String senderPartyId, String partyId, ActionEntity actionEntity) {
+    public SignalMessage findLastTestMessage(List<Long> fromPartyIds, List<Long> toPartyIds, Long actionEntityId) {
         final TypedQuery<SignalMessage> query = this.em.createNamedQuery("SignalMessage.findTestMessageDesc", SignalMessage.class);
-        query.setParameter("SENDER_PARTY_ID", senderPartyId);
-        query.setParameter("PARTY_ID", partyId);
-        query.setParameter("ACTION_ID", actionEntity.getEntityId());
+        query.setParameter("SENDER_PARTY_IDS", fromPartyIds);
+        query.setParameter("PARTY_IDS", toPartyIds);
+        query.setParameter("ACTION_ID", actionEntityId);
         query.setMaxResults(1);
         return DataAccessUtils.singleResult(query.getResultList());
     }

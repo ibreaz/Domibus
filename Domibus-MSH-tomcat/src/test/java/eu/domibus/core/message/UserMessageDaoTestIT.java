@@ -13,7 +13,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -118,11 +120,14 @@ public class UserMessageDaoTestIT extends AbstractIT {
         ActionEntity actionEntity = actionDao.findOrCreateAction(Ebms3Constants.TEST_ACTION);
 
         String senderPartyId = "domibus-blue";
-        UserMessage userMessage = userMessageDao.findLastTestMessage(senderPartyId, testParty, actionEntity);
+        List<Long> fromPartyIds = partyIdDao.searchByValue(senderPartyId).stream().map(AbstractBaseEntity::getEntityId).collect(Collectors.toList());
+        List<Long> toPartyIds = partyIdDao.searchByValue(testParty).stream().map(AbstractBaseEntity::getEntityId).collect(Collectors.toList());
+
+        UserMessage userMessage = userMessageDao.findLastTestMessage(fromPartyIds, toPartyIds, actionEntity.getEntityId());
         assertNotNull(userMessage);
         assertEquals("msg-test-1", userMessage.getMessageId());
 
-        SignalMessage signalMessage = signalMessageDao.findLastTestMessage(senderPartyId, testParty, actionEntity);
+        SignalMessage signalMessage = signalMessageDao.findLastTestMessage(fromPartyIds, toPartyIds, actionEntity.getEntityId());
         assertNotNull(signalMessage);
         assertEquals("msg-test-1", signalMessage.getRefToMessageId());
         assertEquals("msg-test-1", signalMessage.getUserMessage().getMessageId());

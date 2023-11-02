@@ -3,6 +3,8 @@ package eu.domibus.core.message;
 import eu.domibus.api.model.*;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.core.earchive.EArchiveBatchUserMessage;
+import eu.domibus.core.message.dictionary.MpcDao;
+import eu.domibus.core.message.dictionary.MshRoleDao;
 import eu.domibus.core.message.dictionary.NotificationStatusDao;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
@@ -24,10 +26,7 @@ import javax.persistence.criteria.Predicate;
 import javax.persistence.criteria.Root;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
-import java.util.ArrayList;
-import java.util.Date;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.function.Consumer;
 import java.util.function.IntFunction;
 import java.util.stream.Collectors;
@@ -58,19 +57,27 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
 
     private final ReprogrammableService reprogrammableService;
 
+    private final MshRoleDao mshRoleDao;
+
+    private final MpcDao mpcDao;
+
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(UserMessageLogDao.class);
 
     public UserMessageLogDao(DateUtil dateUtil,
                              UserMessageLogInfoFilter userMessageLogInfoFilter,
                              MessageStatusDao messageStatusDao,
                              NotificationStatusDao notificationStatusDao,
-                             ReprogrammableService reprogrammableService) {
+                             ReprogrammableService reprogrammableService,
+                             MshRoleDao mshRoleDao,
+                             MpcDao mpcDao) {
         super(UserMessageLog.class);
         this.dateUtil = dateUtil;
         this.userMessageLogInfoFilter = userMessageLogInfoFilter;
         this.messageStatusDao = messageStatusDao;
         this.notificationStatusDao = notificationStatusDao;
         this.reprogrammableService = reprogrammableService;
+        this.mshRoleDao = mshRoleDao;
+        this.mpcDao = mpcDao;
     }
 
     public List<Long> findRetryMessages(final long minEntityId, final long maxEntityId) {
@@ -261,7 +268,9 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
     public UserMessageLog findByMessageId(String messageId, MSHRole mshRole) {
         TypedQuery<UserMessageLog> query = this.em.createNamedQuery("UserMessageLog.findByMessageIdAndRole", UserMessageLog.class);
         query.setParameter(STR_MESSAGE_ID, messageId);
-        query.setParameter("MSH_ROLE", mshRole);
+
+        MSHRoleEntity roleEntity = mshRoleDao.findByValue(mshRole);
+        query.setParameter("MSH_ROLE_ID", roleEntity.getEntityId());
 
         UserMessageLog userMessageLog = DataAccessUtils.singleResult(query.getResultList());
         if (userMessageLog == null) {
@@ -271,23 +280,34 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
     }
 
     public List<UserMessageLogDto> getDeletedUserMessagesOlderThan(Date date, String mpc, Integer expiredDeletedMessagesLimit, boolean eArchiveIsActive) {
-        return getMessagesOlderThan(date, mpc, expiredDeletedMessagesLimit, "UserMessageLog.findDeletedUserMessagesOlderThan", eArchiveIsActive);
+        List<Long> msgStatusIDs = messageStatusDao.getEntityIdsOf(Arrays.asList(MessageStatus.DELETED));
+        MpcEntity mpcEntity = mpcDao.findMpc(mpc);
+        return getMessagesOlderThan(date, mpcEntity.getEntityId(), expiredDeletedMessagesLimit, "UserMessageLog.findDeletedUserMessagesOlderThan",
+                eArchiveIsActive, msgStatusIDs);
     }
 
     public List<UserMessageLogDto> getUndownloadedUserMessagesOlderThan(Date date, String mpc, Integer expiredNotDownloadedMessagesLimit, boolean eArchiveIsActive) {
-        return getMessagesOlderThan(date, mpc, expiredNotDownloadedMessagesLimit, "UserMessageLog.findUndownloadedUserMessagesOlderThan", eArchiveIsActive);
+        List<Long> msgStatusIDs = messageStatusDao.getEntityIdsOf(Arrays.asList(MessageStatus.RECEIVED, MessageStatus.RECEIVED_WITH_WARNINGS));
+        MpcEntity mpcEntity = mpcDao.findMpc(mpc);
+        return getMessagesOlderThan(date, mpcEntity.getEntityId(), expiredNotDownloadedMessagesLimit, "UserMessageLog.findUndownloadedUserMessagesOlderThan",
+                eArchiveIsActive, msgStatusIDs);
     }
 
     public List<UserMessageLogDto> getDownloadedUserMessagesOlderThan(Date date, String mpc, Integer expiredDownloadedMessagesLimit, boolean eArchiveIsActive) {
-        return getMessagesOlderThan(date, mpc, expiredDownloadedMessagesLimit, "UserMessageLog.findDownloadedUserMessagesOlderThan", eArchiveIsActive);
-
+        List<Long> msgStatusIDs = messageStatusDao.getEntityIdsOf(Arrays.asList(MessageStatus.DOWNLOADED));
+        MpcEntity mpcEntity = mpcDao.findMpc(mpc);
+        return getMessagesOlderThan(date, mpcEntity.getEntityId(), expiredDownloadedMessagesLimit, "UserMessageLog.findDownloadedUserMessagesOlderThan",
+                eArchiveIsActive, msgStatusIDs);
     }
 
-    private List<UserMessageLogDto> getMessagesOlderThan(Date startDate, String mpc, Integer expiredMessagesLimit, String queryName, boolean eArchiveIsActive) {
+    private List<UserMessageLogDto> getMessagesOlderThan(Date startDate, long mpcId, Integer expiredMessagesLimit, String queryName, boolean eArchiveIsActive,
+                                                         List<Long> msgStatusIds) {
         Query query = em.createNamedQuery(queryName);
         query.setParameter("DATE", startDate);
-        query.setParameter("MPC", mpc);
+        query.setParameter("MPC_ID", mpcId);
         query.setParameter("EARCHIVE_IS_ACTIVE", eArchiveIsActive);
+        query.setParameter("MSG_STATUS_IDs", msgStatusIds);
+
         query.setMaxResults(expiredMessagesLimit);
         return query.getResultList();
 
@@ -295,7 +315,10 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
 
     public List<UserMessageLogDto> getSentUserMessagesOlderThan(Date date, String mpc, Integer expiredSentMessagesLimit, boolean isDeleteMessageMetadata, boolean eArchiveIsActive) {
         if (isDeleteMessageMetadata) {
-            return getMessagesOlderThan(date, mpc, expiredSentMessagesLimit, "UserMessageLog.findSentUserMessagesOlderThan", eArchiveIsActive);
+            List<Long> msgStatusIDs = messageStatusDao.getEntityIdsOf(Arrays.asList(MessageStatus.ACKNOWLEDGED, MessageStatus.SEND_FAILURE));
+            MpcEntity mpcEntity = mpcDao.findMpc(mpc);
+            return getMessagesOlderThan(date, mpcEntity.getEntityId(), expiredSentMessagesLimit, "UserMessageLog.findSentUserMessagesOlderThan",
+                    eArchiveIsActive, msgStatusIDs);
         }
         // return only messages with payload not already cleared
         return getSentUserMessagesWithPayloadNotClearedOlderThan(date, mpc, expiredSentMessagesLimit, eArchiveIsActive);
@@ -347,7 +370,10 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
     }
 
     protected List<UserMessageLogDto> getSentUserMessagesWithPayloadNotClearedOlderThan(Date date, String mpc, Integer expiredSentMessagesLimit, boolean eArchiveIsActive) {
-        return getMessagesOlderThan(date, mpc, expiredSentMessagesLimit, "UserMessageLog.findSentUserMessagesWithPayloadNotClearedOlderThan", eArchiveIsActive);
+        List<Long> msgStatusIDs = messageStatusDao.getEntityIdsOf(Arrays.asList(MessageStatus.ACKNOWLEDGED, MessageStatus.SEND_FAILURE));
+        MpcEntity mpcEntity = mpcDao.findMpc(mpc);
+        return getMessagesOlderThan(date, mpcEntity.getEntityId(), expiredSentMessagesLimit, "UserMessageLog.findSentUserMessagesWithPayloadNotClearedOlderThan",
+                eArchiveIsActive, msgStatusIDs);
     }
 
     @Transactional(readOnly = true)
@@ -359,10 +385,9 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
     public int getMessagesNewerThan(Date startDate, String mpc, MessageStatus messageStatus, String partitionName) {
         String sqlString = "select count(*) from " +
                 "             TB_USER_MESSAGE_LOG PARTITION ($PARTITION) " +
-                "             inner join  TB_USER_MESSAGE PARTITION ($PARTITION) on TB_USER_MESSAGE_LOG.ID_PK=TB_USER_MESSAGE.ID_PK" +
-                "             inner join  TB_D_MPC on TB_USER_MESSAGE.MPC_ID_FK=TB_D_MPC.ID_PK" +
+                "             inner join TB_USER_MESSAGE PARTITION ($PARTITION) on TB_USER_MESSAGE_LOG.ID_PK=TB_USER_MESSAGE.ID_PK" +
                 "             where TB_USER_MESSAGE_LOG.MESSAGE_STATUS_ID_FK=:MESSAGESTATUS_ID" +
-                "             and TB_D_MPC.VALUE=:MPC";
+                "             and TB_USER_MESSAGE.MPC_ID_FK=:MPC_ID";
         if (startDate != null) {
             sqlString += "    and TB_USER_MESSAGE_LOG.$DATE_COLUMN is not null" +
                     "         and TB_USER_MESSAGE_LOG.$DATE_COLUMN > :STARTDATE";
@@ -373,7 +398,9 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
 
         LOG.trace("sqlString to find non expired messages: [{}]", sqlString);
         final Query countQuery = em.createNativeQuery(sqlString);
-        countQuery.setParameter("MPC", mpc);
+
+        MpcEntity mpcEntity = mpcDao.findMpc(mpc);
+        countQuery.setParameter("MPC_ID", mpcEntity.getEntityId());
 
         MessageStatusEntity statusEntity = messageStatusDao.findByValue(messageStatus);
         countQuery.setParameter("MESSAGESTATUS_ID", statusEntity.getEntityId());
@@ -465,7 +492,7 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
             LOG.debug("count unarchived messages result [{}]", result);
             return result;
         } catch (NoResultException nre) {
-            LOG.warn("Could not count unarchived messages for partition [{}], result [{}]", partitionName, nre);
+            LOG.warn("Could not count unarchived messages for partition [{}], result:", partitionName, nre);
             return -1;
         }
     }
@@ -483,7 +510,7 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
             LOG.debug("count by message status result [{}]", result);
             return result;
         } catch (NoResultException nre) {
-            LOG.warn("Could not count in progress messages for partition [{}], result [{}]", partitionName, nre);
+            LOG.warn("Could not count in progress messages for partition [{}], result:", partitionName, nre);
             return -1;
         }
     }

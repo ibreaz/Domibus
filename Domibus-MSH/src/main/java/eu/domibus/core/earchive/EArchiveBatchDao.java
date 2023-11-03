@@ -4,6 +4,7 @@ import eu.domibus.api.earchive.EArchiveBatchFilter;
 import eu.domibus.api.earchive.EArchiveBatchStatus;
 import eu.domibus.api.earchive.EArchiveRequestType;
 import eu.domibus.api.model.MessageStatus;
+import eu.domibus.api.model.MessageStatusEntity;
 import eu.domibus.core.dao.BasicDao;
 import eu.domibus.core.message.MessageStatusDao;
 import eu.domibus.core.util.QueryUtil;
@@ -114,7 +115,15 @@ public class EArchiveBatchDao extends BasicDao<EArchiveBatchEntity> {
         query.setParameter("MAX_ENTITY_ID", endMessageId);
         query.setParameter("STATUSES", messageStatusDao.getEntitiesOf(MessageStatus.getSuccessfulStates()));
         queryUtil.setPaginationParametersToQuery(query, pageStart, pageSize);
-        return query.getResultList();
+
+        List<EArchiveBatchUserMessage> res =  query.getResultList();
+        res.forEach(eArchiveBatchUserMessage -> {
+            MessageStatusEntity entity = messageStatusDao.read(eArchiveBatchUserMessage.getMessageStatusId());
+            if (entity != null) {
+                eArchiveBatchUserMessage.setMessageStatus(entity.getMessageStatus());
+            }
+        });
+        return res;
     }
 
     public Long getNotArchivedMessageCountForPeriod(Long startMessageId, Long endMessageId) {

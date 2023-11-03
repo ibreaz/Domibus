@@ -104,7 +104,18 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
         query.setParameter("STATUSES", messageStatusDao.getEntitiesOf(MessageStatus.getSuccessfulStates()));
         query.setMaxResults(batchMaxSize);
 
-        return query.getResultList();
+        List<EArchiveBatchUserMessage> res = query.getResultList();
+        addStatus(res);
+        return res;
+    }
+
+    private void addStatus(List<EArchiveBatchUserMessage> list) {
+        list.forEach(eArchiveBatchUserMessage -> {
+            MessageStatusEntity entity = messageStatusDao.read(eArchiveBatchUserMessage.getMessageStatusId());
+            if (entity != null) {
+                eArchiveBatchUserMessage.setMessageStatus(entity.getMessageStatus());
+            }
+        });
     }
 
     public List<EArchiveBatchUserMessage> findMessagesNotFinalAsc(long lastUserMessageLogId, long maxEntityIdToArchived) {
@@ -117,7 +128,9 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
         query.setParameter("MAX_ENTITY_ID", maxEntityIdToArchived);
         query.setParameter("STATUSES", messageStatusDao.getEntitiesOf(MessageStatus.getNotFinalStates()));
 
-        return query.getResultList();
+        List<EArchiveBatchUserMessage> res = query.getResultList();
+        addStatus(res);
+        return res;
     }
 
     public List<String> findFailedMessages(String finalRecipient, String originalUser) {
@@ -126,14 +139,12 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
 
     public List<String> findFailedMessages(String finalRecipient, String originalUser, Long failedStartDate, Long failedEndDate) {
         Query query = this.em.createNamedQuery("UserMessageLog.findFailedMessagesDuringPeriod");
-
-        MessageStatusEntity messageStatusEntity = messageStatusDao.findByValue(MessageStatus.SEND_FAILURE);
-        query.setParameter("MESSAGE_STATUS_ID", messageStatusEntity.getEntityId());
-
+        query.setParameter("MESSAGE_STATUS", messageStatusDao.findByValue(MessageStatus.SEND_FAILURE));
         query.setParameter("FINAL_RECIPIENT", finalRecipient);
         query.setParameter("ORIGINAL_USER", originalUser);
         query.setParameter("START_DATE", failedStartDate);
         query.setParameter("END_DATE", failedEndDate);
+
         query.unwrap(org.hibernate.query.Query.class).setResultTransformer(new UserMessageLogDtoResultTransformer());
         return ((List<UserMessageLogDto>) query.getResultList()).stream()
                 .filter(userMessageLogDto -> isAMatch(userMessageLogDto, finalRecipient, originalUser))

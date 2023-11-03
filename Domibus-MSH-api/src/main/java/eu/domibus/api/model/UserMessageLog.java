@@ -43,7 +43,7 @@ import java.util.Date;
                         "FROM UserMessageLog uml                                                                      " +
                         "JOIN uml.userMessage um                                                                      " +
                         "left join um.messageProperties p                                                             " +
-                        "where uml.messageStatus IN :MSG_STATUSES                                                     " +
+                        "where uml.messageStatus NOT IN :MESSAGE_STATUSES                                                     " +
                         "AND uml.deleted IS NULL                                                                      " +
                         "AND (                                                                                        " +
                         "    (:ORIGINAL_USER is null)                                                                 " +
@@ -59,7 +59,7 @@ import java.util.Date;
                         "FROM UserMessageLog uml                                                                      " +
                         "JOIN uml.userMessage um                                                                      " +
                         "left join um.messageProperties p                                                             " +
-                        "where uml.messageStatus IN :MSG_STATUSES                                                     " +
+                        "where uml.messageStatus IN :MESSAGE_STATUSES                                                     " +
                         "AND uml.deleted IS NULL                                                                      " +
                         "AND (                                                                                        " +
                         "    (:ORIGINAL_USER is null)                                                                 " +
@@ -78,7 +78,7 @@ import java.util.Date;
                         "FROM UserMessageLog uml                                                                      " +
                         "JOIN uml.userMessage um                                                                      " +
                         "left join um.messageProperties p                                                             " +
-                        "where uml.messageStatus IN :MSG_STATUSES                                                     " +
+                        "where uml.messageStatus = :MESSAGE_STATUS                                                    " +
                         "AND uml.deleted IS NULL                                                                      " +
                         "AND (                                                                                        " +
                         "       (:FINAL_RECIPIENT is null and :ORIGINAL_USER is null)                                 " +
@@ -138,7 +138,7 @@ import java.util.Date;
         @NamedQuery(name = "UserMessageLog.countEntries", query = "select count(userMessageLog.entityId) from UserMessageLog userMessageLog"),
         @NamedQuery(name = "UserMessageLog.findAllInfo", query = "select userMessageLog from UserMessageLog userMessageLog"),
         @NamedQuery(name = "UserMessageLog.findMessagesForArchivingAsc",
-                query = "select new EArchiveBatchUserMessage(uml.entityId, uml.userMessage.messageId, uml.messageStatus.messageStatus)                " +
+                query = "select new EArchiveBatchUserMessage(uml.entityId, uml.userMessage.messageId, uml.messageStatus.entityId)" +
                         "from UserMessageLog uml                                                                     " +
                         "where uml.entityId > :LAST_ENTITY_ID                                                        " +
                         "  and uml.entityId < :MAX_ENTITY_ID                                                         " +

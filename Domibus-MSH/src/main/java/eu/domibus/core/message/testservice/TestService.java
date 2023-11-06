@@ -151,7 +151,7 @@ public class TestService {
         LOG.debug("Getting last sent test message for partyId [{}]", partyId);
 
         ActionEntity actionEntity = actionDictionaryService.findOrCreateAction(Ebms3Constants.TEST_ACTION);
-        UserMessage userMessage = userMessageDao.findLastTestMessage(partyIdDao.searchByValue(senderPartyId), partyIdDao.searchByValue(partyId), actionEntity);
+        UserMessage userMessage = userMessageDao.findLastTestMessage(partyIdDao.findByValue(senderPartyId), partyIdDao.findByValue(partyId), actionEntity);
         if (userMessage == null) {
             LOG.debug("Could not find last user message for party [{}]", partyId);
             return null;
@@ -202,7 +202,7 @@ public class TestService {
         } else {
             // if userMessageId is not provided, find the most recent signal message received for a test message
             ActionEntity actionEntity = actionDictionaryService.findOrCreateAction(Ebms3Constants.TEST_ACTION);
-            signalMessage = signalMessageDao.findLastTestMessage(partyIdDao.searchByValue(senderPartyId), partyIdDao.searchByValue(partyId), actionEntity);
+            signalMessage = signalMessageDao.findLastTestMessage(partyIdDao.findByValue(senderPartyId), partyIdDao.findByValue(partyId), actionEntity);
             if (signalMessage == null) {
                 LOG.debug("Could not find any signal message from party [{}]", partyId);
                 return null;

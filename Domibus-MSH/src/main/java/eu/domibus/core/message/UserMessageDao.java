@@ -143,31 +143,13 @@ public class UserMessageDao extends BasicDao<UserMessage> {
         return result;
     }
     
-    public UserMessage findLastTestMessage(List<PartyId> fromPartyIds, List<PartyId> toPartyIds, ActionEntity actionEntityId) {
+    public UserMessage findLastTestMessage(PartyId fromPartyId, PartyId toPartyId, ActionEntity actionEntityId) {
         final TypedQuery<UserMessage> query = this.em.createNamedQuery("UserMessage.findTestMessageDesc", UserMessage.class);
-        query.setParameter("SENDER_PARTIES", fromPartyIds);
-        query.setParameter("PARTIES", toPartyIds);
+        query.setParameter("SENDER_PARTY", fromPartyId);
+        query.setParameter("PARTY", toPartyId);
         query.setParameter("ACTION", actionEntityId);
         query.setMaxResults(1);
         return DataAccessUtils.singleResult(query.getResultList());
-    }
-
-    public Boolean checkPartitionExists(String partitionName)  {
-        Query q = em.createNamedQuery("UserMessage.verifyPartitionExistsByName");
-        q.setParameter("PNAME", partitionName);
-        LOG.debug("Find partition [{}]", partitionName);
-
-        try {
-            Integer result = ((BigDecimal)  DataAccessUtils.singleResult(q.getResultList())).intValue();
-            if (result > 0) {
-                LOG.debug("Partition exists [{}]", partitionName);
-                return true;
-            }
-        } catch (Exception exp) {
-            LOG.warn("Could not verify partition exists [{}]", partitionName, exp);
-        }
-
-        return false;
     }
 
 }

@@ -23,7 +23,7 @@ import java.util.Set;
         @NamedQuery(name = "UserMessage.findTestMessageDesc",
                 query = "select um from UserMessage um " +
                         "where um.testMessage=true and um.sourceMessage=false and um.action=:ACTION " +
-                        "and um.partyInfo.from.fromPartyId IN :SENDER_PARTIES and um.partyInfo.to.toPartyId IN :PARTIES " +
+                        "and um.partyInfo.from.fromPartyId = :SENDER_PARTY and um.partyInfo.to.toPartyId = :PARTY " +
                         "order by um.entityId desc"),
 })
 @NamedNativeQueries({

@@ -44,10 +44,9 @@ public class SignalMessageLogDao extends MessageLogDao<SignalMessageLog> {
 
     public SignalMessageLog findByMessageId(String messageId, MSHRole mshRole) {
         TypedQuery<SignalMessageLog> query = em.createNamedQuery("SignalMessageLog.findByMessageIdAndRole", SignalMessageLog.class);
-        query.setParameter("MESSAGE_ID", messageId);
 
-        MSHRoleEntity roleEntity = mshRoleDao.findByRole(mshRole);
-        query.setParameter("MSH_ROLE_ID", roleEntity.getEntityId());
+        query.setParameter("MESSAGE_ID", messageId);
+        query.setParameter("MSH_ROLE", mshRoleDao.findByRole(mshRole));
 
         try {
             return query.getSingleResult();

@@ -1,9 +1,6 @@
 package eu.domibus.core.message;
 
-import eu.domibus.api.model.ActionEntity;
-import eu.domibus.api.model.DatabasePartition;
-import eu.domibus.api.model.MessageProperty;
-import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.model.*;
 import eu.domibus.core.dao.BasicDao;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
@@ -146,31 +143,13 @@ public class UserMessageDao extends BasicDao<UserMessage> {
         return result;
     }
     
-    public UserMessage findLastTestMessage(List<Long> fromPartyIds, List<Long> toPartyIds, Long actionEntityId) {
+    public UserMessage findLastTestMessage(PartyId fromPartyId, PartyId toPartyId, ActionEntity actionEntityId) {
         final TypedQuery<UserMessage> query = this.em.createNamedQuery("UserMessage.findTestMessageDesc", UserMessage.class);
-        query.setParameter("SENDER_PARTY_IDS", fromPartyIds);
-        query.setParameter("PARTY_IDS", toPartyIds);
-        query.setParameter("ACTION_ID", actionEntityId);
+        query.setParameter("SENDER_PARTY", fromPartyId);
+        query.setParameter("PARTY", toPartyId);
+        query.setParameter("ACTION", actionEntityId);
         query.setMaxResults(1);
         return DataAccessUtils.singleResult(query.getResultList());
-    }
-
-    public Boolean checkPartitionExists(String partitionName)  {
-        Query q = em.createNamedQuery("UserMessage.verifyPartitionExistsByName");
-        q.setParameter("PNAME", partitionName);
-        LOG.debug("Find partition [{}]", partitionName);
-
-        try {
-            Integer result = ((BigDecimal)  DataAccessUtils.singleResult(q.getResultList())).intValue();
-            if (result > 0) {
-                LOG.debug("Partition exists [{}]", partitionName);
-                return true;
-            }
-        } catch (Exception exp) {
-            LOG.warn("Could not verify partition exists [{}]", partitionName, exp);
-        }
-
-        return false;
     }
 
 }

@@ -86,7 +86,7 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
         TypedQuery<Long> query = this.em.createNamedQuery("UserMessageLog.findRetryMessages", Long.class);
         query.setParameter("MIN_ENTITY_ID", minEntityId);
         query.setParameter("MAX_ENTITY_ID", maxEntityId);
-        query.setParameter("WAITING_FOR_RETRY_ID", statusEntity.getEntityId());
+        query.setParameter("WAITING_FOR_RETRY", statusEntity);
         query.setParameter("CURRENT_TIMESTAMP", dateUtil.getUtcDate());
 
         return query.getResultList();
@@ -101,10 +101,21 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
 
         query.setParameter("LAST_ENTITY_ID", lastUserMessageLogId);
         query.setParameter("MAX_ENTITY_ID", maxEntityIdToArchived);
-        query.setParameter("STATUSES", MessageStatus.getSuccessfulStates());
+        query.setParameter("STATUSES", messageStatusDao.getEntitiesOf(MessageStatus.getSuccessfulStates()));
         query.setMaxResults(batchMaxSize);
 
-        return query.getResultList();
+        List<EArchiveBatchUserMessage> res = query.getResultList();
+        addStatus(res);
+        return res;
+    }
+
+    private void addStatus(List<EArchiveBatchUserMessage> list) {
+        list.forEach(eArchiveBatchUserMessage -> {
+            MessageStatusEntity entity = messageStatusDao.read(eArchiveBatchUserMessage.getMessageStatusId());
+            if (entity != null) {
+                eArchiveBatchUserMessage.setMessageStatus(entity.getMessageStatus());
+            }
+        });
     }
 
     public List<EArchiveBatchUserMessage> findMessagesNotFinalAsc(long lastUserMessageLogId, long maxEntityIdToArchived) {
@@ -115,9 +126,11 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
 
         query.setParameter("LAST_ENTITY_ID", lastUserMessageLogId);
         query.setParameter("MAX_ENTITY_ID", maxEntityIdToArchived);
-        query.setParameter("STATUSES", MessageStatus.getNotFinalStates());
+        query.setParameter("STATUSES", messageStatusDao.getEntitiesOf(MessageStatus.getNotFinalStates()));
 
-        return query.getResultList();
+        List<EArchiveBatchUserMessage> res = query.getResultList();
+        addStatus(res);
+        return res;
     }
 
     public List<String> findFailedMessages(String finalRecipient, String originalUser) {
@@ -126,14 +139,12 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
 
     public List<String> findFailedMessages(String finalRecipient, String originalUser, Long failedStartDate, Long failedEndDate) {
         Query query = this.em.createNamedQuery("UserMessageLog.findFailedMessagesDuringPeriod");
-
-        MessageStatusEntity messageStatusEntity = messageStatusDao.findByValue(MessageStatus.SEND_FAILURE);
-        query.setParameter("MESSAGE_STATUS_ID", messageStatusEntity.getEntityId());
-
+        query.setParameter("MESSAGE_STATUS", messageStatusDao.findByValue(MessageStatus.SEND_FAILURE));
         query.setParameter("FINAL_RECIPIENT", finalRecipient);
         query.setParameter("ORIGINAL_USER", originalUser);
         query.setParameter("START_DATE", failedStartDate);
         query.setParameter("END_DATE", failedEndDate);
+
         query.unwrap(org.hibernate.query.Query.class).setResultTransformer(new UserMessageLogDtoResultTransformer());
         return ((List<UserMessageLogDto>) query.getResultList()).stream()
                 .filter(userMessageLogDto -> isAMatch(userMessageLogDto, finalRecipient, originalUser))
@@ -169,12 +180,11 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
     private List<String> findMessagesWithUserDuringPeriod(String queryName, String originalUser, Long startDate, Long endDate) {
         TypedQuery<String> query = this.em.createNamedQuery(queryName, String.class);
 
-        List<Long> statusIds = messageStatusDao.getEntityIdsOf(MessageStatus.getSuccessfulStates());
-        query.setParameter("MESSAGE_STATUS_IDS", statusIds);
-
+        query.setParameter("MESSAGE_STATUSES", messageStatusDao.getEntitiesOf(MessageStatus.getSuccessfulStates()));
         query.setParameter("ORIGINAL_USER", originalUser);
         query.setParameter("START_DATE", startDate);
         query.setParameter("END_DATE", endDate);
+
         return query.getResultList();
     }
 
@@ -270,7 +280,7 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
         query.setParameter(STR_MESSAGE_ID, messageId);
 
         MSHRoleEntity roleEntity = mshRoleDao.findByValue(mshRole);
-        query.setParameter("MSH_ROLE_ID", roleEntity.getEntityId());
+        query.setParameter("MSH_ROLE", roleEntity);
 
         UserMessageLog userMessageLog = DataAccessUtils.singleResult(query.getResultList());
         if (userMessageLog == null) {
@@ -280,33 +290,28 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
     }
 
     public List<UserMessageLogDto> getDeletedUserMessagesOlderThan(Date date, String mpc, Integer expiredDeletedMessagesLimit, boolean eArchiveIsActive) {
-        List<Long> msgStatusIDs = messageStatusDao.getEntityIdsOf(Arrays.asList(MessageStatus.DELETED));
-        MpcEntity mpcEntity = mpcDao.findMpc(mpc);
-        return getMessagesOlderThan(date, mpcEntity.getEntityId(), expiredDeletedMessagesLimit, "UserMessageLog.findDeletedUserMessagesOlderThan",
-                eArchiveIsActive, msgStatusIDs);
+        return getMessagesOlderThan(date, mpcDao.findMpc(mpc), expiredDeletedMessagesLimit, "UserMessageLog.findDeletedUserMessagesOlderThan",
+                eArchiveIsActive, messageStatusDao.getEntitiesOf(Arrays.asList(MessageStatus.DELETED)));
     }
 
     public List<UserMessageLogDto> getUndownloadedUserMessagesOlderThan(Date date, String mpc, Integer expiredNotDownloadedMessagesLimit, boolean eArchiveIsActive) {
-        List<Long> msgStatusIDs = messageStatusDao.getEntityIdsOf(Arrays.asList(MessageStatus.RECEIVED, MessageStatus.RECEIVED_WITH_WARNINGS));
-        MpcEntity mpcEntity = mpcDao.findMpc(mpc);
-        return getMessagesOlderThan(date, mpcEntity.getEntityId(), expiredNotDownloadedMessagesLimit, "UserMessageLog.findUndownloadedUserMessagesOlderThan",
-                eArchiveIsActive, msgStatusIDs);
+        List<MessageStatusEntity> msgStatuses = messageStatusDao.getEntitiesOf(Arrays.asList(MessageStatus.RECEIVED, MessageStatus.RECEIVED_WITH_WARNINGS));
+        return getMessagesOlderThan(date, mpcDao.findMpc(mpc), expiredNotDownloadedMessagesLimit, "UserMessageLog.findUndownloadedUserMessagesOlderThan",
+                eArchiveIsActive, msgStatuses);
     }
 
     public List<UserMessageLogDto> getDownloadedUserMessagesOlderThan(Date date, String mpc, Integer expiredDownloadedMessagesLimit, boolean eArchiveIsActive) {
-        List<Long> msgStatusIDs = messageStatusDao.getEntityIdsOf(Arrays.asList(MessageStatus.DOWNLOADED));
-        MpcEntity mpcEntity = mpcDao.findMpc(mpc);
-        return getMessagesOlderThan(date, mpcEntity.getEntityId(), expiredDownloadedMessagesLimit, "UserMessageLog.findDownloadedUserMessagesOlderThan",
-                eArchiveIsActive, msgStatusIDs);
+        return getMessagesOlderThan(date, mpcDao.findMpc(mpc), expiredDownloadedMessagesLimit, "UserMessageLog.findDownloadedUserMessagesOlderThan",
+                eArchiveIsActive, messageStatusDao.getEntitiesOf(Arrays.asList(MessageStatus.DOWNLOADED)));
     }
 
-    private List<UserMessageLogDto> getMessagesOlderThan(Date startDate, long mpcId, Integer expiredMessagesLimit, String queryName, boolean eArchiveIsActive,
-                                                         List<Long> msgStatusIds) {
+    private List<UserMessageLogDto> getMessagesOlderThan(Date startDate, MpcEntity mpc, Integer expiredMessagesLimit, String queryName, boolean eArchiveIsActive,
+                                                         List<MessageStatusEntity> msgStatuses) {
         Query query = em.createNamedQuery(queryName);
         query.setParameter("DATE", startDate);
-        query.setParameter("MPC_ID", mpcId);
+        query.setParameter("MPC", mpc);
         query.setParameter("EARCHIVE_IS_ACTIVE", eArchiveIsActive);
-        query.setParameter("MSG_STATUS_IDs", msgStatusIds);
+        query.setParameter("MSG_STATUSES", msgStatuses);
 
         query.setMaxResults(expiredMessagesLimit);
         return query.getResultList();
@@ -315,10 +320,9 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
 
     public List<UserMessageLogDto> getSentUserMessagesOlderThan(Date date, String mpc, Integer expiredSentMessagesLimit, boolean isDeleteMessageMetadata, boolean eArchiveIsActive) {
         if (isDeleteMessageMetadata) {
-            List<Long> msgStatusIDs = messageStatusDao.getEntityIdsOf(Arrays.asList(MessageStatus.ACKNOWLEDGED, MessageStatus.SEND_FAILURE));
-            MpcEntity mpcEntity = mpcDao.findMpc(mpc);
-            return getMessagesOlderThan(date, mpcEntity.getEntityId(), expiredSentMessagesLimit, "UserMessageLog.findSentUserMessagesOlderThan",
-                    eArchiveIsActive, msgStatusIDs);
+            List<MessageStatusEntity> msgStatuses = messageStatusDao.getEntitiesOf(Arrays.asList(MessageStatus.ACKNOWLEDGED, MessageStatus.SEND_FAILURE));
+            return getMessagesOlderThan(date, mpcDao.findMpc(mpc), expiredSentMessagesLimit, "UserMessageLog.findSentUserMessagesOlderThan",
+                    eArchiveIsActive, msgStatuses);
         }
         // return only messages with payload not already cleared
         return getSentUserMessagesWithPayloadNotClearedOlderThan(date, mpc, expiredSentMessagesLimit, eArchiveIsActive);
@@ -370,10 +374,9 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
     }
 
     protected List<UserMessageLogDto> getSentUserMessagesWithPayloadNotClearedOlderThan(Date date, String mpc, Integer expiredSentMessagesLimit, boolean eArchiveIsActive) {
-        List<Long> msgStatusIDs = messageStatusDao.getEntityIdsOf(Arrays.asList(MessageStatus.ACKNOWLEDGED, MessageStatus.SEND_FAILURE));
-        MpcEntity mpcEntity = mpcDao.findMpc(mpc);
-        return getMessagesOlderThan(date, mpcEntity.getEntityId(), expiredSentMessagesLimit, "UserMessageLog.findSentUserMessagesWithPayloadNotClearedOlderThan",
-                eArchiveIsActive, msgStatusIDs);
+        List<MessageStatusEntity> msgStatuses = messageStatusDao.getEntitiesOf(Arrays.asList(MessageStatus.ACKNOWLEDGED, MessageStatus.SEND_FAILURE));
+        return getMessagesOlderThan(date, mpcDao.findMpc(mpc), expiredSentMessagesLimit, "UserMessageLog.findSentUserMessagesWithPayloadNotClearedOlderThan",
+                eArchiveIsActive, msgStatuses);
     }
 
     @Transactional(readOnly = true)
@@ -652,13 +655,11 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
 
     public List<String> findUnsentMessageIds(Date minutesAgo, long maxEntityId) {
         TypedQuery<String> query = this.em.createNamedQuery("UserMessageLog.findUnsentAndWaitingForRetryMessages", String.class);
+
         query.setParameter("MINUTES_AGO_TIMESTAMP", minutesAgo);
         query.setParameter("MAX_ENTITY_ID", maxEntityId);
-
-        MessageStatusEntity sendEnqueuedEntity = messageStatusDao.findByValue(MessageStatus.SEND_ENQUEUED);
-        query.setParameter("SEND_ENQUEUED_ID", sendEnqueuedEntity.getEntityId());
-        MessageStatusEntity retryEntity = messageStatusDao.findByValue(MessageStatus.WAITING_FOR_RETRY);
-        query.setParameter("WAITING_FOR_RETRY_ID", retryEntity.getEntityId());
+        query.setParameter("SEND_ENQUEUED", messageStatusDao.findByValue(MessageStatus.SEND_ENQUEUED));
+        query.setParameter("WAITING_FOR_RETRY", messageStatusDao.findByValue(MessageStatus.WAITING_FOR_RETRY));
 
         return query.getResultList();
     }

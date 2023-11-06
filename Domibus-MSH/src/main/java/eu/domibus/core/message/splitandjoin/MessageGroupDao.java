@@ -61,8 +61,7 @@ public class MessageGroupDao extends BasicDao<MessageGroupEntity> {
     public List<MessageGroupEntity> findOngoingReceivedNonExpiredOrRejected() {
         TypedQuery<MessageGroupEntity> query = this.em.createNamedQuery("MessageGroupEntity.findReceivedNonExpiredOrRejected", MessageGroupEntity.class);
 
-        MSHRoleEntity roleEntity = mshRoleDao.findByValue(MSHRole.RECEIVING);
-        query.setParameter("MSH_ROLE_ID", roleEntity.getEntityId());
+        query.setParameter("MSH_ROLE", mshRoleDao.findByValue(MSHRole.RECEIVING));
 
         return query.getResultList();
     }
@@ -70,11 +69,8 @@ public class MessageGroupDao extends BasicDao<MessageGroupEntity> {
     public List<MessageGroupEntity> findOngoingSendNonExpiredOrRejected() {
         TypedQuery<MessageGroupEntity> query = this.em.createNamedQuery("MessageGroupEntity.findSendNonExpiredOrRejected", MessageGroupEntity.class);
 
-        MSHRoleEntity roleEntity = mshRoleDao.findByValue(MSHRole.SENDING);
-        query.setParameter("MSH_ROLE_ID", roleEntity.getEntityId());
-
-        MessageStatusEntity statusEntity = messageStatusDao.findByValue(MessageStatus.SEND_ENQUEUED);
-        query.setParameter("SOURCE_MSG_STATUS_ID", statusEntity.getEntityId());
+        query.setParameter("MSH_ROLE", mshRoleDao.findByValue(MSHRole.SENDING));
+        query.setParameter("SOURCE_MSG_STATUS", messageStatusDao.findByValue(MessageStatus.SEND_ENQUEUED));
 
         return query.getResultList();
     }

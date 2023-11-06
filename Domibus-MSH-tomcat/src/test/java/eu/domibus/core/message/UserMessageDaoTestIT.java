@@ -15,7 +15,6 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -107,7 +106,7 @@ public class UserMessageDaoTestIT extends AbstractIT {
         final Set<MessageProperty> msgProperties = dbUserMessage.getMessageProperties();
         msgProperties.forEach(messageProperty -> assertNotNull(messageProperty.getValue()));
 
-        assertNotNull( userMessage.getPartyInfo().getFrom().getFromRole().getValue());
+        assertNotNull(userMessage.getPartyInfo().getFrom().getFromRole().getValue());
     }
 
     @Test
@@ -120,14 +119,14 @@ public class UserMessageDaoTestIT extends AbstractIT {
         ActionEntity actionEntity = actionDao.findOrCreateAction(Ebms3Constants.TEST_ACTION);
 
         String senderPartyId = "domibus-blue";
-        List<Long> fromPartyIds = partyIdDao.searchByValue(senderPartyId).stream().map(AbstractBaseEntity::getEntityId).collect(Collectors.toList());
-        List<Long> toPartyIds = partyIdDao.searchByValue(testParty).stream().map(AbstractBaseEntity::getEntityId).collect(Collectors.toList());
+        PartyId fromPartyId = partyIdDao.findFirstByValue(senderPartyId);
+        PartyId toPartyId = partyIdDao.findFirstByValue(testParty);
 
-        UserMessage userMessage = userMessageDao.findLastTestMessage(fromPartyIds, toPartyIds, actionEntity.getEntityId());
+        UserMessage userMessage = userMessageDao.findLastTestMessage(fromPartyId, toPartyId , actionEntity);
         assertNotNull(userMessage);
         assertEquals("msg-test-1", userMessage.getMessageId());
 
-        SignalMessage signalMessage = signalMessageDao.findLastTestMessage(fromPartyIds, toPartyIds, actionEntity.getEntityId());
+        SignalMessage signalMessage = signalMessageDao.findLastTestMessage(fromPartyId, toPartyId, actionEntity);
         assertNotNull(signalMessage);
         assertEquals("msg-test-1", signalMessage.getRefToMessageId());
         assertEquals("msg-test-1", signalMessage.getUserMessage().getMessageId());

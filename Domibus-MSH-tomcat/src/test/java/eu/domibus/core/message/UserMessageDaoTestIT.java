@@ -119,8 +119,8 @@ public class UserMessageDaoTestIT extends AbstractIT {
         ActionEntity actionEntity = actionDao.findOrCreateAction(Ebms3Constants.TEST_ACTION);
 
         String senderPartyId = "domibus-blue";
-        PartyId fromPartyId = partyIdDao.searchByValue(senderPartyId).get(0);
-        PartyId toPartyId = partyIdDao.searchByValue(testParty).get(0);
+        PartyId fromPartyId = partyIdDao.findFirstByValue(senderPartyId);
+        PartyId toPartyId = partyIdDao.findFirstByValue(testParty);
 
         UserMessage userMessage = userMessageDao.findLastTestMessage(fromPartyId, toPartyId , actionEntity);
         assertNotNull(userMessage);

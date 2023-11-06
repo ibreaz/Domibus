@@ -151,7 +151,15 @@ public class TestService {
         LOG.debug("Getting last sent test message for partyId [{}]", partyId);
 
         ActionEntity actionEntity = actionDictionaryService.findOrCreateAction(Ebms3Constants.TEST_ACTION);
-        UserMessage userMessage = userMessageDao.findLastTestMessage(partyIdDao.findByValue(senderPartyId), partyIdDao.findByValue(partyId), actionEntity);
+        List<PartyId> senderPartyIds = partyIdDao.searchByValue(senderPartyId);
+        if (senderPartyIds.size() == 0) {
+            throw new TestServiceException(String.format("No Party found with id value [%s]", senderPartyId));
+        }
+        List<PartyId> partyIds = partyIdDao.searchByValue(partyId);
+        if (partyIds.size() == 0) {
+            throw new TestServiceException(String.format("No Party found with id value [%s]", partyId));
+        }
+        UserMessage userMessage = userMessageDao.findLastTestMessage(senderPartyIds.get(0), partyIds.get(0), actionEntity);
         if (userMessage == null) {
             LOG.debug("Could not find last user message for party [{}]", partyId);
             return null;
@@ -202,7 +210,15 @@ public class TestService {
         } else {
             // if userMessageId is not provided, find the most recent signal message received for a test message
             ActionEntity actionEntity = actionDictionaryService.findOrCreateAction(Ebms3Constants.TEST_ACTION);
-            signalMessage = signalMessageDao.findLastTestMessage(partyIdDao.findByValue(senderPartyId), partyIdDao.findByValue(partyId), actionEntity);
+            List<PartyId> senderPartyIds = partyIdDao.searchByValue(senderPartyId);
+            if (senderPartyIds.size() == 0) {
+                throw new TestServiceException(String.format("No Party found with id value [%s]", senderPartyId));
+            }
+            List<PartyId> partyIds = partyIdDao.searchByValue(partyId);
+            if (partyIds.size() == 0) {
+                throw new TestServiceException(String.format("No Party found with id value [%s]", partyId));
+            }
+            signalMessage = signalMessageDao.findLastTestMessage(senderPartyIds.get(0), partyIds.get(0), actionEntity);
             if (signalMessage == null) {
                 LOG.debug("Could not find any signal message from party [{}]", partyId);
                 return null;

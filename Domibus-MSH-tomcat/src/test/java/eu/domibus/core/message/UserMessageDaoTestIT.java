@@ -15,7 +15,6 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -107,7 +106,7 @@ public class UserMessageDaoTestIT extends AbstractIT {
         final Set<MessageProperty> msgProperties = dbUserMessage.getMessageProperties();
         msgProperties.forEach(messageProperty -> assertNotNull(messageProperty.getValue()));
 
-        assertNotNull( userMessage.getPartyInfo().getFrom().getFromRole().getValue());
+        assertNotNull(userMessage.getPartyInfo().getFrom().getFromRole().getValue());
     }
 
     @Test
@@ -120,10 +119,10 @@ public class UserMessageDaoTestIT extends AbstractIT {
         ActionEntity actionEntity = actionDao.findOrCreateAction(Ebms3Constants.TEST_ACTION);
 
         String senderPartyId = "domibus-blue";
-        PartyId fromPartyId = partyIdDao.findByValue(senderPartyId);
-        PartyId toPartyId = partyIdDao.findByValue(testParty);
+        PartyId fromPartyId = partyIdDao.searchByValue(senderPartyId).get(0);
+        PartyId toPartyId = partyIdDao.searchByValue(testParty).get(0);
 
-        UserMessage userMessage = userMessageDao.findLastTestMessage(fromPartyId, toPartyId, actionEntity);
+        UserMessage userMessage = userMessageDao.findLastTestMessage(fromPartyId, toPartyId , actionEntity);
         assertNotNull(userMessage);
         assertEquals("msg-test-1", userMessage.getMessageId());
 

@@ -5,6 +5,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.Assert;
+import org.junit.Ignore;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
@@ -24,6 +25,7 @@ import java.nio.file.Path;
  * @since 3.3
  */
 @RunWith(JUnit4.class)
+@Ignore("Ignoring in this branch, this class will be moved to the new domibus-sql repository")
 public class CheckReleaseSQLScriptsGenerationIT {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(CheckReleaseSQLScriptsGenerationIT.class);

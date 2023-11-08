@@ -3,6 +3,11 @@
                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
                    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.5.xsd">
 
+    <!--
+        IMPORTANT:
+            This file is used for the integration tests (H2 database). Make the same changes in the domibus-sql repo.
+    -->
+
     <!-- this file contains properties for changelog scripts
         to be used in column definitions -->
 

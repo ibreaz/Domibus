@@ -34,9 +34,6 @@ public class UnsentMessageSanitizingWorker extends DomibusQuartzJobBean {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(UnsentMessageSanitizingWorker.class);
 
     @Autowired
-    private AuthUtils authUtils;
-
-    @Autowired
     private UserMessageLogDao userMessageLogDao;
 
     @Autowired
@@ -53,7 +50,7 @@ public class UnsentMessageSanitizingWorker extends DomibusQuartzJobBean {
 
     @Override
     protected void executeJob(JobExecutionContext context, Domain domain) throws JobExecutionException {
-        LOG.debug("SendEnqueuedMessageSanitizingWorker to be executed");
+        LOG.debug("UnsentMessageSanitizingWorker to be executed");
         authUtils.runWithSecurityContext(this::sanitize, "unsent_user", "unsent_password");
     }
 

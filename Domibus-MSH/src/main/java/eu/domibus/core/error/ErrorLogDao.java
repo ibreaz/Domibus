@@ -90,10 +90,9 @@ public class ErrorLogDao extends ListDao<ErrorLogEntry> {
         }
         return predicates;
     }
-
-    public int deleteErrorLogsByMessageIdInError(List<String> messageIds) {
-        final Query deleteQuery = em.createNamedQuery("ErrorLogEntry.deleteByMessageIdsInError");
-        deleteQuery.setParameter("MESSAGEIDS", messageIds);
+    public int deleteErrorLogsByMessageIdInError(List<Long> messageEntityIds) {
+        final Query deleteQuery = em.createNamedQuery("ErrorLogEntry.deleteByMessageEntityIdsInError");
+        deleteQuery.setParameter("MESSAGE_ENTITY_IDS", messageEntityIds);
         int result = deleteQuery.executeUpdate();
         LOG.trace("deleteErrorLogsByMessageIdInError result [{}]", result);
         return result;

@@ -485,7 +485,7 @@ public class UserMessageDefaultServiceTest {
             messageAttemptDao.deleteAttemptsByMessageIds((List<Long>) any);
             result = 1;
 
-            errorLogService.deleteErrorLogsByMessageIdInError((List<String>) any);
+            errorLogService.deleteErrorLogsByMessageIdInError((List<Long>) any);
             result = 1;
 
             messageAcknowledgementDao.deleteMessageAcknowledgementsByMessageIds((List<Long>) any);

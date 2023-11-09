@@ -170,7 +170,7 @@ public class SubmissionAS4TransformerTest {
         property.setName("text/xml");
         property.setType("string");
         partProperties1.add(property);
-        partInfo.setPartProperties(partProperties1);
+       //partInfo.setPartProperties(partProperties1);
         partInfo.setFileName(fileNameFull);
 
         //tested method

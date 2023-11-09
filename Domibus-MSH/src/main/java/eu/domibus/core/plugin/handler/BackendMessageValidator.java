@@ -248,7 +248,7 @@ public class BackendMessageValidator {
         }
 
         for (PartInfo partInfo : partInfos) {
-            validateCompressionProperty(partInfo.getPartProperties());
+            validateCompressionProperty(partInfo.getPartProperties().getPartProperties());
         }
     }
 

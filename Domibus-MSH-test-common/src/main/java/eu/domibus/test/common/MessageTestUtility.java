@@ -136,8 +136,10 @@ public class MessageTestUtility {
         partInfo.setPartOrder(3);
 
         final PartProperty partProperty = createPartProperty("text/xml", "MimeType", STRING_TYPE);
-        Set<PartProperty> partProperties = new HashSet<>();
-        partProperties.add(partProperty);
+        Set<PartProperty> properties = new HashSet<>();
+        properties.add(partProperty);
+        PartProperties partProperties = new PartProperties();
+        partProperties.setPartProperties(properties);
         partInfo.setPartProperties(partProperties);
         partyInfoList.add(partInfo);
 

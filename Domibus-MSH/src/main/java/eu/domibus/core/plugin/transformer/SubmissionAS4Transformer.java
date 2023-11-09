@@ -167,7 +167,9 @@ public class SubmissionAS4Transformer {
                 final PartProperty property = partPropertyDictionaryService.findOrCreatePartProperty(entry.getKey(), entry.getValue(), entry.getType());
                 properties.add(property);
             }
-            partInfo.setPartProperties(properties);
+            PartProperties partProperties = new PartProperties();
+            partProperties.setPartProperties(properties);
+            partInfo.setPartProperties(partProperties);
             partInfo.setPartOrder(result.size());
             result.add(partInfo);
         }
@@ -223,8 +225,8 @@ public class SubmissionAS4Transformer {
 
     protected void addPayload(Submission result, PartInfo partInfo) {
         final Collection<Submission.TypedProperty> properties = new ArrayList<>();
-        if (partInfo.getPartProperties() != null) {
-            for (final PartProperty property : partInfo.getPartProperties()) {
+        if (partInfo.getPartProperties() != null && CollectionUtils.isNotEmpty(partInfo.getPartProperties().getPartProperties())) {
+            for (final PartProperty property : partInfo.getPartProperties().getPartProperties()) {
                 properties.add(new Submission.TypedProperty(property.getName(), property.getValue(), property.getType()));
             }
         }

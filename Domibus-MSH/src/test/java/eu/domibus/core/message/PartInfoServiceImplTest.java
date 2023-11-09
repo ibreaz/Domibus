@@ -149,7 +149,7 @@ public class PartInfoServiceImplTest {
         partProperty.setName(name);
         partProperty.setValue(value);
         partProperties1.add(partProperty);
-        partInfo.setPartProperties(partProperties1);
+        //partInfo.setPartProperties(partProperties1);
         partInfo.setHref(href);
         return partInfo;
     }

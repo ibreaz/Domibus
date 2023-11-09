@@ -28,7 +28,7 @@ public interface ErrorLogService {
      */
     void deleteErrorLogWithoutMessageIds();
 
-    int deleteErrorLogsByMessageIdInError(List<String> messageIds);
+    int deleteErrorLogsByMessageIdInError(List<Long> messageEntityIds);
 
     List<ErrorLogEntry> getErrorsForMessage(String messageId);
 

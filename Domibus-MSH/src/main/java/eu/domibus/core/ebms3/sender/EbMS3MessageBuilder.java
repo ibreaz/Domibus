@@ -228,7 +228,7 @@ public class EbMS3MessageBuilder {
         String mimeType = null;
 
         if (partInfo.getPartProperties() != null) {
-            for (final Property prop : partInfo.getPartProperties()) {
+            for (final Property prop : partInfo.getPartProperties().getPartProperties()) {
                 if (Property.MIME_TYPE.equalsIgnoreCase(prop.getName())) {
                     mimeType = prop.getValue();
                 }

@@ -38,12 +38,16 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
     @JoinColumn(name = "USER_MESSAGE_ID_FK")
     protected UserMessage userMessage;
 
-    @ManyToMany(fetch = FetchType.LAZY)
-    @JoinTable(name = "TB_PART_PROPERTIES",
-            joinColumns = @JoinColumn(name = "PART_INFO_ID_FK"),
-            inverseJoinColumns = @JoinColumn(name = "PART_INFO_PROPERTY_FK")
-    )
-    protected Set<PartProperty> partProperties; //NOSONAR
+//    @ManyToMany(fetch = FetchType.LAZY)
+//    @JoinTable(name = "TB_PART_PROPERTIES",
+//            joinColumns = @JoinColumn(name = "PART_INFO_ID_FK"),
+//            inverseJoinColumns = @JoinColumn(name = "PART_INFO_PROPERTY_FK")
+//    )
+//    protected Set<PartProperty> partProperties; //NOSONAR
+
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "PART_INFO_ID_FK")
+    protected PartProperties partProperties; //NOSONAR
 
     @Embedded
     protected Description description; //NOSONAR
@@ -80,15 +84,15 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
     @Column(name = "COMPRESSED")
     protected Boolean compressed;
 
-    @Transient
-    public String getMimeProperty() {
-        return partProperties.stream()
-                .filter(Objects::nonNull)
-                .filter(partProperty -> StringUtils.equalsIgnoreCase(partProperty.getName(), Ebms3Property.MIME_TYPE))
-                .findFirst()
-                .map(Property::getValue)
-                .orElse(null);
-    }
+//    @Transient
+//    public String getMimeProperty() {
+//        return partProperties.partProperties.stream()
+//                .filter(Objects::nonNull)
+//                .filter(partProperty -> StringUtils.equalsIgnoreCase(partProperty.getName(), Ebms3Property.MIME_TYPE))
+//                .findFirst()
+//                .map(Property::getValue)
+//                .orElse(null);
+//    }
 
     @Transient
     public DataHandler getPayloadDatahandler() {
@@ -156,13 +160,11 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
         this.userMessage = userMessage;
     }
 
-    @Transient
-    public Set<PartProperty> getPartProperties() {
+    public PartProperties getPartProperties() {
         return partProperties;
     }
 
-    @Transient
-    public void setPartProperties(Set<PartProperty> partProperties) {
+    public void setPartProperties(PartProperties partProperties) {
         this.partProperties = partProperties;
     }
 
@@ -241,7 +243,7 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
         return new HashCodeBuilder(17, 37)
                 .appendSuper(super.hashCode())
                 .append(description)
-                // .append(partProperties)
+                //.append(partProperties)
                 .append(href)
                 .toHashCode();
     }

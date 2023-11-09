@@ -118,7 +118,7 @@ public class EArchivingFileService {
     private Map<String, String> getProps(PartInfo partInfo) {
         Map<String, String> props = new HashMap<>();
         if (partInfo != null) {
-            for (PartProperty partProperty : partInfo.getPartProperties()) {
+            for (PartProperty partProperty : partInfo.getPartProperties().getPartProperties()) {
                 props.put(partProperty.getName(), partProperty.getValue());
             }
         }

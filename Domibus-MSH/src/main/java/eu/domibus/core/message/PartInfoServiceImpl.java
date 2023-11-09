@@ -288,10 +288,10 @@ public class PartInfoServiceImpl implements PartInfoService {
         }
 
         for (final PartInfo partInfo : partInfoList) {
-            if (CollectionUtils.isEmpty(partInfo.getPartProperties())) {
+            if (CollectionUtils.isEmpty(partInfo.getPartProperties().getPartProperties())) {
                 continue;
             }
-            for (final Property property : partInfo.getPartProperties()) {
+            for (final Property property : partInfo.getPartProperties().getPartProperties()) {
                 if (Property.CHARSET.equalsIgnoreCase(property.getName()) && !Property.CHARSET_PATTERN.matcher(property.getValue()).matches()) {
                     LOG.businessError(DomibusMessageCode.BUS_MESSAGE_CHARSET_INVALID, property.getValue(), userMessage.getMessageId());
                     throw EbMS3ExceptionBuilder.getInstance()

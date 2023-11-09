@@ -2,10 +2,7 @@ package eu.domibus.core.message;
 
 import eu.domibus.api.ebms3.model.*;
 import eu.domibus.api.ebms3.model.mf.Ebms3MessageFragmentType;
-import eu.domibus.api.model.Description;
-import eu.domibus.api.model.MSHRole;
-import eu.domibus.api.model.PartInfo;
-import eu.domibus.api.model.PartProperty;
+import eu.domibus.api.model.*;
 import eu.domibus.api.util.xml.XMLUtil;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.core.ebms3.EbMS3Exception;
@@ -169,7 +166,9 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
                 }
             }
 
-            result.setPartProperties(partProperties);
+            PartProperties properties = new PartProperties();
+            properties.setPartProperties(partProperties);
+            result.setPartProperties(properties);
         }
 
         return result;

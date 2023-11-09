@@ -42,13 +42,6 @@
 
     <cache alias="domainByScheduler" uses-template="ttl-3600-heap-5000"/>
 
-    <cache alias="dss-cache">
-        <expiry>
-            <ttl>600</ttl>
-        </expiry>
-        <heap unit="entries">5000</heap>
-    </cache>
-
     <cache alias="encryptionKey" uses-template="ttl-3600-heap-5000"/>
 
     <cache alias="passwordEncryptionKey" uses-template="ttl-3600-heap-5000"/>

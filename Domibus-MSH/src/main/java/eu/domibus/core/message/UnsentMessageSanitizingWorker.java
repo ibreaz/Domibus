@@ -34,9 +34,6 @@ public class UnsentMessageSanitizingWorker extends DomibusQuartzJobBean {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(UnsentMessageSanitizingWorker.class);
 
     @Autowired
-    private AuthUtils authUtils;
-
-    @Autowired
     private UserMessageLogDao userMessageLogDao;
 
     @Autowired

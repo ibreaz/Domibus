@@ -26,12 +26,12 @@ public class PartProperties extends AbstractBaseEntity implements Comparable<Par
     @JoinColumn(name = "USER_MESSAGE_ID_FK")
     protected UserMessage userMessage;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @OneToOne(mappedBy = "partProperties", cascade = CascadeType.ALL)
     @JoinColumn(name = "PART_INFO_ID_FK")
     protected PartInfo partInfo;
 
-    @OneToMany(fetch = FetchType.LAZY)
-    @JoinColumn(name = "PART_INFO_PROPERTY_FK")
+    @OneToMany(fetch = FetchType.LAZY, cascade = CascadeType.ALL)
+    @JoinColumn(name = "PART_INFO_PROPERTY_FK", referencedColumnName = "ID_PK")
     protected Set<PartProperty> partProperties; //NOSONAR
 
     public UserMessage getUserMessage() {
@@ -48,6 +48,19 @@ public class PartProperties extends AbstractBaseEntity implements Comparable<Par
 
     public void setPartProperties(Set<PartProperty> partProperties) {
         this.partProperties = partProperties;
+    }
+
+    public PartProperties(PartInfo partInfo) {
+        this.partInfo = partInfo;
+        this.userMessage = partInfo.userMessage;
+    }
+
+    public PartInfo getPartInfo() {
+        return partInfo;
+    }
+
+    public void setPartInfo(PartInfo partInfo) {
+        this.partInfo = partInfo;
     }
 
     @Override

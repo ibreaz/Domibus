@@ -756,7 +756,10 @@
                 <constraints nullable="false"/>
             </column>
             <column name="USER_MESSAGE_ID_FK" type="BIGINT">
-                <constraints nullable="false"/>
+                <constraints nullable="true"/>
+            </column>
+            <column name="PART_PROPERTIES_ID_FK" type="BIGINT">
+                <constraints nullable="true"/>
             </column>
             <column defaultValueNumeric="0" name="PART_ORDER" type="INT">
                 <constraints nullable="false"/>
@@ -788,13 +791,13 @@
                 <constraints primaryKey="true" primaryKeyName="PK_PART_PROPERTIES"/>
             </column>
             <column name="PART_INFO_ID_FK" type="BIGINT">
-                <constraints nullable="false"/>
+                <constraints nullable="true"/>
             </column>
             <column name="PART_INFO_PROPERTY_FK" type="BIGINT">
                 <constraints nullable="false"/>
             </column>
             <column name="USER_MESSAGE_ID_FK" type="BIGINT">
-                <constraints nullable="false"/>
+                <constraints nullable="true"/>
             </column>
             <column defaultValueComputed="${now}" name="CREATION_TIME" type="TIMESTAMP">
                 <constraints nullable="false"/>

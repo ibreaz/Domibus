@@ -3,10 +3,7 @@ package eu.domibus.core.message;
 import eu.domibus.api.datasource.AutoCloseFileDataSource;
 import eu.domibus.api.encryption.DecryptDataSource;
 import eu.domibus.api.message.compression.DecompressionDataSource;
-import eu.domibus.api.model.MSHRole;
-import eu.domibus.api.model.PartInfo;
-import eu.domibus.api.model.Property;
-import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.model.*;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.payload.encryption.PayloadEncryptionService;
 import eu.domibus.api.property.DomibusPropertyProvider;
@@ -15,6 +12,7 @@ import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
+import eu.domibus.core.message.dictionary.PartPropertyDao;
 import eu.domibus.core.payload.persistence.PayloadPersistenceHelper;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -36,7 +34,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
@@ -59,6 +59,9 @@ public class PartInfoServiceImpl implements PartInfoService {
     private PartInfoDao partInfoDao;
 
     @Autowired
+    private PartPropertyDao partPropertyDao;
+
+    @Autowired
     private DomibusPropertyProvider domibusPropertyProvider;
 
     @Autowired
@@ -67,6 +70,13 @@ public class PartInfoServiceImpl implements PartInfoService {
     @Override
     public void create(PartInfo partInfo, UserMessage userMessage) {
         partInfo.setUserMessage(userMessage);
+        PartProperties partProperties = new PartProperties(partInfo);
+        Set<PartProperty> pp = new HashSet<>();
+        for(PartProperty p : partInfo.getPartProperties().getPartProperties()) {
+            pp.add(partPropertyDao.read(p.getEntityId()));
+        }
+        partProperties.setPartProperties(pp);
+        partInfo.setPartProperties(partProperties);
         partInfoDao.create(partInfo);
     }
 

@@ -102,7 +102,7 @@ public class UserMessageDefaultFactory implements UserMessageFactory {
         partInfo.setMime(APPLICATION_OCTET_STREAM);
 
         PartProperty partProperty = partPropertyDictionaryService.findOrCreatePartProperty(Property.MIME_TYPE, APPLICATION_OCTET_STREAM, null);
-        PartProperties pp = new PartProperties();
+        PartProperties pp = new PartProperties(partInfo);
         Set<PartProperty> partProperties = new HashSet<>();
         partProperties.add(partProperty);
         pp.setPartProperties(partProperties);

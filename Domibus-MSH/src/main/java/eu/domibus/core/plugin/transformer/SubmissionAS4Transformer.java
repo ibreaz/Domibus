@@ -167,7 +167,8 @@ public class SubmissionAS4Transformer {
                 final PartProperty property = partPropertyDictionaryService.findOrCreatePartProperty(entry.getKey(), entry.getValue(), entry.getType());
                 properties.add(property);
             }
-            PartProperties partProperties = new PartProperties();
+            PartProperties partProperties = new PartProperties(partInfo);
+            partProperties.setPartInfo(partInfo);
             partProperties.setPartProperties(properties);
             partInfo.setPartProperties(partProperties);
             partInfo.setPartOrder(result.size());

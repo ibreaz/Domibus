@@ -199,7 +199,7 @@ public class Ebms3UserMessageMapperImpl implements Ebms3UserMessageMapper {
 
         final Ebms3PartProperties ebms3PartProperties = partInfo.getPartProperties();
         if (ebms3PartProperties != null) {
-            PartProperties pp = new PartProperties();
+            PartProperties pp = new PartProperties(result);
             pp.setPartProperties(new HashSet<>());
             result.setPartProperties(pp);
             final Set<Ebms3Property> properties = ebms3PartProperties.getProperties();

@@ -45,8 +45,8 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
 //    )
 //    protected Set<PartProperty> partProperties; //NOSONAR
 
-    @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "PART_INFO_ID_FK")
+    @OneToOne(cascade = CascadeType.ALL)
+    @JoinColumn(name = "PART_PROPERTIES_ID_FK", referencedColumnName = "ID_PK")
     protected PartProperties partProperties; //NOSONAR
 
     @Embedded

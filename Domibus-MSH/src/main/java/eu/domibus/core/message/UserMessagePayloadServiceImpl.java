@@ -166,7 +166,7 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
                 }
             }
 
-            PartProperties properties = new PartProperties();
+            PartProperties properties = new PartProperties(result);
             properties.setPartProperties(partProperties);
             result.setPartProperties(properties);
         }

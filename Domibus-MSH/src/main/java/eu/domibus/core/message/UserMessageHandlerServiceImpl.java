@@ -169,13 +169,13 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
     public void persistSentMessage(UserMessage userMessage, MessageStatus messageStatus, List<PartInfo> partInfos, String pModeKey, LegConfiguration legConfiguration, final String backendName) {
         messagingService.saveUserMessageAndPayloads(userMessage, partInfos);
 
-//        final boolean sourceMessage = userMessage.isSourceMessage();
-//        final UserMessageLog userMessageLog = userMessageLogService.save(userMessage, messageStatus.toString(), pModeDefaultService.getNotificationStatus(legConfiguration).toString(),
-//                MSHRole.SENDING.toString(), getMaxAttempts(legConfiguration),
-//                backendName);
-//        if (!sourceMessage) {
-//            prepareForPushOrPull(userMessage, userMessageLog, pModeKey, messageStatus);
-//        }
+        final boolean sourceMessage = userMessage.isSourceMessage();
+        final UserMessageLog userMessageLog = userMessageLogService.save(userMessage, messageStatus.toString(), pModeDefaultService.getNotificationStatus(legConfiguration).toString(),
+                MSHRole.SENDING.toString(), getMaxAttempts(legConfiguration),
+                backendName);
+        if (!sourceMessage) {
+            prepareForPushOrPull(userMessage, userMessageLog, pModeKey, messageStatus);
+        }
     }
 
     private void prepareForPushOrPull(UserMessage userMessage, UserMessageLog userMessageLog, String pModeKey, MessageStatus messageStatus) {

@@ -66,7 +66,7 @@ public class PayloadProfileValidator {
 
         boolean compress = false;
         String mimeType = null;
-        for (Property property : partInfo.getPartProperties().getPartProperties()) {
+        for (Property property : partInfo.getPartProperties()) {
             if (MessageConstants.COMPRESSION_PROPERTY_KEY.equalsIgnoreCase(property.getName())) {
                 if (!MessageConstants.COMPRESSION_PROPERTY_VALUE.equalsIgnoreCase(property.getValue())) {
                     throw EbMS3ExceptionBuilder.getInstance()
@@ -126,7 +126,7 @@ public class PayloadProfileValidator {
 
             String mime = null;
             if (partInfo.getPartProperties() != null) {
-                final Collection<PartProperty> partProperties = partInfo.getPartProperties().getPartProperties();
+                final Collection<PartProperty> partProperties = partInfo.getPartProperties();
                 for (final Property partProperty : partProperties) {
                     if (Property.MIME_TYPE.equalsIgnoreCase(partProperty.getName())) {
                         mime = partProperty.getValue();

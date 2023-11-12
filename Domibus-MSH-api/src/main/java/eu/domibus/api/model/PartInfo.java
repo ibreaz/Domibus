@@ -15,15 +15,16 @@ import javax.activation.DataHandler;
 import javax.persistence.*;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * @author Cosmin Baciu
  * @since 5.0
  */
 @NamedQueries({
-        @NamedQuery(name = "PartInfo.findPartInfos", query = "select distinct pi from PartInfo pi left join fetch pi.partProperties where pi.userMessage.entityId=:ENTITY_ID order by pi.partOrder"),
-        @NamedQuery(name = "PartInfo.findPartInfoByUserMessageEntityIdAndCid", query = "select distinct pi from PartInfo pi left join fetch pi.partProperties where pi.userMessage.entityId=:ENTITY_ID and pi.href=:CID"),
-        @NamedQuery(name = "PartInfo.findPartInfoByUserMessageIdAndCid", query = "select distinct pi from PartInfo pi left join fetch pi.partProperties where pi.userMessage.messageId=:MESSAGE_ID and pi.href=:CID"),
+        @NamedQuery(name = "PartInfo.findPartInfos", query = "select distinct pi from PartInfo pi left join fetch pi.partInfoProperties where pi.userMessage.entityId=:ENTITY_ID order by pi.partOrder"),
+        @NamedQuery(name = "PartInfo.findPartInfoByUserMessageEntityIdAndCid", query = "select distinct pi from PartInfo pi left join fetch pi.partInfoProperties where pi.userMessage.entityId=:ENTITY_ID and pi.href=:CID"),
+        @NamedQuery(name = "PartInfo.findPartInfoByUserMessageIdAndCid", query = "select distinct pi from PartInfo pi left join fetch pi.partInfoProperties where pi.userMessage.messageId=:MESSAGE_ID and pi.href=:CID"),
         @NamedQuery(name = "PartInfo.findFilenames", query = "select pi.fileName from PartInfo pi where pi.userMessage.messageId IN :MESSAGEIDS and pi.fileName is not null"),
         @NamedQuery(name = "PartInfo.emptyPayloads", query = "update PartInfo p set p.binaryData = null where p in :PARTINFOS"),
         @NamedQuery(name = "PartInfo.findPartInfosLength", query = "select pi.length from PartInfo pi where pi.userMessage.entityId=:ENTITY_ID"),
@@ -45,9 +46,23 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
 //    )
 //    protected Set<PartProperty> partProperties; //NOSONAR
 
-    @OneToOne(cascade = CascadeType.ALL)
-    @JoinColumn(name = "PART_PROPERTIES_ID_FK", referencedColumnName = "ID_PK")
-    protected PartProperties partProperties; //NOSONAR
+    //    @OneToOne(cascade = CascadeType.ALL)
+//    @JoinColumn(name = "PART_PROPERTIES_ID_FK", referencedColumnName = "ID_PK")
+//    protected PartProperties partProperties; //NOSONAR
+    @OneToMany
+    @JoinColumns({
+            //   @JoinColumn(name="USER_MESSAGE_ID_FK", referencedColumnName="USER_MESSAGE_ID_FK"),
+            @JoinColumn(name="PART_INFO_ID_FK", referencedColumnName="ID_PK")
+    })
+    protected Set<PartInfoProperty> partInfoProperties;
+
+    @Transient
+    public Set<PartProperty> getPartProperties() {
+        if (partInfoProperties == null) return null;
+        return partInfoProperties.stream()
+                .map(partInfoProperty -> partInfoProperty.getPartProperty())
+                .collect(Collectors.toSet());
+    }
 
     @Embedded
     protected Description description; //NOSONAR
@@ -160,12 +175,21 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
         this.userMessage = userMessage;
     }
 
-    public PartProperties getPartProperties() {
-        return partProperties;
+//    public PartProperties getPartProperties() {
+//        return partProperties;
+//    }
+//
+//    public void setPartProperties(PartProperties partProperties) {
+//        this.partProperties = partProperties;
+//    }
+
+
+    public Set<PartInfoProperty> getPartInfoProperties() {
+        return partInfoProperties;
     }
 
-    public void setPartProperties(PartProperties partProperties) {
-        this.partProperties = partProperties;
+    public void setPartInfoProperties(Set<PartInfoProperty> partInfoProperties) {
+        this.partInfoProperties = partInfoProperties;
     }
 
     @PostLoad
@@ -212,7 +236,7 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
     public String toString() {
         return new ToStringBuilder(this)
                 .append("description", description)
-                .append("partProperties", partProperties)
+                .append("partInfoProperties", partInfoProperties)
                 .append("href", href)
                 .append("binaryData", binaryData)
                 .append("fileName", fileName)

@@ -88,7 +88,7 @@ public class CompressionService {
         }
 
         String mimeType = null;
-        for (final Property property : partInfo.getPartProperties().getPartProperties()) {
+        for (final Property property : partInfo.getPartProperties()) {
             if (Property.MIME_TYPE.equalsIgnoreCase(property.getName())) {
                 mimeType = property.getValue();
                 break;
@@ -111,7 +111,11 @@ public class CompressionService {
         }
 
         final PartProperty compressionProperty = partPropertyDictionaryService.findOrCreatePartProperty(MessageConstants.COMPRESSION_PROPERTY_KEY, MessageConstants.COMPRESSION_PROPERTY_VALUE, null);
-        partInfo.getPartProperties().getPartProperties().add(compressionProperty);
+        final PartInfoProperty compressionPartInfoProperty = new PartInfoProperty();
+        compressionPartInfoProperty.setPartProperty(compressionProperty);
+        compressionPartInfoProperty.setPartInfo(partInfo); // ?
+        compressionPartInfoProperty.setUserMessage(partInfo.getUserMessage()); // ?
+        partInfo.getPartInfoProperties().add(compressionPartInfoProperty);
         final CompressedDataSource compressedDataSource = new CompressedDataSource(partInfo.getPayloadDatahandler().getDataSource());
         DataHandler gZipDataHandler = new DataHandler(compressedDataSource);
         partInfo.setPayloadDatahandler(gZipDataHandler);
@@ -144,7 +148,7 @@ public class CompressionService {
         boolean payloadCompressed = false;
 
         if (partInfo.getPartProperties() != null) {
-            for (final Property property : partInfo.getPartProperties().getPartProperties()) {
+            for (final Property property : partInfo.getPartProperties()) {
                 if (Property.MIME_TYPE.equalsIgnoreCase(property.getName())) {
                     mimeType = property.getValue();
                 }
@@ -162,7 +166,8 @@ public class CompressionService {
         final PartProperty compressionProperty = new PartProperty();
         compressionProperty.setName(MessageConstants.COMPRESSION_PROPERTY_KEY);
         compressionProperty.setValue(MessageConstants.COMPRESSION_PROPERTY_VALUE);
-        partInfo.getPartProperties().getPartProperties().remove(compressionProperty);
+        partInfo.getPartInfoProperties().removeIf(pip -> pip.getPartProperty().equals(compressionProperty));
+
 
         if (mimeType == null) {
             LOG.businessError(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_DECOMPRESSION_FAILURE_MISSING_MIME_TYPE, partInfo.getHref(), messageId);

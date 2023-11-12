@@ -157,18 +157,24 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
         final Ebms3PartProperties ebms3PartInfoPartProperties = ebms3PartInfo.getPartProperties();
         if (ebms3PartInfoPartProperties != null) {
             final Set<Ebms3Property> ebms3Properties = ebms3PartInfoPartProperties.getProperty();
-            Set<PartProperty> partProperties = new HashSet<>();
+            Set<PartInfoProperty> partInfoProperties = new HashSet<>();
 
             for (Ebms3Property ebms3Property : ebms3Properties) {
                 final PartProperty property = partPropertyDictionaryService.findOrCreatePartProperty(ebms3Property.getName(), ebms3Property.getValue(), ebms3Property.getType());
+                final PartInfoProperty partInfoProperty = new PartInfoProperty();
                 if (property != null) {
-                    partProperties.add(property);
+                    partInfoProperty.setPartProperty(property);
+                    partInfoProperties.add(partInfoProperty);
                 }
             }
 
-            PartProperties properties = new PartProperties(result);
-            properties.setPartProperties(partProperties);
-            result.setPartProperties(properties);
+
+            result.setPartInfoProperties(partInfoProperties);
+
+//
+//            PartProperties properties = new PartProperties(result);
+//            properties.setPartProperties(partProperties);
+//            result.setPartProperties(properties);
         }
 
         return result;

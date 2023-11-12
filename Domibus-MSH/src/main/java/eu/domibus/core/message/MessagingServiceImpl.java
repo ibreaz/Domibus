@@ -202,7 +202,7 @@ public class MessagingServiceImpl implements MessagingService {
         if (StringUtils.isBlank(mimeType)) {
             mimeType = MIME_TYPE_APPLICATION_UNKNOWN;
             if (partInfo.getPartProperties() != null) {
-                for (final Property property : partInfo.getPartProperties().getPartProperties()) {
+                for (final Property property : partInfo.getPartProperties()) {
                     if (Property.MIME_TYPE.equalsIgnoreCase(property.getName())) {
                         LOG.debug("Mime Type from the part property [{}] found: [{}] ", Property.MIME_TYPE, property.getValue());
                         mimeType = property.getValue();
@@ -219,7 +219,7 @@ public class MessagingServiceImpl implements MessagingService {
             return false;
         }
 
-        for (final Property property : partInfo.getPartProperties().getPartProperties()) {
+        for (final Property property : partInfo.getPartProperties()) {
             if (property.getName().equalsIgnoreCase(MessageConstants.COMPRESSION_PROPERTY_KEY)
                     && property.getValue().equalsIgnoreCase(MessageConstants.COMPRESSION_PROPERTY_VALUE)) {
                 return true;

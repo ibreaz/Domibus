@@ -178,7 +178,7 @@ public class Ebms3UserMessageMapperImpl implements Ebms3UserMessageMapper {
         Ebms3PartProperties ebms3PartProperties = new Ebms3PartProperties();
         result.setPartProperties(ebms3PartProperties);
 
-        final Set<PartProperty> partProperties = partInfo.getPartProperties().getPartProperties();
+        final Set<PartProperty> partProperties = partInfo.getPartProperties();
         if (partProperties != null) {
             partProperties.stream().forEach(partProperty -> ebms3PartProperties.getProperties().add(convertToEbms3Property(partProperty)));
         }
@@ -199,14 +199,21 @@ public class Ebms3UserMessageMapperImpl implements Ebms3UserMessageMapper {
 
         final Ebms3PartProperties ebms3PartProperties = partInfo.getPartProperties();
         if (ebms3PartProperties != null) {
-            PartProperties pp = new PartProperties(result);
-            pp.setPartProperties(new HashSet<>());
-            result.setPartProperties(pp);
+//            PartProperties pp = new PartProperties(result);
+//            pp.setPartProperties(new HashSet<>());
+//            result.setPartProperties(pp);
+            result.setPartInfoProperties(new HashSet<>());
             final Set<Ebms3Property> properties = ebms3PartProperties.getProperties();
-            properties.stream().forEach(partProperty -> result.getPartProperties().getPartProperties().add(convertToPartProperty(partProperty)));
+            properties.stream().forEach(partProperty -> result.getPartInfoProperties().add(convertToPartInfoProperty(partProperty)));
         }
 
         return result;
+    }
+
+    private PartInfoProperty convertToPartInfoProperty(Ebms3Property partProperty) {
+        PartInfoProperty partInfoProperty = new PartInfoProperty();
+        partInfoProperty.setPartProperty(convertToPartProperty(partProperty));
+        return partInfoProperty;
     }
 
     private Ebms3CollaborationInfo convertCollaborationInfo(UserMessage userMessage) {

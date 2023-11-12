@@ -36,7 +36,7 @@ import static eu.domibus.messaging.MessageConstants.COMPRESSION_PROPERTY_KEY;
 import static eu.domibus.messaging.MessageConstants.COMPRESSION_PROPERTY_VALUE;
 
 /**
- * @author François Gautier
+ * @author FranÃ§ois Gautier
  * @since 5.0
  */
 @Service
@@ -82,7 +82,7 @@ public class EArchivingFileService {
         for (PartInfo partInfo : partInfos) {
             Map<String, String> props = getProps(partInfo);
             String mimeType = props.get(Property.MIME_TYPE);
-            // TODO: François Gautier 22-02-22  [EDELIVERY-9001] Unify Compressed flag on PartInfo
+            // TODO: FranÃ§ois Gautier 22-02-22  [EDELIVERY-9001] Unify Compressed flag on PartInfo
             if (BooleanUtils.isNotTrue(partInfo.getCompressed()) && messageIsCompressed(props, mimeType)) {
                 files.put(
                         getBaseName(partInfo) + ".attachment" + getExtension(mimeType),
@@ -118,7 +118,7 @@ public class EArchivingFileService {
     private Map<String, String> getProps(PartInfo partInfo) {
         Map<String, String> props = new HashMap<>();
         if (partInfo != null) {
-            for (PartProperty partProperty : partInfo.getPartProperties().getPartProperties()) {
+            for (PartProperty partProperty : partInfo.getPartProperties()) {
                 props.put(partProperty.getName(), partProperty.getValue());
             }
         }

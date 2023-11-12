@@ -43,7 +43,7 @@ import java.util.stream.Collectors;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_SPLIT_AND_JOIN_PAYLOADS_SCHEDULE_THRESHOLD;
 
 /**
- * @author François Gautier
+ * @author FranÃ§ois Gautier
  * @since 5.0
  */
 @Service //("PartInfoService")
@@ -59,7 +59,7 @@ public class PartInfoServiceImpl implements PartInfoService {
     private PartInfoDao partInfoDao;
 
     @Autowired
-    private PartPropertyDao partPropertyDao;
+    private PartInfoPropertyDao partInfoPropertyDao;
 
     @Autowired
     private DomibusPropertyProvider domibusPropertyProvider;
@@ -67,17 +67,48 @@ public class PartInfoServiceImpl implements PartInfoService {
     @Autowired
     protected PayloadPersistenceHelper payloadPersistenceHelper;
 
+    @Autowired
+    protected PartPropertyDao partPropertyDao;
+
     @Override
     public void create(PartInfo partInfo, UserMessage userMessage) {
         partInfo.setUserMessage(userMessage);
-        PartProperties partProperties = new PartProperties(partInfo);
-        Set<PartProperty> pp = new HashSet<>();
-        for(PartProperty p : partInfo.getPartProperties().getPartProperties()) {
-            pp.add(partPropertyDao.read(p.getEntityId()));
-        }
-        partProperties.setPartProperties(pp);
-        partInfo.setPartProperties(partProperties);
+//        PartProperties partProperties = new PartProperties(partInfo);
+//        Set<PartProperty> pp = new HashSet<>();
+//        for(PartProperty p : partInfo.getPartProperties().getPartProperties()) {
+//            pp.add(partPropertyDao.read(p.getEntityId()));
+//        }
+//        partProperties.setPartProperties(pp);
+//        partInfo.setPartProperties(partProperties);
+
+//        partInfoDao.create(partInfo);
+
         partInfoDao.create(partInfo);
+
+        if (CollectionUtils.isNotEmpty(partInfo.getPartInfoProperties())) {
+            partInfo.getPartInfoProperties().forEach(partInfoProperty -> {
+                partInfoProperty.setUserMessage(userMessage);
+                partInfoProperty.setPartInfo(partInfo);
+                PartProperty pp = partInfoProperty.getPartProperty();
+                partInfoProperty.setPartProperty(partPropertyDao.read(pp.getEntityId()));
+
+                partInfoPropertyDao.create(partInfoProperty);
+            });
+
+//            partInfoPropertyDao.updateAll(partInfo.getPartInfoProperties());
+
+        }
+
+
+//        if (CollectionUtils.isNotEmpty(partInfoProperties)) {
+//            partInfoProperties.forEach(partInfoProperty -> {
+//                partInfoProperty.setUserMessage(userMessage);
+//                partInfoProperty.setPartInfo(partInfo);
+//            });
+//
+//            partInfoDao.update(partInfo);
+//
+//        }
     }
 
     @Override
@@ -298,10 +329,10 @@ public class PartInfoServiceImpl implements PartInfoService {
         }
 
         for (final PartInfo partInfo : partInfoList) {
-            if (CollectionUtils.isEmpty(partInfo.getPartProperties().getPartProperties())) {
+            if (CollectionUtils.isEmpty(partInfo.getPartProperties())) {
                 continue;
             }
-            for (final Property property : partInfo.getPartProperties().getPartProperties()) {
+            for (final Property property : partInfo.getPartProperties()) {
                 if (Property.CHARSET.equalsIgnoreCase(property.getName()) && !Property.CHARSET_PATTERN.matcher(property.getValue()).matches()) {
                     LOG.businessError(DomibusMessageCode.BUS_MESSAGE_CHARSET_INVALID, property.getValue(), userMessage.getMessageId());
                     throw EbMS3ExceptionBuilder.getInstance()

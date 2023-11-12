@@ -162,15 +162,25 @@ public class SubmissionAS4Transformer {
             partInfo.setLength(payload.getPayloadSize());
             partInfo.setFileName(payload.getFilepath());
 
-            Set<PartProperty> properties = new HashSet<>();
+            partInfo.setPartInfoProperties(new HashSet<>());
             for (final Submission.TypedProperty entry : payload.getPayloadProperties()) {
                 final PartProperty property = partPropertyDictionaryService.findOrCreatePartProperty(entry.getKey(), entry.getValue(), entry.getType());
-                properties.add(property);
+
+                PartInfoProperty partInfoProperty=new PartInfoProperty();
+                partInfoProperty.setPartProperty(property);
+                partInfoProperty.setPartInfo(partInfo);
+                partInfo.getPartInfoProperties().add(partInfoProperty);
             }
-            PartProperties partProperties = new PartProperties(partInfo);
-            partProperties.setPartInfo(partInfo);
-            partProperties.setPartProperties(properties);
-            partInfo.setPartProperties(partProperties);
+
+//            Set<PartProperty> properties = new HashSet<>();
+//            for (final Submission.TypedProperty entry : payload.getPayloadProperties()) {
+//                final PartProperty property = partPropertyDictionaryService.findOrCreatePartProperty(entry.getKey(), entry.getValue(), entry.getType());
+//                properties.add(property);
+//            }
+//            PartProperties partProperties = new PartProperties(partInfo);
+//            partProperties.setPartInfo(partInfo);
+//            partProperties.setPartProperties(properties);
+//            partInfo.setPartProperties(partProperties);
             partInfo.setPartOrder(result.size());
             result.add(partInfo);
         }
@@ -226,8 +236,8 @@ public class SubmissionAS4Transformer {
 
     protected void addPayload(Submission result, PartInfo partInfo) {
         final Collection<Submission.TypedProperty> properties = new ArrayList<>();
-        if (partInfo.getPartProperties() != null && CollectionUtils.isNotEmpty(partInfo.getPartProperties().getPartProperties())) {
-            for (final PartProperty property : partInfo.getPartProperties().getPartProperties()) {
+        if (CollectionUtils.isNotEmpty(partInfo.getPartProperties())) {
+            for (final PartProperty property : partInfo.getPartProperties()){
                 properties.add(new Submission.TypedProperty(property.getName(), property.getValue(), property.getType()));
             }
         }

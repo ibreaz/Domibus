@@ -733,6 +733,8 @@
    file name: metrics-json-4.2.8.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/io\.dropwizard\.metrics/metrics\-json@.*$</packageUrl>
+        <!-- Domibus does not use the XML.toJSONObject component of hutool-json v5.8.10, json-java -->
+        <cve>CVE-2022-45688</cve>
         <!--Domibus receives json strings only from controlled environment -->
         <cve>CVE-2023-5072</cve>
     </suppress>

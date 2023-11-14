@@ -264,6 +264,8 @@
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/com\.jayway\.jsonpath/json\-path@.*$</packageUrl>
         <cve>CVE-2022-45688</cve>
+        <!--Domibus receives json strings only from controlled environment -->
+        <cve>CVE-2023-5072</cve>
     </suppress>
     <!-- test modules exclusions end here -->
 
@@ -733,6 +735,8 @@
         <packageUrl regex="true">^pkg:maven/io\.dropwizard\.metrics/metrics\-json@.*$</packageUrl>
         <!-- Domibus does not use the XML.toJSONObject component of hutool-json v5.8.10 -->
         <cve>CVE-2022-45688</cve>
+        <!--Domibus receives json strings only from controlled environment -->
+        <cve>CVE-2023-5072</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -749,6 +753,8 @@
         <packageUrl regex="true">^pkg:maven/com\.fasterxml\.jackson\.core/jackson\-core@.*$</packageUrl>
         <!-- Domibus does not use the XML.toJSONObject component of hutool-json v5.8.10 -->
         <cve>CVE-2022-45688</cve>
+        <!--Domibus receives json strings only from controlled environment -->
+        <cve>CVE-2023-5072</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -817,5 +823,13 @@
         <packageUrl regex="true">^pkg:maven/org\.quartz\-scheduler/quartz@.*$</packageUrl>
         <!-- params are received only from the admin user, no unchecked params are passed in-->
         <cve>CVE-2023-39017</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: dom4j-2.1.3.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.dom4j/dom4j@.*$</packageUrl>
+        <!-- This vulnerability is withdrawn: https://github.com/advisories/GHSA-fgq9-fc3q-vqmw -->
+        <cve>CVE-2023-45960</cve>
     </suppress>
 </suppressions>

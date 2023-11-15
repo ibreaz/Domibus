@@ -5,7 +5,7 @@
     <parent>
         <artifactId>domibus</artifactId>
         <groupId>eu.domibus</groupId>
-        <version>5.0.7</version>
+        <version>5.0.7-SNAPSHOT</version>
     </parent>
     <artifactId>dss-domibus</artifactId>
     <packaging>pom</packaging>

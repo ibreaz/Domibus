@@ -1,4 +1,8 @@
 # Domibus upgrade information
+## Domibus 5.0.7 (from 5.0.6):
+- Replace the Domibus war and the default plugin(s) config file(s), property file(s) and jar(s)
+- Update the file `cef_edelivery_path/domibus/conf/domibus/internal/activemq.xml` and make sure the <property-placeholder> section has the attribute `system-properties-mode="ENVIRONMENT"`. The line should look exactly like this:
+`<context:property-placeholder system-properties-mode="ENVIRONMENT" ignore-resource-not-found="false" ignore-unresolvable="false"/>`
 ## Domibus 5.0.6 (from 5.0.5):
                 - Replace the Domibus war and the default plugin(s) config file(s), property file(s) and jar(s)
                 - Replace the default dss extension jar into  "/conf/domibus/extensions/lib"

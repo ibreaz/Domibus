@@ -4,7 +4,7 @@
 
                 - Replace the Domibus war and the default plugin(s) config file(s), property file(s) and jar(s)
                 - Replace the default dss extension jar into  "/conf/domibus/extensions/lib"
-                - Run the appropriate DB migration script (`mysql-5.0.7-to-5.0.8-migration.ddl` for MySQL or `oracle-5.0.7-to-5.0.8-migration.ddl` for Oracle)
+                - Run the appropriate DB upgrade script (`mysql-5.0.7-to-5.0.8-upgrade.ddl` for MySQL or `oracle-5.0.7-to-5.0.8-upgrade.ddl` for Oracle)
                 - Update all the `domibus.UI.title.name` domain property names to `domibus.ui.title.name`
                 - Update all the property names prefixed with `domibus.metrics.sl4j` to `domibus.metrics.slf4j`
                 - Any custom dss-cache settings should be moved from `/conf/domibus/internal/ehcache.xml` to `/conf/domibus/extensions/config/dss-extension-ehcache.xml`

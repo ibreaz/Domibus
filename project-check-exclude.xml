@@ -449,6 +449,15 @@
         <!--Used in testing environment-->
         <cve>CVE-2020-23064</cve>
     </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: wiremock-2.27.2.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/com\.github\.tomakehurst/wiremock@.*$</packageUrl>
+        <!--Used in testing environment-->
+        <cve>CVE-2023-41329</cve>
+        <cve>CVE-2023-41327</cve>
+    </suppress>
 
     <suppress>
         <notes><![CDATA[
@@ -468,6 +477,24 @@
         <cve>CVE-2023-26048</cve>
         <cve>CVE-2023-26049</cve>
         <cve>CVE-2023-44487</cve>
+        <cve>CVE-2023-40167</cve>
+        <cve>CVE-2023-36479</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: commons-bdx-0.9.5.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/no\.difi\.commons/commons\-bdx@.*$</packageUrl>
+        <!-- false positive, library with the reported vulnerability is not present -->
+        <cve>CVE-2023-44689</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: commons-busdox-0.9.5.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/no\.difi\.commons/commons\-busdox@.*$</packageUrl>
+        <!-- false positive, library with the reported vulnerability is not present -->
+        <cve>CVE-2023-44689</cve>
     </suppress>
     <suppress>
         <!-- snakeyaml is not used in production - used in swagger and tests -->
@@ -774,6 +801,7 @@
         <cve>CVE-2023-44487</cve>
         <cve>CVE-2023-45648</cve>
         <cve>CVE-2023-42795</cve>
+        <cve>CVE-2023-41080</cve>
     </suppress>
 
     <suppress>

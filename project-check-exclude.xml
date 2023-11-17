@@ -468,6 +468,8 @@
         <cve>CVE-2023-26048</cve>
         <cve>CVE-2023-26049</cve>
         <cve>CVE-2023-44487</cve>
+        <cve>CVE-2023-40167</cve>
+        <cve>CVE-2023-36479</cve>
     </suppress>
     <suppress>
         <!-- snakeyaml is not used in production - used in swagger and tests -->
@@ -774,6 +776,7 @@
         <cve>CVE-2023-44487</cve>
         <cve>CVE-2023-45648</cve>
         <cve>CVE-2023-42795</cve>
+        <cve>CVE-2023-41080</cve>
     </suppress>
 
     <suppress>

@@ -481,6 +481,13 @@
         <cve>CVE-2023-36479</cve>
     </suppress>
     <suppress>
+        <notes><![CDATA[
+   file name: commons-bdx-0.9.5.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/no\.difi\.commons/commons\-bdx@.*$</packageUrl>
+        <cve>CVE-2023-44689</cve>
+    </suppress>
+    <suppress>
         <!-- snakeyaml is not used in production - used in swagger and tests -->
         <notes><![CDATA[
    file name: snakeyaml-1.26.jar

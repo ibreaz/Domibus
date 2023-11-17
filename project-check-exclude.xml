@@ -485,6 +485,7 @@
    file name: commons-bdx-0.9.5.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/no\.difi\.commons/commons\-bdx@.*$</packageUrl>
+        <!-- false positive, library with the reported vulnerability is not present -->
         <cve>CVE-2023-44689</cve>
     </suppress>
     <suppress>
@@ -492,6 +493,7 @@
    file name: commons-busdox-0.9.5.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/no\.difi\.commons/commons\-busdox@.*$</packageUrl>
+        <!-- false positive, library with the reported vulnerability is not present -->
         <cve>CVE-2023-44689</cve>
     </suppress>
     <suppress>

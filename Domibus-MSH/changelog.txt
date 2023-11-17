@@ -1,3 +1,6 @@
+Domibus 5.0.8
+- Removed edeliveryNonXA datasources for weblogic from cli and properties files
+- removed eDeliveryMysqlNonXADS and eDeliveryOracleNonXADS datasources from wildfly standalone-full.xml file
 Domibus 5.0.7
 - Added property domibus.security.provider.bouncyCastle.position to define the position of the Bouncy Castle in the security providers list
 - New worker which reschedules unsent messages stuck in SEND_ENQUEUED and WAITING_FOR_RETRY statuses

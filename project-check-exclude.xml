@@ -488,6 +488,13 @@
         <cve>CVE-2023-44689</cve>
     </suppress>
     <suppress>
+        <notes><![CDATA[
+   file name: commons-busdox-0.9.5.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/no\.difi\.commons/commons\-busdox@.*$</packageUrl>
+        <cve>CVE-2023-44689</cve>
+    </suppress>
+    <suppress>
         <!-- snakeyaml is not used in production - used in swagger and tests -->
         <notes><![CDATA[
    file name: snakeyaml-1.26.jar

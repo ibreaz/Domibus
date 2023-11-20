@@ -1,14 +1,19 @@
 # Domibus upgrade information
 
+## Domibus 5.0.8 (from 5.0.7):
+
+                - Replace the Domibus war and the default plugin(s) config file(s), property file(s) and jar(s)
+                - Replace the default dss extension jar into  "/conf/domibus/extensions/lib"
+                - Run the appropriate DB upgrade script (`mysql-5.0.7-to-5.0.8-upgrade.ddl` for MySQL or `oracle-5.0.7-to-5.0.8-upgrade.ddl` for Oracle)
+                - Update all the `domibus.UI.title.name` domain property names to `domibus.ui.title.name`
+                - Update all the property names prefixed with `domibus.metrics.sl4j` to `domibus.metrics.slf4j`
+                - Any custom dss-cache settings should be moved from `/conf/domibus/internal/ehcache.xml` to `/conf/domibus/extensions/config/dss-extension-ehcache.xml`
+
 ## Domibus 5.0.7 (from 5.0.6):
 
-- Run the appropriate DB migration script (`mysql-5.0.6-to-5.0.7-migration.ddl` for MySQL or `oracle-5.0.6-to-5.0.7-migration.ddl` for Oracle)
-- Update all the `domibus.UI.title.name` domain property names to `domibus.ui.title.name`
-- Update all the property names prefixed with `domibus.metrics.sl4j` to `domibus.metrics.slf4j`
-- Any custom dss-cache settings should be moved from `/conf/domibus/internal/ehcache.xml` to `/conf/domibus/extensions/config/dss-extension-ehcache.xml` 
-- Update the file `cef_edelivery_path/domibus/conf/domibus/internal/activemq.xml` and make sure the <property-placeholder> section has the attribute `system-properties-mode="ENVIRONMENT"`. The line should look exactly like this: 
-
-`<context:property-placeholder system-properties-mode="ENVIRONMENT" ignore-resource-not-found="false" ignore-unresolvable="false"/>`
+                - Replace the Domibus war and the default plugin(s) config file(s), property file(s) and jar(s)
+                - Replace the default dss extension jar into  "/conf/domibus/extensions/lib"
+                - Update the file `cef_edelivery_path/domibus/conf/domibus/internal/activemq.xml` and make sure the <property-placeholder> section has the attribute `system-properties-mode="ENVIRONMENT"`. The line should look exactly like this: `<context:property-placeholder system-properties-mode="ENVIRONMENT" ignore-resource-not-found="false" ignore-unresolvable="false"/>`
 
 ## Domibus 5.0.6 (from 5.0.5):
 

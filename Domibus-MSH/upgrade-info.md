@@ -1,84 +1,79 @@
 # Domibus upgrade information
 
 ## Domibus 5.0.8 (from 5.0.7):
+- Replace the Domibus war and the default plugin(s) config file(s), property file(s) and jar(s)
+- Replace the default dss extension jar into  "/conf/domibus/extensions/lib"
+- Update the file `cef_edelivery_path/domibus/conf/domibus/internal/activemq.xml` and make sure the <property-placeholder> section has the attribute `system-properties-mode="ENVIRONMENT"`. The line should look exactly like this: `<context:property-placeholder system-properties-mode="ENVIRONMENT" ignore-resource-not-found="false" ignore-unresolvable="false"/>`
 
-    ### Wildfly only
-         - in file "cef_edelivery_path/domibus/standalone/configuration/standalone-full.xml":
-            - remove the following datasources from datasources section
-                .............................
-                <datasource jndi-name="java:/jdbc/cipaeDeliveryNonXADs" pool-name="eDeliveryMysqlNonXADS" enabled="true" use-ccm="true">
-                    <connection-url>jdbc:mysql://localhost:3306/domibus?autoReconnect=true&amp;useSSL=false&amp;allowPublicKeyRetrieval=true&amp;useLegacyDatetimeCode=false&amp;serverTimezone=UTC</connection-url>
-                    <driver-class>com.mysql.cj.jdbc.Driver</driver-class>
-                    <driver>com.mysql</driver>
-                    <pool>
-                        <min-pool-size>20</min-pool-size>
-                        <initial-pool-size>5</initial-pool-size>
-                        <max-pool-size>100</max-pool-size>
-                    </pool>
-                    <security>
-                        <user-name>edelivery</user-name>
-                        <password>edelivery</password>
-                    </security>
-                    <validation>
-                        <valid-connection-checker class-name="org.jboss.jca.adapters.jdbc.extensions.mysql.MySQLValidConnectionChecker"/>
-                        <background-validation>true</background-validation>
-                        <exception-sorter class-name="org.jboss.jca.adapters.jdbc.extensions.mysql.MySQLExceptionSorter"/>
-                    </validation>
-                </datasource>
-                <!-- Oracle
-                <datasource jndi-name="java:/jdbc/cipaeDeliveryNonXADs" pool-name="eDeliveryOracleNonXADS" enabled="true" use-ccm="true">
-                    <connection-url>jdbc:oracle:thin:@localhost:1521[:SID|/Service]</connection-url>
-                    <driver-class>oracle.jdbc.OracleDriver</driver-class>
-                    <driver>com.oracle</driver>
-                    <pool>
-                        <min-pool-size>20</min-pool-size>
-                        <initial-pool-size>5</initial-pool-size>
-                        <max-pool-size>100</max-pool-size>
-                    </pool>
-                    <security>
-                        <user-name>edelivery_user</user-name>
-                        <password>edelivery_password</password>
-                    </security>
-                    <validation>
-                        <valid-connection-checker class-name="org.jboss.jca.adapters.jdbc.extensions.oracle.OracleValidConnectionChecker"/>
-                        <background-validation>true</background-validation>
-                        <exception-sorter class-name="org.jboss.jca.adapters.jdbc.extensions.oracle.OracleExceptionSorter"/>
-                    </validation>
-                </datasource>
-                -->
-                .............................
+### Wildfly only
+     - in file "cef_edelivery_path/domibus/standalone/configuration/standalone-full.xml":
+        - remove the following datasources from datasources section
+            .............................
+            <datasource jndi-name="java:/jdbc/cipaeDeliveryNonXADs" pool-name="eDeliveryMysqlNonXADS" enabled="true" use-ccm="true">
+                <connection-url>jdbc:mysql://localhost:3306/domibus?autoReconnect=true&amp;useSSL=false&amp;allowPublicKeyRetrieval=true&amp;useLegacyDatetimeCode=false&amp;serverTimezone=UTC</connection-url>
+                <driver-class>com.mysql.cj.jdbc.Driver</driver-class>
+                <driver>com.mysql</driver>
+                <pool>
+                    <min-pool-size>20</min-pool-size>
+                    <initial-pool-size>5</initial-pool-size>
+                    <max-pool-size>100</max-pool-size>
+                </pool>
+                <security>
+                    <user-name>edelivery</user-name>
+                    <password>edelivery</password>
+                </security>
+                <validation>
+                    <valid-connection-checker class-name="org.jboss.jca.adapters.jdbc.extensions.mysql.MySQLValidConnectionChecker"/>
+                    <background-validation>true</background-validation>
+                    <exception-sorter class-name="org.jboss.jca.adapters.jdbc.extensions.mysql.MySQLExceptionSorter"/>
+                </validation>
+            </datasource>
+            <!-- Oracle
+            <datasource jndi-name="java:/jdbc/cipaeDeliveryNonXADs" pool-name="eDeliveryOracleNonXADS" enabled="true" use-ccm="true">
+                <connection-url>jdbc:oracle:thin:@localhost:1521[:SID|/Service]</connection-url>
+                <driver-class>oracle.jdbc.OracleDriver</driver-class>
+                <driver>com.oracle</driver>
+                <pool>
+                    <min-pool-size>20</min-pool-size>
+                    <initial-pool-size>5</initial-pool-size>
+                    <max-pool-size>100</max-pool-size>
+                </pool>
+                <security>
+                    <user-name>edelivery_user</user-name>
+                    <password>edelivery_password</password>
+                </security>
+                <validation>
+                    <valid-connection-checker class-name="org.jboss.jca.adapters.jdbc.extensions.oracle.OracleValidConnectionChecker"/>
+                    <background-validation>true</background-validation>
+                    <exception-sorter class-name="org.jboss.jca.adapters.jdbc.extensions.oracle.OracleExceptionSorter"/>
+                </validation>
+            </datasource>
+            -->
+            .............................
 
-    ### Weblogic only
-        - execute the WLST API script remove.py (from "/conf/domibus/scripts/upgrades") 5.0-to-5.0.8-Weblogic-removeJDBCDatasources.properties to remove unused datasource
+### Weblogic only
+    - execute the WLST API script remove.py (from "/conf/domibus/scripts/upgrades") 5.0-to-5.0.8-Weblogic-removeJDBCDatasources.properties to remove unused datasource
 
-    - Replace the Domibus war and the default plugin(s) config file(s), property file(s) and jar(s)
-    - Replace the default dss extension jar into  "/conf/domibus/extensions/lib"
-    - Run the appropriate DB upgrade script (`mysql-5.0.7-to-5.0.8-upgrade.ddl` for MySQL or `oracle-5.0.7-to-5.0.8-upgrade.ddl` for Oracle)
-    - Update all the `domibus.UI.title.name` domain property names to `domibus.ui.title.name`
-    - Update all the property names prefixed with `domibus.metrics.sl4j` to `domibus.metrics.slf4j`
-    - Any custom dss-cache settings should be moved from `/conf/domibus/internal/ehcache.xml` to `/conf/domibus/extensions/config/dss-extension-ehcache.xml`
-
+- Replace the Domibus war and the default plugin(s) config file(s), property file(s) and jar(s)
+- Replace the default dss extension jar into  "/conf/domibus/extensions/lib"
+- Run the appropriate DB upgrade script (`mysql-5.0.7-to-5.0.8-upgrade.ddl` for MySQL or `oracle-5.0.7-to-5.0.8-upgrade.ddl` for Oracle)
+- Update all the `domibus.UI.title.name` domain property names to `domibus.ui.title.name`
+- Update all the property names prefixed with `domibus.metrics.sl4j` to `domibus.metrics.slf4j`
+- Any custom dss-cache settings should be moved from `/conf/domibus/internal/ehcache.xml` to `/conf/domibus/extensions/config/dss-extension-ehcache.xml`
 ## Domibus 5.0.7 (from 5.0.6):
-
-                - Replace the Domibus war and the default plugin(s) config file(s), property file(s) and jar(s)
-                - Replace the default dss extension jar into  "/conf/domibus/extensions/lib"
-                - Update the file `cef_edelivery_path/domibus/conf/domibus/internal/activemq.xml` and make sure the <property-placeholder> section has the attribute `system-properties-mode="ENVIRONMENT"`. The line should look exactly like this: `<context:property-placeholder system-properties-mode="ENVIRONMENT" ignore-resource-not-found="false" ignore-unresolvable="false"/>`
+- Replace the Domibus war and the default plugin(s) config file(s), property file(s) and jar(s)
+- Update the file `cef_edelivery_path/domibus/conf/domibus/internal/activemq.xml` and make sure the <property-placeholder> section has the attribute `system-properties-mode="ENVIRONMENT"`. The line should look exactly like this:
+  `<context:property-placeholder system-properties-mode="ENVIRONMENT" ignore-resource-not-found="false" ignore-unresolvable="false"/>`
 
 ## Domibus 5.0.6 (from 5.0.5):
-
                 - Replace the Domibus war and the default plugin(s) config file(s), property file(s) and jar(s)
                 - Replace the default dss extension jar into  "/conf/domibus/extensions/lib"
-
 ## Domibus 5.0.5 (from 5.0.4):
-
                 - Replace the Domibus war and the default plugin(s) config file(s), property file(s) and jar(s)
                 - Replace the default dss extension jar into  "/conf/domibus/extensions/lib"
                 - Run the appropriate DB migration script (mysql-5.0.4-to-5.0.5-migration.ddl for MySQL or oracle-5.0.4-to-5.0.5-migration-fix.ddl for Oracle)
-
 ### Partitioning (only oracle)
-
 #### Situation A: upgrading an existing 5.0.4 database, that contains user messages and was partitioned
-
                     - Run as edelivery_user:
     @oracle-5.0-partition-migration-procedures.sql
     EXECUTE MIGRATE_5_0_4_PARTITIONED_TO_5_0_5;

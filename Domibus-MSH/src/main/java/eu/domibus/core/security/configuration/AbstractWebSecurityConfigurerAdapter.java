@@ -120,7 +120,6 @@ public abstract class AbstractWebSecurityConfigurerAdapter extends WebSecurityCo
                 .authorizeRequests()
                 .antMatchers("/", "/index.html", "/login",
                         "/rest/security/authentication",
-                        "/rest/application/info",
                         "/rest/application/name",
                         "/rest/application/extauthproviderenabled",
                         "/rest/application/multitenancy",
@@ -129,6 +128,7 @@ public abstract class AbstractWebSecurityConfigurerAdapter extends WebSecurityCo
                 .antMatchers("/rest/userdomains/**").authenticated()
                 .antMatchers("/rest/domains/**").hasAnyAuthority(AuthRole.ROLE_AP_ADMIN.name())
                 .antMatchers(HttpMethod.PUT, "/rest/security/user/password").authenticated()
+                .antMatchers("/rest/application/info").authenticated()
                 .antMatchers("/rest/pmode/**").hasAnyAuthority(AuthRole.ROLE_ADMIN.name(), AuthRole.ROLE_AP_ADMIN.name())
                 .antMatchers("/rest/party/**").hasAnyAuthority(AuthRole.ROLE_ADMIN.name(), AuthRole.ROLE_AP_ADMIN.name())
                 .antMatchers("/rest/truststore/**").hasAnyAuthority(AuthRole.ROLE_ADMIN.name(), AuthRole.ROLE_AP_ADMIN.name())

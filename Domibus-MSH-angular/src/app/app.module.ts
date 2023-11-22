@@ -40,7 +40,6 @@ import {DomainService} from './security/domain.service';
 import {AlertComponent} from './common/alert/alert.component';
 import {AlertService} from './common/alert/alert.service';
 import {ErrorLogComponent} from './errorlog/errorlog.component';
-import {FooterComponent} from './common/footer/footer.component';
 import {DomibusInfoService} from './common/appinfo/domibusinfo.service';
 import {MessageFilterComponent} from './messagefilter/messagefilter.component';
 import {MessageLogComponent} from './messagelog/messagelog.component';
@@ -119,6 +118,7 @@ import {DomainsComponent} from './domains/domains.component';
 import {DataTablePagerComponent} from './common/page-grid/datatable-pager.comonent';
 import {KeystoreComponent} from './truststore/keystore.component';
 import {LandingPageGuard} from './common/guards/landing-page.guard';
+import {OkDialogComponent} from './common/dialogs/ok-dialog/ok-dialog.component';
 
 @NgModule({
   declarations: [
@@ -129,7 +129,6 @@ import {LandingPageGuard} from './common/guards/landing-page.guard';
     UserComponent,
     ErrorLogComponent,
     AlertComponent,
-    FooterComponent,
     CurrentPModeComponent,
     PModeArchiveComponent,
     BaseTruststoreComponent,
@@ -187,7 +186,8 @@ import {LandingPageGuard} from './common/guards/landing-page.guard';
     SessionExpiredDialogComponent,
     AddNestedPropertyDialogComponent,
     DomainsComponent,
-    DataTablePagerComponent
+    DataTablePagerComponent,
+    OkDialogComponent
   ],
   entryComponents: [
     AppComponent,
@@ -197,6 +197,7 @@ import {LandingPageGuard} from './common/guards/landing-page.guard';
     MessageDialogComponent,
     MessagelogDetailsComponent,
     YesNoDialogComponent,
+    OkDialogComponent,
     DefaultPasswordDialogComponent,
     EditMessageFilterComponent,
     ErrorlogDetailsComponent,

@@ -47,7 +47,7 @@ public class CsvServiceImpl implements CsvService {
     public String exportToCSV(List<?> list, Class<?> theClass,
                               Map<String, String> customColumnNames, List<String> excludedColumns) {
         StringWriter result = new StringWriter();
-        CSVWriter csvBuilder = new CSVWriter(result);
+        CSVWriter csvBuilder = new CSVWriter(result, ',', '\'', '"', "\n");
 
         List<Field> activeFields = getExportedFields(list, theClass, excludedColumns);
 

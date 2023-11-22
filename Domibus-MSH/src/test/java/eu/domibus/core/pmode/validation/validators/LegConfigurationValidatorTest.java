@@ -11,7 +11,7 @@ import mockit.integration.junit4.JMockit;
 import org.junit.Assert;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-
+import eu.domibus.api.property.DomibusPropertyProvider;
 import java.util.Collections;
 import java.util.List;
 
@@ -27,6 +27,9 @@ public class LegConfigurationValidatorTest {
 
     @Injectable
     PModeValidationHelper pModeValidationHelper;
+
+    @Injectable
+    DomibusPropertyProvider domibusPropertyProvider;
 
     @Test
     public void test_validate(final @Mocked Configuration configuration, final @Mocked BusinessProcesses businessProcesses) {

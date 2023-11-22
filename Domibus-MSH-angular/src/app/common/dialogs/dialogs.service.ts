@@ -86,8 +86,8 @@ export class DialogsService {
   public openOkDialogDialog(config: MatDialogConfig): Promise<boolean> {
     const defaultConfig = {
       data: {
-        yesText: 'OK',
-        yesIcon: 'check_circle',
+        okText: 'OK',
+        okIcon: 'check_circle',
       }
     };
     Object.assign(defaultConfig.data, config.data);

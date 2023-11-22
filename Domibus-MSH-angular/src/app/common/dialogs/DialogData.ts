@@ -6,3 +6,10 @@ export interface YesNoDialogData {
   noText?: string,
   noIcon?: string,
 }
+
+export interface OKDialogData {
+  title: string,
+  message?: any;
+  okText: string,
+  okIcon: string,
+}

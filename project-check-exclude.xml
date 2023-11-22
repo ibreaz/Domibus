@@ -480,6 +480,22 @@
         <cve>CVE-2023-44487</cve>
     </suppress>
     <suppress>
+        <notes><![CDATA[
+   file name: commons-bdx-0.9.5.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/no\.difi\.commons/commons\-bdx@.*$</packageUrl>
+        <!-- false positive, library with the reported vulnerability is not present -->
+        <cve>CVE-2023-44689</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: commons-busdox-0.9.5.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/no\.difi\.commons/commons\-busdox@.*$</packageUrl>
+        <!-- false positive, library with the reported vulnerability is not present -->
+        <cve>CVE-2023-44689</cve>
+    </suppress>
+    <suppress>
         <!-- snakeyaml is not used in production - used in swagger and tests -->
         <notes><![CDATA[
    file name: snakeyaml-1.26.jar
@@ -752,7 +768,7 @@
    file name: jackson-core-2.13.2.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/com\.fasterxml\.jackson\.core/jackson\-core@.*$</packageUrl>
-        <!-- Domibus does not use the XML.toJSONObject component of hutool-json v5.8.10 -->
+        <!-- Domibus does not use the XML.toJSONObject component of hutool-json v5.8.10, json-java -->
         <cve>CVE-2022-45688</cve>
         <!--Domibus receives json strings only from controlled environment -->
         <cve>CVE-2023-5072</cve>
@@ -781,11 +797,11 @@
         <!--Used in testing environment-->
         <packageUrl regex="true">^pkg:maven/org\.apache\.tomcat\.embed/tomcat\-embed\-core@.*$</packageUrl>
         <cve>CVE-2023-28709</cve>
-        <cve>CVE-2023-41080</cve>
         <cve>CVE-2023-42794</cve>
         <cve>CVE-2023-44487</cve>
         <cve>CVE-2023-45648</cve>
         <cve>CVE-2023-42795</cve>
+        <cve>CVE-2023-41080</cve>
     </suppress>
 
     <suppress>

@@ -1,4 +1,5 @@
 Domibus 5.0.8
+- Added properties domibus.pmode.validation.action.pattern, domibus.pmode.validation.service.value.pattern and domibus.pmode.validation.service.type.pattern to validate action and service when updating a pMode
 - Removed edeliveryNonXA datasources for weblogic from cli and properties files
 - Removed eDeliveryMysqlNonXADS and eDeliveryOracleNonXADS datasources from wildfly standalone-full.xml file
 - Added property domibus.security.provider.bouncyCastle.position to define the position of the Bouncy Castle in the security providers list

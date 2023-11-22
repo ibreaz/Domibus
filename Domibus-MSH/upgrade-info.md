@@ -507,7 +507,7 @@
                             $ sqlplus sys as sysdba
                         Once logged in Oracle execute:
                             GRANT CREATE PROCEDURE TO <edelivery_user>
-                - Run the appropriate DB migration script(mysql-4.2-to-4.2.1-migration.ddl for MySQL or oracle-4.2-to-4.2.1-migration.ddl for Oracle)
+                - Run the appropriate DB migration script(mysql-4.2-to-4.2.1-upgrade.ddl for MySQL or oracle-4.2-to-4.2.1-upgrade.ddl for Oracle)
                 - Replace the Domibus war
                 - Replace the default plugins property files and jars into "conf/domibus/plugins/config" respectively into "/conf/domibus/plugins/lib"
                 - Replace the default dss extention jar into  "/conf/domibus/extensions/lib"
@@ -519,7 +519,7 @@
                   If you are upgrading to a new application server, the JMS messages that are not consumed in the previous server installation must be migrated to the new server installation.
                   It is optional to upgrade to Oracle OpenJDK 11, you can still use Domibus 4.2 with Oracle JDK 8.
 
-                - Run the appropriate DB migration script(mysql-4.1.5-to-4.2-migration.ddl for MySQL or oracle-4.1.5-to-4.2-migration.ddl for Oracle)
+                - Run the appropriate DB migration script(mysql-4.1.5-to-4.2-upgrade.ddl for MySQL or oracle-4.1.5-to-4.2-upgrade.ddl for Oracle)
                 - Replace the Domibus war
                 - Delete the default plugins config files(ws-plugin.xml, jms-plugin.xml and fs-plugin.xml) from "conf/domibus/plugins/config"
                 - Replace the default plugins property files and jars into "conf/domibus/plugins/config" respectively into "/conf/domibus/plugins/lib"
@@ -531,7 +531,7 @@
                    - in file "conf/domibus/internal/activemq.xml"
                         - remove properties-ref="domibusProperties" from the line <context:property-placeholder properties-ref="domibusProperties" ignore-resource-not-found="true" ignore-unresolvable="true"/>
                 - [Multitenancy only]
-                   - run the appropriate DB migration script (mysql-4.1.5-to-4.2-multi-tenancy-migration.ddl for MySQL or oracle-4.1.5-to-4.2-multi-tenancy-migration.ddl for Oracle)
+                   - run the appropriate DB migration script (mysql-4.1.5-to-4.2-multi-tenancy-upgrade.ddl for MySQL or oracle-4.1.5-to-4.2-multi-tenancy-upgrade.ddl for Oracle)
                    - add the configuration file default-domibus.properties for the 'default' domain from the distribution
                    - add the configuration file super-domibus.properties from the distribution
                    - in the domain specific configuration files(eg domain_name-domibus.properties), replace the names of the domain_name.payload.temp.* properties with domain_name.domibus.payload.temp.*

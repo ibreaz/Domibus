@@ -123,7 +123,7 @@ public class CsvServiceImpl implements CsvService {
     }
 
     protected void writeCSVRow(CSVWriter csvBuilder, List<String> values) {
-        csvBuilder.writeNext(values.toArray(new String[0]), false);
+        csvBuilder.writeNext(values.toArray(new String[0]), true);
     }
 
     protected void createCSVColumnHeader(CSVWriter csvBuilder, List<Field> fields,

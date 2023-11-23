@@ -1,6 +1,7 @@
 # Domibus upgrade information
 
 ## Domibus 5.0.8 (from 5.0.7):
+- Update the properties domibus.pmode.validation.action.pattern and domibus.pmode.validation.service.value.pattern in case of backward compatibility issues regarding the action and service values
 - Replace the Domibus war and the default plugin(s) config file(s), property file(s) and jar(s)
 - Replace the default dss extension jar into  "/conf/domibus/extensions/lib"
 - Update the file `cef_edelivery_path/domibus/conf/domibus/internal/activemq.xml` and make sure the <property-placeholder> section has the attribute `system-properties-mode="ENVIRONMENT"`. The line should look exactly like this: `<context:property-placeholder system-properties-mode="ENVIRONMENT" ignore-resource-not-found="false" ignore-unresolvable="false"/>`

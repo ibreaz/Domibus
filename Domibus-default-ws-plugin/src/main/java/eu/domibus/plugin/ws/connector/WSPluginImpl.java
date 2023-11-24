@@ -20,6 +20,8 @@ import eu.domibus.plugin.ws.message.WSMessageLogEntity;
 import eu.domibus.plugin.ws.message.WSMessageLogService;
 import eu.domibus.plugin.ws.webservice.StubDtoTransformer;
 import org.apache.commons.lang3.BooleanUtils;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Date;
 import java.util.List;
@@ -121,6 +123,7 @@ public class WSPluginImpl extends AbstractBackendConnector<Messaging, UserMessag
     }
 
     @Override
+    @Transactional(propagation = Propagation.REQUIRED)
     public void messageDeletedBatchEvent(final MessageDeletedBatchEvent event) {
         List<String> messageIds = event.getMessageDeletedEvents().stream().map(MessageDeletedEvent::getMessageId).collect(Collectors.toList());
         LOG.info("Message delete batch event [{}]", messageIds);
@@ -129,6 +132,7 @@ public class WSPluginImpl extends AbstractBackendConnector<Messaging, UserMessag
     }
 
     @Override
+    @Transactional(propagation = Propagation.REQUIRED)
     public void messageDeletedEvent(final MessageDeletedEvent event) {
         LOG.info("Message delete event [{}]", event.getMessageId());
         wsMessageLogService.deleteByMessageId(event.getMessageId());

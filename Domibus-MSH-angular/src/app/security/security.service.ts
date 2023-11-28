@@ -62,7 +62,10 @@ export class SecurityService {
   }
 
   private async doLogin(username: string, password: string): Promise<User> {
-    const user = await this.http.post<User>('rest/security/authentication', {username: username, password: password}).toPromise();
+    const user = await this.http.post<User>('rest/security/authentication', {
+      username: username,
+      password: password
+    }).toPromise();
     if (!user) {
       throw new Error('An error occurred while logging in.');
     }
@@ -268,7 +271,12 @@ export class SecurityService {
       return true;
     }
 
-    const isAuthenticated = await this.isAuthenticated();
+    let isAuthenticated = false;
+    try {
+      isAuthenticated = await this.isAuthenticated();
+    } catch (ex) {
+      console.log('Error calling isAuthenticated()')
+    }
     if (!isAuthenticated) {
       return true;
     }

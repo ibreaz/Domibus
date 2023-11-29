@@ -675,9 +675,7 @@ public class CachingPModeProvider extends PModeProvider {
         }
 
         for (final Agreement agreement : this.getConfiguration().getBusinessProcesses().getAgreements()) {
-            if ((StringUtils.isEmpty(agreementRef.getType()) && StringUtils.isEmpty(agreement.getType())
-                    || equalsIgnoreCase(agreement.getType(), agreementRef.getType()))
-                    && equalsIgnoreCase(agreementRef.getValue(), agreement.getValue())) {
+            if (agreementsMatch(agreementRef, agreement)) {
                 return agreement.getName();
             }
         }
@@ -685,6 +683,12 @@ public class CachingPModeProvider extends PModeProvider {
                 .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0001)
                 .message("No matching agreement found for type [" + agreementRef.getType() + "] and value [" + agreementRef.getValue() + "]")
                 .build();
+    }
+
+    private boolean agreementsMatch(AgreementRefEntity agreementRef, Agreement agreement) {
+        return (StringUtils.isEmpty(agreementRef.getType()) && StringUtils.isEmpty(agreement.getType())
+                || equalsIgnoreCase(agreement.getType(), agreementRef.getType()))
+                && equalsIgnoreCase(agreementRef.getValue(), agreement.getValue());
     }
 
     @Override

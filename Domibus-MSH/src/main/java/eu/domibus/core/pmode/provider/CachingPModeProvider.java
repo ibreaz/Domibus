@@ -675,7 +675,8 @@ public class CachingPModeProvider extends PModeProvider {
         }
 
         for (final Agreement agreement : this.getConfiguration().getBusinessProcesses().getAgreements()) {
-            if ((StringUtils.isEmpty(agreementRef.getType()) || equalsIgnoreCase(agreement.getType(), agreementRef.getType()))
+            if ((StringUtils.isEmpty(agreementRef.getType()) && StringUtils.isEmpty(agreement.getType())
+                    || equalsIgnoreCase(agreement.getType(), agreementRef.getType()))
                     && equalsIgnoreCase(agreementRef.getValue(), agreement.getValue())) {
                 return agreement.getName();
             }

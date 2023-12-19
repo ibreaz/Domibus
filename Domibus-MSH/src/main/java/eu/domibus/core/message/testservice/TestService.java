@@ -153,11 +153,13 @@ public class TestService {
         ActionEntity actionEntity = actionDictionaryService.findOrCreateAction(Ebms3Constants.TEST_ACTION);
         PartyId senderParty = partyIdDao.findFirstByValue(senderPartyId);
         if (senderParty == null) {
-            throw new TestServiceException(String.format("No Party found with id value [%s]", senderPartyId));
+            LOG.debug("No Party found with id value [{}]", senderPartyId);
+            return null;
         }
         PartyId party = partyIdDao.findFirstByValue(partyId);
         if (party == null) {
-            throw new TestServiceException(String.format("No Party found with id value [%s]", partyId));
+            LOG.debug("No Party found with id value [{}]", partyId);
+            return null;
         }
         UserMessage userMessage = userMessageDao.findLastTestMessage(senderParty, party, actionEntity);
         if (userMessage == null) {
@@ -191,7 +193,7 @@ public class TestService {
     /**
      * This method retrieves the last Received Signal Message for a test message for the given party Id and User MessageId
      *
-     * @param partyId,      userMessageId
+     * @param partyId, userMessageId
      * @param senderPartyId
      * @return TestServiceMessageInfoRO
      */
@@ -212,11 +214,13 @@ public class TestService {
             ActionEntity actionEntity = actionDictionaryService.findOrCreateAction(Ebms3Constants.TEST_ACTION);
             PartyId senderParty = partyIdDao.findFirstByValue(senderPartyId);
             if (senderParty == null) {
-                throw new TestServiceException(String.format("No Party found with id value [%s]", senderPartyId));
+                LOG.debug("No Party found with id value [{}]", senderPartyId);
+                return null;
             }
             PartyId party = partyIdDao.findFirstByValue(partyId);
             if (party == null) {
-                throw new TestServiceException(String.format("No Party found with id value [%s]", partyId));
+                LOG.debug("No Party found with id value [{}]", partyId);
+                return null;
             }
             signalMessage = signalMessageDao.findLastTestMessage(senderParty, party, actionEntity);
             if (signalMessage == null) {
@@ -280,7 +284,7 @@ public class TestService {
     }
 
     protected void validateSender(String senderParty) {
-        List<String> fromParties = partyService.findPushFromPartyNamesForTest();
+        List<String> fromParties = partyService.getGatewayPartyIdentifiers();
         if (!fromParties.contains(senderParty)) {
             throw new TestServiceException(DomibusCoreErrorCode.DOM_003, "Cannot send a test message because the sender party [" + senderParty + "] is not an initiator in any test process.");
         }

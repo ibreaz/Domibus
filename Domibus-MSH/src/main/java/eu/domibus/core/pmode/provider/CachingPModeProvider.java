@@ -109,7 +109,7 @@ public class CachingPModeProvider extends PModeProvider {
 
             initPullProcessesCache();
         } catch (Exception ex) {
-            throw new ConfigurationException("Could not read the pMode", ex);
+            throw new ConfigurationException("Could not load the pMode. Please ensure there is a pMode uploaded.", ex);
         }
     }
 

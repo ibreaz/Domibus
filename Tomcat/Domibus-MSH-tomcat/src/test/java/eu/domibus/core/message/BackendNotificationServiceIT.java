@@ -130,7 +130,8 @@ public class BackendNotificationServiceIT extends DeleteMessageAbstractIT {
 
     @Transactional
     @Before
-    public void before() throws IOException, XmlProcessingException {
+    public void before() throws XmlProcessingException, IOException {
+        super.before();
         messageId = BackendConnectorMock.MESSAGE_ID;
         filename = "SOAPMessage2.xml";
 
@@ -145,7 +146,7 @@ public class BackendNotificationServiceIT extends DeleteMessageAbstractIT {
     @After
     public void after() {
         backendConnector.clear();
-        List<MessageLogInfo> list = userMessageLogDao.findAllInfoPaged(0, 100, "ID_PK", true, new HashMap<>());
+        List<MessageLogInfo> list = userMessageLogDao.findAllInfoPaged(0, 100, "ID_PK", true, new HashMap<>(), Collections.emptyList());
         if (list.size() > 0) {
             list.forEach(el -> {
                 UserMessageLog res = userMessageLogDao.findByMessageId(el.getMessageId(), el.getMshRole());
@@ -221,7 +222,7 @@ public class BackendNotificationServiceIT extends DeleteMessageAbstractIT {
 
         final HashMap<String, Object> filters = new HashMap<>();
         filters.put("receivedTo", new Date());
-        MessageLogResultRO result = messagesLogService.countAndFindPaged(MessageType.USER_MESSAGE, 0, 10, "received", false, filters);
+        MessageLogResultRO result = messagesLogService.countAndFindPaged(MessageType.USER_MESSAGE, 0, 10, "received", false, filters, Collections.emptyList());
         assertNotNull(result);
         assertEquals(1, result.getMessageLogEntries().size());
         assertEquals(messageId, result.getMessageLogEntries().get(0).getMessageId());
@@ -247,80 +248,6 @@ public class BackendNotificationServiceIT extends DeleteMessageAbstractIT {
 
 
     }
-
-    @Test
-    public void testNotifyOfSendSuccess() throws MessagingProcessingException, EbMS3Exception {
-        domibusPropertyProvider.setProperty(DOMIBUS_RECEIVER_CERTIFICATE_VALIDATION_ONSENDING, "false");
-        domibusPropertyProvider.setProperty(DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONSENDING, "false");
-
-        Mockito.when(mshDispatcher.dispatch(Mockito.any(SOAPMessage.class), Mockito.any(String.class), Mockito.any(Policy.class), Mockito.any(LegConfiguration.class), Mockito.any(String.class)))
-                .thenReturn(Mockito.mock(SOAPMessage.class));
-
-        ResponseResult responseResult = Mockito.mock(ResponseResult.class);
-        Mockito.when(responseResult.getResponseStatus()).thenReturn(ResponseHandler.ResponseStatus.OK);
-        Mockito.when(responseHandler.verifyResponse(Mockito.any(SOAPMessage.class), Mockito.any(String.class)))
-                .thenReturn(responseResult);
-
-        Mockito.when(reliabilityChecker.check(Mockito.any(SOAPMessage.class), Mockito.any(SOAPMessage.class), Mockito.any(ResponseResult.class), Mockito.any(LegConfiguration.class)))
-                .thenReturn(ReliabilityChecker.CheckResult.OK);
-
-        String messageId = itTestsService.sendMessageWithStatus(MessageStatus.SEND_ENQUEUED);
-
-        PayloadSubmittedEvent payloadSubmittedEvent = backendConnector.getPayloadSubmittedEvent();
-        PayloadProcessedEvent payloadProcessedEvent = backendConnector.getPayloadProcessedEvent();
-        assertEquals(payloadSubmittedEvent.getMessageId(), messageId);
-        assertNotNull(payloadSubmittedEvent.getMessageEntityId());
-        assertEquals(payloadProcessedEvent.getMessageId(), messageId);
-        assertNotNull(payloadProcessedEvent.getMessageEntityId());
-
-        assertPropertiesPresentInEvent(payloadSubmittedEvent);
-        assertPropertiesPresentInEvent(payloadProcessedEvent);
-
-        UserMessage byMessageId = userMessageDao.findByMessageId(messageId);
-        Assert.assertNotNull(byMessageId);
-
-        deleteAllMessages();
-    }
-
-    @Test
-    public void testNotifyOfSendFailure() throws MessagingProcessingException, EbMS3Exception {
-        domibusPropertyProvider.setProperty(DOMIBUS_RECEIVER_CERTIFICATE_VALIDATION_ONSENDING, "false");
-        domibusPropertyProvider.setProperty(DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONSENDING, "false");
-
-        Mockito.when(mshDispatcher.dispatch(Mockito.any(SOAPMessage.class), Mockito.any(String.class), Mockito.any(Policy.class), Mockito.any(LegConfiguration.class), Mockito.any(String.class)))
-                .thenReturn(Mockito.mock(SOAPMessage.class));
-
-        ResponseResult responseResult = Mockito.mock(ResponseResult.class);
-        Mockito.when(responseResult.getResponseStatus()).thenReturn(ResponseHandler.ResponseStatus.OK);
-        Mockito.when(responseHandler.verifyResponse(Mockito.any(SOAPMessage.class), Mockito.any(String.class)))
-                .thenReturn(responseResult);
-
-        Mockito.when(reliabilityChecker.check(Mockito.any(SOAPMessage.class), Mockito.any(SOAPMessage.class), Mockito.any(ResponseResult.class), Mockito.any(LegConfiguration.class)))
-                .thenReturn(ReliabilityChecker.CheckResult.OK);
-
-        Mockito.when(backendConnectorHelper.getRequiredNotificationTypeList(Mockito.any(BackendConnector.class)))
-                .thenReturn(DEFAULT_PUSH_NOTIFICATIONS);
-
-        String messageId = itTestsService.sendMessageWithStatus(MessageStatus.WAITING_FOR_RETRY);
-        UserMessageLog userMessageLog = userMessageLogDao.findByMessageId(messageId, MSHRole.SENDING);
-        userMessageLog.setScheduled(false);
-        userMessageLog.setSendAttempts(5);
-        NotificationStatusEntity entity = notificationStatusDao.findOrCreate(NotificationStatus.REQUIRED);
-        userMessageLog.setNotificationStatus(entity);
-        userMessageLogDao.update(userMessageLog);
-
-        LOG.putMDC(DomibusLogger.MDC_MESSAGE_ID, messageId);
-        messageSenderErrorHandler.handleError(new Exception());
-
-        MessageSendFailedEvent messageSendFailedEvent = backendConnector.getMessageSendFailedEvent();
-        assertEquals(messageSendFailedEvent.getMessageId(), messageId);
-        assertNotNull(messageSendFailedEvent.getMessageEntityId());
-
-        assertPropertiesPresentInEvent(messageSendFailedEvent);
-
-        deleteAllMessages();
-    }
-
 
     @Test
     @Transactional

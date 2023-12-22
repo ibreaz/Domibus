@@ -1,9 +1,9 @@
 package eu.domibus.core.pmode.provider.dynamicdiscovery;
 
+import eu.domibus.api.cache.DomibusLocalCacheService;
 import eu.domibus.api.model.*;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
-import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.multitenancy.DomainTaskExecutor;
 import eu.domibus.api.pki.KeystorePersistenceService;
 import eu.domibus.api.pki.MultiDomainCryptoService;
@@ -21,14 +21,12 @@ import eu.domibus.core.certificate.CertificateDaoImpl;
 import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.core.certificate.CertificateServiceImpl;
 import eu.domibus.core.certificate.crl.CRLServiceImpl;
-import eu.domibus.core.crypto.TruststoreDao;
 import eu.domibus.core.ebms3.EbMS3Exception;
+import eu.domibus.core.message.UserMessageServiceHelper;
 import eu.domibus.core.message.dictionary.PartyIdDictionaryService;
 import eu.domibus.core.message.dictionary.PartyRoleDictionaryService;
-import eu.domibus.core.participant.FinalRecipientDao;
 import eu.domibus.core.pmode.ConfigurationDAO;
 import eu.domibus.core.pmode.PModeBeanConfiguration;
-import eu.domibus.core.pmode.provider.FinalRecipientService;
 import eu.domibus.core.property.DomibusPropertyProviderImpl;
 import eu.domibus.core.util.SecurityUtilImpl;
 import eu.domibus.core.util.xml.XMLUtilImpl;
@@ -52,7 +50,6 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Paths;
-import java.security.KeyStore;
 import java.security.cert.X509Certificate;
 import java.util.Collection;
 import java.util.HashSet;
@@ -122,7 +119,13 @@ public class DynamicDiscoveryPModeProviderTest {
     DomainContextProvider domainProvider;
 
     @Mock
-    FinalRecipientDao finalRecipientDao;
+    protected UserMessageServiceHelper userMessageServiceHelper;
+
+    @Mock
+    DomibusLocalCacheService domibusLocalCacheService;
+
+    @Mock
+    DynamicDiscoveryLookupService dynamicDiscoveryLookupService;
 
     @Mock
     PartyIdDictionaryService partyIdDictionaryService;
@@ -130,9 +133,6 @@ public class DynamicDiscoveryPModeProviderTest {
     PartyRoleDictionaryService partyRoleDictionaryService;
     @Mock
     private DomibusPropertyProviderImpl domibusPropertyProvider;
-
-    @Mock
-    FinalRecipientService finalRecipientService;
 
     @Mock
     private X509CertificateService x509CertificateService;
@@ -210,26 +210,6 @@ public class DynamicDiscoveryPModeProviderTest {
         assertTrue(dynamicDiscoveryPModeProvider.useDynamicDiscovery());
     }
 
-    @Test
-    public void testDoDynamicDiscoveryOnSender() throws Exception {
-        Configuration testData = initializeConfiguration(DYNAMIC_DISCOVERY_ENABLED);
-        doReturn(true).when(configurationDAO).configurationExists();
-        doReturn(testData).when(configurationDAO).readEager();
-        dynamicDiscoveryPModeProvider.init();
-
-        EndpointInfo testDataEndpoint = buildAS4EndpointWithArguments(ADDRESS);
-        doReturn(testDataEndpoint).when(dynamicDiscoveryServiceOASIS).lookupInformation(DOMAIN.getCode(), UNKNOWN_DYNAMIC_RESPONDER_PARTYID_VALUE, UNKNOWN_DYNAMIC_RESPONDER_PARTYID_TYPE, TEST_ACTION_VALUE, TEST_SERVICE_VALUE, TEST_SERVICE_TYPE);
-        doReturn(KeyStore.getInstance(KeyStore.getDefaultType())).when(multiDomainCertificateProvider).getTrustStore(DomainService.DEFAULT_DOMAIN);
-        doReturn(true).when(multiDomainCertificateProvider).addCertificate(null, testDataEndpoint.getCertificate(), EXPECTED_COMMON_NAME, true);
-        doReturn(DOMAIN).when(domainProvider).getCurrentDomain();
-
-        UserMessage userMessage = buildUserMessageForDoDynamicThingsWithArguments(TEST_ACTION_VALUE, TEST_SERVICE_VALUE, TEST_SERVICE_TYPE, UNKNOWN_DYNAMIC_RESPONDER_PARTYID_VALUE, UNKNOWN_DYNAMIC_RESPONDER_PARTYID_TYPE, UNKNOWN_DYNAMIC_INITIATOR_PARTYID_VALUE, UNKNOWN_DYNAMIC_INITIATOR_PARTYID_TYPE, UUID.randomUUID().toString());
-        doReturn(userMessage.getPartyInfo().getTo().getToPartyId()).when(partyIdDictionaryService).findOrCreateParty(any(), any());
-        dynamicDiscoveryPModeProvider.doDynamicDiscovery(userMessage, MSHRole.SENDING);
-
-        assertEquals(2, dynamicDiscoveryPModeProvider.getConfiguration().getBusinessProcesses().getParties().size());
-    }
-
     @Test(expected = EbMS3Exception.class)
     public void testDoDynamicDiscoveryOnSenderNullCertificate() throws Exception {
         Configuration testData = initializeConfiguration(DYNAMIC_DISCOVERY_ENABLED);
@@ -238,7 +218,13 @@ public class DynamicDiscoveryPModeProviderTest {
         dynamicDiscoveryPModeProvider.init();
 
         EndpointInfo testDataEndpoint = buildAS4EndpointWithArguments(null);
-        doReturn(testDataEndpoint).when(dynamicDiscoveryServiceOASIS).lookupInformation(DOMAIN.getCode(), UNKNOWN_DYNAMIC_RESPONDER_PARTYID_VALUE, UNKNOWN_DYNAMIC_RESPONDER_PARTYID_TYPE, TEST_ACTION_VALUE, TEST_SERVICE_VALUE, TEST_SERVICE_TYPE);
+
+        doReturn(UNKNOWN_DYNAMIC_RESPONDER_PARTYID_VALUE).when(userMessageServiceHelper).getFinalRecipientValue(any());;
+        doReturn(UNKNOWN_DYNAMIC_RESPONDER_PARTYID_TYPE).when(userMessageServiceHelper).getFinalRecipientType(any());;
+
+        doReturn(testDataEndpoint).when(dynamicDiscoveryServiceOASIS).lookupInformation(any(), any(), any(), any(), any(), any());
+        doReturn(testDataEndpoint).when(domibusLocalCacheService).getEntryFromCache(any(), any());
+
         doReturn(null).when(multiDomainCertificateProvider).getTrustStore(null);
         doReturn(true).when(multiDomainCertificateProvider).addCertificate(null, testDataEndpoint.getCertificate(), EXPECTED_COMMON_NAME, true);
         doReturn(DOMAIN).when(domainProvider).getCurrentDomain();

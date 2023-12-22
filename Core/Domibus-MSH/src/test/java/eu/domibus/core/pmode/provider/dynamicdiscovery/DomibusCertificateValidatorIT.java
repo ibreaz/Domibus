@@ -1,11 +1,9 @@
 package eu.domibus.core.pmode.provider.dynamicdiscovery;
 
 import eu.domibus.api.pki.CertificateService;
-import eu.domibus.core.pki.PKIUtil;
+import eu.domibus.test.common.PKIUtil;
 import mockit.*;
 import mockit.integration.junit4.JMockit;
-import network.oxalis.vefa.peppol.common.code.Service;
-import network.oxalis.vefa.peppol.security.lang.PeppolSecurityException;
 import org.apache.commons.lang3.time.DateUtils;
 import org.apache.wss4j.common.ext.WSSecurityException;
 import org.junit.Rule;
@@ -29,7 +27,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.regex.Pattern;
 
-import static eu.domibus.core.pki.PKIUtil.*;
+import static eu.domibus.test.common.PKIUtil.*;
 import static java.util.Arrays.asList;
 import static org.hamcrest.CoreMatchers.startsWith;
 import static org.junit.Assert.*;
@@ -70,7 +68,7 @@ public class DomibusCertificateValidatorIT {
 
 
     @Test
-    public void testValidateIsPassingValidation() throws PeppolSecurityException, CertificateException, NoSuchProviderException {
+    public void testValidateIsPassingValidation() throws CertificateException, NoSuchProviderException {
         new MockUp<DomibusCertificateValidator>() {
             @Mock
             private void validateSMPCertificate(X509Certificate cert) {
@@ -80,7 +78,7 @@ public class DomibusCertificateValidatorIT {
 
         X509Certificate certificate = getCertificate(CERT_FILENAME_SMP);
 
-        domibusCertificateValidator.validate(Service.SMP, certificate);
+        domibusCertificateValidator.validateSMPCertificate(certificate);
 
         new Verifications() {{
             domibusCertificateValidator.validateSMPCertificate(certificate);

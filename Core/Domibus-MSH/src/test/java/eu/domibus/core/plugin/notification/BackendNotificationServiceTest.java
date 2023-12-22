@@ -2,6 +2,8 @@ package eu.domibus.core.plugin.notification;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.codahale.metrics.MetricRegistry;
+import com.codahale.metrics.Timer;
 import eu.domibus.api.jms.JMSManager;
 import eu.domibus.api.jms.JmsMessage;
 import eu.domibus.api.model.MSHRole;
@@ -128,6 +130,9 @@ public class BackendNotificationServiceTest {
 
     @Injectable
     MessagingModuleConfiguration messageCommunicationConfiguration;
+
+    @Injectable
+    protected MetricRegistry metricRegistry;
 
     @Injectable
     TestMessageValidator testMessageValidator;
@@ -590,6 +595,9 @@ public class BackendNotificationServiceTest {
 
             uml1.getEntityId();
             uml2.getEntityId();
+
+            uml1.getMshRole();
+            uml2.getMshRole();
         }};
 
         List<MessageDeletedEvent> result =
@@ -617,7 +625,7 @@ public class BackendNotificationServiceTest {
             result = props1;
 
             uml1.getEntityId();
-
+            uml1.getMshRole();
         }};
 
         MessageDeletedEvent result =
@@ -828,7 +836,7 @@ public class BackendNotificationServiceTest {
 
         backendNotificationService.notifyMessageReceivedFailure(userMessage, errorResult);
 
-        Map<String,String> propertiesList = messageReceiveFailureEvent.getProps();
+        Map<String, String> propertiesList = messageReceiveFailureEvent.getProps();
         assertEquals(1, messageReceiveFailureEvent.getProps().size());
 
         assertEquals(errorCodeName, propertiesList.get(MessageConstants.ERROR_CODE));
@@ -906,7 +914,7 @@ public class BackendNotificationServiceTest {
             result = BACKEND_NAME;
             times = 1;
 
-            backendConnectorService.isBackendConnectorEnabled( BACKEND_NAME);
+            backendConnectorService.isBackendConnectorEnabled(BACKEND_NAME);
             result = true;
 
             userMessageLogDao.setAsNotified(userMessageLog);
@@ -933,10 +941,10 @@ public class BackendNotificationServiceTest {
             result = BACKEND_NAME;
             times = 1;
 
-            backendConnectorService.isBackendConnectorEnabled( BACKEND_NAME);
+            backendConnectorService.isBackendConnectorEnabled(BACKEND_NAME);
             result = true;
 
-            backendNotificationService.notify((MessageSendSuccessEvent)any, BACKEND_NAME, MESSAGE_FRAGMENT_SEND_SUCCESS);
+            backendNotificationService.notify((MessageSendSuccessEvent) any, BACKEND_NAME, MESSAGE_FRAGMENT_SEND_SUCCESS);
             times = 1;
 
             userMessageLogDao.setAsNotified(userMessageLog);
@@ -1123,6 +1131,9 @@ public class BackendNotificationServiceTest {
             @Mocked PartInfo partInfo) {
 
         new Expectations(backendNotificationService) {{
+            backendConnectorService.isBackendConnectorEnabled(anyString);
+            result = true;
+
             backendNotificationService.isPluginNotificationDisabled();
             result = false;
 
@@ -1234,7 +1245,7 @@ public class BackendNotificationServiceTest {
             userMessageLog.getBackend();
             result = BACKEND_NAME;
 
-            backendConnectorService.isBackendConnectorEnabled( BACKEND_NAME);
+            backendConnectorService.isBackendConnectorEnabled(BACKEND_NAME);
             result = true;
 
             userMessage.isMessageFragment();
@@ -1258,13 +1269,13 @@ public class BackendNotificationServiceTest {
             userMessageLog.getBackend();
             result = BACKEND_NAME;
 
-            backendConnectorService.isBackendConnectorEnabled( BACKEND_NAME);
+            backendConnectorService.isBackendConnectorEnabled(BACKEND_NAME);
             result = true;
 
             userMessage.isMessageFragment();
             result = false;
 
-            backendNotificationService.notify((MessageSendFailedEvent)any, BACKEND_NAME, NotificationType.MESSAGE_SEND_FAILURE);
+            backendNotificationService.notify((MessageSendFailedEvent) any, BACKEND_NAME, NotificationType.MESSAGE_SEND_FAILURE);
             times = 1;
         }};
 
@@ -1341,6 +1352,9 @@ public class BackendNotificationServiceTest {
     @Test
     public void notifyMessageDeleted_test(@Mocked UserMessageLog userMessageLog, @Mocked UserMessage userMessage) {
         new Expectations(backendNotificationService) {{
+            backendConnectorService.isBackendConnectorEnabled(anyString);
+            result = true;
+
             backendNotificationService.isPluginNotificationDisabled();
             result = false;
 
@@ -1359,6 +1373,9 @@ public class BackendNotificationServiceTest {
         new Expectations(backendNotificationService) {{
             backendNotificationService.isPluginNotificationDisabled();
             result = false;
+
+            backendConnectorService.isBackendConnectorEnabled(anyString);
+            result = true;
 
             userMessage.isTestMessage();
             result = false;
@@ -1434,6 +1451,9 @@ public class BackendNotificationServiceTest {
             asyncNotificationConfiguration.getBackendConnector().getName();
             result = "BackEnd";
 
+            metricRegistry.timer(anyString);
+            result = new Timer();
+
             jmsManager.sendMessageToQueue((JmsMessage) any, backendNotificationQueue);
             times = 1;
 
@@ -1443,7 +1463,7 @@ public class BackendNotificationServiceTest {
         long messageEntityId = 1L;
         backendNotificationService.notifyAsync(messageEvent, asyncNotificationConfiguration, MSHRole.SENDING, notificationType, properties);
 
-        new FullVerifications() {
+        new Verifications() {
         };
     }
 

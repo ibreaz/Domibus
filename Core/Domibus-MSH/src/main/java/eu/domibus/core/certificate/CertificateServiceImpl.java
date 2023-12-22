@@ -58,6 +58,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_CERTIFICATE_REVOCATION_OFFSET;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_CRL_BY_CERT_CACHE_ENABLED;
 import static eu.domibus.logging.DomibusMessageCode.SEC_CERTIFICATE_SOON_REVOKED;
 import static eu.domibus.logging.DomibusMessageCode.SEC_DOMIBUS_CERTIFICATE_REVOKED;
 
@@ -167,6 +168,10 @@ public class CertificateServiceImpl implements CertificateService {
             return false;
         }
         try {
+            if(LOG.isDebugEnabled()) {
+                Boolean useCrlByCertCache = domibusPropertyProvider.getBooleanProperty(DOMIBUS_CRL_BY_CERT_CACHE_ENABLED);
+                LOG.debug("CRL by certificate cache is [{}]", useCrlByCertCache ? "enabled" : "disabled");
+            }
             return !crlService.isCertificateRevoked(cert);
         } catch (Exception e) {
             throw new DomibusCertificateException(e);
@@ -358,23 +363,26 @@ public class CertificateServiceImpl implements CertificateService {
         return createTrustStoreEntry(alias, cert);
     }
 
-    @Override
-    public boolean replaceStore(KeyStoreContentInfo storeInfo, KeystorePersistenceInfo persistenceInfo) {
-        String storeName = persistenceInfo.getName();
-        KeyStore store = getStore(persistenceInfo);
-
-        LOG.debug("Preparing to replace the current store [{}] having entries [{}].", storeName, getStoreEntries(store));
+    public boolean replaceStore(KeyStoreContentInfo storeInfo, KeystorePersistenceInfo persistenceInfo, boolean checkEqual) {
         if (StringUtils.isEmpty(storeInfo.getType())) {
             storeInfo.setType(certificateHelper.getStoreType(storeInfo.getFileName()));
         }
+        String storeName = persistenceInfo.getName();
         try {
-            KeyStore newStore = loadStore(storeInfo);
-            if (securityUtil.areKeystoresIdentical(newStore, store)) {
-                LOG.info("Current store [{}] is identical with the new one, so no replacing.", storeName);
+            KeyStore uploadedStore = loadStore(storeInfo);
+            if (checkEqual && storesAreEqual(persistenceInfo, storeName, uploadedStore)) {
                 return false;
             }
-            keystorePersistenceService.saveStore(storeInfo, persistenceInfo);
-            LOG.info("Store [{}] successfully replaced with entries [{}].", storeName, getStoreEntries(store));
+            if (sameProperties(storeInfo, persistenceInfo)) {
+                // same props, so just save the store on disk
+                keystorePersistenceService.saveStore(storeInfo, persistenceInfo);
+            } else {
+                // we need to copy the certificates to a store with the same props as the ones on disk store
+                KeyStore destStore = getNewKeystore(persistenceInfo.getType());
+                copyStoreCertificates(uploadedStore, destStore);
+                keystorePersistenceService.saveStore(destStore, persistenceInfo);
+            }
+            LOG.info("Store [{}] successfully replaced with entries [{}].", storeName, getStoreEntries(uploadedStore));
 
             auditService.addStoreReplacedAudit(storeName);
             return true;
@@ -493,12 +501,63 @@ public class CertificateServiceImpl implements CertificateService {
     }
 
     @Override
-    public KeyStore getNewKeystore(String storeType) throws KeyStoreException {
-        return KeyStore.getInstance(storeType);
+    public KeyStore loadStore(KeyStoreContentInfo storeInfo) {
+        if (storeInfo == null) {
+            throw new NoKeyStoreContentInformationException("Could not load a null store");
+        }
+
+        try (InputStream contentStream = new ByteArrayInputStream(storeInfo.getContent())) {
+            KeyStore keystore = getNewKeystore(storeInfo.getType());
+            LOG.debug("Creating a new store [{}] to load content", storeInfo);
+            keystore.load(contentStream, storeInfo.getPassword().toCharArray());
+            return keystore;
+        } catch (Exception ex) {
+            throw new CryptoException("Could not load store named " + storeInfo.getName(), ex);
+        }
     }
 
-    
+    private boolean storesAreEqual(KeystorePersistenceInfo persistenceInfo, String storeName, KeyStore uploadedStore) {
+        try {
+            KeyStore diskStore = getStore(persistenceInfo);
+            if (securityUtil.areKeystoresIdentical(uploadedStore, diskStore)) {
+                LOG.debug("Current store [{}] with entries [{}] is identical with the new one, so no replacing.", storeName, getStoreEntries(diskStore));
+                return true;
+            }
+            LOG.info("Preparing to replace the current store [{}] having entries [{}].", storeName, getStoreEntries(diskStore));
+            return false;
+        } catch (Exception ex) {
+            LOG.warn("Could not check if store [{}] on disk is identical to the uploaded one; replacing anyway.", storeName, ex);
+            return false;
+        }
+    }
+
+    private boolean sameProperties(KeyStoreContentInfo storeInfo, KeystorePersistenceInfo persistenceInfo) {
+        return StringUtils.equalsIgnoreCase(storeInfo.getType(), persistenceInfo.getType())
+                && StringUtils.equalsIgnoreCase(storeInfo.getPassword(), persistenceInfo.getPassword());
+    }
+
+    public KeyStore getNewKeystore(String storeType) throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException {
+        KeyStore instance = KeyStore.getInstance(storeType);
+        instance.load(null, null);
+        return instance;
+    }
+
+    protected void copyStoreCertificates(KeyStore srcStore, KeyStore destStore) {
+        try {
+            final Enumeration<String> aliases = srcStore.aliases();
+            while (aliases.hasMoreElements()) {
+                final String alias = aliases.nextElement();
+                final X509Certificate certificate = (X509Certificate) srcStore.getCertificate(alias);
+                destStore.setCertificateEntry(alias, certificate);
+                LOG.debug("Copy certificate [{}] named [{}]", certificate, alias);
+            }
+        } catch (Exception e) {
+            throw new DomibusCertificateException("Error while copying certificates from source store", e);
+        }
+    }
+
     protected boolean doAddCertificates(KeystorePersistenceInfo persistenceInfo, List<CertificateEntry> certificates, boolean overwrite) {
+        LOG.info("Adding certificates [{}] to [{}]", certificates.stream().map(certificateEntry -> certificateEntry.getAlias()).collect(Collectors.toList()), persistenceInfo.getFileLocation());
         KeyStore store = getStore(persistenceInfo);
 
         int addedNr = 0;
@@ -519,6 +578,7 @@ public class CertificateServiceImpl implements CertificateService {
     }
 
     protected boolean doRemoveCertificates(KeystorePersistenceInfo persistenceInfo, List<String> aliases) {
+        LOG.info("Removing certificates with aliases [{}] from [{}]", aliases, persistenceInfo.getFileLocation());
         KeyStore store = getStore(persistenceInfo);
 
         int removedNr = 0;
@@ -546,7 +606,7 @@ public class CertificateServiceImpl implements CertificateService {
             throw new CryptoException("Error while trying to get the alias from the store. This should never happen", e);
         }
         if (containsAlias && !overwrite) {
-            LOG.debug("The store already contains alias [{}] and the overwrite is false so no adding.", alias);
+            LOG.info("The store already contains alias [{}] and the overwrite is false so no adding.", alias);
             return false;
         }
         if (certificateHelper.containsAndIdentical(keystore, alias, certificate)) {
@@ -556,8 +616,10 @@ public class CertificateServiceImpl implements CertificateService {
         try {
             if (containsAlias) {
                 keystore.deleteEntry(alias);
+                LOG.info("Deleted certificate with alias [{}]", alias);
             }
             keystore.setCertificateEntry(alias, certificate);
+            LOG.info("Added certificate with alias [{}]: [{}]", alias, certificate);
             return true;
         } catch (final KeyStoreException e) {
             throw new ConfigurationException(e);
@@ -572,27 +634,15 @@ public class CertificateServiceImpl implements CertificateService {
             throw new CryptoException("Error while trying to get the alias from the store. This should never happen", e);
         }
         if (!containsAlias) {
-            LOG.debug("The store does not contain alias [{}] so no removing.", alias);
+            LOG.info("The store does not contain alias [{}] so no removing.", alias);
             return false;
         }
         try {
             keystore.deleteEntry(alias);
+            LOG.info("Removed certificate with alias [{}]", alias);
             return true;
         } catch (final KeyStoreException e) {
             throw new ConfigurationException(e);
-        }
-    }
-
-    protected KeyStore loadStore(KeyStoreContentInfo storeInfo) {
-        if (storeInfo == null) {
-            throw new NoKeyStoreContentInformationException("Could not load a null store");
-        }
-        try (InputStream contentStream = new ByteArrayInputStream(storeInfo.getContent())) {
-            KeyStore keystore = getNewKeystore(storeInfo.getType());
-            keystore.load(contentStream, storeInfo.getPassword().toCharArray());
-            return keystore;
-        } catch (Exception ex) {
-            throw new CryptoException("Could not load store named " + storeInfo.getName(), ex);
         }
     }
 
@@ -737,6 +787,9 @@ public class CertificateServiceImpl implements CertificateService {
         return result;
     }
 
+    /**
+     * Send alerts for certificate imminent expiration. It does not take into account certificates which were dynamically discovered. The dynamically discovered certificates are updated periodically from SMP and it doesn't make sense to send alerts for them
+     */
     protected void sendCertificateImminentExpirationAlerts() {
         RepetitiveAlertConfiguration configuration = (RepetitiveAlertConfiguration) alertConfigurationService.getConfiguration(AlertType.CERT_IMMINENT_EXPIRATION);
         final Boolean activeModule = configuration.isActive();
@@ -752,7 +805,7 @@ public class CertificateServiceImpl implements CertificateService {
         final Date maxDate = Date.from(ZonedDateTime.now(ZoneOffset.UTC).plusDays(imminentExpirationDelay).toInstant());
         final Date notificationDate = Date.from(ZonedDateTime.now(ZoneOffset.UTC).minusDays(imminentExpirationFrequency).toInstant());
 
-        LOG.debug("Searching for certificate about to expire with notification date smaller than:[{}] and expiration date between current date and current date + offset[{}]->[{}]",
+        LOG.debug("Searching for certificate about to expire with notification date smaller than:[{}] and expiration date between current date and current date + offset[{}]->[{}]. Dynamically discovered certificates are not taken into account",
                 notificationDate, imminentExpirationDelay, maxDate);
         certificateDao.findImminentExpirationToNotifyAsAlert(notificationDate, today, maxDate).forEach(certificate -> {
             certificate.setAlertImminentNotificationDate(today);
@@ -791,9 +844,12 @@ public class CertificateServiceImpl implements CertificateService {
         return entry;
     }
 
-    private String extractFingerprints(final X509Certificate certificate) {
-        if (certificate == null)
+    @Override
+    public String extractFingerprints(final X509Certificate certificate) {
+        if (certificate == null) {
+            LOG.debug("No fingerprint to extract because no certificate provided");
             return null;
+        }
 
         MessageDigest md;
         try {

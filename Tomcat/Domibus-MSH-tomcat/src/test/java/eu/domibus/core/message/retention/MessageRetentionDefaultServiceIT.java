@@ -10,24 +10,21 @@ import eu.domibus.core.message.MessageStatusDao;
 import eu.domibus.core.message.PartInfoDao;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.plugin.BackendConnectorHelper;
-import eu.domibus.core.plugin.BackendConnectorProvider;
-import eu.domibus.logging.DomibusLogger;
-import eu.domibus.logging.DomibusLoggerFactory;
+import eu.domibus.core.plugin.notification.AsyncNotificationConfigurationService;
 import eu.domibus.messaging.XmlProcessingException;
 import eu.domibus.plugin.BackendConnector;
+import eu.domibus.plugin.notification.AsyncNotificationConfiguration;
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.time.DateUtils;
-import org.junit.Before;
 import org.junit.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Primary;
 import org.springframework.transaction.annotation.Transactional;
 import org.xml.sax.SAXException;
 
+import javax.annotation.PostConstruct;
+import javax.jms.Queue;
 import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.soap.SOAPException;
 import java.io.IOException;
@@ -55,14 +52,17 @@ public class MessageRetentionDefaultServiceIT extends DeleteMessageAbstractIT {
     private MessageRetentionDefaultService service;
 
     @Autowired
-    private BackendConnectorHelper backendConnectorHelper;
+    BackendConnectorHelper backendConnectorHelper;
 
-    private BackendConnector backendConnector = Mockito.mock(BackendConnector.class);
+    ArgumentCaptor<MessageStatusChangeEvent> argCaptor = ArgumentCaptor.forClass(MessageStatusChangeEvent.class);
 
-    @Before
-    public void setup() {
-        Mockito.when(backendConnectorProvider.getBackendConnector(Mockito.anyString())).thenReturn(backendConnector);
+    BackendConnector backendConnector = Mockito.mock(BackendConnector.class);
+
+    @PostConstruct
+    public void setupInfrastructure() {
+        Mockito.when(backendConnectorProvider.getBackendConnector(Mockito.any(String.class))).thenReturn(backendConnector);
     }
+
 
     @Test
     public void deleteExpiredNotDownloaded_deletesAll_ifIsDeleteMessageMetadataAndZeroOffset() throws XmlProcessingException, IOException, SOAPException, ParserConfigurationException, SAXException {
@@ -81,7 +81,6 @@ public class MessageRetentionDefaultServiceIT extends DeleteMessageAbstractIT {
 
     @Test
     public void deleteExpiredNotDownloaded_deletesOnlyPayload_ifIsDeleteMessageMetadataAndNotZeroOffset() throws XmlProcessingException, IOException, SOAPException, ParserConfigurationException, SAXException {
-        //given
         uploadPmodeWithCustomMpc(true, MAX_VALUE, 2, MAX_VALUE, MAX_VALUE);
         Map<String, Integer> initialMap = messageDBUtil.getTableCounts(tablesToExclude);
         String messageId = receiveMessageToDelete();
@@ -143,8 +142,6 @@ public class MessageRetentionDefaultServiceIT extends DeleteMessageAbstractIT {
 
     @Test
     public void deleteExpiredDownloaded_deletesOnlyPayload_ifIsDeleteMessageMetadataAndNotZeroOffset() throws XmlProcessingException, IOException, SOAPException, ParserConfigurationException, SAXException {
-        Mockito.when(backendConnectorHelper.getRequiredNotificationTypeList(backendConnector)).thenReturn(Arrays.asList(NotificationType.MESSAGE_STATUS_CHANGE));
-
         //given
         uploadPmodeWithCustomMpc(true, MAX_VALUE, MAX_VALUE, 2, MAX_VALUE);
         Map<String, Integer> initialMap = messageDBUtil.getTableCounts(tablesToExclude);
@@ -152,9 +149,10 @@ public class MessageRetentionDefaultServiceIT extends DeleteMessageAbstractIT {
         setMessageStatus(messageId, MessageStatus.DOWNLOADED);
         makeMessageFieldOlder(messageId, "downloaded", 10);
 
+        Mockito.when(backendConnectorHelper.getRequiredNotificationTypeList(backendConnector)).thenReturn(Arrays.asList(NotificationType.MESSAGE_STATUS_CHANGE));
+
         //when
         service.deleteExpiredDownloadedMessages(MPC_URI, 100, false);
-
         //then
         Map<String, Integer> finalMap = messageDBUtil.getTableCounts(tablesToExclude);
         assertFalse("Expecting the metadata to not be deleted but instead all data has been removed",
@@ -162,13 +160,13 @@ public class MessageRetentionDefaultServiceIT extends DeleteMessageAbstractIT {
         assertMedatadaNotDeleted(initialMap, finalMap);
         assertPayloadDeleted(messageId);
 
-        ArgumentCaptor<MessageStatusChangeEvent> argCaptor = ArgumentCaptor.forClass(MessageStatusChangeEvent.class);
-        Mockito.verify(backendConnector).messageStatusChanged(argCaptor.capture());
+        Mockito.verify(backendConnector, Mockito.times(1)).messageStatusChanged(argCaptor.capture());
         MessageStatusChangeEvent event = argCaptor.getValue();
         assertEquals(eu.domibus.common.MessageStatus.DOWNLOADED, event.getFromStatus());
         assertEquals(eu.domibus.common.MessageStatus.DELETED, event.getToStatus());
         assertEquals(messageId, event.getMessageId());
     }
+
 
     @Test
     public void deleteExpiredSent_deletesAll_ifIsDeleteMessageMetadataAndZeroOffset() throws XmlProcessingException, IOException, SOAPException, ParserConfigurationException, SAXException {

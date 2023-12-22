@@ -2,20 +2,25 @@ package eu.domibus.core.certificate.crl;
 
 import eu.domibus.SpringTestConfiguration;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
+import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.ClassUtil;
+import eu.domibus.api.util.HttpUtil;
+import eu.domibus.common.DomibusCacheConstants;
 import eu.domibus.core.cache.DomibusCacheConfiguration;
 import eu.domibus.core.certificate.CertificateHelper;
-import eu.domibus.core.pki.PKIUtil;
 import eu.domibus.core.property.*;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import eu.domibus.test.common.PKIUtil;
 import org.apache.commons.io.FileUtils;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
+import org.springframework.cache.concurrent.ConcurrentMapCache;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
@@ -23,12 +28,16 @@ import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
 
 import java.io.File;
 import java.math.BigInteger;
-import java.security.Principal;
 import java.security.Security;
 import java.security.cert.X509CRL;
 import java.security.cert.X509Certificate;
 import java.util.Arrays;
 import java.util.List;
+
+import static eu.domibus.api.cache.DomibusLocalCacheService.CRL_BY_CERT;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_CRL_BY_CERT_CACHE_ENABLED;
+import static eu.domibus.common.DomibusCacheConstants.CACHE_MANAGER;
+import static org.mockito.Mockito.*;
 
 /**
  * Integration test for {@code CRLServiceImpl} class
@@ -53,57 +62,67 @@ public class CRLServiceImplIT {
 
         @Bean
         CRLUtil crlUtil() {
-            return Mockito.mock(CRLUtil.class);
+            return new CRLUtil(getHttpUtil(), getCacheManger());
+        }
+
+        @Bean(name = CACHE_MANAGER)
+        public CacheManager getCacheManger() {
+            return mock(CacheManager.class);
+        }
+
+        @Bean
+        public HttpUtil getHttpUtil() {
+            return mock(HttpUtil.class);
         }
 
         @Bean
         public GlobalPropertyMetadataManager domibusPropertyMetadataManager() {
-            return Mockito.mock(GlobalPropertyMetadataManagerImpl.class);
+            return mock(GlobalPropertyMetadataManagerImpl.class);
         }
 
         @Bean
         public List<DomibusPropertyMetadataManagerSPI> propertyMetadataManagers() {
-            return Arrays.asList(Mockito.mock(DomibusPropertyMetadataManagerSPI.class));
+            return Arrays.asList(mock(DomibusPropertyMetadataManagerSPI.class));
         }
 
         @Bean
         public PropertyProviderDispatcher domibusPropertyProviderDispatcher() {
-            return Mockito.mock(PropertyProviderDispatcher.class);
+            return mock(PropertyProviderDispatcher.class);
         }
 
         @Bean
         public ClassUtil classUtil() {
-            return Mockito.mock(ClassUtil.class);
+            return mock(ClassUtil.class);
         }
 
         @Bean
         public PropertyChangeManager domibusPropertyChangeManager() {
-            return Mockito.mock(PropertyChangeManager.class);
+            return mock(PropertyChangeManager.class);
         }
 
         @Bean
         public PrimitivePropertyTypesManager primitivePropertyTypesManager() {
-            return Mockito.mock(PrimitivePropertyTypesManager.class);
+            return mock(PrimitivePropertyTypesManager.class);
         }
 
         @Bean
         public NestedPropertiesManager domibusNestedPropertiesManager() {
-            return Mockito.mock(NestedPropertiesManager.class);
+            return mock(NestedPropertiesManager.class);
         }
 
         @Bean
         public PropertyProviderHelper domibusPropertyProviderHelper() {
-            return Mockito.mock(PropertyProviderHelper.class);
+            return mock(PropertyProviderHelper.class);
         }
 
         @Bean
         public DomibusRawPropertyProvider domibusRawPropertyProvider() {
-            return Mockito.mock(DomibusRawPropertyProvider.class);
+            return mock(DomibusRawPropertyProvider.class);
         }
 
         @Bean
         public CertificateHelper certificateHelper(){
-            return Mockito.mock(CertificateHelper.class);
+            return mock(CertificateHelper.class);
         }
     }
 
@@ -111,13 +130,17 @@ public class CRLServiceImplIT {
     private CRLService crlService;
 
     @Autowired
-    private CRLUtil crlUtil;
+    protected DomibusPropertyProvider domibusPropertyProvider;
 
     private PKIUtil pkiUtil = new PKIUtil();
 
     private X509Certificate certificate;
 
     private String crlURLStr;
+
+    @Autowired
+    @Qualifier(DomibusCacheConstants.CACHE_MANAGER)
+    private CacheManager cacheManager;
 
     @Before
     public void setUp() throws Exception {
@@ -138,23 +161,37 @@ public class CRLServiceImplIT {
     }
 
     @Test
-    public void test_isCertificateRevoked_withCache() {
+    public void test_isCertificateRevoked_withCrlByCertCache() {
+        //given
+        when(domibusPropertyProvider.getBooleanProperty(eq(DOMIBUS_CRL_BY_CERT_CACHE_ENABLED))).thenReturn(true);
+        when(cacheManager.getCache(CRL_BY_CERT)).thenReturn(new ConcurrentMapCache(CRL_BY_CERT));
+        CRLServiceImpl spy = (CRLServiceImpl) spy(crlService);
 
-        X509CRL x509CRLMock = Mockito.mock(X509CRL.class);
-        Principal principalMock = Mockito.mock((Principal.class));
-
-        Mockito.when(crlUtil.downloadCRL(Mockito.any(String.class))).thenReturn(x509CRLMock);
-        Mockito.when(x509CRLMock.getIssuerDN()).thenReturn(principalMock);
-        Mockito.when(principalMock.getName()).thenReturn(Mockito.any(String.class));
-
+        //when
         //first call
-        boolean result = crlService.isCertificateRevoked(certificate);
-
+        boolean result = spy.isCertificateRevoked(certificate);
         //second call
-        result = crlService.isCertificateRevoked(certificate);
+        result = spy.isCertificateRevoked(certificate);
 
-        // verify that the getCrlDistributionPoints is called only once
-        Mockito.verify(crlUtil, Mockito.times(1)).getCrlDistributionPoints(Mockito.any(X509Certificate.class));
+        //then
+        verify(spy, times(1)).isCertificateRevokedInternal(any(X509Certificate.class));
+    }
+
+    @Test
+    public void test_isCertificateRevoked_withoutCrlByCertCache() {
+        //given
+        when(domibusPropertyProvider.getBooleanProperty(eq(DOMIBUS_CRL_BY_CERT_CACHE_ENABLED))).thenReturn(false);
+        when(cacheManager.getCache(CRL_BY_CERT)).thenReturn(new ConcurrentMapCache(CRL_BY_CERT));
+        CRLServiceImpl spy = (CRLServiceImpl) spy(crlService);
+
+        //when
+        //first call
+        boolean result = spy.isCertificateRevoked(certificate);
+        //second call
+        result = spy.isCertificateRevoked(certificate);
+
+        //then
+        verify(spy, times(2)).isCertificateRevokedInternal(any(X509Certificate.class));
     }
 
 }

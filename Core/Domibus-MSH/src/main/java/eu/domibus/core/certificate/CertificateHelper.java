@@ -38,18 +38,31 @@ public class CertificateHelper {
      * @param storeFileName the name of the truststore file
      */
     public void validateStoreType(String storeType, String storeFileName) {
+        if (StringUtils.isBlank(storeFileName)) {
+            throw new DomibusCertificateException("Store file name is empty");
+        }
+
+        LOG.debug("Checking file extension for file named [{}]", storeFileName);
         String fileType = FilenameUtils.getExtension(storeFileName).toLowerCase();
+        if (StringUtils.isBlank(fileType)) {
+            throw new DomibusCertificateException("Store file extension is empty for the file named [" + storeFileName + "]");
+        }
+
         switch (storeType.toLowerCase()) {
             case PKCS_12:
                 if (Arrays.asList(P_12, PFX).contains(fileType)) {
                     return;
                 }
+                break;
             case JKS:
                 if (Arrays.asList(JKS).contains(fileType)) {
                     return;
                 }
+                break;
+            default:
+                LOG.warn("Unknown store type: [{}].  Supported store types are: [{}]", storeType, Arrays.asList(PKCS_12, JKS));
         }
-        throw new DomibusCertificateException("Store file type (" + fileType + ") should match the configured truststore type (" + storeType + ").");
+        throw new DomibusCertificateException("Store file extension [" + fileType + "] should match the configured truststore type [" + storeType + "].");
     }
 
     public void validateStoreFileName(String storeFileName) {

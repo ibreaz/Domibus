@@ -157,22 +157,6 @@ public class FaultInHandler extends AbstractFaultHandler {
                             .mshRole(MSHRole.RECEIVING)
                             .build();
                 }
-//                else if (cause instanceof UserMessageExtException && ((UserMessageExtException) cause).getEbmsError() != null) {
-//                    final UserMessageExtException userMessageExtException = (UserMessageExtException) cause;
-//                    final Ebms3ErrorExt ebmsError = userMessageExtException.getEbmsError();
-//
-//                    ebMS3Exception = EbMS3ExceptionBuilder.getInstance()
-//                            .origin(ebmsError.getOrigin())
-//                            .errorCode(ebmsError.getErrorCode())
-//                            .message(ebmsError.getErrorDetail())
-//                            .severity(ebmsError.getSeverity())
-//                            .category(ebmsError.getCategory())
-//                            .shortDescription(ebmsError.getShortDescription())
-//                            .refToMessageId(messageId)
-//                            .cause(cause)
-//                            .mshRole(MSHRole.RECEIVING)
-//                            .build();
-//                }
                 else if (cause instanceof WSSecurityException) {
                     WSSecurityException wsSecurityException = (WSSecurityException) cause;
                     ErrorCode.EbMS3ErrorCode ebMS3ErrorCode;

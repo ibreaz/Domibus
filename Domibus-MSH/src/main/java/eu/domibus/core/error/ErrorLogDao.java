@@ -117,6 +117,7 @@ public class ErrorLogDao extends ListDao<ErrorLogEntry> {
         if (CollectionUtils.isNotEmpty(errorLogEntriesEntityIds)) {
             final Query deleteQuery = em.createNamedQuery("ErrorLogEntry.deleteErrorsWithoutMessageIds");
             deleteQuery.setParameter("ENTITY_IDS", errorLogEntriesEntityIds);
+            deleteQuery.setParameter("MESSAGE_ENTITY_ID", eu.domibus.api.model.UserMessage.DEFAULT_USER_MESSAGE_ID_PK); // 19700101
             result = deleteQuery.executeUpdate();
             LOG.debug("Cleaned [{}] ErrorLogs without messageIds", result);
         }

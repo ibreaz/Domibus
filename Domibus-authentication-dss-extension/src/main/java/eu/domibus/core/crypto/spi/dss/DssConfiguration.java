@@ -426,10 +426,10 @@ public class DssConfiguration {
         job.setOfflineDataLoader(offlineLoader(dataLoader));
         job.setTrustedListCertificateSource(trustedListSource());
         if (useExpirationAndSignatureCheckStrategy) {
-            LOG.info("Using ExpirationAndSignatureCheckStrategy to skip expired/invalid trusted lists");
+            LOG.warn("domibus.dss.trustedlist.signature.verification=true. Using ExpirationAndSignatureCheckStrategy to skip expired/invalid trusted lists.");
             job.setSynchronizationStrategy(new ExpirationAndSignatureCheckStrategy());
         } else {
-            LOG.info("Using AcceptAllStrategy. Will accept all trusted lists, even if expired/invalid.");
+            LOG.warn("domibus.dss.trustedlist.signature.verification=false. Using AcceptAllStrategy. Will accept all trusted lists, even if expired/invalid.");
             job.setSynchronizationStrategy(new AcceptAllStrategy());
         }
         job.setCacheCleaner(cacheCleaner);

@@ -34,7 +34,7 @@ public class LogTLSignatureErrorAlertHandler implements AlertHandler<TLInfo> {
 
 	@Override
 	public void process(TLInfo currentInfo) {
-		LOG.warn("There is a problem in the TL signature : {}", currentInfo.getUrl());
+		LOG.error("There is a problem in the TL signature : {}", currentInfo.getUrl());
 	}
 
 }

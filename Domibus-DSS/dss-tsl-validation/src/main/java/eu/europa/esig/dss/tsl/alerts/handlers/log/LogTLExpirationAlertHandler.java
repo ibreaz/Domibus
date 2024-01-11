@@ -34,7 +34,7 @@ public class LogTLExpirationAlertHandler implements AlertHandler<TLInfo> {
 
 	@Override
 	public void process(TLInfo currentInfo) {
-		LOG.warn("The '{}' TL has expired. Last update : {}", currentInfo.getUrl(), currentInfo.getParsingCacheInfo().getNextUpdateDate());
+		LOG.error("The '{}' TL has expired. Last update : {}", currentInfo.getUrl(), currentInfo.getParsingCacheInfo().getNextUpdateDate());
 	}
 	
 }

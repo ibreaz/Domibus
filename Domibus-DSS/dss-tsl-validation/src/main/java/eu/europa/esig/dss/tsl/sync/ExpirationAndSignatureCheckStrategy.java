@@ -24,6 +24,8 @@ import eu.europa.esig.dss.spi.tsl.LOTLInfo;
 import eu.europa.esig.dss.spi.tsl.ParsingInfoRecord;
 import eu.europa.esig.dss.spi.tsl.TLInfo;
 import eu.europa.esig.dss.spi.tsl.ValidationInfoRecord;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.Date;
 
@@ -32,6 +34,7 @@ import java.util.Date;
  */
 public class ExpirationAndSignatureCheckStrategy implements SynchronizationStrategy {
 
+	private static final Logger LOG = LoggerFactory.getLogger(ExpirationAndSignatureCheckStrategy.class);
 	/**
 	 * Define if expired trusted lists (next update after current time) are
 	 * supported
@@ -115,13 +118,15 @@ public class ExpirationAndSignatureCheckStrategy implements SynchronizationStrat
 
 	private boolean isSyncSupported(TLInfo tlInfo, boolean syncExpired, boolean syncInvalid) {
 
+		boolean result = true;
 		if (!syncExpired) {
 			ParsingInfoRecord parsingCacheInfo = tlInfo.getParsingCacheInfo();
 			if (parsingCacheInfo.isResultExist()) {
 				Date currentDate = new Date();
 				Date nextUpdateDate = parsingCacheInfo.getNextUpdateDate();
 				if (nextUpdateDate == null || currentDate.after(nextUpdateDate)) {
-					return false;
+					LOG.error("Expired signature for: {}", tlInfo.getUrl());
+					result = false;
 				}
 			}
 		}
@@ -130,12 +135,13 @@ public class ExpirationAndSignatureCheckStrategy implements SynchronizationStrat
 			ValidationInfoRecord validationCacheInfo = tlInfo.getValidationCacheInfo();
 			if (validationCacheInfo.isResultExist()) {
 				if (!validationCacheInfo.isValid()) {
-					return false;
+					LOG.error("Invalid signature for: {}", tlInfo.getUrl());
+					result = false;
 				}
 			}
 		}
 
-		return true;
+		return result;
 	}
 
 }

@@ -110,11 +110,9 @@ public class CompressionService {
             return false;
         }
 
-        final PartProperty compressionProperty = partPropertyDictionaryService.findOrCreatePartProperty(MessageConstants.COMPRESSION_PROPERTY_KEY, MessageConstants.COMPRESSION_PROPERTY_VALUE, null);
+        final PartProperty compressionPropertyFromDict = partPropertyDictionaryService.findOrCreatePartProperty(MessageConstants.COMPRESSION_PROPERTY_KEY, MessageConstants.COMPRESSION_PROPERTY_VALUE, null);
         final PartInfoProperty compressionPartInfoProperty = new PartInfoProperty();
-        compressionPartInfoProperty.setPartProperty(compressionProperty);
-        compressionPartInfoProperty.setPartInfo(partInfo); // ?
-        compressionPartInfoProperty.setUserMessage(partInfo.getUserMessage()); // ?
+        compressionPartInfoProperty.setPartProperty(compressionPropertyFromDict);
         partInfo.getPartInfoProperties().add(compressionPartInfoProperty);
         final CompressedDataSource compressedDataSource = new CompressedDataSource(partInfo.getPayloadDatahandler().getDataSource());
         DataHandler gZipDataHandler = new DataHandler(compressedDataSource);

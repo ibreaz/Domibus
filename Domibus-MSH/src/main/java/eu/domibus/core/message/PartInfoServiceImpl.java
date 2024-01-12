@@ -72,43 +72,39 @@ public class PartInfoServiceImpl implements PartInfoService {
 
     @Override
     public void create(PartInfo partInfo, UserMessage userMessage) {
-        partInfo.setUserMessage(userMessage);
-//        PartProperties partProperties = new PartProperties(partInfo);
-//        Set<PartProperty> pp = new HashSet<>();
-//        for(PartProperty p : partInfo.getPartProperties().getPartProperties()) {
-//            pp.add(partPropertyDao.read(p.getEntityId()));
-//        }
-//        partProperties.setPartProperties(pp);
-//        partInfo.setPartProperties(partProperties);
-
-//        partInfoDao.create(partInfo);
-
-        partInfoDao.create(partInfo);
+        if (partInfo.getUserMessage() != userMessage) {
+            partInfo.setUserMessage(userMessage);
+        }
 
         if (CollectionUtils.isNotEmpty(partInfo.getPartInfoProperties())) {
             partInfo.getPartInfoProperties().forEach(partInfoProperty -> {
-                partInfoProperty.setUserMessage(userMessage);
-                partInfoProperty.setPartInfo(partInfo);
+                if (partInfoProperty.getUserMessage() != userMessage) {
+                    partInfoProperty.setUserMessage(userMessage);
+                }
+                if (partInfoProperty.getPartInfo() != partInfo) {
+                    partInfoProperty.setPartInfo(partInfo);
+                }
+            });
+        }
+
+        // EDELIVERY-12614
+        // we're clearing the list of PartInfoProperty children before saving partInfo
+        // as a hacky solution to avoid generating "UPDATE" statements on them;
+        // and we'll create the partyInfoProperty entities manually after saving the partInfo
+        Set<PartInfoProperty> list = partInfo.getPartInfoProperties();
+        partInfo.setPartInfoProperties(new HashSet<>());
+
+        partInfoDao.create(partInfo);
+
+        if (CollectionUtils.isNotEmpty(list)) {
+            list.forEach(partInfoProperty -> {
+                // not sure this is needed anymore
                 PartProperty pp = partInfoProperty.getPartProperty();
                 partInfoProperty.setPartProperty(partPropertyDao.read(pp.getEntityId()));
 
                 partInfoPropertyDao.create(partInfoProperty);
             });
-
-//            partInfoPropertyDao.updateAll(partInfo.getPartInfoProperties());
-
         }
-
-
-//        if (CollectionUtils.isNotEmpty(partInfoProperties)) {
-//            partInfoProperties.forEach(partInfoProperty -> {
-//                partInfoProperty.setUserMessage(userMessage);
-//                partInfoProperty.setPartInfo(partInfo);
-//            });
-//
-//            partInfoDao.update(partInfo);
-//
-//        }
     }
 
     @Override

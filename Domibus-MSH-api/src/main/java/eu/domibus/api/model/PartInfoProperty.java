@@ -1,20 +1,10 @@
 package eu.domibus.api.model;
 
-import eu.domibus.api.ebms3.model.Ebms3Property;
-import eu.domibus.api.payload.PartInfoService;
-import eu.domibus.api.spring.SpringContextProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import org.apache.commons.lang3.BooleanUtils;
-import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.lang3.builder.EqualsBuilder;
-import org.apache.commons.lang3.builder.HashCodeBuilder;
-import org.apache.commons.lang3.builder.ToStringBuilder;
 
-import javax.activation.DataHandler;
 import javax.persistence.*;
 import java.util.Objects;
-import java.util.Set;
 
 
 @Entity
@@ -27,8 +17,8 @@ public class PartInfoProperty extends AbstractBaseEntity implements Comparable<P
     @JoinColumn(name = "USER_MESSAGE_ID_FK")
     protected UserMessage userMessage;
 
-    @ManyToOne( fetch = FetchType.LAZY, cascade = CascadeType.ALL)
-    @JoinColumn(name = "PART_INFO_ID_FK")
+    @ManyToOne(fetch = FetchType.LAZY) // cascade = CascadeType.?
+    @JoinColumn(name = "PART_INFO_ID_FK", updatable = false)
     protected PartInfo partInfo;
 
     @OneToOne(fetch = FetchType.LAZY, cascade = CascadeType.ALL)

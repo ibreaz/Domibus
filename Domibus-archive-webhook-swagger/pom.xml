@@ -19,7 +19,8 @@
         <generator.resourcesDirectory>${basedir}/src/main/resources/</generator.resourcesDirectory>
         <openapi.output.document>domibus-archive-webhook-openapi</openapi.output.document>
         <upstream.url>https://github.com/swagger-api/swagger-ui/archive/v${swagger-ui.version}.zip</upstream.url>
-    </properties>    <dependencies>
+    </properties>
+    <dependencies>
 
         <dependency>
             <groupId>io.swagger.core.v3</groupId>

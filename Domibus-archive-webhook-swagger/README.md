@@ -21,7 +21,7 @@ generates JSON OpenApi document at the phase: compile.
 The swagger-ui pages are shipped with the project. To refresh or update swagger-ui pages with the latest version of the swagger-ui
 update the maven property: 
 ```XML 
-<swagger-ui.version>3.52.3</swagger-ui.version>
+<swagger-ui.version>4.15.5</swagger-ui.version>
 ``` 
 to the latest version and build the project. 
 

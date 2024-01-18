@@ -44,10 +44,10 @@ public class TomcatDatasourceConfiguration extends BaseDatasourceConfiguration {
         return getReplicaDataSource();
     }
 
-    @Bean(name = DataSourceConstants.DOMIBUS_JDBC_QUARTZ_DATA_SOURCE, destroyMethod = "close")
-    public DataSource quartzDatasource() {
-        return getDefaultDataSource();
-    }
+//    @Bean(name = DataSourceConstants.DOMIBUS_JDBC_QUARTZ_DATA_SOURCE, destroyMethod = "close")
+//    public DataSource quartzDatasource() {
+//        return getDefaultDataSource();
+//    }
 
     private HikariDataSource getDefaultDataSource() {
         if (defaultDataSource == null) {

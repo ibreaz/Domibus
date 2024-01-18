@@ -43,7 +43,7 @@ public class DomibusTestDatasourceConfiguration {
     }
 
     @Primary
-    @Bean(name = {DataSourceConstants.DOMIBUS_JDBC_DATA_SOURCE, DataSourceConstants.DOMIBUS_JDBC_QUARTZ_DATA_SOURCE}, destroyMethod = "close")
+    @Bean(name = {DataSourceConstants.DOMIBUS_JDBC_DATA_SOURCE,/**, DataSourceConstants.DOMIBUS_JDBC_QUARTZ_DATA_SOURCE**/}, destroyMethod = "close")
     public DataSource domibusDatasource() {
         HikariDataSource dataSource = createDataSource();
         return dataSource;

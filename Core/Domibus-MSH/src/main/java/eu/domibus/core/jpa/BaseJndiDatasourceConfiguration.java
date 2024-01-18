@@ -28,10 +28,10 @@ public abstract class BaseJndiDatasourceConfiguration {
         return getJndiObjectFactoryBean(domibusPropertyProvider);
     }
 
-    @Bean(DataSourceConstants.DOMIBUS_JDBC_QUARTZ_DATA_SOURCE)
-    public JndiObjectFactoryBean quartzDatasource(DomibusPropertyProvider domibusPropertyProvider) {
-        return getJndiObjectFactoryBean(domibusPropertyProvider);
-    }
+//    @Bean(DataSourceConstants.DOMIBUS_JDBC_QUARTZ_DATA_SOURCE)
+//    public JndiObjectFactoryBean quartzDatasource(DomibusPropertyProvider domibusPropertyProvider) {
+//        return getJndiObjectFactoryBean(domibusPropertyProvider);
+//    }
 
     protected JndiObjectFactoryBean getJndiObjectFactoryBean(DomibusPropertyProvider domibusPropertyProvider) {
         if (jndiObjectFactoryBean == null) {

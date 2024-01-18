@@ -11,6 +11,7 @@ Domibus 5.0.8
 - Moved dss-cache in /extensions/config/dss-extension-ehcache.xml
 - Removed domibus cache statistics duplicates from JMX consoles
 - Upgraded Tomcat 9 to the latest version 9.0.83
+- Upgraded Wildfly version to 26.1.3.Final
 Domibus 5.0.7
 - Fix OWASP vulnerabilities
 Domibus 5.0.6

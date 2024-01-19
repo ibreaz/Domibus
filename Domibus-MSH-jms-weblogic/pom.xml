@@ -78,8 +78,8 @@
             <scope>provided</scope>
         </dependency>
         <dependency>
-            <groupId>commons-configuration</groupId>
-            <artifactId>commons-configuration</artifactId>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-configuration2</artifactId>
         </dependency>
         <dependency>
             <groupId>com.oracle.weblogic</groupId>
@@ -112,6 +112,11 @@
             <groupId>com.oracle.weblogic</groupId>
             <artifactId>com.oracle.css.weblogic.security.wls_7.0.0.0</artifactId>
             <version>12.1.2-0-0</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>commons-beanutils</groupId>
+            <artifactId>commons-beanutils</artifactId>
             <scope>test</scope>
         </dependency>
         <!-- End Test -->

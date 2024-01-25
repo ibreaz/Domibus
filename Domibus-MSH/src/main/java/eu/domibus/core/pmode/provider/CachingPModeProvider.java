@@ -38,8 +38,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import static eu.domibus.api.ebms3.MessageExchangePattern.*;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PMODE_LEGCONFIGURATION_MPC_VALIDATION_ENABLED;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static org.apache.commons.lang3.StringUtils.equalsIgnoreCase;
 import static org.apache.commons.lang3.StringUtils.isEmpty;
 
@@ -472,10 +471,10 @@ public class CachingPModeProvider extends PModeProvider {
         LOG.debug("Checking for mpc mismatch - Mpc:[{}]  Leg Mpc: [{}]  Leg name:[{}]", legFilterCriteria.getMpc(),
                 candidateLeg.getDefaultMpc().getQualifiedName(), candidateLeg.getName());
 
-        boolean defaultMpcFromLegEnabled = domibusPropertyProvider.getBooleanProperty(DOMIBUS_PMODE_LEGCONFIGURATION_MPC_VALIDATION_ENABLED);
+        boolean defaultMpcFromLegEnabled = domibusPropertyProvider.getBooleanProperty(DOMIBUS_PMODE_LEGCONFIGURATION_DEFAULT_MPC_ENABLED);
         // When the mpc is missing, check if Domibus is configured to fill it in from the leg
         if (StringUtils.isBlank(legFilterCriteria.getMpc()) && defaultMpcFromLegEnabled) {
-            LOG.debug("Empty mpc matched for Leg:[{}] due to property [{}] set to [{}] ", candidateLeg.getName(), DOMIBUS_PMODE_LEGCONFIGURATION_MPC_VALIDATION_ENABLED, defaultMpcFromLegEnabled);
+            LOG.debug("Empty mpc matched for Leg:[{}] due to property [{}] set to [{}] ", candidateLeg.getName(), DOMIBUS_PMODE_LEGCONFIGURATION_DEFAULT_MPC_ENABLED, defaultMpcFromLegEnabled);
             return true;
         }
 

@@ -470,7 +470,7 @@ public class CachingPModeProvider extends PModeProvider {
 
     protected boolean checkMpcMismatch(LegConfiguration candidateLeg, LegFilterCriteria legFilterCriteria) {
         LOG.debug("Checking for mpc mismatch - Mpc:[{}]  Leg Mpc: [{}]  Leg name:[{}]", legFilterCriteria.getMpc(),
-                candidateLeg.getName(), candidateLeg.getDefaultMpc().getQualifiedName());
+                candidateLeg.getDefaultMpc().getQualifiedName(), candidateLeg.getName());
 
         boolean defaultMpcFromLegEnabled = domibusPropertyProvider.getBooleanProperty(DOMIBUS_PMODE_LEGCONFIGURATION_MPC_VALIDATION_ENABLED);
         // When the mpc is missing, check if Domibus is configured to fill it in from the leg

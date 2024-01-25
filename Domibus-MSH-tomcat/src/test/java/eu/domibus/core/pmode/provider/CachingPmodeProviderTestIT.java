@@ -125,6 +125,7 @@ public class CachingPmodeProviderTestIT extends AbstractIT {
     @Test
     public void checkMpcMismatch() {
         LegConfiguration legConfiguration = new LegConfiguration();
+        legConfiguration.setName("leg1");
         final Mpc mpc = new Mpc();
         mpc.setQualifiedName("defaultMpc1");
         legConfiguration.setDefaultMpc(mpc);
@@ -133,10 +134,8 @@ public class CachingPmodeProviderTestIT extends AbstractIT {
 
         String DOMIBUS_PMODE_LEGCONFIGURATION_MPC_VALIDATION_ENABLED = "domibus.pmode.legconfiguration.mpc.validation.enabled";
         DomibusProperty initialValue = configurationPropertyResourceHelper.getProperty(DOMIBUS_PMODE_LEGCONFIGURATION_MPC_VALIDATION_ENABLED);
-        configurationPropertyResourceHelper.setPropertyValue(DOMIBUS_PMODE_LEGCONFIGURATION_MPC_VALIDATION_ENABLED, true, "false");
-
+        configurationPropertyResourceHelper.setPropertyValue(DOMIBUS_PMODE_LEGCONFIGURATION_MPC_VALIDATION_ENABLED, true, "true");
         boolean matchedMpc = pmodeProvider.checkMpcMismatch(legConfiguration, legFilterCriteria);
-
         assertFalse(matchedMpc);
         configurationPropertyResourceHelper.setPropertyValue(DOMIBUS_PMODE_LEGCONFIGURATION_MPC_VALIDATION_ENABLED, true, initialValue.getValue());
     }

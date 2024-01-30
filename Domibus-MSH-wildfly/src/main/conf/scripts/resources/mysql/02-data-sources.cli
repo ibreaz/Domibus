@@ -19,7 +19,7 @@ data-source add \
 --name=eDeliveryMysqlQuartzDS \
 --driver-name=com.mysql \
 --driver-class=com.mysql.cj.jdbc.Driver \
---jndi-name=java:/jdbc/cipaeDeliveryNonXADs \
+--jndi-name=java:/jdbc/cipaeDeliveryQuartzDs \
 --user-name=${DB_USER} \
 --password=${DB_PASS} \
 --connection-url=${JDBC_CONNECTION_URL} \

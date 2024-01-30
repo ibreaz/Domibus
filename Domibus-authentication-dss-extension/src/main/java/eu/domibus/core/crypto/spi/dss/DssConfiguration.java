@@ -267,7 +267,7 @@ public class DssConfiguration {
     protected KeyStore loadCacertTrustStore() {
         //from custom defined location.
         if (!StringUtils.isEmpty(cacertPath)) {
-            LOG.debug("Loading cacert of type:[{}] from custom location:[{}]", cacertType, cacertPath);
+            LOG.debug("Loading cacert of type: [{}] from custom location: [{}]", cacertType, cacertPath);
             return loadKeystore(cacertPath, cacertType, cacertPassword);
         }
 
@@ -278,7 +278,7 @@ public class DssConfiguration {
         }
         //from default location.
         String filename = javaHome + CACERT_PATH.replace('/', File.separatorChar);
-        LOG.debug("Loading cacert of type:[{}] from default location:[{}]", cacertType, cacertPath);
+        LOG.debug("Loading cacert of type: [{}] from default location: [{}]", cacertType, filename);
         return loadKeystore(filename, cacertType, cacertPassword);
     }
 

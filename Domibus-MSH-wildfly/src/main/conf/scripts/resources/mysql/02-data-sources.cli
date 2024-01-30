@@ -15,3 +15,19 @@ data-source add \
 --max-pool-size=100 \
 --enabled=true
 
+data-source add \
+--name=eDeliveryMysqlQuartzDS \
+--driver-name=com.mysql \
+--driver-class=com.mysql.cj.jdbc.Driver \
+--jndi-name=java:/jdbc/cipaeDeliveryNonXADs \
+--user-name=${DB_USER} \
+--password=${DB_PASS} \
+--connection-url=${JDBC_CONNECTION_URL} \
+--use-ccm=true \
+--valid-connection-checker-class-name=org.jboss.jca.adapters.jdbc.extensions.mysql.MySQLValidConnectionChecker \
+--exception-sorter-class-name=org.jboss.jca.adapters.jdbc.extensions.mysql.MySQLExceptionSorter \
+--background-validation=true \
+--min-pool-size=20 \
+--initial-pool-size=5 \
+--max-pool-size=100 \
+--enabled=true

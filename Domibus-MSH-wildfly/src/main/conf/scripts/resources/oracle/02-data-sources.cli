@@ -27,7 +27,7 @@ data-source add \
 --valid-connection-checker-class-name=org.jboss.jca.adapters.jdbc.extensions.oracle.OracleValidConnectionChecker \
 --exception-sorter-class-name=org.jboss.jca.adapters.jdbc.extensions.oracle.OracleExceptionSorter \
 --background-validation=true \
---min-pool-size=20 \
+--min-pool-size=2 \
 --initial-pool-size=5 \
---max-pool-size=100 \
+--max-pool-size=10 \
 --enabled=true

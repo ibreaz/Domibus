@@ -6,6 +6,9 @@
 - Replace the default dss extension jar into  "/conf/domibus/extensions/lib"
 - Update the file `cef_edelivery_path/domibus/conf/domibus/internal/activemq.xml` and make sure the <property-placeholder> section has the attribute `system-properties-mode="ENVIRONMENT"`. The line should look exactly like this: `<context:property-placeholder system-properties-mode="ENVIRONMENT" ignore-resource-not-found="false" ignore-unresolvable="false"/>`
 
+### Weblogic only
+- execute the WLST API script(from "/conf/domibus/scripts/upgrades") 5.0-to-5.0.8-Weblogic-renameJDBCDatasources.properties to rename quartz datasources
+- 
 ### Wildfly only
      - in file "cef_edelivery_path/domibus/standalone/configuration/standalone-full.xml":
         - replace the following datasource and pool names from 

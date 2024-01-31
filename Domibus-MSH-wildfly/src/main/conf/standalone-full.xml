@@ -184,7 +184,7 @@
                     <driver>com.mysql</driver>
                     <pool>
                         <min-pool-size>20</min-pool-size>
-                        <initial-pool-size>5</initial-pool-size>
+                        <initial-pool-size>50</initial-pool-size>
                         <max-pool-size>100</max-pool-size>
                     </pool>
                     <security>
@@ -204,7 +204,7 @@
                     <driver>com.oracle</driver>
                     <pool>
                         <min-pool-size>20</min-pool-size>
-                        <initial-pool-size>5</initial-pool-size>
+                        <initial-pool-size>50</initial-pool-size>
                         <max-pool-size>100</max-pool-size>
                     </pool>
                     <security>

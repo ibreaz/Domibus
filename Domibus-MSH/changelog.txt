@@ -1,4 +1,5 @@
 Domibus 5.0.8
+- Added domibus properties for quartz data source
 - Renamed edeliveryNonXA datasources to eDeliveryMysqlNonXADS and eDeliveryOracleNonXADS in wildfly standalone-full.xml file
 - Relaxed the restriction of service and action values validation in message filter creation
 - Added properties domibus.pmode.validation.action.pattern, domibus.pmode.validation.service.value.pattern and domibus.pmode.validation.service.type.pattern to validate action and service when updating a pMode

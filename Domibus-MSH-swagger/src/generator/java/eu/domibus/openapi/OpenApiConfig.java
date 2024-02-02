@@ -62,7 +62,7 @@ public class OpenApiConfig {
         serverDemo.description("Domibus services");
         Server serverLocalhost = new Server();
         return new OpenAPI()
-                .info(new Info().title("Domibus API API")
+                .info(new Info().title("Domibus API")
                         .description("Domibus REST API documentation")
                         .version("v1.0")
                         .license(new License().name("EUPL 1.2")

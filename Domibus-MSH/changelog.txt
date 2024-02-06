@@ -1,7 +1,8 @@
 Domibus 5.0.8
+- Added domibus properties for quartz data source
+- Renamed edeliveryNonXA datasources to eDeliveryMysqlNonXADS and eDeliveryOracleNonXADS in wildfly standalone-full.xml file
+- Relaxed the restriction of service and action values validation in message filter creation
 - Added properties domibus.pmode.validation.action.pattern, domibus.pmode.validation.service.value.pattern and domibus.pmode.validation.service.type.pattern to validate action and service when updating a pMode
-- Removed edeliveryNonXA datasources for weblogic from cli and properties files
-- Removed eDeliveryMysqlNonXADS and eDeliveryOracleNonXADS datasources from wildfly standalone-full.xml file
 - Added property domibus.security.provider.bouncyCastle.position to define the position of the Bouncy Castle in the security providers list
 - New worker which reschedules unsent messages stuck in SEND_ENQUEUED and WAITING_FOR_RETRY statuses
 - New worker which reschedules eArchive batches stuck in STARTED statuses
@@ -9,7 +10,8 @@ Domibus 5.0.8
 - Cache configuration for extensions can be overridden by a configuration file named *-extension-ehcache.xml (e.g ext1-extension-ehcache.xml) added to /conf/domibus/extensions/config/
 - Moved dss-cache in /extensions/config/dss-extension-ehcache.xml
 - Removed domibus cache statistics duplicates from JMX consoles
-- Upgraded Tomcat 9 to the latest version 9.0.83
+- Upgraded Tomcat 9 to the latest version 9.0.85
+- Upgraded Wildfly version to 26.1.3.Final
 Domibus 5.0.7
 - Fix OWASP vulnerabilities
 Domibus 5.0.6

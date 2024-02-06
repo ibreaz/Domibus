@@ -267,7 +267,7 @@ public class DssConfiguration {
     protected KeyStore loadCacertTrustStore() {
         //from custom defined location.
         if (!StringUtils.isEmpty(cacertPath)) {
-            LOG.debug("Loading cacert of type:[{}] from custom location:[{}]", cacertType, cacertPath);
+            LOG.debug("Loading cacert of type: [{}] from custom location: [{}]", cacertType, cacertPath);
             return loadKeystore(cacertPath, cacertType, cacertPassword);
         }
 
@@ -278,7 +278,7 @@ public class DssConfiguration {
         }
         //from default location.
         String filename = javaHome + CACERT_PATH.replace('/', File.separatorChar);
-        LOG.debug("Loading cacert of type:[{}] from default location:[{}]", cacertType, cacertPath);
+        LOG.debug("Loading cacert of type: [{}] from default location: [{}]", cacertType, filename);
         return loadKeystore(filename, cacertType, cacertPassword);
     }
 
@@ -426,10 +426,10 @@ public class DssConfiguration {
         job.setOfflineDataLoader(offlineLoader(dataLoader));
         job.setTrustedListCertificateSource(trustedListSource());
         if (useExpirationAndSignatureCheckStrategy) {
-            LOG.info("Using ExpirationAndSignatureCheckStrategy to skip expired/invalid trusted lists");
+            LOG.warn("domibus.dss.trustedlist.signature.verification=true. Using ExpirationAndSignatureCheckStrategy to skip expired/invalid trusted lists.");
             job.setSynchronizationStrategy(new ExpirationAndSignatureCheckStrategy());
         } else {
-            LOG.info("Using AcceptAllStrategy. Will accept all trusted lists, even if expired/invalid.");
+            LOG.warn("domibus.dss.trustedlist.signature.verification=false. Using AcceptAllStrategy. Will accept all trusted lists, even if expired/invalid.");
             job.setSynchronizationStrategy(new AcceptAllStrategy());
         }
         job.setCacheCleaner(cacheCleaner);

@@ -73,8 +73,7 @@ public class DssRefreshCommand implements CommandExtTask {
 
         try (DirectoryStream<Path> ds = Files.newDirectoryStream(cachePath)) {
             Iterator files = ds.iterator();
-            boolean forceRefreshAtStart = true;
-            if (forceRefreshAtStart || !files.hasNext()) {
+            if (!files.hasNext()) {
                 LOG.debug("Cache directory:[{}] is empty, refreshing trusted lists needed",serverCacheDirectoryPath);
                 domibusTSLValidationJob.onlineRefresh();
             } else {

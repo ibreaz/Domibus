@@ -4,6 +4,7 @@ import eu.domibus.core.crypto.spi.AbstractCryptoServiceSpi;
 import eu.domibus.core.crypto.spi.DomainCryptoServiceSpi;
 import eu.domibus.core.crypto.spi.model.AuthenticationError;
 import eu.domibus.core.crypto.spi.model.AuthenticationException;
+import eu.domibus.ext.services.CommandExtService;
 import eu.domibus.ext.services.PkiExtService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -18,6 +19,7 @@ import org.apache.wss4j.common.ext.WSSecurityException;
 
 import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.regex.Pattern;
 
@@ -47,19 +49,27 @@ public class DomibusDssCryptoSpi extends AbstractCryptoServiceSpi {
 
     private CertificateVerifierService certificateVerifierService;
 
+    private CommandExtService commandExtService;
+
+    private DssRefreshCommand dssRefreshCommand;
+
     public DomibusDssCryptoSpi(
             final DomainCryptoServiceSpi defaultDomainCryptoService,
             final ValidationReport validationReport,
             final ValidationConstraintPropertyMapper constraintMapper,
             final PkiExtService pkiExtService,
             final DssCache dssCache,
-            CertificateVerifierService certificateVerifierService) {
+            final CertificateVerifierService certificateVerifierService,
+            final CommandExtService commandExtService,
+            final DssRefreshCommand dssRefreshCommand) {
         super(defaultDomainCryptoService);
         this.certificateVerifierService = certificateVerifierService;
         this.validationReport = validationReport;
         this.constraintMapper = constraintMapper;
         this.pkiExtService = pkiExtService;
         this.dssCache = dssCache;
+        this.commandExtService = commandExtService;
+        this.dssRefreshCommand = dssRefreshCommand;
     }
 
 
@@ -178,5 +188,12 @@ public class DomibusDssCryptoSpi extends AbstractCryptoServiceSpi {
     @Override
     public String getIdentifier() {
         return "DSS_AUTHENTICATION_SPI";
+    }
+
+    @Override
+    public void refreshTrustedLists() {
+        LOG.info("Executing refreshTrustedLists(): [{}]", LocalDateTime.now());
+        commandExtService.executeCommand(DssRefreshCommand.COMMAND_NAME, new HashMap<>());
+        dssRefreshCommand.execute(new HashMap<>());
     }
 }

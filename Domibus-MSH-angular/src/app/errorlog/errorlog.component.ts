@@ -126,7 +126,7 @@ export class ErrorLogComponent extends mix(BaseListComponent)
     this.mshRoles = result.mshRoles;
     this.errorCodes = result.errorCodes;
   }
-  
+
   onTimestampFromChange(param: Moment) {
     if (param) {
       this.timestampToMinDate = param.toDate();

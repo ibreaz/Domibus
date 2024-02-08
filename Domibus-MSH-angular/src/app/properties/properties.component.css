@@ -1,3 +1,5 @@
+
+/* TODO(mdc-migration): The following rule targets internal classes of input that may no longer apply for the MDC version. */
 .panel mat-input-container, .panel mat-select, .panel md2-datepicker, .panel mat-select {
   width: 100% !important;
 }
@@ -36,9 +38,14 @@
 }
 
 .small-search-field {
-  width: 500px;
+  width: 30%;
 }
 
 .field-spacing {
   margin-right: 30px;
+}
+
+.wrong-value {
+  border: solid 0.5px red;
+  color: red;
 }

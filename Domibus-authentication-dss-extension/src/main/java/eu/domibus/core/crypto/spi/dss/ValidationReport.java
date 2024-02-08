@@ -55,7 +55,7 @@ public class ValidationReport {
                     .stream()
                     .filter(xmlBasicBuildingBlocks -> xmlBasicBuildingBlocks.getXCV() != null)
                     .flatMap(xmlBasicBuildingBlocks -> xmlBasicBuildingBlocks.getXCV().getConstraint().stream())
-                    .peek(xmlConstraint -> LOG.debug("XCV section:Constraint name:[{}] status:[{}]", xmlConstraint.getName().getNameId(), xmlConstraint.getStatus()))
+                    .peek(xmlConstraint -> LOG.debug("XCV section:Constraint name:[{}] status:[{}]", xmlConstraint.getName().getKey(), xmlConstraint.getStatus()))
                     .collect(Collectors.toList()));
             //Add constraint from Sub XCV
             allConstraints.addAll(detailedReport
@@ -64,7 +64,7 @@ public class ValidationReport {
                     .filter(xmlBasicBuildingBlocks -> xmlBasicBuildingBlocks.getXCV() != null)
                     .flatMap(xmlBasicBuildingBlocks -> xmlBasicBuildingBlocks.getXCV().getSubXCV().stream())
                     .flatMap(xmlSubXCV -> xmlSubXCV.getConstraint().stream())
-                    .peek(xmlConstraint -> LOG.debug("Sub XCV section:Constraint name:[{}] status:[{}]", xmlConstraint.getName().getNameId(), xmlConstraint.getStatus()))
+                    .peek(xmlConstraint -> LOG.debug("Sub XCV section:Constraint name:[{}] status:[{}]", xmlConstraint.getName().getKey(), xmlConstraint.getStatus()))
                     .collect(Collectors.toList()));
         }
 
@@ -74,24 +74,24 @@ public class ValidationReport {
         }
         for (ConstraintInternal constraintInternal : constraints) {
             final long count = allConstraints.stream()
-                    .filter(xmlConstraint -> constraintInternal.getName().equals(xmlConstraint.getName().getNameId())).count();
+                    .filter(xmlConstraint -> constraintInternal.getName().equals(xmlConstraint.getName().getKey())).count();
             if (count == 0) {
                 LOG.error("Configured constraint:[{}] was not found in the report, therefore the validation is impossible", constraintInternal.getName());
                 return Arrays.asList(INVALID_CONSTRAINT_NAME);
             }
             List<String> constraintsWithWrongStatus = allConstraints.stream()
                     .filter(xmlConstraint ->
-                            xmlConstraint.getName().getNameId().equals(constraintInternal.getName()))
+                            xmlConstraint.getName().getKey().equals(constraintInternal.getName()))
                     .filter(xmlConstraint -> {
                         boolean sameStatus = xmlConstraint.getStatus().name().equals(constraintInternal.getStatus());
                         if (sameStatus) {
-                            LOG.debug("Checking status  for constraint:[{}] with status:[{}], expected status is:[{}]", xmlConstraint.getName().getNameId(), xmlConstraint.getStatus().name(), constraintInternal.getStatus());
+                            LOG.debug("Checking status  for constraint:[{}] with status:[{}], expected status is:[{}]", xmlConstraint.getName().getKey(), xmlConstraint.getStatus(), constraintInternal.getStatus());
                         } else {
-                            LOG.warn("Invalid validation for constraint:[{}] with status:[{}], expected status is:[{}]", xmlConstraint.getName().getNameId(), xmlConstraint.getStatus().name(), constraintInternal.getStatus());
+                            LOG.warn("Invalid validation for constraint:[{}] with status:[{}], expected status is:[{}]", xmlConstraint.getName().getKey(), xmlConstraint.getStatus(), constraintInternal.getStatus());
                         }
                         return !sameStatus;
                     })
-                    .map(xmlConstraint -> xmlConstraint.getName().getNameId())
+                    .map(xmlConstraint -> xmlConstraint.getName().getKey())
                     .collect(Collectors.toList());
 
             if (!constraintsWithWrongStatus.isEmpty()) {

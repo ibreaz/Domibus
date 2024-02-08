@@ -138,7 +138,6 @@ export class SecurityService {
   isAuthenticated(): Promise<boolean> {
     return new Promise((resolve, reject) => {
       // we 'ping' the server to check whether we are connected
-      // if not, trigger the redirection to the login screen
       try {
         this.isUserConnected().then(isConnected => {
           resolve(true);

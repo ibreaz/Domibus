@@ -36,7 +36,7 @@ export class ColumnPickerComponent {
   * Note: if an 'Actions' column exists, it will be the last one of the array
   * */
   toggle(col) {
-    setTimeout(() => {
+    window.setTimeout(() => {
       this.selectedColumns = this.allColumns.filter(col => col.isSelected);
       this.onSelectedColumnsChanged.emit(this.selectedColumns);
     });

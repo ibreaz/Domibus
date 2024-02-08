@@ -12,7 +12,8 @@ import {
 import {HttpClient, HttpParams} from '@angular/common/http';
 import {MessageLogResult} from './support/messagelogresult';
 import {AlertService} from '../common/alert/alert.service';
-import {MatDialog, MatSelectChange} from '@angular/material';
+import {MatDialog} from '@angular/material/dialog';
+import {MatSelectChange} from '@angular/material/select';
 import {MessagelogDetailsComponent} from 'app/messagelog/messagelog-details/messagelog-details.component';
 import {DownloadService} from '../common/download.service';
 import {DatatableComponent} from '@swimlane/ngx-datatable';
@@ -26,13 +27,14 @@ import {ServerPageableListMixin} from '../common/mixins/pageable-list.mixin';
 import {ApplicationContextService} from '../common/application-context.service';
 import {PropertiesService} from '../properties/support/properties.service';
 import * as moment from 'moment';
+import {Moment} from 'moment';
 import 'moment-precise-range-plugin';
 import {SecurityService} from '../security/security.service';
 import {ComponentName} from '../common/component-name-decorator';
 import {MessageLogEntry} from './support/messagelogentry';
+import {NgxMatDatetimepicker} from '@angular-material-components/datetime-picker/lib/datepicker';
 
 @Component({
-  moduleId: module.id,
   templateUrl: 'messagelog.component.html',
   providers: [],
   styleUrls: ['./messagelog.component.css']
@@ -48,12 +50,12 @@ export class MessageLogComponent extends mix(BaseListComponent)
   static readonly MESSAGE_LOG_URL: string = 'rest/messagelog';
   static readonly DOWNLOAD_ENVELOPE_URL: string = 'rest/message/envelopes?messageId=${messageId}';
 
-  @ViewChild('rowWithDateFormatTpl', {static: false}) public rowWithDateFormatTpl: TemplateRef<any>;
-  @ViewChild('nextAttemptInfoTpl', {static: false}) public nextAttemptInfoTpl: TemplateRef<any>;
-  @ViewChild('nextAttemptInfoWithDateFormatTpl', {static: false}) public nextAttemptInfoWithDateFormatTpl: TemplateRef<any>;
-  @ViewChild('rawTextTpl', {static: false}) public rawTextTpl: TemplateRef<any>;
-  @ViewChild('rowActions', {static: false}) rowActions: TemplateRef<any>;
-  @ViewChild('list', {static: false}) list: DatatableComponent;
+  @ViewChild('rowWithDateFormatTpl') public rowWithDateFormatTpl: TemplateRef<any>;
+  @ViewChild('nextAttemptInfoTpl') public nextAttemptInfoTpl: TemplateRef<any>;
+  @ViewChild('nextAttemptInfoWithDateFormatTpl') public nextAttemptInfoWithDateFormatTpl: TemplateRef<any>;
+  @ViewChild('rawTextTpl') public rawTextTpl: TemplateRef<any>;
+  @ViewChild('rowActions') rowActions: TemplateRef<any>;
+  @ViewChild('list') list: DatatableComponent;
 
   timestampFromMaxDate: Date;
   timestampToMinDate: Date;
@@ -410,7 +412,7 @@ export class MessageLogComponent extends mix(BaseListComponent)
 
     this.http.put(url, {}, {}).subscribe(res => {
       this.alertService.success('The operation resend message completed successfully');
-      setTimeout(() => {
+      window.setTimeout(() => {
         this.messageResent.emit();
       }, 500);
     }, err => {
@@ -522,14 +524,20 @@ export class MessageLogComponent extends mix(BaseListComponent)
     this.setCustomMessageInterval();
   }
 
-  onTimestampFromChange(event) {
-    this.timestampToMinDate = event.value;
-    this.setCustomMessageInterval();
+  onTimestampFromChange(param: Moment) {
+    if (param) {
+      this.timestampToMinDate = param.toDate();
+      this.filter.receivedFrom = param.toDate();
+      this.setCustomMessageInterval();
+    }
   }
 
-  onTimestampToChange(event) {
-    this.timestampFromMaxDate = event.value;
-    this.setCustomMessageInterval();
+  onTimestampToChange(param: Moment) {
+    if (param) {
+      this.timestampFromMaxDate = param.toDate();
+      this.filter.receivedTo = param.toDate();
+      this.setCustomMessageInterval();
+    }
   }
 
   private setCustomMessageInterval() {

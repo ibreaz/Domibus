@@ -13,6 +13,15 @@ import eu.domibus.api.pki.MultiDomainCryptoService;
 
 import java.time.LocalDateTime;
 
+/**
+ *
+ * Triggers a refresh of the Trusted Lists in DSS
+ *
+ * @author Breaz Ionut
+ * @since 5.0.8
+ */
+
+
 @RestController
 @RequestMapping(value = "/ext/trustedlists")
 @Tag(name = "trustedLists", description = "Trusted Lists API")

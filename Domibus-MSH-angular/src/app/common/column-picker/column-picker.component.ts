@@ -1,5 +1,4 @@
 import {Component, EventEmitter, Input, OnInit, Output, SimpleChanges} from '@angular/core';
-import {isNullOrUndefined} from 'util';
 import {AlertService} from '../alert/alert.service';
 
 @Component({

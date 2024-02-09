@@ -1,6 +1,6 @@
 import {Component, OnInit} from '@angular/core';
 import {ResolveEnd, Router} from '@angular/router';
-import {isNullOrUndefined} from 'util';
+import {isNullOrUndefined} from '@swimlane/ngx-datatable';
 import {DomibusInfoService} from '../appinfo/domibusinfo.service';
 
 @Component({

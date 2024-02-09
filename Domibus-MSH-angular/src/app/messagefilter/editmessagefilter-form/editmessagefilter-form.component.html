@@ -1,4 +1,4 @@
-<div style="width: 500px">
+<div style="width: 500px; margin: 20px;">
   <h2 mat-dialog-title>{{formTitle}}</h2>
   <form #editForm="ngForm" (submit)="submitForm()">
     <mat-card appearance="outlined">
@@ -6,8 +6,8 @@
         <mat-label>Plugin:</mat-label>
         <mat-select matInput id="backendfilter_id" name="plugin" [(ngModel)]="entity.backendName"
                     [style.width]="'100%'">
-          <mat-option *ngFor="let bName of backendFilterNames" [value]="bConn.name">
-            {{bName.toString()}}
+          <mat-option *ngFor="let bName of backendFilterNames" [value]="bName">
+            {{bName}}
           </mat-option>
         </mat-select>
       </mat-form-field>

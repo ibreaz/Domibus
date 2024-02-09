@@ -24,7 +24,7 @@ export let ServerPageableListMixin = (superclass: Constructable) => class extend
   }
 
   protected createAndSetParameters(): HttpParams {
-    let params = this.createAndSetParameters();
+    let params = super.createAndSetParameters();
 
     params = params.append('page', this.offset.toString());
     params = params.append('pageSize', this.rowLimiter.pageSize.toString());

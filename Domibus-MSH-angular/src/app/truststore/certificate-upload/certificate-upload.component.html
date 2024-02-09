@@ -3,17 +3,18 @@
 <mat-dialog-content style="width:450px;">
 
   <form [formGroup]="truststoreForm">
-    <mat-card>
+    <mat-card appearance="outlined">
       <mat-card-content>
 
         <label class="custom-file-upload">
-          <input #fileInput type="file" id="truststore" accept=".cer" (change)="selectFile()" style="display: none;">
+          <input #fileInput type="file" id="truststore" accept=".cer,.pem" (change)="selectFile()" style="display: none;">
           <span class="custom-file-upload-inner">Choose File </span>
         </label>
         {{selectedFileName}}
 
         <mat-form-field class="password" style="margin-top: 20px;">
-          <input matInput placeholder="Alias" id="alias_id" name="alias" type="text"
+          <mat-label>Alias"</mat-label>
+          <input matInput id="alias_id" name="alias" type="text"
                  [formControl]="truststoreForm.controls['alias']" required="true">
           <span class="help-block" *ngIf="shouldShowErrors(truststoreForm.controls['alias'])">
               <div *ngIf="truststoreForm.controls['alias'].errors?.required" class="error">Certificate alias is required</div>

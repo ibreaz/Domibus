@@ -29,7 +29,8 @@ import java.util.Properties;
 @ComponentScan(basePackages = {
         "org.springdoc",
         "org.springframework.web",
-        "eu.domibus.ext.rest"})
+        "eu.domibus",
+        "eu.domibus.ext"})
 @EnableWebMvc
 @Configuration
 public class OpenApiConfig {

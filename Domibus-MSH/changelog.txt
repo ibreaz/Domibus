@@ -1,5 +1,5 @@
 Domibus 5.0.8
-- Added endpoint for refreshing DSS Trusted lists. Can be accessed with PUT /ext/trustedlists/refresh
+- Added endpoint for refreshing DSS Trusted lists. Can be accessed with POST /ext/trustedlists/refreshoperation
 - Added domibus properties for quartz data source
 - Renamed edeliveryNonXA datasources to eDeliveryMysqlNonXADS and eDeliveryOracleNonXADS in wildfly standalone-full.xml file
 - Relaxed the restriction of service and action values validation in message filter creation

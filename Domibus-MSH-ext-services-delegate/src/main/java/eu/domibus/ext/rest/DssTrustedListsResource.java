@@ -8,10 +8,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 /**
  *
@@ -39,9 +36,9 @@ public class DssTrustedListsResource {
         return extExceptionHelper.handleExtException(e);
     }
 
-    @Operation(summary = "Refresh trusted lists", description = "Download the Trusted Lists and apply needed changes in DSS list of trusted CAs",
+    @Operation(summary = "Refresh trusted lists", description = "Triggers a new download of the DSS Trusted Lists and apply needed changes in DSS list of trusted CAs",
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
-    @PutMapping(path = "/refresh")
+    @PostMapping("/refreshoperation")
     public void refreshTrustedLists() {
         trustedListExtService.refreshTrustedLists();
     }

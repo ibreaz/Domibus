@@ -159,4 +159,9 @@ public class OpenApiConfig {
     public DateExtService dateExtService() {
         return Mockito.mock(DateExtService.class);
     }
+
+    @Bean
+    public TrustedListExtService beanTrustedListExtService() {
+        return Mockito.mock(TrustedListExtService.class);
+    }
 }

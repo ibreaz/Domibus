@@ -1,17 +1,17 @@
 package eu.domibus.ext.rest;
 
-import eu.domibus.api.multitenancy.DomainContextProvider;
-import eu.domibus.logging.DomibusLogger;
-import eu.domibus.logging.DomibusLoggerFactory;
+import eu.domibus.ext.domain.ErrorDTO;
+import eu.domibus.ext.exceptions.TrustedListExtException;
+import eu.domibus.ext.rest.error.ExtExceptionHelper;
+import eu.domibus.ext.services.TrustedListExtService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import eu.domibus.api.pki.MultiDomainCryptoService;
-
-import java.time.LocalDateTime;
 
 /**
  *
@@ -26,21 +26,23 @@ import java.time.LocalDateTime;
 @RequestMapping(value = "/ext/trustedlists")
 @Tag(name = "trustedLists", description = "Trusted Lists API")
 public class DssTrustedListsResource {
-    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DssTrustedListsResource.class);
+    protected TrustedListExtService trustedListExtService;
+    protected final ExtExceptionHelper extExceptionHelper;
 
-    protected DomainContextProvider domainContextProvider;
-    protected MultiDomainCryptoService multiDomainCryptoService;
+    public DssTrustedListsResource(TrustedListExtService trustedListExtService, ExtExceptionHelper extExceptionHelper) {
+        this.trustedListExtService = trustedListExtService;
+        this.extExceptionHelper = extExceptionHelper;
+    }
 
-    public DssTrustedListsResource(DomainContextProvider domainContextProvider, MultiDomainCryptoService multiDomainCryptoService) {
-        this.domainContextProvider = domainContextProvider;
-        this.multiDomainCryptoService = multiDomainCryptoService;
+    @ExceptionHandler(TrustedListExtException.class)
+    public ResponseEntity<ErrorDTO> handlePartyExtServiceException(TrustedListExtException e) {
+        return extExceptionHelper.handleExtException(e);
     }
 
     @Operation(summary = "Refresh trusted lists", description = "Download the Trusted Lists and apply needed changes in DSS list of trusted CAs",
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @PutMapping(path = "/refresh")
     public void refreshTrustedLists() {
-        LOG.info("Executing refresh trusted lists at: [{}]", LocalDateTime.now());
-        multiDomainCryptoService.refreshTrustedLists(domainContextProvider.getCurrentDomain());
+        trustedListExtService.refreshTrustedLists();
     }
 }

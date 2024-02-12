@@ -84,4 +84,6 @@ public interface DomainCryptoService {
     boolean isTrustStoreChangedOnDisk();
 
     boolean isKeyStoreChangedOnDisk();
+
+    void refreshTrustedLists();
 }

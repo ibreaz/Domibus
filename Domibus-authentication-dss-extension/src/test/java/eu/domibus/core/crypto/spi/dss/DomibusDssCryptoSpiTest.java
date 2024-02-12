@@ -3,6 +3,7 @@ package eu.domibus.core.crypto.spi.dss;
 import eu.domibus.core.crypto.spi.DomainCryptoServiceSpi;
 import eu.domibus.core.crypto.spi.model.AuthenticationError;
 import eu.domibus.core.crypto.spi.model.AuthenticationException;
+import eu.domibus.ext.services.CommandExtService;
 import eu.domibus.ext.services.PkiExtService;
 import eu.europa.esig.dss.model.DSSException;
 import eu.europa.esig.dss.model.x509.CertificateToken;
@@ -36,8 +37,10 @@ public class DomibusDssCryptoSpiTest {
     public void verifyEnmtpytTrustNoChain(@Mocked DomainCryptoServiceSpi defaultDomainCryptoService,
                                           @Mocked ValidationReport validationReport,
                                           @Mocked PkiExtService pkiExtService,
-                                          @Mocked CertificateVerifierService certificateVerifierService) throws WSSecurityException {
-        final DomibusDssCryptoSpi domibusDssCryptoProvider = new DomibusDssCryptoSpi(defaultDomainCryptoService, validationReport, null, pkiExtService, null, certificateVerifierService);
+                                          @Mocked CertificateVerifierService certificateVerifierService,
+                                          @Mocked CommandExtService commandExtService,
+                                          @Mocked DssRefreshCommand dssRefreshCommand) throws WSSecurityException {
+        final DomibusDssCryptoSpi domibusDssCryptoProvider = new DomibusDssCryptoSpi(defaultDomainCryptoService, validationReport, null, pkiExtService, null, certificateVerifierService, commandExtService, dssRefreshCommand);
         domibusDssCryptoProvider.verifyTrust(new X509Certificate[]{}, true, null, null);
         fail("WSSecurityException expected");
     }
@@ -49,14 +52,16 @@ public class DomibusDssCryptoSpiTest {
                                              @Mocked X509Certificate chainCertificate,
                                              @Mocked PkiExtService pkiExtService,
                                              @Mocked DssCache dssCache,
-                                             @Mocked CertificateVerifierService certificateVerifierService) throws WSSecurityException {
+                                             @Mocked CertificateVerifierService certificateVerifierService,
+                                             @Mocked CommandExtService commandExtService,
+                                             @Mocked DssRefreshCommand dssRefreshCommand) throws WSSecurityException {
         final X509Certificate[] x509Certificates = {noLeafCertificate, chainCertificate};
 
         new Expectations() {{
             pkiExtService.extractLeafCertificateFromChain(withAny(new ArrayList<>()));
             result = null;
         }};
-        final DomibusDssCryptoSpi domibusDssCryptoProvider = new DomibusDssCryptoSpi(defaultDomainCryptoService, validationReport, null, pkiExtService, dssCache, certificateVerifierService);
+        final DomibusDssCryptoSpi domibusDssCryptoProvider = new DomibusDssCryptoSpi(defaultDomainCryptoService, validationReport, null, pkiExtService, dssCache, certificateVerifierService, commandExtService, dssRefreshCommand);
         domibusDssCryptoProvider.verifyTrust(x509Certificates, true, null, null);
         fail("WSSecurityException expected");
     }
@@ -71,12 +76,14 @@ public class DomibusDssCryptoSpiTest {
             @Mocked CertificateReports reports,
             @Mocked PkiExtService pkiExtService,
             @Mocked DssCache dssCache,
-            @Mocked CertificateVerifierService certificateVerifierService) throws WSSecurityException {
+            @Mocked CertificateVerifierService certificateVerifierService,
+            @Mocked CommandExtService commandExtService,
+            @Mocked DssRefreshCommand dssRefreshCommand) throws WSSecurityException {
         final X509Certificate[] x509Certificates = {untrustedCertificate, chainCertificate};
         org.apache.xml.security.Init.init();
 
         ValidationReport validationReport = new ValidationReport();
-        final DomibusDssCryptoSpi domibusDssCryptoProvider = new DomibusDssCryptoSpi(new FakeDefaultDssCrypto(), validationReport, constraintMapper, pkiExtService, dssCache, certificateVerifierService);
+        final DomibusDssCryptoSpi domibusDssCryptoProvider = new DomibusDssCryptoSpi(new FakeDefaultDssCrypto(), validationReport, constraintMapper, pkiExtService, dssCache, certificateVerifierService, commandExtService, dssRefreshCommand);
 
         new Expectations(domibusDssCryptoProvider, validationReport) {{
             untrustedCertificate.getSigAlgOID();
@@ -119,12 +126,14 @@ public class DomibusDssCryptoSpiTest {
             @Mocked CertificateReports reports,
             @Mocked PkiExtService pkiExtService,
             @Mocked DssCache dssCache,
-            @Mocked CertificateVerifierService certificateVerifierService) throws WSSecurityException {
+            @Mocked CertificateVerifierService certificateVerifierService,
+            @Mocked CommandExtService commandExtService,
+            @Mocked DssRefreshCommand dssRefreshCommand) throws WSSecurityException {
         final X509Certificate[] x509Certificates = {invalidCertificate, chainCertificate};
         org.apache.xml.security.Init.init();
 
         ValidationReport validationReport = new ValidationReport();
-        final DomibusDssCryptoSpi domibusDssCryptoProvider = new DomibusDssCryptoSpi(new FakeDefaultDssCrypto(), validationReport, constraintMapper, pkiExtService, dssCache, certificateVerifierService);
+        final DomibusDssCryptoSpi domibusDssCryptoProvider = new DomibusDssCryptoSpi(new FakeDefaultDssCrypto(), validationReport, constraintMapper, pkiExtService, dssCache, certificateVerifierService, commandExtService, dssRefreshCommand);
 
         new Expectations(domibusDssCryptoProvider, validationReport) {{
 
@@ -162,12 +171,14 @@ public class DomibusDssCryptoSpiTest {
             @Mocked CertificateValidator certificateValidator,
             @Mocked PkiExtService pkiExtService,
             @Mocked DssCache dssCache,
-            @Mocked CertificateVerifierService certificateVerifierService) throws WSSecurityException {
+            @Mocked CertificateVerifierService certificateVerifierService,
+            @Mocked CommandExtService commandExtService,
+            @Mocked DssRefreshCommand dssRefreshCommand) throws WSSecurityException {
         final X509Certificate[] x509Certificates = {invalidCertificate, chainCertificate};
         org.apache.xml.security.Init.init();
 
         ValidationReport validationReport = new ValidationReport();
-        final DomibusDssCryptoSpi domibusDssCryptoProvider = new DomibusDssCryptoSpi(new FakeDefaultDssCrypto(), validationReport, constraintMapper, pkiExtService, dssCache, certificateVerifierService);
+        final DomibusDssCryptoSpi domibusDssCryptoProvider = new DomibusDssCryptoSpi(new FakeDefaultDssCrypto(), validationReport, constraintMapper, pkiExtService, dssCache, certificateVerifierService, commandExtService, dssRefreshCommand);
 
         new Expectations(domibusDssCryptoProvider, validationReport) {{
 
@@ -202,12 +213,14 @@ public class DomibusDssCryptoSpiTest {
             @Mocked CertificateReports reports,
             @Mocked PkiExtService pkiExtService,
             @Mocked DssCache dssCache,
-            @Mocked CertificateVerifierService certificateVerifierService) throws WSSecurityException {
+            @Mocked CertificateVerifierService certificateVerifierService,
+            @Mocked CommandExtService commandExtService,
+            @Mocked DssRefreshCommand dssRefreshCommand) throws WSSecurityException {
         final X509Certificate[] x509Certificates = {validLeafhCertificate, chainCertificate};
         org.apache.xml.security.Init.init();
 
         ValidationReport validationReport = new ValidationReport();
-        final DomibusDssCryptoSpi domibusDssCryptoProvider = new DomibusDssCryptoSpi(new FakeDefaultDssCrypto(), validationReport, constraintMapper, pkiExtService, dssCache, certificateVerifierService);
+        final DomibusDssCryptoSpi domibusDssCryptoProvider = new DomibusDssCryptoSpi(new FakeDefaultDssCrypto(), validationReport, constraintMapper, pkiExtService, dssCache, certificateVerifierService, commandExtService, dssRefreshCommand);
 
         new Expectations(domibusDssCryptoProvider, validationReport) {{
 
@@ -258,12 +271,14 @@ public class DomibusDssCryptoSpiTest {
             @Mocked X509Certificate chainCertificate,
             @Mocked PkiExtService pkiExtService,
             @Mocked DssCache dssCache,
-            @Mocked CertificateVerifierService certificateVerifierService) throws WSSecurityException {
+            @Mocked CertificateVerifierService certificateVerifierService,
+            @Mocked CommandExtService commandExtService,
+            @Mocked DssRefreshCommand dssRefreshCommand) throws WSSecurityException {
         final X509Certificate[] x509Certificates = {validLeafhCertificate, chainCertificate};
         org.apache.xml.security.Init.init();
 
         ValidationReport validationReport = new ValidationReport();
-        final DomibusDssCryptoSpi domibusDssCryptoProvider = new DomibusDssCryptoSpi(new FakeDefaultDssCrypto(), validationReport, constraintMapper, pkiExtService, dssCache, certificateVerifierService);
+        final DomibusDssCryptoSpi domibusDssCryptoProvider = new DomibusDssCryptoSpi(new FakeDefaultDssCrypto(), validationReport, constraintMapper, pkiExtService, dssCache, certificateVerifierService, commandExtService, dssRefreshCommand);
 
         new Expectations(domibusDssCryptoProvider, validationReport) {{
 

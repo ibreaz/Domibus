@@ -1,9 +1,18 @@
-﻿import {AfterViewChecked, AfterViewInit, ChangeDetectorRef, Component, ElementRef, OnInit, TemplateRef, ViewChild} from '@angular/core';
+﻿import {
+  AfterViewChecked,
+  AfterViewInit,
+  ChangeDetectorRef,
+  Component,
+  ElementRef,
+  OnInit,
+  TemplateRef,
+  ViewChild
+} from '@angular/core';
 import {HttpClient} from '@angular/common/http';
 import {ErrorLogResult} from './support/errorlogresult';
 import {AlertService} from '../common/alert/alert.service';
 import {ErrorlogDetailsComponent} from 'app/errorlog/errorlog-details/errorlog-details.component';
-import { MatDialog, MatDialogRef} from '@angular/material/dialog';
+import {MatDialogRef} from '@angular/material/dialog';
 import mix from '../common/mixins/mixin.utils';
 import BaseListComponent from '../common/mixins/base-list.component';
 import FilterableListMixin from '../common/mixins/filterable-list.mixin';
@@ -12,6 +21,7 @@ import {ServerPageableListMixin} from '../common/mixins/pageable-list.mixin';
 import {ApplicationContextService} from '../common/application-context.service';
 import {ComponentName} from '../common/component-name-decorator';
 import {Moment} from 'moment';
+import {DialogsService} from '../common/dialogs/dialogs.service';
 
 @Component({
   templateUrl: 'errorlog.component.html',
@@ -41,7 +51,7 @@ export class ErrorLogComponent extends mix(BaseListComponent)
   errorCodes: string[];
 
   constructor(private applicationService: ApplicationContextService, private elementRef: ElementRef, private http: HttpClient,
-              private alertService: AlertService, public dialog: MatDialog, private changeDetector: ChangeDetectorRef) {
+              private alertService: AlertService, public dialogService: DialogsService, private changeDetector: ChangeDetectorRef) {
     super();
   }
 
@@ -156,7 +166,7 @@ export class ErrorLogComponent extends mix(BaseListComponent)
   }
 
   showDetails(selectedRow: any) {
-    let dialogRef: MatDialogRef<ErrorlogDetailsComponent> = this.dialog.open(ErrorlogDetailsComponent);
+    let dialogRef: MatDialogRef<ErrorlogDetailsComponent> = this.dialogService.open(ErrorlogDetailsComponent);
     dialogRef.componentInstance.message = selectedRow;
   }
 

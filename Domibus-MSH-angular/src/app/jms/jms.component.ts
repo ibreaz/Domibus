@@ -71,7 +71,7 @@ export class JmsComponent extends mix(BaseListComponent)
   }
 
   constructor(private applicationService: ApplicationContextService, private http: HttpClient, private alertService: AlertService,
-              public dialog: MatDialog, private dialogsService: DialogsService, private changeDetector: ChangeDetectorRef) {
+              private dialogsService: DialogsService, private changeDetector: ChangeDetectorRef) {
     super();
   }
 
@@ -282,7 +282,7 @@ export class JmsComponent extends mix(BaseListComponent)
 
     try {
       let queues = this.getAllowedDestinationQueues(elements);
-      this.dialog.open(MoveDialogComponent, {data: {queues: queues}})
+      this.dialogsService.open(MoveDialogComponent, {data: {queues: queues}})
         .afterClosed().subscribe(result => {
         if (result && result.destination) {
           const messageIds = elements.map((message) => message.id);

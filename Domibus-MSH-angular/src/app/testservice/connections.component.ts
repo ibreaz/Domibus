@@ -13,12 +13,12 @@ import BaseListComponent from '../common/mixins/base-list.component';
 import {ClientPageableListMixin} from '../common/mixins/pageable-list.mixin';
 import * as moment from 'moment';
 import {ConnectionMonitorEntry, ConnectionsMonitorService} from './support/connectionsmonitor.service';
-import { MatDialog } from '@angular/material/dialog';
 import {ConnectionDetailsComponent} from './connection-details/connection-details.component';
 import {ApplicationContextService} from '../common/application-context.service';
 import {ComponentName} from '../common/component-name-decorator';
 import {PartyResponseRo} from '../party/support/party';
 import {MatSelectChange} from '@angular/material/select';
+import {DialogsService} from '../common/dialogs/dialogs.service';
 
 /**
  * @author Ion Perpegel
@@ -42,7 +42,7 @@ export class ConnectionsComponent extends mix(BaseListComponent).with(ClientPage
   sender: PartyResponseRo;
 
   constructor(private applicationService: ApplicationContextService, private connectionsMonitorService: ConnectionsMonitorService,
-              private alertService: AlertService, private dialog: MatDialog, private changeDetector: ChangeDetectorRef) {
+              private alertService: AlertService, private dialogsService: DialogsService, private changeDetector: ChangeDetectorRef) {
     super();
   }
 
@@ -150,7 +150,7 @@ export class ConnectionsComponent extends mix(BaseListComponent).with(ClientPage
   }
 
   openDetails(row: ConnectionMonitorEntry) {
-    this.dialog.open(ConnectionDetailsComponent, {
+    this.dialogsService.open(ConnectionDetailsComponent, {
       data: {
         senderPartyId: this.currentSenderPartyId,
         partyId: row.partyId

@@ -1,5 +1,4 @@
 import {Component, OnInit} from '@angular/core';
-import {MatDialog} from '@angular/material/dialog';
 import {AlertService} from '../common/alert/alert.service';
 import {HttpClient} from '@angular/common/http';
 import {Observable} from 'rxjs/Observable';
@@ -32,7 +31,7 @@ export class MessageFilterComponent extends mix(BaseListComponent).with(Modifiab
   enableSave: boolean;
 
   constructor(private applicationService: ApplicationContextService, private http: HttpClient, private alertService: AlertService,
-              public dialog: MatDialog, private dialogsService: DialogsService) {
+              private dialogsService: DialogsService) {
     super();
   }
 
@@ -91,7 +90,7 @@ export class MessageFilterComponent extends mix(BaseListComponent).with(Modifiab
     }
 
     let backendEntry = new BackendFilterEntry(0, this.rows.length + 1, this.backendFilterNames[0], [], false);
-    const ok = await this.dialog.open(EditMessageFilterComponent, {
+    const ok = await this.dialogsService.open(EditMessageFilterComponent, {
       data: {
         backendFilterNames: this.backendFilterNames,
         entity: backendEntry
@@ -113,7 +112,7 @@ export class MessageFilterComponent extends mix(BaseListComponent).with(Modifiab
     row = row || this.selected[0];
 
     const backendEntry = JSON.parse(JSON.stringify(row));
-    this.dialog.open(EditMessageFilterComponent, {
+    this.dialogsService.open(EditMessageFilterComponent, {
       data: {
         backendFilterNames: this.backendFilterNames,
         entity: backendEntry

@@ -40,6 +40,11 @@ export class AlertService {
     }
 
     const errMsg = this.formatError(error, message);
+    console.log('formatted error is:', errMsg)
+    if (!errMsg || errMsg == '') {
+      return;
+    }
+
     this.displayErrorMessage(errMsg, false, 0);
     return Promise.resolve();
   }

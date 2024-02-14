@@ -82,7 +82,7 @@ export class AlertsComponent extends mix(BaseListComponent)
   matcher: ErrorStateMatcher = new ShowOnDirtyErrorStateMatcher;
 
   constructor(private applicationService: ApplicationContextService, private http: HttpClient, private alertService: AlertService,
-              public dialog: MatDialog, private dialogsService: DialogsService,
+              private dialogsService: DialogsService,
               private securityService: SecurityService, private changeDetector: ChangeDetectorRef) {
     super();
 

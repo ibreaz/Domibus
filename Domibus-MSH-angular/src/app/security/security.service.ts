@@ -12,6 +12,8 @@ import {PropertiesService} from '../properties/support/properties.service';
 import {SessionService} from './session.service';
 import {SessionState} from './SessionState';
 import {instanceOfModifiableList} from '../common/mixins/type.utils';
+import {Router} from '@angular/router';
+import {DefaultPasswordDialogComponent} from './default-password-dialog/default-password-dialog.component';
 
 @Injectable()
 export class SecurityService {
@@ -44,20 +46,34 @@ export class SecurityService {
               private dialogsService: DialogsService,
               private propertiesService: PropertiesService,
               private sessionService: SessionService,
-              private injector: Injector) {
+              private injector: Injector,
+              private router: Router) {
     SecurityService.injector = this.injector;
   }
 
-  async login(username: string, password: string) {
+  async login(username: string, password: string, returnUrl: string) {
     try {
       this.domainService.resetDomain();
       const getUserFn = () => this.doLogin(username, password);
       await this.initialiseApp(getUserFn);
-      this.securityEventService.notifyLoginSuccessEvent();
+      this.sessionService.clearSessionStorage();
+      this.handleDefaultPassword(password, returnUrl);
     } catch (error) {
       console.log('Login error:', error);
       this.securityEventService.notifyLoginErrorEvent(error);
       throw error;
+    }
+  }
+
+  private handleDefaultPassword(password: string, returnUrl: string) {
+    const changePassword = this.shouldChangePassword();
+    if (changePassword.response === true) {
+      this.password = password;
+      this.dialogsService.open(DefaultPasswordDialogComponent, {data: changePassword.reason});
+      this.router.navigate([changePassword.redirectUrl]);
+    } else {
+      this.router.navigate([returnUrl]);
+      this.sessionService.checkSessionState();
     }
   }
 
@@ -92,6 +108,7 @@ export class SecurityService {
     // did we have a valid session previously?
     if (this.hasUser()) {
       this.alertService.close();
+      this.dialogsService.closeActive();
       this.sessionService.setExpiredSession(sessionState);
       this.clearSession();
       this.domainService.resetDomain();
@@ -194,12 +211,12 @@ export class SecurityService {
     return this.isDefaultPasswordUsed();
   }
 
-  private isDefaultPasswordUsed(): boolean {
+  isDefaultPasswordUsed(): boolean {
     const currentUser: User = this.getCurrentUser();
     return currentUser && currentUser.defaultPasswordUsed;
   }
 
-  shouldChangePassword(): any {
+  private shouldChangePassword(): any {
     if (this.isDefaultPasswordUsed()) {
       return {
         response: true,
@@ -231,6 +248,8 @@ export class SecurityService {
     const currentUser = this.getCurrentUser();
     currentUser.defaultPasswordUsed = false;
     this.updateCurrentUser(currentUser);
+
+    this.sessionService.checkSessionState();
 
     return res;
   }

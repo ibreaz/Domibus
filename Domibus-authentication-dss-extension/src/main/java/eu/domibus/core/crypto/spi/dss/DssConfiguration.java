@@ -370,7 +370,9 @@ public class DssConfiguration {
                                                         final ValidationConstraintPropertyMapper constraintMapper,
                                                         final CertificateVerifierService certificateVerifierService,
                                                         @SuppressWarnings("SpringJavaInjectionPointsAutowiringInspection") final PkiExtService pkiExtService,
-                                                        final DssCache dssCache) {
+                                                        final DssCache dssCache,
+                                                        final CommandExtService commandExtService,
+                                                        final DssRefreshCommand dssRefreshCommand) {
         //needed to initialize WSS4J property bundles to have correct message in the WSSException.
         WSSConfig.init();
         return new DomibusDssCryptoSpi(
@@ -379,7 +381,9 @@ public class DssConfiguration {
                 constraintMapper,
                 pkiExtService,
                 dssCache,
-                certificateVerifierService);
+                certificateVerifierService,
+                commandExtService,
+                dssRefreshCommand);
     }
 
     @Bean

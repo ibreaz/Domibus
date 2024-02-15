@@ -87,57 +87,57 @@
         </dependency>
         <!-- CXF dependencies -->
 
-        <!-- DSS Modules -->
+        <!-- DSS Core Libraries -->
         <dependency>
-            <groupId>eu.domibus</groupId>
+            <groupId>eu.europa.ec.joinup.sd-dss</groupId>
             <artifactId>dss-document</artifactId>
         </dependency>
         <dependency>
-            <groupId>eu.domibus</groupId>
+            <groupId>eu.europa.ec.joinup.sd-dss</groupId>
             <artifactId>dss-tsl-validation</artifactId>
         </dependency>
         <dependency>
-            <groupId>eu.domibus</groupId>
+            <groupId>eu.europa.ec.joinup.sd-dss</groupId>
             <artifactId>dss-utils-apache-commons</artifactId>
         </dependency>
         <dependency>
-            <groupId>eu.domibus</groupId>
+            <groupId>eu.europa.ec.joinup.sd-dss</groupId>
             <artifactId>dss-service</artifactId>
         </dependency>
         <dependency>
-            <groupId>eu.domibus</groupId>
+            <groupId>eu.europa.ec.joinup.sd-dss</groupId>
             <artifactId>dss-utils</artifactId>
         </dependency>
         <dependency>
-            <groupId>eu.domibus</groupId>
+            <groupId>eu.europa.ec.joinup.sd-dss</groupId>
             <artifactId>dss-policy-jaxb</artifactId>
         </dependency>
         <dependency>
-            <groupId>eu.domibus</groupId>
+            <groupId>eu.europa.ec.joinup.sd-dss</groupId>
             <artifactId>dss-model</artifactId>
         </dependency>
         <dependency>
-            <groupId>eu.domibus</groupId>
+            <groupId>eu.europa.ec.joinup.sd-dss</groupId>
             <artifactId>validation-policy</artifactId>
         </dependency>
         <dependency>
-            <groupId>eu.domibus</groupId>
+            <groupId>eu.europa.ec.joinup.sd-dss</groupId>
             <artifactId>dss-xades</artifactId>
         </dependency>
         <dependency>
-            <groupId>eu.domibus</groupId>
+            <groupId>eu.europa.ec.joinup.sd-dss</groupId>
             <artifactId>dss-simple-report-jaxb</artifactId>
         </dependency>
         <dependency>
-            <groupId>eu.domibus</groupId>
+            <groupId>eu.europa.ec.joinup.sd-dss</groupId>
             <artifactId>dss-detailed-report-jaxb</artifactId>
         </dependency>
         <dependency>
-            <groupId>eu.domibus</groupId>
+            <groupId>eu.europa.ec.joinup.sd-dss</groupId>
             <artifactId>dss-enumerations</artifactId>
         </dependency>
         <dependency>
-            <groupId>eu.domibus</groupId>
+            <groupId>eu.europa.ec.joinup.sd-dss</groupId>
             <artifactId>dss-spi</artifactId>
         </dependency>
         <!-- DSS Libraries -->
@@ -215,6 +215,10 @@
             <groupId>ch.qos.logback</groupId>
             <artifactId>logback-core</artifactId>
             <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.httpcomponents.client5</groupId>
+            <artifactId>httpclient5</artifactId>
         </dependency>
         <!--Test dependencies-->
         <dependency>

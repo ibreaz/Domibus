@@ -267,6 +267,10 @@ public class FaultInHandler extends AbstractFaultHandler {
     private void notifyPlugins(EbMS3Exception faultCause) {
         LOG.debug("Preparing message details for plugin notification about the receive failure");
         Ebms3Messaging ebms3Messaging = (Ebms3Messaging) PhaseInterceptorChain.getCurrentMessage().getExchange().get(MessageConstants.EMBS3_MESSAGING_OBJECT);
+        if(ebms3Messaging == null) {
+            LOG.debug("Could not send plugin notification about the receive failure");
+            return;
+        }
         UserMessage userMessage = ebms3Converter.convertFromEbms3(ebms3Messaging.getUserMessage());
 
         final Map<String, String> properties = new HashMap<>();

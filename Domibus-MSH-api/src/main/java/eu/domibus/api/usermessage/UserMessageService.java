@@ -81,6 +81,8 @@ public interface UserMessageService {
 
     void deleteMessage(String messageId);
 
+    void clearPayloadData(List<Long> entityIds);
+
     void findAndSetFinalStatusMessageAsDeleted(String messageId, UserMessageLog userMessageLog);
 
     void deleteMessageNotInFinalStatus(String messageId);

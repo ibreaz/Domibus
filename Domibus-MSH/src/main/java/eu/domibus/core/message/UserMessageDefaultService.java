@@ -68,6 +68,7 @@ import javax.jms.Queue;
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
 import java.io.*;
+import java.sql.Timestamp;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.zip.GZIPInputStream;
@@ -657,6 +658,25 @@ public class UserMessageDefaultService implements UserMessageService {
             userMessage = signalMessage.getUserMessage();
         }
         return userMessage;
+    }
+
+    @Transactional
+    @Override
+    public void clearPayloadData(List<Long> entityIds) {
+        if (CollectionUtils.isEmpty(entityIds)) {
+            return;
+        }
+        try {
+            entityIds.forEach(partInfoService::clearPayloadData);
+            entityIds.forEach(eid -> {
+                UserMessageLog userMessageLog = userMessageLogDao.findByEntityIdSafely(eid);
+                backendNotificationService.notifyOfMessageStatusChange(userMessageLog.getUserMessage().getMessageId(),userMessageLog, MessageStatus.DELETED, new Timestamp(System.currentTimeMillis()));
+            });
+            userMessageLogDao.update(entityIds, userMessageLogDao::updateDeletedBatched);
+        } catch (RuntimeException e) {
+            LOG.warn("Cleaning payload failed with exception", e);
+            throw e;
+        }
     }
 
     private void notifyMessageDeletedAndClearPayload(UserMessageLog userMessageLog, UserMessage userMessage) {

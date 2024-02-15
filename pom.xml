@@ -79,7 +79,7 @@
         <hikaricp.version>4.0.3</hikaricp.version><!-- 5.0.0 is compatible with jdk11 only -->
         <wlthint3client.version>12.1.1</wlthint3client.version>
         <com.oracle.css.weblogic.security.wls_7.0.0.0.version>12.1.2-0-0</com.oracle.css.weblogic.security.wls_7.0.0.0.version>
-        <dss.version>5.8</dss.version>
+        <dss.version>5.11</dss.version>
         <tomcat-embed.version>9.0.85</tomcat-embed.version>
         <json-smart.version>2.4.6</json-smart.version>
 
@@ -172,6 +172,7 @@
         <maven.compiler.target>${jdk.version}</maven.compiler.target>
         <maven-core.version>3.1.1</maven-core.version>
         <maven-enforcer-plugin.version>3.4.1</maven-enforcer-plugin.version>
+        <httpclient5.version>5.2.1</httpclient5.version>
     </properties>
 
     <!-- Where to deploy the binaries -->
@@ -1033,70 +1034,92 @@
 
             <!-- DSS dependencies -->
             <dependency>
-                <groupId>eu.domibus</groupId>
+                <groupId>eu.europa.ec.joinup.sd-dss</groupId>
                 <artifactId>dss-document</artifactId>
-                <version>${project.version}</version>
+                <version>${dss.version}</version>
             </dependency>
             <dependency>
-                <groupId>eu.domibus</groupId>
+                <groupId>eu.europa.ec.joinup.sd-dss</groupId>
                 <artifactId>dss-tsl-validation</artifactId>
-                <version>${project.version}</version>
+                <version>${dss.version}</version>
             </dependency>
             <dependency>
-                <groupId>eu.domibus</groupId>
+                <groupId>eu.europa.ec.joinup.sd-dss</groupId>
                 <artifactId>dss-utils-apache-commons</artifactId>
-                <version>${project.version}</version>
+                <version>${dss.version}</version>
             </dependency>
             <dependency>
-                <groupId>eu.domibus</groupId>
+                <groupId>eu.europa.ec.joinup.sd-dss</groupId>
                 <artifactId>dss-service</artifactId>
-                <version>${project.version}</version>
+                <version>${dss.version}</version>
+                <exclusions>
+                    <exclusion>
+                        <groupId>org.apache.httpcomponents.client5</groupId>
+                        <artifactId>httpclient5</artifactId>
+                    </exclusion>
+                </exclusions>
             </dependency>
             <dependency>
-                <groupId>eu.domibus</groupId>
+                <groupId>eu.europa.ec.joinup.sd-dss</groupId>
                 <artifactId>dss-utils</artifactId>
-                <version>${project.version}</version>
+                <version>${dss.version}</version>
             </dependency>
             <dependency>
-                <groupId>eu.domibus</groupId>
+                <groupId>eu.europa.ec.joinup.sd-dss</groupId>
                 <artifactId>dss-policy-jaxb</artifactId>
-                <version>${project.version}</version>
+                <version>${dss.version}</version>
             </dependency>
             <dependency>
-                <groupId>eu.domibus</groupId>
+                <groupId>eu.europa.ec.joinup.sd-dss</groupId>
                 <artifactId>dss-model</artifactId>
-                <version>${project.version}</version>
+                <version>${dss.version}</version>
             </dependency>
             <dependency>
-                <groupId>eu.domibus</groupId>
+                <groupId>eu.europa.ec.joinup.sd-dss</groupId>
                 <artifactId>validation-policy</artifactId>
-                <version>${project.version}</version>
+                <version>${dss.version}</version>
             </dependency>
             <dependency>
-                <groupId>eu.domibus</groupId>
+                <groupId>eu.europa.ec.joinup.sd-dss</groupId>
                 <artifactId>dss-xades</artifactId>
-                <version>${project.version}</version>
+                <version>${dss.version}</version>
             </dependency>
             <dependency>
-                <groupId>eu.domibus</groupId>
+                <groupId>eu.europa.ec.joinup.sd-dss</groupId>
                 <artifactId>dss-simple-report-jaxb</artifactId>
-                <version>${project.version}</version>
+                <version>${dss.version}</version>
             </dependency>
             <dependency>
-                <groupId>eu.domibus</groupId>
+                <groupId>eu.europa.ec.joinup.sd-dss</groupId>
                 <artifactId>dss-detailed-report-jaxb</artifactId>
-                <version>${project.version}</version>
+                <version>${dss.version}</version>
             </dependency>
             <dependency>
-                <groupId>eu.domibus</groupId>
+                <groupId>eu.europa.ec.joinup.sd-dss</groupId>
                 <artifactId>dss-enumerations</artifactId>
-                <version>${project.version}</version>
+                <version>${dss.version}</version>
+
             </dependency>
             <dependency>
-                <groupId>eu.domibus</groupId>
+                <groupId>eu.europa.ec.joinup.sd-dss</groupId>
                 <artifactId>dss-spi</artifactId>
-                <version>${project.version}</version>
+                <version>${dss.version}</version>
+                <exclusions>
+                    <exclusion>
+                        <groupId>org.bouncycastle</groupId>
+                        <artifactId>bcprov-jdk15on</artifactId>
+                    </exclusion>
+                    <exclusion>
+                        <groupId>org.bouncycastle</groupId>
+                        <artifactId>bcpkix-jdk15on</artifactId>
+                    </exclusion>
+                    <exclusion>
+                        <groupId>org.bouncycastle</groupId>
+                        <artifactId>bcutil-jdk15on</artifactId>
+                    </exclusion>
+                </exclusions>
             </dependency>
+            <!-- End DSS dependencies -->
             <!--UUMDS extension -->
 
             <dependency>
@@ -1230,6 +1253,11 @@
                 <groupId>com.oracle.weblogic</groupId>
                 <artifactId>com.oracle.css.weblogic.security.wls_7.0.0.0</artifactId>
                 <version>${com.oracle.css.weblogic.security.wls_7.0.0.0.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.httpcomponents.client5</groupId>
+                <artifactId>httpclient5</artifactId>
+                <version>${httpclient5.version}</version>
             </dependency>
             <!-- End Test dependencies -->
         </dependencies>

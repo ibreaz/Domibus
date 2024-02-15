@@ -185,7 +185,6 @@ public class DssConfiguration {
         CommonCertificateVerifier certificateVerifier = new CommonCertificateVerifier();
         certificateVerifier.setCrlSource(crlSource);
         certificateVerifier.setOcspSource(onlineOCSPSource);
-        certificateVerifier.setDataLoader(dataLoader);
         certificateVerifier.setTrustedCertSources(trustedListSource());
 
         // Default configs

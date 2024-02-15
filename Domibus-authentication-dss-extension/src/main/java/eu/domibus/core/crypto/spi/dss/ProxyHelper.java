@@ -6,6 +6,9 @@ import eu.europa.esig.dss.service.http.proxy.ProxyConfig;
 import eu.europa.esig.dss.service.http.proxy.ProxyProperties;
 import org.apache.commons.lang3.StringUtils;
 
+import java.util.Arrays;
+import java.util.stream.Collectors;
+
 /**
  * Dss proxy configuration class.
  *
@@ -31,7 +34,7 @@ public class ProxyHelper {
         String httpPassword = dssExtensionPropertyManager.getKnownPropertyValue(DssExtensionPropertyManager.AUTHENTICATION_DSS_PROXY_HTTP_PASSWORD);
         String httpExcludedHost = dssExtensionPropertyManager.getKnownPropertyValue(DssExtensionPropertyManager.AUTHENTICATION_DSS_PROXY_HTTP_EXCLUDEDHOSTS);
 
-        LOG.info("Http proxy configuration: host[{}], port:[{}], user:[{}], excluded host:[{}]",httpHost,httpPort,httpUser,httpExcludedHost);
+        LOG.info("Http proxy configuration: host[{}], port:[{}], user:[{}], excluded host:[{}]", httpHost, httpPort, httpUser, httpExcludedHost);
         ProxyProperties httpProxyProperties = prepareProxyProperties(httpHost, httpPort, httpUser, httpPassword, httpExcludedHost);
         if (httpProxyProperties != null) {
             proxyConfig.setHttpProperties(httpProxyProperties);
@@ -43,7 +46,7 @@ public class ProxyHelper {
         String httpsPassword = dssExtensionPropertyManager.getKnownPropertyValue(DssExtensionPropertyManager.AUTHENTICATION_DSS_PROXY_HTTPS_PASSWORD);
         String httpsExcludedHost = dssExtensionPropertyManager.getKnownPropertyValue(DssExtensionPropertyManager.AUTHENTICATION_DSS_PROXY_HTTPS_EXCLUDEDHOSTS);
 
-        LOG.info("Https proxy configuration: host[{}], port:[{}], user:[{}], excluded host:[{}]",httpsHost,httpsPort,httpsUser,httpsExcludedHost);
+        LOG.info("Https proxy configuration: host[{}], port:[{}], user:[{}], excluded host:[{}]", httpsHost, httpsPort, httpsUser, httpsExcludedHost);
 
         ProxyProperties httpsProxyProperties = prepareProxyProperties(httpsHost, httpsPort, httpsUser, httpsPassword, httpsExcludedHost);
         if (httpsProxyProperties != null) {
@@ -76,7 +79,10 @@ public class ProxyHelper {
         httpsProperties.setPort(port);
         httpsProperties.setUser(user);
         httpsProperties.setPassword(password);
-        httpsProperties.setExcludedHosts(excludedHosts);
+        if (StringUtils.isEmpty(excludedHosts)) {
+            return httpsProperties;
+        }
+        httpsProperties.setExcludedHosts(Arrays.stream(StringUtils.split(excludedHosts, ',')).map(String::trim).collect(Collectors.toList()));
         return httpsProperties;
     }
 }

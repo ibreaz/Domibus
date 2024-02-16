@@ -13,6 +13,7 @@ import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.message.UserMessageServiceHelper;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
+import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -73,6 +74,9 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
 
     @Autowired
     protected PartInfoService partInfoService;
+
+    @Autowired
+    protected BackendNotificationService backendNotificationService;
 
     @Override
     public boolean handlesDeletionStrategy(String retentionStrategy) {
@@ -169,17 +173,38 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
 
         LOG.debug("Deleting expired sent messages for MPC [{}] using expiredSentMessagesLimit [{}]", mpc, expiredSentMessagesLimit);
         final boolean isDeleteMessageMetadata = pModeProvider.isDeleteMessageMetadataByMpcURI(mpc);
-        List<UserMessageLogDto> sentMessages = userMessageLogDao.getSentUserMessagesOlderThan(DateUtils.addMinutes(new Date(), messageRetentionSent * -1),
-                mpc, expiredSentMessagesLimit, isDeleteMessageMetadata, eArchiveIsActive);
+        if (isDeleteMessageMetadata) {
+            List<UserMessageLogDto> sentMessages = userMessageLogDao.getSentUserMessagesOlderThan(DateUtils.addMinutes(new Date(), messageRetentionSent * -1),
+                    mpc, expiredSentMessagesLimit, eArchiveIsActive);
 
-        if (CollectionUtils.isEmpty(sentMessages)) {
-            LOG.debug("There are no expired sent messages.");
+            if (CollectionUtils.isEmpty(sentMessages)) {
+                LOG.debug("There are no expired sent messages.");
+                return;
+            }
+            final int deleted = sentMessages.size();
+            LOG.debug("Found [{}] sent messages to delete", deleted);
+            deleteMessages(sentMessages, mpc);
+            LOG.debug("Deleted [{}] sent messages", deleted);
             return;
         }
-        final int deleted = sentMessages.size();
-        LOG.debug("Found [{}] sent messages to delete", deleted);
-        deleteMessages(sentMessages, mpc);
-        LOG.debug("Deleted [{}] sent messages", deleted);
+        List<UserMessageLogDto> messagesToClean = userMessageLogDao.getSentUserMessagesOlderThan(DateUtils.addMinutes(new Date(), messageRetentionSent * -1),
+                mpc, expiredSentMessagesLimit, eArchiveIsActive);
+        deleteMessagePayload(messagesToClean);
+    }
+
+    private void deleteMessagePayload(List<UserMessageLogDto> messagesToClean) {
+        if (CollectionUtils.isEmpty(messagesToClean)) {
+            LOG.debug("Found 0 message payloads to delete");
+            return;
+        }
+        final int deleted = messagesToClean.size();
+        LOG.debug("Attempting to delete the payloads of [{}] messages", deleted);
+        List<Long> entityIds = messagesToClean.stream()
+                .map(UserMessageLogDto::getEntityId)
+                .collect(Collectors.toList());
+        userMessageDefaultService.clearPayloadData(entityIds);
+        backendNotificationService.notifyMessageDeleted(messagesToClean);
+        LOG.debug("Deleted the payloads of [{}] messages ", deleted);
     }
 
     protected void deleteExpiredPayloadDeletedMessages(String mpc, Integer expiredPayloadDeletedMessagesLimit, boolean eArchiveIsActive) {

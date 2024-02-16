@@ -318,14 +318,11 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
 
     }
 
-    public List<UserMessageLogDto> getSentUserMessagesOlderThan(Date date, String mpc, Integer expiredSentMessagesLimit, boolean isDeleteMessageMetadata, boolean eArchiveIsActive) {
-        if (isDeleteMessageMetadata) {
+    public List<UserMessageLogDto> getSentUserMessagesOlderThan(Date date, String mpc, Integer expiredSentMessagesLimit, boolean eArchiveIsActive) {
+
             List<MessageStatusEntity> msgStatuses = messageStatusDao.getEntitiesOf(Arrays.asList(MessageStatus.ACKNOWLEDGED, MessageStatus.SEND_FAILURE));
             return getMessagesOlderThan(date, mpcDao.findMpc(mpc), expiredSentMessagesLimit, "UserMessageLog.findSentUserMessagesOlderThan",
                     eArchiveIsActive, msgStatuses);
-        }
-        // return only messages with payload not already cleared
-        return getSentUserMessagesWithPayloadNotClearedOlderThan(date, mpc, expiredSentMessagesLimit, eArchiveIsActive);
     }
 
     public List<UserMessageLogDto> getAllMessages() {
@@ -371,12 +368,6 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
                 LOG.error("Finally exception when using the stored procedure to delete", ex);
             }
         }
-    }
-
-    protected List<UserMessageLogDto> getSentUserMessagesWithPayloadNotClearedOlderThan(Date date, String mpc, Integer expiredSentMessagesLimit, boolean eArchiveIsActive) {
-        List<MessageStatusEntity> msgStatuses = messageStatusDao.getEntitiesOf(Arrays.asList(MessageStatus.ACKNOWLEDGED, MessageStatus.SEND_FAILURE));
-        return getMessagesOlderThan(date, mpcDao.findMpc(mpc), expiredSentMessagesLimit, "UserMessageLog.findSentUserMessagesWithPayloadNotClearedOlderThan",
-                eArchiveIsActive, msgStatuses);
     }
 
     @Transactional(readOnly = true)
@@ -646,6 +637,18 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
             return totalSize;
         }
         return (i + 1) * IN_CLAUSE_MAX_SIZE;
+    }
+
+    public void updateDeletedBatched(List<Long> entityIds) {
+        Query namedQuery = this.em.createNamedQuery("UserMessageLog.updateDeleted");
+        namedQuery.setParameter("ENTITY_IDS", entityIds);
+        namedQuery.setParameter("CURRENT_TIMESTAMP", dateUtil.getUtcDate());
+        MessageStatusEntity deletedStatus = messageStatusDao.findMessageStatus(MessageStatus.DELETED);
+        namedQuery.setParameter("DELETED_STATUS", deletedStatus);
+        int i = namedQuery.executeUpdate();
+        if (LOG.isTraceEnabled()) {
+            LOG.trace("UserMessageLogs [{}] updated to deleted(0:no, 1: yes) with current_time: [{}]", entityIds, i);
+        }
     }
 
     public void updateArchivedBatched(List<Long> entityIds) {

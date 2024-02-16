@@ -75,6 +75,7 @@
       </div>
     </mat-expansion-panel>
 
+
     <button mat-raised-button class="sideNavButton" [routerLink]="['/user']"
             *ngIf="isAdmin() && !isExtAuthProviderEnabled()" id="user_id">
       <mat-icon mat-tooltip="Users">people</mat-icon>
@@ -143,14 +144,14 @@
 
     <div id="sandwichMenuHolder">
 
-      <domain-selector *ngIf="currentUser" [currentComponent]="applicationService.getCurrentComponent()"></domain-selector>
+      <domain-selector *ngIf="currentUser" [currentComponent]="applicationService.getCurrentComponent()" style="width: 200px;"></domain-selector>
 
-      <div class="helpMenu" *ngIf="currentUser">
+      <div *ngIf="currentUser" class="helpMenu">
         <page-helper></page-helper>
       </div>
 
       <div id="sandwichMenu">
-        <button mat-icon-button [mat-menu-trigger-for]="settingsMenu" id="settingsmenu_id" mat-tooltip="Menu">
+        <button mat-icon-button [mat-menu-trigger-for]="settingsMenu" id="settingsmenu_id" mat-tooltip="Menu" style="padding: 0;">
           <mat-icon>menu</mat-icon>
         </button>
 

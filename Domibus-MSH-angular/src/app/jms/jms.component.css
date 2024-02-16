@@ -1,5 +1,5 @@
-.queue-combo-item {
+.mat-mdc-form-field {
   display: inline-block;
-  width: auto;
-  min-width: 90%;
+  width: 25%;
+  margin-right: 30px;
 }

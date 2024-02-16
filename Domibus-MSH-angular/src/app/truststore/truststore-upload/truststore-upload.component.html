@@ -1,9 +1,9 @@
-<h2 mat-dialog-title>Upload truststore</h2>
+<h2 mat-dialog-title>Upload keystore</h2>
 
 <mat-dialog-content style="width:450px;">
 
   <form [formGroup]="truststoreForm" (submit)="submit()">
-    <mat-card>
+    <mat-card appearance="outlined">
       <mat-card-content>
 
         <label class="custom-file-upload">
@@ -13,12 +13,20 @@
         {{selectedFileName}}
 
         <mat-form-field class="password" style="margin-top: 20px;">
-          <input matInput placeholder="Password" id="password_id"  name="password" type="password" #passwordField
+          <mat-label>Password:</mat-label>
+          <input matInput id="password_id"  name="password" type="password" #passwordField
                  [formControl]="truststoreForm.controls['password']" required="true">
           <span class="help-block" *ngIf="shouldShowErrors(truststoreForm.controls['password'])">
               <div *ngIf="truststoreForm.controls['password'].errors?.required" class="error">Password is required</div>
           </span>
         </mat-form-field>
+
+        <div style="color: red; font-weight: bold; margin-top: 15px;">
+          <mat-checkbox name="allowChangingDiskStoreProps" [formControl]="truststoreForm.controls['allowChangingDiskStoreProps']"
+                        [matTooltip]="'Checking this will allow to change disk store properties like type and password, in case they are different!'">
+            Allow Changing Disk Store Properties
+          </mat-checkbox>
+        </div>
 
       </mat-card-content>
     </mat-card>

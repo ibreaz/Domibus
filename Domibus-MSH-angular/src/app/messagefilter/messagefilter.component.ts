@@ -1,5 +1,4 @@
 import {Component, OnInit} from '@angular/core';
-import {MatDialog} from '@angular/material';
 import {AlertService} from '../common/alert/alert.service';
 import {HttpClient} from '@angular/common/http';
 import {Observable} from 'rxjs/Observable';
@@ -15,7 +14,6 @@ import {ApplicationContextService} from '../common/application-context.service';
 import {ComponentName} from '../common/component-name-decorator';
 
 @Component({
-  moduleId: module.id,
   templateUrl: 'messagefilter.component.html',
   providers: [],
   styleUrls: ['./messagefilter.component.css']
@@ -33,7 +31,7 @@ export class MessageFilterComponent extends mix(BaseListComponent).with(Modifiab
   enableSave: boolean;
 
   constructor(private applicationService: ApplicationContextService, private http: HttpClient, private alertService: AlertService,
-              public dialog: MatDialog, private dialogsService: DialogsService) {
+              private dialogsService: DialogsService) {
     super();
   }
 
@@ -92,7 +90,7 @@ export class MessageFilterComponent extends mix(BaseListComponent).with(Modifiab
     }
 
     let backendEntry = new BackendFilterEntry(0, this.rows.length + 1, this.backendFilterNames[0], [], false);
-    const ok = await this.dialog.open(EditMessageFilterComponent, {
+    const ok = await this.dialogsService.open(EditMessageFilterComponent, {
       data: {
         backendFilterNames: this.backendFilterNames,
         entity: backendEntry
@@ -114,7 +112,7 @@ export class MessageFilterComponent extends mix(BaseListComponent).with(Modifiab
     row = row || this.selected[0];
 
     const backendEntry = JSON.parse(JSON.stringify(row));
-    this.dialog.open(EditMessageFilterComponent, {
+    this.dialogsService.open(EditMessageFilterComponent, {
       data: {
         backendFilterNames: this.backendFilterNames,
         entity: backendEntry
@@ -134,7 +132,7 @@ export class MessageFilterComponent extends mix(BaseListComponent).with(Modifiab
           }
         }
 
-        setTimeout(() => {
+        window.setTimeout(() => {
           document.getElementById('pluginRow' + (this.rowNumber) + '_id').click();
         }, 50);
       }
@@ -180,7 +178,7 @@ export class MessageFilterComponent extends mix(BaseListComponent).with(Modifiab
   moveAction(row, step: number = 1 | -1) {
     let rowIndex = this.rows.indexOf(row);
     this.moveInternal(rowIndex, step);
-    setTimeout(() => {
+    window.setTimeout(() => {
       rowIndex = this.rows.indexOf(row);
       document.getElementById('pluginRow' + (rowIndex) + '_id').click();
     }, 50);

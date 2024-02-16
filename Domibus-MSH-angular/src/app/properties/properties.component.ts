@@ -9,17 +9,15 @@ import FilterableListMixin from '../common/mixins/filterable-list.mixin';
 import {HttpClient} from '@angular/common/http';
 import {ApplicationContextService} from '../common/application-context.service';
 import {ComponentName} from '../common/component-name-decorator';
-import {MAT_CHECKBOX_CLICK_ACTION} from '@angular/material/checkbox';
 import {SessionExpiredDialogComponent} from '../security/session-expired-dialog/session-expired-dialog.component';
 import {DialogsService} from '../common/dialogs/dialogs.service';
 import {AddNestedPropertyDialogComponent} from './support/add-nested-property-dialog/add-nested-property-dialog.component';
 import {ServerSortableListMixin} from '../common/mixins/sortable-list.mixin';
 
 @Component({
-  moduleId: module.id,
   templateUrl: 'properties.component.html',
   styleUrls: ['properties.component.css'],
-  providers: [PropertiesService, {provide: MAT_CHECKBOX_CLICK_ACTION, useValue: 'check'}]
+  providers: [PropertiesService]
 })
 @ComponentName('Domibus Properties')
 export class PropertiesComponent extends mix(BaseListComponent)
@@ -28,7 +26,7 @@ export class PropertiesComponent extends mix(BaseListComponent)
 
   showGlobalPropertiesControl: boolean;
 
-  @ViewChild('propertyValueTpl', {static: false}) propertyValueTpl: TemplateRef<any>;
+  @ViewChild('propertyValueTpl') propertyValueTpl: TemplateRef<any>;
 
   constructor(private applicationService: ApplicationContextService, private http: HttpClient, private propertiesService: PropertiesService,
               private alertService: AlertService, private securityService: SecurityService, private changeDetector: ChangeDetectorRef,
@@ -140,7 +138,7 @@ export class PropertiesComponent extends mix(BaseListComponent)
   }
 
   onPropertyValueBlur(row) {
-    setTimeout(() => this.revertProperty(row), 1500);
+    window.setTimeout(() => this.revertProperty(row), 1500);
   }
 
   canUpdate(row): boolean {

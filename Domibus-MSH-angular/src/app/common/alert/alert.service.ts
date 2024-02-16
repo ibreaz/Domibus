@@ -3,13 +3,13 @@ import {NavigationEnd, NavigationStart, Router, RouterEvent} from '@angular/rout
 import {Subject} from 'rxjs/Subject';
 import {HttpErrorResponse, HttpResponse} from '@angular/common/http';
 import {
+  instanceOfErrorRO,
   instanceOfMultipleItemsResponse,
   MultipleItemsResponse,
   ResponseItemDetail
 } from './support/multiple-items-response';
-import {MatSnackBar} from '@angular/material';
+import { MatSnackBar} from '@angular/material/snack-bar';
 import {AlertComponent} from './alert.component';
-import {instanceOfErrorRO} from './support/support/multiple-items-response';
 
 @Injectable()
 export class AlertService {
@@ -40,6 +40,11 @@ export class AlertService {
     }
 
     const errMsg = this.formatError(error, message);
+    console.log('formatted error is:', errMsg)
+    if (!errMsg || errMsg == '') {
+      return;
+    }
+
     this.displayErrorMessage(errMsg, false, 0);
     return Promise.resolve();
   }
@@ -86,12 +91,12 @@ export class AlertService {
     });
 
     if (fadeTime) {
-      setTimeout(() => this.clearAlert(), fadeTime);
+      window.setTimeout(() => this.clearAlert(), fadeTime);
     }
   }
 
   private getPath(url: string): string {
-    let parser = document.createElement('a');
+    const parser = document.createElement('a');
     parser.href = url;
     return parser.pathname;
   }

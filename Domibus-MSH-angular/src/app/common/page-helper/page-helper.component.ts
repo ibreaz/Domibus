@@ -1,9 +1,7 @@
 import {Component, OnInit} from '@angular/core';
-import {MatDialog} from '@angular/material';
 import {ResolveEnd, Router} from '@angular/router';
-import {isNullOrUndefined} from 'util';
+import {isNullOrUndefined} from '@swimlane/ngx-datatable';
 import {DomibusInfoService} from '../appinfo/domibusinfo.service';
-
 
 @Component({
   selector: 'page-helper',
@@ -16,7 +14,7 @@ export class PageHelperComponent implements OnInit {
   helpPages: Map<String, String> = new Map<String, String>();
   activateHelp = false;
 
-  constructor(public dialog: MatDialog, private router: Router, private domibusInfoService: DomibusInfoService) {
+  constructor(private router: Router, private domibusInfoService: DomibusInfoService) {
   }
 
   async ngOnInit() {

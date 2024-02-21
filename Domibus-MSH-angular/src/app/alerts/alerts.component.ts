@@ -25,7 +25,9 @@ import {ApplicationContextService} from '../common/application-context.service';
 import {AlertsEntry} from './support/alertsentry';
 import {ComponentName} from '../common/component-name-decorator';
 import {Moment} from 'moment';
+
 @Component({
+  selector: 'app-alerts',
   templateUrl: 'alerts.component.html',
 })
 @ComponentName('Alerts')
@@ -134,7 +136,7 @@ export class AlertsComponent extends mix(BaseListComponent)
       {name: 'Creation Time', cellTemplate: this.rowWithDateFormatTpl, width: 155},
       {name: 'Reporting Time', cellTemplate: this.rowWithDateFormatTpl, width: 155},
       {name: 'Parameters', cellTemplate: this.rowWithSpaceAfterCommaTpl, sortable: false},
-      {name: 'Sent Attempts', width: 50, prop: 'attempts',},
+      {name: 'Sent Attempts', width: 50, prop: 'attempts'},
       {name: 'Max Attempts', width: 50},
       {name: 'Next Attempt', cellTemplate: this.rowWithFutureDateFormatTpl, width: 155},
       {name: 'Reporting Time Failure', cellTemplate: this.rowWithDateFormatTpl, width: 155},

@@ -1,4 +1,12 @@
-import {AfterViewChecked, AfterViewInit, ChangeDetectorRef, Component, OnInit, TemplateRef, ViewChild} from '@angular/core';
+import {
+  AfterViewChecked,
+  AfterViewInit,
+  ChangeDetectorRef,
+  Component,
+  OnInit,
+  TemplateRef,
+  ViewChild
+} from '@angular/core';
 import {AlertService} from '../common/alert/alert.service';
 import {PropertiesService, PropertyListModel, PropertyModel} from './support/properties.service';
 import {SecurityService} from '../security/security.service';
@@ -9,9 +17,10 @@ import FilterableListMixin from '../common/mixins/filterable-list.mixin';
 import {HttpClient} from '@angular/common/http';
 import {ApplicationContextService} from '../common/application-context.service';
 import {ComponentName} from '../common/component-name-decorator';
-import {SessionExpiredDialogComponent} from '../security/session-expired-dialog/session-expired-dialog.component';
 import {DialogsService} from '../common/dialogs/dialogs.service';
-import {AddNestedPropertyDialogComponent} from './support/add-nested-property-dialog/add-nested-property-dialog.component';
+import {
+  AddNestedPropertyDialogComponent
+} from './support/add-nested-property-dialog/add-nested-property-dialog.component';
 import {ServerSortableListMixin} from '../common/mixins/sortable-list.mixin';
 
 @Component({

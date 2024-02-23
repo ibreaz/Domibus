@@ -9,11 +9,8 @@
 
             <mat-form-field style="width: 40% !important;">
               <mat-label>Source Queue:</mat-label>
-              <mat-select class="searchField" [(ngModel)]="selectedSource" name="jmsQueueSelector"
-                          id="jmsQueueSelector">
-                <input matInput placeholder="type to filter" (keyup)="onFilterSourceQueuesKey($event.target.value)"
-                       style="width: 90%; padding: 10px 20px; border-bottom: grey solid 0.5px">
-                <mat-option *ngFor="let queue of filteredQueues" [value]="queue" class="queue-combo-item">
+              <mat-select class="searchField" [(ngModel)]="selectedSource" name="jmsQueueSelector" id="jmsQueueSelector">
+                <mat-option *ngFor="let queue of queues" [value]="queue" class="queue-combo-item">
                   {{queue.internal ? "[internal]" : ""}} {{queue.name}} {{queue.numberOfMessages != -1 ? "(" + queue.numberOfMessages + ")" : ""}}
                 </mat-option>
               </mat-select>
@@ -43,20 +40,6 @@
                   <button mat-icon-button ngxMatDatepickerApply><mat-icon>check</mat-icon></button>
                 </ngx-mat-datepicker-actions>
               </ngx-mat-datetime-picker>
-            </mat-form-field>
-
-            <br>
-            <mat-form-field *ngIf="isDLQQueue()" class="domibus" style="display: inline-block;width: 40% !important;">
-              <mat-label>Original Queue:</mat-label>
-              <mat-select [(ngModel)]="originalQueueName" (selectionChange)="onSelectOriginalQueue()"
-                          name="sourceQueue" id="sourceQueue_id" style="width:100%">
-                <input matInput placeholder="type so filter" (keyup)="onFilterOriginalQueuesKey($event.target.value)"
-                       style="width: 90%; padding: 10px 20px; border-bottom: grey solid 0.5px">
-                <mat-option value=""></mat-option>
-                <mat-option *ngFor="let queue of originalQueues" [value]="queue.name" style="width:95%">
-                  {{queue.internal ? "[internal]" :""}} {{queue.name}} {{queue.numberOfMessages != -1 ? "(" + queue.numberOfMessages + ")" : ""}}
-                </mat-option>
-              </mat-select>
             </mat-form-field>
 
             <mat-form-field id="jmsSelector">
@@ -112,13 +95,6 @@
         <mat-icon>move_to_inbox</mat-icon>
         <span>Move</span>
       </button>
-      <span matTooltip="Select am original queue and filter to move all messages back">
-        <button id="jmsMoveAll" mat-raised-button color="primary" (click)="moveAll()" [disabled]="!canMoveAll()"
-                button-click-behaviour style="margin-left: 10px;">
-          <mat-icon>move_to_inbox</mat-icon>
-          <span>Move All</span>
-        </button>
-      </span>
       <button id="jmsDeleteAllButton" mat-raised-button color="primary" (click)="deleteAll()" [disabled]="!canDeleteAll()"
               button-click-behaviour style="margin-left: 10px;" matTooltip="Delete all messages">
         <mat-icon>delete_forever</mat-icon>

@@ -2,9 +2,7 @@
 import {ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree} from '@angular/router';
 import {SecurityService} from '../../security/security.service';
 import {DomibusInfoService} from '../appinfo/domibusinfo.service';
-import {SessionService} from '../../security/session.service';
 import {SessionState} from '../../security/SessionState';
-import {DomainService} from '../../security/domain.service';
 
 /**
  * It will handle for each route where is defined:

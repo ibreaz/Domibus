@@ -2,7 +2,7 @@ import {
   AfterViewChecked,
   AfterViewInit,
   ChangeDetectorRef,
-  Component,
+  Component, OnDestroy,
   OnInit,
   TemplateRef,
   ViewChild
@@ -33,13 +33,14 @@ import {DialogsService} from '../common/dialogs/dialogs.service';
 })
 @ComponentName('Connection Monitoring')
 export class ConnectionsComponent extends mix(BaseListComponent).with(ClientPageableListMixin)
-  implements OnInit, AfterViewInit, AfterViewChecked {
+  implements OnInit, AfterViewInit, AfterViewChecked, OnDestroy {
 
   @ViewChild('rowActions') rowActions: TemplateRef<any>;
   @ViewChild('monitorStatus') monitorStatusTemplate: TemplateRef<any>;
   @ViewChild('connectionStatus') connectionStatusTemplate: TemplateRef<any>;
   currentSenderPartyId: any;
   sender: PartyResponseRo;
+  private refreshMonitorTimer: number;
 
   constructor(private applicationService: ApplicationContextService, private connectionsMonitorService: ConnectionsMonitorService,
               private alertService: AlertService, private dialogsService: DialogsService, private changeDetector: ChangeDetectorRef) {
@@ -145,7 +146,8 @@ export class ConnectionsComponent extends mix(BaseListComponent).with(ClientPage
     Object.assign(row, refreshedRow);
 
     if (row.status == 'PENDING') {
-      window.setTimeout(() => this.refreshMonitor(row), 1500);
+      this.resetTimer();
+      this.refreshMonitorTimer = window.setTimeout(() => this.refreshMonitor(row), 1500);
     }
   }
 
@@ -173,5 +175,16 @@ export class ConnectionsComponent extends mix(BaseListComponent).with(ClientPage
     //   entry.senderPartyId = this.sender.name + '(' + this.currentSenderPartyId + ')';
     // });
     // will read the monitor enabled properties for this party id
+  }
+
+  ngOnDestroy() {
+    this.resetTimer();
+  }
+
+  private resetTimer() {
+    if (this.refreshMonitorTimer) {
+      clearTimeout(this.refreshMonitorTimer);
+      this.refreshMonitorTimer = null;
+    }
   }
 }

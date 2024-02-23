@@ -272,13 +272,21 @@ public abstract class PModeProvider {
             receiverParty = findReceiverParty(userMessage, isPull, senderParty, beforeDynamicDiscovery);
             LOG.debug("Found SenderParty as [{}] and  Receiver Party as [{}]", senderParty, receiverParty);
 
-            final Role initiatorRole = findInitiatorRole(userMessage);
-            final Role responderRole = findResponderRole(userMessage);
+            final Role senderRole = findSenderRole(userMessage);
+            final Role receiverRole = findReceiverRole(userMessage);
 
             service = findServiceName(userMessage.getService());
             LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_SERVICE_FOUND, service, userMessage.getService());
             action = findActionName(userMessage.getActionValue());
             LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_ACTION_FOUND, action, userMessage.getActionValue());
+            //TODO - refactor EDELIVERY-12876
+            Role initiatorRole = senderRole;
+            Role responderRole = receiverRole;
+            if( (processingType == ProcessingType.PULL) ||
+                    (isPull && mpcService.forcePullOnMpc(userMessage.getMpcValue())) ) { // in pull, the responder is the From party that sends the UserMessage
+                initiatorRole = receiverRole;
+                responderRole = senderRole;
+            }
             if (isPull && mpcService.forcePullOnMpc(userMessage.getMpcValue())) {
                 mpc = mpcService.extractBaseMpc(userMessage.getMpcValue());
                 leg = findPullLegName(agreementName, senderParty, receiverParty, service, action, mpc, initiatorRole, responderRole);
@@ -337,16 +345,16 @@ public abstract class PModeProvider {
         return senderParty;
     }
 
-    protected Role findInitiatorRole(UserMessage userMessage) throws EbMS3Exception {
-        String initiatorRole = userMessage.getPartyInfo().getFrom().getRoleValue();
-        if (StringUtils.isBlank(initiatorRole)) {
+    protected Role findSenderRole(UserMessage userMessage) throws EbMS3Exception {
+        String senderRole = userMessage.getPartyInfo().getFrom().getRoleValue();
+        if (StringUtils.isBlank(senderRole)) {
             LOG.businessError(DomibusMessageCode.MANDATORY_MESSAGE_HEADER_METADATA_MISSING, "From/Role");
             throw EbMS3ExceptionBuilder.getInstance()
                     .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0003)
                     .message("Mandatory field Sender Role is not provided.")
                     .build();
         }
-        return getBusinessProcessRole(initiatorRole);
+        return getBusinessProcessRole(senderRole);
     }
 
     protected String findReceiverParty(UserMessage userMessage, boolean isPull, String senderParty, boolean beforeDynamicDiscovery) throws EbMS3Exception {
@@ -378,16 +386,16 @@ public abstract class PModeProvider {
         return receiverParty;
     }
 
-    protected Role findResponderRole(UserMessage userMessage) throws EbMS3Exception {
-        String responderRole = userMessage.getPartyInfo().getTo().getRoleValue();
-        if (StringUtils.isBlank(responderRole)) {
+    protected Role findReceiverRole(UserMessage userMessage) throws EbMS3Exception {
+        String receiverRole = userMessage.getPartyInfo().getTo().getRoleValue();
+        if (StringUtils.isBlank(receiverRole)) {
             LOG.businessError(DomibusMessageCode.MANDATORY_MESSAGE_HEADER_METADATA_MISSING, "To Role");
             throw EbMS3ExceptionBuilder.getInstance()
                     .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0003)
                     .message("Mandatory field Receiver Role is not provided.")
                     .build();
         }
-        return getBusinessProcessRole(responderRole);
+        return getBusinessProcessRole(receiverRole);
     }
 
     @MDCKey({DomibusLogger.MDC_MESSAGE_ID, DomibusLogger.MDC_MESSAGE_ENTITY_ID})

@@ -87,8 +87,8 @@ export class ErrorLogComponent extends mix(BaseListComponent)
       },
       {
         name: 'Error Code',
-        width: 60,
-        minWidth: 50
+        width: 120,
+        minWidth: 120
       },
       {
         name: 'Error Detail',

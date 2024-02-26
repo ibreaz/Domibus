@@ -229,13 +229,13 @@ export class MessageLogComponent extends mix(BaseListComponent)
       },
       {
         name: 'Message Status',
-        width: 200,
-        minWidth: 190
+        width: 120,
+        minWidth: 120
       },
       {
         name: 'Notification Status',
-        width: 200,
-        minWidth: 190
+        width: 120,
+        minWidth: 120
       },
       {
         cellTemplate: this.rowWithDateFormatTpl,

@@ -109,8 +109,7 @@ export class DomainSelectorComponent implements OnInit {
       if (ex.status == Server.HTTP_FORBIDDEN) {
         console.log('received 403; let infrastructure handle it.')
         return;
-      }
-      else if (ex.status <= 0) {
+      } else if (ex.status <= 0) {
         this.alertService.exception('The server didn\'t respond, please try again later', ex);
       } else {
         this.alertService.exception('Error trying to change the domain.', ex);

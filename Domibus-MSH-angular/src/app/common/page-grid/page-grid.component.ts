@@ -39,8 +39,13 @@ export class PageGridComponent implements AfterViewChecked {
 
   // ugly hack but otherwise the ng-datatable doesn't resize when collapsing the menu
   ngAfterViewChecked() {
+    // this.refreshGrid();
+  }
+
+   private refreshGrid() {
     // Check if the table size has changed,
     if (this.table && this.table.recalculate && (this.tableWrapper.nativeElement.clientWidth !== this.currentComponentWidth)) {
+      console.log('table.recalculate')
       this.currentComponentWidth = this.tableWrapper.nativeElement.clientWidth;
       this.table.recalculate();
       this.changeDetector.detectChanges();

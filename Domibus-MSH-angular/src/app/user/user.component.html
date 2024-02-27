@@ -60,16 +60,16 @@
   </ng-template>
 
   <ng-template #rowActions let-row="row" let-value="value" ngx-datatable-cell-template>
-    <button id="userEditButtonRow{{rows.indexOf(row)}}_id" mat-icon-button [disabled]="row.deleted || isLoading"
-            (click)="editUser(row)"
-            color="primary" matTooltip="Edit" button-click-behaviour>
-      <mat-icon>edit</mat-icon>
-    </button>
-    <button id="userDeleteButtonRow{{rows.indexOf(row)}}_id" mat-icon-button [disabled]="row.deleted || isLoading"
-            (click)="buttonDeleteAction(row)" color="primary"
-            matTooltip="Delete" button-click-behaviour>
-      <mat-icon>delete</mat-icon>
-    </button>
+      <button id="userEditButtonRow{{rows.indexOf(row)}}_id" mat-icon-button [disabled]="row.deleted || isLoading"
+              (click)="editUser(row)"
+              color="primary" matTooltip="Edit" button-click-behaviour>
+        <mat-icon>edit</mat-icon>
+      </button>
+      <button id="userDeleteButtonRow{{rows.indexOf(row)}}_id" mat-icon-button [disabled]="row.deleted || isLoading"
+              (click)="buttonDeleteAction(row)" color="primary"
+              matTooltip="Delete" button-click-behaviour>
+        <mat-icon>delete</mat-icon>
+      </button>
   </ng-template>
 
   <ng-template #rowWithDateFormatTpl let-row="row" let-value="value" ngx-datatable-cell-template>

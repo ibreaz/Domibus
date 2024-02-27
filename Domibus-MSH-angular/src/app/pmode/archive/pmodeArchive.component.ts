@@ -72,21 +72,28 @@ export class PModeArchiveComponent extends mix(BaseListComponent)
       {
         cellTemplate: this.rowWithDateFormatTpl,
         name: 'Configuration Date',
-        sortable: false
+        sortable: false,
+        width: 200,
+        minWidth: 190,
       },
       {
         name: 'Username',
-        sortable: false
+        sortable: false,
+        width: 150,
+        minWidth: 140,
       },
       {
         cellTemplate: this.descriptionTpl,
         name: 'Description',
-        sortable: false
+        sortable: false,
+        width: 500,
+        minWidth: 490,
       },
       {
         cellTemplate: this.rowActions,
         name: 'Actions',
-        width: 80,
+        width: 150,
+        minWidth: 140,
         sortable: false
       }
     ];

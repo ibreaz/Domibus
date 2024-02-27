@@ -364,7 +364,7 @@ export class JmsComponent extends mix(BaseListComponent)
   }
 
   showDetails(selectedRow: any) {
-    const dialogRef: MatDialogRef<MessageDialogComponent> = this.dialog.open(MessageDialogComponent);
+    const dialogRef: MatDialogRef<MessageDialogComponent> = this.dialogsService.open(MessageDialogComponent);
     dialogRef.componentInstance.message = selectedRow;
     dialogRef.componentInstance.currentSearchSelectedSource = this.currentSearchSelectedSource;
   }

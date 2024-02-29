@@ -270,10 +270,12 @@ public abstract class PModeProvider {
 
             senderParty = findSenderParty(userMessage);
             receiverParty = findReceiverParty(userMessage, isPull, senderParty, beforeDynamicDiscovery);
-            LOG.debug("Found SenderParty as [{}] and  Receiver Party as [{}]", senderParty, receiverParty);
+
 
             final Role senderRole = findSenderRole(userMessage);
             final Role receiverRole = findReceiverRole(userMessage);
+
+            LOG.debug("Found SenderParty as [{}], senderRole as [{}] and  Receiver Party as [{}], receiverRole as [{}]", senderParty, senderRole, receiverParty, receiverRole);
 
             service = findServiceName(userMessage.getService());
             LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_SERVICE_FOUND, service, userMessage.getService());
@@ -282,16 +284,19 @@ public abstract class PModeProvider {
             //TODO - refactor EDELIVERY-12876
             Role initiatorRole = senderRole;
             Role responderRole = receiverRole;
-            if( (processingType == ProcessingType.PULL) ||
-                    (isPull && mpcService.forcePullOnMpc(userMessage.getMpcValue())) ) { // in pull, the responder is the From party that sends the UserMessage
+            if (isPullContext(isPull, processingType, userMessage.getMpcValue())) { // in pull, the responder is the From party that sends the UserMessage
+                LOG.debug("Pull context, switching roles.");
                 initiatorRole = receiverRole;
                 responderRole = senderRole;
             }
+            LOG.info("Found roles initiatorRole=[{}], responderRole=[{}]", initiatorRole, responderRole);
             if (isPull && mpcService.forcePullOnMpc(userMessage.getMpcValue())) {
                 mpc = mpcService.extractBaseMpc(userMessage.getMpcValue());
+                LOG.debug("Extracted base mpc [{}] ", mpc);
                 leg = findPullLegName(agreementName, senderParty, receiverParty, service, action, mpc, initiatorRole, responderRole);
             } else {
                 mpc = userMessage.getMpcValue();
+                LOG.debug("UserMessage mpc [{}] ", mpc);
                 leg = findLegName(agreementName, senderParty, receiverParty, service, action, initiatorRole, responderRole, processingType, mpc);
             }
             LOG.businessInfo(DomibusMessageCode.BUS_LEG_NAME_FOUND, leg, agreementName, senderParty, receiverParty, service, action, mpc);
@@ -322,6 +327,15 @@ public abstract class PModeProvider {
                     .cause(ise)
                     .build();
         }
+    }
+
+    protected boolean isPullContext(final boolean isPull, ProcessingType processingType, String mpc) {
+        if( (processingType == ProcessingType.PULL) ||
+                (isPull && mpcService.forcePullOnMpc(mpc)) ) {
+            LOG.debug("Pull context true");
+            return true;
+        }
+        return false;
     }
 
     protected String findSenderParty(UserMessage userMessage) throws EbMS3Exception {

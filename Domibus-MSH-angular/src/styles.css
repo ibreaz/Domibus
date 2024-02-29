@@ -569,8 +569,20 @@ html, body, app-root, ng-component {
   border-color: transparent !important;
 }
 
-.ngx-mat-timepicker form .ngx-mat-timepicker-table .ngx-mat-timepicker-tbody tr td {
-  /*text-align: inherit !important;*/
+.mat-mdc-select {
+  font-size: 14px !important;
+}
+
+.mat-mdc-option .mdc-list-item__primary-text {
+  font-size: 14px !important;
+}
+
+.mat-mdc-form-field-input-control.mat-mdc-form-field-input-control {
+  font-size: 14px !important;
+}
+
+.mdc-text-field--filled .mdc-floating-label {
+  font-size: 14px !important;
 }
 
 .ngx-mat-timepicker form .ngx-mat-timepicker-table .ngx-mat-timepicker-tbody tr td .mat-mdc-form-field {

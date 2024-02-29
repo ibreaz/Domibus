@@ -235,13 +235,13 @@ export class MessageLogComponent extends mix(BaseListComponent)
       },
       {
         name: 'Message Status',
-        width: 120,
-        minWidth: 120
+        width: 200,
+        minWidth: 190
       },
       {
         name: 'Notification Status',
-        width: 120,
-        minWidth: 120
+        width: 200,
+        minWidth: 190
       },
       {
         cellTemplate: this.rowWithDateFormatTpl,
@@ -276,8 +276,8 @@ export class MessageLogComponent extends mix(BaseListComponent)
       {
         name: 'Conversation Id',
         cellTemplate: this.rawTextTpl,
-        width: 70,
-        minWidth: 60
+        width: 120,
+        minWidth: 110
       },
       {
         name: 'Message Type',
@@ -361,8 +361,8 @@ export class MessageLogComponent extends mix(BaseListComponent)
       {
         cellTemplate: this.rowActions,
         name: 'Actions',
-        width: 150,
-        minWidth: 140,
+        width: 180,
+        minWidth: 180,
         sortable: false
       }
     );

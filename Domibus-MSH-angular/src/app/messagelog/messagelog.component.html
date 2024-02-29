@@ -188,6 +188,7 @@
   </ng-template>
 
   <ng-template #rowActions let-row="row" let-value="value" ngx-datatable-cell-template>
+    <div style="width: 200px;">
       <button mat-icon-button color="primary" [disabled]="!row.canDownloadMessage" button-click-behaviour
               (click)="downloadAction(row)" id="downloadButtonRow{{rows.indexOf(row)}}_id" matTooltip="Download">
         <mat-icon>file_download</mat-icon>
@@ -202,6 +203,7 @@
               id="resendButtonRow{{rows.indexOf(row)}}_id" matTooltip="Resend" button-click-behaviour>
         <mat-icon>send</mat-icon>
       </button>
+    </div>
   </ng-template>
 
   <div class="group-action-button">

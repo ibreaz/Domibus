@@ -12,6 +12,7 @@ import BaseListComponent from '../common/mixins/base-list.component';
 import ModifiableListMixin from '../common/mixins/modifiable-list.mixin';
 import {ApplicationContextService} from '../common/application-context.service';
 import {ComponentName} from '../common/component-name-decorator';
+import {SelectionType} from '@swimlane/ngx-datatable';
 
 @Component({
   templateUrl: 'messagefilter.component.html',
@@ -254,4 +255,6 @@ export class MessageFilterComponent extends mix(BaseListComponent).with(Modifiab
     super.selected = [];
     this.enableSave = false;
   }
+
+  protected readonly SelectionType = SelectionType;
 }

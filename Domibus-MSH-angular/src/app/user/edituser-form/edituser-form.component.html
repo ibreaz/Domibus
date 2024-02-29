@@ -56,7 +56,7 @@
 
       <div style="margin-top:15px;">
         <mat-form-field [style.width]="'100%'">
-          <mat-label>Password *</mat-label>
+          <mat-label>Password</mat-label>
           <input matInput type="password" id="password_id" name="password" formControlName="password" input-debounce>
           <span class="help-block" *ngIf="shouldShowErrorsForFieldNamed('password')">
             <div *ngIf="userForm.get('password').errors?.required" style="color:red; font-size: 70%">You should type a password</div>
@@ -69,7 +69,7 @@
 
       <div>
         <mat-form-field [style.width]="'100%'">
-          <mat-label>Confirmation *</mat-label>
+          <mat-label>Confirmation</mat-label>
           <input matInput type="password" id="confirmation_id" name="confirmation" formControlName="confirmation" input-debounce>
           <span class="help-block" *ngIf="shouldShowErrorsForFieldNamed('confirmation')">
             <div *ngIf="userForm.get('confirmation').errors?.required" style="color:red; font-size: 70%">You should type a password</div>

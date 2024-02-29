@@ -45,7 +45,7 @@
 
       <div style="margin-top:15px;">
         <mat-form-field [style.width]="'100%'">
-          <mat-label>Password *</mat-label>
+          <mat-label>Password</mat-label>
           <input matInput type="password" name="password" id="password_id" [(ngModel)]="user.password" input-debounce
                  #password="ngModel" [pattern]="passwordPattern" [required]="!editMode">
           <span class="help-block" *ngIf="shouldShowErrors(password)">
@@ -60,7 +60,7 @@
 
       <div>
         <mat-form-field [style.width]="'100%'">
-          <mat-label>Confirmation *</mat-label>
+          <mat-label>Confirmation</mat-label>
           <input matInput type="password" name="confirmation" id="confirmation_id" [(ngModel)]="passwordConfirmation" input-debounce
                  #confirmation="ngModel" [required]="!editMode">
           <span class="help-block" *ngIf="shouldShowErrors(confirmation) || shouldShowErrors(editForm)">

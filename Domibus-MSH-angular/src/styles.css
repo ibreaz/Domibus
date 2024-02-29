@@ -501,7 +501,8 @@ html, body, app-root, ng-component {
 }
 
 .mat-calendar-body-selected {
-  background-color: #009b77;
+  /*background-color: #009b77;*/
+  background-color: rgb(33, 150, 243);
   color: #fff;
 }
 
@@ -582,4 +583,8 @@ html, body, app-root, ng-component {
 
 .mdc-text-field--filled .mdc-floating-label {
   font-size: 14px !important;
+}
+
+.ngx-mat-timepicker form .ngx-mat-timepicker-table .ngx-mat-timepicker-tbody tr td .mat-mdc-form-field {
+  margin-right: 0 !important;
 }

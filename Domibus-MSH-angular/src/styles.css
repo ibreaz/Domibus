@@ -588,3 +588,20 @@ html, body, app-root, ng-component {
 .ngx-mat-timepicker form .ngx-mat-timepicker-table .ngx-mat-timepicker-tbody tr td .mat-mdc-form-field {
   margin-right: 0 !important;
 }
+
+.mat-mdc-card-content:last-child {
+  padding-bottom: 0px !important;
+}
+
+.mat-mdc-card-content:first-child {
+  padding-top: 0px !important;
+}
+
+.mat-mdc-card-content {
+  padding: 0 !important;
+}
+
+.ngx-datatable.material .datatable-body .progress-linear {
+  position: absolute !important;
+}
+

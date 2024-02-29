@@ -1388,10 +1388,10 @@ public class CachingPModeProviderTest {
             cachingPModeProvider.findReceiverParty(userMessage, false, senderParty, false);
             result = receiverParty;
 
-            cachingPModeProvider.findInitiatorRole(userMessage);
+            cachingPModeProvider.findSenderRole(userMessage);
             result = initiatorRole;
 
-            cachingPModeProvider.findResponderRole(userMessage);
+            cachingPModeProvider.findReceiverRole(userMessage);
             result = responderRole;
 
             userMessage.getService();
@@ -1530,7 +1530,7 @@ public class CachingPModeProviderTest {
             result = " ";
         }};
         try {
-            cachingPModeProvider.findInitiatorRole(userMessage);
+            cachingPModeProvider.findSenderRole(userMessage);
             Assert.fail("expected error that sender role should be provided");
         } catch (EbMS3Exception e) {
             assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0003, e.getErrorCode());
@@ -1547,7 +1547,7 @@ public class CachingPModeProviderTest {
             cachingPModeProvider.getBusinessProcessRole(initiatorRole.getValue());
             result = initiatorRole;
         }};
-        assertEquals(cachingPModeProvider.findInitiatorRole(userMessage), initiatorRole);
+        assertEquals(cachingPModeProvider.findSenderRole(userMessage), initiatorRole);
         new FullVerifications() {
         };
     }
@@ -1559,7 +1559,7 @@ public class CachingPModeProviderTest {
             result = " ";
         }};
         try {
-            cachingPModeProvider.findResponderRole(userMessage);
+            cachingPModeProvider.findReceiverRole(userMessage);
             Assert.fail("expected error that responder role should be provided");
         } catch (EbMS3Exception e) {
             assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0003, e.getErrorCode());
@@ -1577,7 +1577,7 @@ public class CachingPModeProviderTest {
             result = responderRole;
         }};
 
-        assertEquals(cachingPModeProvider.findResponderRole(userMessage), responderRole);
+        assertEquals(cachingPModeProvider.findReceiverRole(userMessage), responderRole);
 
         new FullVerifications() {
         };

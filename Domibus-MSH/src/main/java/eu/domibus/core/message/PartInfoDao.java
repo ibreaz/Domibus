@@ -30,22 +30,13 @@ public class PartInfoDao extends BasicDao<PartInfo> {
         super(PartInfo.class);
     }
 
-//    public List<PartInfo> findPartInfoByUserMessageEntityId(final Long userMessageEntityId) {
-//        final Query query = this.em.createNamedQuery("PartInfo.findPartInfos");
-//        query.setParameter("ENTITY_ID", userMessageEntityId);
-//        query.setHint(QueryHints.HINT_PASS_DISTINCT_THROUGH, false);
-//        return query.getResultList();
-//    }
-
     public List<PartInfo> findPartInfoByUserMessageEntityId(final Long userMessageEntityId) {
-        final Query query = this.em.createNamedQuery("PartInfo.findPartInfos2");
+        final Query query = this.em.createNamedQuery("PartInfo.findPartInfos");
         query.setParameter("ENTITY_ID", userMessageEntityId);
         query.setHint(QueryHints.HINT_PASS_DISTINCT_THROUGH, false);
         List<PartInfo> partInfos = query.getResultList();
         partInfos.forEach(partInfo -> {
-            final List<Long> entityIDs = partInfo.getPartPropertyRefs().stream().map(PartPropertyRef::getPartPropertyRef).collect(Collectors.toList());
-            List<PartProperty> partProperties = partPropertyDao.findByEntityIDs(entityIDs);
-            partInfo.setPartProperties(new HashSet<>(partProperties));
+            setPartproperties(partInfo);
         });
         return partInfos;
     }
@@ -55,7 +46,11 @@ public class PartInfoDao extends BasicDao<PartInfo> {
         query.setParameter("ENTITY_ID", userMessageEntityId);
         query.setParameter("CID", cid);
         query.setHint(QueryHints.HINT_PASS_DISTINCT_THROUGH, false);
-        return DataAccessUtils.singleResult(query.getResultList());
+        PartInfo result = DataAccessUtils.singleResult(query.getResultList());
+
+        setPartproperties(result);
+
+        return result;
     }
 
     public PartInfo findPartInfoByUserMessageIdAndCid(final String userMessageId, String cid) {
@@ -63,7 +58,11 @@ public class PartInfoDao extends BasicDao<PartInfo> {
         query.setParameter("MESSAGE_ID", userMessageId);
         query.setParameter("CID", cid);
         query.setHint(QueryHints.HINT_PASS_DISTINCT_THROUGH, false);
-        return DataAccessUtils.singleResult(query.getResultList());
+        PartInfo result = DataAccessUtils.singleResult(query.getResultList());
+
+        setPartproperties(result);
+
+        return result;
     }
 
     public List<String> findFileSystemPayloadFilenames(List<String> userMessageEntityIds) {
@@ -83,5 +82,11 @@ public class PartInfoDao extends BasicDao<PartInfo> {
         query.setParameter("ENTITY_ID", userMessageEntityId);
         query.setHint(QueryHints.HINT_PASS_DISTINCT_THROUGH, false);
         return query.getResultList();
+    }
+
+    private void setPartproperties(PartInfo partInfo) {
+        final List<Long> entityIDs = partInfo.getPartPropertyRefs().stream().map(PartPropertyRef::getPropertyId).collect(Collectors.toList());
+        List<PartProperty> partProperties = partPropertyDao.findByEntityIDs(entityIDs);
+        partInfo.setPartProperties(new HashSet<>(partProperties));
     }
 }

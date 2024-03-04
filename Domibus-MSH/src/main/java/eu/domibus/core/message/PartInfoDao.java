@@ -1,14 +1,20 @@
 package eu.domibus.core.message;
 
 import eu.domibus.api.model.PartInfo;
+import eu.domibus.api.model.PartProperty;
+import eu.domibus.api.model.PartPropertyRef;
 import eu.domibus.core.dao.BasicDao;
+import eu.domibus.core.message.dictionary.PartPropertyDao;
 import org.hibernate.jpa.QueryHints;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.support.DataAccessUtils;
 import org.springframework.stereotype.Repository;
 
 import javax.persistence.Query;
 import javax.persistence.TypedQuery;
+import java.util.HashSet;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * @author François Gautier
@@ -17,15 +23,31 @@ import java.util.List;
 @Repository
 public class PartInfoDao extends BasicDao<PartInfo> {
 
+    @Autowired
+    PartPropertyDao partPropertyDao;
+
     public PartInfoDao() {
         super(PartInfo.class);
     }
 
+//    public List<PartInfo> findPartInfoByUserMessageEntityId(final Long userMessageEntityId) {
+//        final Query query = this.em.createNamedQuery("PartInfo.findPartInfos");
+//        query.setParameter("ENTITY_ID", userMessageEntityId);
+//        query.setHint(QueryHints.HINT_PASS_DISTINCT_THROUGH, false);
+//        return query.getResultList();
+//    }
+
     public List<PartInfo> findPartInfoByUserMessageEntityId(final Long userMessageEntityId) {
-        final Query query = this.em.createNamedQuery("PartInfo.findPartInfos");
+        final Query query = this.em.createNamedQuery("PartInfo.findPartInfos2");
         query.setParameter("ENTITY_ID", userMessageEntityId);
         query.setHint(QueryHints.HINT_PASS_DISTINCT_THROUGH, false);
-        return query.getResultList();
+        List<PartInfo> partInfos = query.getResultList();
+        partInfos.forEach(partInfo -> {
+            final List<Long> entityIDs = partInfo.getPartPropertyRefs().stream().map(PartPropertyRef::getPartPropertyRef).collect(Collectors.toList());
+            List<PartProperty> partProperties = partPropertyDao.findByEntityIDs(entityIDs);
+            partInfo.setPartProperties(new HashSet<>(partProperties));
+        });
+        return partInfos;
     }
 
     public PartInfo findPartInfoByUserMessageEntityIdAndCid(final Long userMessageEntityId, String cid) {

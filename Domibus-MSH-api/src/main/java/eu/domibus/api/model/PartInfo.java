@@ -21,7 +21,8 @@ import java.util.Set;
  * @since 5.0
  */
 @NamedQueries({
-        @NamedQuery(name = "PartInfo.findPartInfos", query = "select distinct pi from PartInfo pi left join fetch pi.partProperties where pi.userMessage.entityId=:ENTITY_ID order by pi.partOrder"),
+//        @NamedQuery(name = "PartInfo.findPartInfos", query = "select distinct pi from PartInfo pi left join fetch pi.partProperties where pi.userMessage.entityId=:ENTITY_ID order by pi.partOrder"),
+        @NamedQuery(name = "PartInfo.findPartInfos2", query = "select distinct pi from PartInfo pi left join fetch pi.partPropertyRefs where pi.userMessage.entityId=:ENTITY_ID order by pi.partOrder"),
         @NamedQuery(name = "PartInfo.findPartInfoByUserMessageEntityIdAndCid", query = "select distinct pi from PartInfo pi left join fetch pi.partProperties where pi.userMessage.entityId=:ENTITY_ID and pi.href=:CID"),
         @NamedQuery(name = "PartInfo.findPartInfoByUserMessageIdAndCid", query = "select distinct pi from PartInfo pi left join fetch pi.partProperties where pi.userMessage.messageId=:MESSAGE_ID and pi.href=:CID"),
         @NamedQuery(name = "PartInfo.findFilenames", query = "select pi.fileName from PartInfo pi where pi.userMessage.messageId IN :MESSAGEIDS and pi.fileName is not null"),
@@ -31,8 +32,6 @@ import java.util.Set;
 @Entity
 @Table(name = "TB_PART_INFO")
 public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo> {
-
-    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(PartInfo.class);
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "USER_MESSAGE_ID_FK")
@@ -44,6 +43,10 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
             inverseJoinColumns = @JoinColumn(name = "PART_INFO_PROPERTY_FK")
     )
     protected Set<PartProperty> partProperties; //NOSONAR
+
+    @OneToMany(cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    @JoinColumn(name = "PART_INFO_ID_FK")
+    private Set<PartPropertyRef> partPropertyRefs;
 
     @Embedded
     protected Description description; //NOSONAR
@@ -154,6 +157,16 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
 
     public void setUserMessage(UserMessage userMessage) {
         this.userMessage = userMessage;
+    }
+
+    @Transient
+    public Set<PartPropertyRef> getPartPropertyRefs() {
+        return partPropertyRefs;
+    }
+
+    @Transient
+    public void setPartPropertyRefs(Set<PartPropertyRef> partPropertyRefs) {
+        this.partPropertyRefs = partPropertyRefs;
     }
 
     @Transient

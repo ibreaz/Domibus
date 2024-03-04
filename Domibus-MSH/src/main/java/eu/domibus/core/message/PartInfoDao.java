@@ -8,7 +8,6 @@ import eu.domibus.core.message.dictionary.PartPropertyDao;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.hibernate.jpa.QueryHints;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.support.DataAccessUtils;
 import org.springframework.stereotype.Repository;
 
@@ -26,11 +25,11 @@ import java.util.stream.Collectors;
 public class PartInfoDao extends BasicDao<PartInfo> {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(PartInfoDao.class);
 
-    @Autowired
-    PartPropertyDao partPropertyDao;
+    private final PartPropertyDao partPropertyDao;
 
-    public PartInfoDao() {
+    public PartInfoDao(PartPropertyDao partPropertyDao) {
         super(PartInfo.class);
+        this.partPropertyDao = partPropertyDao;
     }
 
     public List<PartInfo> findPartInfoByUserMessageEntityId(final Long userMessageEntityId) {

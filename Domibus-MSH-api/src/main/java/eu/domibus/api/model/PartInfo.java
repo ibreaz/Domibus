@@ -3,8 +3,6 @@ package eu.domibus.api.model;
 import eu.domibus.api.ebms3.model.Ebms3Property;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.spring.SpringContextProvider;
-import eu.domibus.logging.DomibusLogger;
-import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.builder.EqualsBuilder;
@@ -36,12 +34,13 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
     @JoinColumn(name = "USER_MESSAGE_ID_FK")
     protected UserMessage userMessage;
 
-    protected Set<PartProperty> partProperties; //NOSONAR
-
     @OneToMany(cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     @JoinColumn(name = "PART_INFO_ID_FK")
     private Set<PartPropertyRef> partPropertyRefs;
 
+    @Transient
+    private Set<PartProperty> partProperties; //NOSONAR
+    
     @Embedded
     protected Description description; //NOSONAR
 

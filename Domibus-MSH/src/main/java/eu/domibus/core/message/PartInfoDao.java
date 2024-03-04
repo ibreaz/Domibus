@@ -7,6 +7,7 @@ import eu.domibus.core.dao.BasicDao;
 import eu.domibus.core.message.dictionary.PartPropertyDao;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import org.apache.commons.collections4.CollectionUtils;
 import org.hibernate.jpa.QueryHints;
 import org.springframework.dao.support.DataAccessUtils;
 import org.springframework.stereotype.Repository;
@@ -88,15 +89,15 @@ public class PartInfoDao extends BasicDao<PartInfo> {
 
     private void setPartProperties(PartInfo partInfo) {
         if (partInfo == null) {
-            LOG.info("partInfo is null; exit");
+            LOG.debug("partInfo is null");
             return;
         }
-        if (partInfo.getPartPropertyRefs() == null) {
-            LOG.info("partInfo property refs is null; exit");
+        if (CollectionUtils.isEmpty(partInfo.getPartPropertyRefs())) {
+            LOG.debug("partInfo property refs is null or empty");
             return;
         }
         final List<Long> entityIDs = partInfo.getPartPropertyRefs().stream().map(PartPropertyRef::getPropertyId).collect(Collectors.toList());
-        LOG.debug("Getting PartProperty collection for entitiy ids: [{}]", entityIDs);
+        LOG.debug("Getting PartProperty collection for entity ids: [{}]", entityIDs);
         List<PartProperty> partProperties = partPropertyDao.findByEntityIDs(entityIDs);
         partInfo.setPartProperties(new HashSet<>(partProperties));
     }

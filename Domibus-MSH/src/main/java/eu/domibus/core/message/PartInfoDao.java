@@ -5,6 +5,8 @@ import eu.domibus.api.model.PartProperty;
 import eu.domibus.api.model.PartPropertyRef;
 import eu.domibus.core.dao.BasicDao;
 import eu.domibus.core.message.dictionary.PartPropertyDao;
+import eu.domibus.logging.DomibusLogger;
+import eu.domibus.logging.DomibusLoggerFactory;
 import org.hibernate.jpa.QueryHints;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.support.DataAccessUtils;
@@ -22,6 +24,7 @@ import java.util.stream.Collectors;
  */
 @Repository
 public class PartInfoDao extends BasicDao<PartInfo> {
+    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(PartInfoDao.class);
 
     @Autowired
     PartPropertyDao partPropertyDao;
@@ -36,7 +39,7 @@ public class PartInfoDao extends BasicDao<PartInfo> {
         query.setHint(QueryHints.HINT_PASS_DISTINCT_THROUGH, false);
         List<PartInfo> partInfos = query.getResultList();
         partInfos.forEach(partInfo -> {
-            setPartproperties(partInfo);
+            setPartProperties(partInfo);
         });
         return partInfos;
     }
@@ -48,7 +51,7 @@ public class PartInfoDao extends BasicDao<PartInfo> {
         query.setHint(QueryHints.HINT_PASS_DISTINCT_THROUGH, false);
         PartInfo result = DataAccessUtils.singleResult(query.getResultList());
 
-        setPartproperties(result);
+        setPartProperties(result);
 
         return result;
     }
@@ -60,7 +63,7 @@ public class PartInfoDao extends BasicDao<PartInfo> {
         query.setHint(QueryHints.HINT_PASS_DISTINCT_THROUGH, false);
         PartInfo result = DataAccessUtils.singleResult(query.getResultList());
 
-        setPartproperties(result);
+        setPartProperties(result);
 
         return result;
     }
@@ -84,8 +87,17 @@ public class PartInfoDao extends BasicDao<PartInfo> {
         return query.getResultList();
     }
 
-    private void setPartproperties(PartInfo partInfo) {
+    private void setPartProperties(PartInfo partInfo) {
+        if (partInfo == null) {
+            LOG.info("partInfo is null; exit");
+            return;
+        }
+        if (partInfo.getPartPropertyRefs() == null) {
+            LOG.info("partInfo property refs is null; exit");
+            return;
+        }
         final List<Long> entityIDs = partInfo.getPartPropertyRefs().stream().map(PartPropertyRef::getPropertyId).collect(Collectors.toList());
+        LOG.debug("Getting PartProperty collection for entitiy ids: [{}]", entityIDs);
         List<PartProperty> partProperties = partPropertyDao.findByEntityIDs(entityIDs);
         partInfo.setPartProperties(new HashSet<>(partProperties));
     }

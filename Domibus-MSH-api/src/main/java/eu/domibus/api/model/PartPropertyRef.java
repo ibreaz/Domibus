@@ -1,5 +1,9 @@
 package eu.domibus.api.model;
 
+import org.apache.commons.lang3.builder.EqualsBuilder;
+import org.apache.commons.lang3.builder.HashCodeBuilder;
+import org.apache.commons.lang3.builder.ToStringBuilder;
+
 import javax.persistence.*;
 import java.io.Serializable;
 
@@ -16,7 +20,7 @@ public class PartPropertyRef implements Serializable {
     protected Long propertyId;
 
     @Id
-    @ManyToOne(fetch = FetchType.EAGER, cascade = CascadeType.PERSIST)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "PART_INFO_ID_FK")
     private PartInfo partInfo;
 
@@ -32,8 +36,41 @@ public class PartPropertyRef implements Serializable {
         return propertyId;
     }
 
-    public void setPropertyId(Long partPropertyRef) {
-        this.propertyId = partPropertyRef;
+    public void setPropertyId(Long propertyId) {
+        this.propertyId = propertyId;
     }
+
+
+    @Override
+    public String toString() {
+        return new ToStringBuilder(this)
+                .append("propertyId", propertyId)
+                .append("partInfo", partInfo)
+                .toString();
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+
+        if (o == null || getClass() != o.getClass()) return false;
+
+        PartPropertyRef partPropertyRef = (PartPropertyRef) o;
+
+        return new EqualsBuilder()
+                .appendSuper(super.equals(o))
+                .append(partInfo, partPropertyRef.partInfo)
+                .append(propertyId, partPropertyRef.propertyId)
+                .isEquals();
+    }
+
+    @Override
+    public int hashCode() {
+        return new HashCodeBuilder(17, 37)
+                .append(partInfo)
+                .append(propertyId)
+                .toHashCode();
+    }
+
 
 }

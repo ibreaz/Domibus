@@ -36,8 +36,8 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
     @JoinColumn(name = "USER_MESSAGE_ID_FK")
     protected UserMessage userMessage;
 
-    @OneToMany(cascade = CascadeType.ALL, fetch = FetchType.EAGER)
-    @JoinColumn(name = "PART_INFO_ID_FK")
+    @OneToMany(cascade = CascadeType.PERSIST, fetch = FetchType.EAGER)
+    @JoinColumn(name = "PART_INFO_ID_FK", updatable = false)
     private Set<PartPropertyRef> partPropertyRefs;
     @Transient
     private Set<PartProperty> partProperties; //NOSONAR
@@ -175,7 +175,6 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
         if (this.partPropertyRefs == null) {
             this.partPropertyRefs = new HashSet<>();
             if (CollectionUtils.isNotEmpty(partProperties)) {
-
                 partProperties.forEach(partProperty -> {
                     PartPropertyRef partPropertyRef = new PartPropertyRef();
                     partPropertyRef.setPropertyId(partProperty.getEntityId());

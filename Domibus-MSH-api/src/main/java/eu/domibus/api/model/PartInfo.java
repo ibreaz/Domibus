@@ -3,6 +3,7 @@ package eu.domibus.api.model;
 import eu.domibus.api.ebms3.model.Ebms3Property;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.spring.SpringContextProvider;
+import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.builder.EqualsBuilder;
@@ -11,6 +12,7 @@ import org.apache.commons.lang3.builder.ToStringBuilder;
 
 import javax.activation.DataHandler;
 import javax.persistence.*;
+import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
 
@@ -19,9 +21,9 @@ import java.util.Set;
  * @since 5.0
  */
 @NamedQueries({
-        @NamedQuery(name = "PartInfo.findPartInfos", query = "select distinct pi from PartInfo pi left join fetch pi.partPropertyRefs where pi.userMessage.entityId=:ENTITY_ID order by pi.partOrder"),
-        @NamedQuery(name = "PartInfo.findPartInfoByUserMessageEntityIdAndCid", query = "select distinct pi from PartInfo pi left join fetch pi.partPropertyRefs where pi.userMessage.entityId=:ENTITY_ID and pi.href=:CID"),
-        @NamedQuery(name = "PartInfo.findPartInfoByUserMessageIdAndCid", query = "select distinct pi from PartInfo pi left join fetch pi.partPropertyRefs where pi.userMessage.messageId=:MESSAGE_ID and pi.href=:CID"),
+        @NamedQuery(name = "PartInfo.findPartInfos", query = "select distinct pi from PartInfo pi left join pi.partPropertyRefs where pi.userMessage.entityId=:ENTITY_ID order by pi.partOrder"),
+        @NamedQuery(name = "PartInfo.findPartInfoByUserMessageEntityIdAndCid", query = "select distinct pi from PartInfo pi left join pi.partPropertyRefs where pi.userMessage.entityId=:ENTITY_ID and pi.href=:CID"),
+        @NamedQuery(name = "PartInfo.findPartInfoByUserMessageIdAndCid", query = "select distinct pi from PartInfo pi left join pi.partPropertyRefs where pi.userMessage.messageId=:MESSAGE_ID and pi.href=:CID"),
         @NamedQuery(name = "PartInfo.findFilenames", query = "select pi.fileName from PartInfo pi where pi.userMessage.messageId IN :MESSAGEIDS and pi.fileName is not null"),
         @NamedQuery(name = "PartInfo.emptyPayloads", query = "update PartInfo p set p.binaryData = null where p in :PARTINFOS"),
         @NamedQuery(name = "PartInfo.findPartInfosLength", query = "select pi.length from PartInfo pi where pi.userMessage.entityId=:ENTITY_ID"),
@@ -34,13 +36,18 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
     @JoinColumn(name = "USER_MESSAGE_ID_FK")
     protected UserMessage userMessage;
 
-    @OneToMany(cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    @OneToMany(cascade = CascadeType.ALL, fetch = FetchType.EAGER)
     @JoinColumn(name = "PART_INFO_ID_FK")
     private Set<PartPropertyRef> partPropertyRefs;
 
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(name = "TB_PART_PROPERTIES",
+            joinColumns = @JoinColumn(name = "PART_INFO_ID_FK"),
+            inverseJoinColumns = @JoinColumn(name = "PART_INFO_PROPERTY_FK")
+    )
     @Transient
     private Set<PartProperty> partProperties; //NOSONAR
-    
+
     @Embedded
     protected Description description; //NOSONAR
 
@@ -170,6 +177,19 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
     @Transient
     public void setPartProperties(Set<PartProperty> partProperties) {
         this.partProperties = partProperties;
+
+        if (this.partPropertyRefs == null) {
+            this.partPropertyRefs = new HashSet<>();
+            if (CollectionUtils.isNotEmpty(partProperties)) {
+
+                partProperties.forEach(partProperty -> {
+                    PartPropertyRef partPropertyRef = new PartPropertyRef();
+                    partPropertyRef.setPropertyId(partProperty.getEntityId());
+                    partPropertyRef.setPartInfo(this);
+                    this.partPropertyRefs.add(partPropertyRef);
+                });
+            }
+        }
     }
 
     @PostLoad

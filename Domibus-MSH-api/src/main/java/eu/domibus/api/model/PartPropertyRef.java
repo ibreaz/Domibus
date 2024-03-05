@@ -9,8 +9,6 @@ import java.io.Serializable;
  */
 @Entity
 @Table(name = "TB_PART_PROPERTIES")
-@NamedQueries({
-})
 public class PartPropertyRef implements Serializable {
 
     @Id
@@ -18,8 +16,17 @@ public class PartPropertyRef implements Serializable {
     protected Long propertyId;
 
     @Id
-    @Column(name = "PART_INFO_ID_FK")
-    protected Long partInfoId;
+    @ManyToOne(fetch = FetchType.EAGER, cascade = CascadeType.PERSIST)
+    @JoinColumn(name = "PART_INFO_ID_FK")
+    private PartInfo partInfo;
+
+    public PartInfo getPartInfo() {
+        return partInfo;
+    }
+
+    public void setPartInfo(PartInfo partInfo) {
+        this.partInfo = partInfo;
+    }
 
     public Long getPropertyId() {
         return propertyId;
@@ -29,11 +36,4 @@ public class PartPropertyRef implements Serializable {
         this.propertyId = partPropertyRef;
     }
 
-    public Long getPartInfoId() {
-        return partInfoId;
-    }
-
-    public void setPartInfoId(Long partInfoRef) {
-        this.partInfoId = partInfoRef;
-    }
 }

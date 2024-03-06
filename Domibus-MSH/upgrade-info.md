@@ -5,7 +5,20 @@
 - Replace the Domibus war and the default plugin(s) config file(s), property file(s) and jar(s)
 - Replace the default dss extension jar into  "/conf/domibus/extensions/lib"
 - Update the file `cef_edelivery_path/domibus/conf/domibus/internal/activemq.xml` and make sure the <property-placeholder> section has the attribute `system-properties-mode="ENVIRONMENT"`. The line should look exactly like this: `<context:property-placeholder system-properties-mode="ENVIRONMENT" ignore-resource-not-found="false" ignore-unresolvable="false"/>`
-
+[PULL only] 
+- Update the roles in the pull processes to reflect the correct matching of From party role matches the initiatorRole and To party role matches the responderRole. If you are using the sample pModes, replace 
+<process name="tc2Process"
+  mep="oneway"
+  binding="pull"
+  initiatorRole="defaultInitiatorRole"
+  responderRole="defaultResponderRole">
+with
+<process name="tc2Process"
+  mep="oneway"
+  binding="pull"
+  initiatorRole="defaultResponderRole"
+  responderRole="defaultInitiatorRole">
+A workaround for this change is to disable the roles validation by setting domibus.partyinfo.roles.validation.enabled=false in domibus.properties
 ### Tomcat only
 - add values for quartz data source properties if defaults are not good
       #the name of the DataSource class provided by the JDBC driver

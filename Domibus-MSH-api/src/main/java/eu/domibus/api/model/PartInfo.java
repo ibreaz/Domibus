@@ -36,9 +36,9 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
     @JoinColumn(name = "USER_MESSAGE_ID_FK")
     protected UserMessage userMessage;
 
-    @OneToMany(cascade = CascadeType.PERSIST, fetch = FetchType.EAGER)
-    @JoinColumn(name = "PART_INFO_ID_FK", updatable = false)
+    @OneToMany(cascade = CascadeType.PERSIST, fetch = FetchType.EAGER, mappedBy = "partInfo")
     private Set<PartPropertyRef> partPropertyRefs;
+
     @Transient
     private Set<PartProperty> partProperties; //NOSONAR
 

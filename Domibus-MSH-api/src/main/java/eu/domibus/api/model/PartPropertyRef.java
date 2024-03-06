@@ -21,7 +21,7 @@ public class PartPropertyRef implements Serializable {
 
     @Id
     @ManyToOne(fetch = FetchType.LAZY, cascade = CascadeType.REMOVE)
-    @JoinColumn(name = "PART_INFO_ID_FK", updatable = false)
+    @JoinColumn(name = "PART_INFO_ID_FK")
     private PartInfo partInfo;
 
     public PartInfo getPartInfo() {

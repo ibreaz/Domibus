@@ -22,7 +22,7 @@
                      [ngModel]="filter.timestampFrom" (ngModelChange)='onTimestampFromChange($event)' [ngModelOptions]="{ updateOn: 'blur' }"
                      [max]="timestampFromMaxDate">
               <mat-datepicker-toggle matSuffix [for]="receivedFrom" ></mat-datepicker-toggle>
-              <ngx-mat-datetime-picker #receivedFrom>
+              <ngx-mat-datetime-picker #receivedFrom >
                 <ngx-mat-datepicker-actions>
                   <button mat-icon-button ngxMatDatepickerApply><mat-icon>check</mat-icon></button>
                 </ngx-mat-datepicker-actions>
@@ -34,7 +34,7 @@
               <input matInput [ngxMatDatetimePicker]="receivedTo" id="totimestamp_id" name="toTimestmap"
                      [ngModel]="filter.timestampTo" (ngModelChange)='onTimestampToChange($event)' [ngModelOptions]="{ updateOn: 'blur' }"
                      [min]="timestampToMinDate" [max]="timestampToMaxDate">
-              <mat-datepicker-toggle matSuffix [for]="receivedTo" ></mat-datepicker-toggle>
+              <mat-datepicker-toggle matSuffix [for]="receivedTo"></mat-datepicker-toggle>
               <ngx-mat-datetime-picker #receivedTo>
                 <ngx-mat-datepicker-actions>
                   <button mat-icon-button ngxMatDatepickerApply><mat-icon>check</mat-icon></button>

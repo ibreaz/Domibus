@@ -179,15 +179,22 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
         }
 
         this.partPropertyRefs = new HashSet<>();
-        if (CollectionUtils.isNotEmpty(partProperties)) {
-            partProperties.forEach(partProperty -> {
-                PartPropertyRef partPropertyRef = new PartPropertyRef();
-                partPropertyRef.setPropertyId(partProperty.getEntityId());
-                partPropertyRef.setPartInfo(this);
-                this.partPropertyRefs.add(partPropertyRef);
-            });
+        if (CollectionUtils.isEmpty(partProperties)) {
+            return;
         }
 
+        partProperties.forEach(this::addProperty);
+    }
+
+    @Transient
+    public void addProperty(PartProperty partProperty) {
+        PartPropertyRef partPropertyRef = new PartPropertyRef();
+        partPropertyRef.setPropertyId(partProperty.getEntityId());
+        partPropertyRef.setPartInfo(this);
+        if (partPropertyRefs == null) {
+            this.partPropertyRefs = new HashSet<>();
+        }
+        this.partPropertyRefs.add(partPropertyRef);
     }
 
     @PostLoad
@@ -289,4 +296,12 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
         List<Long> l2 = this.partPropertyRefs.stream().map(ref -> ref.propertyId).collect(Collectors.toList());
         return CollectionUtils.isEqualCollection(l1, l2);
     }
+
+//    private boolean propertyAlreadySet(PartProperty partProperty) {
+//        if (this.partPropertyRefs == null) {
+//            return false;
+//        }
+//        return this.partPropertyRefs.stream().map(ref -> ref.propertyId));
+//    }
+
 }

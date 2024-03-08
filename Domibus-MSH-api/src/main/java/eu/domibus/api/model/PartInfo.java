@@ -3,6 +3,8 @@ package eu.domibus.api.model;
 import eu.domibus.api.ebms3.model.Ebms3Property;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.spring.SpringContextProvider;
+import eu.domibus.logging.DomibusLogger;
+import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -33,6 +35,7 @@ import java.util.stream.Collectors;
 @Entity
 @Table(name = "TB_PART_INFO")
 public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo> {
+    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(PartInfo.class);
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "USER_MESSAGE_ID_FK")
@@ -175,11 +178,13 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
         this.partProperties = partProperties;
 
         if (propertiesAlreadySet(partProperties)) {
+            LOG.debug("partProperties already set");
             return;
         }
 
         this.partPropertyRefs = new HashSet<>();
         if (CollectionUtils.isEmpty(partProperties)) {
+            LOG.debug("partProperties is empty");
             return;
         }
 
@@ -188,13 +193,17 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
 
     @Transient
     public void addProperty(PartProperty partProperty) {
-        PartPropertyRef partPropertyRef = new PartPropertyRef();
-        partPropertyRef.setPropertyId(partProperty.getEntityId());
-        partPropertyRef.setPartInfo(this);
-        if (partPropertyRefs == null) {
-            this.partPropertyRefs = new HashSet<>();
+        if (partProperty == null) {
+            LOG.debug("partProperty is null");
+            return;
         }
-        this.partPropertyRefs.add(partPropertyRef);
+
+        if (propertyAlreadySet(partProperty)) {
+            LOG.debug("partProperty already set");
+            return;
+        }
+
+        doAddProperty(partProperty);
     }
 
     @PostLoad
@@ -284,12 +293,15 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
 
     private boolean propertiesAlreadySet(Set<PartProperty> partProperties) {
         if (this.partPropertyRefs == null && partProperties == null) {
+            LOG.debug("partProperties and partPropertyRefs are null->true");
             return true;
         }
         if (this.partPropertyRefs == null || partProperties == null) {
+            LOG.debug("partProperties or partPropertyRefs are null->false");
             return false;
         }
         if (this.partPropertyRefs.size() != partProperties.size()) {
+            LOG.debug("partProperties size different than partPropertyRefs size->false");
             return false;
         }
         List<Long> l1 = partProperties.stream().map(prop -> prop.getEntityId()).collect(Collectors.toList());
@@ -297,11 +309,21 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
         return CollectionUtils.isEqualCollection(l1, l2);
     }
 
-//    private boolean propertyAlreadySet(PartProperty partProperty) {
-//        if (this.partPropertyRefs == null) {
-//            return false;
-//        }
-//        return this.partPropertyRefs.stream().map(ref -> ref.propertyId));
-//    }
+    private boolean propertyAlreadySet(PartProperty partProperty) {
+        if (this.partPropertyRefs == null) {
+            return false;
+        }
+        return this.partPropertyRefs.stream().anyMatch(ref -> ref.propertyId == partProperty.getEntityId());
+    }
+
+    private void doAddProperty(PartProperty partProperty) {
+        PartPropertyRef partPropertyRef = new PartPropertyRef();
+        partPropertyRef.setPropertyId(partProperty.getEntityId());
+        partPropertyRef.setPartInfo(this);
+        if (partPropertyRefs == null) {
+            this.partPropertyRefs = new HashSet<>();
+        }
+        this.partPropertyRefs.add(partPropertyRef);
+    }
 
 }

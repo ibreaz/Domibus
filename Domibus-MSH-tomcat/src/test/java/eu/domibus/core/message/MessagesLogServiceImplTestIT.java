@@ -234,8 +234,6 @@ public class MessagesLogServiceImplTestIT extends AbstractIT {
     public void findAllInfoCSV() {
     }
 
-    @Autowired
-    PartInfoDao partInfoDao;
     @Test
     @Transactional
     public void findUserMessageById() throws Exception {
@@ -247,9 +245,6 @@ public class MessagesLogServiceImplTestIT extends AbstractIT {
 
         MessageLogRO nullResult = messagesLogService.findUserMessageById("msg1-not-found");
         Assert.assertNull(nullResult);
-
-        final UserMessageLog userMessageLog = userMessageLogDao.findByMessageId("msg1");
-        List<PartInfo> partInfos = partInfoDao.findPartInfoByUserMessageEntityId(userMessageLog.getEntityId());
     }
 
 }

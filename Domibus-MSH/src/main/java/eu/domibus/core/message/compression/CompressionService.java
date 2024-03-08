@@ -162,7 +162,7 @@ public class CompressionService {
         final PartProperty compressionProperty = new PartProperty();
         compressionProperty.setName(MessageConstants.COMPRESSION_PROPERTY_KEY);
         compressionProperty.setValue(MessageConstants.COMPRESSION_PROPERTY_VALUE);
-        partInfo.getPartProperties().remove(compressionProperty);
+        partInfo.removeProperty(compressionProperty);
 
         if (mimeType == null) {
             LOG.businessError(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_DECOMPRESSION_FAILURE_MISSING_MIME_TYPE, partInfo.getHref(), messageId);

@@ -2,9 +2,12 @@ package eu.domibus.core.message.plugin.handler;
 
 import eu.domibus.AbstractIT;
 import eu.domibus.api.model.MessageType;
+import eu.domibus.api.model.PartInfo;
+import eu.domibus.api.model.PartProperty;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.plugin.BackendConnectorService;
 import eu.domibus.core.message.MessagesLogServiceImpl;
+import eu.domibus.core.message.PartInfoDao;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.plugin.BackendConnectorProvider;
 import eu.domibus.core.plugin.handler.DatabaseMessageHandler;
@@ -23,10 +26,10 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
-import java.util.Collections;
-import java.util.Date;
-import java.util.HashMap;
+import java.util.*;
 
+import static eu.domibus.api.ebms3.model.Ebms3Property.MIME_TYPE;
+import static eu.domibus.messaging.MessageConstants.COMPRESSION_PROPERTY_KEY;
 import static org.junit.Assert.assertNotNull;
 
 @Transactional
@@ -106,5 +109,24 @@ public class DatabaseMessageHandlerTestIT extends AbstractIT {
         }
     }
 
+    @Autowired
+    PartInfoDao partInfoDao;
 
+    @Test
+    public void testPartInfo() throws MessagingProcessingException, IOException {
+        Submission submission = submissionUtil.createSubmission();
+        uploadPmode();
+        final String messageId = databaseMessageHandler.submit(submission, "mybackend");
+
+        final UserMessageLog userMessageLog = userMessageLogDao.findByMessageId(messageId);
+        assertNotNull(userMessageLog);
+
+        List<PartInfo> partInfos = partInfoDao.findPartInfoByUserMessageEntityId(userMessageLog.getEntityId());
+        Assert.assertEquals(1, partInfos.size());
+        Set<PartProperty> partProperties = partInfos.get(0).getPartProperties();
+        Assert.assertEquals(2, partProperties.size());
+        List<PartProperty> partPropertiesList = new ArrayList<>(partProperties);
+        Assert.assertEquals(true, partPropertiesList.get(0).getName().equals(MIME_TYPE));
+        Assert.assertEquals(true, partPropertiesList.get(1).getName().equals(COMPRESSION_PROPERTY_KEY));
+    }
 }

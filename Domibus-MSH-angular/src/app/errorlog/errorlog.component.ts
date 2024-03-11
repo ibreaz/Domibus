@@ -76,7 +76,9 @@ export class ErrorLogComponent extends mix(BaseListComponent)
 
     this.notifiedFromMaxDate = todayEndDay;
     this.notifiedToMaxDate = todayEndDay;
-    // this.filter.notifiedTo = todayEndDay;
+
+    this.timestampToMinDate = null;
+    this.notifiedToMinDate = null;
   }
 
   ngAfterViewInit() {
@@ -202,5 +204,4 @@ export class ErrorLogComponent extends mix(BaseListComponent)
   get csvUrl(): string {
     return ErrorLogComponent.ERROR_LOG_CSV_URL + this.createAndSetParameters();
   }
-
 }

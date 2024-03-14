@@ -64,8 +64,8 @@ export class AuditComponent extends mix(BaseListComponent)
     super.ngOnInit();
 
     this.extAuthProviderEnabled = await this.domibusInfoService.isExtAuthProviderEnabled();
+    console.log('this.extAuthProviderEnabled=', this.extAuthProviderEnabled)
 
-// --- lets init the component's data ---
     this.existingUsers = [];
     if (!this.extAuthProviderEnabled) {
       const userObservable = this.userService.getUserNames();

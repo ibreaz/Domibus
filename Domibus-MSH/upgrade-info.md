@@ -4,7 +4,11 @@
 - Update the properties domibus.pmode.validation.action.pattern and domibus.pmode.validation.service.value.pattern in case of backward compatibility issues regarding the action and service values
 - Replace the Domibus war and the default plugin(s) config file(s), property file(s) and jar(s)
 - Replace the default dss extension jar into  "/conf/domibus/extensions/lib"
-- Update the file `cef_edelivery_path/domibus/conf/domibus/internal/activemq.xml` and make sure the <property-placeholder> section has the attribute `system-properties-mode="ENVIRONMENT"`. The line should look exactly like this: `<context:property-placeholder system-properties-mode="ENVIRONMENT" ignore-resource-not-found="false" ignore-unresolvable="false"/>`
+- Run the appropriate DB upgrade script (`mysql-5.0.5-to-5.0.8-upgrade.ddl` for MySQL or `oracle-5.0.5-to-5.0.8-upgrade.ddl` for Oracle)
+- Update all the `domibus.UI.title.name` domain property names to `domibus.ui.title.name`
+- Update all the property names prefixed with `domibus.metrics.sl4j` to `domibus.metrics.slf4j`
+- Any custom dss-cache settings should be moved from `/conf/domibus/internal/ehcache.xml` to `/conf/domibus/extensions/config/dss-extension-ehcache.xml`
+
 [PULL only] 
 - Update the roles in the pull processes to reflect the correct matching of From party role matches the initiatorRole and To party role matches the responderRole. If you are using the sample pModes, replace 
 <process name="tc2Process"
@@ -48,30 +52,23 @@ A workaround for this change is to disable the roles validation by setting domib
       to add the eDeliveryQuartzDs datasource: wlstapi.cmd ../scripts/import.py --property ../5.0-to-5.0.8-WeblogicCluster.properties
 
 ### Wildfly only
-     - in file "cef_edelivery_path/domibus/standalone/configuration/standalone-full.xml":
-        - replace the following datasource and pool names from 
-            .............................
-            <datasource jndi-name="java:/jdbc/cipaeDeliveryNonXADs" pool-name="eDeliveryMysqlNonXADS" enabled="true" use-ccm="true">
-            .....................    
-            to
-            .............................
-            <datasource jndi-name="java:/jdbc/cipaeDeliveryQuartzDs" pool-name="eDeliveryMysqlQuartzDS" enabled="true" use-ccm="true">
-            .....................    
-            and from
-            <!-- Oracle
-            <datasource jndi-name="java:/jdbc/cipaeDeliveryNonXADs" pool-name="eDeliveryOracleNonXADS" enabled="true" use-ccm="true">
-            .............................
-            to
-            <!-- Oracle
-            <datasource jndi-name="java:/jdbc/cipaeDeliveryQuartzDs" pool-name="eDeliveryOracleQuartzDS" enabled="true" use-ccm="true">
-            .............................
-
-- Replace the Domibus war and the default plugin(s) config file(s), property file(s) and jar(s)
-- Replace the default dss extension jar into  "/conf/domibus/extensions/lib"
-- Run the appropriate DB upgrade script (`mysql-5.0.5-to-5.0.8-upgrade.ddl` for MySQL or `oracle-5.0.5-to-5.0.8-upgrade.ddl` for Oracle)
-- Update all the `domibus.UI.title.name` domain property names to `domibus.ui.title.name`
-- Update all the property names prefixed with `domibus.metrics.sl4j` to `domibus.metrics.slf4j`
-- Any custom dss-cache settings should be moved from `/conf/domibus/internal/ehcache.xml` to `/conf/domibus/extensions/config/dss-extension-ehcache.xml`
+- in file "cef_edelivery_path/domibus/standalone/configuration/standalone-full.xml":
+  - replace the following datasource and pool names from 
+              .............................
+              <datasource jndi-name="java:/jdbc/cipaeDeliveryNonXADs" pool-name="eDeliveryMysqlNonXADS" enabled="true" use-ccm="true">
+              .....................    
+              to 
+              .....................
+              <datasource jndi-name="java:/jdbc/cipaeDeliveryQuartzDs" pool-name="eDeliveryMysqlQuartzDS" enabled="true" use-ccm="true">
+              .....................    
+              and from Oracle
+              .....................
+              <datasource jndi-name="java:/jdbc/cipaeDeliveryNonXADs" pool-name="eDeliveryOracleNonXADS" enabled="true" use-ccm="true">
+              .....................
+              to
+              .....................
+              <datasource jndi-name="java:/jdbc/cipaeDeliveryQuartzDs" pool-name="eDeliveryOracleQuartzDS" enabled="true" use-ccm="true">
+              .....................
 ## Domibus 5.0.7 (from 5.0.6):
 - Replace the Domibus war and the default plugin(s) config file(s), property file(s) and jar(s)
 - Update the file `cef_edelivery_path/domibus/conf/domibus/internal/activemq.xml` and make sure the <property-placeholder> section has the attribute `system-properties-mode="ENVIRONMENT"`. The line should look exactly like this:

@@ -3,7 +3,7 @@ Domibus 5.0.8
 - Improve the performance of query used for payload handling
 - Remove cross joins with dictionary to improve performance
 - Improve performance of the partitions retention mechanism
-- Authenication errors in console should be logged with WARN instead of INFO
+- Authentication errors in console should be logged with WARN instead of INFO
 - Improvement in Domibus-UUMDS ICD document
 - eArchiving batches are deleted immediately after the ARCHIVED notification is received
 - Do not run the migration script if the previous version is not correct

@@ -42,7 +42,10 @@ A workaround for this change is to disable the roles validation by setting domib
       domibus.quartz.datasource.minimumIdle=1
 
 ### Weblogic only
-- execute the WLST API script(from "/conf/domibus/scripts/upgrades") 5.0-to-5.0.8-Weblogic-renameJDBCDatasources.properties to rename quartz datasources
+- execute the WLST API script remove.py (from "/conf/domibus/scripts/upgrades") 5.0-to-5.0.8-Weblogic-removeObsoleteJDBCDatasource.properties to remove the edeliveryNonXA datasource:
+        wlstapi.cmd ../scripts/remove.py --property ../5.0-to-5.0.8-Weblogic-removeObsoleteJDBCDatasource.properties
+- execute the WLST API script import.py (from "/conf/domibus/scripts/upgrades") 5.0-to-5.0.8-WeblogicCluster.properties or 5.0-to-5.0.8-WeblogicSingleServer.properties 
+      to add the eDeliveryQuartzDs datasource: wlstapi.cmd ../scripts/import.py --property ../5.0-to-5.0.8-WeblogicCluster.properties
 
 ### Wildfly only
      - in file "cef_edelivery_path/domibus/standalone/configuration/standalone-full.xml":

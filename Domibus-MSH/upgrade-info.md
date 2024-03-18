@@ -53,21 +53,14 @@ A workaround for this change is to disable the roles validation by setting domib
 
 ### Wildfly only
 - In file "cef_edelivery_path/domibus/standalone/configuration/standalone-full.xml", replace the following datasource and pool names 
-                `from 
-                .............................
-                <datasource jndi-name="java:/jdbc/cipaeDeliveryNonXADs" pool-name="eDeliveryMysqlNonXADS" enabled="true" use-ccm="true">
-                .....................    
-                to 
-                .....................
-                <datasource jndi-name="java:/jdbc/cipaeDeliveryQuartzDs" pool-name="eDeliveryMysqlQuartzDS" enabled="true" use-ccm="true">
-                .....................    
-                and from Oracle .....................
-                <datasource jndi-name="java:/jdbc/cipaeDeliveryNonXADs" pool-name="eDeliveryOracleNonXADS" enabled="true" use-ccm="true">
-                ..................... 
-                to 
-                .....................
-                <datasource jndi-name="java:/jdbc/cipaeDeliveryQuartzDs" pool-name="eDeliveryOracleQuartzDS" enabled="true" use-ccm="true">
-                .....................`
+  - from
+                  `<datasource jndi-name="java:/jdbc/cipaeDeliveryNonXADs" pool-name="eDeliveryMysqlNonXADS" enabled="true" use-ccm="true">` 
+                  to
+                  `<datasource jndi-name="java:/jdbc/cipaeDeliveryQuartzDs" pool-name="eDeliveryMysqlQuartzDS" enabled="true" use-ccm="true">`
+                  and from Oracle
+                  `<datasource jndi-name="java:/jdbc/cipaeDeliveryNonXADs" pool-name="eDeliveryOracleNonXADS" enabled="true" use-ccm="true">`
+                  to
+                  `<datasource jndi-name="java:/jdbc/cipaeDeliveryQuartzDs" pool-name="eDeliveryOracleQuartzDS" enabled="true" use-ccm="true">`
 ## Domibus 5.0.7 (from 5.0.6):
 - Replace the Domibus war and the default plugin(s) config file(s), property file(s) and jar(s)
 - Update the file `cef_edelivery_path/domibus/conf/domibus/internal/activemq.xml` and make sure the <property-placeholder> section has the attribute `system-properties-mode="ENVIRONMENT"`. The line should look exactly like this:

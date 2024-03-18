@@ -52,12 +52,11 @@ A workaround for this change is to disable the roles validation by setting domib
       to add the eDeliveryQuartzDs datasource: wlstapi.cmd ../scripts/import.py --property ../5.0-to-5.0.8-WeblogicCluster.properties
 
 ### Wildfly only
-- In file "cef_edelivery_path/domibus/standalone/configuration/standalone-full.xml", replace the following datasource and pool names 
-  - from
+                - Replace in file "cef_edelivery_path/domibus/standalone/configuration/standalone-full.xml" the following datasource and pool names from
                   `<datasource jndi-name="java:/jdbc/cipaeDeliveryNonXADs" pool-name="eDeliveryMysqlNonXADS" enabled="true" use-ccm="true">` 
                   to
                   `<datasource jndi-name="java:/jdbc/cipaeDeliveryQuartzDs" pool-name="eDeliveryMysqlQuartzDS" enabled="true" use-ccm="true">`
-                  and from Oracle
+                - And from Oracle
                   `<datasource jndi-name="java:/jdbc/cipaeDeliveryNonXADs" pool-name="eDeliveryOracleNonXADS" enabled="true" use-ccm="true">`
                   to
                   `<datasource jndi-name="java:/jdbc/cipaeDeliveryQuartzDs" pool-name="eDeliveryOracleQuartzDS" enabled="true" use-ccm="true">`

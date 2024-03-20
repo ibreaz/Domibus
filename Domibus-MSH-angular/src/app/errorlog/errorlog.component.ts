@@ -182,7 +182,7 @@ export class ErrorLogComponent extends mix(BaseListComponent)
       this.filter.timestampTo = date;
     } else {
       this.filter.timestampTo = null;
-      this.timestampFromMaxDate = new Date();
+      this.timestampFromMaxDate = this.dateService.todayEndDay();
     }
   }
 
@@ -203,7 +203,7 @@ export class ErrorLogComponent extends mix(BaseListComponent)
       this.notifiedFromMaxDate = date;
       this.filter.notifiedTo = date;
     } else {
-      this.notifiedFromMaxDate = new Date();
+      this.notifiedFromMaxDate = this.dateService.todayEndDay();
       this.filter.notifiedTo = null;
     }
   }

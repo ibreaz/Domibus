@@ -36,6 +36,7 @@ import {FormControl, NgForm} from '@angular/forms';
 import 'rxjs/add/observable/interval';
 import {Observable} from 'rxjs/Observable';
 import {Subscription} from 'rxjs';
+import {DateService} from '../common/customDate/date.service';
 
 @Component({
   templateUrl: 'messagelog.component.html',
@@ -138,7 +139,7 @@ export class MessageLogComponent extends mix(BaseListComponent)
   }
 
   constructor(private applicationService: ApplicationContextService, private http: HttpClient, private alertService: AlertService,
-              private domibusInfoService: DomibusInfoService, public dialogsService: DialogsService,
+              private domibusInfoService: DomibusInfoService, public dialogsService: DialogsService, private dateService: DateService,
               private elementRef: ElementRef, private changeDetector: ChangeDetectorRef, private propertiesService: PropertiesService,
               private securityService: SecurityService) {
     super();
@@ -595,11 +596,13 @@ export class MessageLogComponent extends mix(BaseListComponent)
 
   onTimestampToChange(param: Moment) {
     if (param) {
-      this.timestampFromMaxDate = param.toDate();
-      this.filter.receivedTo = param.toDate();
+      let date = param.toDate();
+      this.dateService.setEndDay(date);
+      this.timestampFromMaxDate = date;
+      this.filter.receivedTo = date;
     } else {
       this.filter.receivedTo = null;
-      this.timestampFromMaxDate = new Date();
+      this.timestampFromMaxDate = this.dateService.todayEndDay();
     }
     this.setCustomMessageInterval();
   }

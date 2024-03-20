@@ -317,7 +317,7 @@ export class AlertsComponent extends mix(BaseListComponent)
   }
 
   private getDynamicDataToMaxDate(alertType: string) {
-    return this.isFutureAlert(alertType) ? null : new Date();
+    return this.isFutureAlert(alertType) ? null : this.dateService.todayEndDay();
   }
 
   isFutureAlert(alertType: string): boolean {
@@ -341,7 +341,7 @@ export class AlertsComponent extends mix(BaseListComponent)
       this.creationFromMaxDate = date;
       this.filter.creationTo = date;
     } else {
-      this.creationFromMaxDate = new Date();
+      this.creationFromMaxDate = this.dateService.todayEndDay();
       this.filter.creationTo = null;
     }
   }
@@ -363,7 +363,7 @@ export class AlertsComponent extends mix(BaseListComponent)
       this.reportingFromMaxDate = date;
       this.filter.reportingTo = date;
     } else {
-      this.reportingFromMaxDate = new Date();
+      this.reportingFromMaxDate = this.dateService.todayEndDay();
       this.filter.reportingTo = null;
     }
   }

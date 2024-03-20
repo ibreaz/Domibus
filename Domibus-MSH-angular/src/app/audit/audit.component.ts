@@ -201,7 +201,7 @@ export class AuditComponent extends mix(BaseListComponent)
       this.timestampFromMaxDate = date;
       this.filter.to = date;
     } else {
-      this.timestampFromMaxDate = new Date();
+      this.timestampFromMaxDate = this.dateService.todayEndDay();
       this.filter.to = null;
     }
   }

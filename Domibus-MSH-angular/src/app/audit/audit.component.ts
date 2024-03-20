@@ -65,8 +65,8 @@ export class AuditComponent extends mix(BaseListComponent)
     super.ngOnInit();
 
     this.extAuthProviderEnabled = await this.domibusInfoService.isExtAuthProviderEnabled();
+    console.log('this.extAuthProviderEnabled=', this.extAuthProviderEnabled)
 
-// --- lets init the component's data ---
     this.existingUsers = [];
     if (!this.extAuthProviderEnabled) {
       const userObservable = this.userService.getUserNames();
@@ -188,6 +188,9 @@ export class AuditComponent extends mix(BaseListComponent)
     if (param) {
       this.timestampToMinDate = param.toDate();
       this.filter.from = param.toDate();
+    } else {
+      this.timestampToMinDate = null;
+      this.filter.from = null;
     }
   }
 
@@ -197,6 +200,9 @@ export class AuditComponent extends mix(BaseListComponent)
       this.dateService.setEndDay(date);
       this.timestampFromMaxDate = date;
       this.filter.to = date;
+    } else {
+      this.timestampFromMaxDate = new Date();
+      this.filter.to = null;
     }
   }
 

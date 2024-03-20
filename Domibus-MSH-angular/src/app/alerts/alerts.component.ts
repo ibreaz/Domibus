@@ -328,6 +328,9 @@ export class AlertsComponent extends mix(BaseListComponent)
     if (param) {
       this.creationToMinDate = param.toDate();
       this.filter.creationFrom = param.toDate();
+    } else {
+      this.creationToMinDate = null;
+      this.filter.creationFrom = null;
     }
   }
 
@@ -337,6 +340,9 @@ export class AlertsComponent extends mix(BaseListComponent)
       this.dateService.setEndDay(date);
       this.creationFromMaxDate = date;
       this.filter.creationTo = date;
+    } else {
+      this.creationFromMaxDate = new Date();
+      this.filter.creationTo = null;
     }
   }
 
@@ -344,6 +350,9 @@ export class AlertsComponent extends mix(BaseListComponent)
     if (param) {
       this.reportingToMinDate = param.toDate();
       this.filter.reportingFrom = param.toDate();
+    } else {
+      this.reportingToMinDate = null;
+      this.filter.reportingFrom = null
     }
   }
 
@@ -353,6 +362,9 @@ export class AlertsComponent extends mix(BaseListComponent)
       this.dateService.setEndDay(date);
       this.reportingFromMaxDate = date;
       this.filter.reportingTo = date;
+    } else {
+      this.reportingFromMaxDate = new Date();
+      this.filter.reportingTo = null;
     }
   }
 
@@ -360,6 +372,9 @@ export class AlertsComponent extends mix(BaseListComponent)
     if (param) {
       this.dynamicDataToMinDate = param.toDate();
       this.dynamicDatesFilter.from = param.toDate();
+    } else {
+      this.dynamicDataToMinDate = null;
+      this.dynamicDatesFilter.from = null;
     }
   }
 
@@ -369,6 +384,9 @@ export class AlertsComponent extends mix(BaseListComponent)
       this.dateService.setEndDay(date);
       this.dynamicDataFromMaxDate = date;
       this.dynamicDatesFilter.to = date;
+    } else {
+      this.dynamicDataFromMaxDate = param.toDate();
+      this.dynamicDatesFilter.to = null;
     }
   }
 

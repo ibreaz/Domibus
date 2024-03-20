@@ -220,6 +220,9 @@ export class JmsComponent extends mix(BaseListComponent)
     if (param) {
       this.timestampToMinDate = param.toDate();
       this.filter.fromDate = param.toDate();
+    } else {
+      this.timestampToMinDate = null;
+      this.filter.fromDate = null;
     }
   }
 
@@ -229,6 +232,9 @@ export class JmsComponent extends mix(BaseListComponent)
       this.dateService.setEndDay(date);
       this.timestampFromMaxDate = date;
       this.filter.toDate = date;
+    } else {
+      this.timestampFromMaxDate = new Date();
+      this.filter.toDate = null;
     }
   }
 

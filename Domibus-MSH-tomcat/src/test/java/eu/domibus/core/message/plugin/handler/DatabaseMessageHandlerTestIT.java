@@ -105,6 +105,5 @@ public class DatabaseMessageHandlerTestIT extends AbstractIT {
             Assert.assertTrue(e.getMessage().contains("ValueInconsistent detail: Mandatory field To PartyId is not provided"));
         }
     }
-
-
+    
 }

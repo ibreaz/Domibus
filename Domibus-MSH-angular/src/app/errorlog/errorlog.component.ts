@@ -168,6 +168,9 @@ export class ErrorLogComponent extends mix(BaseListComponent)
     if (param) {
       this.timestampToMinDate = param.toDate();
       this.filter.timestampFrom = param.toDate();
+    } else {
+      this.timestampToMinDate = null;
+      this.filter.timestampFrom = null;
     }
   }
 
@@ -177,6 +180,9 @@ export class ErrorLogComponent extends mix(BaseListComponent)
       this.dateService.setEndDay(date);
       this.timestampFromMaxDate = date;
       this.filter.timestampTo = date;
+    } else {
+      this.filter.timestampTo = null;
+      this.timestampFromMaxDate = new Date();
     }
   }
 
@@ -184,6 +190,9 @@ export class ErrorLogComponent extends mix(BaseListComponent)
     if (param) {
       this.notifiedToMinDate = param.toDate();
       this.filter.notifiedFrom = param.toDate();
+    } else {
+      this.notifiedToMinDate = null;
+      this.filter.notifiedFrom = null;
     }
   }
 
@@ -193,6 +202,9 @@ export class ErrorLogComponent extends mix(BaseListComponent)
       this.dateService.setEndDay(date);
       this.notifiedFromMaxDate = date;
       this.filter.notifiedTo = date;
+    } else {
+      this.notifiedFromMaxDate = new Date();
+      this.filter.notifiedTo = null;
     }
   }
 

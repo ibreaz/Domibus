@@ -613,13 +613,6 @@
     </suppress>
     <suppress>
         <notes><![CDATA[
-   file name: commons-net-3.5.jar
-   ]]></notes>
-        <packageUrl regex="true">^pkg:maven/commons\-net/commons\-net@.*$</packageUrl>
-        <cve>CVE-2021-37533</cve>
-    </suppress>
-    <suppress>
-        <notes><![CDATA[
    file name: commons-pool2-2.9.0.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.commons/commons\-pool2@.*$</packageUrl>

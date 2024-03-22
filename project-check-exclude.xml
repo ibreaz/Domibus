@@ -256,6 +256,7 @@
         <cve>CVE-2022-45688</cve>
         <!--Domibus receives json strings only from controlled environment -->
         <cve>CVE-2023-5072</cve>
+        <vulnerabilityName>CVE-2023-51074</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -304,13 +305,7 @@
         <packageUrl regex="true">^pkg:maven/org\.glassfish/javax\.el@.*$</packageUrl>
         <vulnerabilityName>CVE-2021-28170</vulnerabilityName>
     </suppress>
-    <suppress>
-        <notes><![CDATA[
-   file name: json-path-2.4.0.jar
-   ]]></notes>
-        <packageUrl regex="true">^pkg:maven/com\.jayway\.jsonpath/json\-path@.*$</packageUrl>
-        <cve>CVE-2022-45688</cve>
-    </suppress>
+
     <!-- test modules exclusions end here -->
 
 

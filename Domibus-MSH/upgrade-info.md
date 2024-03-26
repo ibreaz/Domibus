@@ -1,5 +1,9 @@
 # Domibus upgrade information
 
+## Domibus 5.0.9 (from 5.0.8)
+### Multitenancy only
+- In all domain specific logback.xml files (ie. all *-logback.xml files under the domain folders present in conf/domibus/domains) delete the element <property name="domainName" value="your_domain_name" scope="local" /> and replace all occurences of the string ${domainName} with your_domain_name 
+
 ## Domibus 5.0.8 (from 5.0.7):
 - Update the properties domibus.pmode.validation.action.pattern and domibus.pmode.validation.service.value.pattern in case of backward compatibility issues regarding the action and service values
 - Replace the Domibus war and the default plugin(s) config file(s), property file(s) and jar(s)

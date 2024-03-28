@@ -669,4 +669,13 @@
         <cve>CVE-2023-39017</cve>
     </suppress>
 
+    <suppress>
+        <notes><![CDATA[
+   file name: commons-configuration-1.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/commons\-configuration/commons\-configuration@.*$</packageUrl>
+        <!--Domibus does not use ListDelimiterHandler.flatten(Object, int) -->
+        <vulnerabilityName>CVE-2024-29133</vulnerabilityName>
+    </suppress>
+
 </suppressions>

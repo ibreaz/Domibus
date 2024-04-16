@@ -1,5 +1,6 @@
 Domibus 5.0.9
 - Fix logback collision error in multitenant setups, the ${domainName} string should be replaced in the <domain_name>_logback.xml with the actual <domain_name>
+- Upgraded Tomcat 9 to the latest version 9.0.86
 Domibus 5.0.8
 - Improve performance of the Messages page
 - Improve the performance of query used for payload handling

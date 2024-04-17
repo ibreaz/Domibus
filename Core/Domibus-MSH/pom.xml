@@ -552,7 +552,7 @@
         </dependency>
         <dependency>
             <groupId>org.infinispan</groupId>
-            <artifactId>infinispan-hibernate-cache-v53</artifactId>
+            <artifactId>infinispan-hibernate-cache-v60</artifactId>
         </dependency>
         <dependency>
             <groupId>javax.cache</groupId>

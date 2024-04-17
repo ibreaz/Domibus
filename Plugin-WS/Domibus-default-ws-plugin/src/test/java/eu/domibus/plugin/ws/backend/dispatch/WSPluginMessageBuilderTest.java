@@ -22,12 +22,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.extension.ExtendWith;
 
-import javax.activation.DataHandler;
-import javax.xml.bind.JAXBContext;
-import javax.xml.bind.JAXBException;
-import javax.xml.soap.SOAPBody;
-import javax.xml.soap.SOAPException;
-import javax.xml.soap.SOAPMessage;
+import jakarta.activation.DataHandler;
+import jakarta.xml.bind.JAXBContext;
+import jakarta.xml.bind.JAXBException;
+import jakarta.xml.soap.SOAPBody;
+import jakarta.xml.soap.SOAPException;
+import jakarta.xml.soap.SOAPMessage;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -501,7 +501,7 @@ public class WSPluginMessageBuilderTest {
         assertEquals(soapMessage, result);
     }
 
-    @Test
+   /* @Test
     @Disabled("EDELIVERY-10727")
     public void createSOAPMessage(@Injectable SendSuccess sendSuccess,
                                   @Injectable SOAPMessage soapMessage,
@@ -524,7 +524,7 @@ public class WSPluginMessageBuilderTest {
             times = 1;
         }};
 
-    }
+    }*/
 
     @Test
     @Disabled("EDELIVERY-10727")

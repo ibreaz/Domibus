@@ -40,7 +40,7 @@ public class ECASSecurityConfiguration extends AbstractWebSecurityConfigurerAdap
     }
 
     @Override
-    public void configureWebSecurity(WebSecurity web) throws Exception {
+    public void configureWebSecurity(WebSecurity web) {
         web
                 .ignoring().antMatchers("/logout/**");
     }

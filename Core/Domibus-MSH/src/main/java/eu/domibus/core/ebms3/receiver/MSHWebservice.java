@@ -21,10 +21,10 @@ import eu.domibus.logging.MDCKey;
 import org.apache.cxf.phase.PhaseInterceptorChain;
 import org.springframework.beans.factory.annotation.Autowired;
 
-import javax.xml.soap.SOAPException;
-import javax.xml.soap.SOAPMessage;
-import javax.xml.ws.*;
-import javax.xml.ws.soap.SOAPBinding;
+import jakarta.xml.soap.SOAPException;
+import jakarta.xml.soap.SOAPMessage;
+import jakarta.xml.ws.*;
+import jakarta.xml.ws.soap.SOAPBinding;
 
 
 /**

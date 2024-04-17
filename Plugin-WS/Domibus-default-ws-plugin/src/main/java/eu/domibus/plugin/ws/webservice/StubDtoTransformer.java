@@ -35,6 +35,9 @@ public class StubDtoTransformer implements MessageSubmissionTransformer<Messagin
 
     protected MessageExtService messageExtService;
 
+    @Autowired
+    WSPluginDateUtil wsPluginDateUtil;
+
     public StubDtoTransformer(MessageExtService messageExtService) {
         this.messageExtService = messageExtService;
     }
@@ -92,7 +95,7 @@ public class StubDtoTransformer implements MessageSubmissionTransformer<Messagin
         final MessageInfo messageInfo = new MessageInfo();
         messageInfo.setMessageId(submission.getMessageId());
         LOG.debug("MESSAGE ID " + messageInfo.getMessageId());
-        messageInfo.setTimestamp(LocalDateTime.now());
+        messageInfo.setTimestamp(wsPluginDateUtil.fromNow());
         LOG.debug("TIMESTAMP " + messageInfo.getTimestamp());
         messageInfo.setRefToMessageId(submission.getRefToMessageId());
         result.setMessageInfo(messageInfo);

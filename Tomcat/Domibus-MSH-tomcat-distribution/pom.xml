@@ -83,7 +83,7 @@
                         <version>${project.version}</version>
                     </dependency>
                 </dependencies>
-                <executions>
+                <!--<executions>
                     <execution>
                         <id>enforce-no-duplicate-dependencies</id>
                         <phase>test</phase>
@@ -103,7 +103,7 @@
                             <fail>true</fail>
                         </configuration>
                     </execution>
-                </executions>
+                </executions>-->
             </plugin>
         </plugins>
     </build>

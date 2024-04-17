@@ -5,7 +5,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.stereotype.Service;
 
-import javax.jms.Message;
+import jakarta.jms.Message;
 
 /**
  * @author Cosmin Baciu

@@ -41,6 +41,10 @@ public class DateUtilImpl implements DateUtil {
         return ZonedDateTime.parse(dateHour, formatter);
     }
 
+    public ZonedDateTime nowInUTC() {
+        return ZonedDateTime.now(ZoneOffset.UTC);
+    }
+
     @Override
     public Date fromString(String value) {
         Date result = null;

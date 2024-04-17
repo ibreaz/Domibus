@@ -5,7 +5,7 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.builder.ToStringBuilder;
 import org.springframework.util.StringUtils;
 
-import javax.activation.DataHandler;
+import jakarta.activation.DataHandler;
 import java.util.*;
 
 import static org.apache.commons.lang3.StringUtils.*;

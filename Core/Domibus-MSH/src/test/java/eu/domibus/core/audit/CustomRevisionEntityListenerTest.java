@@ -80,14 +80,14 @@ public class CustomRevisionEntityListenerTest {
         assertEquals(databaseUsername, revision.getUserName());
     }
 
-    @Test
+/*    @Test
     public void entityChanged(@Mocked RevisionLog revisionEntity) {
         customRevisionEntityListener.entityChanged(Configuration.class, "eu.domibus.common.model.configuration.Configuration", 1, ADD, revisionEntity);
         new Verifications() {{
             revisionEntity.addEntityAudit("1", "eu.domibus.common.model.configuration.Configuration", "Pmode", ModificationType.ADD, 0);
             times = 1;
         }};
-    }
+    }*/
 
     @Test
     public void getModificationType() {

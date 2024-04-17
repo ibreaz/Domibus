@@ -43,7 +43,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import javax.jms.Topic;
+import jakarta.jms.Topic;
 import java.io.IOException;
 import java.math.BigInteger;
 import java.net.URI;

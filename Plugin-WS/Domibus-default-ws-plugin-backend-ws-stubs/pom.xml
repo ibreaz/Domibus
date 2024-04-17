@@ -19,8 +19,8 @@
     <dependencies>
         <!-- these dependencies are not included in jdk11 -->
         <dependency>
-            <groupId>javax.xml.ws</groupId>
-            <artifactId>jaxws-api</artifactId>
+            <groupId>jakarta.xml.ws</groupId>
+            <artifactId>jakarta.xml.ws-api</artifactId>
             <scope>provided</scope>
         </dependency>
         <dependency>
@@ -34,9 +34,9 @@
         <plugins>
 
             <plugin>
-                <groupId>org.jvnet.jax-ws-commons</groupId>
+                <groupId>com.sun.xml.ws</groupId>
                 <artifactId>jaxws-maven-plugin</artifactId>
-                <version>2.2</version>
+                <version>3.0.0</version>
                 <executions>
                     <execution>
                         <id>generate-stubs-push-backend</id>
@@ -51,6 +51,10 @@
                             <wsdlFiles>
                                 <wsdlFile>BackendService.wsdl</wsdlFile>
                             </wsdlFiles>
+                            <bindingFiles>
+                                <bindingFile>${basedir}/src/jaxws/definitions-binding.xml</bindingFile>
+                                <bindingFile>${basedir}/src/jaxws/types-binding.xml</bindingFile>
+                            </bindingFiles>
                         </configuration>
                     </execution>
                 </executions>

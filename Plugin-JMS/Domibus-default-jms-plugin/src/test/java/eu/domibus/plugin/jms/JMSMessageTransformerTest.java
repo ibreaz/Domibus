@@ -14,10 +14,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import javax.activation.DataHandler;
-import javax.jms.JMSException;
-import javax.jms.MapMessage;
-import javax.mail.util.ByteArrayDataSource;
+import jakarta.activation.DataHandler;
+import jakarta.jms.JMSException;
+import jakarta.jms.MapMessage;
+import jakarta.mail.util.ByteArrayDataSource;
 import javax.ws.rs.core.MediaType;
 import java.io.File;
 import java.text.MessageFormat;

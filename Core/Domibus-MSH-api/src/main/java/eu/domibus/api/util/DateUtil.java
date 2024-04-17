@@ -3,6 +3,7 @@ package eu.domibus.api.util;
 import eu.domibus.api.exceptions.DomibusDateTimeException;
 
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -67,6 +68,8 @@ public interface DateUtil {
 
 
     ZonedDateTime getDateHour(String idPk);
+
+    ZonedDateTime nowInUTC();
 
     Date fromString(String value);
 

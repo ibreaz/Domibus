@@ -7,9 +7,9 @@ import eu.domibus.plugin.ws.generated.WebServicePluginInterface;
 import eu.domibus.plugin.ws.generated.body.*;
 import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.Messaging;
 
-import javax.activation.DataHandler;
+import jakarta.activation.DataHandler;
 import javax.activation.FileDataSource;
-import javax.xml.ws.Holder;
+import jakarta.xml.ws.Holder;
 import java.io.FileNotFoundException;
 import java.io.InputStream;
 import java.util.Properties;

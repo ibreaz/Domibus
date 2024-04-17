@@ -23,7 +23,7 @@ import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
-import javax.jms.Queue;
+import jakarta.jms.Queue;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;

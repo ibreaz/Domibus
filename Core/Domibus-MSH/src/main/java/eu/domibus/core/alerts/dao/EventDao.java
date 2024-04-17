@@ -4,7 +4,7 @@ import eu.domibus.core.dao.BasicDao;
 import eu.domibus.core.alerts.model.common.EventType;
 import eu.domibus.core.alerts.model.persist.Event;
 import org.springframework.stereotype.Repository;
-import javax.persistence.TypedQuery;
+import jakarta.persistence.TypedQuery;
 
 /**
  * @author Thomas Dussart

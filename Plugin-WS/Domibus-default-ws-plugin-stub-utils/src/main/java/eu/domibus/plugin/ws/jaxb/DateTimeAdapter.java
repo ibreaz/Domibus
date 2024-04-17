@@ -4,7 +4,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.plugin.convert.StringToTemporalAccessorConverter;
 
-import javax.xml.bind.annotation.adapters.XmlAdapter;
+import jakarta.xml.bind.annotation.adapters.XmlAdapter;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAccessor;
@@ -12,7 +12,7 @@ import java.time.temporal.TemporalAccessor;
 /**
  * Custom adapter which extends {@link XmlAdapter} for {@code xsd:dateTime} mapped to {@code LocalDateTime}
  */
-public class DateTimeAdapter extends XmlAdapter<String, LocalDateTime> {
+public class DateTimeAdapter /*extends XmlAdapter<String, LocalDateTime>*/ {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DateTimeAdapter.class);
 
@@ -24,22 +24,26 @@ public class DateTimeAdapter extends XmlAdapter<String, LocalDateTime> {
         this.converter = new StringToTemporalAccessorConverter(FORMATTER);
     }
 
-    @Override
-    public LocalDateTime unmarshal(String s) {
-        TemporalAccessor converted = converter.convert(s);
+//    @Override
+    public static LocalDateTime unmarshal(String s) {
+        TemporalAccessor converted = getConverter().convert(s);
         if(!(converted instanceof LocalDateTime)) {
             LOG.warn("The source [{}] could not be correctly converted to a local date time instance [{}]", s, converted);
             return null;
         }
-        return (LocalDateTime) converter.convert(s);
+        return (LocalDateTime) getConverter().convert(s);
     }
 
-    @Override
-    public String marshal(LocalDateTime dt) {
+//    @Override
+    public static String marshal(LocalDateTime dt) {
         if (dt == null) {
             LOG.info("Returning null value for a null local date time input");
             return null;
         }
         return dt.format(FORMATTER);
+    }
+
+    private static StringToTemporalAccessorConverter getConverter() {
+        return new StringToTemporalAccessorConverter(FORMATTER);
     }
 }

@@ -1,6 +1,6 @@
 package eu.domibus.core.spi.soapenvelope;
 
-import javax.xml.soap.SOAPMessage;
+import jakarta.xml.soap.SOAPMessage;
 
 /**
  * @author Cosmin Baciu

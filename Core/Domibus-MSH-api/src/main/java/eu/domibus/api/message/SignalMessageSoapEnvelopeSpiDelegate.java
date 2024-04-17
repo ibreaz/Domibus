@@ -1,6 +1,6 @@
 package eu.domibus.api.message;
 
-import javax.xml.soap.SOAPMessage;
+import jakarta.xml.soap.SOAPMessage;
 
 /**
  * @author Cosmin Baciu

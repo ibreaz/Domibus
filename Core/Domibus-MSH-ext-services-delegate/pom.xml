@@ -37,6 +37,18 @@
     </build>
 
     <dependencies>
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.jms</groupId>
+            <artifactId>jakarta.jms-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.activation</groupId>
+            <artifactId>jakarta.activation-api</artifactId>
+        </dependency>
 
         <!-- Domibus modules -->
         <dependency>
@@ -84,11 +96,6 @@
             <artifactId>aspectjweaver</artifactId>
         </dependency>
         <!-- End AspectJ -->
-        <dependency>
-            <groupId>javax</groupId>
-            <artifactId>javaee-api</artifactId>
-            <scope>provided</scope>
-        </dependency>
 
         <!-- Spring -->
         <dependency>
@@ -142,7 +149,7 @@
             <scope>provided</scope>
         </dependency>
         <dependency>
-            <groupId>org.apache.cxf</groupId>
+            <groupId>eu.europa.ec.edelivery.apache.cxf</groupId>
             <artifactId>cxf-core</artifactId>
             <scope>provided</scope>
         </dependency>
@@ -221,7 +228,7 @@
         </dependency>
         <dependency>
             <groupId>io.dropwizard.metrics</groupId>
-            <artifactId>metrics-servlets</artifactId>
+            <artifactId>metrics-jakarta-servlet</artifactId>
         </dependency>
         <dependency>
             <groupId>io.dropwizard.metrics</groupId>

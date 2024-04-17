@@ -28,7 +28,7 @@ import org.springframework.jms.core.JmsOperations;
 import org.springframework.jms.core.MessageCreator;
 import org.springframework.jms.support.destination.JndiDestinationResolver;
 
-import javax.jms.*;
+import jakarta.jms.*;
 import java.text.MessageFormat;
 import java.util.List;
 

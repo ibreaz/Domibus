@@ -48,11 +48,11 @@ public class SecurityAdminConsoleConfiguration extends AbstractWebSecurityConfig
     @Autowired
     DomibusPropertyProvider domibusPropertyProvider;
 
-    @Bean(name = "authenticationManagerForAdminConsole")
+  /*  @Bean(name = "authenticationManagerForAdminConsole")
     @Override
     public AuthenticationManager authenticationManagerBean() throws Exception {
         return super.authenticationManagerBean();
-    }
+    }*/
 
     @Bean
     public DaoAuthenticationProvider daoAuthenticationProvider() {
@@ -66,7 +66,7 @@ public class SecurityAdminConsoleConfiguration extends AbstractWebSecurityConfig
     public void configureHttpSecurity(HttpSecurity httpSecurity) throws Exception {
         httpSecurity
                 .authorizeRequests()
-                .antMatchers("/rest/internal/user/security/user/domain")
+                .requestMatchers("/rest/internal/user/security/user/domain")
                 .hasAnyAuthority(AuthRole.ROLE_USER.name(), AuthRole.ROLE_ADMIN.name(), AuthRole.ROLE_AP_ADMIN.name())
                 .and()
                 .sessionManagement()
@@ -84,14 +84,14 @@ public class SecurityAdminConsoleConfiguration extends AbstractWebSecurityConfig
     }
 
     @Override
-    protected void configureWebSecurity(WebSecurity web) throws Exception {
+    protected void configureWebSecurity(WebSecurity web)  {
         //nothing here
     }
 
-    @Autowired
+  /*  @Autowired
     @Override
     protected void configureAuthenticationManagerBuilder(AuthenticationManagerBuilder auth) {
         auth.authenticationProvider(daoAuthenticationProvider());
-    }
+    }*/
 
 }

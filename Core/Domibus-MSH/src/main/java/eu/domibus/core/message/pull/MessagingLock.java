@@ -7,8 +7,8 @@ import eu.domibus.api.scheduler.Reprogrammable;
 import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
 
-import javax.persistence.*;
-import javax.validation.constraints.NotNull;
+import jakarta.persistence.*;
+import jakarta.validation.constraints.NotNull;
 import java.util.Date;
 
 import static eu.domibus.api.model.MessageState.READY;

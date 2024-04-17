@@ -30,7 +30,7 @@ import org.springframework.web.context.support.AnnotationConfigWebApplicationCon
 import org.springframework.web.filter.DelegatingFilterProxy;
 import org.springframework.web.servlet.DispatcherServlet;
 
-import javax.servlet.*;
+import jakarta.servlet.*;
 import java.io.File;
 import java.io.IOException;
 import java.net.MalformedURLException;

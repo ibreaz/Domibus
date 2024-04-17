@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
-import javax.persistence.PersistenceContext;
+import jakarta.persistence.PersistenceContext;
 import java.sql.SQLException;
 import java.util.List;
 
@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 public class PartyDaoIT extends AbstractTomcatTestIT {
 
     @PersistenceContext
-    private javax.persistence.EntityManager em;
+    private jakarta.persistence.EntityManager em;
 
     @Autowired
     private PartyDao partyDao;

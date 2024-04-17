@@ -11,8 +11,8 @@ import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
 import org.apache.commons.lang3.builder.ToStringBuilder;
 
-import javax.activation.DataHandler;
-import javax.persistence.*;
+import jakarta.activation.DataHandler;
+import jakarta.persistence.*;
 import java.util.Objects;
 import java.util.Set;
 

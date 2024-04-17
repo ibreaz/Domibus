@@ -33,13 +33,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.xml.sax.SAXException;
 
-import javax.xml.bind.JAXBException;
+import jakarta.xml.bind.JAXBException;
 import javax.xml.parsers.ParserConfigurationException;
-import javax.xml.soap.SOAPFault;
-import javax.xml.soap.SOAPMessage;
-import javax.xml.ws.Dispatch;
-import javax.xml.ws.WebServiceException;
-import javax.xml.ws.soap.SOAPFaultException;
+import jakarta.xml.soap.SOAPFault;
+import jakarta.xml.soap.SOAPMessage;
+import jakarta.xml.ws.Dispatch;
+import jakarta.xml.ws.WebServiceException;
+import jakarta.xml.ws.soap.SOAPFaultException;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 
@@ -90,7 +90,7 @@ public class MSHDispatcherTest {
     Configuration configuration;
 
     @Injectable
-    javax.xml.ws.Service service;
+    jakarta.xml.ws.Service service;
 
     @Injectable
     org.apache.cxf.jaxws.DispatchImpl<SOAPMessage> dispatch;
@@ -215,7 +215,7 @@ public class MSHDispatcherTest {
 
     }
 
-    @Disabled //TODO: to be fixed with EDELIVERY-11863
+   /* @Disabled //TODO: to be fixed with EDELIVERY-11863
     @Test
     public void testDispatch_WSSecurityExceptionDuringDispatch(@Injectable final SOAPMessage requestSoapMessage,
                                                                @Injectable final Policy policy,
@@ -226,8 +226,8 @@ public class MSHDispatcherTest {
         final String pModeKey = "myPmodeKey";
         final boolean cacheable = false;
         final Domain domain = new Domain("default", "Default");
-        SOAPFaultException exception = new SOAPFaultException(soapFault);
-        exception.initCause(new SoapFault("Test", new WSSecurityException(WSSecurityException.ErrorCode.INVALID_SECURITY, "test"), null));
+//        SOAPFaultException exception = new SOAPFaultException(soapFault);
+//        exception.initCause(new SoapFault("Test", new WSSecurityException(WSSecurityException.ErrorCode.INVALID_SECURITY, "test"), null));
         new Expectations(mshDispatcher) {{
             domainContextProvider.getCurrentDomain();
             result = domain;
@@ -250,9 +250,9 @@ public class MSHDispatcherTest {
             Assertions.assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0103, ((EbMS3Exception) e).getEbMS3ErrorCode());
         }
 
-    }
+    }*/
 
-    @Disabled //TODO: to be fixed with EDELIVERY-11863
+   /* @Disabled //TODO: to be fixed with EDELIVERY-11863
     @Test
     public void testDispatch_SoapFaultDuringDispatch(@Injectable final SOAPMessage requestSoapMessage,
                                                      @Injectable final Policy policy,
@@ -263,8 +263,8 @@ public class MSHDispatcherTest {
         final String pModeKey = "myPmodeKey";
         final boolean cacheable = false;
         final Domain domain = new Domain("default", "Default");
-        SOAPFaultException exception = new SOAPFaultException(soapFault);
-        exception.initCause(new SoapFault("Test", null));
+//        SOAPFaultException exception = new SOAPFaultException(soapFault);
+//        exception.initCause(new SoapFault("Test", null));
         new Expectations(mshDispatcher) {{
             domainContextProvider.getCurrentDomain();
             result = domain;
@@ -287,6 +287,6 @@ public class MSHDispatcherTest {
             Assertions.assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0005, ((EbMS3Exception) e).getEbMS3ErrorCode());
         }
 
-    }
+    }*/
 }
 

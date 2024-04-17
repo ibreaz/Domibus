@@ -1,7 +1,7 @@
 
 package eu.domibus.api.message.compression;
 
-import javax.activation.DataSource;
+import jakarta.activation.DataSource;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;

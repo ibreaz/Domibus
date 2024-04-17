@@ -13,8 +13,8 @@ import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.eb
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
-import javax.activation.DataHandler;
-import javax.mail.util.ByteArrayDataSource;
+import jakarta.activation.DataHandler;
+import jakarta.mail.util.ByteArrayDataSource;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -108,7 +108,7 @@ public class StubDtoTransformerTest {
 
         /*UserMessage.MessageInfo population start*/
         MessageInfo messageInfoObj = new MessageInfo();
-        messageInfoObj.setTimestamp(LocalDateTime.now());
+//        messageInfoObj.setTimestamp(LocalDateTime.now());
         userMessageObj.setMessageInfo(messageInfoObj);
     /*UserMessage.MessageInfo population end*/
 
@@ -241,7 +241,7 @@ public class StubDtoTransformerTest {
 
         /*UserMessage.MessageInfo population start*/
         MessageInfo messageInfoObj = new MessageInfo();
-        messageInfoObj.setTimestamp(LocalDateTime.now());
+//        messageInfoObj.setTimestamp(LocalDateTime.now());
         userMessageObj.setMessageInfo(messageInfoObj);
     /*UserMessage.MessageInfo population end*/
 

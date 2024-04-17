@@ -28,7 +28,7 @@ import org.apache.neethi.Policy;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import javax.xml.soap.SOAPMessage;
+import jakarta.xml.soap.SOAPMessage;
 
 /**
  * This interceptor is responsible for discovery and setup of WS-Security Policies for outgoing messages

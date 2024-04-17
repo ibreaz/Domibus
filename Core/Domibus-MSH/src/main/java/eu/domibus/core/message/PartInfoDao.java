@@ -6,8 +6,8 @@ import org.hibernate.jpa.QueryHints;
 import org.springframework.dao.support.DataAccessUtils;
 import org.springframework.stereotype.Repository;
 
-import javax.persistence.Query;
-import javax.persistence.TypedQuery;
+import jakarta.persistence.Query;
+import jakarta.persistence.TypedQuery;
 import java.util.List;
 
 /**
@@ -24,7 +24,6 @@ public class PartInfoDao extends BasicDao<PartInfo> {
     public List<PartInfo> findPartInfoByUserMessageEntityId(final Long userMessageEntityId) {
         final Query query = this.em.createNamedQuery("PartInfo.findPartInfos");
         query.setParameter("ENTITY_ID", userMessageEntityId);
-        query.setHint(QueryHints.HINT_PASS_DISTINCT_THROUGH, false);
         return query.getResultList();
     }
 
@@ -32,7 +31,6 @@ public class PartInfoDao extends BasicDao<PartInfo> {
         final TypedQuery<PartInfo> query = this.em.createNamedQuery("PartInfo.findPartInfoByUserMessageEntityIdAndCid", PartInfo.class);
         query.setParameter("ENTITY_ID", userMessageEntityId);
         query.setParameter("CID", cid);
-        query.setHint(QueryHints.HINT_PASS_DISTINCT_THROUGH, false);
         return DataAccessUtils.singleResult(query.getResultList());
     }
 
@@ -51,7 +49,6 @@ public class PartInfoDao extends BasicDao<PartInfo> {
     public List<Long> findPartInfoLengthByUserMessageEntityId(final Long userMessageEntityId) {
         final Query query = this.em.createNamedQuery("PartInfo.findPartInfosLength");
         query.setParameter("ENTITY_ID", userMessageEntityId);
-        query.setHint(QueryHints.HINT_PASS_DISTINCT_THROUGH, false);
         return query.getResultList();
     }
 }

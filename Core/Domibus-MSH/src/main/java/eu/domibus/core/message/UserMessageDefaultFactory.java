@@ -8,7 +8,7 @@ import eu.domibus.core.message.dictionary.*;
 import eu.domibus.core.message.splitandjoin.SplitAndJoinDefaultService;
 import org.springframework.stereotype.Service;
 
-import javax.activation.DataHandler;
+import jakarta.activation.DataHandler;
 import java.io.File;
 import java.util.*;
 

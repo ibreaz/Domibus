@@ -46,7 +46,7 @@
             <resource-name>com.sun.faces.*</resource-name>
             <resource-name>com.bea.faces.*</resource-name>
             <resource-name>META-INF/services/javax.servlet.ServletContainerInitializer</resource-name>
-            <resource-name>META-INF/services/javax.xml.bind.JAXBContext</resource-name>
+            <resource-name>META-INF/services/jakarta.xml.bind.JAXBContext</resource-name>
             <resource-name>META-INF/services/javax.xml.ws.spi.Provider</resource-name>
             <resource-name>META-INF/services/javax.persistence.spi.PersistenceProvider</resource-name>
             <resource-name>META-INF/services/javax.xml.soap.MetaFactory</resource-name>

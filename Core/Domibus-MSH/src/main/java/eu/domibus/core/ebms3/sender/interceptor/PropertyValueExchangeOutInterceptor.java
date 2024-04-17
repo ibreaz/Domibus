@@ -10,11 +10,11 @@ import org.apache.cxf.binding.soap.interceptor.AbstractSoapInterceptor;
 import org.apache.cxf.interceptor.Fault;
 import org.apache.cxf.phase.Phase;
 
-import javax.xml.soap.SOAPException;
-import javax.xml.soap.SOAPMessage;
+import jakarta.xml.soap.SOAPException;
+import jakarta.xml.soap.SOAPMessage;
 
 /**
- * This interceptor is responsible for the exchange of parameters from a org.apache.cxf.binding.soap.SoapMessage to a javax.xml.soap.SOAPException
+ * This interceptor is responsible for the exchange of parameters from a org.apache.cxf.binding.soap.SoapMessage to a jakarta.xml.soap.SOAPException
  *
  * @author Christian Koch, Stefan Mueller
  */

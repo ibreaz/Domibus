@@ -28,7 +28,7 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.annotation.DependsOn;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.PostConstruct;
+import jakarta.annotation.PostConstruct;
 import javax.xml.namespace.QName;
 import jakarta.xml.soap.SOAPMessage;
 import jakarta.xml.ws.Dispatch;

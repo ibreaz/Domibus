@@ -141,11 +141,10 @@
             </exclusions>
         </dependency>
 
-    <!--    <dependency>
-            <groupId>org.apache.httpcomponents</groupId>
-            <artifactId>httpclient</artifactId>
+        <dependency>
+            <groupId>org.apache.httpcomponents.client5</groupId>
+            <artifactId>httpclient5</artifactId>
         </dependency>
--->
         <dependency>
             <groupId>org.dom4j</groupId>
             <artifactId>dom4j</artifactId>
@@ -403,9 +402,17 @@
         </dependency>
 
 
-        <dependency>
+   <!--     <dependency>
             <groupId>javax.jws</groupId>
             <artifactId>jsr181-api</artifactId>
+        </dependency>-->
+        <dependency>
+            <groupId>jakarta.platform</groupId>
+            <artifactId>jakarta.jakartaee-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.platform</groupId>
+            <artifactId>jakarta.jakartaee-web-api</artifactId>
         </dependency>
         <dependency>
             <groupId>jakarta.annotation</groupId>

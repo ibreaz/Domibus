@@ -16,11 +16,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import jakarta.activation.DataHandler;
-import javax.activation.URLDataSource;
+import jakarta.activation.URLDataSource;
 import jakarta.jms.JMSException;
 import jakarta.jms.MapMessage;
 import jakarta.mail.util.ByteArrayDataSource;
-import javax.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.MediaType;
 import java.io.IOException;
 import java.net.MalformedURLException;
 import java.net.URL;

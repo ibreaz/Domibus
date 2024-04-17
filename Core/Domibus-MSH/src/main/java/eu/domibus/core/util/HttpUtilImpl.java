@@ -9,19 +9,17 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.time.DateUtils;
-import org.apache.http.HttpHost;
-import org.apache.http.client.CredentialsProvider;
-import org.apache.http.client.config.RequestConfig;
-import org.apache.http.client.methods.CloseableHttpResponse;
-import org.apache.http.client.methods.HttpGet;
-import org.apache.http.conn.ssl.NoopHostnameVerifier;
-import org.apache.http.conn.ssl.SSLConnectionSocketFactory;
-import org.apache.http.impl.client.CloseableHttpClient;
-import org.apache.http.impl.client.HttpClientBuilder;
-import org.apache.http.impl.client.HttpClients;
+import org.apache.hc.client5.http.classic.methods.HttpGet;
+import org.apache.hc.client5.http.config.RequestConfig;
+import org.apache.hc.client5.http.auth.*;
+import org.apache.hc.core5.http.*;
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.client5.http.impl.classic.*;
+import org.apache.hc.client5.http.ssl.SSLConnectionSocketFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
+import org.apache.hc.client5.http.ssl.*;
 
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManager;
@@ -29,6 +27,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.security.KeyManagementException;
 import java.security.NoSuchAlgorithmException;
+import java.util.concurrent.TimeUnit;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_CERTIFICATE_CRL_HTTP_TIMEOUT;
 
@@ -64,15 +63,14 @@ public class HttpUtilImpl implements HttpUtil {
         }
 
         try (CloseableHttpClient httpClient = httpClientBuilder.build()) {
-
             RequestConfig.Builder builder = RequestConfig.custom();
             int httpTimeout = domibusPropertyProvider.getIntegerProperty(DOMIBUS_CERTIFICATE_CRL_HTTP_TIMEOUT);
             if (httpTimeout > 0) {
                 LOG.debug("Configure the http client with httpTimeout: [{}]", httpTimeout);
                 int httpTimeoutMilis = (int) (httpTimeout * DateUtils.MILLIS_PER_SECOND);
-                builder.setConnectTimeout(httpTimeoutMilis)
-                        .setConnectionRequestTimeout(httpTimeoutMilis)
-                        .setSocketTimeout(httpTimeoutMilis);
+                builder.setConnectTimeout(httpTimeoutMilis, TimeUnit.MILLISECONDS)
+                        .setConnectionRequestTimeout(httpTimeoutMilis, TimeUnit.MILLISECONDS)
+                        .setResponseTimeout(httpTimeoutMilis, TimeUnit.MILLISECONDS);
             }
 
             HttpHost proxy = null;
@@ -86,7 +84,7 @@ public class HttpUtilImpl implements HttpUtil {
             HttpGet httpGet = new HttpGet(url);
             httpGet.setConfig(config);
 
-            LOG.debug("Executing request {} via {}", httpGet.getRequestLine(), proxy == null ? "no proxy" : proxy);
+            LOG.debug("Executing request {} via {}", httpGet, proxy == null ? "no proxy" : proxy);
             return getByteArrayInputStream(httpClient, httpGet);
         }
     }
@@ -101,7 +99,7 @@ public class HttpUtilImpl implements HttpUtil {
         HttpClientBuilder httpClientBuilder = HttpClients.custom();
         if (StringUtils.startsWith(url, "https")) {
             LOG.debug("Https client builder for [{}]", url);
-            httpClientBuilder.setSSLSocketFactory(getSSLConnectionSocketFactory());
+//            httpClientBuilder.setSSLSocketFactory(getSSLConnectionSocketFactory());
         }
         return httpClientBuilder;
     }

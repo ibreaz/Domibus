@@ -104,7 +104,7 @@ public class StubDtoTransformerTest {
 
         /*UserMessage.MessageInfo population start*/
         MessageInfo messageInfoObj = new MessageInfo();
-        messageInfoObj.setTimestamp(LocalDateTime.now());
+//        messageInfoObj.setTimestamp(LocalDateTime.now());
         userMessageObj.setMessageInfo(messageInfoObj);
         /*UserMessage.MessageInfo population end*/
 
@@ -217,7 +217,7 @@ public class StubDtoTransformerTest {
 
         /*UserMessage.MessageInfo population start*/
         MessageInfo messageInfoObj = new MessageInfo();
-        messageInfoObj.setTimestamp(LocalDateTime.now());
+//        messageInfoObj.setTimestamp(LocalDateTime.now());
         userMessageObj.setMessageInfo(messageInfoObj);
         /*UserMessage.MessageInfo population end*/
 

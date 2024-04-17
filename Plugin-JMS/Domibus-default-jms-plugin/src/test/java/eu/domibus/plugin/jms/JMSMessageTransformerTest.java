@@ -18,7 +18,7 @@ import jakarta.activation.DataHandler;
 import jakarta.jms.JMSException;
 import jakarta.jms.MapMessage;
 import jakarta.mail.util.ByteArrayDataSource;
-import javax.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.MediaType;
 import java.io.File;
 import java.text.MessageFormat;
 import java.util.ArrayList;

@@ -21,6 +21,14 @@
 
     <dependencies>
         <dependency>
+            <groupId>jakarta.platform</groupId>
+            <artifactId>jakarta.jakartaee-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.platform</groupId>
+            <artifactId>jakarta.jakartaee-web-api</artifactId>
+        </dependency>
+        <dependency>
             <groupId>eu.domibus</groupId>
             <artifactId>domibus-logging</artifactId>
             <version>${project.version}</version>
@@ -312,7 +320,7 @@
         </plugins>
     </build>
     <profiles>
-        <profile>
+        <!--<profile>
             <id>tomcat</id>
             <build>
                 <plugins>
@@ -331,7 +339,7 @@
                                 <version>${project.version}</version>
                             </dependency>
 
-                            <!-- needed to get the server dependencies from the classes directory -->
+                            &lt;!&ndash; needed to get the server dependencies from the classes directory &ndash;&gt;
                             <dependency>
                                 <groupId>eu.domibus</groupId>
                                 <artifactId>domibus-MSH-tomcat-distribution</artifactId>
@@ -387,7 +395,7 @@
                                 <version>${project.version}</version>
                             </dependency>
 
-                            <!-- needed to get the server dependencies from the classes directory -->
+                            &lt;!&ndash; needed to get the server dependencies from the classes directory &ndash;&gt;
                             <dependency>
                                 <groupId>eu.domibus</groupId>
                                 <artifactId>domibus-MSH-weblogic</artifactId>
@@ -443,7 +451,7 @@
                                 <version>${project.version}</version>
                             </dependency>
 
-                            <!-- needed to get the server dependencies from the classes directory -->
+                            &lt;!&ndash; needed to get the server dependencies from the classes directory &ndash;&gt;
                             <dependency>
                                 <groupId>eu.domibus</groupId>
                                 <artifactId>domibus-MSH-wildfly</artifactId>
@@ -479,6 +487,6 @@
                     </plugin>
                 </plugins>
             </build>
-        </profile>
+        </profile>-->
     </profiles>
 </project>

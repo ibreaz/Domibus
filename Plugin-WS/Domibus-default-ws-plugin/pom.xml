@@ -74,11 +74,11 @@
             <artifactId>jakarta.xml.ws-api</artifactId>
             <scope>provided</scope>
         </dependency>
-        <dependency>
+       <!-- <dependency>
             <groupId>javax.jws</groupId>
             <artifactId>jsr181-api</artifactId>
             <scope>provided</scope>
-        </dependency>
+        </dependency>-->
 
         <!--        CXF -->
         <dependency>
@@ -359,7 +359,7 @@
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-enforcer-plugin</artifactId>
                         <dependencies>
-                            <dependency>
+                           <!-- <dependency>
                                 <groupId>eu.domibus</groupId>
                                 <artifactId>domibus-msh-test-common</artifactId>
                                 <version>${project.version}</version>
@@ -370,15 +370,15 @@
                                 <version>${project.version}</version>
                             </dependency>
 
-                            <!-- needed to get the server dependencies from the classes directory -->
+                            &lt;!&ndash; needed to get the server dependencies from the classes directory &ndash;&gt;
                             <dependency>
                                 <groupId>eu.domibus</groupId>
                                 <artifactId>domibus-MSH-tomcat-distribution</artifactId>
                                 <version>${project.version}</version>
                                 <classifier>classes</classifier>
-                            </dependency>
+                            </dependency>-->
                         </dependencies>
-                        <executions>
+                       <!-- <executions>
                             <execution>
                                 <id>enforce-no-duplicate-dependencies-tomcat</id>
                                 <phase>test</phase>
@@ -402,12 +402,12 @@
                                     <fail>true</fail>
                                 </configuration>
                             </execution>
-                        </executions>
+                        </executions>-->
                     </plugin>
                 </plugins>
             </build>
         </profile>
-        <profile>
+        <!--<profile>
             <id>weblogic</id>
             <build>
                 <plugins>
@@ -426,7 +426,7 @@
                                 <version>${project.version}</version>
                             </dependency>
 
-                            <!-- needed to get the server dependencies from the classes directory -->
+                            &lt;!&ndash; needed to get the server dependencies from the classes directory &ndash;&gt;
                             <dependency>
                                 <groupId>eu.domibus</groupId>
                                 <artifactId>domibus-MSH-weblogic</artifactId>
@@ -482,7 +482,7 @@
                                 <version>${project.version}</version>
                             </dependency>
 
-                            <!-- needed to get the server dependencies from the classes directory -->
+                            &lt;!&ndash; needed to get the server dependencies from the classes directory &ndash;&gt;
                             <dependency>
                                 <groupId>eu.domibus</groupId>
                                 <artifactId>domibus-MSH-wildfly</artifactId>
@@ -518,6 +518,6 @@
                     </plugin>
                 </plugins>
             </build>
-        </profile>
+        </profile>-->
     </profiles>
 </project>

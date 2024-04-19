@@ -230,13 +230,14 @@ public class FSMessageTransformer implements MessageRetrievalTransformer<FSMessa
 
             //file name
             String fileName = fileUtilExtService.sanitizeFileName(extractPayloadProperty(payload, MessageConstants.PAYLOAD_PROPERTY_FILE_NAME));
-            LOG.debug("{} property found=[{}]", MessageConstants.PAYLOAD_PROPERTY_FILE_NAME, fileName);
+            LOG.info("{} property found=[{}]", MessageConstants.PAYLOAD_PROPERTY_FILE_NAME, fileName);
 
             FSPayload fsPayload = new FSPayload(mimeType, fileName, payload.getPayloadDatahandler());
             if (StringUtils.isNotEmpty(payload.getFilepath())) {
                 fsPayload.setFilePath(payload.getFilepath());
                 try (FileObject fileObject = VFS.getManager().resolveFile(payload.getFilepath())) {
                     fsPayload.setFileSize(fileObject.getContent().getSize());
+                    LOG.info("DDDDD File [{}] found with size [{}]", payload.getFilepath(), fsPayload.getFileSize());
                 } catch (FileSystemException e) {
                     LOG.warn("File [{}] not found to get the size", payload.getFilepath());
                 }

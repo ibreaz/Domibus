@@ -39,6 +39,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import javax.activation.DataHandler;
 import javax.validation.constraints.NotNull;
 import javax.xml.bind.JAXBException;
+import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.*;
@@ -208,7 +209,7 @@ public class FSPluginImpl extends AbstractBackendConnector<FSMessage, FSMessage>
 
             final boolean scheduleFSMessagePayloadsSaving = scheduleFSMessagePayloadsSaving(fsMessage);
             if (scheduleFSMessagePayloadsSaving) {
-                LOG.debug("FSMessage payloads for message [{}] will be scheduled for saving", messageId);
+                LOG.info("FSMessage payloads for message [{}] will be scheduled for saving", messageId);
 
                 final DomainDTO domainDTO = fsDomainService.fsDomainToDomibusDomain(fsPluginDomain);
                 final Authentication currentAuthentication = SecurityContextHolder.getContext().getAuthentication();
@@ -229,11 +230,18 @@ public class FSPluginImpl extends AbstractBackendConnector<FSMessage, FSMessage>
     }
 
     protected void writePayloads(String messageId, Long messageEntityId, FSMessage fsMessage, FileObject incomingFolderByMessageId) throws FSPluginException {
-        LOG.debug("Writing payloads for message with id [{}] and entity id", messageId, messageEntityId);
+        LOG.info("Writing payloads for message with id [{}] and entity id", messageId, messageEntityId);
 
         //write payloads
         for (Map.Entry<String, FSPayload> entry : fsMessage.getPayloads().entrySet()) {
             FSPayload fsPayload = entry.getValue();
+            try {
+                LOG.info("DDDDD fsPayload: filePath=[{}] fileSize=[{}] key=[{}]", fsPayload.getFilePath(), fsPayload.getFileSize(), entry.getKey());
+                LOG.info("DDDDD actual size on disk: [{}]", new File(fsPayload.getFilePath()).length());
+            }catch(Exception ex) {
+                LOG.warn("Error logging fsPayload details", ex);
+            }
+
             DataHandler dataHandler = fsPayload.getDataHandler();
             String contentId = entry.getKey();
             String fileName = getFileName(contentId, fsPayload, incomingFolderByMessageId);
@@ -242,6 +250,14 @@ public class FSPluginImpl extends AbstractBackendConnector<FSMessage, FSMessage>
                  FileContent fileContent = fileObject.getContent();
                  OutputStream outputStream = fileContent.getOutputStream()) {
                 dataHandler.writeTo(outputStream);
+
+                try {
+                    LOG.info("DDDDD outputStream - fileObject length : [{}], path:[{}]", new File(fileContent.getFile().getPath().toString()).length(),fileContent.getFile().getPath().toString() );
+                } catch (Exception ex){
+                    LOG.warn("Error logging outputStream details", ex);
+                }
+
+                outputStream.flush();
                 LOG.info("Message payload with cid [{}] received: [{}]", contentId, fileObject.getName());
             } catch (IOException e) {
                 LOG.businessError(DomibusMessageCode.BUS_MESSAGE_RETRIEVE_FAILED, e);

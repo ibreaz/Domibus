@@ -775,27 +775,30 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
         final File outputFile = new File(outputFileName);
 
-        LOG.debug("Merging files [{}] for group [{}] into file [{}]", fragmentFilesInOrder, messageGroupEntity.getGroupId(), outputFile);
+        LOG.info("Merging files [{}] for group [{}] into file [{}]", fragmentFilesInOrder, messageGroupEntity.getGroupId(), outputFile);
 
         try (OutputStream mergingStream = new FileOutputStream(outputFile)) {
             mergeFiles(fragmentFilesInOrder, mergingStream);
         } catch (IOException exp) {
+            LOG.error("IOEXCEPTION  could not rejoin fragments ", exp);
             throw new SplitAndJoinException("Could not rejoin fragments", exp);
         }
         if (!sourceMessageCompressed) {
+            LOG.info("Merging sourceMessageCompressed=falsem outputFile=[{}]",outputFile);
             return outputFile;
         }
 
         final File decompressedSourceFile = new File(sourceFileName);
         try {
-            LOG.debug("Decompressing SourceMessage file [{}] into file [{}]", outputFile, decompressedSourceFile);
+            LOG.info("Decompressing SourceMessage file [{}] into file [{}]", outputFile, decompressedSourceFile);
             decompressGzip(outputFile, decompressedSourceFile);
-            LOG.debug("Deleting file [{}]", outputFile);
+            LOG.info("Deleting file [{}]", outputFile);
             final boolean delete = outputFile.delete();
             if (!delete) {
                 LOG.warn("Could not delete file [{}]", outputFile);
             }
         } catch (IOException exp) {
+            LOG.error("IOEXCEPTION  could not rejoin fragments2 ", exp);
             throw new SplitAndJoinException("Could not rejoin fragments", exp);
         }
         return decompressedSourceFile;

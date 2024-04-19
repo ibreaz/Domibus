@@ -639,6 +639,9 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
         if (groupEntity.getReceivedFragments().equals(groupEntity.getFragmentCount())) {
             LOG.info("All fragment files received for group [{}], scheduling the source message rejoin", groupEntity.getGroupId());
 
+            final String temporaryDirectoryLocation = domibusPropertyProvider.getProperty(PayloadFileStorage.TEMPORARY_ATTACHMENT_STORAGE_LOCATION);
+            LOG.info("TEMP-1 temporaryDirectoryLocation: [{}]", temporaryDirectoryLocation);
+
             userMessageService.scheduleSourceMessageRejoinFile(groupEntity.getGroupId(), backendName);
         }
     }
@@ -758,7 +761,9 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
     protected File mergeSourceFile(List<File> fragmentFilesInOrder, MessageGroupEntity messageGroupEntity) {
         final String temporaryDirectoryLocation = domibusPropertyProvider.getProperty(PayloadFileStorage.TEMPORARY_ATTACHMENT_STORAGE_LOCATION);
+        LOG.info("TEMP temporaryDirectoryLocation: [{}]", temporaryDirectoryLocation);
         if (StringUtils.isEmpty(temporaryDirectoryLocation)) {
+            LOG.error("Could not rejoin fragments: the property [" + PayloadFileStorage.TEMPORARY_ATTACHMENT_STORAGE_LOCATION + "] is not defined");
             throw new SplitAndJoinException("Could not rejoin fragments: the property [" + PayloadFileStorage.TEMPORARY_ATTACHMENT_STORAGE_LOCATION + "] is not defined");
         }
         String sourceFileName = generateSourceFileName(temporaryDirectoryLocation);

@@ -90,7 +90,7 @@ public class FileSystemPayloadPersistence implements PayloadPersistence {
                 final Cipher encryptCipherForPayload = encryptionService.getEncryptCipherForPayload();
                 outputStream = new CipherOutputStream(outputStream, encryptCipherForPayload);
             }
-
+            is.reset();
             final long total = IOUtils.copy(is, outputStream, DEFAULT_BUFFER_SIZE);
             outputStream.flush();
             LOG.info("Done writing file [{}]. Written [{}] bytes.", file.getName(), total);

@@ -169,10 +169,10 @@ public class FSPluginImpl extends AbstractBackendConnector<FSMessage, FSMessage>
         checkEnabled();
 
         String fsPluginDomain = fsDomainService.getFSPluginDomain();
-        LOG.debug("Using FS Plugin domain [{}]", fsPluginDomain);
+        LOG.info("deliverMessage: Using FS Plugin domain [{}]", fsPluginDomain);
         String messageId = event.getMessageId();
         final Long messageEntityId = event.getMessageEntityId();
-        LOG.debug("Delivering File System Message with id [{}] and entity id [{}] to [{}]", messageId, messageEntityId, event.getProps().get(MessageConstants.FINAL_RECIPIENT));
+        LOG.info("Delivering File System Message with id [{}] and entity id [{}] to [{}]", messageId, messageEntityId, event.getProps().get(MessageConstants.FINAL_RECIPIENT));
         FSMessage fsMessage;
 
         // Browse message
@@ -290,14 +290,14 @@ public class FSPluginImpl extends AbstractBackendConnector<FSMessage, FSMessage>
             totalPayloadLength += fsPayload.getFileSize();
         }
 
-        LOG.debug("FSMessage payloads totalPayloadLength(bytes) [{}]", totalPayloadLength);
+        LOG.info("scheduleFSMessagePayloadsSaving: FSMessage payloads totalPayloadLength(bytes) [{}]", totalPayloadLength);
 
         final Long payloadsScheduleThresholdMB = fsPluginProperties.getPayloadsScheduleThresholdMB();
-        LOG.debug("Using configured payloadsScheduleThresholdMB [{}]", payloadsScheduleThresholdMB);
+        LOG.info("scheduleFSMessagePayloadsSaving: Using configured payloadsScheduleThresholdMB [{}]", payloadsScheduleThresholdMB);
 
         final Long payloadsScheduleThresholdBytes = payloadsScheduleThresholdMB * FileUtils.ONE_MB;
         if (totalPayloadLength > payloadsScheduleThresholdBytes) {
-            LOG.debug("FSMessage payloads size [{}] is bigger than configured payloadsScheduleThresholdBytes [{}]", totalPayloadLength, payloadsScheduleThresholdBytes);
+            LOG.info("FSMessage payloads size [{}] is bigger than configured payloadsScheduleThresholdBytes [{}]", totalPayloadLength, payloadsScheduleThresholdBytes);
             return true;
         }
         return false;
@@ -361,16 +361,18 @@ public class FSPluginImpl extends AbstractBackendConnector<FSMessage, FSMessage>
 
     @Override
     public void payloadSubmittedEvent(PayloadSubmittedEvent event) {
-        LOG.debug("Handling PayloadSubmittedEvent [{}]", event);
+        LOG.info("Handling PayloadSubmittedEvent [{}]", event);
     }
 
     @Override
     public void payloadProcessedEvent(PayloadProcessedEvent event) {
         checkEnabled();
 
-        LOG.debug("Handling PayloadProcessedEvent [{}]", event);
+        LOG.info("Handling PayloadProcessedEvent [{}]", event);
         try {
             FileObject fileObject = fsFilesManager.getEnsureRootLocation(event.getFileName());
+
+            LOG.info("renameProcessedFile [{}] [{}]", fileObject.getPath(), fileObject.getContent().getSize());
             fsFilesManager.renameProcessedFile(fileObject, event.getMessageId());
             fsFilesManager.deleteLockFile(fileObject);
         } catch (FileSystemException e) {
@@ -520,7 +522,7 @@ public class FSPluginImpl extends AbstractBackendConnector<FSMessage, FSMessage>
     }
 
     protected void renameMessageFile(String domain, String messageId, MessageStatus status) {
-        LOG.debug("Preparing to rename file using domain [{}], messageId [{}] and messageStatus [{}]", domain, messageId, status);
+        LOG.info("Preparing to rename file using domain [{}], messageId [{}] and messageStatus [{}]", domain, messageId, status);
 
         try (FileObject rootDir = fsFilesManager.setUpFileSystem(domain);
              FileObject outgoingFolder = fsFilesManager.getEnsureChildFolder(rootDir, FSFilesManager.OUTGOING_FOLDER);
@@ -595,7 +597,7 @@ public class FSPluginImpl extends AbstractBackendConnector<FSMessage, FSMessage>
 
     public void setRequiredNotifications() {
         List<NotificationType> messageNotifications = domibusPropertyExtService.getConfiguredNotifications(MESSAGE_NOTIFICATIONS);
-        LOG.debug("Using the following message notifications [{}]", messageNotifications);
+        LOG.info("Using the following message notifications [{}]", messageNotifications);
         if (!messageNotifications.containsAll(defaultMessageNotifications)) {
             LOG.warn("FSPlugin will not function properly if the following message notifications will not be set: [{}]",
                     defaultMessageNotifications);

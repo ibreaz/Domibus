@@ -111,11 +111,13 @@ public class FileSystemPayloadPersistence implements PayloadPersistence {
     }
 
     protected void saveOutgoingPayloadToDisk(PartInfo partInfo, UserMessage userMessage, LegConfiguration legConfiguration, PayloadFileStorage currentStorage, String backendName) throws IOException, EbMS3Exception {
-        LOG.debug("Saving outgoing payload [{}] to file disk", partInfo.getHref());
+        LOG.info("Saving outgoing payload [{}] to file disk", partInfo.getHref());
         final String originalFileName = partInfo.getFileName();
         try (InputStream is = partInfo.getPayloadDatahandler().getInputStream()) {
 
+            LOG.info("before backendNotificationService.notifyPayloadSubmitted");
             backendNotificationService.notifyPayloadSubmitted(userMessage, originalFileName, partInfo, backendName);
+            LOG.info("after backendNotificationService.notifyPayloadSubmitted");
 
             final File attachmentStore = new File(currentStorage.getStorageDirectory(), UUID.randomUUID().toString() + PAYLOAD_EXTENSION);
             partInfo.setFileName(attachmentStore.getAbsolutePath());
@@ -126,33 +128,45 @@ public class FileSystemPayloadPersistence implements PayloadPersistence {
             partInfo.setEncrypted(encryptionActive);
 
             payloadPersistenceHelper.validatePayloadSize(legConfiguration, partInfo.getLength());
-            LOG.debug("Finished saving outgoing payload [{}] to file disk", partInfo.getHref());
+            LOG.info("Finished saving outgoing payload [{}] to file disk (length=[{}])", partInfo.getHref(), partInfo.getLength());
         }
+
+        LOG.info("before backendNotificationService.notifyPayloadProcessed");
         backendNotificationService.notifyPayloadProcessed(userMessage, originalFileName, partInfo, backendName);
+        LOG.info("after backendNotificationService.notifyPayloadProcessed");
 
     }
 
     protected long saveOutgoingFileToDisk(File file, PartInfo partInfo, InputStream is, UserMessage userMessage, final LegConfiguration legConfiguration, final Boolean encryptionActive) throws IOException, EbMS3Exception {
         boolean useCompression = compressionService.handleCompression(userMessage.getMessageId(), partInfo, legConfiguration);
-        LOG.debug("Compression for message with id: [{}] applied: [{}]", userMessage.getMessageId(), useCompression);
+        LOG.info("Compression for message with id: [{}] applied: [{}]", userMessage.getMessageId(), useCompression);
 
         OutputStream outputStream = null;
         try {
             outputStream = new FileOutputStream(file); //NOSONAR the stream is closed in the finally block
 
             if (encryptionActive) {
-                LOG.debug("Using encryption for file [{}]", file);
+                LOG.info("Using encryption for file [{}]", file);
                 final Cipher encryptCipherForPayload = encryptionService.getEncryptCipherForPayload();
                 outputStream = new CipherOutputStream(outputStream, encryptCipherForPayload); //NOSONAR the stream is closed in the finally block
             }
 
             if (useCompression) {
-                LOG.debug("Using compression for storing the file [{}]", file);
+                LOG.info("Using compression for storing the file [{}]", file);
                 outputStream = new GZIPOutputStream(outputStream); //NOSONAR the stream is closed in the finally block
             }
 
             final long total = IOUtils.copy(is, outputStream, PayloadPersistence.DEFAULT_BUFFER_SIZE);
-            LOG.debug("Done writing file [{}]. Written [{}] bytes.", file.getName(), total);
+            LOG.info("Done writing file [{}]. Written [{}] bytes.", file.getName(), total);
+
+            try{
+                LOG.info("File: [{}]    Size on disk : [{}] ", file.getAbsolutePath(),
+                        new File(file.getAbsolutePath()).length());
+            }catch(Exception ex) {
+                LOG.error("Error logging debug info", ex);
+            }
+
+
             return total;
         } finally {
             if (outputStream != null) {

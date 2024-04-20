@@ -61,7 +61,7 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
     @Override
     public List<PartInfo> handlePayloads(SOAPMessage request, Ebms3Messaging ebms3Messaging, Ebms3MessageFragmentType ebms3MessageFragmentType)
             throws EbMS3Exception, SOAPException, TransformerException {
-        LOG.debug("Start handling payloads");
+        LOG.info("Start handling payloads");
 
         final String messageId = ebms3Messaging.getUserMessage().getMessageInfo().getMessageId();
 
@@ -74,7 +74,7 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
         boolean bodyloadFound = false;
         for (final PartInfo partInfo : partInfoList) {
             final String cid = partInfo.getHref();
-            LOG.debug("looking for attachment with cid: {}", cid);
+            LOG.info("looking for attachment with cid: {}", cid);
             boolean payloadFound = false;
             if (isBodyloadCid(cid)) {
                 if (bodyloadFound) {
@@ -90,7 +90,7 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
                 bodyloadFound = true;
                 payloadFound = true;
                 Node bodyContent = soapUtil.getChildElement(request);
-                LOG.debug("Soap BodyContent when handling payloads: [{}]", bodyContent);
+                LOG.info("Soap BodyContent when handling payloads: [{}]", bodyContent);
 
                 partInfo.setPayloadDatahandler(getDataHandler(bodyContent));
                 partInfo.setInBody(true);
@@ -102,7 +102,7 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
                 attachmentPart = attachmentIterator.next();
                 //remove square brackets from cid for further processing
                 attachmentPart.setContentId(AttachmentUtil.cleanContentId(attachmentPart.getContentId()));
-                LOG.debug("comparing with: " + attachmentPart.getContentId());
+                LOG.info("attachmentPart: comparing with: " + attachmentPart.getContentId());
                 if (attachmentPart.getContentId().equals(AttachmentUtil.cleanContentId(cid))) {
                     partInfo.setPayloadDatahandler(attachmentPart.getDataHandler());
                     partInfo.setInBody(false);
@@ -119,7 +119,7 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
                         .build();
             }
         }
-        LOG.debug("Finished handling payloads");
+        LOG.info("Finished handling payloads");
 
         return partInfoList;
     }

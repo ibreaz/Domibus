@@ -41,7 +41,7 @@ public class IncomingSourceMessageHandler extends AbstractIncomingMessageHandler
 
     @Override
     protected SOAPMessage processMessage(LegConfiguration legConfiguration, String pmodeKey, SOAPMessage request, Ebms3Messaging ebms3Messaging, boolean testMessage) throws EbMS3Exception, TransformerException, IOException, JAXBException, SOAPException {
-        LOG.debug("Processing SourceMessage");
+        LOG.info("Processing SourceMessage");
 
         if (storageProvider.isPayloadsPersistenceInDatabaseConfigured()) {
             LOG.error("SplitAndJoin feature needs payload storage on the file system");

@@ -146,16 +146,16 @@ public class MessagingServiceImpl implements MessagingService {
     @Counter(clazz = MessagingServiceImpl.class, value = "storePayloads")
     public void storePayloads(UserMessage userMessage, List<PartInfo> partInfos, MSHRole mshRole, LegConfiguration legConfiguration, String backendName) {
         if (CollectionUtils.isEmpty(partInfos)) {
-            LOG.debug("No payloads to store");
+            LOG.info("No payloads to store");
             return;
         }
 
-        LOG.debug("Storing payloads");
+        LOG.info("Storing payloads");
 
         for (PartInfo partInfo : partInfos) {
             storePayload(userMessage, mshRole, legConfiguration, backendName, partInfo);
         }
-        LOG.debug("Finished storing payloads");
+        LOG.info("Finished storing payloads");
     }
 
     @Override
@@ -187,7 +187,9 @@ public class MessagingServiceImpl implements MessagingService {
     }
 
     protected void storeOutgoingPayload(PartInfo partInfo, UserMessage userMessage, final LegConfiguration legConfiguration, String backendName) throws IOException, EbMS3Exception {
+        LOG.info("storeOutgoingPayload length=[{}] fileName=[{}]", partInfo.getLength(), partInfo.getFileName());
         final PayloadPersistence payloadPersistence = payloadPersistenceProvider.getPayloadPersistence(partInfo, userMessage);
+        LOG.info("payloadPersistence=[{}]", payloadPersistence.getClass().getName());
         payloadPersistence.storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName);
 
         LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_SENDING_PAYLOAD_SIZE, partInfo.getHref(), userMessage.getMessageId(), partInfo.getLength());

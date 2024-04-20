@@ -252,7 +252,7 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
             LOG.debug("No handling required: message already exists");
             return;
         }
-        LOG.debug("Handling incoming SourceMessage [{}]", messageId);
+        LOG.info("Handling incoming SourceMessage [{}]", messageId);
 
         if (testMessage) {
             // ping messages are only stored and not notified to the plugins
@@ -263,7 +263,7 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
             String backendName = (matchingBackendFilter != null ? matchingBackendFilter.getBackendName() : null);
 
             String messageInfoId = persistReceivedSourceMessage(request, legConfiguration, pmodeKey, null, backendName, userMessage, partInfoList, null);
-            LOG.debug("Source message saved: [{}]", messageInfoId);
+            LOG.info("Source message saved: [{}]", messageInfoId);
 
             try {
                 backendNotificationService.notifyMessageReceived(matchingBackendFilter, userMessage);

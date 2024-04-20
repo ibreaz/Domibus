@@ -70,5 +70,7 @@ public class PayloadPersistenceHelper {
             throw new InvalidPayloadSizeException("Payload size [" + partInfoLength + "] is greater than the maximum value " +
                     "defined [" + payloadProfileMaxSize + "] for profile [" + payloadProfileName + "]", isPayloadSavedAsync);
         }
+
+        LOG.info("validatePayloadSize partInfoLength<=payloadProfileMaxSize: [{}]<=[{}]", partInfoLength, payloadProfileMaxSize);
     }
 }

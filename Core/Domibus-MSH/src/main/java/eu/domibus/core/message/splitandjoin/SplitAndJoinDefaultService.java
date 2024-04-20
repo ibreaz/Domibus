@@ -370,6 +370,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
             LOG.info("Using temporaryDirectoryLocation for attachments [{}]", temporaryDirectoryLocation);
             messageImpl.put(AttachmentDeserializer.ATTACHMENT_DIRECTORY, temporaryDirectoryLocation);
             messageImpl.setContent(InputStream.class, rawInputStream);
+            LOG.info(">>> rawInputStream = [{}] [{}]", rawInputStream.getClass().getName(), rawInputStream.hashCode());
             messageImpl.put(Message.CONTENT_TYPE, contentTypeString);
 
             LOG.info("Start initializeAttachments");

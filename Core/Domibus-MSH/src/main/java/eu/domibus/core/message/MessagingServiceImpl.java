@@ -105,6 +105,7 @@ public class MessagingServiceImpl implements MessagingService {
                 storeSourceMessagePayloads(userMessage, partInfoList, mshRole, legConfiguration, backendName);
             }
         } else {
+            LOG.info("DDDDD before storePayloads");
             storePayloads(userMessage, partInfoList, mshRole, legConfiguration, backendName);
         }
         LOG.debug("Saving Messaging");
@@ -120,7 +121,7 @@ public class MessagingServiceImpl implements MessagingService {
     }
 
     protected void storeSourceMessagePayloads(UserMessage userMessage, List<PartInfo> partInfos, MSHRole mshRole, LegConfiguration legConfiguration, String backendName) {
-        LOG.debug("Saving the SourceMessage payloads");
+        LOG.info("Saving the SourceMessage payloads");
         storePayloads(userMessage, partInfos, mshRole, legConfiguration, backendName);
 
         partInfoService.validatePayloadSizeBeforeSchedulingSave(legConfiguration, partInfos);
@@ -128,7 +129,7 @@ public class MessagingServiceImpl implements MessagingService {
         userMessagePayloadService.persistUpdatedPayloads(partInfos);
 
         final String messageId = userMessage.getMessageId();
-        LOG.debug("Scheduling the SourceMessage sending");
+        LOG.info("Scheduling the SourceMessage sending");
         userMessageService.scheduleSourceMessageSending(messageId, userMessage.getEntityId());
     }
 
@@ -178,7 +179,9 @@ public class MessagingServiceImpl implements MessagingService {
     }
 
     protected void storeIncomingPayload(PartInfo partInfo, UserMessage userMessage, LegConfiguration legConfiguration) throws IOException {
+        LOG.info("storeIncomingPayload length=[{}] fileName=[{}]", partInfo.getLength(), partInfo.getFileName());
         final PayloadPersistence payloadPersistence = payloadPersistenceProvider.getPayloadPersistence(partInfo, userMessage);
+        LOG.info("storeIncomingPayload.payloadPersistence=[{}]", payloadPersistence.getClass().getName());
         payloadPersistence.storeIncomingPayload(partInfo, userMessage, legConfiguration);
 
         // Log Payload size
@@ -189,7 +192,7 @@ public class MessagingServiceImpl implements MessagingService {
     protected void storeOutgoingPayload(PartInfo partInfo, UserMessage userMessage, final LegConfiguration legConfiguration, String backendName) throws IOException, EbMS3Exception {
         LOG.info("storeOutgoingPayload length=[{}] fileName=[{}]", partInfo.getLength(), partInfo.getFileName());
         final PayloadPersistence payloadPersistence = payloadPersistenceProvider.getPayloadPersistence(partInfo, userMessage);
-        LOG.info("payloadPersistence=[{}]", payloadPersistence.getClass().getName());
+        LOG.info("storeOutgoingPayload.payloadPersistence=[{}]", payloadPersistence.getClass().getName());
         payloadPersistence.storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName);
 
         LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_SENDING_PAYLOAD_SIZE, partInfo.getHref(), userMessage.getMessageId(), partInfo.getLength());

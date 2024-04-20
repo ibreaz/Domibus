@@ -53,8 +53,10 @@ public class IncomingSourceMessageHandler extends AbstractIncomingMessageHandler
                     .build();
         }
 
+        LOG.info("DDDDD before handlePayloads");
         List<PartInfo> partInfoList = userMessagePayloadService.handlePayloads(request, ebms3Messaging, null);
         UserMessage userMessage = ebms3Converter.convertFromEbms3(ebms3Messaging.getUserMessage());
+        LOG.info("DDDDD before handleNewSourceUserMessage");
         return userMessageHandlerService.handleNewSourceUserMessage(legConfiguration, pmodeKey, request, userMessage, partInfoList, testMessage);
     }
 }

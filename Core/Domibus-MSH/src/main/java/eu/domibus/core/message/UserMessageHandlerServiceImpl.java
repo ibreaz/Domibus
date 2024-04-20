@@ -399,6 +399,7 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
         }
 
         try {
+            LOG.info("saveReceivedMessage,,,");
             messagingService.storeMessagePayloads(userMessage, partInfoList, MSHRole.RECEIVING, legConfiguration, backendName);
         } catch (CompressionException exc) {
             throw EbMS3ExceptionBuilder.getInstance()

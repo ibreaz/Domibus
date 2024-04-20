@@ -55,19 +55,21 @@ public class FileSystemPayloadPersistence implements PayloadPersistence {
             final Boolean encryptionActive = payloadPersistenceHelper.isPayloadEncryptionActive(userMessage);
             saveIncomingPayloadToDisk(partInfo, currentStorage, encryptionActive);
         } else {
-            LOG.debug("Incoming payload [{}] is already saved on file disk under [{}]", partInfo.getHref(), partInfo.getFileName());
+            LOG.info("Incoming payload [{}] is already saved on file disk under [{}]", partInfo.getHref(), partInfo.getFileName());
         }
 
         payloadPersistenceHelper.validatePayloadSize(legConfiguration, partInfo.getLength());
     }
 
     protected void saveIncomingPayloadToDisk(PartInfo partInfo, PayloadFileStorage currentStorage, final Boolean encryptionActive) throws IOException {
-        LOG.debug("Saving incoming payload [{}] to file disk", partInfo.getHref());
+        LOG.info("Saving incoming payload [{}] to file disk", partInfo.getHref());
 
         final File attachmentStore = new File(currentStorage.getStorageDirectory(), UUID.randomUUID().toString() + PAYLOAD_EXTENSION);
+        LOG.info("attachmentStore initialized : [{}]", attachmentStore.getAbsolutePath());
         partInfo.setFileName(attachmentStore.getAbsolutePath());
         try (final InputStream inputStream = partInfo.getPayloadDatahandler().getInputStream()) {
             final long fileLength = saveIncomingFileToDisk(attachmentStore, inputStream, encryptionActive);
+            LOG.info("saveIncomingFileToDisk result: [{}] fileLength", fileLength);
             partInfo.setLength(fileLength);
             partInfo.setEncrypted(encryptionActive);
 
@@ -75,7 +77,7 @@ public class FileSystemPayloadPersistence implements PayloadPersistence {
             partInfo.loadBinary();
         }
 
-        LOG.debug("Finished saving incoming payload [{}] to file disk", partInfo.getHref());
+        LOG.info("Finished saving incoming payload [{}] to file disk", partInfo.getHref());
     }
 
     protected long saveIncomingFileToDisk(File file, InputStream is, final Boolean encryptionActive) throws IOException {
@@ -84,14 +86,23 @@ public class FileSystemPayloadPersistence implements PayloadPersistence {
             outputStream = new FileOutputStream(file);//NOSONAR the stream is closed in the finally block
 
             if (encryptionActive) {
-                LOG.debug("Using encryption for file [{}]", file);
+                LOG.info("Using encryption for file [{}]", file);
                 final Cipher encryptCipherForPayload = encryptionService.getEncryptCipherForPayload();
                 outputStream = new CipherOutputStream(outputStream, encryptCipherForPayload);
             }
 
             final long total = IOUtils.copy(is, outputStream, DEFAULT_BUFFER_SIZE);
             outputStream.flush();
-            LOG.debug("Done writing file [{}]. Written [{}] bytes.", file.getName(), total);
+            LOG.info("Done writing file [{}]. Written [{}] bytes.", file.getName(), total);
+
+
+            try{
+                LOG.info("File: [{}]    Size on disk : [{}] ", file.getAbsolutePath(),
+                        new File(file.getAbsolutePath()).length());
+            }catch(Exception ex) {
+                LOG.error("Error logging debug info", ex);
+            }
+
             return total;
         } finally {
             if (outputStream != null) {

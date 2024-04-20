@@ -238,7 +238,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
     @Override
     public void rejoinSourceMessage(String groupId, String sourceMessageFile, String backendName) {
-        LOG.debug("Rejoining SourceMessage for group [{}]", groupId);
+        LOG.info("Rejoining SourceMessage for group [{}]", groupId);
 
         final SOAPMessage sourceRequest = rejoinSourceMessage(groupId, new File(sourceMessageFile));
         Ebms3Messaging ebms3Messaging = messageUtil.getMessage(sourceRequest);
@@ -318,7 +318,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
     @Override
     public File rejoinMessageFragments(String groupId) {
-        LOG.debug("Rejoining the SourceMessage for group [{}]", groupId);
+        LOG.info("Rejoining the SourceMessage for group [{}]", groupId);
 
         final MessageGroupEntity messageGroupEntity = messageGroupDao.findByGroupId(groupId);
         if (messageGroupEntity == null) {
@@ -343,15 +343,15 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
             }
             fragmentFilesInOrder.add(new File(fileName));
         }
-
+        LOG.info("Rejoining [{}] fragments ", fragmentFilesInOrder.size());
         final File sourceMessageFile = mergeSourceFile(fragmentFilesInOrder, messageGroupEntity);
-        LOG.debug("Rejoined the SourceMessage for group [{}] into file [{}] of length [{}]", groupId, sourceMessageFile, sourceMessageFile.length());
+        LOG.info("Rejoined the SourceMessage for group [{}] into file [{}] of length [{}]", groupId, sourceMessageFile, sourceMessageFile.length());
 
         return sourceMessageFile;
     }
 
     protected SOAPMessage rejoinSourceMessage(String groupId, File sourceMessageFile) {
-        LOG.debug("Creating the SOAPMessage for group [{}] from file [{}] ", groupId, sourceMessageFile);
+        LOG.info("Creating the SOAPMessage for group [{}] from file [{}] ", groupId, sourceMessageFile);
 
         final MessageGroupEntity messageGroupEntity = messageGroupDao.findByGroupIdWithMessageHeader(groupId);
         final String contentType = createContentType(messageGroupEntity.getMessageHeaderEntity().getBoundary(), messageGroupEntity.getMessageHeaderEntity().getStart());
@@ -360,19 +360,21 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
     }
 
     public SOAPMessage getUserMessage(File sourceMessageFileName, String contentTypeString) {
-        LOG.debug("Parsing the SOAPMessage from file [{}]", sourceMessageFileName);
+        LOG.info("Parsing the SOAPMessage from file [{}]", sourceMessageFileName);
+        LOG.info("DDDDDDDDDDDDDD getUserMessage sourceMessageFileName=[{}] with length=[{}]", sourceMessageFileName.getAbsolutePath(), sourceMessageFileName.length());
 
-        try (InputStream rawInputStream = new FileInputStream(sourceMessageFileName)) {
+        try {
+            InputStream rawInputStream = new FileInputStream(sourceMessageFileName); // let's not close the file input stream !
             MessageImpl messageImpl = new MessageImpl();
             final String temporaryDirectoryLocation = domibusPropertyProvider.getProperty(PayloadFileStorage.TEMPORARY_ATTACHMENT_STORAGE_LOCATION);
-            LOG.debug("Using temporaryDirectoryLocation for attachments [{}]", temporaryDirectoryLocation);
+            LOG.info("Using temporaryDirectoryLocation for attachments [{}]", temporaryDirectoryLocation);
             messageImpl.put(AttachmentDeserializer.ATTACHMENT_DIRECTORY, temporaryDirectoryLocation);
             messageImpl.setContent(InputStream.class, rawInputStream);
             messageImpl.put(Message.CONTENT_TYPE, contentTypeString);
 
-            LOG.debug("Start initializeAttachments");
+            LOG.info("Start initializeAttachments");
             new AttachmentDeserializer(messageImpl).initializeAttachments();
-            LOG.debug("End initializeAttachments");
+            LOG.info("End initializeAttachments");
 
             LOG.debug("Start createUserMessage");
             final SOAPMessage soapMessage = soapUtil.createUserMessage(messageImpl);
@@ -800,6 +802,13 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
         } catch (IOException exp) {
             LOG.error("IOEXCEPTION  could not rejoin fragments2 ", exp);
             throw new SplitAndJoinException("Could not rejoin fragments", exp);
+        }
+
+        try{
+            LOG.info("decompressedSourceFile [{}] Actual size on disk : [{}]", new File(decompressedSourceFile.getAbsolutePath()).getAbsolutePath()
+            , new File(decompressedSourceFile.getAbsolutePath()).length());
+        }catch(Exception ex) {
+            LOG.error("Could not log debug info", ex);
         }
         return decompressedSourceFile;
     }

@@ -105,6 +105,7 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
                 LOG.info("attachmentPart: comparing with: " + attachmentPart.getContentId());
                 if (attachmentPart.getContentId().equals(AttachmentUtil.cleanContentId(cid))) {
                     partInfo.setPayloadDatahandler(attachmentPart.getDataHandler());
+                    LOG.info("attachmentPart.getDataHandler() = [{}]", attachmentPart.getDataHandler());
                     partInfo.setInBody(false);
                     payloadFound = true;
                 }

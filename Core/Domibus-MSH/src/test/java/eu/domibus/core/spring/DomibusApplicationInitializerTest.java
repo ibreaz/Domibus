@@ -1,7 +1,6 @@
 package eu.domibus.core.spring;
 
 import eu.domibus.core.logging.LogbackLoggingConfigurator;
-import eu.domibus.core.metrics.DomibusAdminServlet;
 import eu.domibus.core.plugin.classloader.PluginClassLoader;
 import eu.domibus.core.property.DomibusConfigLocationProvider;
 import eu.domibus.core.property.DomibusPropertiesPropertySource;

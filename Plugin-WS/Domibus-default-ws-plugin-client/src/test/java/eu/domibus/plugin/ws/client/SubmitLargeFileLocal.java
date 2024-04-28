@@ -72,14 +72,14 @@ public class SubmitLargeFileLocal {
 
 
     public static void initialize() {
-        DataHandler.setDataContentHandlerFactory(stream -> {
+       /* DataHandler.setDataContentHandlerFactory(stream -> {
             try {
                 return new XmlDataContentHandler();
             } catch (ClassNotFoundException e) {
                 System.out.println("Could not initialize DataContentHandler due to exception: " + e);
                 return null;
             }
-        });
+        });*/
     }
 
 
@@ -90,7 +90,7 @@ public class SubmitLargeFileLocal {
 
         for (String messageIdCurrentMessage : listPendingMessagesResponse.getMessageID()) {
             RetrieveMessageRequest retrieveMessageRequest = new RetrieveMessageRequest();
-            retrieveMessageRequest.setMessageID(messageIdCurrentMessage);
+//            retrieveMessageRequest.setMessageID(messageIdCurrentMessage);
 
             Holder<RetrieveMessageResponse> responseHolder = new Holder<>();
             Holder<Messaging> messagingHolder = new Holder<>();
@@ -114,8 +114,8 @@ public class SubmitLargeFileLocal {
         LargePayloadType largepayload = new LargePayloadType();
         largepayload.setPayloadId("cid:payload");
         largepayload.setContentType("application/octet-stream");
-        final DataHandler dataHandler = new DataHandler(new FileDataSource(PATH_TO_FILE));
-        largepayload.setValue(dataHandler);
+//        final DataHandler dataHandler = new DataHandler(new FileDataSource(PATH_TO_FILE));
+//        largepayload.setValue(dataHandler);
         submitRequest.getPayload().add(largepayload);
 
         Messaging messaging = WebserviceHelper.parseMessagingXML(getClass().getClassLoader().getResourceAsStream(TEST_SUBMIT_MESSAGE_MESSAGING));

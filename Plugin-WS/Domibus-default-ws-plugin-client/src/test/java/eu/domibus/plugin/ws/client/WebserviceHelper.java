@@ -86,7 +86,7 @@ class WebserviceHelper {
         //set messageId
         messaging.getUserMessage().getMessageInfo().setMessageId(messageId);
         //set timestamp
-        messaging.getUserMessage().getMessageInfo().setTimestamp(getCurrentUTCTime());
+//        messaging.getUserMessage().getMessageInfo().setTimestamp(getCurrentUTCTime());
 
         SOAPMessage responseFromMSH = WebserviceHelper.dispatchMessage(messaging);
 

@@ -26,6 +26,7 @@ import eu.domibus.core.util.SoapUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.cxf.interceptor.Fault;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.xml.sax.SAXException;
 
@@ -63,7 +64,7 @@ public class IncomingPullReceiptHandler implements IncomingMessageHandler {
     public IncomingPullReceiptHandler(
             MessageExchangeService messageExchangeService,
             ReliabilityChecker reliabilityChecker,
-            ReliabilityMatcher pullReceiptMatcher,
+            @Qualifier("pullReceiptMatcher") ReliabilityMatcher pullReceiptMatcher,
             PullMessageService pullMessageService,
             UserMessageLogDao userMessageLogDao,
             EbMS3MessageBuilder messageBuilder,

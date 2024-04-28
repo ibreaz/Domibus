@@ -15,6 +15,7 @@ import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.eb
 import eu.domibus.plugin.ws.webservice.ExtendedPartInfo;
 import eu.domibus.webservice.backend.generated.*;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
@@ -51,7 +52,7 @@ public class WSPluginMessageBuilder {
 
 
     public WSPluginMessageBuilder(XMLUtilExtService xmlUtilExtService,
-                                  JAXBContext jaxbContextWebserviceBackend,
+                                  @Qualifier(WSPluginDispatchConfiguration.JAXB_CONTEXT_WEBSERVICE_BACKEND) JAXBContext jaxbContextWebserviceBackend,
                                   WSPluginImpl wsPlugin,
                                   UserMessageMapper userMessageMapper) {
         this.xmlUtilExtService = xmlUtilExtService;

@@ -10,7 +10,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.stereotype.Component;
 
-import javax.inject.Provider;
+import jakarta.inject.Provider;
 import java.util.List;
 
 /**

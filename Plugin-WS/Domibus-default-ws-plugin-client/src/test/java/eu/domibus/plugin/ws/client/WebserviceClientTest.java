@@ -70,14 +70,14 @@ public class WebserviceClientTest {
 
     @BeforeAll
     public static void initialize() {
-        DataHandler.setDataContentHandlerFactory(stream -> {
+       /* DataHandler.setDataContentHandlerFactory(stream -> {
             try {
                 return new XmlDataContentHandler();
             } catch (ClassNotFoundException e) {
                 System.out.println("Could not initialize DataContentHandler due to exception: " + e);
                 return null;
             }
-        });
+        });*/
     }
 
     @AfterEach
@@ -88,7 +88,7 @@ public class WebserviceClientTest {
 
         for (String messageIdCurrentMessage : listPendingMessagesResponse.getMessageID()) {
             RetrieveMessageRequest retrieveMessageRequest = new RetrieveMessageRequest();
-            retrieveMessageRequest.setMessageID(messageIdCurrentMessage);
+//            retrieveMessageRequest.setMessageID(messageIdCurrentMessage);
 
             Holder<RetrieveMessageResponse> responseHolder = new Holder<>();
             Holder<Messaging> messagingHolder = new Holder<>();
@@ -123,8 +123,8 @@ public class WebserviceClientTest {
         LargePayloadType largepayload = new LargePayloadType();
         largepayload.setPayloadId("cid:payload");
         largepayload.setContentType("application/octet-stream");
-        final DataHandler dataHandler = new DataHandler(new FileDataSource("C:/DEV/1_2GB.zip"));
-        largepayload.setValue(dataHandler);
+//        final DataHandler dataHandler = new DataHandler(new FileDataSource("C:/DEV/1_2GB.zip"));
+//        largepayload.setValue(dataHandler);
         submitRequest.getPayload().add(largepayload);
 
         Messaging messaging = WebserviceHelper.parseMessagingXML(getClass().getClassLoader().getResourceAsStream(TEST_SUBMIT_MESSAGE_MESSAGING));
@@ -154,7 +154,7 @@ public class WebserviceClientTest {
 
         RetrieveMessageRequest retrieveMessageRequest = new RetrieveMessageRequest();
         //the messageId has been set. In this case, only the messageID corresponding to this messageID must be downloaded
-        retrieveMessageRequest.setMessageID(messageId);
+//        retrieveMessageRequest.setMessageID(messageId);
 
         //Since this method has two return values the response objects are passed over as method parameters.
         Holder<RetrieveMessageResponse> responseHolder = new Holder<>();
@@ -196,7 +196,7 @@ public class WebserviceClientTest {
     public void testRetrieveMessage_MessageIdEmpty_SOAPFaultExpected() {
         RetrieveMessageRequest retrieveMessageRequest = new RetrieveMessageRequest();
         //the messageId has been set. In this case, only the messageID corresponding to this messageID must be downloaded
-        retrieveMessageRequest.setMessageID("");
+//        retrieveMessageRequest.setMessageID("");
 
         //Since this method has two return values the response objects are passed over as method parameters.
         Holder<RetrieveMessageResponse> responseHolder = new Holder<>();

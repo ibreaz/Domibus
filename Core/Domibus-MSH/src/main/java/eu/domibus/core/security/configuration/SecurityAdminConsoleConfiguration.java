@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.authentication.builders.AuthenticationManagerBuilder;
 import org.springframework.security.config.annotation.method.configuration.EnableGlobalMethodSecurity;
@@ -48,11 +49,10 @@ public class SecurityAdminConsoleConfiguration extends AbstractWebSecurityConfig
     @Autowired
     DomibusPropertyProvider domibusPropertyProvider;
 
-  /*  @Bean(name = "authenticationManagerForAdminConsole")
-    @Override
-    public AuthenticationManager authenticationManagerBean() throws Exception {
-        return super.authenticationManagerBean();
-    }*/
+    @Bean(name = "authenticationManagerForAdminConsole")
+    public AuthenticationManager authenticationManagerBean(DaoAuthenticationProvider daoAuthenticationProvider) throws Exception {
+        return new ProviderManager(daoAuthenticationProvider);
+    }
 
     @Bean
     public DaoAuthenticationProvider daoAuthenticationProvider() {

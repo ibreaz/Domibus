@@ -37,9 +37,15 @@
           <version>${project.version}</version>
       </dependency>
 
-      <dependency>
+      <!--<dependency>
           <groupId>com.sun.xml.bind</groupId>
           <artifactId>jaxb-impl</artifactId>
+          <scope>provided</scope>
+      </dependency>-->
+      <dependency>
+          <groupId>org.glassfish.jaxb</groupId>
+          <artifactId>jaxb-runtime</artifactId>
+          <scope>provided</scope>
       </dependency>
       <dependency>
           <groupId>com.sun.xml.messaging.saaj</groupId>

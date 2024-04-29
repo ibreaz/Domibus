@@ -13,7 +13,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Arrays;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 
 import static org.junit.Assert.assertEquals;
@@ -119,10 +118,11 @@ public class UserMessageDaoTestIT extends AbstractIT {
         ActionEntity actionEntity = actionDao.findOrCreateAction(Ebms3Constants.TEST_ACTION);
 
         String senderPartyId = "domibus-blue";
-        PartyId fromPartyId = partyIdDao.findFirstByValue(senderPartyId);
-        PartyId toPartyId = partyIdDao.findFirstByValue(testParty);
+        String type = "urn:oasis:names:tc:ebcore:partyid-type:unregistered";
+        PartyId fromPartyId = partyIdDao.findExistingPartyId(senderPartyId, type);
+        PartyId toPartyId = partyIdDao.findExistingPartyId(testParty, type);
 
-        UserMessage userMessage = userMessageDao.findLastTestMessage(fromPartyId, toPartyId , actionEntity);
+        UserMessage userMessage = userMessageDao.findLastTestMessage(fromPartyId, toPartyId, actionEntity);
         assertNotNull(userMessage);
         assertEquals("msg-test-1", userMessage.getMessageId());
 

@@ -12,7 +12,6 @@ import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.message.dictionary.ActionDictionaryService;
-import eu.domibus.core.message.dictionary.PartyIdDao;
 import eu.domibus.core.message.signal.SignalMessageDao;
 import eu.domibus.core.plugin.handler.DatabaseMessageHandler;
 import eu.domibus.core.pmode.provider.PModeProvider;
@@ -74,9 +73,6 @@ public class TestService {
 
     @Autowired
     private ActionDictionaryService actionDictionaryService;
-
-    @Autowired
-    private PartyIdDao partyIdDao;
 
     @Autowired
     private PartyService partyService;
@@ -151,12 +147,12 @@ public class TestService {
         LOG.debug("Getting last sent test message for partyId [{}]", partyId);
 
         ActionEntity actionEntity = actionDictionaryService.findOrCreateAction(Ebms3Constants.TEST_ACTION);
-        PartyId senderParty = partyIdDao.findFirstByValue(senderPartyId);
+        PartyId senderParty = partyService.getPartyIdByValue(senderPartyId);
         if (senderParty == null) {
             LOG.debug("No Party found with id value [{}]", senderPartyId);
             return null;
         }
-        PartyId party = partyIdDao.findFirstByValue(partyId);
+        PartyId party = partyService.getPartyIdByValue(partyId);
         if (party == null) {
             LOG.debug("No Party found with id value [{}]", partyId);
             return null;
@@ -193,7 +189,7 @@ public class TestService {
     /**
      * This method retrieves the last Received Signal Message for a test message for the given party Id and User MessageId
      *
-     * @param partyId, userMessageId
+     * @param partyId,      userMessageId
      * @param senderPartyId
      * @return TestServiceMessageInfoRO
      */
@@ -212,12 +208,12 @@ public class TestService {
         } else {
             // if userMessageId is not provided, find the most recent signal message received for a test message
             ActionEntity actionEntity = actionDictionaryService.findOrCreateAction(Ebms3Constants.TEST_ACTION);
-            PartyId senderParty = partyIdDao.findFirstByValue(senderPartyId);
+            PartyId senderParty = partyService.getPartyIdByValue(senderPartyId);
             if (senderParty == null) {
                 LOG.debug("No Party found with id value [{}]", senderPartyId);
                 return null;
             }
-            PartyId party = partyIdDao.findFirstByValue(partyId);
+            PartyId party = partyService.getPartyIdByValue(partyId);
             if (party == null) {
                 LOG.debug("No Party found with id value [{}]", partyId);
                 return null;

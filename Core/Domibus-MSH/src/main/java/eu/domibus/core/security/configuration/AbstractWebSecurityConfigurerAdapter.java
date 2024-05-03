@@ -35,8 +35,8 @@ public abstract class AbstractWebSecurityConfigurerAdapter {
     public static final String DOMIBUS_EXTERNAL_API_PREFIX = "/ext";
     public static final String PLUGIN_API_PREFIX = "/api";
 
-    @Autowired
-    RequestMatcher csrfURLMatcher;
+  /*  @Autowired
+    RequestMatcher csrfURLMatcher;*/
 
     @Autowired
     SetDomainFilter setDomainFilter;
@@ -118,8 +118,9 @@ public abstract class AbstractWebSecurityConfigurerAdapter {
      */
     private void configureHttpSecurityCommon(HttpSecurity httpSecurity) throws Exception {
         httpSecurity
-                .csrf().csrfTokenRepository(csrfTokenRepository()).requireCsrfProtectionMatcher(csrfURLMatcher)
-                .and()
+                .csrf(csrfConfigurer -> csrfConfigurer.disable())
+//                .csrf().csrfTokenRepository(csrfTokenRepository()).requireCsrfProtectionMatcher(csrfURLMatcher)
+//                .and()
                 .authorizeRequests()
                 .requestMatchers("/console/**").permitAll()
 
@@ -142,7 +143,7 @@ public abstract class AbstractWebSecurityConfigurerAdapter {
                 .addFilterBefore(cookieFilter, SetDomainFilter.class);
     }
 
-    private CookieCsrfTokenRepository csrfTokenRepository() {
+    /*private CookieCsrfTokenRepository csrfTokenRepository() {
         final CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
 
         // the XSRF-TOKEN cookie needs to be read by the Angular code in our domibus admin console, so we cannot mark it as 'httpOnly'
@@ -150,6 +151,6 @@ public abstract class AbstractWebSecurityConfigurerAdapter {
         repository.setSecure(secure);
 
         return repository;
-    }
+    }*/
 
 }

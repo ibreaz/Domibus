@@ -731,9 +731,9 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
         query.setParameter("MAX_ENTITY_ID", maxEntityId);
 
         MessageStatusEntity sendEnqueuedEntity = messageStatusDao.findByValue(MessageStatus.SEND_ENQUEUED);
-        query.setParameter("SEND_ENQUEUED", sendEnqueuedEntity);
+//        query.setParameter("SEND_ENQUEUED", sendEnqueuedEntity);
         MessageStatusEntity retryEntity = messageStatusDao.findByValue(MessageStatus.WAITING_FOR_RETRY);
-        query.setParameter("WAITING_FOR_RETRY", retryEntity);
+//        query.setParameter("WAITING_FOR_RETRY", retryEntity);
 
         return query.getResultList();
     }

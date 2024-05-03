@@ -6,6 +6,7 @@ import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.multitenancy.UserDomainService;
 import eu.domibus.api.security.DomibusUserDetails;
 import eu.domibus.core.converter.DomibusCoreMapper;
+import eu.domibus.core.security.AuthUtilsImpl;
 import eu.domibus.core.util.WarningUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -63,10 +64,11 @@ public class AuthenticationResource {
     protected final ErrorHandlerService errorHandlerService;
 
     protected final CompositeSessionAuthenticationStrategy sas;
+    private final AuthUtilsImpl authUtils;
 
     public AuthenticationResource(AuthenticationService authenticationService, DomainContextProvider domainContextProvider,
                                   UserDomainService userDomainService, DomainService domainService, DomibusCoreMapper coreMapper,
-                                  ErrorHandlerService errorHandlerService, CompositeSessionAuthenticationStrategy sas) {
+                                  ErrorHandlerService errorHandlerService, CompositeSessionAuthenticationStrategy sas, AuthUtilsImpl authUtils) {
         this.authenticationService = authenticationService;
         this.domainContextProvider = domainContextProvider;
         this.userDomainService = userDomainService;
@@ -74,6 +76,7 @@ public class AuthenticationResource {
         this.coreMapper = coreMapper;
         this.errorHandlerService = errorHandlerService;
         this.sas = sas;
+        this.authUtils = authUtils;
     }
 
     @ExceptionHandler({AccountStatusException.class})

@@ -20,7 +20,7 @@ public class PropertyListenersConfiguration {
         this.domibusPropertyProvider = domibusPropertyProvider;
     }
 
-    @Bean
+    @Bean("multipartResolver")
     public StandardServletMultipartResolver multipartResolver() {
         StandardServletMultipartResolver resolver = new StandardServletMultipartResolver();
         //Global DOMIBUS_FILE_UPLOAD_MAX_SIZE property value is used here

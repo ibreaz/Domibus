@@ -10,6 +10,7 @@ import eu.domibus.common.DomibusCacheConstants;
 import eu.domibus.ext.services.DomibusPropertyManagerExt;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
@@ -130,6 +131,10 @@ public class PropertyProviderDispatcher {
 
     //this method needs to be public for the ehCache to be able to call it
     public String getCacheKeyValue(Domain domain, String propertyName) {
-        return propertyProviderHelper.getCacheKeyValue(domain, globalPropertyMetadataManager.getPropertyMetadata(propertyName));
+        if(StringUtils.isBlank(propertyName)) {
+            return null;
+        }
+        final DomibusPropertyMetadata propertyMetadata = globalPropertyMetadataManager.getPropertyMetadata(propertyName);
+        return propertyProviderHelper.getCacheKeyValue(domain, propertyMetadata);
     }
 }

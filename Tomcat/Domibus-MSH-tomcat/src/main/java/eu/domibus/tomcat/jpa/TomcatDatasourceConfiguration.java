@@ -66,6 +66,7 @@ public class TomcatDatasourceConfiguration extends BaseDatasourceConfiguration {
                                                  String datasourceMaxLifetime, String datasourceMaxPoolSize, String datasourceConnectionTimeout,
                                                  String datasourceIdleTimeout, String datasourceMinimumIdle, String datasourcePoolName) {
         HikariDataSource dataSource = new HikariDataSource();
+        dataSource.setAutoCommit(false);
         final String driverClassName = domibusPropertyProvider.getProperty(datasourceDriverClassName);
         dataSource.setDriverClassName(driverClassName);
 

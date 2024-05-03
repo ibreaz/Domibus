@@ -259,7 +259,7 @@ public class UserMessageDao extends BasicDao<UserMessage> {
         final TypedQuery<UserMessage> query = this.em.createNamedQuery("UserMessage.findTestMessageFromPartyDesc", UserMessage.class);
 
         List<PartyId> partyEntities = partyIdDao.searchByValue(partyId);
-        query.setParameter(PARTY, partyEntities);
+        query.setParameter(PARTY_ID, partyEntities);
 
         MSHRoleEntity roleEntity = mshRoleDao.findByValue(MSHRole.RECEIVING);
         query.setParameter(MSH_ROLE, roleEntity);

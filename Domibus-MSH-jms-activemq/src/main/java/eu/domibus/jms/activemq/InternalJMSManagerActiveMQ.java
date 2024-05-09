@@ -14,6 +14,7 @@ import org.apache.activemq.broker.jmx.QueueViewMBean;
 import org.apache.activemq.command.ActiveMQQueue;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.ApplicationContext;
 import org.springframework.jms.core.JmsOperations;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,13 +50,15 @@ public class InternalJMSManagerActiveMQ implements InternalJMSManager {
 
     private final ServerInfoService serverInfoService;
 
+    private final ApplicationContext applicationContext;
+
     public InternalJMSManagerActiveMQ(DomibusJMSActiveMQConnectionManager domibusJMSActiveMQConnectionManager,
                                       JMSDestinationHelper jmsDestinationHelper,
                                       @Qualifier("jmsSender") JmsOperations jmsSender,
                                       JMSSelectorUtil jmsSelectorUtil,
                                       AuthUtils authUtils,
                                       DomibusConfigurationService domibusConfigurationService,
-                                      ServerInfoService serverInfoService) {
+                                      ServerInfoService serverInfoService, ApplicationContext applicationContext) {
         this.domibusJMSActiveMQConnectionManager = domibusJMSActiveMQConnectionManager;
         this.jmsDestinationHelper = jmsDestinationHelper;
         this.jmsSender = jmsSender;
@@ -63,6 +66,14 @@ public class InternalJMSManagerActiveMQ implements InternalJMSManager {
         this.authUtils = authUtils;
         this.domibusConfigurationService = domibusConfigurationService;
         this.serverInfoService = serverInfoService;
+        this.applicationContext = applicationContext;
+    }
+
+    @Override
+    public Queue getQueueByName(String name) {
+        Queue bean = applicationContext.getBean(name, Queue.class);
+        LOG.info("Requested bean named [{}]=[{}]", name, bean);
+        return bean;
     }
 
     @Override

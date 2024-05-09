@@ -20,6 +20,8 @@ import java.util.SortedMap;
  */
 public interface JMSManager {
 
+    Queue getQueueByName(String name);
+
     /**
      * Operation to get all destinations available on the JMS server
      *

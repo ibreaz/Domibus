@@ -10,6 +10,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jms.support.destination.JndiDestinationResolver;
 import org.springframework.jndi.JndiObjectFactoryBean;
+import org.springframework.jndi.JndiObjectTargetSource;
 
 import javax.jms.ConnectionFactory;
 import javax.jms.Queue;
@@ -98,11 +99,12 @@ public class DomibusJMSWebLogicQueueConfiguration {
     }
 
     @Bean(ALERT_MESSAGE_QUEUE)
-    public JndiObjectFactoryBean alertMessageQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
-        jndiObjectFactoryBean.setJndiName("jms/domibus.internal.alert.queue");
-        jndiObjectFactoryBean.setExpectedType(Queue.class);
-        return jndiObjectFactoryBean;
+    public JndiObjectTargetSource alertMessageQueue() {
+        JndiObjectTargetSource jndiTargetSource = new JndiObjectTargetSource();
+        jndiTargetSource.setJndiName("jms/domibus.internal.alert.queue");
+        jndiTargetSource.setExpectedType(javax.jms.Queue.class);
+        jndiTargetSource.setLookupOnStartup(false);
+        return jndiTargetSource;
     }
 
     @Bean(EARCHIVE_QUEUE)

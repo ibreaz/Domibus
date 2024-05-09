@@ -103,6 +103,11 @@ public class JMSManagerImpl implements JMSManager {
     protected DomibusPropertyProvider domibusPropertyProvider;
 
     @Override
+    public Queue getQueueByName(String name) {
+        return internalJmsManager.getQueueByName(name);
+    }
+
+    @Override
     public SortedMap<String, JMSDestination> getDestinations() {
         Map<String, InternalJMSDestination> destinations = internalJmsManager.findDestinationsGroupedByFQName();
         Map<String, InternalJMSDestination> result = new HashMap<>();

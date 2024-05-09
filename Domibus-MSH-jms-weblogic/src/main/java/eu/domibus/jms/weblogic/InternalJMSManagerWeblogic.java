@@ -19,7 +19,9 @@ import org.apache.activemq.selector.SelectorParser;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.math.NumberUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationContext;
 import org.springframework.jms.core.JmsOperations;
+import org.springframework.jndi.JndiObjectTargetSource;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import org.w3c.dom.Document;
@@ -131,6 +133,34 @@ public class InternalJMSManagerWeblogic implements InternalJMSManager {
     @Autowired
     XMLUtil xmlUtil;
 
+    @Autowired
+    private ApplicationContext applicationContext;
+
+    private final Map<String, javax.jms.Queue> queues = new HashMap<>();
+
+//    @Autowired
+//    @Qualifier(InternalJMSConstants.ALERT_MESSAGE_QUEUE) JndiObjectTargetSource alertMessageTargetSource;
+//    private javax.jms.Queue alertMessageQueue;
+
+    @Override
+    public synchronized javax.jms.Queue getQueueByName(String name) {
+        if (queues.get(name) == null) {
+            synchronized (queues) {
+                if (queues.get(name) == null) { //NOSONAR: double-check locking
+                    LOG.info("queue named [{}]==null", name);
+                    JndiObjectTargetSource jndiObjectTargetSource = applicationContext.getBean(name, JndiObjectTargetSource.class);
+                    LOG.info("jndiObjectTargetSource named [{}]==[{}]", name, jndiObjectTargetSource);
+                    javax.jms.Queue queue = (javax.jms.Queue) jndiObjectTargetSource.getTarget();
+                    LOG.info("targeted queue==[{}]", queue);
+                    queues.put(name, queue);
+                }
+            }
+        }
+        javax.jms.Queue queue = queues.get(name);
+        LOG.info("queue named [{}]==[{}]", name, queue);
+        return queue;
+    }
+
     /**
      * {@inheritDoc}
      *
@@ -204,7 +234,8 @@ public class InternalJMSManagerWeblogic implements InternalJMSManager {
      * @param destinationFQName JMS Destination fully qualified name
      * @return {@code InternalJMSDestination} internal JMSDestination object
      */
-    protected InternalJMSDestination createInternalJMSDestination(MBeanServerConnection mbsc, ObjectName jmsDestination, final String destinationFQName) {
+    protected InternalJMSDestination createInternalJMSDestination(MBeanServerConnection mbsc, ObjectName
+            jmsDestination, final String destinationFQName) {
         LOG.debug("JMS Destination [{}]", jmsDestination);
 
         try {
@@ -376,7 +407,8 @@ public class InternalJMSManagerWeblogic implements InternalJMSManager {
         return (StringUtils.isEmpty(destName)) ? destination : destName;
     }
 
-    protected Map<String, ObjectName> getQueueMap(MBeanServerConnection mbsc) throws IOException, AttributeNotFoundException, InstanceNotFoundException, MBeanException,
+    protected Map<String, ObjectName> getQueueMap(MBeanServerConnection mbsc) throws
+            IOException, AttributeNotFoundException, InstanceNotFoundException, MBeanException,
             ReflectionException {
         if (queueMap != null) {
             return queueMap;
@@ -523,7 +555,8 @@ public class InternalJMSManagerWeblogic implements InternalJMSManager {
         return null;
     }
 
-    protected InternalJmsMessage getMessageFromDestinationUsingCustomSelector(ObjectName destination, String customSelector) {
+    protected InternalJmsMessage getMessageFromDestinationUsingCustomSelector(ObjectName destination, String
+            customSelector) {
         List<InternalJmsMessage> messages = getMessagesFromDestination(destination, customSelector);
         if (!messages.isEmpty()) {
             return messages.get(0);
@@ -531,7 +564,8 @@ public class InternalJMSManagerWeblogic implements InternalJMSManager {
         return null;
     }
 
-    protected List<InternalJmsMessage> getMessagesFromDestination(final ObjectName destination, final String selectorString) {
+    protected List<InternalJmsMessage> getMessagesFromDestination(final ObjectName destination,
+                                                                  final String selectorString) {
         return jmxTemplate.query(
                 new JMXOperation() {
                     @Override
@@ -542,7 +576,8 @@ public class InternalJMSManagerWeblogic implements InternalJMSManager {
         );
     }
 
-    protected List<InternalJmsMessage> doGetMessagesFromDestination(MBeanServerConnection mbsc, String selectorString, ObjectName destination) {
+    protected List<InternalJmsMessage> doGetMessagesFromDestination(MBeanServerConnection mbsc, String
+            selectorString, ObjectName destination) {
         try {
             List<InternalJmsMessage> messages = new ArrayList<>();
             String selector = selectorString;
@@ -593,7 +628,9 @@ public class InternalJMSManagerWeblogic implements InternalJMSManager {
         }
     }
 
-    protected InternalJmsMessage getInternalJmsMessage(ObjectName destination, MBeanServerConnection mbsc, String messageCursor, CompositeData messageMetaData) throws ParserConfigurationException, SAXException, IOException, MBeanException, InstanceNotFoundException, ReflectionException {
+    protected InternalJmsMessage getInternalJmsMessage(ObjectName destination, MBeanServerConnection mbsc, String
+            messageCursor, CompositeData messageMetaData) throws
+            ParserConfigurationException, SAXException, IOException, MBeanException, InstanceNotFoundException, ReflectionException {
         InternalJmsMessage message = convertMessage(messageMetaData);
         String messageId = message.getId();
         CompositeData messageDataDetails = (CompositeData) mbsc.invoke(destination, "getMessage", new Object[]{messageCursor, messageId}, new String[]{
@@ -684,10 +721,11 @@ public class InternalJMSManagerWeblogic implements InternalJMSManager {
      * @return
      */
     @Override
-    public List<InternalJmsMessage> browseMessages(String source, String jmsType, Date fromDate, Date toDate, String selectorClause) {
+    public List<InternalJmsMessage> browseMessages(String source, String jmsType, Date fromDate, Date
+            toDate, String selectorClause) {
         if (StringUtils.isNotEmpty(selectorClause)) {
             try {
-                BooleanExpression selectorExpression =  SelectorParser.parse(selectorClause);
+                BooleanExpression selectorExpression = SelectorParser.parse(selectorClause);
             } catch (InvalidSelectorException e) {
                 throw new InternalJMSException("Invalid selector [" + source + "]", e);
             }
@@ -803,7 +841,8 @@ public class InternalJMSManagerWeblogic implements InternalJMSManager {
     }
 
 
-    protected InternalJmsMessage convertMessage(CompositeData messageData) throws IOException, SAXException, ParserConfigurationException {
+    protected InternalJmsMessage convertMessage(CompositeData messageData) throws
+            IOException, SAXException, ParserConfigurationException {
         InternalJmsMessage message = new InternalJmsMessage();
         String xmlMessage = String.valueOf(messageData.get("MessageXMLText"));
         Document xmlDocument = parseXML(xmlMessage);

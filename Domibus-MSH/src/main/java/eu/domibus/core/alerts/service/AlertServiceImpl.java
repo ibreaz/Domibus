@@ -25,6 +25,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.text.StringEscapeUtils;
 import org.slf4j.Logger;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.jndi.JndiObjectTargetSource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -78,7 +79,7 @@ public class AlertServiceImpl implements AlertService {
     private final JMSManager jmsManager;
 
     @SuppressWarnings("SpringJavaInjectionPointsAutowiringInspection")
-    private final Queue alertMessageQueue;
+    private Queue alertMessageQueue;
 
     private final AlertConfigurationService alertConfigurationService;
 
@@ -93,7 +94,6 @@ public class AlertServiceImpl implements AlertService {
                             DomibusPropertyProvider domibusPropertyProvider,
                             AlertCoreMapper alertCoreMapper,
                             JMSManager jmsManager,
-                            @Qualifier(InternalJMSConstants.ALERT_MESSAGE_QUEUE) Queue alertMessageQueue,
                             AlertConfigurationService alertConfigurationService,
                             ServerInfoService serverInfoService,
                             CommonConfigurationManager alertConfigurationManager,
@@ -103,7 +103,6 @@ public class AlertServiceImpl implements AlertService {
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.alertCoreMapper = alertCoreMapper;
         this.jmsManager = jmsManager;
-        this.alertMessageQueue = alertMessageQueue;
         this.alertConfigurationService = alertConfigurationService;
         this.serverInfoService = serverInfoService;
         this.alertConfigurationManager = alertConfigurationManager;
@@ -173,6 +172,8 @@ public class AlertServiceImpl implements AlertService {
             LOG.debug("Alert not enqueued");
             return;
         }
+
+        alertMessageQueue = jmsManager.getQueueByName(InternalJMSConstants.ALERT_MESSAGE_QUEUE);
         jmsManager.convertAndSendToQueue(alert, alertMessageQueue, ALERT_SELECTOR);
     }
 

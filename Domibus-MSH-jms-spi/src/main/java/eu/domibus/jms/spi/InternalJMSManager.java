@@ -3,6 +3,7 @@ package eu.domibus.jms.spi;
 import org.springframework.jms.core.JmsOperations;
 
 import javax.jms.Destination;
+import javax.jms.Queue;
 import javax.jms.Topic;
 import java.util.Date;
 import java.util.List;
@@ -15,6 +16,7 @@ import java.util.Map;
  * @since 3.2
  */
 public interface InternalJMSManager {
+    Queue getQueueByName(String name);
 
     Map<String, InternalJMSDestination> findDestinationsGroupedByFQName();
 
@@ -50,5 +52,4 @@ public interface InternalJMSManager {
      * @return number of messages in a JMS queue (destination)
      */
     long getDestinationCount(InternalJMSDestination internalJMSDestination);
-
 }

@@ -5,11 +5,13 @@ import eu.domibus.api.alerts.PluginEventService;
 import eu.domibus.api.jms.JMSManager;
 import eu.domibus.core.alerts.model.common.EventType;
 import eu.domibus.core.alerts.model.service.Event;
+import eu.domibus.jms.spi.InternalJMSConstants;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.jndi.JndiObjectTargetSource;
 import org.springframework.stereotype.Service;
 
 import javax.jms.Queue;
@@ -31,11 +33,10 @@ public class PluginEventServiceImpl implements PluginEventService {
 
     private final JMSManager jmsManager;
 
-    private final Queue alertMessageQueue;
+    private Queue alertMessageQueue;
 
-    public PluginEventServiceImpl(JMSManager jmsManager, @Qualifier(ALERT_MESSAGE_QUEUE) Queue alertMessageQueue) {
+    public PluginEventServiceImpl(JMSManager jmsManager) {
         this.jmsManager = jmsManager;
-        this.alertMessageQueue = alertMessageQueue;
     }
 
     public void enqueueMessageEvent(AlertEvent alertEvent) {
@@ -57,6 +58,7 @@ public class PluginEventServiceImpl implements PluginEventService {
             addDescription(alertEvent, event);
         }
 
+        alertMessageQueue = jmsManager.getQueueByName(InternalJMSConstants.ALERT_MESSAGE_QUEUE);
         jmsManager.convertAndSendToQueue(event, alertMessageQueue, EventType.PLUGIN.getQueueSelector());
         LOG.debug(PLUGIN_EVENT_ADDED_TO_THE_QUEUE, event);
     }

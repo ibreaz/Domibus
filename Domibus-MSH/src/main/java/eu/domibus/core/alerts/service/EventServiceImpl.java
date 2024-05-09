@@ -19,11 +19,13 @@ import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.pull.MpcService;
 import eu.domibus.core.pmode.provider.PModeProvider;
+import eu.domibus.jms.spi.InternalJMSConstants;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.jndi.JndiObjectTargetSource;
 import org.springframework.stereotype.Service;
 
 import javax.jms.Queue;
@@ -85,8 +87,6 @@ public class EventServiceImpl implements EventService {
     private JMSManager jmsManager;
 
     @SuppressWarnings("SpringJavaInjectionPointsAutowiringInspection")
-    @Autowired
-    @Qualifier(ALERT_MESSAGE_QUEUE)
     private Queue alertMessageQueue;
 
     @Autowired
@@ -106,6 +106,8 @@ public class EventServiceImpl implements EventService {
         event.addStringKeyValue(NEW_STATUS.name(), newStatus.name());
         event.addStringKeyValue(MESSAGE_ID.name(), messageId);
         event.addStringKeyValue(ROLE.name(), role.name());
+
+        alertMessageQueue = jmsManager.getQueueByName(InternalJMSConstants.ALERT_MESSAGE_QUEUE);
         jmsManager.convertAndSendToQueue(event, alertMessageQueue, MESSAGE_EVENT_SELECTOR);
         LOG.debug(EVENT_ADDED_TO_THE_QUEUE, event);
     }
@@ -150,6 +152,7 @@ public class EventServiceImpl implements EventService {
     }
 
     private void enqueueEvent(String selector, Event event) {
+        alertMessageQueue = jmsManager.getQueueByName(InternalJMSConstants.ALERT_MESSAGE_QUEUE);
         jmsManager.convertAndSendToQueue(event, alertMessageQueue, selector);
         LOG.debug(EVENT_ADDED_TO_THE_QUEUE, event);
     }
@@ -292,6 +295,7 @@ public class EventServiceImpl implements EventService {
         entity.setLastAlertDate(LocalDate.now());
         eventDao.update(entity);
 
+        alertMessageQueue = jmsManager.getQueueByName(InternalJMSConstants.ALERT_MESSAGE_QUEUE);
         jmsManager.convertAndSendToQueue(event, alertMessageQueue, eventType.getQueueSelector());
 
         LOG.securityInfo(eventType.getSecurityMessageCode(), user.getUserName(), event.findOptionalProperty(PasswordExpirationEventProperties.EXPIRATION_DATE.name()));

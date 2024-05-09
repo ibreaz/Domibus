@@ -78,9 +78,6 @@ public class AlertServiceImpl implements AlertService {
 
     private final JMSManager jmsManager;
 
-    @SuppressWarnings("SpringJavaInjectionPointsAutowiringInspection")
-    private Queue alertMessageQueue;
-
     private final AlertConfigurationService alertConfigurationService;
 
     private final ServerInfoService serverInfoService;
@@ -173,7 +170,7 @@ public class AlertServiceImpl implements AlertService {
             return;
         }
 
-        alertMessageQueue = jmsManager.getQueueByName(InternalJMSConstants.ALERT_MESSAGE_QUEUE);
+        Queue alertMessageQueue = jmsManager.getQueueByName(InternalJMSConstants.ALERT_MESSAGE_QUEUE);
         jmsManager.convertAndSendToQueue(alert, alertMessageQueue, ALERT_SELECTOR);
     }
 

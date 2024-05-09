@@ -86,9 +86,6 @@ public class EventServiceImpl implements EventService {
     @Autowired
     private JMSManager jmsManager;
 
-    @SuppressWarnings("SpringJavaInjectionPointsAutowiringInspection")
-    private Queue alertMessageQueue;
-
     @Autowired
     protected MpcService mpcService;
 
@@ -107,7 +104,7 @@ public class EventServiceImpl implements EventService {
         event.addStringKeyValue(MESSAGE_ID.name(), messageId);
         event.addStringKeyValue(ROLE.name(), role.name());
 
-        alertMessageQueue = jmsManager.getQueueByName(InternalJMSConstants.ALERT_MESSAGE_QUEUE);
+        Queue alertMessageQueue = jmsManager.getQueueByName(InternalJMSConstants.ALERT_MESSAGE_QUEUE);
         jmsManager.convertAndSendToQueue(event, alertMessageQueue, MESSAGE_EVENT_SELECTOR);
         LOG.debug(EVENT_ADDED_TO_THE_QUEUE, event);
     }
@@ -152,7 +149,7 @@ public class EventServiceImpl implements EventService {
     }
 
     private void enqueueEvent(String selector, Event event) {
-        alertMessageQueue = jmsManager.getQueueByName(InternalJMSConstants.ALERT_MESSAGE_QUEUE);
+        Queue alertMessageQueue = jmsManager.getQueueByName(InternalJMSConstants.ALERT_MESSAGE_QUEUE);
         jmsManager.convertAndSendToQueue(event, alertMessageQueue, selector);
         LOG.debug(EVENT_ADDED_TO_THE_QUEUE, event);
     }
@@ -295,7 +292,7 @@ public class EventServiceImpl implements EventService {
         entity.setLastAlertDate(LocalDate.now());
         eventDao.update(entity);
 
-        alertMessageQueue = jmsManager.getQueueByName(InternalJMSConstants.ALERT_MESSAGE_QUEUE);
+        Queue alertMessageQueue = jmsManager.getQueueByName(InternalJMSConstants.ALERT_MESSAGE_QUEUE);
         jmsManager.convertAndSendToQueue(event, alertMessageQueue, eventType.getQueueSelector());
 
         LOG.securityInfo(eventType.getSecurityMessageCode(), user.getUserName(), event.findOptionalProperty(PasswordExpirationEventProperties.EXPIRATION_DATE.name()));

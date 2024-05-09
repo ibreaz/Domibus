@@ -33,8 +33,6 @@ public class PluginEventServiceImpl implements PluginEventService {
 
     private final JMSManager jmsManager;
 
-    private Queue alertMessageQueue;
-
     public PluginEventServiceImpl(JMSManager jmsManager) {
         this.jmsManager = jmsManager;
     }
@@ -58,7 +56,7 @@ public class PluginEventServiceImpl implements PluginEventService {
             addDescription(alertEvent, event);
         }
 
-        alertMessageQueue = jmsManager.getQueueByName(InternalJMSConstants.ALERT_MESSAGE_QUEUE);
+        Queue alertMessageQueue = jmsManager.getQueueByName(InternalJMSConstants.ALERT_MESSAGE_QUEUE);
         jmsManager.convertAndSendToQueue(event, alertMessageQueue, EventType.PLUGIN.getQueueSelector());
         LOG.debug(PLUGIN_EVENT_ADDED_TO_THE_QUEUE, event);
     }

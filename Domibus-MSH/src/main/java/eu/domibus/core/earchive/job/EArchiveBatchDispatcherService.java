@@ -13,6 +13,7 @@ import eu.domibus.core.earchive.EArchiveBatchUserMessage;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.jms.spi.InternalJMSConstants;
+import eu.domibus.jms.spi.JMSQueueFactory;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
@@ -39,18 +40,18 @@ public class EArchiveBatchDispatcherService {
 
     private final JMSManager jmsManager;
 
-    private final Queue eArchiveQueue;
+    private final JMSQueueFactory eArchiveQueueFactory;
 
     private final DomibusPropertyProvider domibusPropertyProvider;
 
     private final EArchivingJobService eArchivingJobService;
 
     public EArchiveBatchDispatcherService(JMSManager jmsManager,
-                                          @Qualifier(InternalJMSConstants.EARCHIVE_QUEUE) Queue eArchiveQueue,
+                                          @Qualifier(InternalJMSConstants.EARCHIVE_QUEUE + "Factory") JMSQueueFactory eArchiveQueueFactory,
                                           DomibusPropertyProvider domibusPropertyProvider,
                                           EArchivingJobService eArchivingJobService) {
         this.jmsManager = jmsManager;
-        this.eArchiveQueue = eArchiveQueue;
+        this.eArchiveQueueFactory = eArchiveQueueFactory;
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.eArchivingJobService = eArchivingJobService;
     }
@@ -160,7 +161,7 @@ public class EArchiveBatchDispatcherService {
                 .property(MessageConstants.BATCH_ENTITY_ID, String.valueOf(eArchiveBatch.getEntityId()))
                 .property(MessageConstants.DOMAIN, getDomainCode(domain))
                 .type(jmsType)
-                .build(), eArchiveQueue);
+                .build(), eArchiveQueueFactory.getQueue());
     }
 
     private String getDomainCode(Domain domain) {

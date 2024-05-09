@@ -15,6 +15,7 @@ import eu.domibus.core.message.pull.PullReceiptListener;
 import eu.domibus.core.message.retention.RetentionListener;
 import eu.domibus.core.message.splitandjoin.LargeMessageSenderListener;
 import eu.domibus.core.message.splitandjoin.SplitAndJoinListener;
+import eu.domibus.jms.spi.JMSQueueFactory;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.MessageConstants;
@@ -72,8 +73,8 @@ public class MessageListenerContainerConfiguration {
     private Queue sendPullReceiptQueue;
 
     @Autowired
-    @Qualifier(EARCHIVE_QUEUE)
-    private Queue eArchiveQueue;
+    @Qualifier(EARCHIVE_QUEUE + "Factory")
+    private JMSQueueFactory eArchiveQueueFactory;
 
     @Autowired
     @Qualifier(EARCHIVE_NOTIFICATION_QUEUE)
@@ -204,7 +205,7 @@ public class MessageListenerContainerConfiguration {
     public DefaultMessageListenerContainer createEArchiveListener(Domain domain) {
         LOG.debug("Instantiating the createEArchiveListener for domain [{}]", domain);
         DefaultMessageListenerContainer defaultMessageListenerContainer =
-                createDefaultMessageListenerContainer(domain, connectionFactory, eArchiveQueue, eArchiveListener, DOMIBUS_EARCHIVE_QUEUE_CONCURRENCY
+                createDefaultMessageListenerContainer(domain, connectionFactory, eArchiveQueueFactory.getQueue(), eArchiveListener, DOMIBUS_EARCHIVE_QUEUE_CONCURRENCY
                 );
         defaultMessageListenerContainer.setErrorHandler(eArchiveErrorHandler);
         return defaultMessageListenerContainer;

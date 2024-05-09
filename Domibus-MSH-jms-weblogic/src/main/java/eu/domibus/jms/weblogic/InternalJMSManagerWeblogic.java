@@ -138,10 +138,6 @@ public class InternalJMSManagerWeblogic implements InternalJMSManager {
 
     private final Map<String, javax.jms.Queue> queues = new HashMap<>();
 
-//    @Autowired
-//    @Qualifier(InternalJMSConstants.ALERT_MESSAGE_QUEUE) JndiObjectTargetSource alertMessageTargetSource;
-//    private javax.jms.Queue alertMessageQueue;
-
     @Override
     public synchronized javax.jms.Queue getQueueByName(String name) {
         if (queues.get(name) == null) {

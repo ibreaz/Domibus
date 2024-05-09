@@ -3,6 +3,7 @@ package eu.domibus.jms.weblogic;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.jms.spi.InternalJMSConstants;
+import eu.domibus.jms.spi.JMSQueueFactory;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -100,19 +101,12 @@ public class DomibusJMSWebLogicQueueConfiguration {
 
     @Bean(ALERT_MESSAGE_QUEUE)
     public JndiObjectTargetSource alertMessageQueue() {
-        JndiObjectTargetSource jndiTargetSource = new JndiObjectTargetSource();
-        jndiTargetSource.setJndiName("jms/domibus.internal.alert.queue");
-        jndiTargetSource.setExpectedType(javax.jms.Queue.class);
-        jndiTargetSource.setLookupOnStartup(false);
-        return jndiTargetSource;
+        return getJndiObjectTargetSource("jms/domibus.internal.alert.queue");
     }
 
     @Bean(EARCHIVE_QUEUE)
-    public JndiObjectFactoryBean eArchiveQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
-        jndiObjectFactoryBean.setJndiName("jms/domibus.internal.earchive.queue");
-        jndiObjectFactoryBean.setExpectedType(Queue.class);
-        return jndiObjectFactoryBean;
+    public JndiObjectTargetSource eArchiveQueue() {
+        return getJndiObjectTargetSource("jms/domibus.internal.earchive.queue");
     }
 
     @Bean(EARCHIVE_NOTIFICATION_QUEUE)
@@ -161,5 +155,13 @@ public class DomibusJMSWebLogicQueueConfiguration {
         result.setCache(true);
         result.setFallbackToDynamicDestination(false);
         return result;
+    }
+
+    private JndiObjectTargetSource getJndiObjectTargetSource(String jndiName) {
+        JndiObjectTargetSource jndiTargetSource = new JndiObjectTargetSource();
+        jndiTargetSource.setJndiName(jndiName);
+        jndiTargetSource.setExpectedType(Queue.class);
+        jndiTargetSource.setLookupOnStartup(false);
+        return jndiTargetSource;
     }
 }

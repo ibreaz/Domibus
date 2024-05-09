@@ -15,7 +15,7 @@ import eu.domibus.core.message.pull.PullReceiptListener;
 import eu.domibus.core.message.retention.RetentionListener;
 import eu.domibus.core.message.splitandjoin.LargeMessageSenderListener;
 import eu.domibus.core.message.splitandjoin.SplitAndJoinListener;
-import eu.domibus.jms.spi.JMSQueueFactory;
+import eu.domibus.jms.spi.JMSQueueHolder;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.MessageConstants;
@@ -74,7 +74,7 @@ public class MessageListenerContainerConfiguration {
 
     @Autowired
     @Qualifier(EARCHIVE_QUEUE + "Factory")
-    private JMSQueueFactory eArchiveQueueFactory;
+    private JMSQueueHolder eArchiveQueueFactory;
 
     @Autowired
     @Qualifier(EARCHIVE_NOTIFICATION_QUEUE)

@@ -3,7 +3,6 @@ package eu.domibus.jms.weblogic;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.jms.spi.InternalJMSConstants;
-import eu.domibus.jms.spi.JMSQueueFactory;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;

@@ -1,6 +1,6 @@
 package eu.domibus.jms.weblogic;
 
-import eu.domibus.jms.spi.JMSQueueFactory;
+import eu.domibus.jms.spi.JMSQueueHolder;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -17,14 +17,14 @@ import static eu.domibus.jms.spi.InternalJMSConstants.EARCHIVE_QUEUE;
  */
 @Component
 @Qualifier(EARCHIVE_QUEUE + "Factory")
-public class EArchiveQueueFactoryWeblogic implements JMSQueueFactory {
-    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(EArchiveQueueFactoryWeblogic.class);
+public class EArchiveQueueHolderWeblogic implements JMSQueueHolder {
+    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(EArchiveQueueHolderWeblogic.class);
 
     private Queue queue = null;
 
     private final JndiObjectTargetSource targetSource;
 
-    public EArchiveQueueFactoryWeblogic(@Qualifier(EARCHIVE_QUEUE) JndiObjectTargetSource targetSource) {
+    public EArchiveQueueHolderWeblogic(@Qualifier(EARCHIVE_QUEUE) JndiObjectTargetSource targetSource) {
         this.targetSource = targetSource;
     }
 

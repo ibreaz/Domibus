@@ -13,7 +13,7 @@ import eu.domibus.core.earchive.EArchiveBatchUserMessage;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.jms.spi.InternalJMSConstants;
-import eu.domibus.jms.spi.JMSQueueFactory;
+import eu.domibus.jms.spi.JMSQueueHolder;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
@@ -23,7 +23,6 @@ import org.apache.commons.lang3.BooleanUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
-import javax.jms.Queue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -40,14 +39,14 @@ public class EArchiveBatchDispatcherService {
 
     private final JMSManager jmsManager;
 
-    private final JMSQueueFactory eArchiveQueueFactory;
+    private final JMSQueueHolder eArchiveQueueFactory;
 
     private final DomibusPropertyProvider domibusPropertyProvider;
 
     private final EArchivingJobService eArchivingJobService;
 
     public EArchiveBatchDispatcherService(JMSManager jmsManager,
-                                          @Qualifier(InternalJMSConstants.EARCHIVE_QUEUE + "Factory") JMSQueueFactory eArchiveQueueFactory,
+                                          @Qualifier(InternalJMSConstants.EARCHIVE_QUEUE + "Factory") JMSQueueHolder eArchiveQueueFactory,
                                           DomibusPropertyProvider domibusPropertyProvider,
                                           EArchivingJobService eArchivingJobService) {
         this.jmsManager = jmsManager;

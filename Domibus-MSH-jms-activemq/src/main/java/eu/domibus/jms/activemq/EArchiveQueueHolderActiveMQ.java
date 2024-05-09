@@ -1,6 +1,6 @@
 package eu.domibus.jms.activemq;
 
-import eu.domibus.jms.spi.JMSQueueFactory;
+import eu.domibus.jms.spi.JMSQueueHolder;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
@@ -16,11 +16,11 @@ import static eu.domibus.jms.spi.InternalJMSConstants.EARCHIVE_QUEUE;
  */
 @Component
 @Qualifier(EARCHIVE_QUEUE + "Factory")
-public class EArchiveQueueFactoryActiveMQ implements JMSQueueFactory {
+public class EArchiveQueueHolderActiveMQ implements JMSQueueHolder {
 
     private final Queue queue;
 
-    public EArchiveQueueFactoryActiveMQ(@Qualifier(EARCHIVE_QUEUE) Queue queue) {
+    public EArchiveQueueHolderActiveMQ(@Qualifier(EARCHIVE_QUEUE) Queue queue) {
         this.queue = queue;
     }
 

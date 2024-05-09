@@ -8,7 +8,7 @@ import javax.jms.Queue;
  * @author Ion Perpegel
  * @since 5.0.9
  */
-public interface JMSQueueFactory {
+public interface JMSQueueHolder {
 
     Queue getQueue();
 

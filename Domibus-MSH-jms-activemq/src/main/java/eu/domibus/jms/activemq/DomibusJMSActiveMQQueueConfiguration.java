@@ -60,18 +60,18 @@ public class DomibusJMSActiveMQQueueConfiguration {
     }
 
     @Bean(InternalJMSConstants.EARCHIVE_NOTIFICATION_DLQ)
-    public ActiveMQQueue eArchiveNotificationDLQ() {
-        return new ActiveMQQueue("domibus.internal.earchive.notification.dlq");
+    public JMSQueueHolder eArchiveNotificationDLQ() {
+        return new QueueHolderActiveMQ("domibus.internal.earchive.notification.dlq");
     }
 
     @Bean(InternalJMSConstants.NOTIFY_BACKEND_QUEUE)
-    public ActiveMQQueue notifyBackendQueue() {
-        return new ActiveMQQueue("domibus.internal.notification.queue");
+    public JMSQueueHolder notifyBackendQueue() {
+        return new QueueHolderActiveMQ("domibus.internal.notification.queue");
     }
 
     @Bean(InternalJMSConstants.UNKNOWN_RECEIVER_QUEUE)
-    public ActiveMQQueue unknownReceiverQueue() {
-        return new ActiveMQQueue("domibus.internal.notification.unknown");
+    public JMSQueueHolder unknownReceiverQueue() {
+        return new QueueHolderActiveMQ("domibus.internal.notification.unknown");
     }
 
     @Bean(InternalJMSConstants.CLUSTER_COMMAND_TOPIC)

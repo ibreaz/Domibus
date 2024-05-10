@@ -115,27 +115,18 @@ public class DomibusJMSWebLogicQueueConfiguration {
     }
 
     @Bean(EARCHIVE_NOTIFICATION_DLQ)
-    public JndiObjectFactoryBean eArchiveNotificationDLQ() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
-        jndiObjectFactoryBean.setJndiName("jms/domibus.internal.earchive.notification.dlq");
-        jndiObjectFactoryBean.setExpectedType(Queue.class);
-        return jndiObjectFactoryBean;
+    public JMSQueueHolder eArchiveNotificationDLQ() {
+        return new QueueHolderWeblogic("jms/domibus.internal.earchive.notification.dlq");
     }
 
-    @Bean(NOTIFY_BACKEND_QUEUE)
-    public JndiObjectFactoryBean notifyBackendQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
-        jndiObjectFactoryBean.setJndiName("jms/domibus.internal.notification.queue");
-        jndiObjectFactoryBean.setExpectedType(Queue.class);
-        return jndiObjectFactoryBean;
+    @Bean(NOTIFY_BACKEND_QUEUE) // where is it used???
+    public JMSQueueHolder notifyBackendQueue() {
+        return new QueueHolderWeblogic("jms/domibus.internal.notification.queue");
     }
 
     @Bean(UNKNOWN_RECEIVER_QUEUE)
-    public JndiObjectFactoryBean unknownReceiverQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
-        jndiObjectFactoryBean.setJndiName("jms/domibus.internal.notification.unknown");
-        jndiObjectFactoryBean.setExpectedType(Queue.class);
-        return jndiObjectFactoryBean;
+    public JMSQueueHolder unknownReceiverQueue() {
+        return new QueueHolderWeblogic("jms/domibus.internal.notification.unknown");
     }
 
     @Bean(CLUSTER_COMMAND_TOPIC)

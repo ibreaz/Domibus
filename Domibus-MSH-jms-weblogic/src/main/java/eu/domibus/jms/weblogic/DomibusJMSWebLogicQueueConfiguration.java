@@ -3,6 +3,7 @@ package eu.domibus.jms.weblogic;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.jms.spi.InternalJMSConstants;
+import eu.domibus.jms.spi.JMSQueueHolder;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -109,11 +110,8 @@ public class DomibusJMSWebLogicQueueConfiguration {
     }
 
     @Bean(EARCHIVE_NOTIFICATION_QUEUE)
-    public JndiObjectFactoryBean eArchiveNotificationQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
-        jndiObjectFactoryBean.setJndiName("jms/domibus.internal.earchive.notification.queue");
-        jndiObjectFactoryBean.setExpectedType(Queue.class);
-        return jndiObjectFactoryBean;
+    public JMSQueueHolder eArchiveNotificationQueueHolder() {
+        return new QueueHolderWeblogic("jms/domibus.internal.earchive.notification.queue");
     }
 
     @Bean(EARCHIVE_NOTIFICATION_DLQ)

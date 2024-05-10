@@ -13,6 +13,7 @@ import eu.domibus.core.message.UserMessageLogDefaultService;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.jms.spi.InternalJMSConstants;
+import eu.domibus.jms.spi.JMSQueueHolder;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
@@ -66,14 +67,14 @@ public class EArchivingDefaultService implements DomibusEArchiveService {
 
     private final JMSManager jmsManager;
 
-    private final Queue eArchiveNotificationQueue;
+    private final JMSQueueHolder eArchiveNotificationQueue;
 
     public EArchivingDefaultService(EArchiveBatchStartDao eArchiveBatchStartDao,
                                     @Lazy UserMessageLogDefaultService userMessageLogDefaultService,
                                     EArchiveBatchDao eArchiveBatchDao,
                                     EArchiveBatchUserMessageDao eArchiveBatchUserMessageDao,
                                     JMSManager jmsManager,
-                                    @Qualifier(InternalJMSConstants.EARCHIVE_NOTIFICATION_QUEUE) Queue eArchiveNotificationQueue,
+                                    @Qualifier(InternalJMSConstants.EARCHIVE_NOTIFICATION_QUEUE) JMSQueueHolder eArchiveNotificationQueue,
                                     EArchiveBatchMapper eArchiveBatchMapper,
                                     EArchiveBatchDispatcherService eArchiveBatchDispatcherService,
                                     EArchivingRetentionService eArchivingRetentionService,
@@ -259,7 +260,7 @@ public class EArchivingDefaultService implements DomibusEArchiveService {
                 .property(MessageConstants.BATCH_ID, eArchiveBatchByBatchId.getBatchId())
                 .property(MessageConstants.BATCH_ENTITY_ID, String.valueOf(eArchiveBatchByBatchId.getEntityId()))
                 .property(MessageConstants.NOTIFICATION_TYPE, type.name())
-                .build(), eArchiveNotificationQueue);
+                .build(), eArchiveNotificationQueue.getQueue());
     }
 
     @Transactional

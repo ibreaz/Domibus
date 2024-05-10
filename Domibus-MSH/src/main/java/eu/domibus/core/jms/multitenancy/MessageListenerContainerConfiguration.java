@@ -78,7 +78,7 @@ public class MessageListenerContainerConfiguration {
 
     @Autowired
     @Qualifier(EARCHIVE_NOTIFICATION_QUEUE)
-    private Queue eArchiveNotificationQueue;
+    private JMSQueueHolder eArchiveNotificationQueue;
 
     @Autowired
     @Qualifier(EARCHIVE_NOTIFICATION_DLQ)
@@ -215,7 +215,7 @@ public class MessageListenerContainerConfiguration {
     @Scope(BeanDefinition.SCOPE_PROTOTYPE)
     public DefaultMessageListenerContainer createEArchiveNotificationListener(Domain domain) {
         LOG.debug("Instantiating the createEArchiveNotificationListener for domain [{}]", domain);
-        return createDefaultMessageListenerContainer(domain, connectionFactory, eArchiveNotificationQueue,
+        return createDefaultMessageListenerContainer(domain, connectionFactory, eArchiveNotificationQueue.getQueue(),
                 eArchiveNotificationListener, DOMIBUS_EARCHIVE_NOTIFICATION_QUEUE_CONCURRENCY
         );
     }

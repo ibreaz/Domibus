@@ -25,7 +25,7 @@ public class EArchiveQueueHolderActiveMQ implements JMSQueueHolder {
     }
 
     @Override
-    public synchronized Queue getQueue() {
+    public Queue getQueue() {
         return queue;
     }
 }

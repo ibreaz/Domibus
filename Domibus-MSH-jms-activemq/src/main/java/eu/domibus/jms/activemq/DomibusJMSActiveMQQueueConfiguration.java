@@ -1,8 +1,7 @@
 package eu.domibus.jms.activemq;
 
 import eu.domibus.jms.spi.InternalJMSConstants;
-import eu.domibus.logging.DomibusLogger;
-import eu.domibus.logging.DomibusLoggerFactory;
+import eu.domibus.jms.spi.JMSQueueHolder;
 import org.apache.activemq.command.ActiveMQQueue;
 import org.apache.activemq.command.ActiveMQTopic;
 import org.springframework.context.annotation.Bean;
@@ -56,8 +55,8 @@ public class DomibusJMSActiveMQQueueConfiguration {
     }
 
     @Bean(InternalJMSConstants.EARCHIVE_NOTIFICATION_QUEUE)
-    public ActiveMQQueue eArchiveNotificationQueue() {
-        return new ActiveMQQueue("domibus.internal.earchive.notification.queue");
+    public JMSQueueHolder eArchiveNotificationQueue() {
+        return new QueueHolderActiveMQ("domibus.internal.earchive.notification.queue");
     }
 
     @Bean(InternalJMSConstants.EARCHIVE_NOTIFICATION_DLQ)

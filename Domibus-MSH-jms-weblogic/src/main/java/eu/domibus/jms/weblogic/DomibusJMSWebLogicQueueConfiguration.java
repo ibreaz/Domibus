@@ -106,8 +106,8 @@ public class DomibusJMSWebLogicQueueConfiguration {
     }
 
     @Bean(EARCHIVE_QUEUE)
-    public JndiObjectTargetSource eArchiveQueue() {
-        return getJndiObjectTargetSource("jms/domibus.internal.earchive.queue");
+    public JMSQueueHolder eArchiveQueue() {
+        return new QueueHolderWeblogic("jms/domibus.internal.earchive.queue");
     }
 
     @Bean(EARCHIVE_NOTIFICATION_QUEUE)

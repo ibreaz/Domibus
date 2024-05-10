@@ -2,6 +2,8 @@ package eu.domibus.core.clustering;
 
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.jms.activemq.QueueHolderActiveMQ;
+import eu.domibus.jms.activemq.TopicHolderActiveMQ;
 import mockit.Expectations;
 import mockit.Injectable;
 import mockit.Tested;
@@ -13,6 +15,7 @@ import org.springframework.jms.listener.DefaultMessageListenerContainer;
 import org.springframework.jms.support.destination.JndiDestinationResolver;
 
 import javax.jms.ConnectionFactory;
+import javax.jms.Queue;
 import javax.jms.Topic;
 import java.util.Optional;
 
@@ -37,7 +40,8 @@ public class ControllerListenerConfigurationTest {
             result = "2-3";
         }};
 
-        DefaultMessageListenerContainer defaultMessageListenerContainer = controllerListenerConfiguration.createDefaultMessageListenerContainer(connectionFactory, destination, messageListener, internalDestinationResolver, domibusPropertyProvider);
+        DefaultMessageListenerContainer defaultMessageListenerContainer = controllerListenerConfiguration.createDefaultMessageListenerContainer
+                (connectionFactory, new TopicHolderActiveMQ(destination), messageListener, internalDestinationResolver, domibusPropertyProvider);
         Assert.assertEquals(2, defaultMessageListenerContainer.getConcurrentConsumers());
         Assert.assertEquals(3, defaultMessageListenerContainer.getMaxConcurrentConsumers());
         Assert.assertEquals(destination, defaultMessageListenerContainer.getDestination());

@@ -9,6 +9,7 @@ import eu.domibus.api.jms.JmsMessage;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.property.DomibusConfigurationService;
+import eu.domibus.jms.spi.JMSTopicHolder;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.MessageConstants;
@@ -31,13 +32,13 @@ public class SignalServiceImpl implements SignalService {
 
     protected final JMSManager jmsManager;
 
-    protected final Topic clusterCommandTopic;
+    protected final JMSTopicHolder clusterCommandTopic;
 
     protected final DomainContextProvider domainContextProvider;
 
     protected final DomibusConfigurationService domibusConfigurationService;
 
-    public SignalServiceImpl(JMSManager jmsManager, Topic clusterCommandTopic, DomainContextProvider domainContextProvider, DomibusConfigurationService domibusConfigurationService) {
+    public SignalServiceImpl(JMSManager jmsManager, JMSTopicHolder clusterCommandTopic, DomainContextProvider domainContextProvider, DomibusConfigurationService domibusConfigurationService) {
         this.jmsManager = jmsManager;
 
         this.clusterCommandTopic = clusterCommandTopic;
@@ -120,7 +121,7 @@ public class SignalServiceImpl implements SignalService {
         JmsMessage jmsMessage = JMSMessageBuilder.create().properties(commandProperties).build();
 
         // Sends a command message to topic cluster
-        jmsManager.sendMessageToTopic(jmsMessage, clusterCommandTopic, true);
+        jmsManager.sendMessageToTopic(jmsMessage, clusterCommandTopic.getQueue(), true);
     }
 
     @Override

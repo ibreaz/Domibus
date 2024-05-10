@@ -1,12 +1,12 @@
 package eu.domibus.core.earchive.job;
 
+import eu.domibus.api.earchive.DomibusEArchiveException;
 import eu.domibus.api.earchive.EArchiveBatchStatus;
 import eu.domibus.api.earchive.EArchiveRequestType;
 import eu.domibus.api.jms.JMSManager;
 import eu.domibus.api.jms.JMSMessageBuilder;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.property.DomibusPropertyProvider;
-import eu.domibus.api.earchive.DomibusEArchiveException;
 import eu.domibus.core.earchive.EArchiveBatchEntity;
 import eu.domibus.core.earchive.EArchiveBatchStart;
 import eu.domibus.core.earchive.EArchiveBatchUserMessage;
@@ -46,7 +46,7 @@ public class EArchiveBatchDispatcherService {
     private final EArchivingJobService eArchivingJobService;
 
     public EArchiveBatchDispatcherService(JMSManager jmsManager,
-                                          @Qualifier(InternalJMSConstants.EARCHIVE_QUEUE + "Factory") JMSQueueHolder eArchiveQueueFactory,
+                                          @Qualifier(InternalJMSConstants.EARCHIVE_QUEUE) JMSQueueHolder eArchiveQueueFactory,
                                           DomibusPropertyProvider domibusPropertyProvider,
                                           EArchivingJobService eArchivingJobService) {
         this.jmsManager = jmsManager;
@@ -123,7 +123,7 @@ public class EArchiveBatchDispatcherService {
     }
 
     public EArchiveBatchEntity createBatchAndEnqueue(long lastEntityIdTreated, Domain domain, EArchiveRequestType requestType, List<EArchiveBatchUserMessage> messagesForArchivingAsc) {
-        EArchiveBatchEntity eArchiveBatch = eArchivingJobService.createEArchiveBatchWithMessages(lastEntityIdTreated,  messagesForArchivingAsc, requestType);
+        EArchiveBatchEntity eArchiveBatch = eArchivingJobService.createEArchiveBatchWithMessages(lastEntityIdTreated, messagesForArchivingAsc, requestType);
 
         enqueueEArchive(eArchiveBatch, domain, EArchiveBatchStatus.EXPORTED.name());
         LOG.businessInfo(DomibusMessageCode.BUS_ARCHIVE_BATCH_CREATE, requestType, eArchiveBatch.getBatchId());

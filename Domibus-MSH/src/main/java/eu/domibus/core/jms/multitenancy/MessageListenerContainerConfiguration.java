@@ -73,7 +73,7 @@ public class MessageListenerContainerConfiguration {
     private Queue sendPullReceiptQueue;
 
     @Autowired
-    @Qualifier(EARCHIVE_QUEUE + "Factory")
+    @Qualifier(EARCHIVE_QUEUE)
     private JMSQueueHolder eArchiveQueueFactory;
 
     @Autowired

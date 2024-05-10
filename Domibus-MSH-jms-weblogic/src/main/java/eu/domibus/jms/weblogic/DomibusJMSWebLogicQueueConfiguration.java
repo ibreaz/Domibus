@@ -4,6 +4,7 @@ import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.jms.spi.InternalJMSConstants;
 import eu.domibus.jms.spi.JMSQueueHolder;
+import eu.domibus.jms.spi.JMSTopicHolder;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -15,9 +16,9 @@ import org.springframework.jndi.JndiObjectTargetSource;
 
 import javax.jms.ConnectionFactory;
 import javax.jms.Queue;
-import javax.jms.Topic;
 
-import static eu.domibus.common.DomibusJMSConstants.*;
+import static eu.domibus.common.DomibusJMSConstants.DOMIBUS_JMS_CACHING_CONNECTION_FACTORY;
+import static eu.domibus.common.DomibusJMSConstants.DOMIBUS_JMS_CONNECTION_FACTORY;
 import static eu.domibus.jms.spi.InternalJMSConstants.*;
 
 /**
@@ -31,7 +32,7 @@ public class DomibusJMSWebLogicQueueConfiguration {
 
     @Bean(DOMIBUS_JMS_CACHING_CONNECTION_FACTORY)
     public ConnectionFactory cachingConnectionFactory(@Qualifier(DOMIBUS_JMS_CONNECTION_FACTORY) ConnectionFactory weblogicConnectionFactory,
-                                               DomibusPropertyProvider domibusPropertyProvider) {
+                                                      DomibusPropertyProvider domibusPropertyProvider) {
         DomibusCachingConnectionFactory cachingConnectionFactory = new DomibusCachingConnectionFactory();
         Integer sessionCacheSize = domibusPropertyProvider.getIntegerProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_CONNECTION_FACTORY_SESSION_CACHE_SIZE);
         LOGGER.debug("Using session cache size for connection factory [{}]", sessionCacheSize);
@@ -130,11 +131,8 @@ public class DomibusJMSWebLogicQueueConfiguration {
     }
 
     @Bean(CLUSTER_COMMAND_TOPIC)
-    public JndiObjectFactoryBean clusterCommandTopic() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
-        jndiObjectFactoryBean.setJndiName("jms/domibus.internal.command");
-        jndiObjectFactoryBean.setExpectedType(Topic.class);
-        return jndiObjectFactoryBean;
+    public JMSTopicHolder clusterCommandTopic() {
+        return new TopicHolderWeblogic("jms/domibus.internal.command");
     }
 
     @Bean("internalDestinationResolver")

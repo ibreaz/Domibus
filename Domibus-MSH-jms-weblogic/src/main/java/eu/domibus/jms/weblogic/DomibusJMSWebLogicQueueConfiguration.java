@@ -85,19 +85,13 @@ public class DomibusJMSWebLogicQueueConfiguration {
     }
 
     @Bean(SEND_PULL_RECEIPT_QUEUE)
-    public JndiObjectFactoryBean sendPullReceiptQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
-        jndiObjectFactoryBean.setJndiName("jms/domibus.internal.pull.receipt.queue");
-        jndiObjectFactoryBean.setExpectedType(Queue.class);
-        return jndiObjectFactoryBean;
+    public JMSQueueHolder sendPullReceiptQueue() {
+        return new QueueHolderWeblogic("jms/domibus.internal.pull.receipt.queue");
     }
 
     @Bean(RETENTION_MESSAGE_QUEUE)
-    public JndiObjectFactoryBean retentionMessageQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
-        jndiObjectFactoryBean.setJndiName("jms/domibus.internal.retentionMessage.queue");
-        jndiObjectFactoryBean.setExpectedType(Queue.class);
-        return jndiObjectFactoryBean;
+    public JMSQueueHolder retentionMessageQueue() {
+        return new QueueHolderWeblogic("jms/domibus.internal.retentionMessage.queue");
     }
 
     @Bean(ALERT_MESSAGE_QUEUE)

@@ -6,8 +6,8 @@ import eu.domibus.api.jms.JmsMessage;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.model.UserMessageLogDto;
-import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.payload.PartInfoService;
+import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.message.UserMessageDefaultService;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.message.UserMessageServiceHelper;
@@ -15,6 +15,7 @@ import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.core.pmode.provider.PModeProvider;
+import eu.domibus.jms.spi.JMSQueueHolder;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.collections.CollectionUtils;
@@ -25,7 +26,6 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import javax.jms.Queue;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -64,7 +64,7 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
 
     @Autowired
     @Qualifier(RETENTION_MESSAGE_QUEUE)
-    private Queue retentionMessageQueue;
+    private JMSQueueHolder retentionMessageQueue;
 
     @Autowired
     private UserMessageDefaultService userMessageDefaultService;
@@ -255,7 +255,7 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
                     .property(FINAL_RECIPIENT, messageLogDto.getProperties().get(FINAL_RECIPIENT))
                     .property(ORIGINAL_SENDER, messageLogDto.getProperties().get(ORIGINAL_SENDER))
                     .build();
-            jmsManager.sendMessageToQueue(message, retentionMessageQueue);
+            jmsManager.sendMessageToQueue(message, retentionMessageQueue.getQueue());
         });
     }
 
@@ -275,7 +275,7 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
                     .property(FINAL_RECIPIENT, properties.get(FINAL_RECIPIENT))
                     .property(ORIGINAL_SENDER, properties.get(ORIGINAL_SENDER))
                     .build();
-            jmsManager.sendMessageToQueue(message, retentionMessageQueue);
+            jmsManager.sendMessageToQueue(message, retentionMessageQueue.getQueue());
         });
     }
 

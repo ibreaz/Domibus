@@ -36,13 +36,13 @@ public class DomibusJMSActiveMQQueueConfiguration {
     }
 
     @Bean(InternalJMSConstants.SEND_PULL_RECEIPT_QUEUE)
-    public ActiveMQQueue sendPullReceiptQueue() {
-        return new ActiveMQQueue("domibus.internal.pull.receipt.queue");
+    public JMSQueueHolder sendPullReceiptQueue() {
+        return new QueueHolderActiveMQ("domibus.internal.pull.receipt.queue");
     }
 
     @Bean(InternalJMSConstants.RETENTION_MESSAGE_QUEUE)
-    public ActiveMQQueue retentionMessageQueue() {
-        return new ActiveMQQueue("domibus.internal.retentionMessage.queue");
+    public JMSQueueHolder retentionMessageQueue() {
+        return new QueueHolderActiveMQ("domibus.internal.retentionMessage.queue");
     }
 
     @Bean(InternalJMSConstants.ALERT_MESSAGE_QUEUE)

@@ -71,7 +71,7 @@ public class MessageListenerContainerConfiguration {
 
     @Autowired
     @Qualifier(SEND_PULL_RECEIPT_QUEUE)
-    private Queue sendPullReceiptQueue;
+    private JMSQueueHolder sendPullReceiptQueue;
 
     @Autowired
     @Qualifier(EARCHIVE_NOTIFICATION_QUEUE)
@@ -95,7 +95,7 @@ public class MessageListenerContainerConfiguration {
 
     @Autowired
     @Qualifier(RETENTION_MESSAGE_QUEUE)
-    private Queue retentionMessageQueue;
+    private JMSQueueHolder retentionMessageQueue;
 
     @Autowired
     private MessageSenderListener messageSenderListener;
@@ -195,7 +195,7 @@ public class MessageListenerContainerConfiguration {
     public DefaultMessageListenerContainer createPullReceiptListener(Domain domain) {
         LOG.debug("Instantiating the createPullReceiptListener for domain [{}]", domain);
 
-        return createDefaultMessageListenerContainer(domain, connectionFactory, sendPullReceiptQueue,
+        return createDefaultMessageListenerContainer(domain, connectionFactory, sendPullReceiptQueue.getQueue(),
                 pullReceiptListener, DOMIBUS_PULL_RECEIPT_QUEUE_CONCURRENCY
         );
     }
@@ -241,7 +241,7 @@ public class MessageListenerContainerConfiguration {
     public DefaultMessageListenerContainer createRetentionListener(Domain domain) {
         LOG.debug("Instantiating the createRetentionListener for domain [{}]", domain);
 
-        return createDefaultMessageListenerContainer(domain, connectionFactory, retentionMessageQueue,
+        return createDefaultMessageListenerContainer(domain, connectionFactory, retentionMessageQueue.getQueue(),
                 retentionListener, PROPERTY_RETENTION_JMS_CONCURRENCY);
     }
 

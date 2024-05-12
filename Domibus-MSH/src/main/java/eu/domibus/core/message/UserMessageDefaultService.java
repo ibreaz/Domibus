@@ -42,6 +42,7 @@ import eu.domibus.core.plugin.handler.DatabaseMessageHandler;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.core.scheduler.ReprogrammableService;
 import eu.domibus.jms.spi.InternalJMSConstants;
+import eu.domibus.jms.spi.JMSQueueHolder;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.MDCKey;
@@ -108,7 +109,7 @@ public class UserMessageDefaultService implements UserMessageService {
 
     @Autowired
     @Qualifier(InternalJMSConstants.SEND_PULL_RECEIPT_QUEUE)
-    private Queue sendPullReceiptQueue;
+    private JMSQueueHolder sendPullReceiptQueue;
 
     @Autowired
     private UserMessageLogDao userMessageLogDao;
@@ -463,7 +464,7 @@ public class UserMessageDefaultService implements UserMessageService {
                 .property(PModeConstants.PMODE_KEY_CONTEXT_PROPERTY, pmodeKey)
                 .build();
         LOG.debug("Sending message to sendPullReceiptQueue");
-        jmsManager.sendMessageToQueue(jmsMessage, sendPullReceiptQueue);
+        jmsManager.sendMessageToQueue(jmsMessage, sendPullReceiptQueue.getQueue());
     }
 
     @Override

@@ -46,13 +46,13 @@ public class DomibusJMSActiveMQQueueConfiguration {
     }
 
     @Bean(InternalJMSConstants.ALERT_MESSAGE_QUEUE)
-    public ActiveMQQueue alertMessageQueue() {
-        return new ActiveMQQueue("domibus.internal.alert.queue");
+    public JMSQueueHolder alertMessageQueue() {
+        return new QueueHolderActiveMQ("domibus.internal.alert.queue");
     }
 
     @Bean(InternalJMSConstants.EARCHIVE_QUEUE)
-    public JMSQueueHolder eArchiveQueue() {
-        return new QueueHolderActiveMQ("domibus.internal.earchive.queue");
+    public ActiveMQQueue eArchiveQueue() {
+        return new ActiveMQQueue("domibus.internal.earchive.queue");
     }
 
     @Bean(InternalJMSConstants.EARCHIVE_NOTIFICATION_QUEUE)

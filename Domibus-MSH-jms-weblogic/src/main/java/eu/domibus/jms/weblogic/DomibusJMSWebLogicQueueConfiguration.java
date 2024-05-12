@@ -101,13 +101,13 @@ public class DomibusJMSWebLogicQueueConfiguration {
     }
 
     @Bean(ALERT_MESSAGE_QUEUE)
-    public JndiObjectTargetSource alertMessageQueue() {
-        return getJndiObjectTargetSource("jms/domibus.internal.alert.queue");
+    public JMSQueueHolder alertMessageQueue() {
+        return new QueueHolderWeblogic("jms/domibus.internal.alert.queue");
     }
 
     @Bean(EARCHIVE_QUEUE)
-    public JMSQueueHolder eArchiveQueue() {
-        return new QueueHolderWeblogic("jms/domibus.internal.earchive.queue");
+    public JndiObjectTargetSource eArchiveQueue() {
+        return getJndiObjectTargetSource("jms/domibus.internal.earchive.queue");
     }
 
     @Bean(EARCHIVE_NOTIFICATION_QUEUE)

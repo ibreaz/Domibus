@@ -39,18 +39,14 @@ public class EArchiveBatchDispatcherService {
 
     private final JMSManager jmsManager;
 
-    private final JMSQueueHolder eArchiveQueueFactory;
-
     private final DomibusPropertyProvider domibusPropertyProvider;
 
     private final EArchivingJobService eArchivingJobService;
 
     public EArchiveBatchDispatcherService(JMSManager jmsManager,
-                                          @Qualifier(InternalJMSConstants.EARCHIVE_QUEUE) JMSQueueHolder eArchiveQueueFactory,
                                           DomibusPropertyProvider domibusPropertyProvider,
                                           EArchivingJobService eArchivingJobService) {
         this.jmsManager = jmsManager;
-        this.eArchiveQueueFactory = eArchiveQueueFactory;
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.eArchivingJobService = eArchivingJobService;
     }
@@ -160,7 +156,7 @@ public class EArchiveBatchDispatcherService {
                 .property(MessageConstants.BATCH_ENTITY_ID, String.valueOf(eArchiveBatch.getEntityId()))
                 .property(MessageConstants.DOMAIN, getDomainCode(domain))
                 .type(jmsType)
-                .build(), eArchiveQueueFactory.getQueue());
+                .build(), jmsManager.getQueueByName(InternalJMSConstants.EARCHIVE_QUEUE));
     }
 
     private String getDomainCode(Domain domain) {

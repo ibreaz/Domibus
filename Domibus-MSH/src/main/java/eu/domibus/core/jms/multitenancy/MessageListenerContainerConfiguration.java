@@ -1,6 +1,7 @@
 package eu.domibus.core.jms.multitenancy;
 
 import eu.domibus.api.exceptions.DomibusCoreException;
+import eu.domibus.api.jms.JMSManager;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.common.DomibusJMSConstants;
@@ -71,10 +72,6 @@ public class MessageListenerContainerConfiguration {
     @Autowired
     @Qualifier(SEND_PULL_RECEIPT_QUEUE)
     private Queue sendPullReceiptQueue;
-
-    @Autowired
-    @Qualifier(EARCHIVE_QUEUE)
-    private JMSQueueHolder eArchiveQueueFactory;
 
     @Autowired
     @Qualifier(EARCHIVE_NOTIFICATION_QUEUE)
@@ -150,6 +147,9 @@ public class MessageListenerContainerConfiguration {
     @Qualifier("messageSenderErrorHandler")
     protected MessageSenderErrorHandler messageSenderErrorHandler;
 
+    @Autowired
+    private JMSManager jmsManager;
+
     @Bean(name = DISPATCH_CONTAINER)
     @Scope(BeanDefinition.SCOPE_PROTOTYPE)
     public DefaultMessageListenerContainer createSendMessageListener(Domain domain, String selector, String concurrencyPropertyName) {
@@ -205,7 +205,8 @@ public class MessageListenerContainerConfiguration {
     public DefaultMessageListenerContainer createEArchiveListener(Domain domain) {
         LOG.debug("Instantiating the createEArchiveListener for domain [{}]", domain);
         DefaultMessageListenerContainer defaultMessageListenerContainer =
-                createDefaultMessageListenerContainer(domain, connectionFactory, eArchiveQueueFactory.getQueue(), eArchiveListener, DOMIBUS_EARCHIVE_QUEUE_CONCURRENCY
+                createDefaultMessageListenerContainer(domain, connectionFactory, jmsManager.getQueueByName(EARCHIVE_QUEUE),
+                        eArchiveListener, DOMIBUS_EARCHIVE_QUEUE_CONCURRENCY
                 );
         defaultMessageListenerContainer.setErrorHandler(eArchiveErrorHandler);
         return defaultMessageListenerContainer;

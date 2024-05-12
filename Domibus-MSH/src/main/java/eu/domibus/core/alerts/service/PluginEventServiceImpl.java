@@ -6,18 +6,17 @@ import eu.domibus.api.jms.JMSManager;
 import eu.domibus.core.alerts.model.common.EventType;
 import eu.domibus.core.alerts.model.service.Event;
 import eu.domibus.jms.spi.InternalJMSConstants;
+import eu.domibus.jms.spi.JMSQueueHolder;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.jndi.JndiObjectTargetSource;
 import org.springframework.stereotype.Service;
 
 import javax.jms.Queue;
 import java.util.Map;
 
-import static eu.domibus.jms.spi.InternalJMSConstants.ALERT_MESSAGE_QUEUE;
 import static eu.domibus.core.alerts.service.EventServiceImpl.MAX_DESCRIPTION_LENGTH;
 
 /**
@@ -33,8 +32,12 @@ public class PluginEventServiceImpl implements PluginEventService {
 
     private final JMSManager jmsManager;
 
-    public PluginEventServiceImpl(JMSManager jmsManager) {
+    private final JMSQueueHolder alertQueueHolder;
+
+    public PluginEventServiceImpl(JMSManager jmsManager,
+                                  @Qualifier(InternalJMSConstants.ALERT_MESSAGE_QUEUE) JMSQueueHolder alertQueueHolder) {
         this.jmsManager = jmsManager;
+        this.alertQueueHolder = alertQueueHolder;
     }
 
     public void enqueueMessageEvent(AlertEvent alertEvent) {
@@ -56,8 +59,7 @@ public class PluginEventServiceImpl implements PluginEventService {
             addDescription(alertEvent, event);
         }
 
-        Queue alertMessageQueue = jmsManager.getQueueByName(InternalJMSConstants.ALERT_MESSAGE_QUEUE);
-        jmsManager.convertAndSendToQueue(event, alertMessageQueue, EventType.PLUGIN.getQueueSelector());
+        jmsManager.convertAndSendToQueue(event, alertQueueHolder.getQueue(), EventType.PLUGIN.getQueueSelector());
         LOG.debug(PLUGIN_EVENT_ADDED_TO_THE_QUEUE, event);
     }
 

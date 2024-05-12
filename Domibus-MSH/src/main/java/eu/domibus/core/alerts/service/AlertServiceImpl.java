@@ -19,18 +19,17 @@ import eu.domibus.core.alerts.model.service.MailModel;
 import eu.domibus.core.converter.AlertCoreMapper;
 import eu.domibus.core.scheduler.ReprogrammableService;
 import eu.domibus.jms.spi.InternalJMSConstants;
+import eu.domibus.jms.spi.JMSQueueHolder;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.text.StringEscapeUtils;
 import org.slf4j.Logger;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.jndi.JndiObjectTargetSource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import javax.jms.Queue;
 import java.time.ZoneOffset;
 import java.util.*;
 
@@ -86,6 +85,8 @@ public class AlertServiceImpl implements AlertService {
 
     private final ReprogrammableService reprogrammableService;
 
+    private final JMSQueueHolder alertQueueHolder;
+
     public AlertServiceImpl(EventDao eventDao,
                             AlertDao alertDao,
                             DomibusPropertyProvider domibusPropertyProvider,
@@ -94,7 +95,8 @@ public class AlertServiceImpl implements AlertService {
                             AlertConfigurationService alertConfigurationService,
                             ServerInfoService serverInfoService,
                             CommonConfigurationManager alertConfigurationManager,
-                            ReprogrammableService reprogrammableService) {
+                            ReprogrammableService reprogrammableService,
+                            @Qualifier(InternalJMSConstants.ALERT_MESSAGE_QUEUE) JMSQueueHolder alertQueueHolder) {
         this.eventDao = eventDao;
         this.alertDao = alertDao;
         this.domibusPropertyProvider = domibusPropertyProvider;
@@ -104,6 +106,7 @@ public class AlertServiceImpl implements AlertService {
         this.serverInfoService = serverInfoService;
         this.alertConfigurationManager = alertConfigurationManager;
         this.reprogrammableService = reprogrammableService;
+        this.alertQueueHolder = alertQueueHolder;
     }
 
     /**
@@ -170,8 +173,7 @@ public class AlertServiceImpl implements AlertService {
             return;
         }
 
-        Queue alertMessageQueue = jmsManager.getQueueByName(InternalJMSConstants.ALERT_MESSAGE_QUEUE);
-        jmsManager.convertAndSendToQueue(alert, alertMessageQueue, ALERT_SELECTOR);
+        jmsManager.convertAndSendToQueue(alert, alertQueueHolder.getQueue(), ALERT_SELECTOR);
     }
 
     /**

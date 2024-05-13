@@ -97,15 +97,15 @@ public class UserMessageDefaultService implements UserMessageService {
 
     @Autowired
     @Qualifier(InternalJMSConstants.SEND_MESSAGE_QUEUE)
-    private Queue sendMessageQueue;
+    private JMSQueueHolder sendMessageQueue;
 
     @Autowired
     @Qualifier(InternalJMSConstants.SEND_LARGE_MESSAGE_QUEUE)
-    private Queue sendLargeMessageQueue;
+    private JMSQueueHolder sendLargeMessageQueue;
 
     @Autowired
     @Qualifier(InternalJMSConstants.SPLIT_AND_JOIN_QUEUE)
-    private Queue splitAndJoinQueue;
+    private JMSQueueHolder splitAndJoinQueue;
 
     @Autowired
     @Qualifier(InternalJMSConstants.SEND_PULL_RECEIPT_QUEUE)
@@ -341,12 +341,12 @@ public class UserMessageDefaultService implements UserMessageService {
     protected void scheduleSending(final UserMessage userMessage, final String messageId, UserMessageLog userMessageLog, JmsMessage jmsMessage) {
         if (userMessage.isSplitAndJoin()) {
             LOG.debug("Sending message to sendLargeMessageQueue");
-            jmsManager.sendMessageToQueue(jmsMessage, sendLargeMessageQueue);
+            jmsManager.sendMessageToQueue(jmsMessage, sendLargeMessageQueue.getQueue());
         } else {
             Integer priority = getUserMessagePriority(userMessage);
             jmsMessage.setPriority(priority);
             LOG.debug("Sending message to sendMessageQueue");
-            jmsManager.sendMessageToQueue(jmsMessage, sendMessageQueue);
+            jmsManager.sendMessageToQueue(jmsMessage, sendMessageQueue.getQueue());
         }
 
         LOG.debug("Updating UserMessageLog for message id [{}]", messageId);
@@ -358,7 +358,7 @@ public class UserMessageDefaultService implements UserMessageService {
     public void scheduleSourceMessageSending(String messageId, Long messageEntityId) {
         LOG.debug("Sending message to sendLargeMessageQueue");
         final JmsMessage jmsMessage = getDispatchMessageCreator(messageId, messageEntityId).createMessage();
-        jmsManager.sendMessageToQueue(jmsMessage, sendLargeMessageQueue);
+        jmsManager.sendMessageToQueue(jmsMessage, sendLargeMessageQueue.getQueue());
     }
 
     @Override
@@ -371,7 +371,7 @@ public class UserMessageDefaultService implements UserMessageService {
                 .property(UserMessageService.MSG_GROUP_ID, groupId)
                 .property(UserMessageService.MSG_EBMS3_ERROR_DETAIL, errorDetail)
                 .build();
-        jmsManager.sendMessageToQueue(jmsMessage, splitAndJoinQueue);
+        jmsManager.sendMessageToQueue(jmsMessage, splitAndJoinQueue.getQueue());
     }
 
     @Override
@@ -383,7 +383,7 @@ public class UserMessageDefaultService implements UserMessageService {
                 .property(UserMessageService.MSG_TYPE, UserMessageService.COMMAND_SET_MESSAGE_FRAGMENT_AS_FAILED)
                 .property(UserMessageService.MSG_USER_MESSAGE_ID, messageId)
                 .build();
-        jmsManager.sendMessageToQueue(jmsMessage, splitAndJoinQueue);
+        jmsManager.sendMessageToQueue(jmsMessage, splitAndJoinQueue.getQueue());
     }
 
     @Override
@@ -396,7 +396,7 @@ public class UserMessageDefaultService implements UserMessageService {
                 .property(UserMessageService.MSG_GROUP_ID, groupId)
                 .property(UserMessageService.MSG_BACKEND_NAME, backendName)
                 .build();
-        jmsManager.sendMessageToQueue(jmsMessage, splitAndJoinQueue);
+        jmsManager.sendMessageToQueue(jmsMessage, splitAndJoinQueue.getQueue());
     }
 
     @Override
@@ -410,7 +410,7 @@ public class UserMessageDefaultService implements UserMessageService {
                 .property(UserMessageService.MSG_SOURCE_MESSAGE_FILE, file)
                 .property(UserMessageService.MSG_BACKEND_NAME, backendName)
                 .build();
-        jmsManager.sendMessageToQueue(jmsMessage, splitAndJoinQueue);
+        jmsManager.sendMessageToQueue(jmsMessage, splitAndJoinQueue.getQueue());
     }
 
     @Override
@@ -423,7 +423,7 @@ public class UserMessageDefaultService implements UserMessageService {
                 .property(UserMessageService.MSG_SOURCE_MESSAGE_ID, messageId)
                 .property(PModeConstants.PMODE_KEY_CONTEXT_PROPERTY, pmodeKey)
                 .build();
-        jmsManager.sendMessageToQueue(jmsMessage, splitAndJoinQueue);
+        jmsManager.sendMessageToQueue(jmsMessage, splitAndJoinQueue.getQueue());
     }
 
     @Override
@@ -438,7 +438,7 @@ public class UserMessageDefaultService implements UserMessageService {
                 .property(UserMessageService.MSG_EBMS3_ERROR_CODE, ebMS3ErrorCode)
                 .property(UserMessageService.MSG_EBMS3_ERROR_DETAIL, errorDetail)
                 .build();
-        jmsManager.sendMessageToQueue(jmsMessage, splitAndJoinQueue);
+        jmsManager.sendMessageToQueue(jmsMessage, splitAndJoinQueue.getQueue());
     }
 
     @Override
@@ -453,7 +453,7 @@ public class UserMessageDefaultService implements UserMessageService {
                 .property(UserMessageService.MSG_EBMS3_ERROR_CODE, errorCode)
                 .property(UserMessageService.MSG_EBMS3_ERROR_DETAIL, errorDetail)
                 .build();
-        jmsManager.sendMessageToQueue(jmsMessage, splitAndJoinQueue);
+        jmsManager.sendMessageToQueue(jmsMessage, splitAndJoinQueue.getQueue());
     }
 
     @Override

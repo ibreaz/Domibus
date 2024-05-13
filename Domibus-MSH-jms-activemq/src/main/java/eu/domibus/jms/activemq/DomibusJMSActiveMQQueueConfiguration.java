@@ -16,18 +16,18 @@ import org.springframework.context.annotation.Configuration;
 public class DomibusJMSActiveMQQueueConfiguration {
 
     @Bean(InternalJMSConstants.SEND_MESSAGE_QUEUE)
-    public ActiveMQQueue sendMessageQueue() {
-        return new ActiveMQQueue("domibus.internal.dispatch.queue");
+    public JMSQueueHolder sendMessageQueue() {
+        return new QueueHolderActiveMQ("domibus.internal.dispatch.queue");
     }
 
     @Bean(InternalJMSConstants.SEND_LARGE_MESSAGE_QUEUE)
-    public ActiveMQQueue sendLargeMessageQueue() {
-        return new ActiveMQQueue("domibus.internal.largeMessage.queue");
+    public JMSQueueHolder sendLargeMessageQueue() {
+        return new QueueHolderActiveMQ("domibus.internal.largeMessage.queue");
     }
 
     @Bean(InternalJMSConstants.SPLIT_AND_JOIN_QUEUE)
-    public ActiveMQQueue splitAndJoinQueue() {
-        return new ActiveMQQueue("domibus.internal.splitAndJoin.queue");
+    public JMSQueueHolder splitAndJoinQueue() {
+        return new QueueHolderActiveMQ("domibus.internal.splitAndJoin.queue");
     }
 
     @Bean(InternalJMSConstants.PULL_MESSAGE_QUEUE)

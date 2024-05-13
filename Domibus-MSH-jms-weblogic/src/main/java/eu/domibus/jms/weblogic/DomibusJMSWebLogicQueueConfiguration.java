@@ -53,27 +53,18 @@ public class DomibusJMSWebLogicQueueConfiguration {
     }
 
     @Bean(InternalJMSConstants.SEND_MESSAGE_QUEUE)
-    public JndiObjectFactoryBean sendMessageQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
-        jndiObjectFactoryBean.setJndiName("jms/domibus.internal.dispatch.queue");
-        jndiObjectFactoryBean.setExpectedType(Queue.class);
-        return jndiObjectFactoryBean;
+    public JMSQueueHolder sendMessageQueue() {
+        return new QueueHolderWeblogic("jms/domibus.internal.dispatch.queue");
     }
 
     @Bean(SEND_LARGE_MESSAGE_QUEUE)
-    public JndiObjectFactoryBean sendLargeMessageQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
-        jndiObjectFactoryBean.setJndiName("jms/domibus.internal.largeMessage.queue");
-        jndiObjectFactoryBean.setExpectedType(Queue.class);
-        return jndiObjectFactoryBean;
+    public JMSQueueHolder sendLargeMessageQueue() {
+        return new QueueHolderWeblogic("jms/domibus.internal.largeMessage.queue");
     }
 
     @Bean(SPLIT_AND_JOIN_QUEUE)
-    public JndiObjectFactoryBean splitAndJoinQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
-        jndiObjectFactoryBean.setJndiName("jms/domibus.internal.splitAndJoin.queue");
-        jndiObjectFactoryBean.setExpectedType(Queue.class);
-        return jndiObjectFactoryBean;
+    public JMSQueueHolder splitAndJoinQueue() {
+        return new QueueHolderWeblogic("jms/domibus.internal.splitAndJoin.queue");
     }
 
     @Bean(PULL_MESSAGE_QUEUE)

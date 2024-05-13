@@ -67,7 +67,7 @@ public class MessageListenerContainerConfiguration {
 
     @Autowired
     @Qualifier(SEND_MESSAGE_QUEUE)
-    private Queue sendMessageQueue;
+    private JMSQueueHolder sendMessageQueue;
 
     @Autowired
     @Qualifier(SEND_PULL_RECEIPT_QUEUE)
@@ -87,11 +87,11 @@ public class MessageListenerContainerConfiguration {
 
     @Autowired
     @Qualifier(SEND_LARGE_MESSAGE_QUEUE)
-    private Queue sendLargeMessageQueue;
+    private JMSQueueHolder sendLargeMessageQueue;
 
     @Autowired
     @Qualifier(SPLIT_AND_JOIN_QUEUE)
-    private Queue splitAndJoinQueue;
+    private JMSQueueHolder splitAndJoinQueue;
 
     @Autowired
     @Qualifier(RETENTION_MESSAGE_QUEUE)
@@ -155,7 +155,7 @@ public class MessageListenerContainerConfiguration {
     public DefaultMessageListenerContainer createSendMessageListener(Domain domain, String selector, String concurrencyPropertyName) {
         LOG.debug("Instantiating the DefaultMessageListenerContainer for domain [{}] with selector [{}] and concurrency property [{}]", domain, selector, concurrencyPropertyName);
 
-        DefaultMessageListenerContainer defaultMessageListenerContainer = createDefaultMessageListenerContainer(domain, connectionFactory, sendMessageQueue,
+        DefaultMessageListenerContainer defaultMessageListenerContainer = createDefaultMessageListenerContainer(domain, connectionFactory, sendMessageQueue.getQueue(),
                 messageSenderListener, concurrencyPropertyName, selector
         );
         defaultMessageListenerContainer.setErrorHandler(messageSenderErrorHandler);
@@ -170,7 +170,7 @@ public class MessageListenerContainerConfiguration {
     public DefaultMessageListenerContainer createSendLargeMessageListener(Domain domain) {
         LOG.debug("Instantiating the createSendLargeMessageListenerContainer for domain [{}]", domain);
 
-        DefaultMessageListenerContainer defaultMessageListenerContainer = createDefaultMessageListenerContainer(domain, connectionFactory, sendLargeMessageQueue,
+        DefaultMessageListenerContainer defaultMessageListenerContainer = createDefaultMessageListenerContainer(domain, connectionFactory, sendLargeMessageQueue.getQueue(),
                 largeMessageSenderListener, PROPERTY_LARGE_FILES_CONCURRENCY
         );
         defaultMessageListenerContainer.setErrorHandler(messageSenderErrorHandler);
@@ -185,7 +185,7 @@ public class MessageListenerContainerConfiguration {
     public DefaultMessageListenerContainer createSplitAndJoinListener(Domain domain) {
         LOG.debug("Instantiating the createSplitAndJoinListener for domain [{}]", domain);
 
-        return createDefaultMessageListenerContainer(domain, connectionFactory, splitAndJoinQueue,
+        return createDefaultMessageListenerContainer(domain, connectionFactory, splitAndJoinQueue.getQueue(),
                 splitAndJoinListener, PROPERTY_SPLIT_AND_JOIN_CONCURRENCY
         );
     }

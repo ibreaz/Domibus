@@ -83,7 +83,7 @@ public class MessageListenerContainerConfiguration {
 
     @Autowired
     @Qualifier(PULL_MESSAGE_QUEUE)
-    private Queue pullMessageQueue;
+    private JMSQueueHolder pullMessageQueue;
 
     @Autowired
     @Qualifier(SEND_LARGE_MESSAGE_QUEUE)
@@ -250,7 +250,7 @@ public class MessageListenerContainerConfiguration {
     public DefaultMessageListenerContainer createPullMessageListener(Domain domain) {
         LOG.debug("Instantiating the pullMessageListener for domain [{}]", domain);
 
-        return createDefaultMessageListenerContainer(domain, connectionFactory, pullMessageQueue,
+        return createDefaultMessageListenerContainer(domain, connectionFactory, pullMessageQueue.getQueue(),
                 pullMessageListener::processPullRequest, DOMIBUS_PULL_RECEIPT_QUEUE_CONCURRENCY, true, null);
     }
 

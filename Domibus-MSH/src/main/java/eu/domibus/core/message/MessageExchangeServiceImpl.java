@@ -26,6 +26,7 @@ import eu.domibus.core.message.pull.*;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.pulling.PullRequest;
 import eu.domibus.core.pulling.PullRequestDao;
+import eu.domibus.jms.spi.JMSQueueHolder;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.plugin.ProcessingType;
@@ -73,7 +74,7 @@ public class MessageExchangeServiceImpl implements MessageExchangeService {
     @SuppressWarnings("SpringJavaInjectionPointsAutowiringInspection")
     @Autowired
     @Qualifier(PULL_MESSAGE_QUEUE)
-    private Queue pullMessageQueue;
+    private JMSQueueHolder pullMessageQueue;
 
     @Autowired
     protected JMSManager jmsManager;
@@ -262,7 +263,7 @@ public class MessageExchangeServiceImpl implements MessageExchangeService {
                         .property(PULL_REQUEST_ID, uuid)
                         .property(PMODE_KEY, messageExchangeConfiguration.getReversePmodeKey())
                         .property(PullContext.NOTIFY_BUSINNES_ON_ERROR, String.valueOf(legConfiguration.getErrorHandling().isBusinessErrorNotifyConsumer()))
-                        .build(), pullMessageQueue);
+                        .build(), pullMessageQueue.getQueue());
             }
 
         }

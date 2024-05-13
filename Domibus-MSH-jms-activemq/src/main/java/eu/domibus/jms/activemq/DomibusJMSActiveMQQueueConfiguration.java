@@ -31,8 +31,8 @@ public class DomibusJMSActiveMQQueueConfiguration {
     }
 
     @Bean(InternalJMSConstants.PULL_MESSAGE_QUEUE)
-    public ActiveMQQueue pullMessageQueue() {
-        return new ActiveMQQueue("domibus.internal.pull.queue");
+    public JMSQueueHolder pullMessageQueue() {
+        return new QueueHolderActiveMQ("domibus.internal.pull.queue");
     }
 
     @Bean(InternalJMSConstants.SEND_PULL_RECEIPT_QUEUE)

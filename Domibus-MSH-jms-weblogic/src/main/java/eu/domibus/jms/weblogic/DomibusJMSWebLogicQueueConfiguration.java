@@ -77,11 +77,8 @@ public class DomibusJMSWebLogicQueueConfiguration {
     }
 
     @Bean(PULL_MESSAGE_QUEUE)
-    public JndiObjectFactoryBean pullMessageQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
-        jndiObjectFactoryBean.setJndiName("jms/domibus.internal.pull.queue");
-        jndiObjectFactoryBean.setExpectedType(Queue.class);
-        return jndiObjectFactoryBean;
+    public JMSQueueHolder pullMessageQueue() {
+        return new QueueHolderWeblogic("jms/domibus.internal.pull.queue");
     }
 
     @Bean(SEND_PULL_RECEIPT_QUEUE)

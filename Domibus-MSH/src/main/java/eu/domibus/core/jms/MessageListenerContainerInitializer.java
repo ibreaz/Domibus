@@ -73,7 +73,7 @@ public class MessageListenerContainerInitializer implements DomainsAware {
         this.userMessagePriorityService = userMessagePriorityService;
     }
 
-    @PostConstruct
+//    @PostConstruct
     public void initialize() {
         final List<Domain> domains = domainService.getDomains();
         createInstancesFor(domains);

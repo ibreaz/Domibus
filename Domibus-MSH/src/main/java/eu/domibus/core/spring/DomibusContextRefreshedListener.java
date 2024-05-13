@@ -6,6 +6,7 @@ import eu.domibus.api.multitenancy.DomainTaskExecutor;
 import eu.domibus.api.pki.MultiDomainCryptoService;
 import eu.domibus.api.plugin.BackendConnectorService;
 import eu.domibus.api.property.DomibusConfigurationService;
+import eu.domibus.core.jms.MessageListenerContainerInitializer;
 import eu.domibus.core.message.dictionary.StaticDictionaryService;
 import eu.domibus.core.plugin.routing.BackendFilterInitializerService;
 import eu.domibus.core.property.DomibusPropertyValidatorService;
@@ -60,13 +61,15 @@ public class DomibusContextRefreshedListener {
 
     final protected BackendConnectorService backendConnectorService;
 
+    private final MessageListenerContainerInitializer messageListenerContainerInitializer;
+
     public DomibusContextRefreshedListener(EncryptionService encryptionService, BackendFilterInitializerService backendFilterInitializerService,
                                            StaticDictionaryService messageDictionaryService, DomibusConfigurationService domibusConfigurationService,
                                            DomainTaskExecutor domainTaskExecutor, GatewayConfigurationValidator gatewayConfigurationValidator,
                                            MultiDomainCryptoService multiDomainCryptoService, TLSCertificateManager tlsCertificateManager,
                                            UserManagementServiceImpl userManagementService, SuperUserManagementServiceImpl superUserManagementService,
                                            DomibusPropertyValidatorService domibusPropertyValidatorService,
-                                           BackendConnectorService backendConnectorService) {
+                                           BackendConnectorService backendConnectorService, MessageListenerContainerInitializer messageListenerContainerInitializer) {
         this.encryptionService = encryptionService;
         this.backendFilterInitializerService = backendFilterInitializerService;
         this.messageDictionaryService = messageDictionaryService;
@@ -79,6 +82,7 @@ public class DomibusContextRefreshedListener {
         this.superUserManagementService = superUserManagementService;
         this.domibusPropertyValidatorService = domibusPropertyValidatorService;
         this.backendConnectorService = backendConnectorService;
+        this.messageListenerContainerInitializer = messageListenerContainerInitializer;
     }
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -123,6 +127,7 @@ public class DomibusContextRefreshedListener {
      * Add code that does not need to be executed with regard to other nodes in the cluster
      */
     protected void executeNonSynchronized() {
+        messageListenerContainerInitializer.initialize();
         gatewayConfigurationValidator.validateConfiguration();
         backendConnectorService.ensureValidConfiguration();
     }

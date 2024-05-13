@@ -476,7 +476,7 @@ public class UserMessageDefaultService implements UserMessageService {
                 .property(PModeConstants.PMODE_KEY_CONTEXT_PROPERTY, pmodeKey)
                 .build();
         LOG.debug("Sending message to sendPullReceiptQueue");
-        jmsManager.sendMessageToQueue(jmsMessage, sendPullReceiptQueue);
+        jmsManager.sendMessageToQueue(jmsMessage, sendPullReceiptQueue.getQueue());
     }
 
     @Override

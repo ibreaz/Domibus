@@ -34,18 +34,18 @@ public class AlertListener {
         this.databaseUtil = databaseUtil;
     }
 
-    @JmsListener(containerFactory = "alertJmsListenerContainerFactory", destination = "${domibus.jms.queue.alert}",
-            selector = "selector = 'alert'")
-    public void onAlert(final Alert alert, @Header(name = "DOMAIN", required = false) String domain) {
-        if (StringUtils.isNotEmpty(domain)) {
-            domainContextProvider.setCurrentDomain(domain);
-            LOG.debug("Alert received:[{}] for domain:[{}]", alert, domain);
-        } else {
-            domainContextProvider.clearCurrentDomain();
-            LOG.debug("Super alert received:[{}]", alert);
-        }
-        LOG.putMDC(DomibusLogger.MDC_USER, databaseUtil.getDatabaseUserName());
-        alertDispatcherService.dispatch(alert);
-    }
+//    @JmsListener(containerFactory = "alertJmsListenerContainerFactory", destination = "${domibus.jms.queue.alert}",
+//            selector = "selector = 'alert'")
+//    public void onAlert(final Alert alert, @Header(name = "DOMAIN", required = false) String domain) {
+//        if (StringUtils.isNotEmpty(domain)) {
+//            domainContextProvider.setCurrentDomain(domain);
+//            LOG.debug("Alert received:[{}] for domain:[{}]", alert, domain);
+//        } else {
+//            domainContextProvider.clearCurrentDomain();
+//            LOG.debug("Super alert received:[{}]", alert);
+//        }
+//        LOG.putMDC(DomibusLogger.MDC_USER, databaseUtil.getDatabaseUserName());
+//        alertDispatcherService.dispatch(alert);
+//    }
 
 }

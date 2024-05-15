@@ -104,6 +104,7 @@ public class DomibusContextRefreshedListener {
     public void doInitialize() {
         executeWithLockIfNeeded(this::executeSynchronized);
         executeNonSynchronized();
+        executeDelayed();
     }
 
     /**
@@ -127,9 +128,31 @@ public class DomibusContextRefreshedListener {
      * Add code that does not need to be executed with regard to other nodes in the cluster
      */
     protected void executeNonSynchronized() {
-        messageListenerContainerInitializer.initialize();
         gatewayConfigurationValidator.validateConfiguration();
         backendConnectorService.ensureValidConfiguration();
+    }
+
+    protected void executeDelayed() {
+//        messageListenerContainerInitializer.initialize();
+
+        Runnable task = ()->{
+            try {
+                Thread.sleep(20000);
+            } catch (InterruptedException e) {
+                throw new RuntimeException(e);
+            }
+
+            messageListenerContainerInitializer.initialize();
+
+        };
+
+
+        Runnable errorHandler = () -> {
+            LOG.warn("An error has occurred while initializing Domibus (executing task [{}]). " +
+                    "This does not necessarily mean that Domibus did not start correctly. Please check the Domibus logs for more info.", task);
+        };
+
+        domainTaskExecutor.submit(task, false);
     }
 
     // TODO: below code to be moved to a separate service EDELIVERY-7462.

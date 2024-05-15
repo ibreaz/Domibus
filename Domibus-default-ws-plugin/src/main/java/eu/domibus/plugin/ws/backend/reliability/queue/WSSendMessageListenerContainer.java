@@ -29,16 +29,19 @@ public class WSSendMessageListenerContainer implements PluginMessageListenerCont
 
     protected Map<DomainDTO, DefaultMessageListenerContainer> instances = new HashMap<>();
 
-    public WSSendMessageListenerContainer(@Qualifier(WS_PLUGIN_OUT_CONTAINER) ObjectProvider<DefaultMessageListenerContainer> wsPluginOutContainerProvider) {
-        this.wsPluginOutContainerProvider = wsPluginOutContainerProvider;
+//    public WSSendMessageListenerContainer(@Qualifier(WS_PLUGIN_OUT_CONTAINER) ObjectProvider<DefaultMessageListenerContainer> wsPluginOutContainerProvider) {
+//        this.wsPluginOutContainerProvider = wsPluginOutContainerProvider;
+//    }
+    public WSSendMessageListenerContainer( ) {
     }
 
     @Override
     public DefaultMessageListenerContainer createMessageListenerContainer(DomainDTO domain) {
-        LOG.debug("Creating the WSSendMessageListenerContainer for domain [{}]", domain);
-        DefaultMessageListenerContainer instance = wsPluginOutContainerProvider.getObject(domain);
-        instances.put(domain, instance);
-        return instance;
+//        LOG.debug("Creating the WSSendMessageListenerContainer for domain [{}]", domain);
+//        DefaultMessageListenerContainer instance = wsPluginOutContainerProvider.getObject(domain);
+//        instances.put(domain, instance);
+//        return instance;
+        return null;
     }
 
     @Override

@@ -36,12 +36,12 @@ public class UserAccountListener {
     @Autowired
     private DatabaseUtil databaseUtil;
 
-    @JmsListener(containerFactory = "alertJmsListenerContainerFactory", destination = "${domibus.jms.queue.alert}",
-            selector = "selector = 'loginFailure' or selector = 'accountDisabled' or selector = 'accountEnabled'")
-    @Transactional
-    public void onLoginFailure(final Event event, final @Header(name = "DOMAIN", required = false) String domain) {
-        saveEventAndTriggerAlert(event, domain);
-    }
+//    @JmsListener(containerFactory = "alertJmsListenerContainerFactory", destination = "${domibus.jms.queue.alert}",
+//            selector = "selector = 'loginFailure' or selector = 'accountDisabled' or selector = 'accountEnabled'")
+//    @Transactional
+//    public void onLoginFailure(final Event event, final @Header(name = "DOMAIN", required = false) String domain) {
+//        saveEventAndTriggerAlert(event, domain);
+//    }
 
     private void saveEventAndTriggerAlert(Event event, final String domain) {
         if (StringUtils.isNotEmpty(domain)) {

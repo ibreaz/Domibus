@@ -77,18 +77,18 @@ public class WebServiceConfiguration {
     }
 
 
-    @Bean("webserviceAsyncPluginConfiguration")
-    public PluginAsyncNotificationConfiguration pluginAsyncNotificationConfiguration(@Qualifier("notifyBackendWebServiceQueue") Queue notifyBackendWebServiceQueue,
-                                                                                     WSPluginImpl wsPlugin,
-                                                                                     Environment environment) {
-        PluginAsyncNotificationConfiguration pluginAsyncNotificationConfiguration = new PluginAsyncNotificationConfiguration(wsPlugin, notifyBackendWebServiceQueue);
-        if (DomibusEnvironmentUtil.INSTANCE.isApplicationServer(environment)) {
-            String queueNotificationJndi = NOTIFY_BACKEND_QUEUE_JNDI;
-            LOG.debug("Domibus is running inside an application server. Setting the queue name to [{}]", queueNotificationJndi);
-            pluginAsyncNotificationConfiguration.setQueueName(queueNotificationJndi);
-        }
-        return pluginAsyncNotificationConfiguration;
-    }
+//    @Bean("webserviceAsyncPluginConfiguration")
+//    public PluginAsyncNotificationConfiguration pluginAsyncNotificationConfiguration(@Qualifier("notifyBackendWebServiceQueue") Queue notifyBackendWebServiceQueue,
+//                                                                                     WSPluginImpl wsPlugin,
+//                                                                                     Environment environment) {
+//        PluginAsyncNotificationConfiguration pluginAsyncNotificationConfiguration = new PluginAsyncNotificationConfiguration(wsPlugin, notifyBackendWebServiceQueue);
+//        if (DomibusEnvironmentUtil.INSTANCE.isApplicationServer(environment)) {
+//            String queueNotificationJndi = NOTIFY_BACKEND_QUEUE_JNDI;
+//            LOG.debug("Domibus is running inside an application server. Setting the queue name to [{}]", queueNotificationJndi);
+//            pluginAsyncNotificationConfiguration.setQueueName(queueNotificationJndi);
+//        }
+//        return pluginAsyncNotificationConfiguration;
+//    }
 
     @Bean("wsPluginLoggingEventSender")
     public WSPluginLoggingEventSender wsPluginLoggingEventSender(DomibusPropertyExtService domibusPropertyExtService) {

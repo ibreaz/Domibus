@@ -47,11 +47,11 @@ public class PartitionCheckListener {
         this.partitionsConfigurationManager = partitionsConfigurationManager;
     }
 
-    @JmsListener(containerFactory = "alertJmsListenerContainerFactory", destination = "${domibus.jms.queue.alert}",
-            selector = "selector ='" + EventServiceImpl.PARTITION_CHECK +"'")
-    public void onDeleteExpiredPartitionEvent(final Event event, @Header(name = "DOMAIN", required = false) String domain) {
-        saveEventAndTriggerAlert(event, domain);
-    }
+//    @JmsListener(containerFactory = "alertJmsListenerContainerFactory", destination = "${domibus.jms.queue.alert}",
+//            selector = "selector ='" + EventServiceImpl.PARTITION_CHECK +"'")
+//    public void onDeleteExpiredPartitionEvent(final Event event, @Header(name = "DOMAIN", required = false) String domain) {
+//        saveEventAndTriggerAlert(event, domain);
+//    }
 
     private void saveEventAndTriggerAlert(Event event, @Header(name = "DOMAIN") String domain) {
         domainContextProvider.setCurrentDomain(domain);

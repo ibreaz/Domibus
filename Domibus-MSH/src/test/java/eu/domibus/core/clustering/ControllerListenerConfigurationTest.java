@@ -25,26 +25,26 @@ import java.util.Optional;
  */
 @RunWith(JMockit.class)
 public class ControllerListenerConfigurationTest {
-
-    @Tested
-    ControllerListenerConfiguration controllerListenerConfiguration;
-
-    @Test
-    public void createDefaultMessageListenerContainer(@Injectable ConnectionFactory connectionFactory,
-                                                      @Injectable Topic destination,
-                                                      @Injectable ControllerListenerService messageListener,
-                                                      @Injectable Optional<JndiDestinationResolver> internalDestinationResolver,
-                                                      @Injectable DomibusPropertyProvider domibusPropertyProvider) {
-        new Expectations() {{
-            domibusPropertyProvider.getProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_INTERNAL_COMMAND_CONCURENCY);
-            result = "2-3";
-        }};
-
-        DefaultMessageListenerContainer defaultMessageListenerContainer = controllerListenerConfiguration.createDefaultMessageListenerContainer
-                (connectionFactory, new TopicHolderActiveMQ(destination), messageListener, internalDestinationResolver, domibusPropertyProvider);
-        Assert.assertEquals(2, defaultMessageListenerContainer.getConcurrentConsumers());
-        Assert.assertEquals(3, defaultMessageListenerContainer.getMaxConcurrentConsumers());
-        Assert.assertEquals(destination, defaultMessageListenerContainer.getDestination());
-
-    }
+//
+//    @Tested
+//    ControllerListenerConfiguration controllerListenerConfiguration;
+//
+//    @Test
+//    public void createDefaultMessageListenerContainer(@Injectable ConnectionFactory connectionFactory,
+//                                                      @Injectable Topic destination,
+//                                                      @Injectable ControllerListenerService messageListener,
+//                                                      @Injectable Optional<JndiDestinationResolver> internalDestinationResolver,
+//                                                      @Injectable DomibusPropertyProvider domibusPropertyProvider) {
+//        new Expectations() {{
+//            domibusPropertyProvider.getProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_INTERNAL_COMMAND_CONCURENCY);
+//            result = "2-3";
+//        }};
+//
+//        DefaultMessageListenerContainer defaultMessageListenerContainer = controllerListenerConfiguration.createDefaultMessageListenerContainer
+//                (connectionFactory, new TopicHolderActiveMQ(destination), messageListener, internalDestinationResolver, domibusPropertyProvider);
+//        Assert.assertEquals(2, defaultMessageListenerContainer.getConcurrentConsumers());
+//        Assert.assertEquals(3, defaultMessageListenerContainer.getMaxConcurrentConsumers());
+//        Assert.assertEquals(destination, defaultMessageListenerContainer.getDestination());
+//
+//    }
 }

@@ -27,8 +27,8 @@ public class DestinationHolderWeblogic<T extends Destination> implements JMSDest
 
     @Override
     public synchronized T getQueue() {
-        LOG.info("queue named [{}]==null", jndiName);
         if (queue == null) {
+            LOG.info("queue named [{}]==null", jndiName);
             queue = (T) targetSource.getTarget();
             LOG.info("targeted queue named [{}]==[{}]", jndiName, queue);
         }

@@ -284,42 +284,48 @@ public class MessageListenerContainerConfiguration {
         if (StringUtils.isNotBlank(selector)) {
             messageSelector += " AND " + selector;
         }
-        LOG.info("Using message selector [{}]", messageSelector);
+        LOG.info("Using message selector [{}] using destination [{}]", messageSelector, destination);
 
-        messageListenerContainer.setMessageSelector(messageSelector);
+        try {
+            messageListenerContainer.setMessageSelector(messageSelector);
 
-        messageListenerContainer.setConnectionFactory(connectionFactory);
-        messageListenerContainer.setDestination(destination);
-        messageListenerContainer.setMessageListener(messageListener);
+            messageListenerContainer.setConnectionFactory(connectionFactory);
+            messageListenerContainer.setDestination(destination);
+            messageListenerContainer.setMessageListener(messageListener);
 
-        final String concurrency = domibusPropertyProvider.getProperty(domain, domainPropertyConcurrency);
-        if (StringUtils.isEmpty(concurrency)) {
-            throw new DomibusCoreException("Concurrency value not defined for property [" + domainPropertyConcurrency + "]");
+            final String concurrency = domibusPropertyProvider.getProperty(domain, domainPropertyConcurrency);
+            if (StringUtils.isEmpty(concurrency)) {
+                throw new DomibusCoreException("Concurrency value not defined for property [" + domainPropertyConcurrency + "]");
+            }
+            messageListenerContainer.setConcurrency(concurrency);
+
+            manageTimeout(domain, destination, domainPropertyConcurrency, messageListenerContainer);
+
+            messageListenerContainer.setSessionTransacted(true);
+            messageListenerContainer.setSessionAcknowledgeMode(Session.SESSION_TRANSACTED);
+            messageListenerContainer.setTaskExecutor(schedulingTaskExecutor);
+
+            messageListenerContainer.afterPropertiesSet();
+
+            if (useInternalDestinationResolver && internalDestinationResolver.isPresent()) {
+                messageListenerContainer.setDestinationResolver(internalDestinationResolver.get());
+            }
+
+            LOG.debug("DefaultMessageListenerContainer initialized for domain [{}] with concurrency=[{}]", domain, concurrency);
+            messageListenerContainer.setErrorHandler(t -> LOG.error("messageListenerContainer in error | " +
+                            "DOMAIN: [{}] " +
+                            "DESTINATION: [{}] " +
+                            "SELECTOR: [{}]",
+                    domain,
+                    destination,
+                    selector,
+                    t));
+            return messageListenerContainer;
+        } catch(Exception ex1) {
+            LOG.error("Error setting up messageListenerContainer ", ex1);
+            throw ex1;
         }
-        messageListenerContainer.setConcurrency(concurrency);
 
-        manageTimeout(domain, destination, domainPropertyConcurrency, messageListenerContainer);
-
-        messageListenerContainer.setSessionTransacted(true);
-        messageListenerContainer.setSessionAcknowledgeMode(Session.SESSION_TRANSACTED);
-        messageListenerContainer.setTaskExecutor(schedulingTaskExecutor);
-
-        messageListenerContainer.afterPropertiesSet();
-
-        if (useInternalDestinationResolver && internalDestinationResolver.isPresent()) {
-            messageListenerContainer.setDestinationResolver(internalDestinationResolver.get());
-        }
-
-        LOG.debug("DefaultMessageListenerContainer initialized for domain [{}] with concurrency=[{}]", domain, concurrency);
-        messageListenerContainer.setErrorHandler(t -> LOG.error("messageListenerContainer in error | " +
-                        "DOMAIN: [{}] " +
-                        "DESTINATION: [{}] " +
-                        "SELECTOR: [{}]",
-                domain,
-                destination,
-                selector,
-                t));
-        return messageListenerContainer;
     }
 
     protected void manageTimeout(Domain domain, Queue destination, String domainPropertyConcurrency, DefaultMessageListenerContainer messageListenerContainer) {

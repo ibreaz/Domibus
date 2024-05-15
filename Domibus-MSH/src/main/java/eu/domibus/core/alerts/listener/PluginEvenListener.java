@@ -42,12 +42,12 @@ public class PluginEvenListener {
         this.databaseUtil = databaseUtil;
     }
 
-    @JmsListener(containerFactory = "alertJmsListenerContainerFactory", destination = "${domibus.jms.queue.alert}",
-            selector = "selector = 'PLUGIN_EVENT'")
-    @Transactional
-    public void onPluginEvent(final Event event, final @Header(name = "DOMAIN", required = false) String domain) {
-        saveEventAndTriggerAlert(event, domain);
-    }
+//    @JmsListener(containerFactory = "alertJmsListenerContainerFactory", destination = "${domibus.jms.queue.alert}",
+//            selector = "selector = 'PLUGIN_EVENT'")
+//    @Transactional
+//    public void onPluginEvent(final Event event, final @Header(name = "DOMAIN", required = false) String domain) {
+//        saveEventAndTriggerAlert(event, domain);
+//    }
 
     private void saveEventAndTriggerAlert(Event event, final String domain) {
         if (StringUtils.isNotEmpty(domain)) {

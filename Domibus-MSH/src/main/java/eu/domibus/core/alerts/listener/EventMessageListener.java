@@ -35,18 +35,18 @@ public class EventMessageListener {
     @Autowired
     private DatabaseUtil databaseUtil;
 
-    @JmsListener(containerFactory = "alertJmsListenerContainerFactory", destination = "${domibus.jms.queue.alert}",
-            selector = "selector = 'message'")
-    @Transactional
-    public void onMessageEvent(final Event event, @Header(name = "DOMAIN") String domain) {
-        LOG.debug("Message event received:[{}]", event);
-        domainContextProvider.setCurrentDomain(domain);
-        LOG.putMDC(DomibusLogger.MDC_USER, databaseUtil.getDatabaseUserName());
-        eventService.enrichMessageEvent(event);
-        eventService.persistEvent(event);
-
-        final Alert alertOnEvent = alertService.createAlertOnEvent(event);
-        alertService.enqueueAlert(alertOnEvent);
-    }
+//    @JmsListener(containerFactory = "alertJmsListenerContainerFactory", destination = "${domibus.jms.queue.alert}",
+//            selector = "selector = 'message'")
+//    @Transactional
+//    public void onMessageEvent(final Event event, @Header(name = "DOMAIN") String domain) {
+//        LOG.debug("Message event received:[{}]", event);
+//        domainContextProvider.setCurrentDomain(domain);
+//        LOG.putMDC(DomibusLogger.MDC_USER, databaseUtil.getDatabaseUserName());
+//        eventService.enrichMessageEvent(event);
+//        eventService.persistEvent(event);
+//
+//        final Alert alertOnEvent = alertService.createAlertOnEvent(event);
+//        alertService.enqueueAlert(alertOnEvent);
+//    }
 
 }

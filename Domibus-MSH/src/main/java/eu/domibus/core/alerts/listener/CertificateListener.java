@@ -34,11 +34,11 @@ public class CertificateListener {
     @Autowired
     private DatabaseUtil databaseUtil;
 
-    @JmsListener(containerFactory = "alertJmsListenerContainerFactory", destination = "${domibus.jms.queue.alert}",
-            selector = "selector = 'certificateImminentExpiration' or selector = 'certificateExpired'")
-    public void onCertificateEvent(final Event event, @Header(name = "DOMAIN") String domain) {
-        saveEventAndTriggerAlert(event, domain);
-    }
+//    @JmsListener(containerFactory = "alertJmsListenerContainerFactory", destination = "${domibus.jms.queue.alert}",
+//            selector = "selector = 'certificateImminentExpiration' or selector = 'certificateExpired'")
+//    public void onCertificateEvent(final Event event, @Header(name = "DOMAIN") String domain) {
+//        saveEventAndTriggerAlert(event, domain);
+//    }
 
     private void saveEventAndTriggerAlert(Event event, @Header(name = "DOMAIN") String domain) {
         LOG.debug("Certificate event:[{}] for domain:[{}]", event, domain);

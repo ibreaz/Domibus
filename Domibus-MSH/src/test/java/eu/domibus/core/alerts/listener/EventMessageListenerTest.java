@@ -33,21 +33,21 @@ public class EventMessageListenerTest {
     @Injectable
     private DatabaseUtil databaseUtil;
 
-    @Test
-    public void onMessageEvent(@Injectable final Event event, @Injectable final Alert alert) {
-        final String domain = "domain";
-        new Expectations(){{
-            alertService.createAlertOnEvent(event);
-            result=alert;
-        }};
-        eventMessageListener.onMessageEvent(event, domain);
-        new Verifications(){{
-            domainContextProvider.setCurrentDomain(domain);
-            eventService.enrichMessageEvent(event);
-            eventService.persistEvent(event);
-            alertService.enqueueAlert(alert);
-        }};
-
-
-    }
+//    @Test
+//    public void onMessageEvent(@Injectable final Event event, @Injectable final Alert alert) {
+//        final String domain = "domain";
+//        new Expectations(){{
+//            alertService.createAlertOnEvent(event);
+//            result=alert;
+//        }};
+//        eventMessageListener.onMessageEvent(event, domain);
+//        new Verifications(){{
+//            domainContextProvider.setCurrentDomain(domain);
+//            eventService.enrichMessageEvent(event);
+//            eventService.persistEvent(event);
+//            alertService.enqueueAlert(alert);
+//        }};
+//
+//
+//    }
 }

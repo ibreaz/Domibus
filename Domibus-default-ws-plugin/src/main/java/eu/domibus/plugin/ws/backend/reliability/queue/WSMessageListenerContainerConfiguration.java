@@ -51,25 +51,25 @@ public class WSMessageListenerContainerConfiguration {
     @Autowired
     private WSPluginPropertyManager wsPluginPropertyManager;
 
-    @Bean(name = WS_PLUGIN_OUT_CONTAINER)
-    @Scope(BeanDefinition.SCOPE_PROTOTYPE)
-    public DefaultMessageListenerContainer createDefaultMessageListenerContainer(DomainDTO domain) {
-        DefaultMessageListenerContainer messageListenerContainer = new DefaultMessageListenerContainer();
-
-        final String messageSelector = MessageConstants.DOMAIN + "='" + domain.getCode() + "'";
-        final String queueConcurrency = wsPluginPropertyManager.getKnownPropertyValue(domain.getCode(), DISPATCHER_SEND_QUEUE_CONCURRENCY);
-        LOG.debug("wsPluginSendQueue concurrency set to: {}", queueConcurrency);
-
-        messageListenerContainer.setMessageSelector(messageSelector);
-        messageListenerContainer.setConnectionFactory(connectionFactory);
-        messageListenerContainer.setDestination(wsPluginSendQueue);
-        messageListenerContainer.setMessageListener(wsSendMessageListener);
-        messageListenerContainer.setConcurrency(queueConcurrency);
-        messageListenerContainer.setSessionTransacted(true);
-        messageListenerContainer.setSessionAcknowledgeMode(Session.SESSION_TRANSACTED);
-
-        messageListenerContainer.afterPropertiesSet();
-
-        return messageListenerContainer;
-    }
+//    @Bean(name = WS_PLUGIN_OUT_CONTAINER)
+//    @Scope(BeanDefinition.SCOPE_PROTOTYPE)
+//    public DefaultMessageListenerContainer createDefaultMessageListenerContainer(DomainDTO domain) {
+//        DefaultMessageListenerContainer messageListenerContainer = new DefaultMessageListenerContainer();
+//
+//        final String messageSelector = MessageConstants.DOMAIN + "='" + domain.getCode() + "'";
+//        final String queueConcurrency = wsPluginPropertyManager.getKnownPropertyValue(domain.getCode(), DISPATCHER_SEND_QUEUE_CONCURRENCY);
+//        LOG.debug("wsPluginSendQueue concurrency set to: {}", queueConcurrency);
+//
+//        messageListenerContainer.setMessageSelector(messageSelector);
+//        messageListenerContainer.setConnectionFactory(connectionFactory);
+//        messageListenerContainer.setDestination(wsPluginSendQueue);
+//        messageListenerContainer.setMessageListener(wsSendMessageListener);
+//        messageListenerContainer.setConcurrency(queueConcurrency);
+//        messageListenerContainer.setSessionTransacted(true);
+//        messageListenerContainer.setSessionAcknowledgeMode(Session.SESSION_TRANSACTED);
+//
+//        messageListenerContainer.afterPropertiesSet();
+//
+//        return messageListenerContainer;
+//    }
 }

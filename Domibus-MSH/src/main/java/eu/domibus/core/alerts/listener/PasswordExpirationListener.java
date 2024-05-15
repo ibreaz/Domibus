@@ -34,13 +34,13 @@ public class PasswordExpirationListener {
     @Autowired
     private DatabaseUtil databaseUtil;
 
-    @JmsListener(containerFactory = "alertJmsListenerContainerFactory", destination = "${domibus.jms.queue.alert}",
-            selector = "selector = 'PASSWORD_EXPIRATION'")
-    //TODO it would be nice to use here eventType.getQueueSelector() instead of hardcoded string
-    // Intentionally used just one selector value for all 4 types of events
-    public void onPasswordEvent(final Event event, @Header(name = "DOMAIN", required = false) String domain) {
-        triggerAlert(event, domain);
-    }
+//    @JmsListener(containerFactory = "alertJmsListenerContainerFactory", destination = "${domibus.jms.queue.alert}",
+//            selector = "selector = 'PASSWORD_EXPIRATION'")
+//    //TODO it would be nice to use here eventType.getQueueSelector() instead of hardcoded string
+//    // Intentionally used just one selector value for all 4 types of events
+//    public void onPasswordEvent(final Event event, @Header(name = "DOMAIN", required = false) String domain) {
+//        triggerAlert(event, domain);
+//    }
 
     private void triggerAlert(Event event, String domain) {
         if (domain == null) {

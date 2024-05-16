@@ -3,7 +3,9 @@ package eu.domibus.core.plugin.notification;
 import eu.domibus.common.DeliverMessageEvent;
 import eu.domibus.common.NotificationType;
 import eu.domibus.core.plugin.delegate.BackendConnectorDelegate;
-import eu.domibus.messaging.MessageConstants;
+import eu.domibus.logging.DomibusLogger;
+import eu.domibus.logging.DomibusLoggerFactory;
+import eu.domibus.logging.DomibusMessageCode;
 import eu.domibus.plugin.BackendConnector;
 import org.springframework.stereotype.Service;
 
@@ -15,6 +17,7 @@ import java.util.Map;
  */
 @Service
 public class PluginMessageReceivedNotifier implements PluginEventNotifier {
+    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(PluginMessageReceivedNotifier.class);
 
     protected BackendConnectorDelegate backendConnectorDelegate;
 
@@ -29,6 +32,10 @@ public class PluginMessageReceivedNotifier implements PluginEventNotifier {
 
     @Override
     public void notifyPlugin(BackendConnector<?, ?> backendConnector, Long messageEntityId, String messageId, Map<String, String> properties) {
+        LOG.businessInfo(DomibusMessageCode.BUS_NOTIFY_MESSAGE_RECEIVED,
+                messageId == null ? "" : messageId,
+                messageEntityId == null ? "" : messageEntityId);
+
         DeliverMessageEvent deliverMessageEvent = new DeliverMessageEvent(messageEntityId, messageId, properties);
         backendConnectorDelegate.deliverMessage(backendConnector, deliverMessageEvent);
     }

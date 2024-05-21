@@ -1,5 +1,9 @@
 package eu.domibus.core.ebms3.receiver.policy;
 
+import eu.domibus.api.pmode.PModeConstants;
+import eu.domibus.api.security.SecurityProfile;
+import eu.domibus.common.model.configuration.LegConfiguration;
+import eu.domibus.common.model.configuration.Security;
 import eu.domibus.core.ebms3.sender.interceptor.SetPolicyOutInterceptor;
 import eu.domibus.core.ebms3.sender.client.MSHDispatcher;
 import eu.domibus.api.model.MessageType;
@@ -21,6 +25,17 @@ public class SetPolicyOutInterceptorServer extends SetPolicyOutInterceptor {
         Object messageType = message.getExchange().get(MSHDispatcher.MESSAGE_TYPE_OUT);
         if (MessageType.USER_MESSAGE.equals(messageType)) {
             super.handleMessage(message);
+        } else {
+            final String pModeKey = (String) message.getContextualProperty(PModeConstants.PMODE_KEY_CONTEXT_PROPERTY);
+            final LegConfiguration legConfiguration = pModeProvider.getLegConfiguration(pModeKey);
+
+            Security security = legConfiguration.getSecurity();
+            SecurityProfile securityProfile = security.getProfile();
+            if (securityProfile == null) {
+                securityProfile = SecurityProfile.RSA;
+            }
+
+            setSignatureProperties(message, securityProfile, false);
         }
     }
 }

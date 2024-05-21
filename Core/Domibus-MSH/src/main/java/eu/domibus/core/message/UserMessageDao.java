@@ -218,7 +218,12 @@ public class UserMessageDao extends BasicDao<UserMessage> {
         final TypedQuery<UserMessage> query = this.em.createNamedQuery("UserMessage.findTestMessageToPartyDesc", UserMessage.class);
 
         List<PartyId> partyEntities = partyIdDao.searchByValue(partyId);
-        query.setParameter(PARTY, partyEntities);
+        if(partyEntities.size() > 1) {
+            throw new IllegalArgumentException("Multiple party ids found with party id [" + partyId + "]");
+        }
+        final PartyId partyId1 = partyEntities.get(0);
+
+        query.setParameter(PARTY, partyId1);
 
         MSHRoleEntity roleEntity = mshRoleDao.findByValue(MSHRole.SENDING);
         query.setParameter(MSH_ROLE, roleEntity);
@@ -230,7 +235,11 @@ public class UserMessageDao extends BasicDao<UserMessage> {
         final TypedQuery<UserMessage> query = this.em.createNamedQuery("UserMessage.findSentTestMessageWithStatusDesc", UserMessage.class);
 
         List<PartyId> partyEntities = partyIdDao.searchByValue(partyId);
-        query.setParameter(PARTY, partyEntities);
+        if(partyEntities.size() > 1) {
+            throw new IllegalArgumentException("Multiple party ids found with party id [" + partyId + "]");
+        }
+        final PartyId partyId1 = partyEntities.get(0);
+        query.setParameter(PARTY, partyId1);
 
         MSHRoleEntity roleEntity = mshRoleDao.findByValue(MSHRole.SENDING);
         query.setParameter(MSH_ROLE, roleEntity);

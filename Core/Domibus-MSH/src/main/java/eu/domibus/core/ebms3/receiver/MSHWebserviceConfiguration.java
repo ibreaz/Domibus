@@ -11,7 +11,6 @@ import eu.domibus.core.ebms3.receiver.policy.SetPolicyOutInterceptorServer;
 import eu.domibus.core.ebms3.sender.interceptor.HttpHeaderInInterceptor;
 import eu.domibus.core.ebms3.sender.interceptor.HttpHeaderOutInterceptor;
 import eu.domibus.core.logging.cxf.DomibusLoggingEventSender;
-import eu.domibus.core.ebms3.receiver.interceptor.MessageResponseSentBackendNotifierInterceptor;
 import eu.domibus.core.message.nonrepudiation.SaveRawEnvelopeInterceptor;
 import eu.domibus.core.message.pull.SaveRawPulledMessageInterceptor;
 import eu.domibus.logging.DomibusLogger;
@@ -62,12 +61,14 @@ public class MSHWebserviceConfiguration {
                         HttpHeaderOutInterceptor httpHeaderOutInterceptor,
                         @Qualifier("domibusSetCodeValueFaultOutInterceptor") SetCodeValueFaultOutInterceptor setCodeValueFaultOutInterceptor,
                         FaultInHandler faultInHandler,
-                        MessageResponseSentBackendNotifierInterceptor messageResponseSentBackendNotifierInterceptor) {
+                        MessageResponseSentBackendNotifierInterceptor messageResponseSentBackendNotifierInterceptor,
+                        DomibusWSS4JInInterceptor domibusWSS4JInInterceptor,
+                        DomibusWSS4JOutInterceptor domibusWSS4JOutInterceptor) {
         EndpointImpl endpoint = new EndpointImpl(domibusBus, mshWebservice);
         Map<String, Object> endpointProperties = getEndpointProperties(ehCacheTokenStore, simpleKeystorePasswordCallback, wss4JMultiDomainCryptoProvider);
         endpoint.setProperties(endpointProperties);
-        endpoint.setInInterceptors(Arrays.asList(domibusReadyInterceptor, setDomainInInterceptor, abortChainInterceptor, trustSenderInterceptor, setPolicyInServerInterceptor, propertyValueExchangeInterceptor, httpHeaderInInterceptor));
-        endpoint.setOutInterceptors(Arrays.asList(clearMDCInterceptor, setPolicyOutInterceptorServer, saveRawPulledMessageInterceptor,
+        endpoint.setInInterceptors(Arrays.asList(domibusWSS4JInInterceptor, domibusReadyInterceptor, setDomainInInterceptor, abortChainInterceptor, trustSenderInterceptor, setPolicyInServerInterceptor, propertyValueExchangeInterceptor, httpHeaderInInterceptor));
+        endpoint.setOutInterceptors(Arrays.asList(domibusWSS4JOutInterceptor, clearMDCInterceptor, setPolicyOutInterceptorServer, saveRawPulledMessageInterceptor,
                 httpHeaderOutInterceptor, saveRawEnvelopeInterceptor, messageResponseSentBackendNotifierInterceptor));
         endpoint.setOutFaultInterceptors(Arrays.asList(setCodeValueFaultOutInterceptor, clearMDCInterceptor));
 
@@ -109,6 +110,16 @@ public class MSHWebserviceConfiguration {
         LOG.debug("CXF logging limit set to [{}]", cxfLimit);
         result.setLimit(cxfLimit);
         return result;
+    }
+
+    @Bean("wss4JOutInterceptor")
+    public DomibusWSS4JOutInterceptor wss4JOutInterceptor() {
+        return new DomibusWSS4JOutInterceptor();
+    }
+
+    @Bean("wss4JInInterceptor")
+    public DomibusWSS4JInInterceptor wss4JInInterceptor() {
+        return new DomibusWSS4JInInterceptor();
     }
 
     @Bean("loggingSender")

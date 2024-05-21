@@ -16,6 +16,7 @@ import org.apache.cxf.interceptor.Fault;
 import org.apache.cxf.ws.policy.PolicyConstants;
 import org.apache.cxf.ws.security.SecurityConstants;
 import org.apache.neethi.Policy;
+import org.apache.wss4j.common.ConfigurationConstants;
 import org.springframework.stereotype.Service;
 
 /**
@@ -37,19 +38,22 @@ public class SetPolicyInClientInterceptor extends SetPolicyInInterceptor {
 
     @Override
     public void handleMessage(SoapMessage message) throws Fault {
-        Policy policy = (Policy) message.getExchange().get(PolicyConstants.POLICY_OVERRIDE);
-        if (policy == null) {
-            throwFault(message, ErrorCode.EbMS3ErrorCode.EBMS_0010, "No valid security policy found");
-        }
-        message.put(PolicyConstants.POLICY_OVERRIDE, policy);
+//        Policy policy = (Policy) message.getExchange().get(PolicyConstants.POLICY_OVERRIDE);
+//        if (policy == null) {
+//            throwFault(message, ErrorCode.EbMS3ErrorCode.EBMS_0010, "No valid security policy found");
+//        }
+//        message.put(PolicyConstants.POLICY_OVERRIDE, policy);
 
-        if (policyService.isNoSecurityPolicy(policy) == false) {
-            final String securityAlgorithm = (String) message.getExchange().get(SecurityConstants.ASYMMETRIC_SIGNATURE_ALGORITHM);
+//        message.put(ConfigurationConstants.ACTION, ConfigurationConstants.SIGNATURE
+//                + " " + ConfigurationConstants.ENCRYPTION);
+
+//        if (policyService.isNoSecurityPolicy(policy) == false) {
+          /*  final String securityAlgorithm = (String) message.getExchange().get(SecurityConstants.ASYMMETRIC_SIGNATURE_ALGORITHM);
             if (StringUtils.isBlank(securityAlgorithm)) {
                 throwFault(message, ErrorCode.EbMS3ErrorCode.EBMS_0004, "No security algorithm found");
-            }
-            message.put(SecurityConstants.ASYMMETRIC_SIGNATURE_ALGORITHM, securityAlgorithm);
-        }
+            }*/
+//            message.put(SecurityConstants.ASYMMETRIC_SIGNATURE_ALGORITHM, securityAlgorithm);
+//        }
 
         String pModeKeyContextProperty = (String) message.getExchange().get(PModeConstants.PMODE_KEY_CONTEXT_PROPERTY);
         if (StringUtils.isBlank(pModeKeyContextProperty)) {

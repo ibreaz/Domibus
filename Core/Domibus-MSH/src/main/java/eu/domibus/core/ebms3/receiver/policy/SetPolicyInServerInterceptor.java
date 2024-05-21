@@ -28,6 +28,7 @@ import org.apache.cxf.ws.policy.PolicyConstants;
 import org.apache.cxf.ws.security.SecurityConstants;
 import org.apache.neethi.Policy;
 import org.apache.neethi.builders.converters.ConverterException;
+import org.apache.wss4j.common.ConfigurationConstants;
 import org.springframework.stereotype.Service;
 
 import jakarta.xml.bind.JAXBException;
@@ -74,7 +75,7 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
 
     @Override
     public void handleMessage(SoapMessage message) throws Fault {
-        String policyName = null;
+//        String policyName = null;
         String messageId = null;
         LegConfiguration legConfiguration;
         Ebms3Messaging ebms3Messaging = null;
@@ -88,22 +89,26 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
             if (legConfigurationExtractor == null) return;
 
             legConfiguration = legConfigurationExtractor.extractMessageConfiguration();
-            policyName = legConfiguration.getSecurity().getPolicy();
-            Policy policy = policyService.parsePolicy("policies" + File.separator + policyName, legConfiguration.getSecurity().getProfile());
+//            policyName = legConfiguration.getSecurity().getPolicy();
+//            Policy policy = policyService.parsePolicy("policies" + File.separator + policyName, legConfiguration.getSecurity().getProfile());
 
-            LOG.businessInfo(DomibusMessageCode.BUS_SECURITY_POLICY_INCOMING_USE, policyName);
+//            LOG.businessInfo(DomibusMessageCode.BUS_SECURITY_POLICY_INCOMING_USE, policyName);
 
-            message.getExchange().put(PolicyConstants.POLICY_OVERRIDE, policy);
-            message.put(PolicyConstants.POLICY_OVERRIDE, policy);
+//            message.getExchange().put(PolicyConstants.POLICY_OVERRIDE, policy);
+//            message.put(PolicyConstants.POLICY_OVERRIDE, policy);
             message.getInterceptorChain().add(new CheckEBMSHeaderInterceptor());
             message.getInterceptorChain().add(new SOAPMessageBuilderInterceptor());
 
             Security security = legConfiguration.getSecurity();
-            String securityAlgorithm = securityProfileService.getSecurityAlgorithm(security.getPolicy(), security.getProfile(), legConfiguration.getName());
 
-            message.put(SecurityConstants.ASYMMETRIC_SIGNATURE_ALGORITHM, securityAlgorithm);
-            message.getExchange().put(SecurityConstants.ASYMMETRIC_SIGNATURE_ALGORITHM, securityAlgorithm);
-            LOG.businessInfo(DomibusMessageCode.BUS_SECURITY_ALGORITHM_INCOMING_USE, securityAlgorithm);
+            message.put(ConfigurationConstants.ACTION, ConfigurationConstants.SIGNATURE
+                    + " " + ConfigurationConstants.ENCRYPTION);
+
+//            String securityAlgorithm = securityProfileService.getSecurityAlgorithm(security.getPolicy(), security.getProfile(), legConfiguration.getName());
+
+//            message.put(SecurityConstants.ASYMMETRIC_SIGNATURE_ALGORITHM, securityAlgorithm);
+//            message.getExchange().put(SecurityConstants.ASYMMETRIC_SIGNATURE_ALGORITHM, securityAlgorithm);
+//            LOG.businessInfo(DomibusMessageCode.BUS_SECURITY_ALGORITHM_INCOMING_USE, securityAlgorithm);
 
             saveRawMessageMessageContext(message);
 
@@ -114,7 +119,7 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
             throw new Fault(ex);
         } catch (IOException | JAXBException e) {
             setBindingOperation(message);
-            LOG.businessError(DomibusMessageCode.BUS_SECURITY_POLICY_INCOMING_NOT_FOUND, e, policyName); // Those errors are not expected
+            LOG.businessError(DomibusMessageCode.BUS_SECURITY_POLICY_INCOMING_NOT_FOUND, e, ""); // Those errors are not expected
             throw new Fault(EbMS3ExceptionBuilder.getInstance()
                     .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0010)
                     .message("no valid security policy found")

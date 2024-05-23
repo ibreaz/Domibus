@@ -72,7 +72,7 @@ public enum DomibusMessageCode implements MessageCode {
     BUS_MESSAGE_RECEIVED_PAYLOAD_SIZE("BUS-061", "Received payload with cid [{}] for message [{}] of size [{}] (in bytes)"),
     BUS_MESSAGE_SENDING_PAYLOAD_SIZE("BUS-062", "Saved payload with cid [{}] for message [{}] of size [{}] (in bytes) for sending"),
     BUS_MESSAGE_STATUS_CHANGED("BUS-063", "Notifying about message status change from [{}] to [{}]"),
-    BUS_MESSAGE_SUBMITTED("BUS-064", "Message submitted"),
+    BUS_MESSAGE_SUBMITTED("BUS-064", "Submitting message from [{}] to [{}]"),
     BUS_MESSAGE_SUBMIT_FAILED("BUS-065", "Message submission failed"),
     BUS_MESSAGE_RETRIEVED("BUS-066", "Message retrieved"),
     BUS_MESSAGE_RETRIEVE_FAILED("BUS-067", "Message retrieval failed"),

@@ -25,8 +25,8 @@ public enum DomibusMessageCode implements MessageCode {
     BUS_MESSAGE_PAYLOAD_COMPRESSION_FAILURE("BUS-014", "Error compressing payload with cid [{}]"),
     BUS_MESSAGE_PAYLOAD_COMPRESSION("BUS-015", "Payload with cid [{}] has been compressed"),
     BUS_MESSAGE_PAYLOAD_DECOMPRESSION_FAILURE_MISSING_MIME_TYPE("BUS-016", "Decompression failure: no mime type found for payload with cid [{}]"),
-    BUS_MESSAGE_PAYLOAD_DECOMPRESSION("BUS-017", "Payload with cid [{}] will be decompressed"),
-    BUS_MESSAGE_PAYLOAD_DECOMPRESSION_NOT_ENABLED("BUS-018", "Decompression is not performed: leg compressPayloads parameter is false"),
+    BUS_MESSAGE_PAYLOAD_DECOMPRESSION("BUS-017", "Payload with cid [{}] will be decompressed when reading it"),
+    BUS_MESSAGE_PAYLOAD_DECOMPRESSION_NOT_ENABLED("BUS-018", "Decompression will be not needed for payload with cid [{}]. Leg compressPayloads parameter is false"),
     BUS_MESSAGE_PAYLOAD_DECOMPRESSION_PART_INFO_IN_BODY("BUS-019", "Decompression is not performed: partInfo with cid [{}] is in body"),
     BUS_MESSAGE_ACTION_FOUND("BUS-020", "Message action [{}] found for value [{}]"),
     BUS_MESSAGE_ACTION_NOT_FOUND("BUS-021", "Message action not found for value [{}]"),
@@ -104,6 +104,7 @@ public enum DomibusMessageCode implements MessageCode {
     BUS_NOTIFY_MESSAGE_RESPONSE_SENT_ERROR("BUS-093", "An error occurred while notifying plugin [{}] of message response sent."),
     BUS_MESSAGE_PLUGIN_RECEIVE_FAILED("BUS-094", "Failed to receive message in the plugin [{}]"),
     BUS_NOTIFY_MESSAGE_RECEIVED("BUS-095", "Notify message received for messageId [{}] or messageEntityId [{}]."),
+    BUS_MESSAGE_PAYLOAD_NO_COMPRESSION("BUS-096", "Payload with cid [{}] was not compressed"),
 
     SEC_UNSECURED_LOGIN_ALLOWED("SEC-001", "Unsecure login is allowed, no authentication will be performed"),
     SEC_BASIC_AUTHENTICATION_USE("SEC-002", "Basic authentication is used"),

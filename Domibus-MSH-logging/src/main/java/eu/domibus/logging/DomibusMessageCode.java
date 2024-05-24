@@ -53,7 +53,7 @@ public enum DomibusMessageCode implements MessageCode {
     BUS_PROPERTY_PROFILE_VALIDATION_SKIP("BUS-042", "Property profile validation skipped: property profile is not defined for leg [{}]"),
     BUS_PROPERTY_MISSING("BUS-043", "Property profiling for this exchange does not include a property named [{}]"),
     BUS_PROPERTY_PROFILE_VALIDATION("BUS-044", "Property profile [{}] validated"),
-    BUS_MESSAGE_PERSISTED("BUS-045", "Message persisted"),
+    BUS_MESSAGE_PERSISTED("BUS-045", "Message persisted in DB"),
     BUS_MESSAGE_RECEIPT_GENERATED("BUS-046", "Message receipt generated with nonRepudiation value [{}]"),
     BUS_MESSAGE_RECEIPT_FAILURE("BUS-047", "Message receipt generation failure"),
     BUS_MESSAGE_STATUS_UPDATE("BUS-048", "Message with type [{}] has status updated to [{}]"),

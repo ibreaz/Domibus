@@ -70,7 +70,7 @@ public class MSHDispatcher {
         Domain domain = domainContextProvider.getCurrentDomain();
         Security security = legConfiguration.getSecurity();
         final Dispatch<SOAPMessage> dispatch = dispatchClientProvider.
-                getClient(domain.getCode(), endpoint, securityProfileService.getSecurityAlgorithm(security.getPolicy(), security.getProfile(), legConfiguration.getName()), policy, pModeKey, cacheable).get();
+                getClient(domain.getCode(), endpoint, null/*securityProfileService.getSecurityAlgorithm(security.getPolicy(), security.getProfile(), legConfiguration.getName())*/, policy, pModeKey, cacheable).get();
 
         final SOAPMessage result;
         try {

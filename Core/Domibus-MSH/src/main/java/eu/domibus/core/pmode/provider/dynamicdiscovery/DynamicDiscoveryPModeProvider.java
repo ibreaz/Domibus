@@ -217,13 +217,13 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         String pModeKey = userMessageExchangeContext.getPmodeKey();
         LegConfiguration legConfiguration = getLegConfiguration(pModeKey);
         //use parsePolicy method to use caching
-        Policy policy = policyService.parsePolicy("policies/" + legConfiguration.getSecurity().getPolicy(), legConfiguration.getSecurity().getProfile());
+     /*   Policy policy = policyService.parsePolicy("policies/" + legConfiguration.getSecurity().getPolicy(), legConfiguration.getSecurity().getProfile());
 
         //if no encryption is used, we don't need to check the receiver certificate in the truststore
         if (policyService.isNoSecurityPolicy(policy) || policyService.isNoEncryptionPolicy(policy)) {
             LOG.debug("Validation if public certificate of the receiver [{}] is present in the truststore: sign only/no security policy is used", partyToNameValue);
             return;
-        }
+        }*/
 
         LOG.debug("Checking if public certificate for receiver party [{}] in the truststore", partyToNameValue);
 

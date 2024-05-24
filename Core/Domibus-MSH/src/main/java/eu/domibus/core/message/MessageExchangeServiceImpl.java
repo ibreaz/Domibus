@@ -383,11 +383,11 @@ public class MessageExchangeServiceImpl implements MessageExchangeService {
     @Override
     public void verifyReceiverCertificate(final LegConfiguration legConfiguration, String receiverName) {
         SecurityProfile securityProfile = legConfiguration.getSecurity().getProfile();
-        Policy policy = policyService.parsePolicy("policies/" + legConfiguration.getSecurity().getPolicy(), securityProfile);
+     /*   Policy policy = policyService.parsePolicy("policies/" + legConfiguration.getSecurity().getPolicy(), securityProfile);
         if (policyService.isNoSecurityPolicy(policy) || policyService.isNoEncryptionPolicy(policy)) {
             LOG.debug("Validation of the receiver certificate is skipped.");
             return;
-        }
+        }*/
 
         String alias = securityProfileService.getCertificateAliasForPurpose(receiverName, securityProfile, CertificatePurpose.ENCRYPT);
 
@@ -428,11 +428,11 @@ public class MessageExchangeServiceImpl implements MessageExchangeService {
     @Override
     public void verifySenderCertificate(final LegConfiguration legConfiguration, String senderName) {
         SecurityProfile securityProfile = legConfiguration.getSecurity().getProfile();
-        Policy policy = policyService.parsePolicy("policies/" + legConfiguration.getSecurity().getPolicy(), securityProfile);
+    /*    Policy policy = policyService.parsePolicy("policies/" + legConfiguration.getSecurity().getPolicy(), securityProfile);
         if (policyService.isNoSecurityPolicy(policy)) {
             LOG.debug("Validation of the sender certificate is skipped.");
             return;
-        }
+        }*/
 
         String alias = securityProfileService.getCertificateAliasForPurpose(senderName, securityProfile, CertificatePurpose.SIGN);
 

@@ -155,7 +155,7 @@ public abstract class AbstractUserMessageSender implements MessageSender {
                 return;
             }
 
-            Policy policy;
+            /*Policy policy;
             try {
                 policy = policyService.parsePolicy("policies/" + legConfiguration.getSecurity().getPolicy(), legConfiguration.getSecurity().getProfile());
             } catch (final ConfigurationException e) {
@@ -165,7 +165,7 @@ public abstract class AbstractUserMessageSender implements MessageSender {
                         .mshRole(MSHRole.SENDING)
                         .cause(e)
                         .build();
-            }
+            }*/
 
             getLog().debug("pModeKey is [{}]", pModeKey);
             Party sendingParty = pModeProvider.getSenderParty(pModeKey);
@@ -173,7 +173,7 @@ public abstract class AbstractUserMessageSender implements MessageSender {
             Party receiverParty = pModeProvider.getReceiverParty(pModeKey);
             Validate.notNull(receiverParty, "Responder party was not found");
 
-            if (!policyService.isNoSecurityPolicy(policy)) {
+//            if (!policyService.isNoSecurityPolicy(policy)) {
                 try {
                     messageExchangeService.verifyReceiverCertificate(legConfiguration, receiverParty.getName());
                     messageExchangeService.verifySenderCertificate(legConfiguration, sendingParty.getName());
@@ -187,14 +187,14 @@ public abstract class AbstractUserMessageSender implements MessageSender {
                     errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0004, cciEx.getMessage(), MSHRole.SENDING, userMessage);
                     return;
                 }
-            }
+//            }
 
             getLog().debug("PMode found : [{}]", pModeKey);
             SOAPMessage requestSoapMessage = createSOAPMessage(userMessage, legConfiguration);
 
             String receiverUrl = pModeService.getReceiverPartyEndpoint(receiverParty.getName(), receiverParty.getEndpoint(), userMessageServiceHelper.getFinalRecipientValue(userMessage));
             requestSoapMessage = userMessageSoapEnvelopeSpiDelegate.beforeSigningAndEncryption(requestSoapMessage);
-            responseSoapMessage = mshDispatcher.dispatch(requestSoapMessage, receiverUrl, policy, legConfiguration, pModeKey);
+            responseSoapMessage = mshDispatcher.dispatch(requestSoapMessage, receiverUrl, null, legConfiguration, pModeKey);
             signalMessageSoapEnvelopeSpiDelegate.afterReceiving(responseSoapMessage);
 
             requestRawXMLMessage = soapUtil.getRawXMLMessage(requestSoapMessage);

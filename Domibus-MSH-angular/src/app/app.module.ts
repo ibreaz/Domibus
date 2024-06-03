@@ -125,6 +125,7 @@ import {
 import {NgxMatMomentModule} from '@angular-material-components/moment-adapter';
 import {MatDatepickerModule} from '@angular/material/datepicker';
 import {DateService} from './common/customDate/date.service';
+import {HelperService} from './common/helper.service';
 
 const CUSTOM_MOMENT_FORMATS: NgxMatDateFormats = {
   parse: {
@@ -266,6 +267,7 @@ const CUSTOM_MOMENT_FORMATS: NgxMatDateFormats = {
     PluginUserValidatorService,
     DialogsService,
     PropertiesService,
+    HelperService,
     FileUploadValidatorService,
     ApplicationContextService,
     DatePipe,

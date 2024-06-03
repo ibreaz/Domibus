@@ -161,6 +161,7 @@
         </xsd:sequence>
         <xsd:attribute name="payloadId" type="xsd:token"/>
         <xsd:attribute name="contentType" type="xsd:string"/>
+        <xsd:attribute name="contentHash" type="xsd:string"/>
     </xsd:complexType>
 
     <xsd:complexType name="errorResultImpl">

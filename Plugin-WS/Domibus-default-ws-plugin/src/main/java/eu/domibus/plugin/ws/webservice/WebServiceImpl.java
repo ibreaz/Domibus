@@ -48,6 +48,7 @@ import java.util.stream.Collectors;
 
 import static eu.domibus.logging.DomibusMessageCode.BUS_MSG_NOT_FOUND;
 import static eu.domibus.logging.DomibusMessageCode.DUPLICATE_MESSAGEID;
+import static eu.domibus.messaging.MessageConstants.PAYLOAD_PART_PROPERTY_CONTENT_HASH;
 import static eu.domibus.messaging.MessageConstants.PAYLOAD_PROPERTY_FILE_PATH;
 import static eu.domibus.plugin.ws.property.WSPluginPropertyManager.PROP_LIST_REPUSH_MESSAGES_MAXCOUNT;
 import static org.apache.commons.lang3.BooleanUtils.toBooleanDefaultIfNull;
@@ -208,7 +209,7 @@ public class WebServiceImpl implements WebServicePluginInterface {
         for (final LargePayloadType payload : submitRequest.getPayload()) {
             LOG.debug("comparing with payload id: " + payload.getPayloadId());
             if (StringUtils.equalsIgnoreCase(payload.getPayloadId(), href)) {
-                this.copyPartProperties(payload.getContentType(), extendedPartInfo);
+                this.copyPartProperties(payload.getContentType(), payload.getContentHash(), extendedPartInfo);
                 extendedPartInfo.setInBody(false);
                 LOG.debug("sendMessage - payload Content Type: " + payload.getContentType());
                 extendedPartInfo.setPayloadDatahandler(payload.getValue());
@@ -254,7 +255,7 @@ public class WebServiceImpl implements WebServicePluginInterface {
         }
         // It can only be in body load, href MAY be null!
         if (href == null && bodyload.getPayloadId() == null || href != null && StringUtils.equalsIgnoreCase(href, bodyload.getPayloadId())) {
-            this.copyPartProperties(bodyload.getContentType(), extendedPartInfo);
+            this.copyPartProperties(bodyload.getContentType(), bodyload.getContentHash(), extendedPartInfo);
             extendedPartInfo.setInBody(true);
             LOG.debug("sendMessage - bodyload Content Type: " + bodyload.getContentType());
             extendedPartInfo.setPayloadDatahandler(bodyload.getValue());
@@ -289,19 +290,21 @@ public class WebServiceImpl implements WebServicePluginInterface {
         return fd;
     }
 
-    private void copyPartProperties(final String payloadContentType, final ExtendedPartInfo partInfo) throws SubmitMessageFault {
+    // TODO IB !!!! I should understand this logic. Maybe the properties can be set in PartProperties and directly in payload
+    private void copyPartProperties(final String payloadContentType, final String payloadContentHash, final ExtendedPartInfo partInfo) throws SubmitMessageFault {
         final PartProperties partProperties = new PartProperties();
 
         // Add mimetype property if there are no part properties
         if (partInfo.getPartProperties() == null) {
             setMimeTypeProperty(payloadContentType, partProperties);
-
+            setContentHashProperty(payloadContentHash, partProperties);
         } else {
             //throw exception for part properties without any property
             if (CollectionUtils.isEmpty(partInfo.getPartProperties().getProperty())) {
                 throw new SubmitMessageFault(INVALID_REQUEST, generateDefaultFaultDetail(ErrorCode.WS_PLUGIN_0005, "PartProperties should not be empty."));
             }
 
+            // TODO IB !!!! why this is not automatically get all the part properties?
             // add all partproperties WEBSERVICE_OF the backend message
             for (final Property property : partInfo.getPartProperties().getProperty()) {
                 Property prop = new Property();
@@ -312,15 +315,21 @@ public class WebServiceImpl implements WebServicePluginInterface {
             }
 
             boolean mimeTypePropFound = false;
+            boolean contentHashPropFound = false;
             for (final Property property : partProperties.getProperty()) {
                 if (MIME_TYPE.equalsIgnoreCase(property.getName())) {
                     mimeTypePropFound = true;
-                    break;
+                }
+                if (PAYLOAD_PART_PROPERTY_CONTENT_HASH.equalsIgnoreCase(property.getName())) {
+                    contentHashPropFound = true;
                 }
             }
             // in case there was no property with name {@value Property.MIME_TYPE} and xmime:contentType attribute was set noinspection SuspiciousMethodCalls
             if (!mimeTypePropFound) {
                 setMimeTypeProperty(payloadContentType, partProperties);
+            }
+            if (!contentHashPropFound) {
+                setContentHashProperty(payloadContentHash, partProperties);
             }
         }
         partInfo.setPartProperties(partProperties);
@@ -334,6 +343,13 @@ public class WebServiceImpl implements WebServicePluginInterface {
         } else {
             prop.setValue(payloadContentType);
         }
+        partProperties.getProperty().add(prop);
+    }
+
+    private void setContentHashProperty(String contentHash, PartProperties partProperties) {
+        Property prop = new Property();
+        prop.setName(PAYLOAD_PART_PROPERTY_CONTENT_HASH);
+        prop.setValue(contentHash);
         partProperties.getProperty().add(prop);
     }
 

@@ -312,11 +312,16 @@ public abstract class AbstractWSPluginTestIT extends AbstractIT {
     }
 
     protected eu.domibus.plugin.ws.generated.body.SubmitRequest createSubmitRequestWs(String payloadHref) {
+        return createSubmitRequestWs(payloadHref, null);
+    }
+
+    protected eu.domibus.plugin.ws.generated.body.SubmitRequest createSubmitRequestWs(String payloadHref, String contentHash) {
         final eu.domibus.plugin.ws.generated.body.SubmitRequest submitRequest = new eu.domibus.plugin.ws.generated.body.SubmitRequest();
         eu.domibus.plugin.ws.generated.body.LargePayloadType largePayload = new eu.domibus.plugin.ws.generated.body.LargePayloadType();
         final DataHandler messageHandler = new DataHandler(new ByteArrayDataSource(Base64.decodeBase64("PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPGhlbGxvPndvcmxkPC9oZWxsbz4=".getBytes()), "text/xml"));
         largePayload.setPayloadId(payloadHref);
         largePayload.setContentType("text/xml");
+        largePayload.setContentHash(contentHash);
         largePayload.setValue(messageHandler);
         submitRequest.getPayload().add(largePayload);
         return submitRequest;

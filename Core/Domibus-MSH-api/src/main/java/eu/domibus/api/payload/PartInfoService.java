@@ -3,6 +3,7 @@ package eu.domibus.api.payload;
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.UserMessage;
 
+import java.io.IOException;
 import java.util.List;
 
 /**
@@ -32,4 +33,9 @@ public interface PartInfoService {
     boolean scheduleSourceMessagePayloads(List<PartInfo> partInfos);
 
     void loadBinaryData(PartInfo partInfo);
+
+    String getContentHash(PartInfo partInfo);
+
+    boolean isContentHashMatching(PartInfo partInfo) throws IOException;
 }
+

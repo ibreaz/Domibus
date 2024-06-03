@@ -9,8 +9,10 @@ import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomibusTaskExecutor;
 import eu.domibus.api.usermessage.UserMessageService;
+import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
+import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.ebms3.sender.retry.UpdateRetryLoggingService;
 import eu.domibus.core.message.compression.CompressionException;
 import eu.domibus.core.metrics.Counter;
@@ -173,7 +175,7 @@ public class MessagingServiceImpl implements MessagingService {
             }
         } catch (IOException | EbMS3Exception exc) {
             LOG.businessError(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_COMPRESSION_FAILURE, partInfo.getHref());
-            throw new CompressionException("Could not store binary data for message " + exc.getMessage(), exc);
+            throw new CompressionException("Could not store binary data for message. " + exc.getMessage(), exc);
         }
     }
 
@@ -189,6 +191,15 @@ public class MessagingServiceImpl implements MessagingService {
     protected void storeOutgoingPayload(PartInfo partInfo, UserMessage userMessage, final LegConfiguration legConfiguration, String backendName) throws IOException, EbMS3Exception {
         final PayloadPersistence payloadPersistence = payloadPersistenceProvider.getPayloadPersistence(partInfo, userMessage);
         payloadPersistence.storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName);
+
+        if (!partInfoService.isContentHashMatching(partInfo)) {
+            throw EbMS3ExceptionBuilder.getInstance()
+                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0004)
+                    .message("Computed content hash (SHA-256) does not correspond with the received contentHash for part: " + partInfo.getHref())
+                    .refToMessageId(userMessage.getMessageId())
+                    .mshRole(MSHRole.SENDING)
+                    .build();
+        }
 
         LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_SENDING_PAYLOAD_SIZE, partInfo.getHref(), userMessage.getMessageId(), partInfo.getLength());
 

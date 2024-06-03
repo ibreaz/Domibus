@@ -2,11 +2,10 @@ package eu.domibus.core.message;
 
 import eu.domibus.api.datasource.AutoCloseFileDataSource;
 import eu.domibus.api.encryption.DecryptDataSource;
+import eu.domibus.api.exceptions.DomibusCoreErrorCode;
+import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.message.compression.DecompressionDataSource;
-import eu.domibus.api.model.MSHRole;
-import eu.domibus.api.model.PartInfo;
-import eu.domibus.api.model.Property;
-import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.model.*;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.payload.encryption.PayloadEncryptionService;
 import eu.domibus.api.property.DomibusPropertyProvider;
@@ -20,6 +19,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import eu.domibus.logging.MDCKey;
+import org.apache.commons.codec.binary.Hex;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -36,11 +36,17 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_SPLIT_AND_JOIN_PAYLOADS_SCHEDULE_THRESHOLD;
+import static eu.domibus.messaging.MessageConstants.PAYLOAD_PART_PROPERTY_CONTENT_HASH;
 
 /**
  * @author François Gautier
@@ -305,4 +311,45 @@ public class PartInfoServiceImpl implements PartInfoService {
         }
     }
 
+    @Override
+    public String getContentHash(PartInfo partInfo) {
+        Optional<PartProperty> propRef = partInfo.getPartProperties().stream().filter(prop -> Objects.equals(prop.getName(), PAYLOAD_PART_PROPERTY_CONTENT_HASH)).findFirst();
+        if (propRef.isEmpty()) {
+            return null;
+        }
+        return propRef.get().getValue();
+    }
+
+    /**
+     * will return true if contentHash is not provided, or if computedHash matches provided the computed Hash
+     */
+    @Override
+    public boolean isContentHashMatching(PartInfo partInfo) throws IOException {
+        String contentHash = getContentHash(partInfo);
+        if (contentHash != null) {
+            // TODO IB !!!! add logs everywhere
+            // TODO IB !!!! make sure we do not use cached payload
+            LOG.info("Checking payload hash");
+            final DataHandler dataHandler = partInfo.getPayloadDatahandler();
+            MessageDigest messageDigest = getMessageDigest();
+            try (DigestInputStream dis = new DigestInputStream(dataHandler.getInputStream(), messageDigest)) {
+                // Read the data to update the digest
+                byte[] buffer = new byte[8192];
+                while (dis.read(buffer) != -1) {
+                    // Data is read and the digest is updated
+                }
+            }
+            String computedHash = Hex.encodeHexString(messageDigest.digest());
+            return contentHash.equals(computedHash);
+        }
+        return true;
+    }
+
+    private static MessageDigest getMessageDigest() {
+        try {
+            return MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException e) {
+            throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "SHA-256 should be supported");
+        }
+    }
 }

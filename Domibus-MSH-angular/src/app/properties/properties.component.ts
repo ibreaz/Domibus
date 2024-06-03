@@ -37,6 +37,8 @@ export class PropertiesComponent extends mix(BaseListComponent)
 
   @ViewChild('propertyValueTpl') propertyValueTpl: TemplateRef<any>;
 
+  private passwordMask = '*****';
+
   constructor(private applicationService: ApplicationContextService, private http: HttpClient, private propertiesService: PropertiesService,
               private alertService: AlertService, private securityService: SecurityService, private changeDetector: ChangeDetectorRef,
               private dialogsService: DialogsService) {
@@ -133,8 +135,8 @@ export class PropertiesComponent extends mix(BaseListComponent)
         name: 'Property Value',
         prop: 'value',
         showInitially: true,
-        width: 350,
-        minWidth: 340,
+        width: 370,
+        minWidth: 370,
         sortable: false
       },
 
@@ -149,7 +151,13 @@ export class PropertiesComponent extends mix(BaseListComponent)
 
   public setServerResults(result: PropertyListModel) {
     super.count = result.count;
-    super.rows = result.items;
+    let rows = result.items;
+    rows.forEach(row => {
+      if (row.type == 'PASSWORD') {
+        row.value = this.passwordMask;
+      }
+    });
+    super.rows = rows;
   }
 
   onPropertyValueFocus(row) {
@@ -229,4 +237,21 @@ export class PropertiesComponent extends mix(BaseListComponent)
       return false;
     }
   }
+
+  async retrievePassword(row) {
+    let propertyName = row.name;
+    console.log('Retrieving password for property:', propertyName, row);
+    let value = await this.propertiesService.decryptProperty(propertyName);
+    // console.log(' password value is :', value);
+    row.value = value;
+  }
+
+  toggleViewPassword(row) {
+    if(row.value == this.passwordMask) {
+      this.retrievePassword(row);
+    } else {
+      row.value = this.passwordMask;
+    }
+  }
+
 }

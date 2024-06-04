@@ -67,6 +67,10 @@ public class LoggingResource {
         final String name = request.getName();
         final String level = request.getLevel();
 
+        if (!loggingService.exists(name)) {
+            LOG.error("[{}] is not a known logger", name);
+            return ResponseEntity.badRequest().body("[" + request.getName() + "] is not a known logger ");
+        }
         //set log level on current server
         loggingService.setLoggingLevel(name, level);
 

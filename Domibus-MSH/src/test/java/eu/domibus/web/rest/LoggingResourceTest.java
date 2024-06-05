@@ -60,6 +60,8 @@ public class LoggingResourceTest {
             loggingLevelRO.getLevel();
             result = level;
 
+            loggingService.exists(name);
+            result = true;
         }};
 
         //tested method

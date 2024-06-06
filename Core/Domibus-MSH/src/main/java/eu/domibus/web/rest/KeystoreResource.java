@@ -86,7 +86,8 @@ public class KeystoreResource extends TruststoreResourceBase {
     public boolean isChangedOnDisk() {
         LOG.debug("Checking if the keystore has changed on disk for the current domain");
         Domain currentDomain = domainProvider.getCurrentDomain();
-        return multiDomainCertificateProvider.isKeyStoreChangedOnDisk(currentDomain);
+        return false;
+//        return multiDomainCertificateProvider.isKeyStoreChangedOnDisk(currentDomain);
     }
 
     @GetMapping(path = "/csv")

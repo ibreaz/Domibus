@@ -891,10 +891,10 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
 
             try {
                 KeyStore currentStore = storeGetter.get();
-                if (securityUtil.areKeystoresIdentical(currentStore, newStore)) {
+               /* if (securityUtil.areKeystoresIdentical(currentStore, newStore)) {
                     LOG.info("[{}] on disk and in memory are identical, so no reloading.", storeName);
                     return false;
-                }
+                }*/
 
                 LOG.info("Replacing the current [{}] with entries [{}] with the one from the file [{}] with entries [{}] on domain [{}].",
                         storeName, certificateService.getStoreEntries(currentStore), storeLocation, certificateService.getStoreEntries(newStore), domain);

@@ -38,8 +38,6 @@ import java.util.stream.Collectors;
 public class DomibusPropertyResource extends BaseResource {
     private static final Logger LOG = DomibusLoggerFactory.getLogger(DomibusPropertyResource.class);
 
-    public static final String PASSWORD_MASK = "";
-
     private final DomibusPropertyResourceHelper domibusPropertyResourceHelper;
 
     private final DomibusPropertyMetadataMapper domibusPropertyMetadataMapper;
@@ -76,12 +74,6 @@ public class DomibusPropertyResource extends BaseResource {
                 .skip((long) request.getPage() * request.getPageSize())
                 .limit(request.getPageSize())
                 .collect(Collectors.toList());
-
-        items.stream()
-                .filter(item -> item.getMetadata().getTypeAsEnum() == DomibusPropertyMetadata.Type.PASSWORD)
-                .forEach(item -> {
-                    item.setValue(PASSWORD_MASK);
-                });
 
         List<DomibusPropertyRO> convertedItems = domibusPropertyMetadataMapper.domibusPropertyListToDomibusPropertyROList(items);
 
@@ -156,10 +148,6 @@ public class DomibusPropertyResource extends BaseResource {
     @GetMapping(path = "/{propertyName:.+}")
     public DomibusPropertyRO getProperty(@Valid @PathVariable String propertyName) {
         DomibusProperty prop = domibusPropertyResourceHelper.getProperty(propertyName);
-        if (prop.getMetadata().getTypeAsEnum() == DomibusPropertyMetadata.Type.PASSWORD) {
-            prop.setValue(PASSWORD_MASK);
-        }
-
         DomibusPropertyRO convertedProp = domibusPropertyMetadataMapper.propertyApiToPropertyRO(prop);
         return convertedProp;
     }
@@ -173,13 +161,12 @@ public class DomibusPropertyResource extends BaseResource {
      */
     @GetMapping(path = "/{propertyName:.+}/encrypted")
     public String getEncryptedPropertyValue(@Valid @PathVariable String propertyName, @SkipWhiteListed @RequestParam String publicKeyPem) {
-        try {
-            DomibusProperty prop = domibusPropertyResourceHelper.getProperty(propertyName);
-            String propValue = prop.getValue();
-            if (StringUtils.isBlank(propValue)) {
-                return StringUtils.EMPTY;
-            }
+        String propValue = domibusPropertyResourceHelper.getPasswordProperty(propertyName);
+        if (StringUtils.isBlank(propValue)) {
+            return StringUtils.EMPTY;
+        }
 
+        try {
             byte[] decodedKeyPem = Base64.decodeBase64(publicKeyPem);
             return securityUtil.encryptValue(new String(decodedKeyPem), propValue);
         } catch (Exception e) {

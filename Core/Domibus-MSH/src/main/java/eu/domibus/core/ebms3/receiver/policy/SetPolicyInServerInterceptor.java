@@ -21,9 +21,11 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import eu.domibus.messaging.MessageConstants;
+import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.io.IOUtils;
 import org.apache.cxf.binding.soap.SoapMessage;
 import org.apache.cxf.interceptor.Fault;
+import org.apache.cxf.message.Attachment;
 import org.apache.cxf.ws.policy.PolicyConstants;
 import org.apache.cxf.ws.security.SecurityConstants;
 import org.apache.neethi.Policy;
@@ -37,6 +39,7 @@ import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Collection;
 
 import static eu.domibus.api.exceptions.DomibusCoreErrorCode.DOM_006;
 import static eu.domibus.messaging.MessageConstants.RAW_MESSAGE_XML;
@@ -89,6 +92,7 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
             if (legConfigurationExtractor == null) return;
 
             legConfiguration = legConfigurationExtractor.extractMessageConfiguration();
+
 //            policyName = legConfiguration.getSecurity().getPolicy();
 //            Policy policy = policyService.parsePolicy("policies" + File.separator + policyName, legConfiguration.getSecurity().getProfile());
 
@@ -101,8 +105,15 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
 
             Security security = legConfiguration.getSecurity();
 
-            message.put(ConfigurationConstants.ACTION, ConfigurationConstants.SIGNATURE
-                    + " " + ConfigurationConstants.ENCRYPTION);
+            final Collection<Attachment> attachments = message.getAttachments();
+            if(CollectionUtils.isNotEmpty(attachments)) {
+                message.put(ConfigurationConstants.ACTION, ConfigurationConstants.SIGNATURE
+                        + " " + ConfigurationConstants.ENCRYPTION);
+            } else {
+                message.put(ConfigurationConstants.ACTION, ConfigurationConstants.SIGNATURE);
+            }
+
+
 
 //            String securityAlgorithm = securityProfileService.getSecurityAlgorithm(security.getPolicy(), security.getProfile(), legConfiguration.getName());
 
@@ -135,7 +146,7 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
         if (inputStream instanceof ByteArrayInputStream) {
             LOG.trace("Saving the raw message envelope content (to have the encrypted data section)");
             String rawXMLMessage = IOUtils.toString(inputStream, "UTF-8");
-            ((ByteArrayInputStream) inputStream).reset();
+            ((ByteArrayInputStream) inputStream).reset();l
 
             message.getExchange().put(RAW_MESSAGE_XML, rawXMLMessage);
         } else {

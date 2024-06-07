@@ -284,6 +284,7 @@
                                                             <xs:restriction base="xs:string">
                                                                 <xs:enumeration value="RSA" />
                                                                 <xs:enumeration value="ECC" />
+                                                                <xs:enumeration value="ECDSA" />
                                                             </xs:restriction>
                                                         </xs:simpleType>
                                                 </xs:attribute>

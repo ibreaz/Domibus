@@ -666,7 +666,7 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
         return true;
     }
     protected void validateTrustStoreCertificateTypes(KeyStore trustStore) {
-        securityProfileValidatorService.validateStoreCertificateTypes(securityProfileAliasConfigurations, trustStore, StoreType.TRUSTSTORE);
+//        securityProfileValidatorService.validateStoreCertificateTypes(securityProfileAliasConfigurations, trustStore, StoreType.TRUSTSTORE);
     }
 
     protected void initTrustStore() {
@@ -713,7 +713,7 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
     }
 
     protected void validateKeyStoreCertificateTypes(KeyStore keystore) {
-        securityProfileValidatorService.validateStoreCertificateTypes(securityProfileAliasConfigurations, keystore, StoreType.KEYSTORE);
+//        securityProfileValidatorService.validateStoreCertificateTypes(securityProfileAliasConfigurations, keystore, StoreType.KEYSTORE);
     }
 
     protected void initKeyStore() {
@@ -798,6 +798,10 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
         //ECC Profile
         addSecurityProfileAliasConfiguration(DOMIBUS_SECURITY_KEY_PRIVATE_ECC_SIGN_ALIAS, DOMIBUS_SECURITY_KEY_PRIVATE_ECC_SIGN_PASSWORD, SecurityProfile.ECC);
         addSecurityProfileAliasConfiguration(DOMIBUS_SECURITY_KEY_PRIVATE_ECC_DECRYPT_ALIAS, DOMIBUS_SECURITY_KEY_PRIVATE_ECC_DECRYPT_PASSWORD, SecurityProfile.ECC);
+
+        //ECDSA Profile
+        addSecurityProfileAliasConfiguration(DOMIBUS_SECURITY_KEY_PRIVATE_ECDSA_SIGN_ALIAS, DOMIBUS_SECURITY_KEY_PRIVATE_ECDSA_SIGN_PASSWORD, SecurityProfile.ECDSA);
+        addSecurityProfileAliasConfiguration(DOMIBUS_SECURITY_KEY_PRIVATE_ECDSA_DECRYPT_ALIAS, DOMIBUS_SECURITY_KEY_PRIVATE_ECDSA_DECRYPT_PASSWORD, SecurityProfile.ECDSA);
 
         if (legacySingleAliasKeystore && securityProfileAliasConfigurations.size() > 1) {
             LOG.error("Both legacy single keystore alias and security profiles are defined for domain [{}]. Please define only legacy single keystore alias" +

@@ -37,8 +37,7 @@ import org.springframework.stereotype.Service;
 
 import javax.xml.crypto.dsig.DigestMethod;
 
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_KEY_PRIVATE_ECC_SIGN_ALIAS;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_KEY_PRIVATE_RSA_SIGN_ALIAS;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 
 /**
  * This interceptor is responsible for discovery and setup of WS-Security Policies for outgoing messages
@@ -136,6 +135,11 @@ public class SetPolicyOutInterceptor extends AbstractSoapInterceptor {
             message.put(ConfigurationConstants.ENC_KEY_AGREEMENT_METHOD, WSS4JConstants.AGREEMENT_METHOD_X25519);
             message.put(ConfigurationConstants.ENC_KEY_DERIVATION_FUNCTION, WSS4JConstants.KEYDERIVATION_HKDF);
         }
+        if (SecurityProfile.ECDSA == securityProfile) {
+            message.put(ConfigurationConstants.ENC_KEY_TRANSPORT, WSS4JConstants.KEYWRAP_AES128);
+            message.put(ConfigurationConstants.ENC_KEY_AGREEMENT_METHOD, WSS4JConstants.AGREEMENT_METHOD_ECDH_ES);
+            message.put(ConfigurationConstants.ENC_KEY_DERIVATION_FUNCTION, WSS4JConstants.KEYDERIVATION_HKDF);
+        }
         if (SecurityProfile.RSA == securityProfile) {
             message.put(ConfigurationConstants.ENC_KEY_TRANSPORT, WSS4JConstants.KEYTRANSPORT_RSAOAEP);
             message.put(ConfigurationConstants.ENC_MGF_ALGO, WSS4JConstants.MGF_SHA256);
@@ -188,6 +192,11 @@ public class SetPolicyOutInterceptor extends AbstractSoapInterceptor {
             final String privateKeyEccSignAlias = domibusPropertyProvider.getProperty(currentDomain, DOMIBUS_SECURITY_KEY_PRIVATE_ECC_SIGN_ALIAS);
             LOG.debug("Using ECC private key [{}]", privateKeyEccSignAlias);
             return privateKeyEccSignAlias;
+        }
+        if (SecurityProfile.ECDSA == securityProfile) {
+            final String privateKeyEcdsaSignAlias = domibusPropertyProvider.getProperty(currentDomain, DOMIBUS_SECURITY_KEY_PRIVATE_ECDSA_SIGN_ALIAS);
+            LOG.debug("Using ECDSA private key [{}]", privateKeyEcdsaSignAlias);
+            return privateKeyEcdsaSignAlias;
         }
         final String rsaPrivateKey = domibusPropertyProvider.getProperty(currentDomain, DOMIBUS_SECURITY_KEY_PRIVATE_RSA_SIGN_ALIAS);
         LOG.debug("Using RSA private key [{}]", rsaPrivateKey);

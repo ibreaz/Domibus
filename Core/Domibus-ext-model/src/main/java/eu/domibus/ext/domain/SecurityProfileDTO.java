@@ -2,7 +2,8 @@ package eu.domibus.ext.domain;
 
 public enum SecurityProfileDTO {
     RSA("RSA"),
-    ECC("ECC");
+    ECC("ECC"),
+    ECDSA("ECDSA");
 
     private final String profile;
 

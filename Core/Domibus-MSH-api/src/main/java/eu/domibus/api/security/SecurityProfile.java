@@ -10,7 +10,8 @@ import java.util.Map;
  */
 public enum SecurityProfile {
     RSA("RSA"),
-    ECC("ECC");
+    ECC("ECC"),
+    ECDSA("ECDSA");
 
     private static final Map<String, SecurityProfile> nameIndex =
             Maps.newHashMapWithExpectedSize(SecurityProfile.values().length);

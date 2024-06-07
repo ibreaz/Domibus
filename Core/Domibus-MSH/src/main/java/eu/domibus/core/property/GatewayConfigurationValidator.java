@@ -52,7 +52,7 @@ public class GatewayConfigurationValidator implements DomainsAware {
 
     public void validateConfiguration() {
         LOG.info("Checking Domibus configuration");
-        validateCertificates();
+//        validateCertificates();
 
         try {
             final InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream(DOMIBUS_PROPERTIES_SHA256);

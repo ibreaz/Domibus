@@ -131,7 +131,7 @@ public class SetPolicyOutInterceptor extends AbstractSoapInterceptor {
         message.put(SecurityConstants.ENCRYPT_USERNAME, encryptionAlias);
         message.put(ConfigurationConstants.ENCRYPTION_USER, encryptionAlias);
         LOG.businessInfo(DomibusMessageCode.BUS_SECURITY_USER_OUTGOING_USE, encryptionAlias);
-        message.put(ConfigurationConstants.ENC_SYM_ALGO, WSS4JConstants.AES_256_GCM);
+        message.put(ConfigurationConstants.ENC_SYM_ALGO, WSS4JConstants.AES_128_GCM);
 
         if (SecurityProfile.ECC == securityProfile) {
             message.put(ConfigurationConstants.ENC_KEY_TRANSPORT, WSS4JConstants.KEYWRAP_AES128);

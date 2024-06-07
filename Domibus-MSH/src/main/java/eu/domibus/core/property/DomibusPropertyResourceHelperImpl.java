@@ -7,6 +7,7 @@ import eu.domibus.core.rest.validators.DomibusPropertyValueValidator;
 import eu.domibus.core.rest.validators.FieldBlacklistValidator;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
@@ -18,6 +19,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import static eu.domibus.api.property.DomibusPropertyMetadata.NAME_SEPARATOR;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PROPERTIES_PASSWORD_VIEW_ALLOW;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PROPERTY_LENGTH_MAX;
 
 /**
@@ -33,19 +35,21 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
 
     public static final String ACCEPTED_CHARACTERS_IN_PROPERTY_NAMES = NAME_SEPARATOR;
 
-    private DomibusConfigurationService domibusConfigurationService;
+    public static final String PASSWORD_MASK = "";
 
-    private DomibusPropertyProvider domibusPropertyProvider;
+    private final DomibusConfigurationService domibusConfigurationService;
 
-    private AuthUtils authUtils;
+    private final DomibusPropertyProvider domibusPropertyProvider;
 
-    private DomainTaskExecutor domainTaskExecutor;
+    private final AuthUtils authUtils;
 
-    private GlobalPropertyMetadataManager globalPropertyMetadataManager;
+    private final DomainTaskExecutor domainTaskExecutor;
 
-    private DomibusPropertyValueValidator domibusPropertyValueValidator;
+    private final GlobalPropertyMetadataManager globalPropertyMetadataManager;
 
-    private FieldBlacklistValidator propertyNameBlacklistValidator;
+    private final DomibusPropertyValueValidator domibusPropertyValueValidator;
+
+    private final FieldBlacklistValidator propertyNameBlacklistValidator;
 
     protected Map<SortMapKey, Comparator<DomibusProperty>> sortingComparatorsMap = new HashMap<>();
 
@@ -82,12 +86,31 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
                 .sort(filter.getOrderBy(), filter.getAsc())
                 .getResults();
 
+        handlePasswords(properties);
+
         return properties;
+    }
+
+    private void handlePasswords(List<DomibusProperty> properties) {
+        Boolean allowPasswords = domibusPropertyProvider.getBooleanProperty(DOMIBUS_PROPERTIES_PASSWORD_VIEW_ALLOW);
+        if (BooleanUtils.isTrue(allowPasswords)) {
+            properties.stream()
+                    .filter(property -> isPassword(property))
+                    .forEach(property -> {
+                        property.setValue(PASSWORD_MASK);
+                    });
+        } else {
+            properties.removeIf(property -> isPassword(property));
+        }
+    }
+
+    private boolean isPassword(DomibusProperty property) {
+        return property.getMetadata().getTypeAsEnum() == DomibusPropertyMetadata.Type.PASSWORD;
     }
 
     @Override
     public void setPropertyValue(String propertyName, boolean isDomain, String propertyValue) throws DomibusPropertyException {
-        validateProperty(propertyName, propertyValue);
+        validatePropertyWrite(propertyName, propertyValue);
 
         DomibusPropertyMetadata.Type propertyType = domibusPropertyProvider.getPropertyType(propertyName);
         if (isDomain) {
@@ -111,12 +134,64 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
 
     @Override
     public DomibusProperty getProperty(String propertyName) {
+        validateExists(propertyName);
+
+        DomibusPropertyMetadata propertyMetadata = globalPropertyMetadataManager.getPropertyMetadata(propertyName);
+        validateGlobal(propertyName, propertyMetadata);
+
+        DomibusProperty domibusProperty = getValueAndCreateProperty(propertyMetadata);
+        handlePassword(propertyName, propertyMetadata, domibusProperty);
+
+        return domibusProperty;
+    }
+
+    private void handlePassword(String propertyName, DomibusPropertyMetadata propertyMetadata, DomibusProperty domibusProperty) {
+        if (propertyMetadata.getTypeAsEnum() != DomibusPropertyMetadata.Type.PASSWORD) {
+            return;
+        }
+
+        checkAllowPassword(propertyName, propertyMetadata);
+
+        domibusProperty.setValue(PASSWORD_MASK);
+    }
+
+    @Override
+    public String getPasswordProperty(String propertyName) {
+        validateExists(propertyName);
+
+        DomibusPropertyMetadata propertyMetadata = globalPropertyMetadataManager.getPropertyMetadata(propertyName);
+        if (propertyMetadata.getTypeAsEnum() != DomibusPropertyMetadata.Type.PASSWORD) {
+            throw new DomibusPropertyException("Property named " + propertyName + " is not a password");
+        }
+
+        validateGlobal(propertyName, propertyMetadata);
+
+        checkAllowPassword(propertyName, propertyMetadata);
+
+        return domibusPropertyProvider.getProperty(propertyName);
+    }
+
+    private void checkAllowPassword(String propertyName, DomibusPropertyMetadata propMeta) {
+        if (propMeta.getTypeAsEnum() != DomibusPropertyMetadata.Type.PASSWORD) {
+            return;
+        }
+
+        Boolean allowPasswords = domibusPropertyProvider.getBooleanProperty(DOMIBUS_PROPERTIES_PASSWORD_VIEW_ALLOW);
+        if (!allowPasswords) {
+            throw new DomibusPropertyException("Not allowed to view or change the password property named: " + propertyName);
+        }
+    }
+
+    private void validateGlobal(String propertyName, DomibusPropertyMetadata propertyMetadata) {
+        if (!authUtils.isAPAdmin() && propertyMetadata.isOnlyGlobal()) {
+            throw new DomibusPropertyException("Only super admins can view or change global properties: " + propertyName);
+        }
+    }
+
+    private void validateExists(String propertyName) {
         if (!globalPropertyMetadataManager.hasKnownProperty(propertyName)) {
             throw new DomibusPropertyException("Unknown property: " + propertyName);
         }
-
-        DomibusPropertyMetadata propertyMetadata = globalPropertyMetadataManager.getPropertyMetadata(propertyName);
-        return getValueAndCreateProperty(propertyMetadata);
     }
 
     protected List<DomibusProperty> getPropertyValues(List<DomibusPropertyMetadata> properties) {
@@ -152,8 +227,12 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
         return result;
     }
 
-    protected void validateProperty(String propertyName, String propertyValue) {
+    protected void validatePropertyWrite(String propertyName, String propertyValue) {
         DomibusPropertyMetadata propMeta = getPropertyMetadata(propertyName);
+
+        validateGlobal(propertyName, propMeta);
+
+        checkAllowPassword(propertyName, propMeta);
 
         validatePropertyMetadata(propertyName, propMeta);
 

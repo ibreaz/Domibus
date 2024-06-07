@@ -45,7 +45,6 @@ public class DomibusPropertyResourceHelperIT extends AbstractIT {
         }
     }
 
-    @Ignore
     @Test
     public void setProperty_nonexistent() {
         String propertyName = "non-existent-property-test";

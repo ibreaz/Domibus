@@ -146,7 +146,7 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
         if (inputStream instanceof ByteArrayInputStream) {
             LOG.trace("Saving the raw message envelope content (to have the encrypted data section)");
             String rawXMLMessage = IOUtils.toString(inputStream, "UTF-8");
-            ((ByteArrayInputStream) inputStream).reset();l
+            ((ByteArrayInputStream) inputStream).reset();
 
             message.getExchange().put(RAW_MESSAGE_XML, rawXMLMessage);
         } else {

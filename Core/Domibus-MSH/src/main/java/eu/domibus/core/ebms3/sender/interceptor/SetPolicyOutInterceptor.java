@@ -22,6 +22,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import jakarta.xml.soap.SOAPMessage;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.cxf.binding.soap.SoapMessage;
 import org.apache.cxf.binding.soap.interceptor.AbstractSoapInterceptor;
 import org.apache.cxf.interceptor.Fault;
@@ -114,10 +115,12 @@ public class SetPolicyOutInterceptor extends AbstractSoapInterceptor {
 
 //        if (!policyService.isNoSecurityPolicy(policy)) {
 
+        //don't encrypt for the test service for the interop event
+        boolean encrypt = !StringUtils.contains(pModeKey, "testService");
 
         //signature
 //            final String securityAlgorithm = securityProfileService.getSecurityAlgorithm(policyFromSecurity, securityProfile, legConfiguration.getName());
-        setSignatureProperties(message, securityProfile, true);
+        setSignatureProperties(message, securityProfile, encrypt);
 
         //encryption
         message.put(SecurityConstants.USE_ATTACHMENT_ENCRYPTION_CONTENT_ONLY_TRANSFORM, true);

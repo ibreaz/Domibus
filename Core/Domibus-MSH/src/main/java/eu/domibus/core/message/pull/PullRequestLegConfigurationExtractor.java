@@ -58,7 +58,7 @@ public class PullRequestLegConfigurationExtractor extends AbstractSignalLegConfi
                         .orElseThrow(NoSuchElementException::new);
             } else  {
                 legConfiguration = legConfigurations.stream()
-                        .filter(l -> l.getSecurity().getProfile() != null && l.getSecurity().getProfile().equals(securityProfile))
+                        .filter(l -> isSecurityProfileProfileEqualInsideTheLegConfiguration(securityProfile, l))
                         .findFirst().orElseThrow(NoSuchElementException::new);
             }
 
@@ -90,6 +90,10 @@ public class PullRequestLegConfigurationExtractor extends AbstractSignalLegConfi
             LOG.warn("Could not extract pull request leg configuration from pMode", ebMS3Exception);
             throw ebMS3Exception;
         }
+    }
+
+    private Boolean isSecurityProfileProfileEqualInsideTheLegConfiguration(SecurityProfile securityProfile, LegConfiguration l) {
+        return l.getSecurity().getProfile() != null && l.getSecurity().getProfile().equals(securityProfile);
     }
 
     @Override

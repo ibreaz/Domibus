@@ -362,7 +362,7 @@ public class CachingPModeProvider extends PModeProvider {
         Optional<LegConfiguration> selectedLeg;
         if (securityProfile != null) {
             selectedLeg = Optional.ofNullable(matchingLegs.stream()
-                    .filter(l -> l.getSecurity().getProfile() != null && l.getSecurity().getProfile().equals(securityProfile))
+                    .filter(l -> isSecurityProfileProfileEqualInsideTheLegConfiguration(securityProfile, l))
                     .findFirst()
                     .orElseThrow(() -> new ConfigurationException("No matching legConfiguration with Security Profile " + securityProfile + " found")));
         } else {
@@ -370,6 +370,10 @@ public class CachingPModeProvider extends PModeProvider {
         }
 
         return selectedLeg.map(LegConfiguration::getName).orElse(null);
+    }
+
+    private Boolean isSecurityProfileProfileEqualInsideTheLegConfiguration(SecurityProfile securityProfile, LegConfiguration l) {
+        return l.getSecurity().getProfile() != null && l.getSecurity().getProfile().equals(securityProfile);
     }
 
     /**
@@ -840,8 +844,7 @@ public class CachingPModeProvider extends PModeProvider {
 
         final String legKey = this.getLegConfigurationNameFromPModeKey(pModeKey);
         return this.getConfiguration().getBusinessProcesses().getLegConfigurations().stream()
-                .filter(l -> equalsIgnoreCase(l.getName(), legKey) &&
-                        l.getSecurity().getProfile() != null && l.getSecurity().getProfile().equals(securityProfile))
+                .filter(l -> equalsIgnoreCase(l.getName(), legKey) && isSecurityProfileProfileEqualInsideTheLegConfiguration(securityProfile, l))
                 .findFirst()
                 .orElseThrow(() -> new ConfigurationException("no matching legConfiguration found with name: " + legKey + " and with security profile: " + securityProfile));
     }

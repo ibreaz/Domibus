@@ -359,17 +359,19 @@ public class CachingPModeProvider extends PModeProvider {
                     .build();
         }
 
-        Optional<LegConfiguration> selectedLeg;
-        if (securityProfile != null) {
-            selectedLeg = Optional.ofNullable(matchingLegs.stream()
-                    .filter(legConf -> isSecurityProfileProfileEqualInsideTheLegConfiguration(securityProfile, legConf))
-                    .findFirst()
-                    .orElseThrow(() -> new ConfigurationException("No matching legConfiguration with Security Profile " + securityProfile + " found")));
-        } else {
-            selectedLeg = matchingLegs.stream().findFirst();
-        }
+        Optional<LegConfiguration> selectedLeg = getLegConfiguration(securityProfile, matchingLegs);
 
         return selectedLeg.map(LegConfiguration::getName).orElse(null);
+    }
+
+    private Optional<LegConfiguration> getLegConfiguration(SecurityProfile securityProfile, Set<LegConfiguration> matchingLegs) {
+        if (securityProfile == null) {
+            return matchingLegs.stream().findFirst();
+        }
+        return Optional.ofNullable(matchingLegs.stream()
+                .filter(legConf -> isSecurityProfileProfileEqualInsideTheLegConfiguration(securityProfile, legConf))
+                .findFirst()
+                .orElseThrow(() -> new ConfigurationException("No matching legConfiguration with Security Profile " + securityProfile + " found")));
     }
 
     private Boolean isSecurityProfileProfileEqualInsideTheLegConfiguration(SecurityProfile securityProfile, LegConfiguration legConfiguration) {

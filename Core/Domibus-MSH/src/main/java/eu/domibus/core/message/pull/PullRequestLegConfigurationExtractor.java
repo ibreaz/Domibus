@@ -49,18 +49,7 @@ public class PullRequestLegConfigurationExtractor extends AbstractSignalLegConfi
             String mpc = pullRequest.getMpc();
             PullContext pullContext = messageExchangeService.extractProcessOnMpc(mpc);
 
-            LegConfiguration legConfiguration;
-            Set<LegConfiguration> legConfigurations = pullContext.getProcess().getLegs();
-
-            if (securityProfile == null) {
-                legConfiguration = legConfigurations.stream()
-                        .findFirst()
-                        .orElseThrow(NoSuchElementException::new);
-            } else  {
-                legConfiguration = legConfigurations.stream()
-                        .filter(legConf -> isSecurityProfileProfileEqualInsideTheLegConfiguration(securityProfile, legConf))
-                        .findFirst().orElseThrow(NoSuchElementException::new);
-            }
+            LegConfiguration legConfiguration = getLegConfiguration(securityProfile, pullContext);
 
             String initiatorPartyName = null;
             if (pullContext.getInitiator() != null) {
@@ -90,6 +79,20 @@ public class PullRequestLegConfigurationExtractor extends AbstractSignalLegConfi
             LOG.warn("Could not extract pull request leg configuration from pMode", ebMS3Exception);
             throw ebMS3Exception;
         }
+    }
+
+    private LegConfiguration getLegConfiguration(SecurityProfile securityProfile, PullContext pullContext) {
+        Set<LegConfiguration> legConfigurations = pullContext.getProcess().getLegs();
+
+        if (securityProfile == null) {
+            return legConfigurations.stream()
+                    .findFirst()
+                    .orElseThrow(NoSuchElementException::new);
+        }
+        return legConfigurations.stream()
+                .filter(legConf -> isSecurityProfileProfileEqualInsideTheLegConfiguration(securityProfile, legConf))
+                .findFirst()
+                .orElseThrow(NoSuchElementException::new);
     }
 
     private Boolean isSecurityProfileProfileEqualInsideTheLegConfiguration(SecurityProfile securityProfile, LegConfiguration legConfiguration) {

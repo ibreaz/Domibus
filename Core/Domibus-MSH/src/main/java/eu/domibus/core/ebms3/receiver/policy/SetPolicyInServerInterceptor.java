@@ -3,7 +3,10 @@ package eu.domibus.core.ebms3.receiver.policy;
 import eu.domibus.api.ebms3.model.Ebms3Messaging;
 import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.model.MSHRole;
+import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pki.SecurityProfileService;
+import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.Security;
@@ -38,6 +41,7 @@ import java.io.IOException;
 import java.io.InputStream;
 
 import static eu.domibus.api.exceptions.DomibusCoreErrorCode.DOM_006;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PMODE_LEG_CONFIGURATION_SUPPORT_MULTIPLE_LEGS_WITH_DIFFERENT_SECURITY_PROFILES;
 import static eu.domibus.messaging.MessageConstants.RAW_MESSAGE_XML;
 
 
@@ -61,15 +65,21 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
 
     protected final SecurityProfileService securityProfileService;
 
+    protected final DomibusPropertyProvider domibusPropertyProvider;
+
+    protected final DomainContextProvider domainContextProvider;
+
     public SetPolicyInServerInterceptor(ServerInMessageLegConfigurationFactory serverInMessageLegConfigurationFactory,
                                         TestMessageValidator testMessageValidator, Ebms3Converter ebms3Converter,
-                                        UserMessageErrorCreator userMessageErrorCreator,
-                                        SecurityProfileService securityProfileService) {
+                                        UserMessageErrorCreator userMessageErrorCreator, SecurityProfileService securityProfileService,
+                                        DomibusPropertyProvider domibusPropertyProvider, DomainContextProvider domainContextProvider) {
         this.serverInMessageLegConfigurationFactory = serverInMessageLegConfigurationFactory;
         this.testMessageValidator = testMessageValidator;
         this.ebms3Converter = ebms3Converter;
         this.userMessageErrorCreator = userMessageErrorCreator;
         this.securityProfileService = securityProfileService;
+        this.domibusPropertyProvider = domibusPropertyProvider;
+        this.domainContextProvider = domainContextProvider;
     }
 
     @Override
@@ -83,11 +93,18 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
             ebms3Messaging = soapService.getMessage(message);
             message.getExchange().put(MessageConstants.EMBS3_MESSAGING_OBJECT, ebms3Messaging);
             message.put(DispatchClientDefaultProvider.MESSAGING_KEY_CONTEXT_PROPERTY, ebms3Messaging);
-
             LegConfigurationExtractor legConfigurationExtractor = serverInMessageLegConfigurationFactory.extractMessageConfiguration(message, ebms3Messaging);
             if (legConfigurationExtractor == null) return;
 
-            legConfiguration = legConfigurationExtractor.extractMessageConfiguration();
+            SecurityProfile securityProfile = null;
+            boolean areMultipleLegsSupported = Boolean.parseBoolean(domibusPropertyProvider
+                    .getProperty(domainContextProvider.getCurrentDomain(), DOMIBUS_PMODE_LEG_CONFIGURATION_SUPPORT_MULTIPLE_LEGS_WITH_DIFFERENT_SECURITY_PROFILES));
+            if (areMultipleLegsSupported) {
+                //get the SecurityProfile based on the <wsse:SecurityHeader> of the incoming SoapMessage
+                securityProfile = securityProfileService.getSecurityProfileBasedOnMessageAlgorithms(message);
+            }
+            legConfiguration = legConfigurationExtractor.extractMessageConfiguration(securityProfile);
+
             policyName = legConfiguration.getSecurity().getPolicy();
             Policy policy = policyService.parsePolicy("policies" + File.separator + policyName, legConfiguration.getSecurity().getProfile());
 

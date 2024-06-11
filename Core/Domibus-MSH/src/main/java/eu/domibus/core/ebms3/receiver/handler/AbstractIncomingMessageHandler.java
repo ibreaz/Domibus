@@ -2,9 +2,16 @@ package eu.domibus.core.ebms3.receiver.handler;
 
 import com.codahale.metrics.MetricRegistry;
 import eu.domibus.api.ebms3.model.Ebms3Messaging;
+import eu.domibus.api.exceptions.DomibusCoreErrorCode;
+import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.message.UserMessageException;
 import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.multitenancy.DomainContextProvider;
+import eu.domibus.api.pki.SecurityProfileService;
 import eu.domibus.api.pmode.PModeConstants;
+import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.security.SecurityProfile;
+import eu.domibus.api.util.SoapElementsExtractorUtil;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.mapper.Ebms3Converter;
@@ -15,6 +22,7 @@ import eu.domibus.core.metrics.Timer;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.util.MessageUtil;
+import eu.domibus.core.util.SoapUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
@@ -29,6 +37,7 @@ import java.io.IOException;
 import java.util.Optional;
 
 import static com.codahale.metrics.MetricRegistry.name;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PMODE_LEG_CONFIGURATION_SUPPORT_MULTIPLE_LEGS_WITH_DIFFERENT_SECURITY_PROFILES;
 
 /**
  * Common behaviour for handling incoming AS4 messages
@@ -62,6 +71,21 @@ public abstract class AbstractIncomingMessageHandler implements IncomingMessageH
 
     @Autowired
     protected MetricRegistry metricRegistry;
+
+    @Autowired
+    protected SoapUtil soapUtil;
+
+    @Autowired
+    protected SoapElementsExtractorUtil soapElementsExtractorUtil;
+
+    @Autowired
+    protected SecurityProfileService securityProfileService;
+
+    @Autowired
+    protected DomibusPropertyProvider domibusPropertyProvider;
+
+    @Autowired
+    protected DomainContextProvider domainContextProvider;
 
     @Override
     @Timer(clazz = AbstractIncomingMessageHandler.class, value = "processMessage")
@@ -104,7 +128,27 @@ public abstract class AbstractIncomingMessageHandler implements IncomingMessageH
     private SOAPMessage processMessage(SOAPMessage request, Ebms3Messaging ebms3Messaging, String pmodeKey, UserMessage userMessage, Boolean testMessage) {
         SOAPMessage responseMessage;
         LOG.info("Using pmodeKey {}", pmodeKey);
-        final LegConfiguration legConfiguration = pModeProvider.getLegConfiguration(pmodeKey);
+
+        SecurityProfile securityProfile;
+        final boolean areMultipleLegsSupported = Boolean.parseBoolean(domibusPropertyProvider
+                .getProperty(domainContextProvider.getCurrentDomain(), DOMIBUS_PMODE_LEG_CONFIGURATION_SUPPORT_MULTIPLE_LEGS_WITH_DIFFERENT_SECURITY_PROFILES));
+        LegConfiguration legConfiguration;
+
+        if (areMultipleLegsSupported) {
+            String requestMessageAsRawXML;
+            try {
+                requestMessageAsRawXML = soapUtil.getRawXMLMessage(request);
+            } catch (TransformerException e) {
+                throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "Error transforming the request SOAPMessage to raw XML", e);
+            }
+
+            //get the SecurityProfile based on the <wsse:SecurityHeader> of the incoming SoapMessage
+            securityProfile = securityProfileService.getSecurityProfileBasedOnMessageAlgorithms(requestMessageAsRawXML);
+            legConfiguration = pModeProvider.getLegConfiguration(pmodeKey, securityProfile);
+        } else {
+            legConfiguration = pModeProvider.getLegConfiguration(pmodeKey);
+        }
+
         try {
             responseMessage = processMessage(legConfiguration, pmodeKey, request, ebms3Messaging, testMessage);
             LOG.businessInfo(Boolean.TRUE.equals(testMessage) ? DomibusMessageCode.BUS_TEST_MESSAGE_RECEIVED : DomibusMessageCode.BUS_MESSAGE_RECEIVED,

@@ -9,6 +9,7 @@ import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.pmode.PModeEventListener;
 import eu.domibus.api.pmode.PModeValidationException;
 import eu.domibus.api.pmode.ValidationIssue;
+import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.Process;
 import eu.domibus.common.model.configuration.*;
@@ -40,7 +41,7 @@ import java.util.stream.Collectors;
 import static eu.domibus.api.ebms3.MessageExchangePattern.*;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static org.apache.commons.lang3.StringUtils.equalsIgnoreCase;
-import static org.apache.commons.lang3.StringUtils.*;
+import static org.apache.commons.lang3.StringUtils.isEmpty;
 
 /**
  * @author Cosmin Baciu, Thomas Dussart, Ioana Dragusanu
@@ -182,7 +183,6 @@ public class CachingPModeProvider extends PModeProvider {
         return legConfigurations.stream()
                 .anyMatch(legConfiguration -> StringUtils.equals(legConfiguration.getDefaultMpc().getQualifiedName(), mpcQualifiedName));
     }
-
 
     /**
      * The match means that either has an Agreement and its name matches the Agreement name found previously
@@ -327,7 +327,9 @@ public class CachingPModeProvider extends PModeProvider {
      */
     @Override
     public String findLegName(final String agreementName, final String senderParty, final String receiverParty,
-                              final String service, final String action, final Role initiatorRole, final Role responderRole, ProcessingType processingType, String mpc) throws EbMS3Exception {
+                              final String service, final String action, final Role initiatorRole, final Role responderRole,
+                              ProcessingType processingType, String mpc, final SecurityProfile securityProfile)
+            throws EbMS3Exception {
 
         LegFilterCriteria legFilterCriteria = new LegFilterCriteria(agreementName, senderParty, receiverParty, initiatorRole, responderRole, service, action, processingType, mpc);
 
@@ -357,7 +359,16 @@ public class CachingPModeProvider extends PModeProvider {
                     .build();
         }
 
-        Optional<LegConfiguration> selectedLeg = matchingLegs.stream().findFirst();
+        Optional<LegConfiguration> selectedLeg;
+        if (securityProfile != null) {
+            selectedLeg = Optional.ofNullable(matchingLegs.stream()
+                    .filter(l -> l.getSecurity().getProfile() != null && l.getSecurity().getProfile().equals(securityProfile))
+                    .findFirst()
+                    .orElseThrow(() -> new ConfigurationException("No matching legConfiguration with Security Profile " + securityProfile + " found")));
+        } else {
+            selectedLeg = matchingLegs.stream().findFirst();
+        }
+
         return selectedLeg.map(LegConfiguration::getName).orElse(null);
     }
 
@@ -819,6 +830,20 @@ public class CachingPModeProvider extends PModeProvider {
             }
         }
         throw new ConfigurationException("no matching legConfiguration found with name: " + legKey);
+    }
+
+    @Override
+    public LegConfiguration getLegConfiguration(final String pModeKey, SecurityProfile securityProfile) {
+        if (securityProfile == null) {
+            return getLegConfiguration(pModeKey);
+        }
+
+        final String legKey = this.getLegConfigurationNameFromPModeKey(pModeKey);
+        return this.getConfiguration().getBusinessProcesses().getLegConfigurations().stream()
+                .filter(l -> equalsIgnoreCase(l.getName(), legKey) &&
+                        l.getSecurity().getProfile() != null && l.getSecurity().getProfile().equals(securityProfile))
+                .findFirst()
+                .orElseThrow(() -> new ConfigurationException("no matching legConfiguration found with name: " + legKey + " and with security profile: " + securityProfile));
     }
 
     @Override

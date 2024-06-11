@@ -60,7 +60,19 @@ public class SoapElementsExtractorUtilImpl implements SoapElementsExtractorUtil 
     @Override
     public String getEncryptionAlgorithm(SoapMessage soapMessage) throws SecurityProfileException, XmlProcessingException {
         Node soapSecurityHeader = extractSecurityHeaderElement(soapMessage);
+        return getEncryptionAlgorithm(soapSecurityHeader);
+    }
 
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public String getEncryptionAlgorithm(String soapMessageAsXmlString) throws SecurityProfileException, XmlProcessingException {
+        Node soapSecurityHeader = extractSecurityHeaderElement(soapMessageAsXmlString);
+        return getEncryptionAlgorithm(soapSecurityHeader);
+    }
+
+    private String getEncryptionAlgorithm(Node soapSecurityHeader) throws SecurityProfileException, XmlProcessingException {
         Element encryptedKeyElement = getChildElementByName(soapSecurityHeader, WSConstants.ENCRYPTED_KEY.getLocalPart());
         Element encryptionMethodElement = getChildElementByName(encryptedKeyElement, ENCRYPTION_METHOD);
         String encryptionMethodAlgorithm = encryptionMethodElement.getAttributes().getNamedItem(ALGORITHM_ATTRIBUTE).getNodeValue();
@@ -86,7 +98,19 @@ public class SoapElementsExtractorUtilImpl implements SoapElementsExtractorUtil 
     @Override
     public String getSignatureAlgorithm(SoapMessage soapMessage) throws SecurityProfileException, XmlProcessingException {
         Node soapSecurityHeader = extractSecurityHeaderElement(soapMessage);
+        return getSignatureAlgorithm(soapSecurityHeader);
+    }
 
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public String getSignatureAlgorithm(String soapMessageAsXmlString) throws SecurityProfileException, XmlProcessingException {
+        Node soapSecurityHeader = extractSecurityHeaderElement(soapMessageAsXmlString);
+        return getSignatureAlgorithm(soapSecurityHeader);
+    }
+
+    private String getSignatureAlgorithm(Node soapSecurityHeader) throws SecurityProfileException, XmlProcessingException {
         Element signatureElement = getChildElementByName(soapSecurityHeader, SIGNATURE);
         Element signedInfoElement = getChildElementByName(signatureElement, SIGNED_INFO);
         Element signatureMethodElement = getChildElementByName(signedInfoElement, SIGNATURE_METHOD);
@@ -110,7 +134,15 @@ public class SoapElementsExtractorUtilImpl implements SoapElementsExtractorUtil 
     @Override
     public Element extractSecurityHeaderElement(SoapMessage soapMessage) throws XmlProcessingException, SecurityProfileException {
         String messageAsXmlString = getSoapMessageAsString(soapMessage);
-        try (StringReader stringReader = new StringReader(messageAsXmlString)){
+        return extractSecurityHeaderElement(messageAsXmlString);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public Element extractSecurityHeaderElement(String soapMessageAsXmlString) throws XmlProcessingException, SecurityProfileException {
+        try (StringReader stringReader = new StringReader(soapMessageAsXmlString)){
             DocumentBuilderFactory dbFactory = xmlUtil.getDocumentBuilderFactoryNamespaceAware();
             DocumentBuilder builder = dbFactory.newDocumentBuilder();
 
@@ -127,13 +159,13 @@ public class SoapElementsExtractorUtilImpl implements SoapElementsExtractorUtil 
             Element securityHeader = (Element) securityHeaders.item(0);
             if (securityHeader == null) {
                 String errorMessage = "Soap Security Header is null in message";
-                LOG.error(errorMessage + ": " + messageAsXmlString);
+                LOG.error(errorMessage + ": " + soapMessageAsXmlString);
                 throw new XmlProcessingException(errorMessage);
             }
             return securityHeader;
         } catch (ParserConfigurationException | SAXException | IOException e) {
             String errorMessage = "Could not extract security header from Soap Message";
-            LOG.error(errorMessage + ": " + messageAsXmlString);
+            LOG.error(errorMessage + ": " + soapMessageAsXmlString);
             throw new XmlProcessingException(errorMessage);
         }
     }

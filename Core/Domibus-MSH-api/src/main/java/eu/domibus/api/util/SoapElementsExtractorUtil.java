@@ -28,6 +28,16 @@ public interface SoapElementsExtractorUtil {
     String getEncryptionAlgorithm(SoapMessage soapMessage) throws SecurityProfileException, XmlProcessingException;
 
     /**
+     * Extracts the encryption method algorithm string from an xml string representing a cxf SoapMessage
+     *
+     * @param soapMessageAsXmlString the SoapMessage from which the data is extracted
+     * @throws SecurityProfileException if the encryption algorithm does not correspond to any security profile(RSA, ECC)
+     * @throws XmlProcessingException if parsing the xml document corresponding to the SoapMessage does not work correctly
+     * @return the Encryption Algorithm
+     */
+    String getEncryptionAlgorithm(String soapMessageAsXmlString) throws SecurityProfileException, XmlProcessingException;
+
+    /**
      * Extracts the signature method algorithm string from a SoapMessage
      *
      * @param soapMessage the SoapMessage from which the data is extracted
@@ -38,6 +48,16 @@ public interface SoapElementsExtractorUtil {
     String getSignatureAlgorithm(SoapMessage soapMessage) throws SecurityProfileException, XmlProcessingException;
 
     /**
+     * Extracts the signature method algorithm string from an xml string representing a cxf SoapMessage
+     *
+     * @param soapMessageAsXmlString the xml string representing a SoapMessage from which the data is extracted
+     * @throws SecurityProfileException if the signature method algorithm does not correspond to any security profile(RSA, ECC)
+     * @throws XmlProcessingException if parsing the xml document corresponding to the SoapMessage does not work correctly
+     * @return the Signature Algorithm
+     */
+    String getSignatureAlgorithm(String soapMessageAsXmlString) throws SecurityProfileException, XmlProcessingException;
+
+    /**
      * Extracts the Security Header element from a SoapMessage
      *
      * @param soapMessage the SoapMessage from which the security header is extracted
@@ -46,6 +66,17 @@ public interface SoapElementsExtractorUtil {
      * @return the Security Header Element
      */
     Element extractSecurityHeaderElement(SoapMessage soapMessage) throws XmlProcessingException, SecurityProfileException;
+
+    /**
+     * Extracts the Security Header element from an xml string representing a cxf SoapMessage
+     *
+     * @param soapMessageAsXmlString the xml SoapMessage from which the security header is extracted
+     * @throws XmlProcessingException if the security header can't be extracted, or if the obtained security header is null
+     * @throws SecurityProfileException if the message contains multiple Security Headers, since this is not supported by Domibus
+     * @return the Security Header Element
+     */
+    Element extractSecurityHeaderElement(String soapMessageAsXmlString) throws XmlProcessingException, SecurityProfileException;
+
 
     /**
      * Reads a cxf SoapMessage and returns the entire content of the message as XML

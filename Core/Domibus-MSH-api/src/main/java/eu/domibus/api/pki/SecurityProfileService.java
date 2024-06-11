@@ -5,6 +5,7 @@ import eu.domibus.api.pmode.PModeException;
 import eu.domibus.api.security.CertificatePurpose;
 import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.api.security.SecurityProfileException;
+import org.apache.cxf.binding.soap.SoapMessage;
 
 /**
  * Provides services needed by the Security Profiles feature
@@ -59,4 +60,22 @@ public interface SecurityProfileService {
      * @return the determined Security Profile
      */
     SecurityProfile getSecurityProfileBasedOnMessageAlgorithms(String signatureAlgorithm, String encryptionAlgorithm) throws SecurityProfileException;
+
+    /**
+     * Retrieves the Security Profile from the <wsse:SecurityHeader> of a cxf SoapMessage
+     *
+     * @param soapMessage the cxf SoapMessage from which the security profile will be extracted
+     * @throws SecurityProfileException is thrown when the signature algorithm and encryption algorithm do not match with a security profile
+     * @return the determined Security Profile
+     */
+    SecurityProfile getSecurityProfileBasedOnMessageAlgorithms(SoapMessage soapMessage) throws SecurityProfileException;
+
+    /**
+     * Retrieves the Security Profile from the <wsse:SecurityHeader> of an XML representing a cxf SoapMessage
+     *
+     * @param soapMessageAsXML the cxf SoapMessage in XML format from which the security profile will be extracted
+     * @throws SecurityProfileException is thrown when the signature algorithm and encryption algorithm do not match with a security profile
+     * @return the determined Security Profile
+     */
+    SecurityProfile getSecurityProfileBasedOnMessageAlgorithms(String soapMessageAsXML) throws SecurityProfileException;
 }

@@ -102,7 +102,7 @@ public class SetPolicyInServerInterceptorTest {
             {
                 Ebms3Messaging ebms3Messaging = soapService.getMessage(message);
                 LegConfigurationExtractor legConfigurationExtractor = serverInMessageLegConfigurationFactory.extractMessageConfiguration(message, ebms3Messaging);
-                LegConfiguration legConfiguration = legConfigurationExtractor.extractMessageConfiguration();
+                LegConfiguration legConfiguration = legConfigurationExtractor.extractMessageConfiguration(null);
                 legConfiguration.getSecurity().getProfile();
                 result = SecurityProfile.RSA;
                 setPolicyInServerInterceptor.saveRawMessageMessageContext(message);

@@ -4,7 +4,11 @@ import com.codahale.metrics.MetricRegistry;
 import eu.domibus.api.ebms3.model.Ebms3Messaging;
 import eu.domibus.api.message.validation.UserMessageValidatorSpiService;
 import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.multitenancy.DomainContextProvider;
+import eu.domibus.api.pki.SecurityProfileService;
 import eu.domibus.api.pmode.PModeConstants;
+import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.util.SoapElementsExtractorUtil;
 import eu.domibus.common.ErrorResult;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
@@ -19,6 +23,7 @@ import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.security.AuthorizationServiceImpl;
 import eu.domibus.core.util.MessageUtil;
+import eu.domibus.core.util.SoapUtil;
 import mockit.Expectations;
 import mockit.Injectable;
 import mockit.Tested;
@@ -88,6 +93,21 @@ public class IncomingUserMessageHandlerTest {
 
     @Injectable
     MetricRegistry metricRegistry;
+
+    @Injectable
+    SoapUtil soapUtil;
+
+    @Injectable
+    SoapElementsExtractorUtil soapElementsExtractorUtil;
+
+    @Injectable
+    SecurityProfileService securityProfileService;
+
+    @Injectable
+    DomibusPropertyProvider domibusPropertyProvider;
+
+    @Injectable
+    DomainContextProvider domainContextProvider;
 
     /**
      * Happy flow unit testing with actual data

@@ -58,7 +58,7 @@ public class PullRequestLegConfigurationExtractor extends AbstractSignalLegConfi
                         .orElseThrow(NoSuchElementException::new);
             } else  {
                 legConfiguration = legConfigurations.stream()
-                        .filter(l -> isSecurityProfileProfileEqualInsideTheLegConfiguration(securityProfile, l))
+                        .filter(legConf -> isSecurityProfileProfileEqualInsideTheLegConfiguration(securityProfile, legConf))
                         .findFirst().orElseThrow(NoSuchElementException::new);
             }
 
@@ -92,8 +92,8 @@ public class PullRequestLegConfigurationExtractor extends AbstractSignalLegConfi
         }
     }
 
-    private Boolean isSecurityProfileProfileEqualInsideTheLegConfiguration(SecurityProfile securityProfile, LegConfiguration l) {
-        return l.getSecurity().getProfile() != null && l.getSecurity().getProfile().equals(securityProfile);
+    private Boolean isSecurityProfileProfileEqualInsideTheLegConfiguration(SecurityProfile securityProfile, LegConfiguration legConfiguration) {
+        return legConfiguration.getSecurity().getProfile() != null && legConfiguration.getSecurity().getProfile().equals(securityProfile);
     }
 
     @Override

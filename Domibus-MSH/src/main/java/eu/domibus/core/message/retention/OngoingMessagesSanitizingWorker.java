@@ -35,7 +35,8 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 @DisallowConcurrentExecution
 public class OngoingMessagesSanitizingWorker  extends DomibusQuartzJobBean {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(OngoingMessagesSanitizingWorker.class);
-    public static final String MESSAGES = "messages";
+    private static final String MESSAGES = "messages";
+    private static final String COUNT = "count";
 
     @Autowired
     private AuthUtils authUtils;
@@ -72,13 +73,19 @@ public class OngoingMessagesSanitizingWorker  extends DomibusQuartzJobBean {
 
         int maxRetention = messageRetentionPartitionsService.getMaxRetention();
         long lastMessageId = Long.MAX_VALUE;
-        if(maxRetention > 0) {
+        if (maxRetention > 0) {
             Date lastDateNotBeingProcessed = DateUtils.addMinutes(dateUtil.getUtcDate(), maxRetention * -1);
             String idPrefix = dateUtil.getIdPkDateHourPrefix(lastDateNotBeingProcessed);
             lastMessageId = Long.parseLong(idPrefix + MIN);
         }
-        List<EArchiveBatchUserMessage> messagesNotFinalAsc = userMessageLogDao.findMessagesNotFinalAsc(0, lastMessageId);
-        if(messagesNotFinalAsc.isEmpty()){
+        Long messagesNotFinalCount = userMessageLogDao.countMessagesNotFinal(0, lastMessageId);
+        if (messagesNotFinalCount == 0) {
+            LOG.debug("No ongoing messages found that are not still being processed.");
+            return;
+        }
+        Integer numberOfMessagesToInclude = domibusPropertyProvider.getIntegerProperty(DOMIBUS_ONGOING_MESSAGES_SANITIZING_ALERT_MESSAGE_COUNT);
+        List<EArchiveBatchUserMessage> messagesNotFinalAsc = userMessageLogDao.findMessagesNotFinalAsc(0, lastMessageId, numberOfMessagesToInclude);
+        if (messagesNotFinalAsc.isEmpty()) {
             LOG.debug("No ongoing messages found that are not still being processed.");
             return;
         }
@@ -86,7 +93,7 @@ public class OngoingMessagesSanitizingWorker  extends DomibusQuartzJobBean {
         String messageIds = messagesNotFinalAsc.stream()
                 .map(message -> String.format("%s (%s)", message.getMessageId(), message.getMessageStatus()))
                 .collect(Collectors.joining(","));
-        LOG.debug("Found these ongoing messages that are no longer being processed: {}", messageIds);
+        LOG.debug("Found [{}] ongoing messages that are no longer being processed: {}...", messagesNotFinalCount, messageIds);
 
         String alertLevel = domibusPropertyProvider.getProperty(DOMIBUS_ONGOING_MESSAGES_SANITIZING_ALERT_LEVEL);
         String subject = domibusPropertyProvider.getProperty(DOMIBUS_ONGOING_MESSAGES_SANITIZING_ALERT_SUBJECT);
@@ -94,7 +101,7 @@ public class OngoingMessagesSanitizingWorker  extends DomibusQuartzJobBean {
 
         AlertEvent alertEvent = new AlertEvent();
         alertEvent.setAlertLevel(AlertLevel.valueOf(alertLevel));
-        alertEvent.setEmailBody(body.replace("{" + MESSAGES + "}", messageIds));
+        alertEvent.setEmailBody(body.replace("{" + COUNT + "}", messagesNotFinalCount.toString()).replace("{" + MESSAGES + "}", messageIds));
         alertEvent.setEmailSubject(subject);
         alertEvent.setName(subject);
         alertEvent.setEventType(EventType.OLD_ONGOING_MESSAGES);

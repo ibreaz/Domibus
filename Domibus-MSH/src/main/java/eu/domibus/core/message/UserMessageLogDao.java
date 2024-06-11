@@ -119,6 +119,10 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
     }
 
     public List<EArchiveBatchUserMessage> findMessagesNotFinalAsc(long lastUserMessageLogId, long maxEntityIdToArchived) {
+        return findMessagesNotFinalAsc(lastUserMessageLogId, maxEntityIdToArchived, null);
+    }
+
+    public List<EArchiveBatchUserMessage> findMessagesNotFinalAsc(long lastUserMessageLogId, long maxEntityIdToArchived, Integer maxResults) {
         LOG.debug("UserMessageLog.findMessagesNotFinalDesc -> lastUserMessageLogId : [{}] maxEntityIdToArchived : [{}]",
                 lastUserMessageLogId,
                 maxEntityIdToArchived);
@@ -128,9 +132,22 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
         query.setParameter("MAX_ENTITY_ID", maxEntityIdToArchived);
         query.setParameter("STATUSES", messageStatusDao.getEntitiesOf(MessageStatus.getNotFinalStates()));
 
+        if (maxResults != null) {
+            query.setMaxResults(maxResults);
+        }
         List<EArchiveBatchUserMessage> res = query.getResultList();
         addStatus(res);
         return res;
+    }
+
+    public Long countMessagesNotFinal(long startMessageId, long endMessageId) {
+        TypedQuery<Long> query = em.createNamedQuery("UserMessageLog.countMessagesForArchiving", Long.class);
+
+        query.setParameter("LAST_ENTITY_ID", startMessageId);
+        query.setParameter("MAX_ENTITY_ID", endMessageId);
+        query.setParameter("STATUSES", messageStatusDao.getEntitiesOf(MessageStatus.getNotFinalStates()));
+
+        return query.getSingleResult();
     }
 
     public List<String> findFailedMessages(String finalRecipient, String originalUser) {

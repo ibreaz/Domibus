@@ -97,8 +97,7 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
             if (legConfigurationExtractor == null) return;
 
             SecurityProfile securityProfile = null;
-            boolean areMultipleLegsSupported = Boolean.parseBoolean(domibusPropertyProvider
-                    .getProperty(domainContextProvider.getCurrentDomain(), DOMIBUS_PMODE_LEG_CONFIGURATION_SUPPORT_MULTIPLE_LEGS_WITH_DIFFERENT_SECURITY_PROFILES));
+            boolean areMultipleLegsSupported = domibusPropertyProvider.getBooleanProperty(DOMIBUS_PMODE_LEG_CONFIGURATION_SUPPORT_MULTIPLE_LEGS_WITH_DIFFERENT_SECURITY_PROFILES);
             if (areMultipleLegsSupported) {
                 //get the SecurityProfile based on the <wsse:SecurityHeader> of the incoming SoapMessage
                 securityProfile = securityProfileService.getSecurityProfileBasedOnMessageAlgorithms(message);

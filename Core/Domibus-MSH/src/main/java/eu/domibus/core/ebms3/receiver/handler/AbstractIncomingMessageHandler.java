@@ -130,8 +130,7 @@ public abstract class AbstractIncomingMessageHandler implements IncomingMessageH
         LOG.info("Using pmodeKey {}", pmodeKey);
 
         SecurityProfile securityProfile;
-        final boolean areMultipleLegsSupported = Boolean.parseBoolean(domibusPropertyProvider
-                .getProperty(domainContextProvider.getCurrentDomain(), DOMIBUS_PMODE_LEG_CONFIGURATION_SUPPORT_MULTIPLE_LEGS_WITH_DIFFERENT_SECURITY_PROFILES));
+        final boolean areMultipleLegsSupported = domibusPropertyProvider.getBooleanProperty(DOMIBUS_PMODE_LEG_CONFIGURATION_SUPPORT_MULTIPLE_LEGS_WITH_DIFFERENT_SECURITY_PROFILES);
         LegConfiguration legConfiguration;
 
         if (areMultipleLegsSupported) {

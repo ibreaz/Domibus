@@ -5,6 +5,7 @@ import eu.domibus.api.exceptions.XmlProcessingException;
 import eu.domibus.api.security.SecurityProfileException;
 import org.apache.cxf.binding.soap.SoapMessage;
 import org.w3c.dom.Element;
+import org.w3c.dom.Node;
 
 /**
  * Utility class for extracting various elements from a cxf SoapMessage
@@ -28,14 +29,13 @@ public interface SoapElementsExtractorUtil {
     String getEncryptionAlgorithm(SoapMessage soapMessage) throws SecurityProfileException, XmlProcessingException;
 
     /**
-     * Extracts the encryption method algorithm string from an xml string representing a cxf SoapMessage
+     * Extracts the encryption method algorithm string from a Node representing the security header
      *
-     * @param soapMessageAsXmlString the SoapMessage from which the data is extracted
+     * @param soapSecurityHeader the Node representing the security header
      * @throws SecurityProfileException if the encryption algorithm does not correspond to any security profile(RSA, ECC)
-     * @throws XmlProcessingException if parsing the xml document corresponding to the SoapMessage does not work correctly
      * @return the Encryption Algorithm
      */
-    String getEncryptionAlgorithm(String soapMessageAsXmlString) throws SecurityProfileException, XmlProcessingException;
+    String getEncryptionAlgorithm(Node soapSecurityHeader) throws SecurityProfileException;
 
     /**
      * Extracts the signature method algorithm string from a SoapMessage
@@ -47,15 +47,14 @@ public interface SoapElementsExtractorUtil {
      */
     String getSignatureAlgorithm(SoapMessage soapMessage) throws SecurityProfileException, XmlProcessingException;
 
-    /**
-     * Extracts the signature method algorithm string from an xml string representing a cxf SoapMessage
+     /**
+     * Extracts the signature method algorithm string from a Node representing the security header
      *
-     * @param soapMessageAsXmlString the xml string representing a SoapMessage from which the data is extracted
+     * @param soapSecurityHeader the Node element representing the secutiry header
      * @throws SecurityProfileException if the signature method algorithm does not correspond to any security profile(RSA, ECC)
-     * @throws XmlProcessingException if parsing the xml document corresponding to the SoapMessage does not work correctly
      * @return the Signature Algorithm
      */
-    String getSignatureAlgorithm(String soapMessageAsXmlString) throws SecurityProfileException, XmlProcessingException;
+     String getSignatureAlgorithm(Node soapSecurityHeader) throws SecurityProfileException;
 
     /**
      * Extracts the Security Header element from a SoapMessage

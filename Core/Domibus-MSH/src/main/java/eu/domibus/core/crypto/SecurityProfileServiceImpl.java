@@ -19,11 +19,11 @@ import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.cxf.binding.soap.SoapMessage;
 import org.apache.neethi.Policy;
 import org.apache.wss4j.common.WSS4JConstants;
 import org.apache.wss4j.policy.model.AlgorithmSuite;
 import org.springframework.stereotype.Service;
+import org.w3c.dom.Node;
 
 import java.security.KeyStoreException;
 import java.security.cert.X509Certificate;
@@ -174,19 +174,9 @@ public class SecurityProfileServiceImpl implements SecurityProfileService {
     /**
      * {@inheritDoc}
      */
-    public SecurityProfile getSecurityProfileBasedOnMessageAlgorithms(SoapMessage soapMessage) throws SecurityProfileException {
-        String encryptionAlgorithm = soapElementsExtractorUtil.getEncryptionAlgorithm(soapMessage);
-        String signatureAlgorithm = soapElementsExtractorUtil.getSignatureAlgorithm(soapMessage);
-
-        return getSecurityProfileBasedOnMessageAlgorithms(signatureAlgorithm, encryptionAlgorithm);
-    }
-
-    /**
-     * {@inheritDoc}
-     */
-    public SecurityProfile getSecurityProfileBasedOnMessageAlgorithms(String soapMessageAsXML) throws SecurityProfileException {
-        String encryptionAlgorithm = soapElementsExtractorUtil.getEncryptionAlgorithm(soapMessageAsXML);
-        String signatureAlgorithm = soapElementsExtractorUtil.getSignatureAlgorithm(soapMessageAsXML);
+    public SecurityProfile getSecurityProfileBasedOnMessageAlgorithms(Node soapSecurityHeader) throws SecurityProfileException {
+        String encryptionAlgorithm = soapElementsExtractorUtil.getEncryptionAlgorithm(soapSecurityHeader);
+        String signatureAlgorithm = soapElementsExtractorUtil.getSignatureAlgorithm(soapSecurityHeader);
 
         return getSecurityProfileBasedOnMessageAlgorithms(signatureAlgorithm, encryptionAlgorithm);
     }

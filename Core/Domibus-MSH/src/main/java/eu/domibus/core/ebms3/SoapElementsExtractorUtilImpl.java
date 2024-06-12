@@ -63,16 +63,7 @@ public class SoapElementsExtractorUtilImpl implements SoapElementsExtractorUtil 
         return getEncryptionAlgorithm(soapSecurityHeader);
     }
 
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public String getEncryptionAlgorithm(String soapMessageAsXmlString) throws SecurityProfileException, XmlProcessingException {
-        Node soapSecurityHeader = extractSecurityHeaderElement(soapMessageAsXmlString);
-        return getEncryptionAlgorithm(soapSecurityHeader);
-    }
-
-    private String getEncryptionAlgorithm(Node soapSecurityHeader) throws SecurityProfileException, XmlProcessingException {
+    public String getEncryptionAlgorithm(Node soapSecurityHeader) throws SecurityProfileException {
         Element encryptedKeyElement = getChildElementByName(soapSecurityHeader, WSConstants.ENCRYPTED_KEY.getLocalPart());
         Element encryptionMethodElement = getChildElementByName(encryptedKeyElement, ENCRYPTION_METHOD);
         String encryptionMethodAlgorithm = encryptionMethodElement.getAttributes().getNamedItem(ALGORITHM_ATTRIBUTE).getNodeValue();
@@ -101,19 +92,10 @@ public class SoapElementsExtractorUtilImpl implements SoapElementsExtractorUtil 
         return getSignatureAlgorithm(soapSecurityHeader);
     }
 
-    /**
-     * {@inheritDoc}
-     */
-    @Override
-    public String getSignatureAlgorithm(String soapMessageAsXmlString) throws SecurityProfileException, XmlProcessingException {
-        Node soapSecurityHeader = extractSecurityHeaderElement(soapMessageAsXmlString);
-        return getSignatureAlgorithm(soapSecurityHeader);
-    }
-
-    private String getSignatureAlgorithm(Node soapSecurityHeader) throws SecurityProfileException, XmlProcessingException {
-        Element signatureElement = getChildElementByName(soapSecurityHeader, SIGNATURE);
+    public String getSignatureAlgorithm(Node soapSecurityHeader) throws SecurityProfileException {
+        Element signatureElement = getNextSiblingElementByName(soapSecurityHeader.getFirstChild(), SIGNATURE);
         Element signedInfoElement = getChildElementByName(signatureElement, SIGNED_INFO);
-        Element signatureMethodElement = getChildElementByName(signedInfoElement, SIGNATURE_METHOD);
+        Element signatureMethodElement = getNextSiblingElementByName(signedInfoElement.getFirstChild(), SIGNATURE_METHOD);
 
         String signatureMethodAlgorithm = signatureMethodElement.getAttributes().getNamedItem(ALGORITHM_ATTRIBUTE).getNodeValue();
         switch (signatureMethodAlgorithm) {
@@ -171,14 +153,44 @@ public class SoapElementsExtractorUtilImpl implements SoapElementsExtractorUtil 
     }
 
     protected Element getChildElementByName(Node parentNode, String nodeName) throws XmlProcessingException {
-        for (Node currentChild = parentNode.getFirstChild(); currentChild != null; currentChild = currentChild.getNextSibling()) {
-            if (Node.ELEMENT_NODE == currentChild.getNodeType() && nodeName.equalsIgnoreCase(currentChild.getLocalName())) {
-                return (Element) currentChild;
+        for (Node searchNode = parentNode.getFirstChild(); searchNode != null; searchNode = searchNode.getFirstChild()) {
+            if (Node.ELEMENT_NODE == searchNode.getNodeType() && nodeName.equalsIgnoreCase(searchNode.getLocalName())) {
+                return (Element) searchNode;
             }
         }
         LOG.error("[{}] element is null", nodeName);
         throw new XmlProcessingException("The xml element " + nodeName + " is null.");
     }
+
+    protected Element getNextSiblingElementByName(Node parentNode, String nodeName) throws XmlProcessingException {
+        for (Node searchNode = parentNode; searchNode != null; searchNode = searchNode.getNextSibling()) {
+            if (Node.ELEMENT_NODE == searchNode.getNodeType() && nodeName.equalsIgnoreCase(searchNode.getLocalName())) {
+                return (Element) searchNode;
+            }
+        }
+        LOG.error("[{}] element is null", nodeName);
+        throw new XmlProcessingException("The xml element " + nodeName + " is null.");
+    }
+
+//    protected Element getPreviousSiblingElementByName(Node parentNode, String nodeName) throws XmlProcessingException {
+//        for (Node searchNode = parentNode.getFirstChild(); searchNode != null; searchNode = searchNode.getPreviousSibling()) {
+//            if (Node.ELEMENT_NODE == searchNode.getNodeType() && nodeName.equalsIgnoreCase(searchNode.getLocalName())) {
+//                return (Element) searchNode;
+//            }
+//        }
+//        LOG.error("[{}] element is null", nodeName);
+//        throw new XmlProcessingException("The xml element " + nodeName + " is null.");
+//    }
+
+//    protected Element getChildElementByName(Node parentNode, String nodeName) throws XmlProcessingException {
+//        for (Node currentChild = parentNode.getFirstChild(); currentChild != null; currentChild = currentChild.getNextSibling()) {
+//            if (Node.ELEMENT_NODE == currentChild.getNodeType() && nodeName.equalsIgnoreCase(currentChild.getLocalName())) {
+//                return (Element) currentChild;
+//            }
+//        }
+//        LOG.error("[{}] element is null", nodeName);
+//        throw new XmlProcessingException("The xml element " + nodeName + " is null.");
+//    }
 
     /**
      * {@inheritDoc}

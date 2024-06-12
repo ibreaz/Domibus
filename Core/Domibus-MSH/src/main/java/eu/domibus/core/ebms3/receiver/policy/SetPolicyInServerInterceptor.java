@@ -34,6 +34,7 @@ import org.apache.neethi.builders.converters.ConverterException;
 import org.springframework.stereotype.Service;
 
 import javax.xml.bind.JAXBException;
+import javax.xml.namespace.QName;
 import javax.xml.transform.TransformerException;
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -54,6 +55,7 @@ import static eu.domibus.messaging.MessageConstants.RAW_MESSAGE_XML;
 public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(SetPolicyInServerInterceptor.class);
+    public static final String SECURITY_PROFILE = "SecurityProfile";
 
     protected final ServerInMessageLegConfigurationFactory serverInMessageLegConfigurationFactory;
 
@@ -91,6 +93,7 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
 
         try {
             ebms3Messaging = soapService.getMessage(message);
+
             message.getExchange().put(MessageConstants.EMBS3_MESSAGING_OBJECT, ebms3Messaging);
             message.put(DispatchClientDefaultProvider.MESSAGING_KEY_CONTEXT_PROPERTY, ebms3Messaging);
             LegConfigurationExtractor legConfigurationExtractor = serverInMessageLegConfigurationFactory.extractMessageConfiguration(message, ebms3Messaging);
@@ -99,8 +102,7 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
             SecurityProfile securityProfile = null;
             boolean areMultipleLegsSupported = domibusPropertyProvider.getBooleanProperty(DOMIBUS_PMODE_LEG_CONFIGURATION_SUPPORT_MULTIPLE_LEGS_WITH_DIFFERENT_SECURITY_PROFILES);
             if (areMultipleLegsSupported) {
-                //get the SecurityProfile based on the <wsse:SecurityHeader> of the incoming SoapMessage
-                securityProfile = securityProfileService.getSecurityProfileBasedOnMessageAlgorithms(message);
+                securityProfile = getSecurityProfileFromMessageAttributes(ebms3Messaging);
             }
             legConfiguration = legConfigurationExtractor.extractMessageConfiguration(securityProfile);
 
@@ -139,6 +141,10 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
                     .mshRole(MSHRole.RECEIVING)
                     .build());
         }
+    }
+
+    private SecurityProfile getSecurityProfileFromMessageAttributes(Ebms3Messaging ebms3Messaging) {
+        return SecurityProfile.valueOf(ebms3Messaging.getOtherAttributes().get(QName.valueOf(SECURITY_PROFILE)));
     }
 
     protected void saveRawMessageMessageContext(SoapMessage message) throws IOException {

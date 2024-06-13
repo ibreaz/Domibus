@@ -92,6 +92,7 @@ public class MessageUtil {
     public static final String HREF = "href";
     public static final String PART_PROPERTIES = "PartProperties";
     public static final String SECURITY_PROFILE = "SecurityProfile";
+    public static final String SIGNATURE = "Signature";
 
     protected final JAXBContext jaxbContext;
 
@@ -490,7 +491,7 @@ public class MessageUtil {
 
         //add security profile attribute only if the message is not a signal message. If the security header contains only the signature it is a Signal Message
         boolean areMultipleLegsSupported = domibusPropertyProvider.getBooleanProperty(DOMIBUS_PMODE_LEG_CONFIGURATION_SUPPORT_MULTIPLE_LEGS_WITH_DIFFERENT_SECURITY_PROFILES);
-        if (!securityHeaderNode.getFirstChild().getLocalName().equalsIgnoreCase("Signature") && areMultipleLegsSupported) {
+        if (!securityHeaderNode.getFirstChild().getLocalName().equalsIgnoreCase(SIGNATURE) && areMultipleLegsSupported) {
             //get the SecurityProfile based on the <wsse:SecurityHeader> of the incoming SoapMessage
             SecurityProfile securityProfile = securityProfileService.getSecurityProfileBasedOnMessageAlgorithms(securityHeaderNode);
             result.put(QName.valueOf(SECURITY_PROFILE), securityProfile.getProfile());

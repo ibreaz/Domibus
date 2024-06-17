@@ -92,7 +92,13 @@ public class DomibusContextRefreshedListener {
             return;
         }
 
-        doInitialize();
+        try {
+            doInitialize();
+        } catch (Exception ex) {
+            LOG.error("Error during initialization. Shutting down.", ex);
+            ShutdownUtils.shutdownDomibus(applicationContext);
+        }
+
 
         LOG.info("Finished processing ContextRefreshedEvent");
     }
@@ -112,7 +118,6 @@ public class DomibusContextRefreshedListener {
         multiDomainCryptoService.saveStoresFromDBToDisk();
         tlsCertificateManager.saveStoresFromDBToDisk();
 
-        domibusPropertyValidatorService.enforceValidation();
         backendFilterInitializerService.updateMessageFilters();
         encryptionService.handleEncryption();
         getUserService().createDefaultUserIfApplicable();
@@ -123,6 +128,7 @@ public class DomibusContextRefreshedListener {
      * Add code that does not need to be executed with regard to other nodes in the cluster
      */
     protected void executeNonSynchronized() {
+        domibusPropertyValidatorService.enforceValidation();
         gatewayConfigurationValidator.validateConfiguration();
         backendConnectorService.ensureValidConfiguration();
     }

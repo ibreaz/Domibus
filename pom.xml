@@ -16,7 +16,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!--!!Important!! Please update also the WSS4J, XmlSec and Saaj version in case you update the CXF version -->
         <cxf.version>4.0.5-RC01</cxf.version>
-        <wss4j-ws-security.version>3.0.4-RC01</wss4j-ws-security.version>
+        <wss4j-ws-security.version>3.0.4-RC02</wss4j-ws-security.version>
         <xmlsec.version>3.0.5-RC01</xmlsec.version>
         <messaging.saaj.version>3.0.3</messaging.saaj.version>
         <spring.version>6.1.6</spring.version>

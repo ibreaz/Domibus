@@ -4,6 +4,7 @@ import eu.domibus.api.ebms3.model.Ebms3Messaging;
 import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.pki.SecurityProfileService;
+import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.Security;
@@ -21,22 +22,19 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import eu.domibus.messaging.MessageConstants;
+import jakarta.xml.bind.JAXBException;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.io.IOUtils;
 import org.apache.cxf.binding.soap.SoapMessage;
 import org.apache.cxf.interceptor.Fault;
 import org.apache.cxf.message.Attachment;
-import org.apache.cxf.ws.policy.PolicyConstants;
-import org.apache.cxf.ws.security.SecurityConstants;
-import org.apache.neethi.Policy;
 import org.apache.neethi.builders.converters.ConverterException;
 import org.apache.wss4j.common.ConfigurationConstants;
+import org.apache.wss4j.common.WSS4JConstants;
 import org.springframework.stereotype.Service;
 
-import jakarta.xml.bind.JAXBException;
 import javax.xml.transform.TransformerException;
 import java.io.ByteArrayInputStream;
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Collection;
@@ -104,16 +102,33 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
             message.getInterceptorChain().add(new SOAPMessageBuilderInterceptor());
 
             Security security = legConfiguration.getSecurity();
+            final SecurityProfile securityProfile = security.getProfile();
 
             final Collection<Attachment> attachments = message.getAttachments();
-            if(CollectionUtils.isNotEmpty(attachments)) {
+            if (CollectionUtils.isNotEmpty(attachments)) {
                 message.put(ConfigurationConstants.ACTION, ConfigurationConstants.SIGNATURE
                         + " " + ConfigurationConstants.ENCRYPTION);
             } else {
                 message.put(ConfigurationConstants.ACTION, ConfigurationConstants.SIGNATURE);
             }
 
-
+            if (SecurityProfile.ECC == securityProfile) {
+                message.put(ConfigurationConstants.ENC_KEY_AGREEMENT_METHOD, WSS4JConstants.AGREEMENT_METHOD_X25519);
+                message.put(ConfigurationConstants.ENC_SYM_ALGO, WSS4JConstants.AES_128_GCM);
+                message.put(ConfigurationConstants.ENC_KEY_TRANSPORT, WSS4JConstants.KEYWRAP_AES128);
+                message.put(ConfigurationConstants.ENC_KEY_DERIVATION_FUNCTION, WSS4JConstants.KEYDERIVATION_HKDF);
+            }
+            if (SecurityProfile.ECDSA == securityProfile) {
+                message.put(ConfigurationConstants.ENC_KEY_AGREEMENT_METHOD, WSS4JConstants.AGREEMENT_METHOD_ECDH_ES);
+                message.put(ConfigurationConstants.ENC_SYM_ALGO, WSS4JConstants.AES_128_GCM);
+                message.put(ConfigurationConstants.ENC_KEY_TRANSPORT, WSS4JConstants.KEYWRAP_AES128);
+                message.put(ConfigurationConstants.ENC_KEY_DERIVATION_FUNCTION, WSS4JConstants.KEYDERIVATION_HKDF);
+            }
+            if (SecurityProfile.RSA == securityProfile) {
+                message.put(ConfigurationConstants.ENC_KEY_TRANSPORT, WSS4JConstants.KEYTRANSPORT_RSAOAEP);
+                message.put(ConfigurationConstants.ENC_MGF_ALGO, WSS4JConstants.MGF_SHA256);
+                message.put(ConfigurationConstants.ENC_DIGEST_ALGO, WSS4JConstants.SHA256);
+            }
 
 //            String securityAlgorithm = securityProfileService.getSecurityAlgorithm(security.getPolicy(), security.getProfile(), legConfiguration.getName());
 

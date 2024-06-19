@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.authentication.builders.AuthenticationManagerBuilder;
 import org.springframework.security.config.annotation.method.configuration.EnableGlobalMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -54,7 +55,7 @@ public class ECASSecurityConfiguration extends AbstractWebSecurityConfigurerAdap
                 .and()
                 .authorizeRequests()
                 // in EuLogin version, any user can change the current domain
-                .antMatchers( "/rest/security/user/domain").authenticated();
+                .antMatchers(HttpMethod.PUT, "/rest/security/user/domain").authenticated();
     }
 
     @Autowired

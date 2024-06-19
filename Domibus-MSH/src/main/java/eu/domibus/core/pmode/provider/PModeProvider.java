@@ -559,9 +559,7 @@ public abstract class PModeProvider {
 
     public abstract String getServiceType(String serviceValue);
 
-    public abstract String getRole(String roleType, String serviceValue);
-
-    public abstract Agreement getAgreementRef(String serviceValue);
+    public abstract Process getBusinessProcess(String serviceValue, String actionValue, String initiatorParty);
 
     public abstract LegConfigurationPerMpc getAllLegConfigurations();
 

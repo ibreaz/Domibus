@@ -1171,51 +1171,38 @@ public class CachingPModeProvider extends PModeProvider {
         return result;
     }
 
-    /**
-     * Returns the initiator/responder role value of the first process found having the specified service value.
-     *
-     * @param roleType     the type of the role (either "initiator" or "responder")
-     * @param serviceValue the service value to match
-     * @return the role value
-     */
-    @Override
-    public String getRole(String roleType, String serviceValue) {
-        for (Process found : getProcessFromService(serviceValue)) {
-            String roleHandleProcess = getRoleHandleProcess(found, roleType);
-            if (roleHandleProcess != null) {
-                return roleHandleProcess;
-            }
-        }
-        return null;
-    }
-
-    @Nullable
-    private String getRoleHandleProcess(Process found, String roleType) {
+    protected List<Process> getProcessFromServiceAndAction(String serviceValue, String actionValue) {
+        List<Process> result = new ArrayList<>();
         for (Process process : getConfiguration().getBusinessProcesses().getProcesses()) {
-            if (equalsIgnoreCase(process.getName(), found.getName())) {
-                if (roleType.equalsIgnoreCase("initiator")) {
-                    return process.getInitiatorRole().getValue();
+            for (LegConfiguration legConfiguration : process.getLegs()) {
+                if (!equalsIgnoreCase(legConfiguration.getService().getValue(), serviceValue)) {
+                    continue;
                 }
-                if (roleType.equalsIgnoreCase("responder")) {
-                    return process.getResponderRole().getValue();
+                if (!equalsIgnoreCase(legConfiguration.getAction().getValue(), actionValue)) {
+                    continue;
                 }
+                result.add(process);
             }
         }
-        return null;
+        return result;
     }
 
     /**
-     * Returns the agreement ref of the first process found having the specified service value.
+     * Returns the first process found having the specified service value and the specified initiatorParty
      *
      * @param serviceValue the service value to match
-     * @return the agreement value
+     * @param initiatorParty the initiator party identifier
+     * @return the business process
      */
     @Override
-    public Agreement getAgreementRef(String serviceValue) {
-        for (Process found : getProcessFromService(serviceValue)) {
-            Agreement agreement = getAgreementRefHandleProcess(found);
-            if (agreement != null) {
-                return agreement;
+    public Process getBusinessProcess(String serviceValue, String actionValue, String initiatorParty) {
+        for (Process found : getProcessFromServiceAndAction(serviceValue, actionValue)) {
+            if (found.getInitiatorParties() != null) {
+                for (Party party : found.getInitiatorParties()) {
+                    if (party.getIdentifiers().stream().anyMatch(partyIdentifier -> StringUtils.equalsIgnoreCase(partyIdentifier.getPartyId(), initiatorParty))) {
+                        return found;
+                    }
+                }
             }
         }
         return null;

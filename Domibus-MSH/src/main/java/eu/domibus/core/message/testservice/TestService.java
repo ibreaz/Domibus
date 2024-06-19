@@ -7,6 +7,7 @@ import eu.domibus.api.model.*;
 import eu.domibus.api.party.PartyService;
 import eu.domibus.common.model.configuration.Agreement;
 import eu.domibus.common.model.configuration.Party;
+import eu.domibus.common.model.configuration.Process;
 import eu.domibus.core.error.ErrorLogEntry;
 import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.core.message.UserMessageDao;
@@ -255,14 +256,19 @@ public class TestService {
         // Set ServiceType
         submission.setServiceType(pModeProvider.getServiceType(Ebms3Constants.TEST_SERVICE));
 
+        Process process = pModeProvider.getBusinessProcess(Ebms3Constants.TEST_SERVICE, Ebms3Constants.TEST_ACTION, sender);
+        if (process == null) {
+            throw new TestServiceException("Could not find suitable business process to send a test message");
+        }
+
         // Set From Role
-        submission.setFromRole(pModeProvider.getRole("INITIATOR", Ebms3Constants.TEST_SERVICE));
+        submission.setFromRole(process.getInitiatorRole().getValue());
 
         // Set To Role
-        submission.setToRole(pModeProvider.getRole("RESPONDER", Ebms3Constants.TEST_SERVICE));
+        submission.setToRole(process.getResponderRole().getValue());
 
         // Set Agreement Ref
-        Agreement agreementRef = pModeProvider.getAgreementRef(Ebms3Constants.TEST_SERVICE);
+        Agreement agreementRef = process.getAgreement();
         if (agreementRef != null) {
             submission.setAgreementRef(agreementRef.getValue());
             submission.setAgreementRefType(agreementRef.getType());

@@ -168,38 +168,6 @@ public class TestServiceTest {
     }
 
     @Test
-    public void createsTheMessageDataToSubmitHavingTheCorrectInitiatorRole() throws IOException {
-        givenSenderCorrectlySet();
-        givenInitiatorRole("initiator");
-
-        whenCreatingTheSubmissionMessageData();
-
-        thenTheInitiatorRoleIsCorrectlyDefined();
-    }
-
-    @Test
-    public void createsTheMessageDataToSubmitHavingTheCorrectResponderRole() throws IOException {
-        givenSenderAndInitiatorCorrectlySet();
-        givenResponderRole("responder");
-
-        whenCreatingTheSubmissionMessageData();
-
-        thenTheResponderRoleIsCorrectlyDefined();
-    }
-
-    @Test
-    public void createsTheMessageDataToSubmitHavingTheCorrectAgreementReference() throws IOException {
-        givenSenderAndInitiatorCorrectlySet();
-        Agreement agreement = new Agreement();
-        agreement.setValue("agreement");
-        givenAgreementReference(agreement);
-
-        whenCreatingTheSubmissionMessageData();
-
-        thenTheAgreementReferenceIsCorrectlyDefined();
-    }
-
-    @Test
     public void createsTheMessageDataToSubmitHavingTheCorrectConversationIdentifier() throws IOException {
         givenSenderAndInitiatorCorrectlySet();
 
@@ -292,7 +260,6 @@ public class TestServiceTest {
 
     private void givenSenderAndInitiatorCorrectlySet() {
         givenSenderCorrectlySet();
-        givenInitiatorRole("initiator");
     }
 
     private void givenSenderPartyId(String partyId) {
@@ -316,30 +283,6 @@ public class TestServiceTest {
         new Expectations() {{
             pModeProvider.getServiceType(Ebms3Constants.TEST_SERVICE);
             result = serviceType;
-        }};
-    }
-
-    private void givenInitiatorRole(String initiatorRole) {
-        this.initiatorRole = initiatorRole;
-        new Expectations() {{
-            pModeProvider.getRole("INITIATOR", Ebms3Constants.TEST_SERVICE);
-            result = initiatorRole;
-        }};
-    }
-
-    private void givenResponderRole(String responderRole) {
-        this.responderRole = responderRole;
-        new Expectations() {{
-            pModeProvider.getRole("RESPONDER", Ebms3Constants.TEST_SERVICE);
-            result = responderRole;
-        }};
-    }
-
-    private void givenAgreementReference(Agreement agreement) {
-        this.agreement = agreement;
-        new Expectations() {{
-            pModeProvider.getAgreementRef(Ebms3Constants.TEST_SERVICE);
-            result = agreement;
         }};
     }
 

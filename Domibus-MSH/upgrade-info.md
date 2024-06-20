@@ -4,7 +4,7 @@
                 - Replace the Domibus war and the default plugin(s) config file(s), property file(s) and jar(s) 
                 - Replace the default dss extension jar into "/domibus/conf/domibus/extensions/lib"
 #### Weblogic only
-                - Execute the WLST API script remove.py (from "/conf/domibus/scripts/upgrades") 5.1.4-to-5.1.5-WeblogicRemoveJDBCDatasource.properties to remove the eDeliveryDs datasource:
+                - Execute the WLST API script remove.py (from "/conf/domibus/scripts/upgrades") 5.0.8-to-5.0.9-WeblogicRemoveJDBCDatasource.properties to remove the eDeliveryDs datasource:
                      wlstapi.cmd ../scripts/remove.py --property ../5.0.8-to-5.0.9-WeblogicRemoveJDBCDatasource.properties
                 - Execute the WLST API script import.py (from "/conf/domibus/scripts/upgrades") 5.0.8-to-5.0.9-WeblogicSingleServer.properties or 5.0.8-to-5.0.9-WeblogicCluster.properties to add the eDeliveryDs datasource with new configuration: 
                      wlstapi.cmd ../scripts/import.py --property ../5.0.8-to-5.0.9-WeblogicCluster.properties

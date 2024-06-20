@@ -1,34 +1,41 @@
 # Domibus upgrade information
 
 ## Domibus 5.0.9 (from 5.0.8)
+                - Replace the Domibus war and the default plugin(s) config file(s), property file(s) and jar(s) 
+                - Replace the default dss extension jar into "/domibus/conf/domibus/extensions/lib"
+#### Weblogic only
+                - Execute the WLST API script remove.py (from "/conf/domibus/scripts/upgrades") 5.0.8-to-5.0.9-WeblogicRemoveJDBCDatasource.properties to remove the eDeliveryDs datasource:
+                     wlstapi.cmd ../scripts/remove.py --property ../5.0.8-to-5.0.9-WeblogicRemoveJDBCDatasource.properties
+                - Execute the WLST API script import.py (from "/conf/domibus/scripts/upgrades") 5.0.8-to-5.0.9-WeblogicSingleServer.properties or 5.0.8-to-5.0.9-WeblogicCluster.properties to add the eDeliveryDs datasource with new configuration: 
+                     wlstapi.cmd ../scripts/import.py --property ../5.0.8-to-5.0.9-WeblogicCluster.properties
 ### Multitenancy only
-- In all domain specific logback.xml files (ie. all *-logback.xml files under the domain folders present in conf/domibus/domains) delete the element <property name="domainName" value="your_domain_name" scope="local" /> and replace all occurences of the string ${domainName} with your_domain_name 
+                - In all domain specific logback.xml files (ie. all *-logback.xml files under the domain folders present in conf/domibus/domains) delete the element <property name="domainName" value="your_domain_name" scope="local" /> and replace all occurences of the string ${domainName} with your_domain_name 
 
 ## Domibus 5.0.8 (from 5.0.7):
-- Update the properties domibus.pmode.validation.action.pattern and domibus.pmode.validation.service.value.pattern in case of backward compatibility issues regarding the action and service values
-- Replace the Domibus war and the default plugin(s) config file(s), property file(s) and jar(s)
-- Replace the default dss extension jar into  "/conf/domibus/extensions/lib"
-- Run the appropriate DB upgrade script (`mysql-5.0.5-to-5.0.8-upgrade.ddl` for MySQL or `oracle-5.0.5-to-5.0.8-upgrade.ddl` for Oracle)
-- Update all the `domibus.UI.title.name` domain property names to `domibus.ui.title.name`
-- Update all the property names prefixed with `domibus.metrics.sl4j` to `domibus.metrics.slf4j`
-- Any custom dss-cache settings should be moved from `/conf/domibus/internal/ehcache.xml` to `/conf/domibus/extensions/config/dss-extension-ehcache.xml`
+                - Update the properties domibus.pmode.validation.action.pattern and domibus.pmode.validation.service.value.pattern in case of backward compatibility issues regarding the action and service values
+                - Replace the Domibus war and the default plugin(s) config file(s), property file(s) and jar(s)
+                - Replace the default dss extension jar into  "/conf/domibus/extensions/lib"
+                - Run the appropriate DB upgrade script (`mysql-5.0.5-to-5.0.8-upgrade.ddl` for MySQL or `oracle-5.0.5-to-5.0.8-upgrade.ddl` for Oracle)
+                - Update all the `domibus.UI.title.name` domain property names to `domibus.ui.title.name`
+                - Update all the property names prefixed with `domibus.metrics.sl4j` to `domibus.metrics.slf4j`
+                - Any custom dss-cache settings should be moved from `/conf/domibus/internal/ehcache.xml` to `/conf/domibus/extensions/config/dss-extension-ehcache.xml`
 
-[PULL only] 
-- Update the roles in the pull processes to reflect the correct matching of From party role matches the initiatorRole and To party role matches the responderRole. If you are using the sample pModes, replace 
-<process name="tc2Process"
-  mep="oneway"
-  binding="pull"
-  initiatorRole="defaultInitiatorRole"
-  responderRole="defaultResponderRole">
-with
-<process name="tc2Process"
-  mep="oneway"
-  binding="pull"
-  initiatorRole="defaultResponderRole"
-  responderRole="defaultInitiatorRole">
-A workaround for this change is to disable the roles validation by setting domibus.partyinfo.roles.validation.enabled=false in domibus.properties
+### PULL only 
+                - Update the roles in the pull processes to reflect the correct matching of From party role matches the initiatorRole and To party role matches the responderRole. If you are using the sample pModes, replace 
+                <process name="tc2Process"
+                  mep="oneway"
+                  binding="pull"
+                  initiatorRole="defaultInitiatorRole"
+                  responderRole="defaultResponderRole">
+                with
+                <process name="tc2Process"
+                  mep="oneway"
+                  binding="pull"
+                  initiatorRole="defaultResponderRole"
+                  responderRole="defaultInitiatorRole">
+                A workaround for this change is to disable the roles validation by setting domibus.partyinfo.roles.validation.enabled=false in domibus.properties
 ### Tomcat only
-- add values for quartz data source properties if defaults are not good
+                - add values for quartz data source properties if defaults are not good
       #the name of the DataSource class provided by the JDBC driver
       domibus.quartz.datasource.driverClassName=com.mysql.cj.jdbc.Driver
       #the JDBC url for the DB
@@ -50,14 +57,14 @@ A workaround for this change is to disable the roles validation by setting domib
       domibus.quartz.datasource.minimumIdle=1
 
 ### Weblogic only
-- execute the WLST API script remove.py (from "/conf/domibus/scripts/upgrades") 5.0-to-5.0.8-Weblogic-removeObsoleteJDBCDatasource.properties to remove the edeliveryNonXA datasource:
+                - execute the WLST API script remove.py (from "/conf/domibus/scripts/upgrades") 5.0-to-5.0.8-Weblogic-removeObsoleteJDBCDatasource.properties to remove the edeliveryNonXA datasource:
         wlstapi.cmd ../scripts/remove.py --property ../5.0-to-5.0.8-Weblogic-removeObsoleteJDBCDatasource.properties
-- execute the WLST API script import.py (from "/conf/domibus/scripts/upgrades") 5.0-to-5.0.8-WeblogicCluster.properties or 5.0-to-5.0.8-WeblogicSingleServer.properties 
+                - execute the WLST API script import.py (from "/conf/domibus/scripts/upgrades") 5.0-to-5.0.8-WeblogicCluster.properties or 5.0-to-5.0.8-WeblogicSingleServer.properties 
       to add the eDeliveryQuartzDs datasource: wlstapi.cmd ../scripts/import.py --property ../5.0-to-5.0.8-WeblogicCluster.properties
 
 ### Wildfly only
-- in file "cef_edelivery_path/domibus/standalone/configuration/standalone-full.xml":
-  - replace the following datasource and pool names from 
+                - in file "cef_edelivery_path/domibus/standalone/configuration/standalone-full.xml":
+                - replace the following datasource and pool names from 
               .............................
               <datasource jndi-name="java:/jdbc/cipaeDeliveryNonXADs" pool-name="eDeliveryMysqlNonXADS" enabled="true" use-ccm="true">
               .....................    
@@ -74,8 +81,8 @@ A workaround for this change is to disable the roles validation by setting domib
               <datasource jndi-name="java:/jdbc/cipaeDeliveryQuartzDs" pool-name="eDeliveryOracleQuartzDS" enabled="true" use-ccm="true">
               .....................
 ## Domibus 5.0.7 (from 5.0.6):
-- Replace the Domibus war and the default plugin(s) config file(s), property file(s) and jar(s)
-- Update the file `cef_edelivery_path/domibus/conf/domibus/internal/activemq.xml` and make sure the <property-placeholder> section has the attribute `system-properties-mode="ENVIRONMENT"`. The line should look exactly like this:
+                - Replace the Domibus war and the default plugin(s) config file(s), property file(s) and jar(s)
+                - Update the file `cef_edelivery_path/domibus/conf/domibus/internal/activemq.xml` and make sure the <property-placeholder> section has the attribute `system-properties-mode="ENVIRONMENT"`. The line should look exactly like this:
   `<context:property-placeholder system-properties-mode="ENVIRONMENT" ignore-resource-not-found="false" ignore-unresolvable="false"/>`
 
 ## Domibus 5.0.6 (from 5.0.5):

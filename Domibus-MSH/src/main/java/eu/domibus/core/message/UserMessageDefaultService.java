@@ -69,6 +69,8 @@ import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
 import java.io.*;
 import java.sql.Timestamp;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.zip.GZIPInputStream;
@@ -294,7 +296,14 @@ public class UserMessageDefaultService implements UserMessageService {
             throw new UserMessageException("You have to wait " + dateUtil.getDiffMinutesBetweenDates(receivedDateDelta, currentDate) + " minutes before resending the message [" + messageId + "]");
         }
         if (userMessageLog.getNextAttempt() != null) {
-            throw new UserMessageException(DomibusCoreErrorCode.DOM_001, MESSAGE + messageId + "] was already scheduled");
+            ZonedDateTime nextAttempt = ZonedDateTime.ofInstant(userMessageLog.getNextAttempt().toInstant(), ZoneOffset.UTC);
+            ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
+            if (nextAttempt.isAfter(now)) {
+                throw new UserMessageException(DomibusCoreErrorCode.DOM_001, MESSAGE + messageId + "] was already scheduled");
+            } else {
+                LOG.info("Skip userMessage [{}] because nextAttempt [{}] is in the future", messageId, nextAttempt.toString());
+                return;
+            }
         }
 
         final UserMessage userMessage = userMessageDao.findByMessageId(messageId);
@@ -670,7 +679,7 @@ public class UserMessageDefaultService implements UserMessageService {
             entityIds.forEach(partInfoService::clearPayloadData);
             entityIds.forEach(eid -> {
                 UserMessageLog userMessageLog = userMessageLogDao.findByEntityIdSafely(eid);
-                backendNotificationService.notifyOfMessageStatusChange(userMessageLog.getUserMessage().getMessageId(),userMessageLog, MessageStatus.DELETED, new Timestamp(System.currentTimeMillis()));
+                backendNotificationService.notifyOfMessageStatusChange(userMessageLog.getUserMessage().getMessageId(), userMessageLog, MessageStatus.DELETED, new Timestamp(System.currentTimeMillis()));
             });
             userMessageLogDao.update(entityIds, userMessageLogDao::updateDeletedBatched);
         } catch (RuntimeException e) {
@@ -855,7 +864,7 @@ public class UserMessageDefaultService implements UserMessageService {
             try {
                 String fileName = DomibusStringUtil.sanitizeFileName(getPayloadName(pInfo));
                 InputStream inputStream = pInfo.getPayloadDatahandler().getInputStream();
-                if(isCompressedFile(pInfo)){
+                if (isCompressedFile(pInfo)) {
                     inputStream = new GZIPInputStream(inputStream);
                 }
                 result.put(fileName, inputStream);
@@ -915,7 +924,7 @@ public class UserMessageDefaultService implements UserMessageService {
                 .map(fileServiceUtil::getExtension)
                 .findFirst()
                 .orElse(null);
-        if(StringUtils.isBlank(extension)){
+        if (StringUtils.isBlank(extension)) {
             LOG.warn("Unknown mimetype for cid [{}]", info.getHref());
         }
         LOG.debug("Payload extension for cid [{}] is [{}]", info.getHref(), extension);

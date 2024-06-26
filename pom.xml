@@ -79,6 +79,7 @@
         <maven-shade-plugin.version>2.4.3</maven-shade-plugin.version>
         <maven-source-plugin.version>2.3</maven-source-plugin.version>
 
+
         <!-- Sonar properties -->
         <sonar.binaries>target/classes</sonar.binaries>
         <!--suppress UnresolvedMavenProperty -->
@@ -186,6 +187,7 @@
         <maven-resources-plugin.version>3.3.1</maven-resources-plugin.version>
         <hypersistence-tsid.version>2.1.1</hypersistence-tsid.version>
         <maven-enforcer-plugin.version>3.4.1</maven-enforcer-plugin.version>
+        <maven-dependency-check.version>9.2.0</maven-dependency-check.version>
     </properties>
 
     <scm>
@@ -1097,6 +1099,14 @@
             </dependency>
             <!-- Maven Enforcer -->
 
+            <!-- Maven Dependency Check -->
+           <!-- <dependency>
+                <groupId>org.owasp</groupId>
+                <artifactId>dependency-check-maven</artifactId>
+                <version>${maven-dependency-check.version}</version>
+            </dependency>-->
+            <!-- Maven Dependency Check -->
+
             <!-- Test dependencies -->
             <dependency>
                 <groupId>javax.servlet</groupId>
@@ -1525,6 +1535,37 @@
                         </configuration>
                     </execution>
                 </executions>
+            </plugin>
+
+            <plugin>
+                <groupId>org.owasp</groupId>
+                <artifactId>dependency-check-maven</artifactId>
+                <version>${maven-dependency-check.version}</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.3.0</version>
+                <configuration>
+                    <to>recipient@example.com</to>
+                    <subject>Security Alert: New Vulnerability Detected</subject>
+                    <body>New security vulnerability has been detected.</body>
+                    <from>security-alert@example.com</from>
+                    <smtp>
+                        <host>smtp.yourmailserver.com</host>
+                        <port>587</port>
+                        <user>yourusername</user>
+                        <password>yourpassword</password>
+                    </smtp>
+                </configuration>
             </plugin>
         </plugins>
     </build>

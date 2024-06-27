@@ -140,7 +140,7 @@ public class TrustSenderInterceptor extends WSS4JInInterceptor {
         LOG.debug("Message intercepted. inbound:[{}], messageTypeIn:[{}], messageId:[{}], senderPartyName:[{}], receiverPartyName:[{}]", inbound, messageTypeIn, messageId, senderPartyName, receiverPartyName);
 
         if (isSynchronousSignal && BooleanUtils.isFalse(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_TRUST_VALIDATION_SIGNAL_SYNC_ONRECEIVING))) {
-            LOG.warn("No trust verification of sending certificate for synchronous signal message ");
+            LOG.debug("No trust verification of sending certificate for synchronous signal message ");
             return;
         }
         if ((!isSynchronousSignal) && BooleanUtils.isFalse(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_TRUST_VALIDATION_ONRECEIVING))) {

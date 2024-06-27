@@ -115,19 +115,19 @@ public class TrustSenderInterceptor extends WSS4JInInterceptor {
 
         boolean isPullSignalMessage = false;
         if (messageTypeIn != null && messageTypeIn.equals(MessageType.SIGNAL_MESSAGE)) {
-            LOG.debug("PULL Signal Message");
+            LOG.debug("Pull Signal Message");
             isPullSignalMessage = true;
         }
 
-        boolean isPushAcknowledgementSignal = false;
+        boolean isSynchronousSignal = false;
         if (BooleanUtils.isTrue(inbound) && !MessageType.USER_MESSAGE.equals(messageTypeIn)) {
-            LOG.debug("Push Acknowledgement Signal Message");
-            isPushAcknowledgementSignal = true;
+            LOG.debug("Synchronous Signal Message");
+            isSynchronousSignal = true;
         }
 
         String senderPartyName;
         String receiverPartyName;
-        if (isPullSignalMessage || isPushAcknowledgementSignal) {
+        if (isPullSignalMessage || isSynchronousSignal) {
             senderPartyName = getReceiverPartyName(message);
             receiverPartyName = getSenderPartyName(message);
         } else {
@@ -139,12 +139,12 @@ public class TrustSenderInterceptor extends WSS4JInInterceptor {
 
         LOG.debug("Message intercepted. inbound:[{}], messageTypeIn:[{}], messageId:[{}], senderPartyName:[{}], receiverPartyName:[{}]", inbound, messageTypeIn, messageId, senderPartyName, receiverPartyName);
 
-        if (isPushAcknowledgementSignal && BooleanUtils.isFalse(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_TRUST_VALIDATION_PUSH_SIGNAL_ONRECEIVING))) {
-            LOG.warn("No trust verification of sending certificate for acknowledgement message for Push");
+        if (isSynchronousSignal && BooleanUtils.isFalse(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_TRUST_VALIDATION_SIGNAL_SYNC_ONRECEIVING))) {
+            LOG.warn("No trust verification of sending certificate for synchronous signal message ");
             return;
         }
-        if ((!isPushAcknowledgementSignal) && BooleanUtils.isFalse(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_TRUST_VALIDATION_ONRECEIVING))) {
-            LOG.warn("No trust verification of sending certificate for a User Message when using Push/Pull or a Signal message when using Pull");
+        if ((!isSynchronousSignal) && BooleanUtils.isFalse(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_TRUST_VALIDATION_ONRECEIVING))) {
+            LOG.warn("No trust verification of sending certificate for a User Message when using Push/Pull or a Signal Acknowledgement (NRR) when using Pull");
             return;
         }
 

@@ -1,5 +1,8 @@
 # Domibus upgrade information
 
+# Domibus 5.0.8.1 (from 5.0.8)
+- Added property domibus.sender.trust.validation.push.signal.onreceiving. When set to false the verification of the validity and authorization on the sender's certificate for acknowledgement message when using Push is disabled. The validations done by DSS are not affected by this.
+
 ## Domibus 5.0.8 (from 5.0.7):
 - Update the properties domibus.pmode.validation.action.pattern and domibus.pmode.validation.service.value.pattern in case of backward compatibility issues regarding the action and service values
 - Replace the Domibus war and the default plugin(s) config file(s), property file(s) and jar(s)
@@ -523,4 +526,3 @@ A workaround for this change is to disable the roles validation by setting domib
                 - Replace the Domibus war
                 - Replace the default plugins property files and jars into "conf/domibus/plugins/config" respectively into "/conf/domibus/plugins/lib"
                 - Replace the default dss extention jar into  "/conf/domibus/extensions/lib"
- 

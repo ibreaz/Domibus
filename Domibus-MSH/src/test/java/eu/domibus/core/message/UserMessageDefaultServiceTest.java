@@ -50,6 +50,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 import javax.jms.Queue;
 import javax.persistence.EntityManager;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.util.*;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MESSAGE_DOWNLOAD_MAX_SIZE;
@@ -58,7 +60,6 @@ import static eu.domibus.core.message.UserMessageDefaultService.*;
 import static eu.domibus.messaging.MessageConstants.COMPRESSION_PROPERTY_KEY;
 import static eu.domibus.messaging.MessageConstants.COMPRESSION_PROPERTY_VALUE;
 import static org.junit.Assert.*;
-import static org.junit.Assert.assertEquals;
 
 /**
  * @author Cosmin Baciu, Soumya
@@ -272,10 +273,6 @@ public class UserMessageDefaultServiceTest {
     @Test
     public void testGetFinalRecipient(@Injectable final UserMessage userMessage) {
         final String messageId = "1";
-
-        new Expectations() {{
-
-        }};
 
         userMessageDefaultService.getFinalRecipient(messageId);
 
@@ -620,6 +617,69 @@ public class UserMessageDefaultServiceTest {
             reprogrammableService.setRescheduleInfo(userMessageLog, withAny(new Date()));
             userMessageLogDao.update(userMessageLog);
         }};
+    }
+
+    @Test
+    public void test_sendEnqueued_nextAttemptAfterNowException(final @Injectable UserMessageLog userMessageLog,
+                                                                final @Injectable UserMessage userMessage) {
+        final String messageId = UUID.randomUUID().toString();
+
+        new Expectations(userMessageDefaultService) {{
+            userMessageLogDao.findByMessageId(messageId);
+            result = userMessageLog;
+
+            userMessageLog.getMessageStatus();
+            result = MessageStatus.SEND_ENQUEUED;
+
+            domibusPropertyProvider.getIntegerProperty(DOMIBUS_RESEND_BUTTON_ENABLED_RECEIVED_MINUTES);
+            result = 2;
+
+            userMessageLog.getReceived();
+            result = DateUtils.addMinutes(new Date(), -3);
+
+            userMessageLog.getNextAttempt();
+            result = Date.from(ZonedDateTime
+                    .now(ZoneOffset.UTC)
+                    .plusMinutes(10)
+                    .toInstant());
+        }};
+
+        //tested method
+        userMessageDefaultService.sendEnqueuedMessage(messageId);
+
+
+        new FullVerifications() {};
+    }
+
+    @Test(expected = UserMessageException.class)
+    public void test_sendEnqueued_nextAttemptBeforeNowException(final @Injectable UserMessageLog userMessageLog,
+                                                               final @Injectable UserMessage userMessage) {
+        final String messageId = UUID.randomUUID().toString();
+
+        new Expectations(userMessageDefaultService) {{
+            userMessageLogDao.findByMessageId(messageId);
+            result = userMessageLog;
+
+            userMessageLog.getMessageStatus();
+            result = MessageStatus.SEND_ENQUEUED;
+
+            domibusPropertyProvider.getIntegerProperty(DOMIBUS_RESEND_BUTTON_ENABLED_RECEIVED_MINUTES);
+            result = 2;
+
+            userMessageLog.getReceived();
+            result = DateUtils.addMinutes(new Date(), -3);
+
+            userMessageLog.getNextAttempt();
+            result = Date.from(ZonedDateTime
+                    .now(ZoneOffset.UTC)
+                    .minusMinutes(10)
+                    .toInstant());
+        }};
+
+        //tested method
+        userMessageDefaultService.sendEnqueuedMessage(messageId);
+
+        new FullVerifications() {};
     }
 
     @Test
@@ -1017,7 +1077,7 @@ public class UserMessageDefaultServiceTest {
     }
 
     @Test
-    public void deleteMessageInFinalStatus(@Injectable  UserMessageLog userMessageLog) {
+    public void deleteMessageInFinalStatus(@Injectable UserMessageLog userMessageLog) {
         final String messageId = UUID.randomUUID().toString();
 
         new Expectations(userMessageDefaultService) {{
@@ -1030,8 +1090,7 @@ public class UserMessageDefaultServiceTest {
 
         userMessageDefaultService.deleteMessageInFinalStatus(messageId);
 
-        new FullVerificationsInOrder() {{
-        }};
+        new FullVerificationsInOrder() {};
     }
 
     @Test
@@ -1116,7 +1175,7 @@ public class UserMessageDefaultServiceTest {
         try {
             userMessageDefaultService.checkCanGetMessageContent(messageId);
             Assert.fail();
-        }catch(MessagingException ex){
+        } catch (MessagingException ex) {
             Assert.assertTrue(ex.getMessage().contains("Message content is no longer available for message id:"));
             Assert.assertTrue(ex.getMessage().contains(messageId));
         }
@@ -1146,7 +1205,7 @@ public class UserMessageDefaultServiceTest {
         try {
             userMessageDefaultService.checkCanGetMessageContent(messageId);
             Assert.fail();
-        }catch(MessagingException ex){
+        } catch (MessagingException ex) {
             Assert.assertTrue(ex.getMessage().contains("does not exist"));
             Assert.assertTrue(ex.getMessage().contains(messageId));
         }

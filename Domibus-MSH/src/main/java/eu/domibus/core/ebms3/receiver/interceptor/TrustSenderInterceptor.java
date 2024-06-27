@@ -66,7 +66,7 @@ import java.util.List;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 
 /**
- * This interceptor verifies the validity and authorization on the sender's certificate of an incoming messages (user and signal).
+ * Intercepts a message to verify the sender certificate is valid and not revoked
  * Useful info on this topic are here: http://tldp.org/HOWTO/SSL-Certificates-HOWTO/x64.html
  *
  * @author Martini Federico
@@ -103,11 +103,7 @@ public class TrustSenderInterceptor extends WSS4JInInterceptor {
     }
 
     /**
-     * Intercepts user/signal messages to verify that the sender is trusted.
-     * <p>
-     * There will be two validations:
-     * a) the sender certificate is valid and not revoked and
-     * b) the sender party name is included in the CN of the certificate
+     * Intercepts a message to verify the sender certificate is valid and not revoked
      *
      * @param message the incoming CXF soap message to handle
      */

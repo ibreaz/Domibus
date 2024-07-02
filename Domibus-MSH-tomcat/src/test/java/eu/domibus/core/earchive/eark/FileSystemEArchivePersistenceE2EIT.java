@@ -41,6 +41,7 @@ import java.util.stream.Collectors;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_EARCHIVE_ACTIVE;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_EARCHIVE_STORAGE_LOCATION;
+import static eu.domibus.core.earchive.eark.EArchivingFileService.SOAP_ENVELOPE_XML;
 import static org.junit.Assert.*;
 
 /**
@@ -169,9 +170,9 @@ public class FileSystemEArchivePersistenceE2EIT extends AbstractIT {
                 }
                 if (StringUtils.equalsIgnoreCase(file.getName(), messageId)) {
                     List<File> collect = Arrays.stream(file.listFiles()).sorted().collect(Collectors.toList());
-//                    assertEquals("message.attachment.xml", collect.get(0).getName());
+                    assertEquals("message.attachment.xml", collect.get(0).getName());
                     //TODO check if the attachment is unzipped
-//                    assertEquals(SOAP_ENVELOPE_XML, collect.get(1).getName());
+                    assertEquals(SOAP_ENVELOPE_XML, collect.get(1).getName());
                 }
             }
         }

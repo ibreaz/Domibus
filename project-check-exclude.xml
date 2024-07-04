@@ -813,4 +813,12 @@
         <packageUrl regex="true">^pkg:maven/net\.minidev/accessors\-smart@.*$</packageUrl>
         <cpe>cpe:/a:json-smart_project:json-smart-v2</cpe>
     </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: accessors-smart-2.4.6.jar
+   ]]></notes>
+        <!--        This is used just in Domibus-MSH-test project-->
+        <packageUrl regex="true">^pkg:maven/net\.minidev/accessors\-smart@.*$</packageUrl>
+        <cpe>cpe:/a:json-java_project:json-java</cpe>
+    </suppress>
 </suppressions>

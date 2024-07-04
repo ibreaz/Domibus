@@ -789,4 +789,12 @@
         <!-- This vulnerability is withdrawn: https://github.com/advisories/GHSA-fgq9-fc3q-vqmw -->
         <cve>CVE-2023-45960</cve>
     </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: xmlunit-core-2.7.0.jar
+   ]]></notes>
+        <!--This is a dependency brought by wiremock and is used only in testing environment-->
+        <packageUrl regex="true">^pkg:maven/org\.xmlunit/xmlunit\-core@.*$</packageUrl>
+        <vulnerabilityName>CVE-2024-31573</vulnerabilityName>
+    </suppress>
 </suppressions>

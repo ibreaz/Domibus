@@ -291,13 +291,8 @@ public class MultiDomainPModeProvider extends PModeProvider {
     }
 
     @Override
-    public String getRole(String roleType, String serviceValue) {
-        return getCurrentPModeProvider().getRole(roleType, serviceValue);
-    }
-
-    @Override
-    public Agreement getAgreementRef(String serviceValue) {
-        return getCurrentPModeProvider().getAgreementRef(serviceValue);
+    public Process getBusinessProcess(String serviceValue, String actionValue, String initiatorParty) {
+        return getCurrentPModeProvider().getBusinessProcess(serviceValue, actionValue, initiatorParty);
     }
 
     @Override

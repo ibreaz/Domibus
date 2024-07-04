@@ -2,6 +2,8 @@ package eu.domibus.core.message.testservice;
 
 import eu.domibus.api.ebms3.Ebms3Constants;
 import eu.domibus.api.party.PartyService;
+import eu.domibus.common.model.configuration.Configuration;
+import eu.domibus.common.model.configuration.Process;
 import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageLogDao;
@@ -9,6 +11,7 @@ import eu.domibus.core.message.dictionary.ActionDictionaryService;
 import eu.domibus.core.message.dictionary.PartyIdDao;
 import eu.domibus.core.message.signal.SignalMessageDao;
 import eu.domibus.core.plugin.handler.DatabaseMessageHandler;
+import eu.domibus.core.pmode.provider.CachingPModeProviderTest;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.plugin.Submission;
 import mockit.Expectations;
@@ -19,13 +22,17 @@ import org.junit.Assert;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import javax.xml.bind.JAXBException;
 import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
 
 /**
  * @author Sebastian-Ion TINCU
  */
 @RunWith(JMockit.class)
 public class TestServiceIT {
+
+    private static final String VALID_PMODE_TEST_CONFIG_URI = "samplePModes/domibus-configuration-valid-testservice.xml";
 
     @Tested
     private TestService testService;
@@ -58,13 +65,15 @@ public class TestServiceIT {
     private PartyIdDao partyIdDao;
 
     @Test
-    public void createSubmission() throws IOException {
+    public void createSubmission() throws IOException, JAXBException, InvocationTargetException, NoSuchMethodException, IllegalAccessException {
         // GIVEN
+        Configuration configuration = new CachingPModeProviderTest().loadSamplePModeConfiguration(VALID_PMODE_TEST_CONFIG_URI);
+        Process process = configuration.getBusinessProcesses().getProcesses().stream()
+                .filter(p -> p.getName().equals("testService"))
+                .findFirst().orElseThrow(() -> new TestServiceException("Unexpected sample pmode: missing testService process"));
         new Expectations() {{
-            pModeProvider.getRole("INITIATOR", Ebms3Constants.TEST_SERVICE);
-            result = "initiator";
-            pModeProvider.getRole("RESPONDER", Ebms3Constants.TEST_SERVICE);
-            result = "responder";
+            pModeProvider.getBusinessProcess(Ebms3Constants.TEST_SERVICE, Ebms3Constants.TEST_ACTION, "sender");
+            result = process;
         }};
 
         // WHEN
@@ -76,11 +85,13 @@ public class TestServiceIT {
                         && "http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/test".equals(submission.getAction())
                         && "http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/service".equals(submission.getService())
                         && "1".equals(submission.getConversationId())
-                        && "initiator".equals(submission.getFromRole())
-                        && "responder".equals(submission.getToRole())
+                        && "http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/initiator".equals(submission.getFromRole())
+                        && "http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/responder".equals(submission.getToRole())
                         && submission.getFromParties().size() == 1 && submission.getFromParties().stream().allMatch(party -> "sender".equals(party.getPartyId()))
                         && submission.getToParties().size() == 1 && submission.getToParties().stream().allMatch(party -> "_RECEIVER_".equals(party.getPartyId()))
                         && submission.getPayloads().size() == 1 && submission.getPayloads().stream().allMatch(payload -> "cid:message".equals(payload.getContentId()))
+                        && "TestServiceAgreement".equals(submission.getAgreementRef())
+                        && "TestServiceAgreementType".equals(submission.getAgreementRefType())
         );
     }
 }

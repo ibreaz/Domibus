@@ -8,6 +8,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 
+/*
+ * @author Ionut Breaz
+ * @since 5.0.9
+ */
 public class ShutdownUtils {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(ShutdownUtils.class);
 

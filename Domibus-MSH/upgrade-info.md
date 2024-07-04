@@ -1,4 +1,5 @@
 # Domibus upgrade information
+## Domibus 5.0.10 (from 5.0.9)
 
 ## Domibus 5.0.9 (from 5.0.8)
                 - Replace the Domibus war and the default plugin(s) config file(s), property file(s) and jar(s) 
@@ -41,9 +42,9 @@
       #the JDBC url for the DB
       domibus.quartz.datasource.url=jdbc:mysql://${domibus.database.serverName}:${domibus.database.port}/${domibus.database.schema}?useSSL=false&useLegacyDatetimeCode=false&serverTimezone=UTC
       #default authentication username used when obtaining Connections from the underlying driver
-      domibus.quartz.datasource.user=edelivery
+      domibus.quartz.datasource.user=${domibus.datasource.user}
       #the default authentication password used when obtaining Connections from the underlying driver
-      domibus.quartz.datasource.password=edelivery
+      domibus.quartz.datasource.password=${domibus.datasource.password}
       #HikariCP specific
       #Controls the maximum lifetime of a connection in the pool (in seconds)
       domibus.quartz.datasource.maxLifetime=1800

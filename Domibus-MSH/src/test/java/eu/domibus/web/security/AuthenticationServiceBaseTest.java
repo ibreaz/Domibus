@@ -21,11 +21,9 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 /**
  * @author Catalin Enache
@@ -63,10 +61,17 @@ public class AuthenticationServiceBaseTest {
     }
 
     @Test
-    public void test_changeDomain_DomainExists(final @Mocked SecurityContext securityContext, final @Mocked Authentication authentication, final @Mocked DomibusUserDetailsImpl domibusUserDetails) {
+    public void test_changeDomain_DomainExists(final @Mocked SecurityContext securityContext, final @Mocked Authentication authentication,
+                                               final @Mocked DomibusUserDetailsImpl domibusUserDetails, final @Mocked DomibusUserDetails loggedUser) {
         final String domainCode = "domain1";
 
-        new Expectations() {{
+        new Expectations(authenticationServiceBase) {{
+            authenticationServiceBase.getLoggedUser();
+            result = loggedUser;
+
+            loggedUser.getAvailableDomainCodes();
+            result = domains.stream().map(Domain::getCode).collect(Collectors.toCollection(HashSet::new));
+
             domainService.getDomains();
             result = domains;
 
@@ -82,7 +87,6 @@ public class AuthenticationServiceBaseTest {
 
             authentication.getPrincipal();
             result = domibusUserDetails;
-
         }};
 
         //tested method

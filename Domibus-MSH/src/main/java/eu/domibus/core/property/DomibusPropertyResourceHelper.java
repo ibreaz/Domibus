@@ -36,4 +36,11 @@ public interface DomibusPropertyResourceHelper {
      * @return Metadata and the current value
      */
     DomibusProperty getProperty(String propertyName);
+
+    /**
+     * Retrieves the property metadata along with its current value for a password property
+     * @param propertyName the name of the property
+     * @return Metadata and the current value
+     */
+    String getPasswordProperty(String propertyName);
 }

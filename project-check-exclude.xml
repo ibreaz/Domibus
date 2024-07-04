@@ -797,4 +797,20 @@
         <packageUrl regex="true">^pkg:maven/org\.xmlunit/xmlunit\-core@.*$</packageUrl>
         <vulnerabilityName>CVE-2024-31573</vulnerabilityName>
     </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: accessors-smart-2.4.6.jar
+   ]]></notes>
+        <!--        This is used just in Domibus-MSH-test project-->
+        <packageUrl regex="true">^pkg:maven/net\.minidev/accessors\-smart@.*$</packageUrl>
+        <cpe>cpe:/a:json-smart_project:json-smart</cpe>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: accessors-smart-2.4.6.jar
+   ]]></notes>
+        <!--        This is used just in Domibus-MSH-test project-->
+        <packageUrl regex="true">^pkg:maven/net\.minidev/accessors\-smart@.*$</packageUrl>
+        <cpe>cpe:/a:json-smart_project:json-smart-v2</cpe>
+    </suppress>
 </suppressions>

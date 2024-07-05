@@ -177,7 +177,7 @@ export class PropertiesComponent extends mix(BaseListComponent)
     return row && row.currentValue != row.value;
   }
 
-  private async updateProperty(row) {
+  async updateProperty(row) {
     try {
       row.oldValue = row.currentValue;
       row.currentValue = row.value;
@@ -192,7 +192,7 @@ export class PropertiesComponent extends mix(BaseListComponent)
     }
   }
 
-  private revertProperty(row) {
+  revertProperty(row) {
     row.value = row.currentValue;
   }
 
@@ -243,14 +243,16 @@ export class PropertiesComponent extends mix(BaseListComponent)
     console.log('Retrieving password for property:', propertyName, row);
     let value = await this.propertiesService.decryptProperty(propertyName);
     // console.log(' password value is :', value);
-    row.value = value;
+    row.currentValue = row.value = value;
   }
 
-  toggleViewPassword(row) {
-    if(row.value == this.passwordMask) {
-      this.retrievePassword(row);
+  async toggleViewPassword(row) {
+    if (row.passwordVisible) {
+      row.currentValue = row.value = this.passwordMask;
+      row.passwordVisible = false;
     } else {
-      row.value = this.passwordMask;
+      await this.retrievePassword(row);
+      row.passwordVisible = true;
     }
   }
 

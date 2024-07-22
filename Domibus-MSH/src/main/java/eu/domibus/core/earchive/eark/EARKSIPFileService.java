@@ -79,7 +79,12 @@ public class EARKSIPFileService {
                 sip.getHeader(),
                 sip.getType(),
                 sip.getContentType(),
-                null);
+                null,
+                false,
+                false,
+                false,
+                false,
+                false);
         setMetsDocumentID(mainMETSWrapper, batchId);
         return mainMETSWrapper;
     }

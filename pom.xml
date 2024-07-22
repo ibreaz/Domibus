@@ -158,7 +158,7 @@
         <swagger-codegen-maven-plugin.version>3.0.31</swagger-codegen-maven-plugin.version>
         <license-maven-plugin.version>2.0.0</license-maven-plugin.version>
         
-        <commons-ip2.version>2.0.0-alpha2</commons-ip2.version>
+        <commons-ip2.version>2.0.0</commons-ip2.version>
         <commons-compress.version>1.26.0</commons-compress.version>
         <commons-configuration2.version>2.10.1</commons-configuration2.version>
         <httpmime.version>4.5.13</httpmime.version>
@@ -233,9 +233,11 @@
             <url>https://www.soapui.org/repository/maven2</url>
         </repository>
         <repository>
-            <id>KEEPS-Artifacts</id>
-            <name>KEEP Artifacts-releases</name>
-            <url>https://artifactory.keep.pt/artifactory/keep</url>
+            <id>github</id>
+            <url>https://maven.pkg.github.com/keeps/commons-ip</url>
+            <snapshots>
+                <enabled>true</enabled>
+            </snapshots>
         </repository>
     </repositories>
 

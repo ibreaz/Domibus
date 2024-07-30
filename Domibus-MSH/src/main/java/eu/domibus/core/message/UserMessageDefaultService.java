@@ -69,6 +69,8 @@ import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
 import java.io.*;
 import java.sql.Timestamp;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.zip.GZIPInputStream;
@@ -294,7 +296,11 @@ public class UserMessageDefaultService implements UserMessageService {
             throw new UserMessageException("You have to wait " + dateUtil.getDiffMinutesBetweenDates(receivedDateDelta, currentDate) + " minutes before resending the message [" + messageId + "]");
         }
         if (userMessageLog.getNextAttempt() != null) {
-            throw new UserMessageException(DomibusCoreErrorCode.DOM_001, MESSAGE + messageId + "] was already scheduled");
+            ZonedDateTime nextAttempt = ZonedDateTime.ofInstant(userMessageLog.getNextAttempt().toInstant(), ZoneOffset.UTC);
+            ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
+            if (nextAttempt.isAfter(now)) {
+                throw new UserMessageException(DomibusCoreErrorCode.DOM_001, MESSAGE + messageId + "] was already scheduled");
+            }
         }
 
         final UserMessage userMessage = userMessageDao.findByMessageId(messageId);
@@ -670,7 +676,7 @@ public class UserMessageDefaultService implements UserMessageService {
             entityIds.forEach(partInfoService::clearPayloadData);
             entityIds.forEach(eid -> {
                 UserMessageLog userMessageLog = userMessageLogDao.findByEntityIdSafely(eid);
-                backendNotificationService.notifyOfMessageStatusChange(userMessageLog.getUserMessage().getMessageId(),userMessageLog, MessageStatus.DELETED, new Timestamp(System.currentTimeMillis()));
+                backendNotificationService.notifyOfMessageStatusChange(userMessageLog.getUserMessage().getMessageId(), userMessageLog, MessageStatus.DELETED, new Timestamp(System.currentTimeMillis()));
             });
             userMessageLogDao.update(entityIds, userMessageLogDao::updateDeletedBatched);
         } catch (RuntimeException e) {
@@ -855,7 +861,8 @@ public class UserMessageDefaultService implements UserMessageService {
             try {
                 String fileName = DomibusStringUtil.sanitizeFileName(getPayloadName(pInfo));
                 InputStream inputStream = pInfo.getPayloadDatahandler().getInputStream();
-                if(isCompressedFile(pInfo)){
+                if (isCompressedFile(pInfo)) {
+                    LOG.debug("Decompress file for PartInfo [{}]", pInfo.getEntityId());
                     inputStream = new GZIPInputStream(inputStream);
                 }
                 result.put(fileName, inputStream);
@@ -898,10 +905,12 @@ public class UserMessageDefaultService implements UserMessageService {
             return messagePayloadNameWithExtension;
         }
 
-        for (PartProperty property : info.getPartProperties()) {
-            if (StringUtils.equals(property.getName(), PAYLOAD_NAME)) {
-                LOG.debug("Payload Name for cid [{}] is [{}]", info.getHref(), property.getName());
-                return property.getValue();
+        if(CollectionUtils.isNotEmpty(info.getPartProperties())) {
+            for (PartProperty property : info.getPartProperties()) {
+                if (StringUtils.equals(property.getName(), PAYLOAD_NAME)) {
+                    LOG.debug("Payload Name for cid [{}] is [{}]", info.getHref(), property.getName());
+                    return property.getValue();
+                }
             }
         }
 
@@ -909,13 +918,16 @@ public class UserMessageDefaultService implements UserMessageService {
     }
 
     protected String getPayloadExtension(PartInfo info) {
-        String extension = info.getPartProperties().stream()
-                .filter(property -> MIME_TYPE.equalsIgnoreCase(property.getName()) && property.getValue() != null)
-                .map(PartProperty::getValue)
-                .map(fileServiceUtil::getExtension)
-                .findFirst()
-                .orElse(null);
-        if(StringUtils.isBlank(extension)){
+        String extension = "";
+        if(CollectionUtils.isNotEmpty(info.getPartProperties())) {
+            extension = info.getPartProperties().stream()
+                    .filter(property -> MIME_TYPE.equalsIgnoreCase(property.getName()) && property.getValue() != null)
+                    .map(PartProperty::getValue)
+                    .map(fileServiceUtil::getExtension)
+                    .findFirst()
+                    .orElse(null);
+        }
+        if (StringUtils.isBlank(extension)) {
             LOG.warn("Unknown mimetype for cid [{}]", info.getHref());
         }
         LOG.debug("Payload extension for cid [{}] is [{}]", info.getHref(), extension);
@@ -923,6 +935,10 @@ public class UserMessageDefaultService implements UserMessageService {
     }
 
     private static boolean isCompressedFile(PartInfo info) {
+        if(CollectionUtils.isEmpty(info.getPartProperties())) {
+            LOG.debug("No PartProperties: default -> no compression");
+            return false;
+        }
         return info.getPartProperties().stream()
                 .anyMatch(partProperty -> COMPRESSION_PROPERTY_KEY.equalsIgnoreCase(partProperty.getName())
                         && COMPRESSION_PROPERTY_VALUE.equalsIgnoreCase(partProperty.getValue()));

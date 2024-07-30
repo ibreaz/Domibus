@@ -8,6 +8,7 @@ import eu.domibus.core.property.DomibusPropertyResourceHelperImpl;
 import eu.domibus.core.property.DomibusPropertiesFilter;
 import eu.domibus.core.property.GlobalPropertyMetadataManager;
 import org.junit.Assert;
+import org.junit.Before;
 import org.junit.Ignore;
 import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,6 +32,11 @@ public class DomibusPropertyResourceHelperIT extends AbstractIT {
     @Autowired
     private GlobalPropertyMetadataManager globalPropertyMetadataManager;
 
+    @Before
+    public void doBefore() {
+        authenticate();
+    }
+
     @Test
     public void setProperty_readonly() {
         String propertyName = DOMIBUS_DISPATCHER_TIMEOUT;
@@ -45,7 +51,6 @@ public class DomibusPropertyResourceHelperIT extends AbstractIT {
         }
     }
 
-    @Ignore
     @Test
     public void setProperty_nonexistent() {
         String propertyName = "non-existent-property-test";

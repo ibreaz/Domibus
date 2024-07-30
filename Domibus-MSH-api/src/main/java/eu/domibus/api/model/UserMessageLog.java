@@ -136,7 +136,7 @@ import java.util.Date;
                         "from UserMessageLog uml                                                                     " +
                         "where uml.entityId > :LAST_ENTITY_ID                                                        " +
                         "  and uml.entityId < :MAX_ENTITY_ID                                                         " +
-                        "  and uml.messageStatus in :STATUSES                                          " +
+                        "  and uml.messageStatus in :STATUSES                                                        " +
                         "  and uml.deleted IS NULL                                                                   " +
                         "  and uml.exported IS NULL                                                                  " +
                         "  and uml.userMessage.testMessage IS FALSE                                                  " +
@@ -149,6 +149,7 @@ import java.util.Date;
                         "  and uml.entityId < :MAX_ENTITY_ID " +
                         "  and uml.messageStatus IN :STATUSES " +
                         "  and uml.userMessage.testMessage IS FALSE " +
+                        "  and (uml.userMessage.messageFragment IS FALSE OR uml.userMessage.messageFragment IS NULL) " +
                         "  and uml.deleted IS NULL " +
                         "  and uml.exported IS NULL "),
         @NamedQuery(name = "UserMessageLog.deleteMessageLogs", query =
@@ -172,9 +173,8 @@ import java.util.Date;
                         "INNER JOIN uml.userMessage um " +
                         "where uml.received <= :MINUTES_AGO_TIMESTAMP " +
                         "and (uml.messageStatus = :SEND_ENQUEUED " +
-                        "       or (uml.messageStatus = :WAITING_FOR_RETRY " +
-                        "               and uml.entityId < :MAX_ENTITY_ID))"),
-
+                        "       or uml.messageStatus = :WAITING_FOR_RETRY)" +
+                        "               and uml.entityId < :MAX_ENTITY_ID "),
 })
 public class UserMessageLog extends AbstractNoGeneratedPkEntity implements Reprogrammable {
 

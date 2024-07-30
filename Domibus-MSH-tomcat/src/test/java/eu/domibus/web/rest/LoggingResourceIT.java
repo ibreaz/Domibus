@@ -9,15 +9,16 @@ import eu.domibus.core.converter.DomibusCoreMapper;
 import eu.domibus.core.logging.LoggingEntry;
 import eu.domibus.core.logging.LoggingService;
 import eu.domibus.web.rest.ro.LoggingFilterRequestRO;
+import eu.domibus.web.rest.ro.LoggingLevelRO;
 import org.apache.commons.lang3.BooleanUtils;
 import org.junit.Before;
-import org.junit.Ignore;
 import org.junit.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
+import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
@@ -30,7 +31,9 @@ import java.util.List;
 
 import static org.hamcrest.CoreMatchers.hasItems;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
  * @author François Gautier
@@ -49,6 +52,8 @@ public class LoggingResourceIT extends AbstractIT {
 
     @Autowired
     protected AuthUtils authUtils;
+
+    public ObjectMapper objectMapper = new ObjectMapper();
 
     private MockMvc mockMvc;
 
@@ -78,6 +83,30 @@ public class LoggingResourceIT extends AbstractIT {
     public void getLogLevel_accessDenied() throws Exception {
         // the order of the items are not checked
         mockMvc.perform(get("/rest/logging/loglevel"));
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles = {"ADMIN"})
+    public void setLogLevel_nok_custom_name() throws Exception {
+        LoggingLevelRO loggingLevelRO = new LoggingLevelRO();
+        loggingLevelRO.setLevel("DEBUG");
+        loggingLevelRO.setName("custom.package");
+
+        Mockito.when(loggingService.exists(loggingLevelRO.getName())).thenReturn(false);
+
+        mockMvc.perform(post("/rest/logging/loglevel")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(asJsonString(loggingLevelRO)))
+                .andExpect(status().is4xxClientError())
+                .andReturn();
+    }
+
+    public String asJsonString(final Object obj) {
+        try {
+            return objectMapper.writeValueAsString(obj);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 
     @Test

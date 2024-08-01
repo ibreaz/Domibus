@@ -664,16 +664,45 @@ public class UserMessageDefaultService implements UserMessageService {
         em.flush();
     }
 
+    @Transactional(propagation = Propagation.REQUIRED)
+    public void deleteMessagesWithNoPayloads(List<UserMessageLogDto> userMessageLogs) {
+        em.unwrap(Session.class)
+                .setJdbcBatchSize(BATCH_SIZE);
+
+        List<Long> ids = userMessageLogs
+                .stream()
+                .map(UserMessageLogDto::getEntityId)
+                .collect(Collectors.toList());
+
+        deletePayloadDeletedMessagesWithIDs(ids);
+
+        backendNotificationService.notifyMessageDeleted(userMessageLogs);
+        em.flush();
+    }
+
+    @Transactional(propagation = Propagation.REQUIRED)
+    public void deleteMessagesMetadata(List<UserMessageLogDto> userMessageLogs) {
+        em.unwrap(Session.class)
+                .setJdbcBatchSize(BATCH_SIZE);
+
+        List<Long> ids = userMessageLogs
+                .stream()
+                .map(UserMessageLogDto::getEntityId)
+                .collect(Collectors.toList());
+
+        deleteMessagesWithIDs(ids);
+
+        backendNotificationService.notifyMessageDeleted(userMessageLogs);
+        em.flush();
+    }
+
     @Override
     @Transactional
     public void deleteMessagesWithIDs(List<Long> ids) {
 
         LOG.debug("Deleting [{}] user messages", ids.size());
         LOG.trace("Deleting user messages [{}]", ids);
-
-        List<String> filenames = partInfoService.findFileSystemPayloadFilenames(ids);
-        partInfoService.deletePayloadFiles(filenames);
-
+        deletePayloadFiles(ids);
         em.flush();
         int deleteResult = userMessageLogDao.deleteMessageLogs(ids);
         logDeleted("Deleted [{}] userMessageLogs.", deleteResult);
@@ -698,6 +727,41 @@ public class UserMessageDefaultService implements UserMessageService {
         deleteResult = userMessageDao.deleteMessages(ids);
         logDeleted("Deleted [{}] userMessages.", deleteResult);
     }
+
+    private void deletePayloadFiles(List<Long> ids) {
+        List<String> filenames = partInfoService.findFileSystemPayloadFilenames(ids);
+        partInfoService.deletePayloadFiles(filenames);
+    }
+
+    @Transactional
+    public void deletePayloadDeletedMessagesWithIDs(List<Long> ids) {
+
+        LOG.debug("Deleting [{}] user messages", ids.size());
+        LOG.trace("Deleting user messages [{}]", ids);
+        int deleteResult = userMessageLogDao.deleteMessageLogs(ids);
+        logDeleted("Deleted [{}] userMessageLogs.", deleteResult);
+        deleteResult = signalMessageLogDao.deleteMessageLogs(ids);
+        logDeleted("Deleted [{}] signalMessageLogs.", deleteResult);
+        deleteResult = signalMessageRawEnvelopeDao.deleteMessages(ids);
+        logDeleted("Deleted [{}] signalMessageRaws.", deleteResult);
+        deleteResult = receiptDao.deleteReceipts(ids);
+        logDeleted("Deleted [{}] receipts.", deleteResult);
+        deleteResult = signalMessageDao.deleteMessages(ids);
+        logDeleted("Deleted [{}] signalMessages.", deleteResult);
+        deleteResult = userMessageRawEnvelopeDao.deleteMessages(ids);
+        logDeleted("Deleted [{}] userMessageRaws.", deleteResult);
+        deleteResult = messageAttemptDao.deleteAttemptsByMessageIds(ids);
+        logDeleted("Deleted [{}] attempts.", deleteResult);
+
+        deleteResult = errorLogService.deleteErrorLogsByMessageIdInError(ids);
+        logDeleted("Deleted [{}] deleteErrorLogsByMessageIdInError.", deleteResult);
+        deleteResult = messageAcknowledgementDao.deleteMessageAcknowledgementsByMessageIds(ids);
+        logDeleted("Deleted [{}] deleteMessageAcknowledgementsByMessageIds.", deleteResult);
+
+        deleteResult = userMessageDao.deleteMessages(ids);
+        logDeleted("Deleted [{}] userMessages.", deleteResult);
+    }
+
 
     private void logDeleted(String message, int deletedNr) {
         if (deletedNr > 0) {

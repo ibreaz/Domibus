@@ -3,10 +3,16 @@ package eu.domibus.core.message.retention;
 import eu.domibus.api.jms.JMSManager;
 import eu.domibus.api.jms.JMSMessageBuilder;
 import eu.domibus.api.jms.JmsMessage;
-import eu.domibus.api.model.*;
+import eu.domibus.api.model.MSHRole;
+import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.model.UserMessageLog;
+import eu.domibus.api.model.UserMessageLogDto;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.property.DomibusPropertyProvider;
-import eu.domibus.core.message.*;
+import eu.domibus.core.message.UserMessageDefaultService;
+import eu.domibus.core.message.UserMessageLogDao;
+import eu.domibus.core.message.UserMessageLogDefaultService;
+import eu.domibus.core.message.UserMessageServiceHelper;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
@@ -167,17 +173,28 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
         }
 
         int metadataRetentionOffset = pModeProvider.getMetadataRetentionOffsetByMpcURI(mpc);
-        boolean isDeleteMessageMetadata= pModeProvider.isDeleteMessageMetadataByMpcURI(mpc);
+        boolean isDeleteMessageMetadata = pModeProvider.isDeleteMessageMetadataByMpcURI(mpc);
         LOG.debug("Deleting expired sent messages for MPC [{}] using deleteMessagesLimit [{}], messageRetentionMinutes [{}], metadataRetentionOffset [{}]",
                 mpc, deleteMessagesLimit, messageRetentionMinutes, metadataRetentionOffset);
         Date messageRetentionDate = DateUtils.addMinutes(new Date(), messageRetentionMinutes * -1);
         if (isDeleteMessageMetadata && metadataRetentionOffset == 0) {
             List<UserMessageLogDto> messagesToClean = userMessageLogDao.getSentUserMessagesOlderThan(messageRetentionDate,
-                    mpc, deleteMessagesLimit, eArchiveIsActive);
+                    mpc, deleteMessagesLimit,  eArchiveIsActive);
             deleteMessageMetadataAndPayload(mpc, messagesToClean);
             return;
         }
-        List<UserMessageLogDto> messagesToClean = userMessageLogDao.getSentUserMessagesOlderThan(messageRetentionDate,
+
+        if (isDeleteMessageMetadata && metadataRetentionOffset > 0) {
+            Date messageRetentionOffsetDate = DateUtils.addMinutes(messageRetentionDate, 1 - metadataRetentionOffset); // give 1 minute for the previous state
+            LOG.debug("Deleting expired Sent messages:  messageRetentionMinutes value [{}] messageRetentionDate [{}]  metadataRetentionOffset value [{}], messageRetentionOffsetDate [{}]",
+                    messageRetentionMinutes, messageRetentionDate, metadataRetentionOffset, messageRetentionOffsetDate);
+            List<UserMessageLogDto> messagesToClean = userMessageLogDao.getSentUserMessagesWithPayloadClearedOlderThan(messageRetentionOffsetDate,
+                    mpc, deleteMessagesLimit,  eArchiveIsActive);
+            deleteMessageMetadataWithoutPayload(mpc, messagesToClean);
+            return;
+        }
+
+        List<UserMessageLogDto> messagesToClean = userMessageLogDao.getSentUserMessagesWithPayloadNotCleared(messageRetentionDate,
                 mpc, deleteMessagesLimit, eArchiveIsActive);
         deleteMessagePayload(messagesToClean);
     }
@@ -224,6 +241,17 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
         LOG.debug("Deleted [{}] messages using mpc [{}]", deleted, mpc);
     }
 
+    private void deleteMessageMetadataWithoutPayload(String mpc, List<UserMessageLogDto> messagesToClean) {
+        if (CollectionUtils.isEmpty(messagesToClean)) {
+            LOG.debug("Found 0 messages to delete using mpc [{}]", mpc);
+            return;
+        }
+        final int deleted = messagesToClean.size();
+        LOG.debug("Attempting to delete [{}] messages using mpc [{}]", deleted, mpc);
+        deleteMessagesWithNoPayloads(messagesToClean, mpc);
+        LOG.debug("Deleted [{}] messages using mpc [{}]", deleted, mpc);
+    }
+
     public void deleteMessages(List<UserMessageLogDto> userMessageLogs, String mpc) {
         final boolean isDeleteMessageMetadata = pModeProvider.isDeleteMessageMetadataByMpcURI(mpc);
         LOG.trace("isDeleteMessageMetadata [{}]", isDeleteMessageMetadata);
@@ -231,6 +259,20 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
             final int maxBatch = pModeProvider.getRetentionMaxBatchByMpcURI(mpc, domibusPropertyProvider.getIntegerProperty(DOMIBUS_RETENTION_WORKER_MESSAGE_RETENTION_BATCH_DELETE));
             LOG.debug("Bulk delete messages, maxBatch [{}]", maxBatch);
             deleteMessages(userMessageLogs, maxBatch);
+            return;
+        }
+        // schedule delete one by one
+        LOG.debug("Schedule delete messages one by one");
+        scheduleDeleteMessagesByMessageLog(userMessageLogs);
+    }
+
+    public void deleteMessagesWithNoPayloads(List<UserMessageLogDto> userMessageLogs, String mpc) {
+        final boolean isDeleteMessageMetadata = pModeProvider.isDeleteMessageMetadataByMpcURI(mpc);
+        LOG.trace("isDeleteMessageMetadata [{}]", isDeleteMessageMetadata);
+        if (isDeleteMessageMetadata) { // delete in batch
+            final int maxBatch = pModeProvider.getRetentionMaxBatchByMpcURI(mpc, domibusPropertyProvider.getIntegerProperty(DOMIBUS_RETENTION_WORKER_MESSAGE_RETENTION_BATCH_DELETE));
+            LOG.debug("Bulk delete messages, maxBatch [{}]", maxBatch);
+            deleteMessagesWithNoPayloads(userMessageLogs, maxBatch);
             return;
         }
         // schedule delete one by one
@@ -333,6 +375,28 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
             userMessageLogsToDelete.removeAll(userMessageLogsBatch);
             LOG.debug("After removal messageIds size is [{}]", userMessageLogsToDelete.size());
             userMessageDefaultService.deleteMessages(userMessageLogsBatch);
+        }
+    }
+
+    public void deleteMessagesWithNoPayloads(List<UserMessageLogDto> userMessageLogs, int maxBatch) {
+        if (CollectionUtils.isEmpty(userMessageLogs)) {
+            LOG.debug(NO_MESSAGE_TO_BE_SCHEDULED_FOR_DELETION);
+            return;
+        }
+
+        List<UserMessageLogDto> userMessageLogsToDelete = new ArrayList<>(userMessageLogs);
+
+        while (CollectionUtils.isNotEmpty(userMessageLogsToDelete)) {
+            LOG.debug("messageIds size is [{}]", userMessageLogsToDelete.size());
+            int currentBatch = userMessageLogsToDelete.size();
+            if (currentBatch > maxBatch) {
+                LOG.debug("currentBatch [{}] is higher than maxBatch [{}]", currentBatch, maxBatch);
+                currentBatch = maxBatch;
+            }
+            List<UserMessageLogDto> userMessageLogsBatch = userMessageLogsToDelete.stream().limit(currentBatch).collect(Collectors.toList());
+            userMessageLogsToDelete.removeAll(userMessageLogsBatch);
+            LOG.debug("After removal messageIds size is [{}]", userMessageLogsToDelete.size());
+            userMessageDefaultService.deleteMessagesWithNoPayloads(userMessageLogsBatch);
         }
     }
 

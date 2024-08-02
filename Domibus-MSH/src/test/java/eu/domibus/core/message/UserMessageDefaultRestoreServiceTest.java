@@ -2,13 +2,13 @@ package eu.domibus.core.message;
 
 import eu.domibus.api.message.UserMessageException;
 import eu.domibus.api.messaging.MessageNotFoundException;
+import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.MessageStatusEntity;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.pmode.PModeService;
 import eu.domibus.api.pmode.PModeServiceHelper;
 import eu.domibus.api.pmode.domain.LegConfiguration;
-import eu.domibus.api.model.MessageStatus;
 import eu.domibus.core.audit.AuditService;
 import eu.domibus.core.message.pull.PullMessageService;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
@@ -24,7 +24,6 @@ import java.util.Date;
 import java.util.UUID;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.fail;
 
 /**
  * @author Soumya
@@ -263,6 +262,31 @@ public class UserMessageDefaultRestoreServiceTest {
 
         //tested method
         restoreService.resendFailedOrSendEnqueuedMessage(messageId);
+
+        new FullVerifications(userMessageDefaultService) {{
+            String messageIdActual;
+            userMessageDefaultService.sendEnqueuedMessage(messageIdActual = withCapture()); //method tested in UserMessageDefaultServiceTest.test_sendEnqueued
+            Assert.assertEquals(messageId, messageIdActual);
+
+            auditService.addMessageResentAudit(messageIdActual = withCapture());
+            Assert.assertEquals(messageId, messageIdActual);
+        }};
+    }
+
+    @Test
+    public void test_ResendFailedOrSendEnqueuedMessage_StatusNotAllowed(final @Injectable UserMessageLog userMessageLog) {
+        final String messageId = UUID.randomUUID().toString();
+
+        new Expectations(userMessageDefaultService) {{
+            userMessageLogDao.findByMessageId(messageId);
+            result = userMessageLog;
+
+            userMessageLog.getMessageStatus();
+            result = MessageStatus.SEND_ENQUEUED;
+        }};
+
+        //tested method
+        restoreService.resendFailedOrSendEnqueuedMessage(messageId, MessageStatus.SEND_FAILURE);
 
         new FullVerifications(userMessageDefaultService) {{
             String messageIdActual;

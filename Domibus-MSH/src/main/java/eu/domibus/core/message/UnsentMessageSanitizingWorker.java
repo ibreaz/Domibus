@@ -5,6 +5,7 @@ import eu.domibus.api.message.UserMessageException;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.AuthUtils;
+import eu.domibus.api.usermessage.UserMessageRestoreService;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.scheduler.DomibusQuartzJobBean;
@@ -44,7 +45,7 @@ public class UnsentMessageSanitizingWorker extends DomibusQuartzJobBean {
     protected DomibusPropertyProvider domibusPropertyProvider;
 
     @Autowired
-    private UserMessageDefaultService userMessageService;
+    private UserMessageRestoreService userMessageRestoreService;
 
     @Autowired
     private DateUtil dateUtil;
@@ -85,7 +86,7 @@ public class UnsentMessageSanitizingWorker extends DomibusQuartzJobBean {
         LOG.info("Prepare unsent messages for dispatch {}", unsentMessageIds);
         for (String unsentMessageId : unsentMessageIds) {
             try {
-                userMessageService.sendEnqueuedMessage(unsentMessageId);
+                userMessageRestoreService.resendFailedOrSendEnqueuedMessage(unsentMessageId);
             } catch (UserMessageException e) {
                 LOG.info("UserMessage [{}] skipped", unsentMessageId, e);
             }

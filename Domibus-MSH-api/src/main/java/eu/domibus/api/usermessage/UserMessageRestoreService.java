@@ -1,5 +1,7 @@
 package eu.domibus.api.usermessage;
 
+import eu.domibus.api.model.MessageStatus;
+
 import java.util.List;
 
 /**
@@ -9,6 +11,24 @@ import java.util.List;
 public interface UserMessageRestoreService {
 
     void restoreFailedMessage(String messageId);
+
+    /**
+     * Resend a message in the status SEND_FAILURE or
+     * WAITING_FOR_RETRY or
+     * SEND_ENQUEUED
+     *
+     * @param messageId message Id of an existing message
+     * @param messageStatus of the message
+     */
+    void resendFailedOrSendEnqueuedMessage(final String messageId, MessageStatus messageStatus);
+
+    /**
+     * Resend a message in the status SEND_FAILURE or
+     * SEND_ENQUEUED
+     *
+     * @param messageId message Id of the message
+     */
+    void resendFailedOrSendEnqueuedMessage(final String messageId, List<MessageStatus> allowedMessageStatuses);
 
     /**
      * Resend a message in the status SEND_FAILURE or

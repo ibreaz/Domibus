@@ -6,6 +6,7 @@ import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.AuthUtils;
+import eu.domibus.api.usermessage.UserMessageRestoreService;
 import eu.domibus.api.util.DatabaseUtil;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.core.pmode.provider.PModeProvider;
@@ -39,7 +40,7 @@ public class UnsentMessageSanitizingWorkerTest {
     protected DomibusPropertyProvider domibusPropertyProvider;
 
     @Injectable
-    private UserMessageDefaultService userMessageService;
+    private UserMessageRestoreService userMessageRestoreService;
 
     @Injectable
     private DateUtil dateUtil;
@@ -82,14 +83,14 @@ public class UnsentMessageSanitizingWorkerTest {
             userMessageLogDao.findUnsentMessageIds(delayedDate, maxEntityId);
             result = unsentMessageIds;
 
-            userMessageService.sendEnqueuedMessage("7b2736d0-69f8-48de-ac7a-d4bd76ac78c1");
+            userMessageRestoreService.resendFailedOrSendEnqueuedMessage("7b2736d0-69f8-48de-ac7a-d4bd76ac78c1");
             result = new UserMessageException("TEST");
         }};
 
         unsentMessageSanitizingWorker.sanitize();
 
         new FullVerifications() {{
-            userMessageService.sendEnqueuedMessage("7b2736d0-69f8-48de-ac7a-d4bd76ac78c2");
+            userMessageRestoreService.resendFailedOrSendEnqueuedMessage("7b2736d0-69f8-48de-ac7a-d4bd76ac78c2");
         }};
     }
 
@@ -111,7 +112,7 @@ public class UnsentMessageSanitizingWorkerTest {
             times = 0;
             userMessageLogDao.findUnsentMessageIds((Date) any, anyLong);
             times = 0;
-            userMessageService.sendEnqueuedMessage(anyString);
+            userMessageRestoreService.resendFailedOrSendEnqueuedMessage(anyString);
             times = 0;
         }};
     }

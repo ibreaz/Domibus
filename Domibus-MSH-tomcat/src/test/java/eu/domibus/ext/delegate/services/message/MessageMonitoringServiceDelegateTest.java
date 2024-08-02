@@ -3,6 +3,7 @@ package eu.domibus.ext.delegate.services.message;
 import eu.domibus.api.message.UserMessageSecurityService;
 import eu.domibus.api.message.attempt.MessageAttempt;
 import eu.domibus.api.message.attempt.MessageAttemptService;
+import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.security.AuthUtils;
 import eu.domibus.api.usermessage.UserMessageRestoreService;
 import eu.domibus.api.usermessage.UserMessageService;
@@ -14,7 +15,9 @@ import mockit.Verifications;
 import mockit.integration.junit4.JMockit;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.Matchers;
 
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -91,7 +94,7 @@ public class MessageMonitoringServiceDelegateTest {
     }
 
     @Test
-    public void testRestoreFailedMessagesDuringPeriod() {
+    public void testRestoreMessagesDuringPeriod() {
 
         final String originalUserFromSecurityContext = "C4";
 
@@ -108,14 +111,14 @@ public class MessageMonitoringServiceDelegateTest {
     }
 
     @Test
-    public void testRestoreFailedMessage() {
+    public void testRestoreMessage() {
         final String messageId = "1";
 
-        messageMonitoringServiceDelegate.restoreFailedMessage(messageId);
+        messageMonitoringServiceDelegate.restoreMessage(messageId, Arrays.asList(MessageStatus.SEND_ENQUEUED.name()));
 
         new Verifications() {{
             userMessageSecurityService.checkMessageAuthorization(messageId);
-            restoreService.restoreFailedMessage(messageId);
+            restoreService.resendFailedOrSendEnqueuedMessage(Matchers.eq(messageId), (List) any);
         }};
     }
 

@@ -20,6 +20,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.sql.Timestamp;
+import java.util.Collections;
 import java.util.Date;
 import java.util.UUID;
 
@@ -273,7 +274,7 @@ public class UserMessageDefaultRestoreServiceTest {
         }};
     }
 
-    @Test
+    @Test(expected = MessageNotFoundException.class)
     public void test_ResendFailedOrSendEnqueuedMessage_StatusNotAllowed(final @Injectable UserMessageLog userMessageLog) {
         final String messageId = UUID.randomUUID().toString();
 
@@ -286,16 +287,7 @@ public class UserMessageDefaultRestoreServiceTest {
         }};
 
         //tested method
-        restoreService.resendFailedOrSendEnqueuedMessage(messageId, MessageStatus.SEND_FAILURE);
-
-        new FullVerifications(userMessageDefaultService) {{
-            String messageIdActual;
-            userMessageDefaultService.sendEnqueuedMessage(messageIdActual = withCapture()); //method tested in UserMessageDefaultServiceTest.test_sendEnqueued
-            Assert.assertEquals(messageId, messageIdActual);
-
-            auditService.addMessageResentAudit(messageIdActual = withCapture());
-            Assert.assertEquals(messageId, messageIdActual);
-        }};
+        restoreService.resendFailedOrSendEnqueuedMessage(messageId, Collections.singletonList(MessageStatus.SEND_FAILURE));
     }
 
 }

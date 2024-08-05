@@ -143,11 +143,10 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
     public void resendFailedOrSendEnqueuedMessage(String messageId, List<MessageStatus> allowedMessageStatuses) {
         final UserMessageLog userMessageLog = userMessageLogDao.findByMessageId(messageId);
         if (userMessageLog == null) {
-            throw new MessageNotFoundException(messageId);
+            throw MessageNotFoundException.createMessageNotFoundException("Could not find the message id [" + messageId + "] while trying to resend failed or send enqueued message");
         }
         if (CollectionUtils.isNotEmpty(allowedMessageStatuses) && allowedMessageStatuses.stream().noneMatch(userMessageLog.getMessageStatus()::equals)) {
-            throw MessageNotFoundException.createMessageNotFoundException("Message [" + messageId + "] in state [" + userMessageLog.getMessageStatus().name() + "]. Allowed state(s): " + allowedMessageStatuses);
-
+            throw MessageNotFoundException.createMessageNotFoundException("Message [" + messageId + "] in state [" + userMessageLog.getMessageStatus().name() + "]. Allowed state(s) for resend: " + allowedMessageStatuses);
         }
         resendFailedOrSendEnqueuedMessage(messageId, userMessageLog.getMessageStatus());
     }

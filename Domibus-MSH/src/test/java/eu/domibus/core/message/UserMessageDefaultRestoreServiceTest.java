@@ -290,4 +290,17 @@ public class UserMessageDefaultRestoreServiceTest {
         restoreService.resendFailedOrSendEnqueuedMessage(messageId, Collections.singletonList(MessageStatus.SEND_FAILURE));
     }
 
+    @Test(expected = MessageNotFoundException.class)
+    public void test_ResendFailedOrSendEnqueuedMessage_notFound() {
+        final String messageId = UUID.randomUUID().toString();
+
+        new Expectations(userMessageDefaultService) {{
+            userMessageLogDao.findByMessageId(messageId);
+            result = null;
+        }};
+
+        //tested method
+        restoreService.resendFailedOrSendEnqueuedMessage(messageId, Collections.singletonList(MessageStatus.SEND_FAILURE));
+    }
+
 }

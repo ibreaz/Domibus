@@ -23,8 +23,7 @@ public interface UserMessageRestoreService {
     void resendFailedOrSendEnqueuedMessage(final String messageId, MessageStatus messageStatus);
 
     /**
-     * Resend a message in the status SEND_FAILURE or
-     * SEND_ENQUEUED
+     * Resend a message in the status SEND_FAILURE or SEND_ENQUEUED or WAITING_FOR_RETRY
      *
      * @param messageId message Id of the message
      */

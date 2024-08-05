@@ -54,7 +54,7 @@ public class MessageResource {
         return errorHandlerService.createResponse(ex, HttpStatus.NOT_FOUND);
     }
 
-    @RequestMapping(path = "/restore", method = RequestMethod.PUT)// change documentation + waiting for retry
+    @RequestMapping(path = "/restore", method = RequestMethod.PUT)
     public void resend(@RequestParam(value = "messageId", required = true) String messageId) {
         restoreService.resendFailedOrSendEnqueuedMessage(messageId);
     }

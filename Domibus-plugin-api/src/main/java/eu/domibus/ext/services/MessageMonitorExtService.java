@@ -73,8 +73,11 @@ public interface MessageMonitorExtService {
     /**
      * Operation to unblock and retry to send a message which has a SEND_FAILURE, SEND_ENQUEUED, WAITING_FOR_RETRY
      * <p> status in the access point.
+     * SEND_FAILURE:
      * <p>This operation will set the message to SEND_ENQUEUED status, so that a new send is attempted.
      * <p>Afterwards, in case of failure, the retry mechanism, as configured in the PMode, will apply.
+     * SEND_ENQUEUED, WAITING_FOR_RETRY:
+     * The message is schedule once again.
      *
      * @param messageId Unique id of the message
      * @param allowedMessageStatuses list of allowed statuses for the message

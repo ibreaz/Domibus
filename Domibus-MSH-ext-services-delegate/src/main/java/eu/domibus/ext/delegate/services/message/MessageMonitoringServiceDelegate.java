@@ -3,6 +3,7 @@ package eu.domibus.ext.delegate.services.message;
 import eu.domibus.api.message.UserMessageSecurityService;
 import eu.domibus.api.message.attempt.MessageAttempt;
 import eu.domibus.api.message.attempt.MessageAttemptService;
+import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.security.AuthUtils;
 import eu.domibus.api.usermessage.UserMessageRestoreService;
 import eu.domibus.api.usermessage.UserMessageService;
@@ -16,6 +17,7 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * @author Cosmin Baciu
@@ -70,15 +72,9 @@ public class MessageMonitoringServiceDelegate implements MessageMonitorExtServic
     }
 
     @Override
-    public void restoreFailedMessage(String messageId) throws AuthenticationExtException, MessageMonitorExtException {
+    public void restoreMessage(String messageId, List<String> allowedMessageStatuses) throws AuthenticationExtException, MessageMonitorExtException {
         userMessageSecurityService.checkMessageAuthorization(messageId);
-        restoreService.restoreFailedMessage(messageId);
-    }
-
-    @Override
-    public void sendEnqueuedMessage(String messageId) throws AuthenticationExtException, MessageMonitorExtException {
-        userMessageSecurityService.checkMessageAuthorization(messageId);
-        userMessageService.sendEnqueuedMessage(messageId);
+        restoreService.resendFailedOrSendEnqueuedMessage(messageId, allowedMessageStatuses.stream().map(MessageStatus::valueOf).collect(Collectors.toList()));
     }
 
     @Override

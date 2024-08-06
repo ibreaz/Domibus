@@ -2,13 +2,13 @@ package eu.domibus.core.message;
 
 import eu.domibus.api.message.UserMessageException;
 import eu.domibus.api.messaging.MessageNotFoundException;
+import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.MessageStatusEntity;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.pmode.PModeService;
 import eu.domibus.api.pmode.PModeServiceHelper;
 import eu.domibus.api.pmode.domain.LegConfiguration;
-import eu.domibus.api.model.MessageStatus;
 import eu.domibus.core.audit.AuditService;
 import eu.domibus.core.message.pull.PullMessageService;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
@@ -20,11 +20,11 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.sql.Timestamp;
+import java.util.Collections;
 import java.util.Date;
 import java.util.UUID;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.fail;
 
 /**
  * @author Soumya
@@ -272,6 +272,35 @@ public class UserMessageDefaultRestoreServiceTest {
             auditService.addMessageResentAudit(messageIdActual = withCapture());
             Assert.assertEquals(messageId, messageIdActual);
         }};
+    }
+
+    @Test(expected = MessageNotFoundException.class)
+    public void test_ResendFailedOrSendEnqueuedMessage_StatusNotAllowed(final @Injectable UserMessageLog userMessageLog) {
+        final String messageId = UUID.randomUUID().toString();
+
+        new Expectations(userMessageDefaultService) {{
+            userMessageLogDao.findByMessageId(messageId);
+            result = userMessageLog;
+
+            userMessageLog.getMessageStatus();
+            result = MessageStatus.SEND_ENQUEUED;
+        }};
+
+        //tested method
+        restoreService.resendFailedOrSendEnqueuedMessage(messageId, Collections.singletonList(MessageStatus.SEND_FAILURE));
+    }
+
+    @Test(expected = MessageNotFoundException.class)
+    public void test_ResendFailedOrSendEnqueuedMessage_notFound() {
+        final String messageId = UUID.randomUUID().toString();
+
+        new Expectations(userMessageDefaultService) {{
+            userMessageLogDao.findByMessageId(messageId);
+            result = null;
+        }};
+
+        //tested method
+        restoreService.resendFailedOrSendEnqueuedMessage(messageId, Collections.singletonList(MessageStatus.SEND_FAILURE));
     }
 
 }

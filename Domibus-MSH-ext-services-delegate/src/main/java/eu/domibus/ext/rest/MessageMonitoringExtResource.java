@@ -2,6 +2,7 @@ package eu.domibus.ext.rest;
 
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.exceptions.DomibusDateTimeException;
+import eu.domibus.common.MessageStatus;
 import eu.domibus.ext.domain.ErrorDTO;
 import eu.domibus.ext.domain.FailedMessagesCriteriaRO;
 import eu.domibus.ext.domain.MessageAttemptDTO;
@@ -25,6 +26,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -74,14 +77,14 @@ public class MessageMonitoringExtResource {
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @PutMapping(path = "/failed/{messageId:.+}/restore")
     public void restoreFailedMessage(@PathVariable(value = "messageId") String messageId) {
-        messageMonitorExtService.restoreFailedMessage(messageId);
+        messageMonitorExtService.restoreMessage(messageId, Collections.singletonList(MessageStatus.SEND_FAILURE.name()));
     }
 
-    @Operation(summary = "Send enqueued message", description = "Send a message which has a SEND_ENQUEUED status",
+    @Operation(summary = "Send enqueued message", description = "Send a message which has a SEND_ENQUEUED status or WAITING_FOR_RETRY",
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @PutMapping(path = "/enqueued/{messageId:.+}/send")
     public void sendEnqueuedMessage(@PathVariable(value = "messageId") String messageId) {
-        messageMonitorExtService.sendEnqueuedMessage(messageId);
+        messageMonitorExtService.restoreMessage(messageId, Arrays.asList(MessageStatus.SEND_ENQUEUED.name(), MessageStatus.WAITING_FOR_RETRY.name()));
     }
 
     @Operation(summary = "Resend all messages with SEND_FAILURE status within a certain time interval", description = "Resend all messages with SEND_FAILURE status within a certain time interval",

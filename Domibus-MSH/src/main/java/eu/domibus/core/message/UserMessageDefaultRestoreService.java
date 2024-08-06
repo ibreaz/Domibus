@@ -3,15 +3,11 @@ package eu.domibus.core.message;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.message.UserMessageException;
 import eu.domibus.api.messaging.MessageNotFoundException;
-import eu.domibus.api.model.MessageStatusEntity;
-import eu.domibus.api.model.UserMessage;
-import eu.domibus.api.model.UserMessageLog;
+import eu.domibus.api.model.*;
 import eu.domibus.api.pmode.PModeService;
 import eu.domibus.api.pmode.PModeServiceHelper;
 import eu.domibus.api.pmode.domain.LegConfiguration;
 import eu.domibus.api.usermessage.UserMessageRestoreService;
-import eu.domibus.api.model.MSHRole;
-import eu.domibus.api.model.MessageStatus;
 import eu.domibus.common.model.configuration.Party;
 import eu.domibus.core.audit.AuditService;
 import eu.domibus.core.ebms3.EbMS3Exception;
@@ -21,7 +17,6 @@ import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.collections4.CollectionUtils;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -140,11 +135,26 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
     @Transactional
     @Override
     public void resendFailedOrSendEnqueuedMessage(String messageId) {
+        resendFailedOrSendEnqueuedMessage(messageId, new ArrayList<>());
+    }
+
+    @Transactional
+    @Override
+    public void resendFailedOrSendEnqueuedMessage(String messageId, List<MessageStatus> allowedMessageStatuses) {
         final UserMessageLog userMessageLog = userMessageLogDao.findByMessageId(messageId);
         if (userMessageLog == null) {
-            throw new MessageNotFoundException(messageId);
+            throw MessageNotFoundException.createMessageNotFoundException("Could not find the message id [" + messageId + "] while trying to resend failed or send enqueued message");
         }
-        if (MessageStatus.SEND_ENQUEUED == userMessageLog.getMessageStatus()) {
+        if (CollectionUtils.isNotEmpty(allowedMessageStatuses) && allowedMessageStatuses.stream().noneMatch(userMessageLog.getMessageStatus()::equals)) {
+            throw MessageNotFoundException.createMessageNotFoundException("Message [" + messageId + "] in state [" + userMessageLog.getMessageStatus().name() + "]. Allowed state(s) for resend: " + allowedMessageStatuses);
+        }
+        resendFailedOrSendEnqueuedMessage(messageId, userMessageLog.getMessageStatus());
+    }
+
+    @Transactional
+    @Override
+    public void resendFailedOrSendEnqueuedMessage(String messageId, MessageStatus messageStatus) {
+        if (MessageStatus.SEND_ENQUEUED == messageStatus || MessageStatus.WAITING_FOR_RETRY == messageStatus) {
             userMessageService.sendEnqueuedMessage(messageId);
         } else {
             restoreFailedMessage(messageId);
@@ -165,7 +175,7 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
         final List<String> restoredMessages = new ArrayList<>();
         for (String messageId : failedMessages) {
             try {
-                restoreFailedMessage(messageId);
+                resendFailedOrSendEnqueuedMessage(messageId);
                 restoredMessages.add(messageId);
             } catch (Exception e) {
                 LOG.error("Failed to restore message [" + messageId + "]", e);

@@ -71,25 +71,20 @@ public interface MessageMonitorExtService {
     Long getFailedMessageInterval(String messageId) throws AuthenticationExtException, MessageMonitorExtException;
 
     /**
-     * Operation to unblock and retry to send a message which has a SEND_FAILURE status in the access point.
+     * Operation to unblock and retry to send a message which has a SEND_FAILURE, SEND_ENQUEUED, WAITING_FOR_RETRY
+     * <p> status in the access point.
+     * SEND_FAILURE:
      * <p>This operation will set the message to SEND_ENQUEUED status, so that a new send is attempted.
      * <p>Afterwards, in case of failure, the retry mechanism, as configured in the PMode, will apply.
+     * SEND_ENQUEUED, WAITING_FOR_RETRY:
+     * The message is schedule once again.
      *
      * @param messageId Unique id of the message
+     * @param allowedMessageStatuses list of allowed statuses for the message
      * @throws MessageMonitorExtException Raised in case an exception occurs while trying to restore the failed message
      * @throws AuthenticationExtException Raised in case the security is enabled and the user is not authenticated or the user does not have the permission to access the message
      */
-    void restoreFailedMessage(String messageId) throws AuthenticationExtException, MessageMonitorExtException;
-
-    /**
-     * Operation to send a message which has a SEND_ENQUEUED status in the access point.
-     *
-     *
-     * @param messageId Unique id of the message
-     * @throws MessageMonitorExtException Raised in case an exception occurs while trying to send the message
-     * @throws AuthenticationExtException Raised in case the security is enabled and the user is not authenticated or the user does not have the permission to access the message
-     */
-    void sendEnqueuedMessage(String messageId) throws AuthenticationExtException, MessageMonitorExtException;
+    void restoreMessage(String messageId, List<String> allowedMessageStatuses) throws AuthenticationExtException, MessageMonitorExtException;
 
     /**
      * Operation to unblock and retry to send all messages which had the SEND_FAILURE status

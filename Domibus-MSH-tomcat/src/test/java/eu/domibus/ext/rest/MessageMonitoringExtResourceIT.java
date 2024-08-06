@@ -2,6 +2,7 @@ package eu.domibus.ext.rest;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.domibus.AbstractIT;
+import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.property.DomibusPropertyProvider;
@@ -12,9 +13,10 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.XmlProcessingException;
 import org.apache.commons.lang3.StringUtils;
+import org.hamcrest.CoreMatchers;
+import org.hamcrest.MatcherAssert;
 import org.junit.Assert;
 import org.junit.Before;
-import org.junit.Ignore;
 import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -25,6 +27,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 import java.io.IOException;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
@@ -47,6 +51,8 @@ public class MessageMonitoringExtResourceIT extends AbstractIT {
     public static final String TEST_ENDPOINT_RESOURCE = "/ext/monitoring/messages";
     public static final String TEST_ENDPOINT_DELETE = TEST_ENDPOINT_RESOURCE + "/delete";
     public static final String TEST_ENDPOINT_DELETE_ID = TEST_ENDPOINT_RESOURCE + "/delete/{messageId}";
+    public static final String TEST_ENDPOINT_RESTORE_FAILED = TEST_ENDPOINT_RESOURCE + "/failed/{messageId}/restore";
+    public static final String TEST_ENDPOINT_SEND_ENQUEUED = TEST_ENDPOINT_RESOURCE + "/enqueued/{messageId}/send";
 
     public static final String TEST_ENDPOINT_FAILED = TEST_ENDPOINT_RESOURCE + "/failed";
     public static final String TEST_ENDPOINT_RESTORE = TEST_ENDPOINT_RESOURCE + "/failed/restore";
@@ -69,6 +75,8 @@ public class MessageMonitoringExtResourceIT extends AbstractIT {
     protected UserMessageLogDao userMessageLogDao;
 
     UserMessageLog uml1;
+    UserMessageLog uml2;
+    UserMessageLog uml3;
 
     @Before
     public void setUp() throws XmlProcessingException, IOException {
@@ -79,6 +87,8 @@ public class MessageMonitoringExtResourceIT extends AbstractIT {
         Date currentDate = Calendar.getInstance().getTime();
 
         uml1 = messageDaoTestUtil.createUserMessageLog(UUID.randomUUID().toString(), currentDate, MessageStatus.SEND_FAILURE, MessageDaoTestUtil.DEFAULT_MPC);
+        uml2 = messageDaoTestUtil.createUserMessageLog(UUID.randomUUID().toString(), Date.from(ZonedDateTime.now(ZoneOffset.UTC).minusDays(3).toInstant()), MSHRole.SENDING, MessageStatus.WAITING_FOR_RETRY);
+        uml3 = messageDaoTestUtil.createUserMessageLog(UUID.randomUUID().toString(), Date.from(ZonedDateTime.now(ZoneOffset.UTC).minusDays(3).toInstant()), MSHRole.SENDING, MessageStatus.SEND_ENQUEUED);
 
         uploadPmode(SERVICE_PORT);
     }
@@ -113,9 +123,9 @@ public class MessageMonitoringExtResourceIT extends AbstractIT {
                 .andReturn();
         // then
         String content = result.getResponse().getContentAsString();
-        List<?> resultList = objectMapper.readValue(content, List.class);
-        Assert.assertEquals(1, resultList.size());
-        Assert.assertEquals(uml1.getUserMessage().getMessageId(), resultList.get(0));
+        List<String> resultList = objectMapper.readValue(content, List.class);
+        MatcherAssert.assertThat(resultList, CoreMatchers.hasItems(uml1.getUserMessage().getMessageId()));
+
     }
 
     @Test
@@ -205,7 +215,7 @@ public class MessageMonitoringExtResourceIT extends AbstractIT {
     public void failed_id_ok() throws Exception {
 
         // when
-        MvcResult result = mockMvc.perform(delete(TEST_ENDPOINT_DELETE_ID, uml1.getUserMessage().getMessageId())
+         mockMvc.perform(delete(TEST_ENDPOINT_DELETE_ID, uml1.getUserMessage().getMessageId())
                         .with(httpBasic(TEST_PLUGIN_USERNAME, TEST_PLUGIN_PASSWORD))
                         .with(csrf()))
                 .andExpect(status().is2xxSuccessful())
@@ -213,6 +223,70 @@ public class MessageMonitoringExtResourceIT extends AbstractIT {
         // then
         UserMessageLog byMessageId = userMessageLogDao.findByMessageId(uml1.getUserMessage().getMessageId());
         Assert.assertNotNull(byMessageId.getDeleted());
+    }
+    @Test
+    public void restore_failed_id_ok() throws Exception {
+
+        // when
+        mockMvc.perform(put(TEST_ENDPOINT_RESTORE_FAILED, uml1.getUserMessage().getMessageId())
+                        .with(httpBasic(TEST_PLUGIN_USERNAME, TEST_PLUGIN_PASSWORD))
+                        .with(csrf()))
+                .andExpect(status().is2xxSuccessful())
+                .andReturn();
+        // then
+        UserMessageLog byMessageId = userMessageLogDao.findByMessageId(uml1.getUserMessage().getMessageId());
+        Assert.assertEquals(byMessageId.getMessageStatus(), MessageStatus.SEND_ENQUEUED);
+    }
+
+    @Test
+    public void send_waitingForRetry_id_failed() throws Exception {
+
+        // when
+       mockMvc.perform(put(TEST_ENDPOINT_RESTORE_FAILED, uml2.getUserMessage().getMessageId())
+                        .with(httpBasic(TEST_PLUGIN_USERNAME, TEST_PLUGIN_PASSWORD))
+                        .with(csrf()))
+                .andExpect(status().is4xxClientError())
+                .andReturn();
+        // then
+    }
+
+    @Test
+    public void send_waitingForRetry_id_ok() throws Exception {
+
+        // when
+        mockMvc.perform(put(TEST_ENDPOINT_SEND_ENQUEUED, uml2.getUserMessage().getMessageId())
+                        .with(httpBasic(TEST_PLUGIN_USERNAME, TEST_PLUGIN_PASSWORD))
+                        .with(csrf()))
+                .andExpect(status().is2xxSuccessful())
+                .andReturn();
+
+        UserMessageLog byMessageId = userMessageLogDao.findByMessageId(uml2.getUserMessage().getMessageId());
+        Assert.assertEquals(MessageStatus.WAITING_FOR_RETRY, byMessageId.getMessageStatus());
+    }
+
+    @Test
+    public void send_enqueued_id_nok() throws Exception {
+
+        // when
+         mockMvc.perform(put(TEST_ENDPOINT_SEND_ENQUEUED, uml1.getUserMessage().getMessageId())
+                        .with(httpBasic(TEST_PLUGIN_USERNAME, TEST_PLUGIN_PASSWORD))
+                        .with(csrf()))
+                .andExpect(status().is4xxClientError())
+                .andReturn();
+    }
+
+    @Test
+    public void send_enqueued_id_ok() throws Exception {
+
+        // when
+        mockMvc.perform(put(TEST_ENDPOINT_SEND_ENQUEUED, uml3.getUserMessage().getMessageId())
+                        .with(httpBasic(TEST_PLUGIN_USERNAME, TEST_PLUGIN_PASSWORD))
+                        .with(csrf()))
+                .andExpect(status().is2xxSuccessful())
+                .andReturn();
+
+        UserMessageLog byMessageId = userMessageLogDao.findByMessageId(uml3.getUserMessage().getMessageId());
+        Assert.assertEquals(MessageStatus.SEND_ENQUEUED, byMessageId.getMessageStatus());
     }
 
     @Test

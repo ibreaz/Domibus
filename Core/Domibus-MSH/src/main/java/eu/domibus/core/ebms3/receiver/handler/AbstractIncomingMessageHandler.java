@@ -130,13 +130,7 @@ public abstract class AbstractIncomingMessageHandler implements IncomingMessageH
         } catch (TransformerException | SOAPException | JAXBException | IOException e) {
             throw new UserMessageException(e);
         } catch (final EbMS3Exception e) {
-            try {
-                if (legConfiguration.getErrorHandling().isBusinessErrorNotifyConsumer()) {
-                    backendNotificationService.notifyMessageReceivedFailure(userMessage, userMessageErrorCreator.createErrorResult(e));
-                }
-            } catch (Exception ex) {
-                LOG.businessError(DomibusMessageCode.BUS_BACKEND_NOTIFICATION_FAILED, ex, ebms3Messaging.getUserMessage().getMessageInfo().getMessageId());
-            }
+            LOG.debug("Caught an exception when receiving the message (to be handled in the FaultInHandler)", e);
             throw new WebServiceException(e);
         }
         return responseMessage;
@@ -147,10 +141,13 @@ public abstract class AbstractIncomingMessageHandler implements IncomingMessageH
 
         final boolean areMultipleLegsSupported = domibusPropertyProvider.getBooleanProperty(DOMIBUS_PMODE_LEG_CONFIGURATION_SUPPORT_MULTIPLE_LEGS_WITH_DIFFERENT_SECURITY_PROFILES);
         if (areMultipleLegsSupported) {
+            SecurityProfile securityProfile = null;
             SecurityProfileMetadata securityProfileMetadata = ebms3MessagingWithSecurityProfileMetadata.getSecurityProfileMetadata();
-            //TODO: EDELIVERY-13521: extend getSecurityProfileBasedOnMessageAlgorithms to use all data inside securityProfileMetadata
-            SecurityProfile securityProfile = securityProfileService.getSecurityProfileBasedOnMessageAlgorithms(securityProfileMetadata.getSignatureMethod(),
-                                                                                                                securityProfileMetadata.getEncryptionMethod());
+            if (securityProfileMetadata != null) {
+                //TODO: EDELIVERY-13521: extend getSecurityProfileBasedOnMessageAlgorithms to use all data inside securityProfileMetadata
+                securityProfile = securityProfileService.getSecurityProfileBasedOnMessageAlgorithms(securityProfileMetadata.getSignatureMethod(),
+                        securityProfileMetadata.getEncryptionMethod());
+            }
             legConfiguration = pModeProvider.getLegConfiguration(pmodeKey, securityProfile);
         } else {
             legConfiguration = pModeProvider.getLegConfiguration(pmodeKey);

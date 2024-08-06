@@ -389,7 +389,7 @@ export class MessageLogComponent extends mix(BaseListComponent)
   }
 
   public beforeDomainChange() {
-    if (this.list.isHorScroll) {
+    if (this.list?.isHorScroll) {
       this.scrollLeft();
     }
   }
@@ -613,7 +613,7 @@ export class MessageLogComponent extends mix(BaseListComponent)
         .replace('${mshRole}', mshRole);
       DownloadService.downloadNative(downloadUrl);
     }, err => {
-      if (err.error.message.includes('Message content is no longer available for message id')) {
+      if (err.error?.message?.includes('Message content is no longer available for message id')) {
         row.deleted = true;
       }
       this.alertService.exception(`Could not download message.`, err);

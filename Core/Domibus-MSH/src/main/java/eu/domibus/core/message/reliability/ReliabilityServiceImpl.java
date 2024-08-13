@@ -22,8 +22,12 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionCallbackWithoutResult;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import javax.xml.soap.SOAPMessage;
 import java.util.Arrays;
@@ -80,6 +84,9 @@ public class ReliabilityServiceImpl implements ReliabilityService {
     @Autowired
     protected NonRepudiationService nonRepudiationService;
 
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
 
     /**
      * {@inheritDoc}
@@ -115,11 +122,16 @@ public class ReliabilityServiceImpl implements ReliabilityService {
                         assert false;
                 }
 
-                backendNotificationService.notifyOfSendSuccess(userMessage, userMessageLog);
+                new TransactionTemplate(transactionManager).execute(new TransactionCallbackWithoutResult() {
+                    protected void doInTransactionWithoutResult(TransactionStatus status) {
+                        backendNotificationService.notifyOfSendSuccess(userMessage, userMessageLog);
 
-                userMessageLog.setSendAttempts(userMessageLog.getSendAttempts() + 1);
-                messageRetentionService.deletePayloadOnSendSuccess(userMessage, userMessageLog);
-                userMessageLogDao.update(userMessageLog);
+                        userMessageLog.setSendAttempts(userMessageLog.getSendAttempts() + 1);
+                        messageRetentionService.deletePayloadOnSendSuccess(userMessage, userMessageLog);
+                        userMessageLogDao.update(userMessageLog);
+                    }
+                });
+
                 break;
             case WAITING_FOR_CALLBACK:
                 updateRetryLoggingService.updateWaitingReceiptMessageRetryLogging(userMessage, legConfiguration);

@@ -928,6 +928,11 @@
             </dependency>
             <!-- end of JAXB -->
 
+            <dependency>
+                <groupId>org.jsoup</groupId>
+                <artifactId>jsoup</artifactId>
+                <version>1.14.3</version>
+            </dependency>
 
             <!-- eDelivery SMP profile  -->
             <dependency>
@@ -998,6 +1003,11 @@
                 <version>${jakarta.xml.bind-api.version}</version>
             </dependency>
             <!-- Java mail -->
+            <dependency>
+                <groupId>javax.mail</groupId>
+                <artifactId>javax.mail-api</artifactId>
+                <version>${mail.version}</version>
+            </dependency>
             <dependency>
                 <groupId>com.sun.mail</groupId>
                 <artifactId>javax.mail</artifactId>
@@ -1926,6 +1936,37 @@
                             </execution>
                         </executions>
                     </plugin>
+
+                   <!-- <plugin>
+                        <groupId>org.owasp</groupId>
+                        <artifactId>dependency-check-maven</artifactId>
+                        <version>${maven-dependency-check.version}</version>
+                        <executions>
+                            <execution>
+                                <goals>
+                                    <goal>check</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <version>3.3.0</version>
+                        <configuration>
+                            <to>recipient@example.com</to>
+                            <subject>Security Alert: New Vulnerability Detected</subject>
+                            <body>New security vulnerability has been detected.</body>
+                            <from>security-alert@example.com</from>
+                            <smtp>
+                                <host>smtp.yourmailserver.com</host>
+                                <port>587</port>
+                                <user>yourusername</user>
+                                <password>yourpassword</password>
+                            </smtp>
+                        </configuration>
+                    </plugin>-->
 
                 </plugins>
             </build>

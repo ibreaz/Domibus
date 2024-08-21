@@ -821,4 +821,13 @@
         <packageUrl regex="true">^pkg:maven/net\.minidev/accessors\-smart@.*$</packageUrl>
         <cpe>cpe:/a:json-java_project:json-java</cpe>
     </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: dnsjava-2.1.9.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/dnsjava/dnsjava@.*$</packageUrl>
+        <!--Could only impact if using a compromised SML, returning a wrong SMP, but since the SMP certificate is checked
+        by the Dynamic Discovery Client it should not impact Domibus.-->
+        <vulnerabilityName>CVE-2024-25638</vulnerabilityName>
+    </suppress>
 </suppressions>

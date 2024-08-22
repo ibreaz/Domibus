@@ -14,7 +14,7 @@
     <name>Domibus MSH Backend WS Test</name>
 
     <properties>
-        <cxf-spring-boot-starter-jaxws.version>3.4.1</cxf-spring-boot-starter-jaxws.version>
+        <cxf-spring-boot-starter-jaxws.version>3.5.9</cxf-spring-boot-starter-jaxws.version>
     </properties>
 
     <dependencies>

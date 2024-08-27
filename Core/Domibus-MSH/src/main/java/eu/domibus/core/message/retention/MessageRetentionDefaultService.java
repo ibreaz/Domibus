@@ -279,27 +279,34 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
         });
     }
 
-    public void deletePayloadOnSendSuccess(UserMessage userMessage, UserMessageLog userMessageLog) {
+    /**
+     *
+     * @param userMessage
+     * @param userMessageLog
+     * @return {@link Runnable} to delete Files on the file system after the end of the current transaction
+     */
+    public Runnable deletePayloadOnSendSuccess(UserMessage userMessage, UserMessageLog userMessageLog) {
         if (shouldDeletePayloadOnSendSuccess()) {
             LOG.trace("Message payload cleared on send success.");
-            deletePayload(userMessage, userMessageLog);
-            return;
+            return deletePayload(userMessage, userMessageLog);
         }
         LOG.trace("Message payload not cleared on send success");
+        return () -> {};
     }
 
     public void deletePayloadOnSendFailure(UserMessage userMessage, UserMessageLog userMessageLog) {
         if (shouldDeletePayloadOnSendFailure(userMessage)) {
             LOG.trace("Message payload cleared on send failure.");
-            deletePayload(userMessage, userMessageLog);
+            deletePayload(userMessage, userMessageLog).run();
             return;
         }
         LOG.trace("Message payload not cleared on send failure");
     }
 
-    protected void deletePayload(UserMessage userMessage, UserMessageLog userMessageLog) {
-        partInfoService.clearPayloadData(userMessage.getEntityId());
+    protected Runnable deletePayload(UserMessage userMessage, UserMessageLog userMessageLog) {
+        Runnable runnable = partInfoService.clearPayloadData(userMessage.getEntityId());
         userMessageLog.setDeleted(new Date());
+        return runnable;
     }
 
     protected boolean shouldDeletePayloadOnSendSuccess() {

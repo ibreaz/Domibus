@@ -342,7 +342,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
             if (storageProvider.isPayloadsPersistenceFileSystemConfigured() && !e.isPayloadSavedAsync()) {
                 //in case of Split&Join async payloads saving - PartInfo.getFileName will not point
                 //to internal storage folder so we will not delete them
-                partInfoService.clearFileSystemPayloads(partInfos);
+                partInfoService.clearFileSystemPayloads(partInfos).run();
             }
             LOG.businessError(DomibusMessageCode.BUS_PAYLOAD_INVALID_SIZE, legConfiguration.getPayloadProfile().getMaxSize(), legConfiguration.getPayloadProfile().getName());
             throw EbMS3ExceptionBuilder.getInstance()
@@ -373,7 +373,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
             if (storageProvider.isPayloadsPersistenceFileSystemConfigured() && !e.isPayloadSavedAsync()) {
                 //in case of Split&Join async payloads saving - PartInfo.getFileName will not point
                 //to internal storage folder so we will not delete them
-                partInfoService.clearFileSystemPayloads(partInfos);
+                partInfoService.clearFileSystemPayloads(partInfos).run();
             }
             LOG.businessError(DomibusMessageCode.BUS_PAYLOAD_INVALID_SIZE, legConfiguration.getPayloadProfile().getMaxSize(), legConfiguration.getPayloadProfile().getName());
             throw EbMS3ExceptionBuilder.getInstance()

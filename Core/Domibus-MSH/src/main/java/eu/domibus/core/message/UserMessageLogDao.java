@@ -171,6 +171,7 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
         return true;
     }
 
+    @Transactional(readOnly = true)
     public List<UserMessageLogDto> findMessagesToDeleteNotInFinalStatus(String originalUser, Long startDate, Long endDate) {
         return findMessagesWithUserDuringPeriod("UserMessageLog.findMessagesWithSenderAndRecipientAndWithoutStatusDuringPeriod", originalUser, startDate, endDate);
     }

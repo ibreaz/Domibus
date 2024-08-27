@@ -34,6 +34,7 @@ import javax.crypto.Cipher;
 import javax.mail.util.ByteArrayDataSource;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
@@ -100,32 +101,36 @@ public class PartInfoServiceImpl implements PartInfoService {
 
     @Transactional(propagation = Propagation.MANDATORY)
     @MDCKey({DomibusLogger.MDC_MESSAGE_ID, DomibusLogger.MDC_MESSAGE_ROLE, DomibusLogger.MDC_MESSAGE_ENTITY_ID})
-    public void clearPayloadData(long entityId) {
+    public Runnable clearPayloadData(long entityId) {
         LOG.debug("Start clearing payloadData");
 
         List<PartInfo> partInfos = partInfoDao.findPartInfoByUserMessageEntityId(entityId);
 
         if (CollectionUtils.isEmpty(partInfos)) {
             LOG.debug("No payloads to clear");
-            return;
+            return null;
         }
         clearDatabasePayloads(partInfos);
-        clearFileSystemPayloads(partInfos);
+        Runnable runnable = clearFileSystemPayloads(partInfos);
 
         LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_DATA_CLEARED);
+        return runnable;
     }
 
     @Override
-    public void clearFileSystemPayloads(final List<PartInfo> partInfos) {
+    public Runnable clearFileSystemPayloads(final List<PartInfo> partInfos) {
         List<PartInfo> fileSystemPayloads = getFileSystemPayloads(partInfos);
         if (CollectionUtils.isEmpty(fileSystemPayloads)) {
             LOG.debug("No file system payloads to clear");
-            return;
-        }
+            return () -> {
 
-        for (PartInfo result : fileSystemPayloads) {
-            deletePayloadFile(result.getFileName());
+            };
         }
+        return () -> {
+            for (PartInfo result : fileSystemPayloads) {
+                deletePayloadFile(result.getFileName());
+            }
+        };
     }
 
     protected List<PartInfo> getFileSystemPayloads(final List<PartInfo> partInfos) {
@@ -153,7 +158,11 @@ public class PartInfoServiceImpl implements PartInfoService {
                 LOG.warn("Trying to delete an empty path, filename [{}]", filename);
                 return;
             }
-            Files.delete(path);
+            try {
+                Files.delete(path);
+            } catch (NoSuchFileException e) {
+                LOG.trace("File [{}] is already deleted", path);
+            }
         } catch (IOException e) {
             LOG.debug("Problem deleting payload data files", e);
         }

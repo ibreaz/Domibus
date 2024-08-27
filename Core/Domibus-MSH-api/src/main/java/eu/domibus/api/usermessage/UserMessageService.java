@@ -1,9 +1,7 @@
 package eu.domibus.api.usermessage;
 
 import eu.domibus.api.messaging.MessageNotFoundException;
-import eu.domibus.api.messaging.MessagingException;
 import eu.domibus.api.model.MSHRole;
-import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.usermessage.domain.UserMessage;
 
 import java.io.IOException;
@@ -61,19 +59,7 @@ public interface UserMessageService {
 
     void sendEnqueuedMessage(String messageId);
 
-    void deleteFailedMessage(String messageId);
-
-    void deleteMessage(String messageId, MSHRole mshRole);
-
-    void deleteMessagesWithIDs(List<Long> ids);
-
-    void deleteMessageNotInFinalStatus(String messageId, MSHRole mshRole) throws MessageNotFoundException, MessagingException;
-
-    void deleteMessageInFinalStatus(String messageId, MSHRole mshRole);
-
     List<String> deleteMessagesNotInFinalStatusDuringPeriod(Long begin, Long end, String originalUser);
-
-    List<String> deleteMessagesInFinalStatusDuringPeriod(Long begin, Long end, String originalUser);
 
     /**
      * Schedules the handling of the SplitAndJoin send failed event

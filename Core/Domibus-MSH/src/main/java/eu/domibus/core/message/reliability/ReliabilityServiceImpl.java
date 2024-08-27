@@ -23,11 +23,8 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionCallbackWithoutResult;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import javax.xml.soap.SOAPMessage;
 import java.util.Arrays;
@@ -93,14 +90,13 @@ public class ReliabilityServiceImpl implements ReliabilityService {
      */
     @Override
     @Transactional(propagation = Propagation.REQUIRED)
-    public void handleReliability(UserMessage userMessage, UserMessageLog userMessageLog, final ReliabilityChecker.CheckResult reliabilityCheckResult, String requestRawXMLMessage, SOAPMessage responseSoapMessage, final ResponseResult responseResult, final LegConfiguration legConfiguration, final MessageAttempt attempt) {
+    public Runnable handleReliability(UserMessage userMessage, UserMessageLog userMessageLog, final ReliabilityChecker.CheckResult reliabilityCheckResult, String requestRawXMLMessage, SOAPMessage responseSoapMessage, final ResponseResult responseResult, final LegConfiguration legConfiguration, final MessageAttempt attempt) {
         LOG.debug("Handling reliability");
-
-        final Boolean isTestMessage = userMessage.isTestMessage();
-
+        Runnable callback = () -> {
+        };
         switch (reliabilityCheckResult) {
             case OK:
-                if(StringUtils.isNotBlank(requestRawXMLMessage)) {
+                if (StringUtils.isNotBlank(requestRawXMLMessage)) {
                     nonRepudiationService.saveRawEnvelope(requestRawXMLMessage, userMessage);
                 }
                 responseHandler.saveResponse(responseSoapMessage, userMessage, responseResult.getResponseMessaging());
@@ -122,15 +118,11 @@ public class ReliabilityServiceImpl implements ReliabilityService {
                         assert false;
                 }
 
-                new TransactionTemplate(transactionManager).execute(new TransactionCallbackWithoutResult() {
-                    protected void doInTransactionWithoutResult(TransactionStatus status) {
-                        backendNotificationService.notifyOfSendSuccess(userMessage, userMessageLog);
+                backendNotificationService.notifyOfSendSuccess(userMessage, userMessageLog);
 
-                        userMessageLog.setSendAttempts(userMessageLog.getSendAttempts() + 1);
-                        messageRetentionService.deletePayloadOnSendSuccess(userMessage, userMessageLog);
-                        userMessageLogDao.update(userMessageLog);
-                    }
-                });
+                userMessageLog.setSendAttempts(userMessageLog.getSendAttempts() + 1);
+                callback = messageRetentionService.deletePayloadOnSendSuccess(userMessage, userMessageLog);
+                userMessageLogDao.update(userMessageLog);
 
                 break;
             case WAITING_FOR_CALLBACK:
@@ -150,6 +142,7 @@ public class ReliabilityServiceImpl implements ReliabilityService {
         }
 
         LOG.debug("Finished handling reliability");
+        return callback;
     }
 
     @Override
@@ -173,7 +166,7 @@ public class ReliabilityServiceImpl implements ReliabilityService {
     @Override
     public boolean isPartyReachable(String partyName) {
         PartyStatusEntity existingPs = partyStatusDao.findByName(partyName);
-        if (existingPs!=null) {
+        if (existingPs != null) {
             return SUCCESS.equals(existingPs.getConnectivityStatus());
         }
         return true; //if no entry exists for the party in the status table, let the send attempt to execute for the first time

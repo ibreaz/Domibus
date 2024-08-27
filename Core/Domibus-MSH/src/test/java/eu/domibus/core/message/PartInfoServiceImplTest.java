@@ -70,6 +70,7 @@ public class PartInfoServiceImplTest {
             partInfoService.clearDatabasePayloads(partInfos);
             times = 1;
             partInfoService.clearFileSystemPayloads(partInfos);
+            result = (Runnable) () -> {};
             times = 1;
         }};
 

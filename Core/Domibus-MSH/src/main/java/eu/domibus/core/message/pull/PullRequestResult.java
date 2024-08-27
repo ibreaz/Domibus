@@ -15,11 +15,14 @@ public class PullRequestResult {
 
     private final String messageId;
 
-    public PullRequestResult(String messageId, final UserMessageLog userMessageLog) {
+    private final Runnable callback;
+
+    public PullRequestResult(String messageId, final UserMessageLog userMessageLog, Runnable callback) {
         this.sendAttempts = userMessageLog.getSendAttempts();
         this.nextAttempts = userMessageLog.getNextAttempt();
         this.messageStatus = userMessageLog.getMessageStatus();
         this.messageId = messageId;
+        this.callback = callback;
     }
 
 
@@ -37,5 +40,9 @@ public class PullRequestResult {
 
     public String getMessageId() {
         return messageId;
+    }
+
+    public Runnable getCallback() {
+        return callback;
     }
 }

@@ -5,6 +5,7 @@ import eu.domibus.api.message.attempt.MessageAttempt;
 import eu.domibus.api.message.attempt.MessageAttemptService;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.security.AuthUtils;
+import eu.domibus.api.usermessage.UserMessageDeleteService;
 import eu.domibus.api.usermessage.UserMessageRestoreService;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.ext.delegate.mapper.MessageExtMapper;
@@ -31,6 +32,8 @@ public class MessageMonitoringServiceDelegateTest {
 
     @Injectable
     UserMessageService userMessageService;
+    @Injectable
+    UserMessageDeleteService userMessageDeleteService;
 
     @Injectable
     MessageExtMapper messageExtMapper;
@@ -128,7 +131,7 @@ public class MessageMonitoringServiceDelegateTest {
 
         new Verifications() {{
             userMessageSecurityService.checkMessageAuthorization(messageId, MSHRole.SENDING);
-            userMessageService.deleteFailedMessage(messageId);
+            userMessageDeleteService.deleteFailedMessage(messageId);
         }};
     }
 
@@ -174,7 +177,7 @@ public class MessageMonitoringServiceDelegateTest {
 
         new Verifications() {{
             userMessageSecurityService.checkMessageAuthorization(messageId);
-            userMessageService.deleteMessageNotInFinalStatus(messageId, MSHRole.SENDING);
+            userMessageDeleteService.deleteMessageNotInFinalStatus(messageId, MSHRole.SENDING);
         }};
     }
 }

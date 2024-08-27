@@ -1,5 +1,6 @@
 package eu.domibus.core.earchive;
 
+import eu.domibus.api.usermessage.UserMessageDeleteService;
 import eu.domibus.test.AbstractIT;
 import eu.domibus.api.earchive.EArchiveBatchFilter;
 import eu.domibus.api.earchive.EArchiveBatchRequestDTO;
@@ -59,6 +60,9 @@ public class EArchivingDefaultServiceIT extends AbstractIT {
 
     @Autowired
     UserMessageDefaultService userMessageDefaultService;
+
+    @Autowired
+    UserMessageDeleteService userMessageDeleteService;
 
     @PersistenceContext(unitName = JPAConstants.PERSISTENCE_UNIT_NAME)
     protected EntityManager em;
@@ -318,7 +322,7 @@ public class EArchivingDefaultServiceIT extends AbstractIT {
         List<String> messageIds =  new ArrayList<>();
         messageList.stream().forEach(ml -> messageIds.add(ml.getMessageId()));
 
-        userMessageDefaultService.deleteMessagesWithIDs(entityIds);
+        userMessageDeleteService.deleteMessagesWithIDs(entityIds);
 
     }
 

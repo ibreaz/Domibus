@@ -5,7 +5,7 @@ import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.AuthRole;
 import eu.domibus.api.security.AuthUtils;
-import eu.domibus.core.message.UserMessageDefaultService;
+import eu.domibus.api.usermessage.UserMessageDeleteService;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.core.multitenancy.DomibusDomainException;
@@ -31,7 +31,7 @@ public class RetentionListener implements MessageListener {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(RetentionListener.class);
 
     @Autowired
-    private UserMessageDefaultService userMessageDefaultService;
+    private UserMessageDeleteService userMessageDeleteService;
 
     @Autowired
     private AuthUtils authUtils;
@@ -65,7 +65,7 @@ public class RetentionListener implements MessageListener {
                 String roleName = message.getStringProperty(MessageConstants.MSH_ROLE);
                 MSHRole mshRole = roleName!=null && !roleName.equals("null") ? MSHRole.valueOf(roleName) : null;
                 LOG.debug("Delete one message [{}] [{}]", messageId, mshRole);
-                userMessageDefaultService.deleteMessage(messageId, mshRole);
+                userMessageDeleteService.deleteMessage(messageId, mshRole).run();
                 return;
             }
 

@@ -26,8 +26,9 @@ public interface ReliabilityService {
      * @param reliabilityCheckSuccessful the state of the reliability check.
      * @param responseResult             status result for reliability.
      * @param legConfiguration           the legconfiguration of this message exchange.
+     * @return {@link Runnable} to delete Files on the file system after the end of the current transaction
      */
-    void handleReliability(UserMessage userMessage, UserMessageLog userMessageLog, ReliabilityChecker.CheckResult reliabilityCheckSuccessful, String requestRawXMLMessage, SOAPMessage responseSoapMessage, ResponseResult responseResult, LegConfiguration legConfiguration, MessageAttempt attempt);
+    Runnable handleReliability(UserMessage userMessage, UserMessageLog userMessageLog, ReliabilityChecker.CheckResult reliabilityCheckSuccessful, String requestRawXMLMessage, SOAPMessage responseSoapMessage, ResponseResult responseResult, LegConfiguration legConfiguration, MessageAttempt attempt);
 
     /**
      * Update the connectivity status of a remote party

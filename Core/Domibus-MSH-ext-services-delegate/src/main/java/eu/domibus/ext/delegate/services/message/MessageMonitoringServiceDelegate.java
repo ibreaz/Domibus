@@ -6,17 +6,16 @@ import eu.domibus.api.message.attempt.MessageAttemptService;
 import eu.domibus.api.messaging.MessageNotFoundException;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.security.AuthUtils;
+import eu.domibus.api.usermessage.UserMessageDeleteService;
 import eu.domibus.api.usermessage.UserMessageRestoreService;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.ext.delegate.mapper.MessageExtMapper;
 import eu.domibus.ext.domain.MessageAttemptDTO;
 import eu.domibus.ext.exceptions.AuthenticationExtException;
-import eu.domibus.ext.exceptions.DomibusErrorCode;
 import eu.domibus.ext.exceptions.MessageMonitorExtException;
 import eu.domibus.ext.services.MessageMonitorExtService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -32,6 +31,8 @@ public class MessageMonitoringServiceDelegate implements MessageMonitorExtServic
 
     protected UserMessageService userMessageService;
 
+    protected UserMessageDeleteService userMessageDeleteService;
+
     protected MessageExtMapper messageExtMapper;
 
     protected MessageAttemptService messageAttemptService;
@@ -46,13 +47,15 @@ public class MessageMonitoringServiceDelegate implements MessageMonitorExtServic
                                             MessageAttemptService messageAttemptService,
                                             UserMessageSecurityService userMessageSecurityService,
                                             AuthUtils authUtils,
-                                            UserMessageRestoreService restoreService) {
+                                            UserMessageRestoreService restoreService,
+                                            UserMessageDeleteService userMessageDeleteService) {
         this.userMessageService = userMessageService;
         this.messageExtMapper = messageExtMapper;
         this.messageAttemptService = messageAttemptService;
         this.userMessageSecurityService = userMessageSecurityService;
         this.authUtils = authUtils;
         this.restoreService = restoreService;
+        this.userMessageDeleteService = userMessageDeleteService;
     }
 
     @Override
@@ -94,7 +97,7 @@ public class MessageMonitoringServiceDelegate implements MessageMonitorExtServic
     @Override
     public void deleteFailedMessage(String messageId) throws AuthenticationExtException, MessageMonitorExtException {
         userMessageSecurityService.checkMessageAuthorization(messageId, MSHRole.SENDING);
-        userMessageService.deleteFailedMessage(messageId);
+        userMessageDeleteService.deleteFailedMessage(messageId).run();
     }
 
     @Override
@@ -108,10 +111,10 @@ public class MessageMonitoringServiceDelegate implements MessageMonitorExtServic
     public void deleteMessageInFinalStatus(String messageId) throws AuthenticationExtException, MessageMonitorExtException {
         userMessageSecurityService.checkMessageAuthorization(messageId);
         try {
-            userMessageService.deleteMessageInFinalStatus(messageId, MSHRole.SENDING);
+            userMessageDeleteService.deleteMessageInFinalStatus(messageId, MSHRole.SENDING).run();
         } catch (MessageNotFoundException ex) {
             LOG.info("Could not find a message with id [{}] and SENDING role. Trying RECEIVING role.", messageId);
-            userMessageService.deleteMessageInFinalStatus(messageId, MSHRole.RECEIVING);
+            userMessageDeleteService.deleteMessageInFinalStatus(messageId, MSHRole.RECEIVING).run();
         }
     }
 
@@ -124,17 +127,17 @@ public class MessageMonitoringServiceDelegate implements MessageMonitorExtServic
         }
         eu.domibus.api.model.MSHRole mshRole = eu.domibus.api.model.MSHRole.valueOf(role.name());
         userMessageSecurityService.checkMessageAuthorization(messageId, mshRole);
-        userMessageService.deleteMessageInFinalStatus(messageId, mshRole);
+        userMessageDeleteService.deleteMessageInFinalStatus(messageId, mshRole).run();
     }
 
     @Override
     public void deleteMessageNotInFinalStatus(String messageId) throws AuthenticationExtException, MessageMonitorExtException {
         userMessageSecurityService.checkMessageAuthorization(messageId);
         try {
-            userMessageService.deleteMessageNotInFinalStatus(messageId, MSHRole.SENDING);
+            userMessageDeleteService.deleteMessageNotInFinalStatus(messageId, MSHRole.SENDING).run();
         } catch (MessageNotFoundException ex) {
             LOG.info("Could not find a message with id [{}] and SENDING role. Trying RECEIVING role.", messageId);
-            userMessageService.deleteMessageNotInFinalStatus(messageId, MSHRole.RECEIVING);
+            userMessageDeleteService.deleteMessageNotInFinalStatus(messageId, MSHRole.RECEIVING).run();
         }
     }
 
@@ -147,7 +150,7 @@ public class MessageMonitoringServiceDelegate implements MessageMonitorExtServic
         }
         eu.domibus.api.model.MSHRole mshRole = eu.domibus.api.model.MSHRole.valueOf(role.name());
         userMessageSecurityService.checkMessageAuthorization(messageId, mshRole);
-        userMessageService.deleteMessageNotInFinalStatus(messageId, mshRole);
+        userMessageDeleteService.deleteMessageNotInFinalStatus(messageId, mshRole).run();
     }
 
     @Override
@@ -159,7 +162,7 @@ public class MessageMonitoringServiceDelegate implements MessageMonitorExtServic
     @Override
     public List<String> deleteMessagesInFinalStatusDuringPeriod(Long begin, Long end) throws AuthenticationExtException, MessageMonitorExtException {
         String originalUser = getOriginalUserOrNullIfAdmin();
-        return userMessageService.deleteMessagesInFinalStatusDuringPeriod(begin, end, originalUser);
+        return userMessageDeleteService.deleteMessagesInFinalStatusDuringPeriod(begin, end, originalUser);
     }
 
     private String getOriginalUserOrNullIfAdmin() {

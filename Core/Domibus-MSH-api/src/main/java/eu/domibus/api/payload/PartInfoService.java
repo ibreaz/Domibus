@@ -21,9 +21,19 @@ public interface PartInfoService {
 
     PartInfo findPartInfo(Long messageEntityId, String cid);
 
-    void clearPayloadData(long entityId);
+    /**
+     *
+     * @param entityId
+     * @return {@link Runnable} to delete Files on the file system after the end of the current transaction
+     */
+    Runnable clearPayloadData(long entityId);
 
-    void clearFileSystemPayloads(List<PartInfo> partInfos);
+    /**
+     *
+     * @param partInfos
+     * @return {@link Runnable} to delete Files on the file system after the end of the current transaction
+     */
+    Runnable clearFileSystemPayloads(List<PartInfo> partInfos);
 
     void deletePayloadFiles(List<String> filenames);
 

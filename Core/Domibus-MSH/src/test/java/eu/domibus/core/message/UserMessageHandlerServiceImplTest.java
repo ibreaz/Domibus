@@ -691,6 +691,10 @@ public class UserMessageHandlerServiceImplTest {
 
             legConfiguration.getPayloadProfile().getName();
             result = "payloadProfileName";
+
+            partInfoService.clearFileSystemPayloads(null);
+            result = (Runnable) () -> {};
+            times = 1;
         }};
 
         try {
@@ -707,8 +711,7 @@ public class UserMessageHandlerServiceImplTest {
             propertyProfileValidator.validate(userMessage, pmodeKey);
             times = 1;
 
-            partInfoService.clearFileSystemPayloads(null);
-            times = 1;
+
 
         }};
 

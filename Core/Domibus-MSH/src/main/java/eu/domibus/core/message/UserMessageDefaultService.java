@@ -13,6 +13,7 @@ import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.pmode.PModeConstants;
 import eu.domibus.api.pmode.PModeServiceHelper;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.usermessage.UserMessageDeleteService;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.api.util.DomibusStringUtil;
@@ -20,17 +21,12 @@ import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.common.JPAConstants;
 import eu.domibus.core.audit.AuditService;
 import eu.domibus.core.converter.MessageCoreMapper;
-import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.core.jms.DispatchMessageCreator;
-import eu.domibus.core.message.acknowledge.MessageAcknowledgementDao;
-import eu.domibus.core.message.attempt.MessageAttemptDao;
 import eu.domibus.core.message.converter.MessageConverterService;
 import eu.domibus.core.message.dictionary.MessagePropertyDao;
 import eu.domibus.core.message.nonrepudiation.NonRepudiationService;
 import eu.domibus.core.message.nonrepudiation.SignalMessageRawEnvelopeDao;
 import eu.domibus.core.message.nonrepudiation.UserMessageRawEnvelopeDao;
-import eu.domibus.core.message.signal.SignalMessageDao;
-import eu.domibus.core.message.signal.SignalMessageLogDao;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
@@ -39,7 +35,6 @@ import eu.domibus.jms.spi.InternalJMSConstants;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
-import eu.domibus.logging.MDCKey;
 import eu.domibus.messaging.MessageConstants;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.io.IOUtils;
@@ -49,12 +44,8 @@ import org.hibernate.Session;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionCallbackWithoutResult;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import javax.jms.Queue;
 import javax.persistence.EntityManager;
@@ -71,7 +62,6 @@ import java.util.zip.ZipOutputStream;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MESSAGE_DOWNLOAD_MAX_SIZE;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RESEND_BUTTON_ENABLED_RECEIVED_MINUTES;
-import static org.apache.commons.lang3.StringUtils.isNotBlank;
 
 /**
  * @author Cosmin Baciu
@@ -109,18 +99,6 @@ public class UserMessageDefaultService implements UserMessageService {
     private UserMessageDao userMessageDao;
 
     @Autowired
-    private SignalMessageLogDao signalMessageLogDao;
-
-    @Autowired
-    private SignalMessageDao signalMessageDao;
-
-    @Autowired
-    private MessageAttemptDao messageAttemptDao;
-
-    @Autowired
-    private MessageAcknowledgementDao messageAcknowledgementDao;
-
-    @Autowired
     private UserMessageLogDefaultService userMessageLogService;
 
     @Autowired
@@ -146,9 +124,6 @@ public class UserMessageDefaultService implements UserMessageService {
 
     @Autowired
     protected UserMessageFactory userMessageFactory;
-
-    @Autowired
-    private ErrorLogService errorLogService;
 
     @Autowired
     MessageConverterService messageConverterService;
@@ -184,16 +159,13 @@ public class UserMessageDefaultService implements UserMessageService {
     ReceiptDao receiptDao;
 
     @Autowired
-    private MessagesLogService messagesLogService;
-
-    @Autowired
     private FileServiceUtil fileServiceUtil;
 
     @Autowired
     private DomibusStringUtil domibusStringUtil;
 
     @Autowired
-    private PlatformTransactionManager transactionManager;
+    private UserMessageDeleteService userMessageDeleteService;
 
     @PersistenceContext(unitName = JPAConstants.PERSISTENCE_UNIT_NAME)
     protected EntityManager em;
@@ -233,6 +205,17 @@ public class UserMessageDefaultService implements UserMessageService {
         }
         return System.currentTimeMillis() - failedDate.getTime();
 
+    }
+
+    protected UserMessageLog getFailedMessage(String messageId) {
+        final UserMessageLog userMessageLog = userMessageLogDao.findByMessageId(messageId, MSHRole.SENDING); // is it always???
+        if (userMessageLog == null) {
+            throw new MessageNotFoundException(messageId, MSHRole.SENDING);
+        }
+        if (MessageStatus.SEND_FAILURE != userMessageLog.getMessageStatus()) {
+            throw new UserMessageException(DomibusCoreErrorCode.DOM_001, MESSAGE + messageId + "] status is not [" + MessageStatus.SEND_FAILURE + "]");
+        }
+        return userMessageLog;
     }
 
     @Transactional
@@ -466,77 +449,6 @@ public class UserMessageDefaultService implements UserMessageService {
         return userMessageDao.findByEntityId(messageEntityId);
     }
 
-    @Transactional
-    @Override
-    public void deleteFailedMessage(String messageId) {
-        getFailedMessage(messageId);
-        deleteMessage(messageId, MSHRole.SENDING);
-    }
-
-    @Transactional
-    @Override
-    public void deleteMessageNotInFinalStatus(String messageId, MSHRole mshRole) {
-        UserMessageLog mes = getMessageNotInFinalStatus(messageId, mshRole);
-        deleteMessage(messageId, mes.getMshRole().getRole());
-    }
-
-    @Transactional
-    @Override
-    public void deleteMessageInFinalStatus(String messageId, MSHRole mshRole) {
-        UserMessageLog mes = getMessageInFinalStatus(messageId, mshRole);
-        deleteMessage(messageId, mes.getMshRole().getRole());
-    }
-
-    protected UserMessageLog getMessageInFinalStatus(String messageId, MSHRole mshRole) {
-        UserMessageLog userMessageLog = getNonDeletedUserMessageLog(messageId, mshRole);
-
-        if (MessageStatus.getNotFinalStates().contains(userMessageLog.getMessageStatus())) {
-            throw new UserMessageException(DomibusCoreErrorCode.DOM_001, MESSAGE + messageId + "] is not in final state [" + userMessageLog.getMessageStatus().name() + "]");
-        }
-
-        return userMessageLog;
-    }
-
-    protected UserMessageLog getFailedMessage(String messageId) {
-        final UserMessageLog userMessageLog = userMessageLogDao.findByMessageId(messageId, MSHRole.SENDING); // is it always???
-        if (userMessageLog == null) {
-            throw new MessageNotFoundException(messageId, MSHRole.SENDING);
-        }
-        if (MessageStatus.SEND_FAILURE != userMessageLog.getMessageStatus()) {
-            throw new UserMessageException(DomibusCoreErrorCode.DOM_001, MESSAGE + messageId + "] status is not [" + MessageStatus.SEND_FAILURE + "]");
-        }
-        return userMessageLog;
-    }
-
-    protected UserMessageLog getMessageNotInFinalStatus(String messageId, MSHRole mshRole) {
-        UserMessageLog userMessageLog = userMessageLogDao.findByMessageId(messageId, mshRole);
-
-        if (userMessageLog == null) {
-            throw new MessageNotFoundException(messageId);
-        }
-
-        if (MessageStatus.getSuccessfulStates().contains(userMessageLog.getMessageStatus())) {
-            throw new UserMessageException(DomibusCoreErrorCode.DOM_001, MESSAGE + messageId + "] is in final state [" + userMessageLog.getMessageStatus().name() + "]");
-        }
-
-        return userMessageLog;
-    }
-
-    protected UserMessageLog getNonDeletedUserMessageLog(String messageId, MSHRole mshRole) {
-        UserMessageLog userMessageLog = userMessageLogDao.findByMessageId(messageId, mshRole);
-        if (userMessageLog == null) {
-            throw new MessageNotFoundException(messageId);
-        }
-
-        if (userMessageLog.getDeleted() != null) {
-            throw new MessagingException(DomibusCoreErrorCode.DOM_007, MESSAGE + messageId + "] in state [" + userMessageLog.getMessageStatus().name() + "] is already deleted. Delete time: [" + userMessageLog.getDeleted() + "]", null);
-        }
-
-        return userMessageLog;
-    }
-
-
-    @Transactional
     @Override
     public List<String> deleteMessagesNotInFinalStatusDuringPeriod(Long start, Long end, String originalUser) {
         final List<UserMessageLogDto> messagesToDelete = userMessageLogDao.findMessagesToDeleteNotInFinalStatus(originalUser, start, end);
@@ -549,7 +461,7 @@ public class UserMessageDefaultService implements UserMessageService {
         final List<String> deletedMessages = new ArrayList<>();
         for (UserMessageLogDto message : messagesToDelete) {
             try {
-                deleteMessage(message.getMessageId(), message.getMshRole());
+                userMessageDeleteService.deleteMessage(message.getMessageId(), message.getMshRole()).run();
                 deletedMessages.add(message.getMessageId());
             } catch (Exception e) {
                 LOG.error("Failed to delete message [{}] [{}]", e, message.getMessageId(), message.getMshRole());
@@ -559,93 +471,6 @@ public class UserMessageDefaultService implements UserMessageService {
         LOG.debug("Deleted messages not in final status [{}] using start ID_PK date-hour [{}], end ID_PK date-hour [{}] and final recipient [{}]", deletedMessages, start, end, originalUser);
 
         return deletedMessages;
-    }
-
-    @Override
-    public List<String> deleteMessagesInFinalStatusDuringPeriod(Long start, Long end, String originalUser) {
-        final List<UserMessageLogDto> messagesToDelete = userMessageLogDao.findMessagesToDeleteInFinalStatus(originalUser, start, end);
-        if (CollectionUtils.isEmpty(messagesToDelete)) {
-            LOG.debug("Cannot find messages to delete in final status [{}] using start ID_PK date-hour [{}], end ID_PK date-hour [{}] and final recipient [{}]", messagesToDelete, start, end, originalUser);
-            return Collections.emptyList();
-        }
-        LOG.debug("Found messages to delete in final status [{}] using start ID_PK date-hour [{}], end ID_PK date-hour [{}] and final recipient [{}]", messagesToDelete, start, end, originalUser);
-
-        final List<String> deletedMessages = new ArrayList<>();
-        for (UserMessageLogDto uml : messagesToDelete) {
-            new TransactionTemplate(transactionManager).execute(new TransactionCallbackWithoutResult() {
-                protected void doInTransactionWithoutResult(TransactionStatus status) {
-                    try {
-                        final UserMessageLog userMessageLog = userMessageLogDao.findByMessageIdSafely(uml.getMessageId(), uml.getMshRole());
-                        findAndSetFinalStatusMessageAsDeleted(userMessageLog);
-                        deletedMessages.add(uml.getMessageId());
-                    } catch (Exception e) {
-                        LOG.error("Failed to delete message [" + uml.getMessageId() + "]", e);
-                    }
-                }
-            });
-        }
-
-        LOG.debug("Deleted messages in final status [{}] using start ID_PK date-hour [{}], end ID_PK date-hour [{}] and final recipient [{}]", deletedMessages, start, end, originalUser);
-
-        return deletedMessages;
-    }
-
-    @Override
-    @MDCKey({DomibusLogger.MDC_MESSAGE_ID, DomibusLogger.MDC_MESSAGE_ENTITY_ID, DomibusLogger.MDC_MESSAGE_ROLE})
-    @Transactional(propagation = Propagation.REQUIRED)
-    public void deleteMessage(String messageId, MSHRole mshRole) {
-        LOG.debug("Deleting message [{}]", messageId);
-
-        //add messageId to MDC map
-        addMessageIdToMDC(messageId);
-        final UserMessageLog userMessageLog = userMessageLogDao.findByMessageIdSafely(messageId, mshRole);
-        final SignalMessage signalMessage = signalMessageDao.findByUserMessageIdWithUserMessage(messageId, mshRole);
-        final UserMessage userMessage = getUserMessage(messageId, signalMessage, userMessageLog);
-        notifyMessageDeletedAndClearPayload(userMessageLog, userMessage);
-        if (MessageStatus.ACKNOWLEDGED != userMessageLog.getMessageStatus() &&
-                MessageStatus.ACKNOWLEDGED_WITH_WARNING != userMessageLog.getMessageStatus()) {
-            userMessageLogService.setMessageAsDeleted(userMessage, userMessageLog);
-        }
-
-        userMessageLogService.setSignalMessageAsDeleted(signalMessage);
-    }
-
-    protected void findAndSetFinalStatusMessageAsDeleted(UserMessageLog userMessageLog) {
-        String messageId = userMessageLog.getUserMessage().getMessageId();
-        MSHRole mshRole = userMessageLog.getUserMessage().getMshRole().getRole();
-        LOG.debug("Deleting message in final status [{}]", messageId);
-        addMessageIdToMDC(messageId);
-
-        final SignalMessage signalMessage = signalMessageDao.findByUserMessageIdWithUserMessage(messageId, mshRole);
-        final UserMessage userMessage = getUserMessage(messageId, signalMessage, userMessageLog);
-        notifyMessageDeletedAndClearPayload(userMessageLog, userMessage);
-        userMessageLogService.setMessageAsDeleted(userMessage, userMessageLog);
-        userMessageLogService.setSignalMessageAsDeleted(signalMessage);
-    }
-
-    protected void addMessageIdToMDC(String messageId) {
-        //add messageId to MDC map
-        if (isNotBlank(messageId)) {
-            LOG.putMDC(DomibusLogger.MDC_MESSAGE_ID, messageId);
-        }
-    }
-
-    protected UserMessage getUserMessage(String messageId, SignalMessage signalMessage, UserMessageLog userMessageLog) {
-        final UserMessage userMessage;
-        if (signalMessage == null) {
-            LOG.debug("No signalMessage is present for [{}]", messageId);
-            userMessage = userMessageLog.getUserMessage();
-        } else {
-            userMessage = signalMessage.getUserMessage();
-        }
-        return userMessage;
-    }
-
-    private void notifyMessageDeletedAndClearPayload(UserMessageLog userMessageLog, UserMessage userMessage) {
-        backendNotificationService.notifyMessageDeleted(userMessage, userMessageLog);
-
-        partInfoService.clearPayloadData(userMessage.getEntityId());
-        userMessageLog.setDeleted(new Date());
     }
 
     @Transactional(propagation = Propagation.REQUIRED)
@@ -658,52 +483,12 @@ public class UserMessageDefaultService implements UserMessageService {
                 .map(UserMessageLogDto::getEntityId)
                 .collect(Collectors.toList());
 
-        deleteMessagesWithIDs(ids);
+        userMessageDeleteService.deleteMessagesWithIDs(ids);
 
         backendNotificationService.notifyMessageDeleted(userMessageLogs);
         em.flush();
     }
 
-    @Override
-    @Transactional
-    public void deleteMessagesWithIDs(List<Long> ids) {
-
-        LOG.debug("Deleting [{}] user messages", ids.size());
-        LOG.trace("Deleting user messages [{}]", ids);
-
-        List<String> filenames = partInfoService.findFileSystemPayloadFilenames(ids);
-        partInfoService.deletePayloadFiles(filenames);
-
-        em.flush();
-        int deleteResult = userMessageLogDao.deleteMessageLogs(ids);
-        logDeleted("Deleted [{}] userMessageLogs.", deleteResult);
-        deleteResult = signalMessageLogDao.deleteMessageLogs(ids);
-        logDeleted("Deleted [{}] signalMessageLogs.", deleteResult);
-        deleteResult = signalMessageRawEnvelopeDao.deleteMessages(ids);
-        logDeleted("Deleted [{}] signalMessageRaws.", deleteResult);
-        deleteResult = receiptDao.deleteReceipts(ids);
-        logDeleted("Deleted [{}] receipts.", deleteResult);
-        deleteResult = signalMessageDao.deleteMessages(ids);
-        logDeleted("Deleted [{}] signalMessages.", deleteResult);
-        deleteResult = userMessageRawEnvelopeDao.deleteMessages(ids);
-        logDeleted("Deleted [{}] userMessageRaws.", deleteResult);
-        deleteResult = messageAttemptDao.deleteAttemptsByMessageIds(ids);
-        logDeleted("Deleted [{}] attempts.", deleteResult);
-
-        deleteResult = errorLogService.deleteErrorLogsByMessageIdInError(ids);
-        logDeleted("Deleted [{}] deleteErrorLogsByMessageIdInError.", deleteResult);
-        deleteResult = messageAcknowledgementDao.deleteMessageAcknowledgementsByMessageIds(ids);
-        logDeleted("Deleted [{}] deleteMessageAcknowledgementsByMessageIds.", deleteResult);
-
-        deleteResult = userMessageDao.deleteMessages(ids);
-        logDeleted("Deleted [{}] userMessages.", deleteResult);
-    }
-
-    private void logDeleted(String message, int deletedNr) {
-        if (deletedNr > 0) {
-            LOG.info(message, deletedNr);
-        }
-    }
 
     public void checkCanGetMessageContent(String messageId, MSHRole mshRole) {
         UserMessageLog message = userMessageLogDao.findByMessageId(messageId, mshRole);
@@ -779,7 +564,7 @@ public class UserMessageDefaultService implements UserMessageService {
             return;
         }
         try {
-            entityIds.forEach(partInfoService::clearPayloadData);
+            entityIds.stream().map(partInfoService::clearPayloadData).forEach(Runnable::run);
             entityIds.forEach(eid -> {
                 UserMessageLog userMessageLog = userMessageLogDao.findByEntityIdSafely(eid);
                 backendNotificationService.notifyOfMessageStatusChange(userMessageLog, MessageStatus.DELETED, new Timestamp(System.currentTimeMillis()));
@@ -878,7 +663,7 @@ public class UserMessageDefaultService implements UserMessageService {
             return messagePayloadNameWithExtension;
         }
 
-        if(CollectionUtils.isNotEmpty(info.getPartProperties())) {
+        if (CollectionUtils.isNotEmpty(info.getPartProperties())) {
             for (PartProperty property : info.getPartProperties()) {
                 if (StringUtils.equals(property.getName(), PAYLOAD_NAME)) {
                     LOG.debug("Payload Name for cid [{}] is [{}]", info.getHref(), property.getName());
@@ -892,7 +677,7 @@ public class UserMessageDefaultService implements UserMessageService {
 
     protected String getPayloadExtension(PartInfo info) {
         String extension = "";
-        if(CollectionUtils.isNotEmpty(info.getPartProperties())) {
+        if (CollectionUtils.isNotEmpty(info.getPartProperties())) {
             extension = info.getPartProperties().stream()
                     .filter(property -> MIME_TYPE.equalsIgnoreCase(property.getName()) && property.getValue() != null)
                     .map(PartProperty::getValue)
@@ -908,7 +693,7 @@ public class UserMessageDefaultService implements UserMessageService {
     }
 
     private boolean isCompressedFile(PartInfo info) {
-        if(CollectionUtils.isEmpty(info.getPartProperties())) {
+        if (CollectionUtils.isEmpty(info.getPartProperties())) {
             LOG.debug("No PartProperties: default -> no compression");
             return false;
         }

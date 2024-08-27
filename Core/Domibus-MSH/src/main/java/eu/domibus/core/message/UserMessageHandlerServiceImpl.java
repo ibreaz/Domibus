@@ -403,7 +403,7 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
                     .build();
         } catch (InvalidPayloadSizeException e) {
             if (storageProvider.isPayloadsPersistenceFileSystemConfigured()) {
-                partInfoService.clearFileSystemPayloads(partInfoList);
+                partInfoService.clearFileSystemPayloads(partInfoList).run();
             }
             LOG.businessError(DomibusMessageCode.BUS_PAYLOAD_INVALID_SIZE, legConfiguration.getPayloadProfile().getMaxSize(), legConfiguration.getPayloadProfile().getName());
             throw EbMS3ExceptionBuilder.getInstance()

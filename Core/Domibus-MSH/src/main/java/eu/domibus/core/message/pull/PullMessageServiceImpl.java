@@ -24,7 +24,6 @@ import eu.domibus.core.scheduler.ReprogrammableService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -33,9 +32,6 @@ import org.springframework.transaction.annotation.Transactional;
 import javax.xml.soap.SOAPMessage;
 import java.sql.Timestamp;
 import java.util.Date;
-
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PULL_DYNAMIC_INITIATOR;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PULL_MULTIPLE_LEGS;
 
 @Service
 public class PullMessageServiceImpl implements PullMessageService {
@@ -171,11 +167,11 @@ public class PullMessageServiceImpl implements PullMessageService {
                 backendNotificationService.notifyOfSendSuccess(userMessage, userMessageLog);
                 LOG.businessInfo(userMessage.isTestMessage() ? DomibusMessageCode.BUS_TEST_MESSAGE_SEND_SUCCESS : DomibusMessageCode.BUS_MESSAGE_SEND_SUCCESS,
                         userMessage.getPartyInfo().getFromParty(), userMessage.getPartyInfo().getToParty());
-                messageRetentionService.deletePayloadOnSendSuccess(userMessage, userMessageLog);
+                Runnable callback = messageRetentionService.deletePayloadOnSendSuccess(userMessage, userMessageLog);
 
                 userMessageLogDao.update(userMessageLog);
 
-                return new PullRequestResult(messageId, userMessageLog);
+                return new PullRequestResult(messageId, userMessageLog, callback);
             case PULL_FAILED:
                 return pullFailedOnReceipt(userMessage, legConfiguration, userMessageLog);
 
@@ -381,7 +377,7 @@ public class PullMessageServiceImpl implements PullMessageService {
             LOG.debug("[PULL_RECEIPT]:Message:[{}] has no more attempt, it has been pulled [{}] times", userMessage.getMessageId(), userMessageLog.getSendAttempts() + 1);
             pullMessageStateService.sendFailed(userMessageLog, userMessage);
         }
-        return new PullRequestResult(userMessage.getMessageId(), userMessageLog);
+        return new PullRequestResult(userMessage.getMessageId(), userMessageLog, () -> {});
 
     }
 

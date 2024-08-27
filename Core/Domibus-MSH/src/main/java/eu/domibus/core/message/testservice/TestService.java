@@ -5,6 +5,7 @@ import eu.domibus.api.ebms3.Ebms3Constants;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.model.*;
 import eu.domibus.api.party.PartyService;
+import eu.domibus.api.usermessage.UserMessageDeleteService;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.common.model.configuration.Agreement;
 import eu.domibus.common.model.configuration.Party;
@@ -74,9 +75,12 @@ public class TestService {
 
     private final PartyService partyService;
 
+    private final UserMessageDeleteService userMessageDeleteService;
+
     public TestService(PModeProvider pModeProvider, MessageSubmitter messageSubmitter, UserMessageLogDao userMessageLogDao,
                        UserMessageDao userMessageDao, SignalMessageDao signalMessageDao, ErrorLogService errorLogService,
-                       UserMessageService userMessageService, ConnectionMonitoringHelper connectionMonitoringHelper, PartyService partyService) {
+                       UserMessageService userMessageService, ConnectionMonitoringHelper connectionMonitoringHelper, PartyService partyService,
+                       UserMessageDeleteService userMessageDeleteService) {
         this.pModeProvider = pModeProvider;
         this.messageSubmitter = messageSubmitter;
         this.userMessageLogDao = userMessageLogDao;
@@ -86,6 +90,7 @@ public class TestService {
         this.userMessageService = userMessageService;
         this.connectionMonitoringHelper = connectionMonitoringHelper;
         this.partyService = partyService;
+        this.userMessageDeleteService = userMessageDeleteService;
     }
 
     public String submitTest(String senderParty, String receiverParty) throws IOException, MessagingProcessingException {
@@ -443,7 +448,7 @@ public class TestService {
                 .map(AbstractBaseEntity::getEntityId)
                 .collect(Collectors.toList());
         LOG.debug("Deleting messages with ids [{}]", toDelete);
-        userMessageService.deleteMessagesWithIDs(toDelete);
+        userMessageDeleteService.deleteMessagesWithIDs(toDelete);
     }
 
 }

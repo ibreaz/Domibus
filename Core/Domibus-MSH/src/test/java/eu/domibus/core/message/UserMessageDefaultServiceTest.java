@@ -55,7 +55,6 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RESEND_BUTTON_ENABLED_RECEIVED_MINUTES;
 import static eu.domibus.core.message.UserMessageDefaultService.*;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.fail;
 
 /**
  * @author Cosmin Baciu, Soumya
@@ -371,22 +370,6 @@ public class UserMessageDefaultServiceTest {
     }
 
     @Test
-    public void testDeleteMessaged(@Injectable UserMessageLog userMessageLog,
-                                   @Injectable UserMessage userMessage) {
-        final String messageId = "1";
-
-        new Expectations() {{
-            backendNotificationService.notifyMessageDeleted(userMessage, userMessageLog);
-        }};
-
-        userMessageDefaultService.deleteMessage(messageId, MSHRole.SENDING);
-
-        new Verifications() {{
-            backendNotificationService.notifyMessageDeleted(userMessage, userMessageLog);
-        }};
-    }
-
-    @Test
     public void testDeleteMessages(@Injectable UserMessageLogDto uml1,
                                    @Injectable UserMessageLogDto uml2,
                                    @Injectable Session session) {
@@ -440,79 +423,6 @@ public class UserMessageDefaultServiceTest {
 
             em.flush();
             times = 2;
-        }};
-    }
-
-    @Test
-    public void marksTheUserMessageAsDeleted(@Injectable UserMessage userMessage,
-                                             @Injectable UserMessageLog userMessageLog,
-                                             @Injectable SignalMessage signalMessage) {
-        final String messageId = "1";
-
-        new Expectations() {{
-            userMessageLogDao.findByMessageIdSafely(messageId, MSHRole.SENDING);
-            result = userMessageLog;
-
-            signalMessageDao.findByUserMessageIdWithUserMessage(messageId, MSHRole.SENDING);
-            result = signalMessage;
-
-            signalMessage.getUserMessage();
-            result = userMessage;
-
-        }};
-
-        userMessageDefaultService.deleteMessage(messageId, MSHRole.SENDING);
-
-        new FullVerifications() {{
-            userMessageLog.setDeleted((Date) any);
-            userMessageLogService.setMessageAsDeleted(userMessage, userMessageLog);
-            userMessageLogService.setSignalMessageAsDeleted(signalMessage);
-            userMessageLog.getMessageStatus();
-            backendNotificationService.notifyMessageDeleted(userMessage, userMessageLog);
-            times = 1;
-
-            partInfoService.clearPayloadData(userMessage.getEntityId());
-        }};
-    }
-
-    @Test
-    public void marksTheUserMessageAsDeleted_emptySignal(@Injectable UserMessage userMessage,
-                                                         @Injectable UserMessageLog userMessageLog) {
-        final String messageId = "1";
-
-        new Expectations() {{
-            userMessageLogDao.findByMessageIdSafely(messageId, MSHRole.SENDING);
-            result = userMessageLog;
-
-            signalMessageDao.findByUserMessageIdWithUserMessage(messageId, MSHRole.SENDING);
-            result = null;
-
-            userMessageLog.getUserMessage();
-            result = userMessage;
-
-            userMessageLog.getMessageStatus();
-            result = MessageStatus.DOWNLOADED;
-
-        }};
-
-        userMessageDefaultService.deleteMessage(messageId, MSHRole.SENDING);
-
-        new FullVerifications() {{
-            partInfoService.clearPayloadData(userMessage.getEntityId());
-            times = 1;
-
-            userMessageLog.setDeleted((Date) any);
-            times = 1;
-
-            backendNotificationService.notifyMessageDeleted(userMessage, userMessageLog);
-            times = 1;
-
-            userMessageLogService.setMessageAsDeleted(userMessage, userMessageLog);
-            times = 1;
-
-            userMessageLogService.setSignalMessageAsDeleted((SignalMessage) null);
-            times = 1;
-
         }};
     }
 
@@ -649,27 +559,6 @@ public class UserMessageDefaultServiceTest {
             userMessagePriorityService.getPriority(service, action);
         }};
     }
-
-
-    @Test
-    public void deleteFailedMessageTest() {
-        final String messageId = UUID.randomUUID().toString();
-
-        new Expectations(userMessageDefaultService) {{
-            userMessageDefaultService.getFailedMessage(messageId);
-            times = 1;
-            userMessageDefaultService.deleteMessage(messageId, MSHRole.SENDING);
-            times = 1;
-        }};
-
-        userMessageDefaultService.deleteFailedMessage(messageId);
-
-        new FullVerificationsInOrder(userMessageDefaultService) {{
-            userMessageDefaultService.getFailedMessage(messageId);
-            userMessageDefaultService.deleteMessage(messageId, MSHRole.SENDING);
-        }};
-    }
-
 
     @Test
     public void scheduleSendingWithRetryCountTest(@Injectable final JmsMessage jmsMessage,
@@ -922,105 +811,6 @@ public class UserMessageDefaultServiceTest {
             auditService.addMessageDownloadedAudit(messageId, MSHRole.RECEIVING);
             times = 0;
         }};
-    }
-
-    @Test
-    public void getMessageInFinalStatus() {
-        final String messageId = "1";
-
-        new Expectations() {{
-            userMessageLogDao.findByMessageId(messageId, MSHRole.SENDING);
-            result = null;
-        }};
-        try {
-            userMessageDefaultService.getMessageNotInFinalStatus(messageId, MSHRole.SENDING);
-            Assert.fail();
-        } catch (MessageNotFoundException ex) {
-            Assert.assertTrue(ex.getMessage().contains("Message [1] does not exist"));
-        }
-
-    }
-
-    @Test
-    public void getMessageNotInFinalStatus(@Injectable final UserMessageLog userMessageLog) {
-        final String messageId = "1";
-
-        new Expectations(userMessageDefaultService) {{
-            userMessageLogDao.findByMessageId(messageId, MSHRole.SENDING);
-            result = userMessageLog;
-
-            userMessageLog.getMessageStatus();
-            result = MessageStatus.SEND_ENQUEUED;
-        }};
-
-        final UserMessageLog message = userMessageDefaultService.getMessageNotInFinalStatus(messageId, MSHRole.SENDING);
-        Assert.assertNotNull(message);
-    }
-
-    @Test
-    public void getMessageNotInFinalStatus_FinalState(@Injectable final UserMessageLog userMessageLog) {
-        final String messageId = "1";
-
-        new Expectations() {{
-            userMessageLogDao.findByMessageId(messageId, MSHRole.SENDING);
-            result = userMessageLog;
-
-            userMessageLog.getMessageStatus();
-            result = MessageStatus.ACKNOWLEDGED;
-        }};
-
-        try {
-            userMessageDefaultService.getMessageNotInFinalStatus(messageId, MSHRole.SENDING);
-            fail();
-        } catch (UserMessageException ex) {
-            Assert.assertTrue(ex.getMessage().contains("Message [1] is in final state [" + MessageStatus.ACKNOWLEDGED.name() + "]"));
-        }
-    }
-
-    @Test
-    public void deleteMessageNotInFinalStatus(@Injectable UserMessageLog mes) {
-        final String messageId = UUID.randomUUID().toString();
-
-        new Expectations(userMessageDefaultService) {{
-            mes.getMshRole().getRole();
-            result = MSHRole.SENDING;
-            userMessageDefaultService.getMessageNotInFinalStatus(messageId, MSHRole.SENDING);
-            result = mes;
-            userMessageDefaultService.deleteMessage(messageId, mes.getMshRole().getRole());
-            times = 1;
-        }};
-
-        userMessageDefaultService.deleteMessageNotInFinalStatus(messageId, MSHRole.SENDING);
-
-        new FullVerificationsInOrder(userMessageDefaultService) {{
-            userMessageDefaultService.getMessageNotInFinalStatus(messageId, MSHRole.SENDING);
-            userMessageDefaultService.deleteMessage(messageId, mes.getMshRole().getRole());
-        }};
-    }
-
-    @Test
-    public void deleteMessagesDuringPeriod(@Injectable UserMessageLogDto userMessageLogDto) {
-        final String messageId = "1";
-        final List<UserMessageLogDto> messagesToDelete = new ArrayList<>();
-        messagesToDelete.add(userMessageLogDto);
-
-        final String originalUserFromSecurityContext = "C4";
-
-        new Expectations(userMessageDefaultService) {{
-            userMessageLogDto.getMessageId();
-            result = messageId;
-            userMessageLogDto.getMshRole();
-            result = MSHRole.SENDING;
-            userMessageLogDao.findMessagesToDeleteNotInFinalStatus(originalUserFromSecurityContext, 1L, 2L);
-            result = messagesToDelete;
-            userMessageDefaultService.deleteMessage(messageId, MSHRole.SENDING);
-            times = 1;
-        }};
-
-        userMessageDefaultService.deleteMessagesNotInFinalStatusDuringPeriod(1L, 2L, originalUserFromSecurityContext);
-
-        new FullVerifications() {
-        };
     }
 
     @Test

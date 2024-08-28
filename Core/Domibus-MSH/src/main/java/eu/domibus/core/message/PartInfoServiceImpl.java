@@ -108,7 +108,7 @@ public class PartInfoServiceImpl implements PartInfoService {
 
         if (CollectionUtils.isEmpty(partInfos)) {
             LOG.debug("No payloads to clear");
-            return null;
+            return () -> {};
         }
         clearDatabasePayloads(partInfos);
         Runnable runnable = clearFileSystemPayloads(partInfos);

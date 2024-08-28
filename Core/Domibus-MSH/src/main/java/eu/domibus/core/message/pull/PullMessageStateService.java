@@ -2,7 +2,6 @@ package eu.domibus.core.message.pull;
 
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.model.UserMessageLog;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
  * @author Thomas Dussart
@@ -34,7 +33,7 @@ public interface PullMessageStateService {
      *
      * @param userMessageLog the user message.
      */
-    void sendFailed(UserMessageLog userMessageLog, String messageId);
+    Runnable sendFailed(UserMessageLog userMessageLog, String messageId);
 
 
     /**

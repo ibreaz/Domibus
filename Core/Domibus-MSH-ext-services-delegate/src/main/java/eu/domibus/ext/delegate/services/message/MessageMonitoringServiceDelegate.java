@@ -40,6 +40,7 @@ public class MessageMonitoringServiceDelegate implements MessageMonitorExtServic
     protected UserMessageSecurityService userMessageSecurityService;
 
     private AuthUtils authUtils;
+
     protected UserMessageRestoreService restoreService;
 
     public MessageMonitoringServiceDelegate(UserMessageService userMessageService,

@@ -81,20 +81,20 @@ public class PullMessageStateServiceImpl implements PullMessageStateService {
      */
     @Override
     @Transactional
-    public void sendFailed(final UserMessageLog userMessageLog, String messageId) {
+    public Runnable sendFailed(final UserMessageLog userMessageLog, String messageId) {
         if (userMessageLog == null) {
             LOG.warn("Could not mark message as failed: userMessageLog is null");
-            return;
+            return () -> {};
         }
 
         LOG.debug("Setting [{}] message as failed", messageId);
         final UserMessage userMessage = userMessageDao.findByMessageId(messageId, MSHRole.SENDING);
         if (userMessage == null) {
             LOG.debug("Could not set [{}] message as failed: could not find userMessage", messageId);
-            return;
+            return () -> {};
         }
 
-        updateRetryLoggingService.messageFailed(userMessage, userMessageLog);
+        return updateRetryLoggingService.messageFailed(userMessage, userMessageLog);
     }
 
     /**

@@ -294,13 +294,13 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
         return () -> {};
     }
 
-    public void deletePayloadOnSendFailure(UserMessage userMessage, UserMessageLog userMessageLog) {
+    public Runnable deletePayloadOnSendFailure(UserMessage userMessage, UserMessageLog userMessageLog) {
         if (shouldDeletePayloadOnSendFailure(userMessage)) {
             LOG.trace("Message payload cleared on send failure.");
-            deletePayload(userMessage, userMessageLog).run();
-            return;
+            return deletePayload(userMessage, userMessageLog);
         }
         LOG.trace("Message payload not cleared on send failure");
+        return () -> {};
     }
 
     protected Runnable deletePayload(UserMessage userMessage, UserMessageLog userMessageLog) {

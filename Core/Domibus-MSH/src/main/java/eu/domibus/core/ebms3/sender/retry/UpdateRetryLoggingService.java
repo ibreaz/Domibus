@@ -203,7 +203,7 @@ public class UpdateRetryLoggingService {
         rawEnvelopeLogDao.deleteUserMessageRawEnvelope(userMessage.getEntityId());
     }
 
-    public void messageFailed(UserMessage userMessage, UserMessageLog userMessageLog) {
+    public Runnable messageFailed(UserMessage userMessage, UserMessageLog userMessageLog) {
         LOG.debug("Marking message [{}] as failed", userMessage.getMessageId());
 
         NotificationStatusEntity notificationStatus = userMessageLog.getNotificationStatus();
@@ -217,7 +217,7 @@ public class UpdateRetryLoggingService {
         }
 
         userMessageLogService.setMessageAsSendFailure(userMessage, userMessageLog);
-        messageRetentionService.deletePayloadOnSendFailure(userMessage, userMessageLog);
+       return messageRetentionService.deletePayloadOnSendFailure(userMessage, userMessageLog);
     }
 
     @Transactional

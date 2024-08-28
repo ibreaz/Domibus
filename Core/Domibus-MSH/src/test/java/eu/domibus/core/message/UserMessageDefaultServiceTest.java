@@ -11,6 +11,7 @@ import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.pmode.PModeService;
 import eu.domibus.api.pmode.PModeServiceHelper;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.usermessage.UserMessageDeleteService;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.api.util.DomibusStringUtil;
@@ -18,18 +19,13 @@ import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.core.audit.AuditService;
 import eu.domibus.core.converter.DomibusCoreMapper;
 import eu.domibus.core.converter.MessageCoreMapper;
-import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.core.jms.DispatchMessageCreator;
-import eu.domibus.core.message.acknowledge.MessageAcknowledgementDao;
-import eu.domibus.core.message.attempt.MessageAttemptDao;
 import eu.domibus.core.message.converter.MessageConverterService;
 import eu.domibus.core.message.dictionary.MessagePropertyDao;
 import eu.domibus.core.message.nonrepudiation.NonRepudiationService;
 import eu.domibus.core.message.nonrepudiation.SignalMessageRawEnvelopeDao;
 import eu.domibus.core.message.nonrepudiation.UserMessageRawEnvelopeDao;
 import eu.domibus.core.message.pull.PullMessageService;
-import eu.domibus.core.message.signal.SignalMessageDao;
-import eu.domibus.core.message.signal.SignalMessageLogDao;
 import eu.domibus.core.message.splitandjoin.MessageGroupDao;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.core.plugin.routing.RoutingService;
@@ -39,7 +35,6 @@ import eu.domibus.messaging.MessageConstants;
 import mockit.*;
 import mockit.integration.junit4.JMockit;
 import org.apache.commons.lang3.time.DateUtils;
-import org.hibernate.Session;
 import org.junit.Assert;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -53,7 +48,8 @@ import java.util.*;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MESSAGE_DOWNLOAD_MAX_SIZE;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RESEND_BUTTON_ENABLED_RECEIVED_MINUTES;
-import static eu.domibus.core.message.UserMessageDefaultService.*;
+import static eu.domibus.core.message.UserMessageDefaultService.MIME_TYPE;
+import static eu.domibus.core.message.UserMessageDefaultService.PAYLOAD_NAME;
 import static org.junit.Assert.assertNotNull;
 
 /**
@@ -88,16 +84,10 @@ public class UserMessageDefaultServiceTest {
     private UserMessageLogDao userMessageLogDao;
 
     @Injectable
-    private SignalMessageLogDao signalMessageLogDao;
-
-    @Injectable
     private UserMessageLogDefaultService userMessageLogService;
 
     @Injectable
     private UserMessageServiceHelper userMessageServiceHelper;
-
-    @Injectable
-    private SignalMessageDao signalMessageDao;
 
     @Injectable
     private BackendNotificationService backendNotificationService;
@@ -157,16 +147,7 @@ public class UserMessageDefaultServiceTest {
     private PlatformTransactionManager transactionManager;
 
     @Injectable
-    private MessageAttemptDao messageAttemptDao;
-
-    @Injectable
-    private ErrorLogService errorLogService;
-
-    @Injectable
     private MessagePropertyDao propertyDao;
-
-    @Injectable
-    private MessageAcknowledgementDao messageAcknowledgementDao;
 
     @Injectable
     NonRepudiationService nonRepudiationService;
@@ -202,13 +183,13 @@ public class UserMessageDefaultServiceTest {
     EntityManager em;
 
     @Injectable
-    private MessagesLogService messagesLogService;
-
-    @Injectable
     private FileServiceUtil fileServiceUtil;
 
     @Injectable
     private DomibusStringUtil domibusStringUtil;
+
+    @Injectable
+    private UserMessageDeleteService userMessageDeleteService;
 
     @Test
     public void testGetFinalRecipient(@Injectable final UserMessage userMessage) {
@@ -369,62 +350,6 @@ public class UserMessageDefaultServiceTest {
         Assert.assertNotNull(failedMessage);
     }
 
-    @Test
-    public void testDeleteMessages(@Injectable UserMessageLogDto uml1,
-                                   @Injectable UserMessageLogDto uml2,
-                                   @Injectable Session session) {
-        List<UserMessageLogDto> userMessageLogDtos = Arrays.asList(uml1, uml2);
-        List<String> filenames = new ArrayList<>();
-        filenames.add("file1");
-        new Expectations() {{
-            uml1.getEntityId();
-            result = 1L;
-            uml2.getEntityId();
-            result = 2L;
-            em.unwrap(Session.class);
-            result = session;
-
-            partInfoService.findFileSystemPayloadFilenames((List<Long>) any);
-            result = filenames;
-
-            userMessageLogDao.deleteMessageLogs((List<Long>) any);
-            result = 1;
-            signalMessageLogDao.deleteMessageLogs((List<Long>) any);
-            result = 1;
-            signalMessageRawEnvelopeDao.deleteMessages((List<Long>) any);
-            result = 1;
-            receiptDao.deleteReceipts((List<Long>) any);
-            result = 1;
-            signalMessageDao.deleteMessages((List<Long>) any);
-            result = 1;
-            userMessageRawEnvelopeDao.deleteMessages((List<Long>) any);
-            result = 1;
-            messageAttemptDao.deleteAttemptsByMessageIds((List<Long>) any);
-            result = 1;
-
-            errorLogService.deleteErrorLogsByMessageIdInError((List<Long>) any);
-            result = 1;
-
-            messageAcknowledgementDao.deleteMessageAcknowledgementsByMessageIds((List<Long>) any);
-            result = 1;
-
-            userMessageDao.deleteMessages((List<Long>) any);
-            result = 1;
-        }};
-
-        userMessageDefaultService.deleteMessages(userMessageLogDtos);
-
-        new FullVerifications() {{
-            session.setJdbcBatchSize(BATCH_SIZE);
-
-            backendNotificationService.notifyMessageDeleted((List<UserMessageLogDto>) any);
-
-            partInfoService.deletePayloadFiles(filenames);
-
-            em.flush();
-            times = 2;
-        }};
-    }
 
     @Test
     public void test_sendEnqueued(final @Injectable UserMessageLog userMessageLog,

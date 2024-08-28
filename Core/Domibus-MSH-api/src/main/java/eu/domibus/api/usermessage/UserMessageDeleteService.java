@@ -1,7 +1,6 @@
 package eu.domibus.api.usermessage;
 
 import eu.domibus.api.model.MSHRole;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -11,13 +10,10 @@ import java.util.List;
  */
 public interface UserMessageDeleteService {
 
-    @Transactional
     Runnable deleteFailedMessage(String messageId);
 
-    @Transactional
     Runnable deleteMessageNotInFinalStatus(String messageId, MSHRole mshRole);
 
-    @Transactional
     Runnable deleteMessageInFinalStatus(String messageId, MSHRole mshRole);
 
     /**
@@ -30,6 +26,5 @@ public interface UserMessageDeleteService {
 
     List<String> deleteMessagesInFinalStatusDuringPeriod(Long start, Long end, String originalUser);
 
-    @Transactional
     void deleteMessagesWithIDs(List<Long> ids);
 }

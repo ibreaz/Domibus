@@ -5,13 +5,12 @@ import eu.domibus.api.ebms3.Ebms3Constants;
 import eu.domibus.api.model.SignalMessage;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.party.PartyService;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.usermessage.UserMessageDeleteService;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.common.model.configuration.Agreement;
 import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageLogDao;
-import eu.domibus.core.message.dictionary.ActionDictionaryService;
 import eu.domibus.core.message.dictionary.PartyIdDao;
 import eu.domibus.core.message.signal.SignalMessageDao;
 import eu.domibus.core.message.signal.SignalMessageLogDao;
@@ -81,6 +80,9 @@ public class TestServiceTest {
 
     @Injectable
     private PartyIdDao partyIdDao;
+
+    @Injectable
+    private UserMessageDeleteService userMessageDeleteService;
 
     @Rule
     public ExpectedException thrown = ExpectedException.none();

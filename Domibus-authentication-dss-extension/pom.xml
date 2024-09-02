@@ -319,7 +319,7 @@
                                     </excludes>
                                     <!-- These are exceptions to the excludes. Allow only correct version of BC-->
                                     <includes>
-                                        <include>org.bouncycastle:*:[1.78]</include>
+                                        <include>org.bouncycastle:*:[${bouncycastle.version}]</include>
                                     </includes>
                                 </bannedDependencies>
                             </rules>

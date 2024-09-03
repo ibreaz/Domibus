@@ -165,7 +165,8 @@
         <!--  Enable for business log: uncomment this -->
 <!--        <appender-ref ref="business_file"/>-->
     </logger>
-
+    <logger name="org.hibernate.SQL" additivity="false" level="DEBUG" />
+    <logger name="org.hibernate.type" additivity="false" level="TRACE" />
     <!-- Statistics log: uncomment this-->
 <!--    <logger name="eu.domibus.statistic" level="INFO" additivity="false">-->
 <!--        <appender-ref ref="statistic_file"/>-->

@@ -165,8 +165,6 @@
         <!--  Enable for business log: uncomment this -->
 <!--        <appender-ref ref="business_file"/>-->
     </logger>
-    <logger name="org.hibernate.SQL" additivity="false" level="DEBUG" />
-    <logger name="org.hibernate.type" additivity="false" level="TRACE" />
     <logger name="org.springframework.jdbc.core.JdbcTemplate" level="DEBUG" />
     <logger name="org.hibernate.type.descriptor.sql.BasicBinder" level="TRACE" />
     <!-- Statistics log: uncomment this-->

@@ -1066,4 +1066,19 @@ public class CertificateServiceImplTest {
         assertEquals(0, list.size());
     }
 
+    @Test
+    void testCopyStoreContent(@Tested CertificateHelper realCertificateHelper) throws Exception {
+        String storePassword = "test123";
+
+        try (InputStream inputStream = this.getClass().getClassLoader().getResourceAsStream("keystores/mixed.jks")) {
+            byte[] contentBytes = inputStream.readAllBytes();
+            KeyStoreContentInfo storeInfo = realCertificateHelper.createStoreContentInfo("srcStore", "mixed.jks", contentBytes, storePassword, false);
+            KeyStore srcStore = certificateService.loadStore(storeInfo);
+
+            KeyStore destStore = realCertificateHelper.getNewKeystore("JKS");
+            certificateService.copyStoreContent(srcStore, destStore, storePassword, storePassword);
+            Assertions.assertEquals(2, Collections.list(destStore.aliases()).size());
+        }
+    }
+
 }

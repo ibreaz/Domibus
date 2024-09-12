@@ -516,6 +516,14 @@ public interface DomibusPropertyMetadataManagerSPI {
     String DOMIBUS_DISTRIBUTED_CACHE_MEMBERS = "domibus.cache.distributed.members";
     //End distributed cache properties
 
+
     String DOMIBUS_MESSAGE_TEST_DELIVERY = "domibus.message.test.notification";
+
+    // Start of owasp properties
+    String DOMIBUS_OWASP_REPORT_FILE_LOCATION = "domibus.owasp.report.file.location";
+
+    String DOMIBUS_OWASP_REPORT_PREVIOUS_FILE_LOCATION = "domibus.owasp.previous.report.file.location";
+
+    // Start of owasp properties
 
 }

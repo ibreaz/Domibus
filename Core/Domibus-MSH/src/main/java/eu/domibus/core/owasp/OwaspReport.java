@@ -1,4 +1,4 @@
-package eu.domibus.test;
+package eu.domibus.core.owasp;
 
 import java.util.List;
 

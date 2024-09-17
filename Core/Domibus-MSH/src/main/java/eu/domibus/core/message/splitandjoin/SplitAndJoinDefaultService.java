@@ -182,13 +182,13 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
         messageGroupEntity.setMessageSize(BigInteger.valueOf(sourceMessageFile.length()));
         if (compression) {
             final File compressSourceMessage = compressSourceMessage(sourceMessageFileName);
-            LOG.debug("Deleting file [{}]", sourceMessageFile);
+            LOG.info("Deleting file [{}]", sourceMessageFile);
             final boolean sourceDeleteSuccessful = sourceMessageFile.delete();
             if (!sourceDeleteSuccessful) {
                 LOG.warn("Could not delete uncompressed source file [{}]", sourceMessageFile);
             }
 
-            LOG.debug("Using [{}] as source message file ", compressSourceMessage);
+            LOG.info("Using [{}] as source message file ", compressSourceMessage);
             sourceMessageFile = compressSourceMessage;
             messageGroupEntity.setCompressedMessageSize(BigInteger.valueOf(compressSourceMessage.length()));
             messageGroupEntity.setCompressionAlgorithm(MessageConstants.COMPRESSION_PROPERTY_VALUE);
@@ -203,7 +203,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
         try {
             userMessageExchangeConfiguration = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING);
             String pModeKey = userMessageExchangeConfiguration.getPmodeKey();
-            LOG.debug("PMode key found : [{}]", pModeKey);
+            LOG.info("PMode key found : [{}]", pModeKey);
             legConfiguration = pModeProvider.getLegConfiguration(pModeKey);
         } catch (EbMS3Exception e) {
             throw new SplitAndJoinException("Could not get LegConfiguration", e);
@@ -216,12 +216,12 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
             throw new SplitAndJoinException("Could not split SourceMessage " + sourceMessageFileName, e);
         }
         messageGroupEntity.setFragmentCount(Long.valueOf(fragmentFiles.size()));
-        LOG.debug("Deleting source file [{}]", sourceMessageFile);
+        LOG.info("Deleting source file [{}]", sourceMessageFile);
         final boolean deleteSuccessful = sourceMessageFile.delete();
         if (!deleteSuccessful) {
             LOG.warn("Could not delete source file [{}]", sourceMessageFile);
         }
-        LOG.debug("Finished deleting source file [{}]", sourceMessageFile);
+        LOG.info("Finished deleting source file [{}]", sourceMessageFile);
 
         final ContentType contentType = ContentType.parse(contentTypeString);
         MessageHeaderEntity messageHeaderEntity = new MessageHeaderEntity();
@@ -234,12 +234,12 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
         attachmentCleanupService.cleanAttachments(sourceMessageRequest);
 
-        LOG.debug("Finished processing source message file");
+        LOG.info("Finished processing source message file");
     }
 
     @Override
     public void rejoinSourceMessage(String groupId, String sourceMessageFile, String backendName) {
-        LOG.debug("Rejoining SourceMessage for group [{}]", groupId);
+        LOG.info("Rejoining SourceMessage for group [{}]", groupId);
 
         final SOAPMessage sourceRequest = rejoinSourceMessage(groupId, new File(sourceMessageFile));
         Ebms3MessagingWithSecurityProfileMetadata ebms3MessagingWithSecurityProfileMetadata = messageUtil.getMessagingWithSecurityProfileMetadata(sourceRequest);
@@ -264,7 +264,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
         userMessageService.scheduleSourceMessageReceipt(sourceMessageId, userMessageExchangeContext.getReversePmodeKey());
 
-        LOG.debug("Finished rejoining SourceMessage for group [{}]", groupId);
+        LOG.info("Finished rejoining SourceMessage for group [{}]", groupId);
     }
 
     @Override
@@ -319,7 +319,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
     @Override
     public File rejoinMessageFragments(String groupId) {
-        LOG.debug("Rejoining the SourceMessage for group [{}]", groupId);
+        LOG.info("Rejoining the SourceMessage for group [{}]", groupId);
 
         final MessageGroupEntity messageGroupEntity = messageGroupDao.findByGroupId(groupId);
         if (messageGroupEntity == null) {
@@ -346,13 +346,13 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
         }
 
         final File sourceMessageFile = mergeSourceFile(fragmentFilesInOrder, messageGroupEntity);
-        LOG.debug("Rejoined the SourceMessage for group [{}] into file [{}] of length [{}]", groupId, sourceMessageFile, sourceMessageFile.length());
+        LOG.info("Rejoined the SourceMessage for group [{}] into file [{}] of length [{}]", groupId, sourceMessageFile, sourceMessageFile.length());
 
         return sourceMessageFile;
     }
 
     protected SOAPMessage rejoinSourceMessage(String groupId, File sourceMessageFile) {
-        LOG.debug("Creating the SOAPMessage for group [{}] from file [{}] ", groupId, sourceMessageFile);
+        LOG.info("Creating the SOAPMessage for group [{}] from file [{}] ", groupId, sourceMessageFile);
 
         final MessageGroupEntity messageGroupEntity = messageGroupDao.findByGroupIdWithMessageHeader(groupId);
         final String contentType = createContentType(messageGroupEntity.getMessageHeaderEntity().getBoundary(), messageGroupEntity.getMessageHeaderEntity().getStart());
@@ -361,23 +361,23 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
     }
 
     public SOAPMessage getUserMessage(File sourceMessageFileName, String contentTypeString) {
-        LOG.debug("Parsing the SOAPMessage from file [{}]", sourceMessageFileName);
+        LOG.info("Parsing the SOAPMessage from file [{}]", sourceMessageFileName);
 
         try (InputStream rawInputStream = new FileInputStream(sourceMessageFileName)) {
             MessageImpl messageImpl = new MessageImpl();
             final String temporaryDirectoryLocation = domibusPropertyProvider.getProperty(PayloadFileStorage.TEMPORARY_ATTACHMENT_STORAGE_LOCATION);
-            LOG.debug("Using temporaryDirectoryLocation for attachments [{}]", temporaryDirectoryLocation);
+            LOG.info("Using temporaryDirectoryLocation for attachments [{}]", temporaryDirectoryLocation);
             messageImpl.put(AttachmentDeserializer.ATTACHMENT_DIRECTORY, temporaryDirectoryLocation);
             messageImpl.setContent(InputStream.class, rawInputStream);
             messageImpl.put(Message.CONTENT_TYPE, contentTypeString);
 
-            LOG.debug("Start initializeAttachments");
+            LOG.info("Start initializeAttachments");
             new AttachmentDeserializer(messageImpl).initializeAttachments();
-            LOG.debug("End initializeAttachments");
+            LOG.info("End initializeAttachments");
 
-            LOG.debug("Start createUserMessage");
+            LOG.info("Start createUserMessage");
             final SOAPMessage soapMessage = soapUtil.createUserMessage(messageImpl);
-            LOG.debug("End createUserMessage");
+            LOG.info("End createUserMessage");
 
             return soapMessage;
         } catch (Exception e) {
@@ -393,7 +393,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
     @Override
     public void setUserMessageFragmentAsFailed(String messageId) {
-        LOG.debug("Setting the UserMessage fragment [{}] as failed", messageId);
+        LOG.info("Setting the UserMessage fragment [{}] as failed", messageId);
 
         final UserMessage userMessage = userMessageDao.findByMessageId(messageId, MSHRole.RECEIVING);
         if (userMessage == null) {
@@ -408,7 +408,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
         }
         final MessageStatus messageStatus = messageLog.getMessageStatus();
         if (MessageStatus.ACKNOWLEDGED == messageStatus || MessageStatus.SEND_FAILURE == messageStatus) {
-            LOG.debug("UserMessage fragment [{}] was not scheduled to be marked as failed: status is [{}]", messageId, messageStatus);
+            LOG.info("UserMessage fragment [{}] was not scheduled to be marked as failed: status is [{}]", messageId, messageStatus);
             return;
         }
 
@@ -418,7 +418,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
     @Transactional(propagation = Propagation.REQUIRED)
     @Override
     public void handleSourceMessageSignalError(String messageId) {
-        LOG.debug("SplitAndJoin handleSourceMessageSignalError for message [{}]", messageId);
+        LOG.info("SplitAndJoin handleSourceMessageSignalError for message [{}]", messageId);
 
         sendSplitAndJoinFailed(messageId);
     }
@@ -440,7 +440,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
             LOG.trace("No send expired groups found");
             return;
         }
-        LOG.debug("Found send expired groups [{}]", sendExpiredGroups);
+        LOG.info("Found send expired groups [{}]", sendExpiredGroups);
         sendExpiredGroups.forEach(this::setSendGroupAsExpired);
 
         LOG.trace("Finished handling expired send groups");
@@ -451,7 +451,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
     }
 
     protected void setSendGroupAsExpired(MessageGroupEntity messageGroupEntity) {
-        LOG.debug("Setting the group [{}] as expired", messageGroupEntity.getGroupId());
+        LOG.info("Setting the group [{}] as expired", messageGroupEntity.getGroupId());
         messageGroupEntity.setExpired(true);
         messageGroupDao.update(messageGroupEntity);
         userMessageService.scheduleSplitAndJoinSendFailed(messageGroupEntity.getGroupId(), String.format("Message group [%s] has expired", messageGroupEntity.getGroupId()));
@@ -468,7 +468,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
             LOG.trace("No received expired groups found");
             return;
         }
-        LOG.debug("Found received expired groups [{}]", receivedExpiredGroups);
+        LOG.info("Found received expired groups [{}]", receivedExpiredGroups);
         receivedExpiredGroups.forEach(this::setReceivedGroupAsExpired);
 
         LOG.trace("Finished handling expired received groups");
@@ -501,7 +501,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
             throw new SplitAndJoinException("Error getting the pmodeKey", e);
         }
         if (legConfiguration.getSplitting() == null) {
-            LOG.debug("Could no find Splitting configuration");
+            LOG.info("Could no find Splitting configuration");
             return false;
         }
 
@@ -514,7 +514,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
         }
         final boolean messageExpired = isMessageExpired(userMessage.getMessageId(), userMessageLog.getReceived(), joinInterval);
         if (messageExpired) {
-            LOG.debug("Message group [{}] is expired", groupId);
+            LOG.info("Message group [{}] is expired", groupId);
             return true;
         }
         return false;
@@ -524,9 +524,9 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
         final LocalDateTime now = LocalDateTime.now();
         final LocalDateTime messageCreationTime = new Timestamp(messageCreationDate.getTime()).toLocalDateTime();
 
-        LOG.debug("Checking if the (current time [{}] - message [{}] creationTime  time [{}]) > join interval [{}]", now, messageId, messageCreationTime, joinInterval);
+        LOG.info("Checking if the (current time [{}] - message [{}] creationTime  time [{}]) > join interval [{}]", now, messageId, messageCreationTime, joinInterval);
         if (Duration.between(messageCreationTime, now).toMinutes() > joinInterval) {
-            LOG.debug("Message [{}] creationTime [{}] is > join interval [{}]", messageId, messageCreationTime, joinInterval);
+            LOG.info("Message [{}] creationTime [{}] is > join interval [{}]", messageId, messageCreationTime, joinInterval);
             return true;
         }
         return false;
@@ -536,7 +536,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
         final String groupId = messageGroupEntity.getGroupId();
         final List<UserMessage> fragments = userMessageDao.findUserMessageByGroupId(groupId);
         if (CollectionUtils.isEmpty(fragments)) {
-            LOG.debug("No fragments found for group [{}]", groupId);
+            LOG.info("No fragments found for group [{}]", groupId);
             return false;
         }
 
@@ -548,7 +548,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
     @Transactional
     @Override
     public void splitAndJoinSendFailed(final String groupId, final String errorDetail) {
-        LOG.debug("SplitAndJoin send failed for group [{}]", groupId);
+        LOG.info("SplitAndJoin send failed for group [{}]", groupId);
 
         sendSplitAndJoinFailed(groupId);
 
@@ -556,7 +556,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
         groupUserMessages.forEach(userMessage ->
                 userMessageService.scheduleSetUserMessageFragmentAsFailed(userMessage.getMessageId(), userMessage.getMshRole().getRole()));
 
-        LOG.debug("Creating error entry for message [{}]", groupId);
+        LOG.info("Creating error entry for message [{}]", groupId);
         errorLogService.createErrorLog(groupId, ErrorCode.EBMS_0004, "[SPLIT] " + errorDetail, MSHRole.SENDING, groupUserMessages.stream().findAny().orElse(null));
     }
 
@@ -569,11 +569,11 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
         }
 
         if (BooleanUtils.isTrue(messageGroupEntity.getRejected())) {
-            LOG.debug("The group [{}] is already marked as rejected", groupId);
+            LOG.info("The group [{}] is already marked as rejected", groupId);
             return;
         }
 
-        LOG.debug("Marking the group [{}] as rejected", groupId);
+        LOG.info("Marking the group [{}] as rejected", groupId);
         messageGroupEntity.setRejected(true);
         messageGroupDao.update(messageGroupEntity);
 
@@ -584,7 +584,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
     @Transactional
     @Override
     public void splitAndJoinReceiveFailed(final String groupId, final String sourceMessageId, final String ebMS3ErrorCode, final String errorDetail) {
-        LOG.debug("SplitAndJoin receiving failed for group [{}]", groupId);
+        LOG.info("SplitAndJoin receiving failed for group [{}]", groupId);
 
         final MessageGroupEntity messageGroupEntity = messageGroupDao.findByGroupId(groupId);
         if (messageGroupEntity == null) {
@@ -592,7 +592,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
             return;
         }
 
-        LOG.debug("Marking the group [{}] as rejected", groupId);
+        LOG.info("Marking the group [{}] as rejected", groupId);
         messageGroupEntity.setRejected(true);
         messageGroupDao.update(messageGroupEntity);
 
@@ -604,7 +604,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
         messageRetentionService.scheduleDeleteMessages(userMessageFragments);
 
         if (StringUtils.isNotEmpty(sourceMessageId)) {
-            LOG.debug("Scheduling sending the Signal error for SourceMessage [{}]", sourceMessageId);
+            LOG.info("Scheduling sending the Signal error for SourceMessage [{}]", sourceMessageId);
 
             final UserMessage messageFragment = userMessageFragments.iterator().next();
             MessageExchangeConfiguration userMessageExchangeContext;
@@ -619,23 +619,23 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
     @Override
     public synchronized void incrementSentFragments(String groupId) {
-        LOG.debug("Incrementing the sentFragments count for group [{}]", groupId);
+        LOG.info("Incrementing the sentFragments count for group [{}]", groupId);
 
         final MessageGroupEntity groupEntity = messageGroupDao.findByGroupId(groupId);
         groupEntity.incrementSentFragments();
         messageGroupDao.update(groupEntity);
-        LOG.debug("Sent fragments [{}] out of [{}] for group [{}]", groupEntity.getSentFragments(), groupEntity.getFragmentCount(), groupId);
+        LOG.info("Sent fragments [{}] out of [{}] for group [{}]", groupEntity.getSentFragments(), groupEntity.getFragmentCount(), groupId);
     }
 
     @Override
     public synchronized void incrementReceivedFragments(String groupId, String backendName) {
-        LOG.debug("Incrementing receivedFragments count for group [{}]", groupId);
+        LOG.info("Incrementing receivedFragments count for group [{}]", groupId);
 
         final MessageGroupEntity groupEntity = messageGroupDao.findByGroupId(groupId);
         groupEntity.incrementReceivedFragments();
         messageGroupDao.update(groupEntity);
 
-        LOG.debug("Received fragments [{}] out of expected [{}] for group [{}]", groupEntity.getReceivedFragments(), groupEntity.getFragmentCount(), groupEntity.getGroupId());
+        LOG.info("Received fragments [{}] out of expected [{}] for group [{}]", groupEntity.getReceivedFragments(), groupEntity.getFragmentCount(), groupEntity.getGroupId());
 
         if (groupEntity.getReceivedFragments().equals(groupEntity.getFragmentCount())) {
             LOG.info("All fragment files received for group [{}], scheduling the source message rejoin", groupEntity.getGroupId());
@@ -646,7 +646,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
     protected File compressSourceMessage(String fileName) {
         String compressedFileName = fileName + ".zip";
-        LOG.debug("Compressing the source message file [{}] to [{}]", fileName, compressedFileName);
+        LOG.info("Compressing the source message file [{}] to [{}]", fileName, compressedFileName);
         try (GZIPOutputStream out = new GZIPOutputStream(new BufferedOutputStream(new FileOutputStream(compressedFileName)));
              FileInputStream sourceMessageInputStream = new FileInputStream(fileName)) {
             byte[] buffer = new byte[PayloadPersistence.DEFAULT_BUFFER_SIZE];
@@ -658,13 +658,13 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
             LOG.error("Could not compress the message content to file " + fileName);
             throw new Fault(e);
         }
-        LOG.debug("Finished compressing the source message file [{}] to [{}]", fileName, compressedFileName);
+        LOG.info("Finished compressing the source message file [{}] to [{}]", fileName, compressedFileName);
         return new File(compressedFileName);
     }
 
 
     protected List<String> splitSourceMessage(File sourceMessageFile, int fragmentSizeInMB) throws IOException {
-        LOG.debug("Source file [{}] will be split into fragments", sourceMessageFile);
+        LOG.info("Source file [{}] will be split into fragments", sourceMessageFile);
 
         final long sourceSize = sourceMessageFile.length();
         long fragmentSizeInBytes = fragmentSizeInMB * MB_IN_BYTES;
@@ -697,7 +697,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
     protected List<String> splitSourceFileIntoFragments(File sourceMessageFile, File storageDirectory, long fragmentCount, long bytesPerSplit, long remainingBytes) throws IOException {
         List<String> result = new ArrayList<>();
 
-        LOG.debug("Splitting SourceMessage [{}] into [{}] fragments, bytesPerSplit [{}], remainingBytes [{}]", sourceMessageFile, fragmentCount, bytesPerSplit, remainingBytes);
+        LOG.info("Splitting SourceMessage [{}] into [{}] fragments, bytesPerSplit [{}], remainingBytes [{}]", sourceMessageFile, fragmentCount, bytesPerSplit, remainingBytes);
 
         int maxReadBufferSize = PayloadPersistence.DEFAULT_BUFFER_SIZE;
         try (RandomAccessFile raf = new RandomAccessFile(sourceMessageFile, "r")) {
@@ -720,7 +720,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
     }
 
     protected void saveFragmentPayload(long bytesPerSplit, int maxReadBufferSize, RandomAccessFile raf, final String fragmentFileName) throws IOException {
-        LOG.debug("Saving fragment file [{}]", fragmentFileName);
+        LOG.info("Saving fragment file [{}]", fragmentFileName);
 
         try (final FileOutputStream fileOutputStream = new FileOutputStream(fragmentFileName);
              BufferedOutputStream bw = new BufferedOutputStream(fileOutputStream)) {
@@ -753,7 +753,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
     protected String createContentType(String boundary, String start) {
         final String contentType = "multipart/related; type=\"application/soap+xml\"; boundary=" + boundary + "; start=" + start + "; start-info=\"application/soap+xml\"";
-        LOG.debug("Created contentType [{}]", contentType);
+        LOG.info("Created contentType [{}]", contentType);
         return contentType;
     }
 
@@ -771,7 +771,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
         final File outputFile = new File(outputFileName);
 
-        LOG.debug("Merging files [{}] for group [{}] into file [{}]", fragmentFilesInOrder, messageGroupEntity.getGroupId(), outputFile);
+        LOG.info("Merging files [{}] for group [{}] into file [{}]", fragmentFilesInOrder, messageGroupEntity.getGroupId(), outputFile);
 
         try (OutputStream mergingStream = new FileOutputStream(outputFile)) {
             mergeFiles(fragmentFilesInOrder, mergingStream);
@@ -784,9 +784,9 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
         final File decompressedSourceFile = new File(sourceFileName);
         try {
-            LOG.debug("Decompressing SourceMessage file [{}] into file [{}]", outputFile, decompressedSourceFile);
+            LOG.info("Decompressing SourceMessage file [{}] into file [{}]", outputFile, decompressedSourceFile);
             decompressGzip(outputFile, decompressedSourceFile);
-            LOG.debug("Deleting file [{}]", outputFile);
+            LOG.info("Deleting file [{}]", outputFile);
             final boolean delete = outputFile.delete();
             if (!delete) {
                 LOG.warn("Could not delete file [{}]", outputFile);
@@ -823,7 +823,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
         MessageGroupEntity messageGroupEntity = messageGroupDao.findByGroupId(ebms3MessageFragmentType.getGroupId());
 
         if (messageGroupEntity == null) {
-            LOG.debug("Creating messageGroupEntity");
+            LOG.info("Creating messageGroupEntity");
 
             messageGroupEntity = new MessageGroupEntity();
             MessageHeaderEntity messageHeaderEntity = new MessageHeaderEntity();

@@ -29,7 +29,7 @@ public class MessageGroupDefaultService implements MessageGroupService {
     @Transactional(propagation = Propagation.REQUIRED)
     @Override
     public void setSourceMessageId(String sourceMessageId, String groupId) {
-        LOG.debug("Updating the SourceMessage id [{}] for group [{}]", sourceMessageId, groupId);
+        LOG.info("Updating the SourceMessage id [{}] for group [{}]", sourceMessageId, groupId);
         final MessageGroupEntity messageGroupEntity = messageGroupDao.findByGroupId(groupId);
         final UserMessage sourceMessage = userMessageDao.findByMessageId(sourceMessageId, MSHRole.RECEIVING);
         messageGroupEntity.setSourceMessage(sourceMessage);

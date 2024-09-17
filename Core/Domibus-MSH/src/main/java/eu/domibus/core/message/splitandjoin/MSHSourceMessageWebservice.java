@@ -67,7 +67,7 @@ public class MSHSourceMessageWebservice implements Provider<SOAPMessage> {
     @WebResult(name = "soapMessageResult")
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public SOAPMessage invoke(final SOAPMessage request) {
-        LOG.debug("Processing SourceMessage request");
+        LOG.info("Processing SourceMessage request");
 
 
         final String domain = getPropertyValueFromRequest(DomainContextProvider.HEADER_DOMIBUS_DOMAIN);
@@ -79,7 +79,7 @@ public class MSHSourceMessageWebservice implements Provider<SOAPMessage> {
         final boolean compression = Boolean.valueOf(getPropertyValueFromRequest(MSHDispatcher.HEADER_DOMIBUS_SPLITTING_COMPRESSION));
         final String sourceMessageFileName = getPropertyValueFromRequest(MSHSourceMessageWebservice.SOURCE_MESSAGE_FILE);
 
-        LOG.debug("Parsing the SourceMessage from file [{}]", sourceMessageFileName);
+        LOG.info("Parsing the SourceMessage from file [{}]", sourceMessageFileName);
 
         SOAPMessage userMessageRequest = null;
         UserMessage userMessage = null;
@@ -91,7 +91,7 @@ public class MSHSourceMessageWebservice implements Provider<SOAPMessage> {
             LOG.error("Error getting the Messaging object from the SOAPMessage", e);
             throw new WebServiceException(e);
         }
-        LOG.debug("Finished parsing the SourceMessage from file [{}]", sourceMessageFileName);
+        LOG.info("Finished parsing the SourceMessage from file [{}]", sourceMessageFileName);
 
         SOAPMessage finalUserMessageRequest = userMessageRequest;
 
@@ -110,7 +110,7 @@ public class MSHSourceMessageWebservice implements Provider<SOAPMessage> {
             SOAPMessage responseMessage = xmlUtil.getMessageFactorySoap12().createMessage();
             responseMessage.saveChanges();
 
-            LOG.debug("Finished processing SourceMessage request");
+            LOG.info("Finished processing SourceMessage request");
             return responseMessage;
         } catch (Exception e) {
             throw new WebServiceException(e);

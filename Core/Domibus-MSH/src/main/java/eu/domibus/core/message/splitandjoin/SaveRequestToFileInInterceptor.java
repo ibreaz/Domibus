@@ -77,11 +77,11 @@ public class SaveRequestToFileInInterceptor extends AbstractPhaseInterceptor<Mes
         String fileName = splitAndJoinService.generateSourceFileName(temporaryDirectoryLocation);
 
         try (InputStream in = message.getContent(InputStream.class)) {
-            LOG.debug("Start copying message [{}] to file [{}]", messageId, fileName);
+            LOG.info("Start copying message [{}] to file [{}]", messageId, fileName);
 
             Files.copy(in, Paths.get(fileName));
 
-            LOG.debug("Finished copying message [{}] to file [{}]", messageId, fileName);
+            LOG.info("Finished copying message [{}] to file [{}]", messageId, fileName);
         } catch (IOException e) {
             LOG.error("Could not store message into temporary location [{}]", temporaryDirectoryLocation, e);
             throw new Fault(e);
@@ -119,7 +119,7 @@ public class SaveRequestToFileInInterceptor extends AbstractPhaseInterceptor<Mes
             String soapContent = StringUtils.replace(soapEnvelopeTemplate, "{boundary}", boundary);
             LOG.trace("New soapContent [{}]", soapContent);
 
-            LOG.debug("Replacing Soap envelope content");
+            LOG.info("Replacing Soap envelope content");
             message.setContent(InputStream.class, IOUtils.toInputStream(soapContent, "UTF-8"));
         }
     }

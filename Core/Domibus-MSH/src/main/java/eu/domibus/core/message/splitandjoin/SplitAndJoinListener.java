@@ -70,7 +70,7 @@ public class SplitAndJoinListener implements MessageListener {
             }
 
             String messageType = message.getStringProperty(UserMessageService.MSG_TYPE);
-            LOG.debug("Processing splitAndJoin message [{}]", messageType);
+            LOG.info("Processing splitAndJoin message [{}]", messageType);
 
             LOG.putMDC(DomibusLogger.MDC_MESSAGE_ROLE, MSHRole.RECEIVING.name());
             if (StringUtils.equals(messageType, UserMessageService.COMMAND_SOURCE_MESSAGE_REJOIN_FILE)) {

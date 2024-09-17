@@ -17,7 +17,7 @@ public class LargeMessageSenderListener extends AbstractMessageSenderListener {
 
     @Override
     public void onMessage(final Message message) {
-        LOG.debug("Processing large message [{}]", message);
+        LOG.info("Processing large message [{}]", message);
         super.onMessage(message);
     }
 

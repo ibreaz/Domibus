@@ -97,7 +97,7 @@ public class SourceMessageSender implements MessageSender {
         String messageId = userMessage.getMessageId();
         LOG.putMDC(DomibusLogger.MDC_MESSAGE_ID, messageId);
 
-        LOG.debug("Sending SourceMessage");
+        LOG.info("Sending SourceMessage");
 
         MessageAttempt attempt = new MessageAttempt();
         attempt.setMessageId(messageId);
@@ -108,7 +108,7 @@ public class SourceMessageSender implements MessageSender {
         ReliabilityChecker.CheckResult reliabilityCheck = ReliabilityChecker.CheckResult.SEND_FAIL;
         try {
             final String pModeKey = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING).getPmodeKey();
-            LOG.debug("PMode key found : [{}]", pModeKey);
+            LOG.info("PMode key found : [{}]", pModeKey);
             LegConfiguration legConfiguration = pModeProvider.getLegConfiguration(pModeKey);
 
             Party sendingParty = pModeProvider.getSenderParty(pModeKey);
@@ -162,7 +162,7 @@ public class SourceMessageSender implements MessageSender {
                 attempt.setUserMessageEntityId(userMessage.getEntityId());
                 messageAttemptService.create(attempt);
 
-                LOG.debug("Finished sending SourceMessage");
+                LOG.info("Finished sending SourceMessage");
             } catch (Exception ex) {
                 LOG.error("Finally exception when marking message as failed", ex);
             }

@@ -20,10 +20,10 @@ public class SplitAndJoinConfigurationService {
     public boolean mayUseSplitAndJoin(LegConfiguration legConfiguration) {
         final Splitting splitting = legConfiguration.getSplitting();
         if (splitting == null) {
-            LOG.debug("SplitAndJoin is not applicable for the leg [{}]", legConfiguration);
+            LOG.info("SplitAndJoin is not applicable for the leg [{}]", legConfiguration);
             return false;
         }
-        LOG.debug("SplitAndJoin is applicable for the leg [{}]", legConfiguration);
+        LOG.info("SplitAndJoin is applicable for the leg [{}]", legConfiguration);
         return true;
     }
 

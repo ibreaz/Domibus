@@ -5,6 +5,7 @@ import eu.domibus.api.model.PartProperty;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.payload.persistence.PayloadPersistenceHelper;
@@ -30,13 +31,14 @@ import static org.junit.jupiter.api.Assertions.fail;
 @ExtendWith(JMockitExtension.class)
 public class PartInfoServiceImplTest {
 
-    private static final String STRING_TYPE = "string";
-
     @Tested
     private PartInfoServiceImpl partInfoService;
 
     @Injectable
     private DomibusPropertyProvider domibusPropertyProvider;
+
+    @Injectable
+    private FileServiceUtil fileServiceUtil;
 
     @Injectable
     private PartInfoDao partInfoDao;
@@ -45,7 +47,7 @@ public class PartInfoServiceImplTest {
     private PayloadPersistenceHelper payloadPersistenceHelper;
 
     @Test
-    public void clearPayloadData_empty() {
+    void clearPayloadData_empty() {
         new Expectations(partInfoService) {{
             partInfoDao.findPartInfoByUserMessageEntityId(1L);
             result = new ArrayList<>();
@@ -59,7 +61,7 @@ public class PartInfoServiceImplTest {
     }
 
     @Test
-    public void clearPayloadData_find2(@Injectable final PartInfo partInfo1,
+    void clearPayloadData_find2(@Injectable final PartInfo partInfo1,
                                        @Injectable final PartInfo partInfo2) {
         List<PartInfo> partInfos = asList(partInfo1, partInfo2);
         new Expectations(partInfoService) {{
@@ -80,7 +82,7 @@ public class PartInfoServiceImplTest {
     }
 
     @Test
-    public void testScheduleSourceMessagePayloads(@Injectable final UserMessage userMessage,
+    void testScheduleSourceMessagePayloads(@Injectable final UserMessage userMessage,
                                                   @Injectable final Domain domain,
                                                   @Injectable final PartInfo partInfo) {
 
@@ -99,23 +101,21 @@ public class PartInfoServiceImplTest {
         final boolean scheduleSourceMessagePayloads = partInfoService.scheduleSourceMessagePayloads(partInfos);
         Assertions.assertTrue(scheduleSourceMessagePayloads);
 
-        new FullVerifications() {{
-        }};
+        new FullVerifications() {};
     }
 
     @Test
-    public void testScheduleSourceMessagePayloads_noParts() {
+    void testScheduleSourceMessagePayloads_noParts() {
 
 
         final boolean scheduleSourceMessagePayloads = partInfoService.scheduleSourceMessagePayloads(null);
         Assertions.assertFalse(scheduleSourceMessagePayloads);
 
-        new FullVerifications() {{
-        }};
+        new FullVerifications() {};
     }
 
     @Test
-    public void testCheckCharset_HappyFlow() throws EbMS3Exception {
+    void testCheckCharset_HappyFlow() throws EbMS3Exception {
         UserMessage userMessage = new UserMessage();
         PartInfo partInfo = getPartInfo("MimeType", "text/xml", null);
 
@@ -123,7 +123,7 @@ public class PartInfoServiceImplTest {
     }
 
     @Test
-    public void testCheckCharset_InvalidCharset() {
+    void testCheckCharset_InvalidCharset() {
         UserMessage userMessage = new UserMessage();
         PartInfo partInfo = getPartInfo("CharacterSet", "!#InvalidCharSet");
         try {

@@ -1,5 +1,6 @@
 package eu.domibus.core.payload.persistence;
 
+import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.message.compression.CompressionService;
@@ -35,6 +36,9 @@ public class FileSystemPayloadPersistence implements PayloadPersistence {
     public static final String PAYLOAD_EXTENSION = ".payload";
 
     @Autowired
+    protected FileServiceUtil fileServiceUtil;
+
+    @Autowired
     protected PayloadFileStorageProvider storageProvider;
 
     @Autowired
@@ -67,6 +71,7 @@ public class FileSystemPayloadPersistence implements PayloadPersistence {
         LOG.debug("Saving incoming payload [{}] to file disk", partInfo.getHref());
 
         final File attachmentStore = new File(currentStorage.getStorageDirectory(), UUID.randomUUID().toString() + PAYLOAD_EXTENSION);
+        fileServiceUtil.attachFileCreationToTransaction(attachmentStore);
         partInfo.setFileName(attachmentStore.getAbsolutePath());
         try (final InputStream inputStream = partInfo.getPayloadDatahandler().getInputStream()) {
             final long fileLength = saveIncomingFileToDisk(attachmentStore, inputStream, encryptionActive);

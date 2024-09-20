@@ -2,7 +2,7 @@ package eu.domibus.core.earchive.storage;
 
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.property.DomibusPropertyProvider;
-import eu.domibus.core.util.FileSystemUtil;
+import eu.domibus.core.util.file.FileSystemUtil;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

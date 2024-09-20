@@ -5,6 +5,7 @@ import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.payload.encryption.PayloadEncryptionService;
 import eu.domibus.api.property.DomibusConfigurationService;
+import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.message.compression.CompressionService;
@@ -28,6 +29,8 @@ import java.io.InputStream;
 @ExtendWith(JMockitExtension.class)
 public class FileSystemPayloadPersistenceTest {
 
+    @Injectable
+    protected FileServiceUtil fileServiceUtil;
 
     @Injectable
     protected PayloadFileStorageProvider storageProvider;
@@ -54,7 +57,7 @@ public class FileSystemPayloadPersistenceTest {
     FileSystemPayloadPersistence fileSystemPayloadPersistence;
 
     @Test
-    public void testStoreIncomingPayload(@Injectable PartInfo partInfo,
+    void testStoreIncomingPayload(@Injectable PartInfo partInfo,
                                          @Injectable UserMessage userMessage,
                                          @Injectable PayloadFileStorage currentStorage,
                                          @Injectable LegConfiguration legConfiguration) throws IOException {
@@ -86,7 +89,7 @@ public class FileSystemPayloadPersistenceTest {
     }
 
     @Test
-    public void testSaveIncomingPayloadToDisk(@Injectable PartInfo partInfo,
+    void testSaveIncomingPayloadToDisk(@Injectable PartInfo partInfo,
                                               @Injectable PayloadFileStorage storage,
                                               @Mocked File file,
                                               @Injectable InputStream inputStream) throws IOException {
@@ -126,7 +129,7 @@ public class FileSystemPayloadPersistenceTest {
     }
 
     @Test
-    public void testStoreOutgoingPayload(@Injectable PartInfo partInfo,
+    void testStoreOutgoingPayload(@Injectable PartInfo partInfo,
                                          @Injectable UserMessage userMessage,
                                          @Injectable PayloadFileStorage currentStorage,
                                          @Injectable LegConfiguration legConfiguration,
@@ -150,7 +153,7 @@ public class FileSystemPayloadPersistenceTest {
     }
 
     @Test
-    public void testSaveOutgoingPayloadToDisk(@Injectable PartInfo partInfo,
+    void testSaveOutgoingPayloadToDisk(@Injectable PartInfo partInfo,
                                               @Injectable UserMessage userMessage,
                                               @Injectable PayloadFileStorage currentStorage,
                                               @Injectable LegConfiguration legConfiguration,

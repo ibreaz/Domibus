@@ -11,6 +11,27 @@ import java.io.InputStream;
 public interface FileServiceUtil {
 
     /**
+     * Will restore the file in case the transaction fails.
+     *
+     * @param file to be deleted
+     */
+    void attachFileModificationToTransaction(File file);
+
+    /**
+     * Will delete the file in case the transaction fails.
+     *
+     * @param file to be deleted
+     */
+    void attachFileCreationToTransaction(File file);
+
+    /**
+     * Will recreate the file in case the transaction fails.
+     *
+     * @param file to be deleted
+     */
+    void attachFileDeletionToTransaction(File file);
+
+    /**
      * Sanitizes file name by removing any references (prefixes) to full or relative path
      *
      * @return sanitized value of the file name, null if sanitization fails

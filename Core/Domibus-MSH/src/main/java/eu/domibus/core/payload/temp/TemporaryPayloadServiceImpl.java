@@ -2,6 +2,7 @@ package eu.domibus.core.payload.temp;
 
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.collections4.CollectionUtils;
@@ -33,6 +34,9 @@ public class TemporaryPayloadServiceImpl implements TemporaryPayloadService {
     @Autowired
     protected DomibusPropertyProvider domibusPropertyProvider;
 
+    @Autowired
+    protected FileServiceUtil fileServiceUtil;
+
     @Override
     public void cleanTemporaryPayloads(Domain domain) {
         final List<File> temporaryLocations = getTemporaryLocations();
@@ -63,6 +67,7 @@ public class TemporaryPayloadServiceImpl implements TemporaryPayloadService {
 
     protected void deleteFileSafely(File file) {
         try {
+            fileServiceUtil.attachFileDeletionToTransaction(file);
             final boolean deleted = file.delete();
             LOG.debug("File [{}] deleted [{}] ?", file, deleted);
         } catch (Exception e) {

@@ -15,6 +15,7 @@ import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pmode.PModeConstants;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.usermessage.UserMessageService;
+import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.Party;
@@ -86,6 +87,9 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
     public static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(SplitAndJoinDefaultService.class);
     public static final String ERROR_MESSAGE_GROUP_HAS_EXPIRED = "Group has expired";
     public static final String ERROR_GENERATING_THE_SIGNAL_SOAPMESSAGE_FOR_SOURCE_MESSAGE = "Error generating the Signal SOAPMessage for SourceMessage [";
+
+    @Autowired
+    protected FileServiceUtil fileServiceUtil;
 
     @Autowired
     protected MessageFragmentDao messageFragmentDao;
@@ -183,7 +187,8 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
         if (compression) {
             final File compressSourceMessage = compressSourceMessage(sourceMessageFileName);
             LOG.debug("Deleting file [{}]", sourceMessageFile);
-            final boolean sourceDeleteSuccessful = sourceMessageFile.delete();
+            fileServiceUtil.attachFileDeletionToTransaction(sourceMessageFile);
+            final boolean sourceDeleteSuccessful = sourceMessageFile.delete(); //todo to be done after transactions
             if (!sourceDeleteSuccessful) {
                 LOG.warn("Could not delete uncompressed source file [{}]", sourceMessageFile);
             }
@@ -217,6 +222,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
         }
         messageGroupEntity.setFragmentCount(Long.valueOf(fragmentFiles.size()));
         LOG.debug("Deleting source file [{}]", sourceMessageFile);
+        fileServiceUtil.attachFileDeletionToTransaction(sourceMessageFile);
         final boolean deleteSuccessful = sourceMessageFile.delete();
         if (!deleteSuccessful) {
             LOG.warn("Could not delete source file [{}]", sourceMessageFile);
@@ -318,6 +324,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
     }
 
     @Override
+    @Transactional(readOnly = true) // use transaction to rollback file creation
     public File rejoinMessageFragments(String groupId) {
         LOG.debug("Rejoining the SourceMessage for group [{}]", groupId);
 
@@ -347,7 +354,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
         final File sourceMessageFile = mergeSourceFile(fragmentFilesInOrder, messageGroupEntity);
         LOG.debug("Rejoined the SourceMessage for group [{}] into file [{}] of length [{}]", groupId, sourceMessageFile, sourceMessageFile.length());
-
+        fileServiceUtil.attachFileCreationToTransaction(sourceMessageFile);
         return sourceMessageFile;
     }
 
@@ -704,6 +711,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
             for (int index = 1; index <= fragmentCount; index++) {
                 final String fragmentFileName = getFragmentFileName(storageDirectory, sourceMessageFile.getName(), index);
                 result.add(fragmentFileName);
+                fileServiceUtil.attachFileCreationToTransaction(new File(fragmentFileName));
                 saveFragmentPayload(bytesPerSplit, maxReadBufferSize, raf, fragmentFileName);
             }
             if (remainingBytes > 0) {

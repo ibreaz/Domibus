@@ -11,6 +11,7 @@ import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.payload.encryption.PayloadEncryptionService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.spring.SpringContextProvider;
+import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
@@ -57,6 +58,9 @@ public class PartInfoServiceImpl implements PartInfoService {
 
     @Autowired
     private PartInfoDao partInfoDao;
+
+    @Autowired
+    private FileServiceUtil fileServiceUtil;
 
     @Autowired
     private DomibusPropertyProvider domibusPropertyProvider;
@@ -157,6 +161,7 @@ public class PartInfoServiceImpl implements PartInfoService {
                 LOG.warn("Trying to delete an empty path, filename [{}]", filename);
                 return;
             }
+            fileServiceUtil.attachFileDeletionToTransaction(path.toFile());
             Files.delete(path);
         } catch (IOException e) {
             LOG.debug("Problem deleting payload data files", e);

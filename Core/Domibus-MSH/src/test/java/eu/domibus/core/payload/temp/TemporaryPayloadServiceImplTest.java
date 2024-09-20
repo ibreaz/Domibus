@@ -2,6 +2,7 @@ package eu.domibus.core.payload.temp;
 
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.util.FileServiceUtil;
 import mockit.*;
 import mockit.integration.junit5.JMockitExtension;
 import org.apache.commons.io.filefilter.AgeFileFilter;
@@ -33,10 +34,13 @@ public class TemporaryPayloadServiceImplTest {
     TemporaryPayloadServiceImpl temporaryPayloadService;
 
     @Injectable
+    protected FileServiceUtil fileServiceUtil;
+
+    @Injectable
     protected DomibusPropertyProvider domibusPropertyProvider;
 
     @Test
-    public void cleanTemporaryPayloads(@Injectable File directory,
+    void cleanTemporaryPayloads(@Injectable File directory,
                                        @Injectable File file1,
                                        @Injectable Domain domain) {
         final Collection<File> filesToClean = new ArrayList<>();
@@ -58,7 +62,7 @@ public class TemporaryPayloadServiceImplTest {
     }
 
     @Test
-    public void deleteFileSafely(@Injectable File file) {
+    void deleteFileSafely(@Injectable File file) {
         temporaryPayloadService.deleteFileSafely(file);
 
         new Verifications() {{
@@ -67,7 +71,7 @@ public class TemporaryPayloadServiceImplTest {
     }
 
     @Test
-    public void deleteFileSafelyWhenExceptionIsThrown(@Injectable File file) {
+    void deleteFileSafelyWhenExceptionIsThrown(@Injectable File file) {
         new Expectations() {{
             file.delete();
             result = new RuntimeException();
@@ -82,7 +86,7 @@ public class TemporaryPayloadServiceImplTest {
 
 
     @Test
-    public void getRegexFileFilter(@Injectable Pattern regexPattern,
+    void getRegexFileFilter(@Injectable Pattern regexPattern,
                                    @Mocked RegexIOFileFilter regexIOFileFilterBase,
                                    @Injectable Domain domain) {
         String excludeRegex = "regexExpression";
@@ -109,7 +113,7 @@ public class TemporaryPayloadServiceImplTest {
     }
 
     @Test
-    public void getAgeFileFilter() {
+    void getAgeFileFilter() {
         int expirationThresholdInMinutes = 5000;
 
         new Expectations() {{
@@ -127,7 +131,7 @@ public class TemporaryPayloadServiceImplTest {
     }
 
     @Test
-    public void getTemporaryLocations(@Injectable File dir1,
+    void getTemporaryLocations(@Injectable File dir1,
                                       @Injectable File dir2,
                                       @Injectable Domain domain) {
         String directories = "dir1,dir2";
@@ -150,7 +154,7 @@ public class TemporaryPayloadServiceImplTest {
     }
 
     @Test
-    public void getDirectory(@Injectable File directoryFile) {
+    void getDirectory(@Injectable File directoryFile) {
         String directory = "dir1";
 
         new Expectations(temporaryPayloadService) {{
@@ -168,7 +172,7 @@ public class TemporaryPayloadServiceImplTest {
     }
 
     @Test
-    public void getDirectoryFromDomibusProperties(@Injectable File directoryFile) {
+    void getDirectoryFromDomibusProperties(@Injectable File directoryFile) {
         String directory = "dir1";
 
         new Expectations(temporaryPayloadService) {{
@@ -187,7 +191,7 @@ public class TemporaryPayloadServiceImplTest {
     }
 
     @Test
-    public void getDirectoryIfExists(@Mocked File fileBased) {
+    void getDirectoryIfExists(@Mocked File fileBased) {
         String directory = "dir1";
 
         new Expectations() {{

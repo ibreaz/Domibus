@@ -1,5 +1,6 @@
 package eu.domibus.core.util;
 
+import eu.domibus.core.util.file.FileSystemUtil;
 import mockit.Tested;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -19,7 +20,7 @@ public class FileSystemUtilTest {
     private FileSystemUtil fileSystemUtil;
 
     @Test
-    public void createLocationWithRelativePath_returnTempFile() {
+    void createLocationWithRelativePath_returnTempFile() {
         final String location = "..\\domibus_blue\\domibus\\earchiving_storage";
         Path path = fileSystemUtil.createLocation(location);
         Assertions.assertNotNull(path);
@@ -27,7 +28,7 @@ public class FileSystemUtilTest {
     }
 
     @Test
-    public void createLocationWithAbsolutePath() {
+    void createLocationWithAbsolutePath() {
         final String location = System.getProperty("java.io.tmpdir");
         Path path = fileSystemUtil.createLocation(location);
         Assertions.assertNotNull(path);
@@ -35,7 +36,7 @@ public class FileSystemUtilTest {
     }
 
     @Test
-    public void createLocationWithInvalidPath_returnTempFile() {
+    void createLocationWithInvalidPath_returnTempFile() {
         final String location = "domibus:path";
         Path path = fileSystemUtil.createLocation(location);
         Assertions.assertNotNull(path);

@@ -1,5 +1,6 @@
 package eu.domibus.core.util;
 
+import eu.domibus.core.util.file.FileServiceUtilImpl;
 import mockit.Tested;
 import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
@@ -18,7 +19,7 @@ public class FileServiceUtilImplTest {
     FileServiceUtilImpl fileServiceUtil;
 
     @Test
-    public void test_sanitizeFileName() {
+    void test_sanitizeFileName() {
 
         String sanitizedFileName = fileServiceUtil.sanitizeFileName(BASE_FILE_NAME);
         Assertions.assertEquals(BASE_FILE_NAME, sanitizedFileName);
@@ -26,7 +27,7 @@ public class FileServiceUtilImplTest {
     }
 
     @Test
-    public void test_sanitizeFileName_blank() {
+    void test_sanitizeFileName_blank() {
 
         String sanitizedFileName = fileServiceUtil.sanitizeFileName("");
         Assertions.assertNull(sanitizedFileName);
@@ -34,7 +35,7 @@ public class FileServiceUtilImplTest {
     }
 
     @Test
-    public void test_sanitizeFileName_path() {
+    void test_sanitizeFileName_path() {
 
         String sanitizedFileName = fileServiceUtil.sanitizeFileName("./../../../" + BASE_FILE_NAME);
         Assertions.assertEquals(BASE_FILE_NAME, sanitizedFileName);
@@ -42,28 +43,28 @@ public class FileServiceUtilImplTest {
     }
 
     @Test
-    public void test_sanitizeFileName_path2() {
+    void test_sanitizeFileName_path2() {
 
         String sanitizedFileName = fileServiceUtil.sanitizeFileName("./../../../../..\\..\\" + BASE_FILE_NAME);
         Assertions.assertEquals(BASE_FILE_NAME, sanitizedFileName);
     }
 
     @Test
-    public void test_sanitizeFileName_path3() {
+    void test_sanitizeFileName_path3() {
 
         String sanitizedFileName = fileServiceUtil.sanitizeFileName("../../" + BASE_FILE_NAME);
         Assertions.assertEquals(BASE_FILE_NAME, sanitizedFileName);
     }
 
     @Test
-    public void test_sanitizeFileName_path4() {
+    void test_sanitizeFileName_path4() {
 
         String sanitizedFileName = fileServiceUtil.sanitizeFileName("/../../" + BASE_FILE_NAME);
         Assertions.assertEquals(BASE_FILE_NAME, sanitizedFileName);
     }
 
     @Test
-    public void test_sanitizeFileName_path5() {
+    void test_sanitizeFileName_path5() {
 
         String sanitizedFileName = fileServiceUtil.sanitizeFileName("./folder/" + BASE_FILE_NAME);
         Assertions.assertEquals(BASE_FILE_NAME, sanitizedFileName);

@@ -1,5 +1,6 @@
-package eu.domibus.core.util;
+package eu.domibus.core.util.file;
 
+import eu.domibus.core.util.WarningUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.stereotype.Service;

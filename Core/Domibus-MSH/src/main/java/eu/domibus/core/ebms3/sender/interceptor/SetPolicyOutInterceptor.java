@@ -181,7 +181,7 @@ public class SetPolicyOutInterceptor extends AbstractSoapInterceptor {
         final String privateKeyAliasForSigning = getPrivateKeyAliasForSigning(securityProfile);
         message.put(ConfigurationConstants.USER, privateKeyAliasForSigning);
         message.put(ConfigurationConstants.DERIVED_TOKEN_REFERENCE, privateKeyAliasForSigning);
-        message.put(ConfigurationConstants.SIG_KEY_ID, "DirectReference");
+//        message.put(ConfigurationConstants.SIG_KEY_ID, "DirectReference");//allow all token references
         message.put(ConfigurationConstants.SIGNATURE_PARTS, "{}cid:Attachments; "
                 + "{Element}{" + WSSConstants.NS_SOAP12 + "}Body;"
                 + "{Element}{http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/}Messaging;"

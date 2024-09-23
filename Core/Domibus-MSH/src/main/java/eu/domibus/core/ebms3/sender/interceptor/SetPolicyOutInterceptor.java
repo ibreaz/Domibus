@@ -150,7 +150,7 @@ public class SetPolicyOutInterceptor extends AbstractSoapInterceptor {
         }
 
 
-        message.put(ConfigurationConstants.ENC_KEY_ID, "DirectReference");
+        //message.put(ConfigurationConstants.ENC_KEY_ID, "DirectReference");//allow all token references
         message.put(ConfigurationConstants.ENCRYPTION_PARTS, "{}cid:Attachments;");
 //        }
 

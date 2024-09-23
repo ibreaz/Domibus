@@ -174,7 +174,6 @@ public class KeyStorePersistenceServiceImpl implements KeystorePersistenceServic
             byte[] contentOnDisk = getStoreContentFromFile(filePath);
             if (!Arrays.equals(persisted.getContent(), contentOnDisk)) {
                 LOG.info("Saving the store [{}] from db to the disc.", storeName);
-                fileServiceUtil.attachFileModificationToTransaction(storeFile);
                 Files.write(storeFile.toPath(), persisted.getContent());
             } else {
                 LOG.info("The store [{}] on disk has the same content.", storeName);

@@ -390,4 +390,9 @@ public class MultiDomainPModeProvider extends PModeProvider {
     public boolean hasLegWithSplittingConfiguration() {
         return getCurrentPModeProvider().hasLegWithSplittingConfiguration();
     }
+
+    @Override
+    public void logCurrentPMode() {
+        getCurrentPModeProvider().logCurrentPMode();
+    }
 }

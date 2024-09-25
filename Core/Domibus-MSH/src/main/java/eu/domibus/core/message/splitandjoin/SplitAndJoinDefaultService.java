@@ -176,6 +176,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
     protected SplitAndJoinHelper splitAndJoinHelper;
 
     @Override
+    @Transactional
     public void createUserFragmentsFromSourceFile(String sourceMessageFileName, SOAPMessage sourceMessageRequest, UserMessage userMessage, String contentTypeString, boolean compression) {
         MessageGroupEntity messageGroupEntity = new MessageGroupEntity();
 
@@ -221,13 +222,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
             throw new SplitAndJoinException("Could not split SourceMessage " + sourceMessageFileName, e);
         }
         messageGroupEntity.setFragmentCount(Long.valueOf(fragmentFiles.size()));
-        LOG.debug("Deleting source file [{}]", sourceMessageFile);
-        fileServiceUtil.attachFileDeletionToTransaction(sourceMessageFile);
-        final boolean deleteSuccessful = sourceMessageFile.delete();
-        if (!deleteSuccessful) {
-            LOG.warn("Could not delete source file [{}]", sourceMessageFile);
-        }
-        LOG.debug("Finished deleting source file [{}]", sourceMessageFile);
+        deleteMessageSource(sourceMessageFile);
 
         final ContentType contentType = ContentType.parse(contentTypeString);
         MessageHeaderEntity messageHeaderEntity = new MessageHeaderEntity();
@@ -241,6 +236,16 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
         attachmentCleanupService.cleanAttachments(sourceMessageRequest);
 
         LOG.debug("Finished processing source message file");
+    }
+
+    private void deleteMessageSource(File sourceMessageFile) {
+        LOG.debug("Deleting source file [{}]", sourceMessageFile);
+        fileServiceUtil.attachFileDeletionToTransaction(sourceMessageFile);
+        final boolean deleteSuccessful = sourceMessageFile.delete();
+        if (!deleteSuccessful) {
+            LOG.warn("Could not delete source file [{}]", sourceMessageFile);
+        }
+        LOG.debug("Finished deleting source file [{}]", sourceMessageFile);
     }
 
     @Override

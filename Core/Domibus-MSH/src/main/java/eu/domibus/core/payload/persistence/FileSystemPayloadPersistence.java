@@ -17,6 +17,7 @@ import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import javax.crypto.Cipher;
 import javax.crypto.CipherOutputStream;
@@ -54,6 +55,7 @@ public class FileSystemPayloadPersistence implements PayloadPersistence {
     protected PayloadEncryptionService encryptionService;
 
     @Override
+    @Transactional
     public void storeIncomingPayload(PartInfo partInfo, UserMessage userMessage, LegConfiguration legConfiguration) throws IOException {
         if (StringUtils.isBlank(partInfo.getFileName())) {
             PayloadFileStorage currentStorage = storageProvider.getCurrentStorage();

@@ -43,6 +43,7 @@ public class PullRequestLegConfigurationExtractor extends AbstractSignalLegConfi
         Ebms3PullRequest pullRequest = ebms3Messaging.getSignalMessage().getPullRequest();
         try {
             String mpc = pullRequest.getMpc();
+            LOG.debug("Handling incoming pull request with mpc=[{}]", mpc);
             PullContext pullContext = messageExchangeService.extractProcessOnMpc(mpc);
             LegConfiguration legConfiguration = pullContext.getProcess().getLegs().iterator().next();
             String initiatorPartyName = null;

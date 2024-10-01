@@ -331,14 +331,21 @@ public class MessageExchangeServiceImpl implements MessageExchangeService {
             }
             if (LOG.isDebugEnabled()) {
                 for (Process process : processes) {
-                    LOG.debug("Process:[{}] correspond to mpc:[{}]", process.getName(), mpc);
+                    LOG.debug("Process:[{}] correspond to mpc:[{}]; mpcQualifiedName: [{}}", process.getName(), mpc, mpcQualifiedName);
                 }
             }
+            if (CollectionUtils.isEmpty(processes)) {
+                LOG.warn("Could not find any pull process for mpc:[{}] mpcQualifiedName:[{}]", mpc, mpcQualifiedName);
+            }
             processValidator.validatePullProcess(processes);
-            return new PullContext(processes.get(0), gatewayParty, mpc);
+            return new PullContext(processes.get(0), gatewayParty, mpc); // FIXME: this is a possible cause for EDELIVERY-12807
         } catch (IllegalArgumentException e) {
             throw new PModeException(DomibusCoreErrorCode.DOM_003, "No pmode configuration found");
+        } catch (Exception e) {
+            if (e instanceof PModeException) throw e;
+            else throw new PModeException(DomibusCoreErrorCode.DOM_003, "Could not extract valid pull process on mpc " + mpcQualifiedName);
         }
+
     }
 
 

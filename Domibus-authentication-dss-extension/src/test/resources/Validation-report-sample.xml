@@ -9,7 +9,7 @@
         <Constraint Id="TL-839D59F865B13FAA44DFA76FDB865915626AC6D2DC8B7AB1D0FE7FE8252216BC">
             <Name Key="QUAL_TRUSTED_LIST_ACCEPT">Is the trusted list acceptable?</Name>
             <Status>OK</Status>
-            <AdditionalInfo>Trusted List : https://custom-trustlist.s3.eu-central-1.amazonaws.com/CUST.xml</AdditionalInfo>
+            <AdditionalInfo>Trusted List : https://taxudblob.blob.core.windows.net/customtl/CUST.xml</AdditionalInfo>
         </Constraint>
         <Constraint>
             <Name Key="QUAL_VALID_TRUSTED_LIST_PRESENT">Has been an acceptable trusted list found?</Name>
@@ -139,7 +139,7 @@
             <Warnings Key="BBB_XCV_AIA_PRES_ANS">The authority info access is not present!</Warnings>
         </Conclusion>
     </BasicBuildingBlocks>
-    <TLAnalysis CountryCode="CUST" URL="https://custom-trustlist.s3.eu-central-1.amazonaws.com/CUST.xml" Id="TL-839D59F865B13FAA44DFA76FDB865915626AC6D2DC8B7AB1D0FE7FE8252216BC" Title="Trusted List CUST">
+    <TLAnalysis CountryCode="CUST" URL="https://taxudblob.blob.core.windows.net/customtl/CUST.xml" Id="TL-839D59F865B13FAA44DFA76FDB865915626AC6D2DC8B7AB1D0FE7FE8252216BC" Title="Trusted List CUST">
         <Constraint>
             <Name Key="QUAL_TL_FRESH">Is the trusted list fresh?</Name>
             <Status>OK</Status>

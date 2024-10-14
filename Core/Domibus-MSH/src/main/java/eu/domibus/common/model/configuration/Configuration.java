@@ -59,7 +59,7 @@ public class Configuration extends AbstractBaseEntity {
     protected int version = 0;
 
     @XmlTransient
-    @Column(name = "VERSION_SUPPORT")
+    @Column(name = "VERSION_SPRT")
     @NotAudited
     protected String versionSupport = "";
 

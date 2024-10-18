@@ -82,32 +82,32 @@
 
         <!--        CXF -->
         <dependency>
-            <groupId>eu.europa.ec.edelivery.apache.cxf</groupId>
+            <groupId>org.apache.cxf</groupId>
             <artifactId>cxf-rt-frontend-jaxws</artifactId>
             <scope>provided</scope>
         </dependency>
         <dependency>
-            <groupId>eu.europa.ec.edelivery.apache.cxf</groupId>
+            <groupId>org.apache.cxf</groupId>
             <artifactId>cxf-rt-features-logging</artifactId>
             <scope>provided</scope>
         </dependency>
         <dependency>
-            <groupId>eu.europa.ec.edelivery.apache.cxf</groupId>
+            <groupId>org.apache.cxf</groupId>
             <artifactId>cxf-core</artifactId>
             <scope>provided</scope>
         </dependency>
         <dependency>
-            <groupId>eu.europa.ec.edelivery.apache.cxf</groupId>
+            <groupId>org.apache.cxf</groupId>
             <artifactId>cxf-rt-bindings-soap</artifactId>
             <scope>provided</scope>
         </dependency>
         <dependency>
-            <groupId>eu.europa.ec.edelivery.apache.cxf</groupId>
+            <groupId>org.apache.cxf</groupId>
             <artifactId>cxf-rt-transports-http</artifactId>
             <scope>provided</scope>
         </dependency>
         <dependency>
-            <groupId>eu.europa.ec.edelivery.apache.cxf</groupId>
+            <groupId>org.apache.cxf</groupId>
             <artifactId>cxf-rt-transports-local</artifactId>
             <scope>provided</scope>
         </dependency>

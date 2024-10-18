@@ -33,12 +33,12 @@
             <scope>provided</scope>
         </dependency>
         <dependency>
-            <groupId>eu.europa.ec.edelivery.apache.wss4j</groupId>
+            <groupId>org.apache.wss4j</groupId>
             <artifactId>wss4j-ws-security-common</artifactId>
             <scope>provided</scope>
         </dependency>
         <dependency>
-            <groupId>eu.europa.ec.edelivery.apache.cxf</groupId>
+            <groupId>org.apache.cxf</groupId>
             <artifactId>cxf-core</artifactId>
             <scope>provided</scope>
         </dependency>

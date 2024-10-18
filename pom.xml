@@ -15,9 +15,9 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!--!!Important!! Please update also the WSS4J, XmlSec and Saaj version in case you update the CXF version -->
-        <cxf.version>4.0.5-RC01</cxf.version>
-        <wss4j-ws-security.version>3.0.4-RC02</wss4j-ws-security.version>
-        <xmlsec.version>3.0.5-RC01</xmlsec.version>
+        <cxf.version>4.1.0-SNAPSHOT</cxf.version>
+        <wss4j-ws-security.version>3.0.4-SNAPSHOT</wss4j-ws-security.version>
+        <xmlsec.version>3.0.5-SNAPSHOT</xmlsec.version>
         <messaging.saaj.version>3.0.3</messaging.saaj.version>
         <spring.version>6.1.6</spring.version>
         <spring.security.version>6.2.4</spring.security.version>
@@ -253,6 +253,14 @@
             <snapshots>
                 <enabled>true</enabled>
                 <updatePolicy>daily</updatePolicy>
+            </snapshots>
+        </repository>
+        <repository>
+            <id>apache-snapshots</id>
+            <name>Apache SNAPSHOT Repository</name>
+            <url>http://repository.apache.org/snapshots/</url>
+            <snapshots>
+                <enabled>true</enabled>
             </snapshots>
         </repository>
         <repository>
@@ -696,7 +704,7 @@
                 <version>${commons-net.version}</version>
             </dependency>
             <dependency>
-                <groupId>eu.europa.ec.edelivery.apache.santuario</groupId>
+                <groupId>org.apache.santuario</groupId>
                 <artifactId>xmlsec</artifactId>
                 <version>${xmlsec.version}</version>
                 <exclusions>
@@ -761,7 +769,7 @@
                 <version>${commons-lang.version}</version>
             </dependency>
             <dependency>
-                <groupId>eu.europa.ec.edelivery.apache.wss4j</groupId>
+                <groupId>org.apache.wss4j</groupId>
                 <artifactId>wss4j-ws-security-dom</artifactId>
                 <version>${wss4j-ws-security.version}</version>
                 <exclusions>
@@ -774,7 +782,7 @@
                 </exclusions>
             </dependency>
             <dependency>
-                <groupId>eu.europa.ec.edelivery.apache.wss4j</groupId>
+                <groupId>org.apache.wss4j</groupId>
                 <artifactId>wss4j-ws-security-common</artifactId>
                 <version>${wss4j-ws-security.version}</version>
                 <exclusions>
@@ -807,12 +815,12 @@
 
             <!-- CXF -->
             <dependency>
-                <groupId>eu.europa.ec.edelivery.apache.cxf</groupId>
+                <groupId>org.apache.cxf</groupId>
                 <artifactId>cxf-rt-frontend-jaxws</artifactId>
                 <version>${cxf.version}</version>
             </dependency>
             <dependency>
-                <groupId>eu.europa.ec.edelivery.apache.cxf</groupId>
+                <groupId>org.apache.cxf</groupId>
                 <artifactId>cxf-rt-security</artifactId>
                 <version>${cxf.version}</version>
                 <exclusions>
@@ -829,7 +837,7 @@
                 </exclusions>
             </dependency>
             <dependency>
-                <groupId>eu.europa.ec.edelivery.apache.cxf</groupId>
+                <groupId>org.apache.cxf</groupId>
                 <artifactId>cxf-rt-ws-security</artifactId>
                 <version>${cxf.version}</version>
                 <exclusions>
@@ -840,37 +848,37 @@
                 </exclusions>
             </dependency>
             <dependency>
-                <groupId>eu.europa.ec.edelivery.apache.cxf</groupId>
+                <groupId>org.apache.cxf</groupId>
                 <artifactId>cxf-rt-transports-http</artifactId>
                 <version>${cxf.version}</version>
             </dependency>
             <dependency>
-                <groupId>eu.europa.ec.edelivery.apache.cxf</groupId>
+                <groupId>org.apache.cxf</groupId>
                 <artifactId>cxf-rt-transports-local</artifactId>
                 <version>${cxf.version}</version>
             </dependency>
             <dependency>
-                <groupId>eu.europa.ec.edelivery.apache.cxf</groupId>
+                <groupId>org.apache.cxf</groupId>
                 <artifactId>cxf-rt-ws-policy</artifactId>
                 <version>${cxf.version}</version>
             </dependency>
             <dependency>
-                <groupId>eu.europa.ec.edelivery.apache.cxf</groupId>
+                <groupId>org.apache.cxf</groupId>
                 <artifactId>cxf-rt-features-logging</artifactId>
                 <version>${cxf.version}</version>
             </dependency>
             <dependency>
-                <groupId>eu.europa.ec.edelivery.apache.cxf</groupId>
+                <groupId>org.apache.cxf</groupId>
                 <artifactId>cxf-rt-wsdl</artifactId>
                 <version>${cxf.version}</version>
             </dependency>
             <dependency>
-                <groupId>eu.europa.ec.edelivery.apache.cxf</groupId>
+                <groupId>org.apache.cxf</groupId>
                 <artifactId>cxf-rt-bindings-soap</artifactId>
                 <version>${cxf.version}</version>
             </dependency>
             <dependency>
-                <groupId>eu.europa.ec.edelivery.apache.cxf</groupId>
+                <groupId>org.apache.cxf</groupId>
                 <artifactId>cxf-core</artifactId>
                 <version>${cxf.version}</version>
                 <exclusions>

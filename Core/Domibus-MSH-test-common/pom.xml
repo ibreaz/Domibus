@@ -197,7 +197,7 @@
             <version>${hikaricp.version}</version>
         </dependency>
         <dependency>
-            <groupId>eu.europa.ec.edelivery.apache.cxf</groupId>
+            <groupId>org.apache.cxf</groupId>
             <artifactId>cxf-rt-bindings-soap</artifactId>
         </dependency>
         <dependency>

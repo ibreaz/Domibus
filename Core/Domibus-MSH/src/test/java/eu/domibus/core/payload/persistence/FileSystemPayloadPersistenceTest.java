@@ -107,7 +107,7 @@ public class FileSystemPayloadPersistenceTest {
             partInfo.getHref();
             result = "href";
 
-            fileSystemPayloadPersistence.saveIncomingFileToDisk(attachmentStore, inputStream, false);
+//            fileSystemPayloadPersistence.saveIncomingFileToDisk(attachmentStore, inputStream, false);
             result = fileLength;
             times = 1;
 

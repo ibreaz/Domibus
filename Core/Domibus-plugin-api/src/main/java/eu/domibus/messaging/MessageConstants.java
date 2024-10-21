@@ -18,6 +18,9 @@ public final class MessageConstants {
     public static final String ENDPOINT = "ENDPOINT";
     public static final String DELAY = "DELAY";
     public static final String NOTIFICATION_TYPE = "NOTIFICATION_TYPE";
+    public static final String DIGEST_VALUE_UNCOMPRESSED = "DigestValueUncompressed";
+    public static final String DIGEST_METHOD_UNCOMPRESSED = "DigestMethodUncompressed";
+    public static final String DIGEST_CANONICALIZATION_METHOD_UNCOMPRESSED = "DigestCanonicalizationMethodUncompressed";
     public static final String ORIGINAL_SENDER = "originalSender";
     public static final String FINAL_RECIPIENT = "finalRecipient";
     public static final String ERROR_CODE = "errorCode";

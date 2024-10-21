@@ -1,16 +1,22 @@
 package eu.domibus.core.payload.persistence;
 
+import eu.domibus.api.message.compression.DecompressionDataSource;
+import eu.domibus.api.model.PartInfo;
+import eu.domibus.api.model.PartProperty;
+import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.payload.encryption.PayloadEncryptionService;
+import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.message.compression.CompressionService;
-import eu.domibus.api.payload.encryption.PayloadEncryptionService;
+import eu.domibus.core.message.dictionary.PartPropertyDictionaryService;
 import eu.domibus.core.payload.persistence.filesystem.PayloadFileStorage;
 import eu.domibus.core.payload.persistence.filesystem.PayloadFileStorageProvider;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
-import eu.domibus.api.model.PartInfo;
-import eu.domibus.api.model.UserMessage;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import eu.domibus.messaging.MessageConstants;
+import org.apache.commons.codec.binary.Base64;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,8 +25,19 @@ import org.springframework.stereotype.Service;
 import javax.crypto.Cipher;
 import javax.crypto.CipherOutputStream;
 import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.security.DigestInputStream;
+import java.security.DigestOutputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HashSet;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
+
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_ATTACHMENT_DIGEST_ACTIVE;
 
 /**
  * @author Cosmin Baciu
@@ -35,6 +52,12 @@ public class FileSystemPayloadPersistence implements PayloadPersistence {
 
     @Autowired
     protected PayloadFileStorageProvider storageProvider;
+
+    @Autowired
+    protected DomibusPropertyProvider domibusPropertyProvider;
+
+    @Autowired
+    protected PartPropertyDictionaryService partPropertyDictionaryService;
 
     @Autowired
     protected BackendNotificationService backendNotificationService;
@@ -67,7 +90,7 @@ public class FileSystemPayloadPersistence implements PayloadPersistence {
         final File attachmentStore = new File(currentStorage.getStorageDirectory(), UUID.randomUUID().toString() + PAYLOAD_EXTENSION);
         partInfo.setFileName(attachmentStore.getAbsolutePath());
         try (final InputStream inputStream = partInfo.getPayloadDatahandler().getInputStream()) {
-            final long fileLength = saveIncomingFileToDisk(attachmentStore, inputStream, encryptionActive);
+            final long fileLength = saveIncomingFileToDisk(partInfo, attachmentStore, inputStream, encryptionActive);
             partInfo.setLength(fileLength);
             partInfo.setEncrypted(encryptionActive);
 
@@ -78,10 +101,23 @@ public class FileSystemPayloadPersistence implements PayloadPersistence {
         LOG.debug("Finished saving incoming payload [{}] to file disk", partInfo.getHref());
     }
 
-    protected long saveIncomingFileToDisk(File file, InputStream is, final Boolean encryptionActive) throws IOException {
+    protected long saveIncomingFileToDisk(PartInfo partInfo, File file, InputStream is, final Boolean encryptionActive) throws IOException {
         OutputStream outputStream = null;
         try {
             outputStream = new FileOutputStream(file);//NOSONAR the stream is closed in the finally block
+
+            final String partInfoDigestValueFromUserMessage = getDigestValue(partInfo);
+
+            if(partInfo.getCompressed()) {
+                is = new GZIPInputStream(is);//todo make sure to close streams properly
+            }
+
+            // Create a MessageDigest instance for SHA-256
+            MessageDigest messageDigest = null;
+            if (StringUtils.isNotBlank(partInfoDigestValueFromUserMessage)) {
+                messageDigest = MessageDigest.getInstance("SHA-256");
+                is = new DigestInputStream(is, messageDigest);
+            }
 
             if (encryptionActive) {
                 LOG.debug("Using encryption for file [{}]", file);
@@ -92,13 +128,37 @@ public class FileSystemPayloadPersistence implements PayloadPersistence {
             final long total = IOUtils.copy(is, outputStream, DEFAULT_BUFFER_SIZE);
             outputStream.flush();
             LOG.debug("Done writing file [{}]. Written [{}] bytes.", file.getName(), total);
+
+            if (StringUtils.isNotBlank(partInfoDigestValueFromUserMessage)) {
+                final byte[] calculatedDigestBytes = messageDigest.digest();
+                final byte[] calculatedDigestBytesBase64Bytes = Base64.encodeBase64(calculatedDigestBytes);
+                final String calculatedDigestBytesBase64 = new String(calculatedDigestBytesBase64Bytes, StandardCharsets.UTF_8);
+
+
+                if (!StringUtils.equalsIgnoreCase(partInfoDigestValueFromUserMessage, calculatedDigestBytesBase64)) {
+                    throw new RuntimeException("Provided message digest [" + partInfoDigestValueFromUserMessage + "] does not match the calculated digest [" + calculatedDigestBytesBase64 + "]");
+                }
+            }
+
             return total;
+        } catch (NoSuchAlgorithmException e) {
+            throw new RuntimeException(e);
         } finally {
             if (outputStream != null) {
                 outputStream.flush();
                 outputStream.close();
             }
         }
+    }
+
+    protected String getDigestValue(PartInfo partInfo) {
+        return partInfo.getPartProperties().stream()
+                .filter(Objects::nonNull)
+                .filter(partProperty -> StringUtils.equalsIgnoreCase(partProperty.getName(), MessageConstants.DIGEST_VALUE_UNCOMPRESSED))
+                .findFirst()
+                .map(PartProperty::getValue)
+                .orElse(null);
+
     }
 
     @Override
@@ -140,6 +200,8 @@ public class FileSystemPayloadPersistence implements PayloadPersistence {
         try {
             outputStream = new FileOutputStream(file); //NOSONAR the stream is closed in the finally block
 
+            MessageDigest messageDigest = null;
+
             if (encryptionActive) {
                 LOG.debug("Using encryption for file [{}]", file);
                 final Cipher encryptCipherForPayload = encryptionService.getEncryptCipherForPayload();
@@ -151,15 +213,51 @@ public class FileSystemPayloadPersistence implements PayloadPersistence {
                 outputStream = new GZIPOutputStream(outputStream); //NOSONAR the stream is closed in the finally block
             }
 
+            boolean calculateDigest = domibusPropertyProvider.getBooleanProperty(DOMIBUS_ATTACHMENT_DIGEST_ACTIVE);
+            if (calculateDigest) {
+                // Create a MessageDigest instance for SHA-256
+                messageDigest = MessageDigest.getInstance("SHA-256");
+
+                // Wrap the original OutputStream in a DigestOutputStream
+                DigestOutputStream digestOutputStream = new DigestOutputStream(outputStream, messageDigest);
+                outputStream = digestOutputStream;
+            }
+
             final long total = IOUtils.copy(is, outputStream, PayloadPersistence.DEFAULT_BUFFER_SIZE);
+
+            if (calculateDigest) {
+                final byte[] calculatedDigestBytes = messageDigest.digest();
+                final byte[] calculatedDigestBytesBase64Bytes = Base64.encodeBase64(calculatedDigestBytes);
+                final String calculatedDigestBytesBase64 = new String(calculatedDigestBytesBase64Bytes, StandardCharsets.UTF_8);
+                Set<PartProperty> partProperties = partInfo.getPartProperties();
+                if (partProperties == null) {
+                    partProperties = new HashSet<>();
+                    partInfo.setPartProperties(partProperties);
+                }
+                final PartProperty digestValueUncompressed = partPropertyDictionaryService.findOrCreatePartProperty(MessageConstants.DIGEST_VALUE_UNCOMPRESSED, calculatedDigestBytesBase64, null);
+                partProperties.add(digestValueUncompressed);
+
+                final PartProperty digestMethodUncompressed = partPropertyDictionaryService.findOrCreatePartProperty(MessageConstants.DIGEST_METHOD_UNCOMPRESSED, "http://www.w3.org/2001/04/xmlenc#sha256", null);
+                partProperties.add(digestMethodUncompressed);
+            }
+
             LOG.debug("Done writing file [{}]. Written [{}] bytes.", file.getName(), total);
             return total;
+        } catch (NoSuchAlgorithmException e) {
+            throw new RuntimeException(e);
         } finally {
             if (outputStream != null) {
                 outputStream.flush();
                 outputStream.close();
             }
         }
+    }
+
+    protected PartProperty create(String name, String value) {
+        PartProperty newProperty = new PartProperty();
+        newProperty.setName(name);
+        newProperty.setValue(value);
+        return newProperty;
     }
 
 }

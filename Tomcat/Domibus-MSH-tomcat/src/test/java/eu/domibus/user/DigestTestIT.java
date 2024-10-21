@@ -15,7 +15,7 @@ public class DigestTestIT {
     public static void main(String[] args) {
         try {
             //string to input stream
-            String inputString = "Hello World!";
+            String inputString = "<test>value</test>";
             boolean result = compressAndVerifyDigest(new ByteArrayInputStream(inputString.getBytes(StandardCharsets.UTF_8)));
             System.out.println("Digest verification result: " + result);
         } catch (IOException | NoSuchAlgorithmException e) {
@@ -23,7 +23,7 @@ public class DigestTestIT {
         }
     }
 
-    public static boolean compressAndVerifyDigest(InputStream inputStream) throws IOException, NoSuchAlgorithmException {
+    public static boolean compressAndVerifyDigest(InputStream inputStreamContent) throws IOException, NoSuchAlgorithmException {
         // Compute digest and write compressed file
         final ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
 
@@ -32,7 +32,7 @@ public class DigestTestIT {
              DigestOutputStream digestOutputStream = new DigestOutputStream(gzipOutputStream, messageDigest);) {
             byte[] buffer = new byte[1024];
             int len;
-            while ((len = inputStream.read(buffer)) != -1) {
+            while ((len = inputStreamContent.read(buffer)) != -1) {
                 digestOutputStream.write(buffer, 0, len);
             }
         }

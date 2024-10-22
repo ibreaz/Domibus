@@ -79,7 +79,7 @@ public class UserMessageDefaultService implements UserMessageService {
     static final String MESSAGE = "Message [";
     public static final int BATCH_SIZE = 100;
     static final String PAYLOAD_NAME = "PayloadName";
-    static final String MIME_TYPE = "MimeType";
+    public static final String MIME_TYPE = "MimeType";
 
     @Autowired
     @Qualifier(InternalJMSConstants.SEND_MESSAGE_QUEUE)

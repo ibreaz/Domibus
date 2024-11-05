@@ -75,7 +75,7 @@
         <handlebars.version>4.3.0</handlebars.version>
         <dropwizard.metrics.version>4.2.8</dropwizard.metrics.version>
         <owasp.dependency.check.version>10.0.1</owasp.dependency.check.version>
-        <maven-dependency-plugin.version>3.1.2</maven-dependency-plugin.version>
+        <maven-dependency-plugin.version>3.8.0</maven-dependency-plugin.version>
         <hikaricp.version>4.0.3</hikaricp.version><!-- 5.0.0 is compatible with jdk11 only -->
         <wlthint3client.version>12.1.1</wlthint3client.version>
         <com.oracle.css.weblogic.security.wls_7.0.0.0.version>12.1.2-0-0</com.oracle.css.weblogic.security.wls_7.0.0.0.version>
@@ -156,8 +156,8 @@
         <commons-text.version>1.10.0</commons-text.version>
         <swagger-maven-plugin.version>2.1.12</swagger-maven-plugin.version>
         <swagger-codegen-maven-plugin.version>3.0.31</swagger-codegen-maven-plugin.version>
-        <license-maven-plugin.version>2.0.0</license-maven-plugin.version>
-        
+        <license-maven-plugin.version>2.4.0</license-maven-plugin.version>
+
         <commons-ip2.version>2.0.0-alpha2</commons-ip2.version>
         <commons-compress.version>1.26.0</commons-compress.version>
         <commons-configuration2.version>2.10.1</commons-configuration2.version>
@@ -1349,7 +1349,7 @@
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-antrun-plugin</artifactId>
-                    <version>3.0.0</version>
+                    <version>3.1.0</version>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
@@ -1440,7 +1440,7 @@
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-javadoc-plugin</artifactId>
-                    <version>2.10.3</version>
+                    <version>3.10.1</version>
                     <executions>
                         <execution>
                             <id>attach-javadocs</id>

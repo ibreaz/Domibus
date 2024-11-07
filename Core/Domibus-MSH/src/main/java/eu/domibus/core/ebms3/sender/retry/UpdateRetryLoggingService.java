@@ -148,6 +148,9 @@ public class UpdateRetryLoggingService {
             MessageGroupEntity messageGroup = messageGroupDao.findByUserMessageEntityId(userMessage.getEntityId());
             userMessageService.scheduleSplitAndJoinSendFailed(messageGroup.getGroupId(), "Message fragment [" + messageId + "] has failed to be sent");
         }
+        if(userMessageLog.getMessageStatus() == MessageStatus.WAITING_FOR_RECEIPT) {
+            notifyBackEnd(userMessage, userMessageLog);
+        }
     }
 
     public LegConfiguration getLegConfiguration(UserMessage userMessage) {
@@ -222,6 +225,17 @@ public class UpdateRetryLoggingService {
 
         userMessageLogService.setMessageAsSendFailure(userMessage, userMessageLog);
         messageRetentionService.deletePayloadOnSendFailure(userMessage, userMessageLog);
+
+
+    }
+
+    private void notifyBackEnd(UserMessage userMessage, UserMessageLog userMessageLog) {
+        UserMessage sentUserMessage = userMessageService.getByMessageEntityId(userMessageLog.getEntityId());
+        LegConfiguration legConfiguration = getLegConfiguration(userMessage);
+        if (legConfiguration != null && legConfiguration.getErrorHandling().isProcessErrorNotifyProducer()) {
+            LOG.info("Notifying backend for receipt missing");
+            backendNotificationService.notifyOfReceiptMissing(sentUserMessage, userMessageLog);
+        }
     }
 
     @Transactional

@@ -103,4 +103,10 @@ public class DefaultBackendConnectorDelegate implements BackendConnectorDelegate
         backendConnector.payloadProcessedEvent(event);
     }
 
+    @Override
+    public void receiptIsMissing(BackendConnector backendConnector, ReceiptMissingEvent event) {
+        LOG.trace("Calling receiptIsMissing method");
+        backendConnector.receiptIsMissingEvent(event);
+    }
+
 }

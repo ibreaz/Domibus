@@ -209,6 +209,7 @@ public abstract class AbstractUserMessageSender implements MessageSender {
             attempt.setStatus(MessageAttemptStatus.ERROR);
         } catch (final EbMS3Exception e) {
             getLog().error("EbMS3 exception occurred when sending message with ID [{}]", messageId, e);
+            responseHandler.notifyReceiptMissing(e, legConfiguration, userMessage, userMessageLog);
             reliabilityChecker.handleEbms3Exception(e, userMessage);
             attempt.setError(e.getMessage());
             attempt.setStatus(MessageAttemptStatus.ERROR);

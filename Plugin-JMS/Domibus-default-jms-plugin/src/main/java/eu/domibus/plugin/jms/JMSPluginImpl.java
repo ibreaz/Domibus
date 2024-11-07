@@ -193,6 +193,22 @@ public class JMSPluginImpl extends AbstractBackendConnector<MapMessage, MapMessa
     }
 
     @Override
+    public void receiptIsMissingEvent(ReceiptMissingEvent receiptMissingEvent) {
+        checkEnabled();
+
+        LOG.debug("Handling receiptMissing");
+        final JmsMessageDTO jmsMessageDTO = new ErrorMessageCreator(
+                receiptMissingEvent.getMessageEntityId(),
+                receiptMissingEvent.getMessageId(),
+                null,
+                null,
+                NotificationType.RECEIPT_MISSING).createMessage();
+
+        QueueContext queueContext = createQueueContext(receiptMissingEvent);
+        sendJmsMessage(jmsMessageDTO, queueContext, JMSPLUGIN_QUEUE_CONSUMER_NOTIFICATION_ERROR, JMSPLUGIN_QUEUE_CONSUMER_NOTIFICATION_ERROR_ROUTING);
+    }
+
+    @Override
     public void messageSendFailed(final MessageSendFailedEvent event) {
         checkEnabled();
 

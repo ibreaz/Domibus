@@ -27,6 +27,11 @@ public enum WSBackendMessageType {
     SEND_FAILURE,
 
     /**
+     * Notify C1 of a domibus message not receiving a receipt
+     */
+    RECEIPT_MISSING,
+
+    /**
      * Notify C1 and/or C4 of a domibus message status change
      */
     MESSAGE_STATUS_CHANGE,

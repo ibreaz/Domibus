@@ -449,9 +449,30 @@ public class PullMessageServiceImpl implements PullMessageService {
             reprogrammableService.removeRescheduleInfo(lock);
             messagingLockDao.save(lock);
             pullMessageStateService.sendFailed(userMessageLog, messageId);
-
         }
 
+        UserMessage sentUserMessage = userMessageService.getByMessageEntityId(userMessageLog.getEntityId());
+        LegConfiguration legConfiguration = getLegConfiguration(messageId, sentUserMessage);
+        if (legConfiguration != null && legConfiguration.getErrorHandling().isProcessErrorNotifyProducer()) {
+            LOG.info("Notifying backend for receipt missing");
+            backendNotificationService.notifyOfReceiptMissing(sentUserMessage, userMessageLog);
+        }
+
+    }
+
+    private LegConfiguration getLegConfiguration(String messageId, UserMessage sentUserMessage) {
+        String pModeKey;
+        try {
+            pModeKey = pModeProvider.findUserMessageExchangeContext(sentUserMessage, MSHRole.SENDING).getPmodeKey();
+        } catch (EbMS3Exception e) {
+            LOG.error("Could not get LegConfiguration for message with ID [{}]", messageId, e);
+            return null;
+        }
+        LOG.debug("PMode key found : {}", pModeKey);
+
+        LegConfiguration legConfiguration = pModeProvider.getLegConfiguration(pModeKey);
+        LOG.debug("Found leg [{}] for PMode key [{}]", legConfiguration.getName(), pModeKey);
+        return legConfiguration;
     }
 
     /**

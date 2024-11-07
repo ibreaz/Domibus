@@ -1,11 +1,9 @@
 package eu.domibus.core.message.receipt;
 
 import eu.domibus.api.ebms3.model.Ebms3Messaging;
-import eu.domibus.api.ebms3.model.ObjectFactory;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.message.UserMessageException;
 import eu.domibus.api.model.*;
-import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.api.util.xml.XMLUtil;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.ReplyPattern;
@@ -13,15 +11,11 @@ import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.ebms3.mapper.Ebms3Converter;
 import eu.domibus.core.generator.id.MessageIdGenerator;
-import eu.domibus.core.message.MessageStatusDao;
 import eu.domibus.core.message.ReceiptDao;
 import eu.domibus.core.message.UserMessageDao;
-import eu.domibus.core.message.UserMessageHandlerService;
 import eu.domibus.core.message.dictionary.MshRoleDao;
-import eu.domibus.core.message.nonrepudiation.NonRepudiationConstants;
 import eu.domibus.core.message.nonrepudiation.UserMessageRawEnvelopeDao;
 import eu.domibus.core.message.signal.SignalMessageDao;
-import eu.domibus.core.message.splitandjoin.MessageGroupDao;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.core.util.MessageUtil;
@@ -33,11 +27,11 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.io.IOUtils;
+import org.apache.commons.lang3.BooleanUtils;
 import org.springframework.stereotype.Service;
 import org.xml.sax.SAXException;
 
 import javax.xml.parsers.ParserConfigurationException;
-import javax.xml.soap.SOAPElement;
 import javax.xml.soap.SOAPException;
 import javax.xml.soap.SOAPMessage;
 import javax.xml.transform.*;
@@ -48,7 +42,6 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.StringReader;
-import java.util.Iterator;
 
 /**
  * @author Cosmin Baciu
@@ -152,7 +145,7 @@ public class AS4ReceiptServiceImpl implements AS4ReceiptService {
                 String timestamp;
 
                 Source requestMessage;
-                if (duplicate) {
+                if (BooleanUtils.isTrue(duplicate)) {
                     LOG.debug("Generating receipt for duplicate message");
                     final RawEnvelopeDto rawXmlByMessageId = rawEnvelopeLogDao.findRawXmlByMessageIdAndRole(userMessage.getMessageId(), userMessage.getMshRole().getRole());
                     SignalMessage existingSignalMessage = signalMessageDao.findByUserMessageEntityId(rawXmlByMessageId.getParentEntityId());
@@ -210,18 +203,6 @@ public class AS4ReceiptServiceImpl implements AS4ReceiptService {
         signalMessage.setMshRole(mshRoleEntity);
 
         return signalMessageResult;
-    }
-
-
-    protected void setMessagingId(SOAPMessage responseMessage, UserMessage userMessage) throws SOAPException {
-        final Iterator childElements = responseMessage.getSOAPHeader().getChildElements(ObjectFactory._Messaging_QNAME);
-        if (childElements == null || !childElements.hasNext()) {
-            LOG.warn("Could not set the Messaging Id value");
-            return;
-        }
-
-        final SOAPElement messagingElement = (SOAPElement) childElements.next();
-        messagingElement.addAttribute(NonRepudiationConstants.ID_QNAME, "_1" + DigestUtils.sha256Hex(userMessage.getMessageId()));
     }
 
     protected Templates getTemplates() throws IOException, TransformerConfigurationException {

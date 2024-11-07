@@ -42,6 +42,9 @@ class ErrorMessageCreator {
             case MESSAGE_RECEIVED_FAILURE:
                 messageType = JMSMessageConstants.MESSAGE_TYPE_RECEIVE_FAILURE;
                 break;
+            case RECEIPT_MISSING:
+                messageType = JMSMessageConstants.RECEIPT_MISSING;
+                break;
             default:
                 throw new DefaultJmsPluginException("unknown NotificationType: " + notificationType.name());
         }

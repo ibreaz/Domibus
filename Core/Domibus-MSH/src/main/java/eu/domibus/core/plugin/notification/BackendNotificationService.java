@@ -339,6 +339,23 @@ public class BackendNotificationService {
         userMessageLogDao.setAsNotified(userMessageLog);
     }
 
+    @Timer(clazz = BackendNotificationService.class, value = "notifyOfSendSuccess")
+    @Counter(clazz = BackendNotificationService.class, value = "notifyOfSendSuccess")
+    @Transactional
+    public void notifyOfReceiptMissing(final UserMessage userMessage, final UserMessageLog userMessageLog) {
+        String backend = userMessageLog.getBackend();
+        if (!shouldNotify(userMessage, backend)) {
+            return;
+        }
+
+        ReceiptMissingEvent receiptMissingEvent = new ReceiptMissingEvent();
+        receiptMissingEvent.setMessageEntityId(userMessage.getEntityId());
+        receiptMissingEvent.setMessageId(userMessage.getMessageId());
+        addMessagePropertiesToEvent(receiptMissingEvent, userMessage, null);
+
+        notify(receiptMissingEvent, backend, NotificationType.RECEIPT_MISSING);
+    }
+
     @MDCKey({DomibusLogger.MDC_MESSAGE_ID, DomibusLogger.MDC_MESSAGE_ROLE, DomibusLogger.MDC_MESSAGE_ENTITY_ID})
     @Transactional
     public void notifyOfMessageStatusChange(UserMessageLog messageLog, MessageStatus newStatus, Timestamp changeTimestamp) {

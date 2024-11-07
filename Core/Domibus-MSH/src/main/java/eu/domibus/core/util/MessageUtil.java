@@ -156,7 +156,11 @@ public class MessageUtil {
     }
 
     public Node getMessagingNode(SOAPMessage soapMessage) throws SOAPException {
-        return soapMessage.getSOAPHeader().getChildElements(ObjectFactory._Messaging_QNAME).next();
+        Iterator<javax.xml.soap.Node> childElements = soapMessage.getSOAPHeader().getChildElements(ObjectFactory._Messaging_QNAME);
+        if(childElements.hasNext()){
+            return childElements.next();
+        }
+        return null;
     }
 
     public Ebms3MessagingWithSecurityProfileMetadata getMessagingAndSecurityProfileMetadataWithDom(final Node messagingNode) throws SOAPException, EbMS3Exception {
@@ -181,7 +185,8 @@ public class MessageUtil {
         LOG.debug("Creating the Messaging instance from the SOAPMessage using DOM processing");
 
         if (messagingNode == null) {
-            throw new SOAPException("Could not found Messaging node");
+            LOG.warn("No Messaging node");
+            return null;
         }
 
         try {

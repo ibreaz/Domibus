@@ -180,11 +180,8 @@ public abstract class AbstractIT {
         LOG.info(WarningUtil.warnOutput("Initializing Spring context"));
 
         FileUtils.deleteDirectory(new File("target/temp"));
-        final File domibusConfigLocation = new File(DOMIBUS_CONFIG_LOCATION + "/" + UUID.randomUUID());
-        domibusConfigLocation.mkdir();
+        final File domibusConfigLocation = new File(DOMIBUS_CONFIG_LOCATION);
         String absolutePath = domibusConfigLocation.getAbsolutePath();
-
-        LOG.info("set domibus.config.location [{}]", absolutePath);
         System.setProperty("domibus.config.location", absolutePath);
 
         copyActiveMQFile(domibusConfigLocation);

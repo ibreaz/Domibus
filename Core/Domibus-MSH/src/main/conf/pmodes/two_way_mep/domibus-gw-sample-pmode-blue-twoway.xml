@@ -85,7 +85,8 @@
                            errorAsResponse="true"
                            businessErrorNotifyProducer="true"
                            businessErrorNotifyConsumer="true"
-                           deliveryFailureNotifyProducer="true"/>
+                           deliveryFailureNotifyProducer="true"
+					processErrorNotifyProducer="true"/>
         </errorHandlings>
         <agreements>
             <agreement name="agreementA" value="agreementA" type="taA"/>

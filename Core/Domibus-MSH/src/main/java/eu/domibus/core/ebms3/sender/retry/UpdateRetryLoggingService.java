@@ -148,7 +148,7 @@ public class UpdateRetryLoggingService {
             MessageGroupEntity messageGroup = messageGroupDao.findByUserMessageEntityId(userMessage.getEntityId());
             userMessageService.scheduleSplitAndJoinSendFailed(messageGroup.getGroupId(), "Message fragment [" + messageId + "] has failed to be sent");
         }
-        if(userMessageLog.getMessageStatus() == MessageStatus.WAITING_FOR_RECEIPT) {
+        if (userMessageLog.getMessageStatus() == MessageStatus.WAITING_FOR_RECEIPT) {
             notifyBackEnd(userMessage, userMessageLog);
         }
     }
@@ -235,6 +235,8 @@ public class UpdateRetryLoggingService {
         if (legConfiguration != null && legConfiguration.getErrorHandling().isProcessErrorNotifyProducer()) {
             LOG.info("Notifying backend for receipt missing");
             backendNotificationService.notifyOfReceiptMissing(sentUserMessage, userMessageLog);
+        } else {
+            LOG.warn("Leg configuration not found for messageId [{}] ", userMessage.getMessageId());
         }
     }
 
@@ -348,7 +350,7 @@ public class UpdateRetryLoggingService {
         long delayInMillis = domibusPropertyProvider.getLongProperty(MESSAGE_EXPIRATION_DELAY);
         int crtInterval = 0;
         if (legConfiguration.getReceptionAwareness().getStrategy() == RetryStrategy.PROGRESSIVE) {
-            crtInterval = legConfiguration.getReceptionAwareness().getRetryIntervals().get(userMessageLog.getSendAttempts()-1);
+            crtInterval = legConfiguration.getReceptionAwareness().getRetryIntervals().get(userMessageLog.getSendAttempts() - 1);
         }
 
         Date newNextAttempt = algorithm.compute(nextAttempt, retryCount, retryTimeout, crtInterval, delayInMillis);

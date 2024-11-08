@@ -13,6 +13,7 @@ import eu.domibus.core.message.dictionary.MshRoleDao;
 import eu.domibus.core.message.nonrepudiation.NonRepudiationService;
 import eu.domibus.core.message.signal.SignalMessageDao;
 import eu.domibus.core.message.signal.SignalMessageLogDefaultService;
+import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.core.util.MessageUtil;
 import mockit.*;
 import mockit.integration.junit5.JMockitExtension;
@@ -52,6 +53,8 @@ public class ResponseHandlerTest {
 
     @Injectable
     private UserMessageDao userMessageDao;
+    @Injectable
+    private BackendNotificationService backendNotificationService;
 
     @Mocked
     private SOAPMessage soapMessage;

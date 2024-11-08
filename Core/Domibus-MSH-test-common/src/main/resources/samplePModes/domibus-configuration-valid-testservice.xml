@@ -116,7 +116,8 @@
                            errorAsResponse="true"
                            businessErrorNotifyProducer="false"
                            businessErrorNotifyConsumer="false"
-                           deliveryFailureNotifyProducer="false"/>
+                           deliveryFailureNotifyProducer="false"
+					processErrorNotifyProducer="true"/>
         </errorHandlings>
         <agreements>
             <agreement name="agreement1110" value="EDELIVERY-1110" type=""/>

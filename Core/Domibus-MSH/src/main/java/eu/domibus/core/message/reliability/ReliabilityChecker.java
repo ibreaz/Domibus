@@ -146,7 +146,6 @@ public class ReliabilityChecker {
                         reader.close();
 
                         if (!ebms3UserMessage.equals(ebms3UserMessageInRequest)) {
-                            //302?
                             ReliabilityChecker.LOG.warn("Reliability check failed, the user message in the request does not match the user message in the response.");
                             return matcher.fails();
                         }

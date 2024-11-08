@@ -462,6 +462,8 @@ public class PullMessageServiceImpl implements PullMessageService {
             if (legConfiguration != null && legConfiguration.getErrorHandling().isProcessErrorNotifyProducer()) {
                 LOG.info("Notifying backend for receipt missing");
                 backendNotificationService.notifyOfReceiptMissing(sentUserMessage, userMessageLog);
+            } else {
+                LOG.warn("Leg configuration not found for messageId [{}] ", messageId);
             }
         }
     }

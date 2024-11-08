@@ -339,8 +339,8 @@ public class BackendNotificationService {
         userMessageLogDao.setAsNotified(userMessageLog);
     }
 
-    @Timer(clazz = BackendNotificationService.class, value = "notifyOfSendSuccess")
-    @Counter(clazz = BackendNotificationService.class, value = "notifyOfSendSuccess")
+    @Timer(clazz = BackendNotificationService.class, value = "notifyOfReceiptMissing")
+    @Counter(clazz = BackendNotificationService.class, value = "notifyOfReceiptMissing")
     @Transactional
     public void notifyOfReceiptMissing(final UserMessage userMessage, final UserMessageLog userMessageLog) {
         String backend = userMessageLog.getBackend();

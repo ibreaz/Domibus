@@ -41,7 +41,8 @@
         </securities>
         <errorHandlings>
             <errorHandling name="demoErrorHandling" errorAsResponse="true" businessErrorNotifyProducer="false"
-                           businessErrorNotifyConsumer="false" deliveryFailureNotifyProducer="false"/>
+                           businessErrorNotifyConsumer="false" deliveryFailureNotifyProducer="false"
+					processErrorNotifyProducer="true"/>
         </errorHandlings>
         <agreements>
             <agreement name="agreementEmpty" value="" type=""/>

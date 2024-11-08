@@ -77,7 +77,8 @@
                            errorAsResponse="true"
                            businessErrorNotifyProducer="false"
                            businessErrorNotifyConsumer="false"
-                           deliveryFailureNotifyProducer="false"/>
+                           deliveryFailureNotifyProducer="false"
+					processErrorNotifyProducer="true"/>
         </errorHandlings>
         <agreements>
             <agreement name="agreementEmpty" value="" type=""/>

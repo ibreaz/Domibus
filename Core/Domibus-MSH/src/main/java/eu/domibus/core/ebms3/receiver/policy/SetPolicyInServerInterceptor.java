@@ -94,13 +94,20 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
         try {
             Ebms3MessagingWithSecurityProfileMetadata ebms3MessagingWithSecurityProfileMetadata = soapService.getMessageWithSecurityProfileMetadata(message);
 
+            if (ebms3MessagingWithSecurityProfileMetadata == null) {
+                throw new IOException("No security profile found");
+            }
+
             ebms3Messaging = ebms3MessagingWithSecurityProfileMetadata.getEbms3Messaging();
 
             message.getExchange().put(MessageConstants.EMBS3_MESSAGING_OBJECT, ebms3Messaging);
             message.put(DispatchClientDefaultProvider.MESSAGING_WITH_SECURITY_PROFILE_METADATA, ebms3MessagingWithSecurityProfileMetadata);
             message.put(DispatchClientDefaultProvider.MESSAGING_KEY_CONTEXT_PROPERTY, ebms3Messaging);
+
             LegConfigurationExtractor legConfigurationExtractor = serverInMessageLegConfigurationFactory.extractMessageConfiguration(message, ebms3Messaging);
-            if (legConfigurationExtractor == null) return;
+            if (legConfigurationExtractor == null) {
+                return;
+            }
 
             SecurityProfile securityProfile = getSecurityProfile(ebms3MessagingWithSecurityProfileMetadata);
             boolean areMultipleLegsSupported = domibusPropertyProvider.getBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PMODE_LEG_CONFIGURATION_SUPPORT_MULTIPLE_LEGS_WITH_DIFFERENT_SECURITY_PROFILES);

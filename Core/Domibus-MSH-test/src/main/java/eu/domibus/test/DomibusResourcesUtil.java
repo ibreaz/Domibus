@@ -18,6 +18,10 @@ public class DomibusResourcesUtil {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DomibusResourcesUtil.class);
 
+    private DomibusResourcesUtil() {
+        //Util class
+    }
+
     public static void copyResourceToDisk(File domibusConfigLocation, String resourceFolder, String destFolder) throws IOException {
         LOG.info("Copying from [{}] to [{}]", resourceFolder, destFolder);
 
@@ -41,7 +45,11 @@ public class DomibusResourcesUtil {
             if (resource.isReadable() && fileName != null) {
                 LOG.info("Copying resource [{}] to [{}]", resource, destDirectory);
                 final File destinationPath = new File(destDirectory, fileName);
-                Files.copy(resource.getInputStream(), destinationPath.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                if(!destinationPath.exists()) {
+                    Files.copy(resource.getInputStream(), destinationPath.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                } else {
+                    LOG.info("file already exists [{}]", destinationPath);
+                }
             } else {
                 LOG.info("Copying directory [{}] to [{}]", resource, destDirectory);
                 final String directoryPath = resource.getURL().toString();

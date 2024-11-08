@@ -20,7 +20,7 @@ public class UserMessageLegConfigurationFactory extends AbstractMessageLegConfig
     @Override
     protected LegConfigurationExtractor getConfiguration(SoapMessage soapMessage, Ebms3Messaging messaging) {
         LegConfigurationExtractor legConfigurationExtractor = null;
-        if (messaging.getUserMessage() != null) {
+        if (messaging != null && messaging.getUserMessage() != null) {
             legConfigurationExtractor = new UserMessageLegConfigurationExtractor(soapMessage, messaging);
         }
         return legConfigurationExtractor;

@@ -451,36 +451,7 @@ public class PullMessageServiceImpl implements PullMessageService {
             pullMessageStateService.sendFailed(userMessageLog, messageId);
         }
 
-        notifyMissingReceipt(messageId, userMessageLog);
-
-    }
-
-    private void notifyMissingReceipt(String messageId, UserMessageLog userMessageLog) {
-        if (userMessageLog.getMessageStatus() == MessageStatus.WAITING_FOR_RECEIPT) {
-            UserMessage sentUserMessage = userMessageService.getByMessageEntityId(userMessageLog.getEntityId());
-            LegConfiguration legConfiguration = getLegConfiguration(messageId, sentUserMessage);
-            if (legConfiguration != null && legConfiguration.getErrorHandling().isProcessErrorNotifyProducer()) {
-                LOG.info("Notifying backend for receipt missing");
-                backendNotificationService.notifyOfReceiptMissing(sentUserMessage, userMessageLog);
-            } else {
-                LOG.warn("Leg configuration not found for messageId [{}] ", messageId);
-            }
-        }
-    }
-
-    private LegConfiguration getLegConfiguration(String messageId, UserMessage sentUserMessage) {
-        String pModeKey;
-        try {
-            pModeKey = pModeProvider.findUserMessageExchangeContext(sentUserMessage, MSHRole.SENDING, true).getPmodeKey();
-        } catch (EbMS3Exception e) {
-            LOG.error("Could not get LegConfiguration for message with ID [{}]", messageId, e);
-            return null;
-        }
-        LOG.debug("PMode key found : {}", pModeKey);
-
-        LegConfiguration legConfiguration = pModeProvider.getLegConfiguration(pModeKey);
-        LOG.debug("Found leg [{}] for PMode key [{}]", legConfiguration.getName(), pModeKey);
-        return legConfiguration;
+        updateRetryLoggingService.notifyMissingReceipt(userMessageLog);
     }
 
     /**
@@ -496,7 +467,7 @@ public class PullMessageServiceImpl implements PullMessageService {
             if (userMessageLog == null) {
                 throw new MessageNotFoundException(messageId);
             }
-            notifyMissingReceipt(messageId, userMessageLog);
+            updateRetryLoggingService.notifyMissingReceipt(userMessageLog);
             pullMessageStateService.sendFailed(userMessageLog, messageId);
             delete(lock);
         }

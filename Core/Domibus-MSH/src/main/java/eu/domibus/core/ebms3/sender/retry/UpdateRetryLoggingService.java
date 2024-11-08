@@ -21,7 +21,6 @@ import eu.domibus.core.scheduler.ReprogrammableService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -58,8 +57,7 @@ public class UpdateRetryLoggingService {
 
     private final PModeProvider pModeProvider;
 
-    @Autowired
-    MessageRetentionDefaultService messageRetentionService;
+    private final MessageRetentionDefaultService messageRetentionService;
 
     private final MessageGroupDao messageGroupDao;
 
@@ -110,7 +108,7 @@ public class UpdateRetryLoggingService {
      * Set a message as failed if it has expired
      *
      * @param userMessage The userMessage to be checked for expiration
-     * @param legConfiguration
+     * @param legConfiguration associated with the message
      * @return true in case the message was set as expired
      */
     @Transactional
@@ -148,9 +146,8 @@ public class UpdateRetryLoggingService {
             MessageGroupEntity messageGroup = messageGroupDao.findByUserMessageEntityId(userMessage.getEntityId());
             userMessageService.scheduleSplitAndJoinSendFailed(messageGroup.getGroupId(), "Message fragment [" + messageId + "] has failed to be sent");
         }
-        if (userMessageLog.getMessageStatus() == MessageStatus.WAITING_FOR_RECEIPT) {
-            notifyBackEnd(userMessage, userMessageLog);
-        }
+
+        notifyMissingReceipt(userMessage, userMessageLog);
     }
 
     public LegConfiguration getLegConfiguration(UserMessage userMessage) {
@@ -229,14 +226,23 @@ public class UpdateRetryLoggingService {
 
     }
 
-    private void notifyBackEnd(UserMessage userMessage, UserMessageLog userMessageLog) {
-        UserMessage sentUserMessage = userMessageService.getByMessageEntityId(userMessageLog.getEntityId());
-        LegConfiguration legConfiguration = getLegConfiguration(userMessage);
-        if (legConfiguration != null && legConfiguration.getErrorHandling().isProcessErrorNotifyProducer()) {
-            LOG.info("Notifying backend for receipt missing");
-            backendNotificationService.notifyOfReceiptMissing(sentUserMessage, userMessageLog);
-        } else {
-            LOG.warn("Leg configuration not found for messageId [{}] ", userMessage.getMessageId());
+    public void notifyMissingReceipt(UserMessageLog userMessageLog) {
+        notifyMissingReceipt(null, userMessageLog);
+    }
+
+    public void notifyMissingReceipt(UserMessage userMessage, UserMessageLog userMessageLog) {
+        if (userMessageLog.getMessageStatus() == MessageStatus.WAITING_FOR_RECEIPT) {
+            if (userMessage == null) {
+                LOG.debug("Fetch userMessage");
+                userMessage = userMessageService.getByMessageEntityId(userMessageLog.getEntityId());
+            }
+            LegConfiguration legConfiguration = getLegConfiguration(userMessage);
+            if (legConfiguration != null && legConfiguration.getErrorHandling().isProcessErrorNotifyProducer()) {
+                LOG.info("Notifying backend for receipt missing");
+                backendNotificationService.notifyOfReceiptMissing(userMessage, userMessageLog);
+            } else {
+                LOG.warn("Leg configuration not found for messageId [{}] ", userMessage.getMessageId());
+            }
         }
     }
 

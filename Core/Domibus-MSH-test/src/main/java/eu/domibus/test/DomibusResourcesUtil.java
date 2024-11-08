@@ -45,11 +45,7 @@ public class DomibusResourcesUtil {
             if (resource.isReadable() && fileName != null) {
                 LOG.info("Copying resource [{}] to [{}]", resource, destDirectory);
                 final File destinationPath = new File(destDirectory, fileName);
-                if(!destinationPath.exists()) {
-                    Files.copy(resource.getInputStream(), destinationPath.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                } else {
-                    LOG.info("file already exists [{}]", destinationPath);
-                }
+                Files.copy(resource.getInputStream(), destinationPath.toPath(), StandardCopyOption.REPLACE_EXISTING);
             } else {
                 LOG.info("Copying directory [{}] to [{}]", resource, destDirectory);
                 final String directoryPath = resource.getURL().toString();

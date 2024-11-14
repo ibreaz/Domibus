@@ -92,10 +92,8 @@
         </securities>
         <errorHandlings>
             <errorHandling name="demoErrorHandling" errorAsResponse="true" businessErrorNotifyProducer="false"
-                           businessErrorNotifyConsumer="false" deliveryFailureNotifyProducer="false"
-					processErrorNotifyProducer="true"/>
-            <!-- <errorHandling name="demoErrorHandling" errorAsResponse="true" businessErrorNotifyProducer="true" businessErrorNotifyConsumer="true" deliveryFailureNotifyProducer="true"
-					processErrorNotifyProducer="true"/> -->
+                           businessErrorNotifyConsumer="false" deliveryFailureNotifyProducer="false"/>
+            <!-- <errorHandling name="demoErrorHandling" errorAsResponse="true" businessErrorNotifyProducer="true" businessErrorNotifyConsumer="true" deliveryFailureNotifyProducer="true"/> -->
         </errorHandlings>
         <agreements>
             <agreement name="agreementEmpty" value="" type=""/>

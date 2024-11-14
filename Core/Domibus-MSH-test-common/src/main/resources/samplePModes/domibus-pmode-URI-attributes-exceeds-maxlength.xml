@@ -89,8 +89,7 @@ gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
 					errorAsResponse="true" 
 					businessErrorNotifyProducer="true"
 					businessErrorNotifyConsumer="true"
-					deliveryFailureNotifyProducer="true"
-					processErrorNotifyProducer="true"/>
+					deliveryFailureNotifyProducer="true"/>
 		</errorHandlings>
 		<agreements>
 			<agreement name="agreement1" value="A1" type="T1"/>

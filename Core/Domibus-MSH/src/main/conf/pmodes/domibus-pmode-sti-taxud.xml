@@ -67,8 +67,7 @@
         </securities>
         <errorHandlings>
             <errorHandling name="demoErrorHandling" errorAsResponse="true" businessErrorNotifyProducer="false"
-                           businessErrorNotifyConsumer="false" deliveryFailureNotifyProducer="false"
-					processErrorNotifyProducer="true"/>
+                           businessErrorNotifyConsumer="false" deliveryFailureNotifyProducer="false"/>
         </errorHandlings>
         <agreements>
             <agreement name="agreementV1.0" value="EU-ICS2-TI-V1.0" type=""/>

@@ -15,7 +15,6 @@ public class BackendConnectorBaseMock extends AbstractBackendConnector {
     private MessageReceiveFailureEvent messageReceiveFailureEvent;
     private PayloadSubmittedEvent payloadSubmittedEvent;
     private PayloadProcessedEvent payloadProcessedEvent;
-    private ReceiptMissingEvent receiptMissingEvent;
     private MessageDeletedBatchEvent messageDeletedBatchEvent;
     private DeliverMessageEvent deliverMessageEvent;
     private MessageSendFailedEvent messageSendFailedEvent;
@@ -53,18 +52,19 @@ public class BackendConnectorBaseMock extends AbstractBackendConnector {
     }
 
     @Override
-    public void receiptIsMissingEvent(ReceiptMissingEvent receiptMissingEvent) {
-        this.receiptMissingEvent = receiptMissingEvent;
-    }
-
-    @Override
     public void messageDeletedBatchEvent(final MessageDeletedBatchEvent messageDeletedBatchEvent) {
         this.messageDeletedBatchEvent = messageDeletedBatchEvent;
     }
 
     @Override
     public MessageSubmissionTransformer getMessageSubmissionTransformer() {
-        return messageData -> new Submission();
+        return new MessageSubmissionTransformer() {
+            @Override
+            public Submission transformToSubmission(Object messageData) {
+                Submission submission = new Submission();
+                return submission;
+            }
+        };
     }
 
 
@@ -92,7 +92,6 @@ public class BackendConnectorBaseMock extends AbstractBackendConnector {
         this.messageReceiveFailureEvent = null;
         this.payloadSubmittedEvent = null;
         this.payloadProcessedEvent = null;
-        this.receiptMissingEvent = null;
         this.messageDeletedBatchEvent = null;
         this.deliverMessageEvent = null;
         this.messageSendFailedEvent = null;
@@ -110,10 +109,6 @@ public class BackendConnectorBaseMock extends AbstractBackendConnector {
 
     public PayloadProcessedEvent getPayloadProcessedEvent() {
         return payloadProcessedEvent;
-    }
-
-    public ReceiptMissingEvent getReceiptMissingEvent() {
-        return receiptMissingEvent;
     }
 
     public MessageDeletedBatchEvent getMessageDeletedBatchEvent() {

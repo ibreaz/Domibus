@@ -339,23 +339,6 @@ public class BackendNotificationService {
         userMessageLogDao.setAsNotified(userMessageLog);
     }
 
-    @Timer(clazz = BackendNotificationService.class, value = "notifyOfReceiptMissing")
-    @Counter(clazz = BackendNotificationService.class, value = "notifyOfReceiptMissing")
-    @Transactional
-    public void notifyOfReceiptMissing(final UserMessage userMessage, final UserMessageLog userMessageLog) {
-        String backend = userMessageLog.getBackend();
-        if (!shouldNotify(userMessage, backend)) {
-            return;
-        }
-
-        ReceiptMissingEvent receiptMissingEvent = new ReceiptMissingEvent();
-        receiptMissingEvent.setMessageEntityId(userMessage.getEntityId());
-        receiptMissingEvent.setMessageId(userMessage.getMessageId());
-        addMessagePropertiesToEvent(receiptMissingEvent, userMessage, null);
-
-        notify(receiptMissingEvent, backend, NotificationType.RECEIPT_MISSING);
-    }
-
     @MDCKey({DomibusLogger.MDC_MESSAGE_ID, DomibusLogger.MDC_MESSAGE_ROLE, DomibusLogger.MDC_MESSAGE_ENTITY_ID})
     @Transactional
     public void notifyOfMessageStatusChange(UserMessageLog messageLog, MessageStatus newStatus, Timestamp changeTimestamp) {
@@ -400,9 +383,7 @@ public class BackendNotificationService {
         messageStatusChangeEvent.setToStatus(eu.domibus.common.MessageStatus.valueOf(messageProperties.get(MessageConstants.STATUS_TO)));
         messageStatusChangeEvent.setChangeTimestamp(new Timestamp(NumberUtils.toLong(messageProperties.get(MessageConstants.CHANGE_TIMESTAMP))));
         addMessagePropertiesToEvent(messageStatusChangeEvent, userMessage, null);
-//        if (messageLog.getMessageStatus() == MessageStatus.WAITING_FOR_RECEIPT) {
-//            messageStatusChangeEvent.addProperty();
-//        }
+
         notify(messageStatusChangeEvent, backend, notificationType);
     }
 

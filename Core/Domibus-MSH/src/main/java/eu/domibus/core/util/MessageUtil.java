@@ -158,11 +158,7 @@ public class MessageUtil {
     }
 
     public Node getMessagingNode(SOAPMessage soapMessage) throws SOAPException {
-        Iterator<javax.xml.soap.Node> childElements = soapMessage.getSOAPHeader().getChildElements(ObjectFactory._Messaging_QNAME);
-        if(childElements.hasNext()){
-            return childElements.next();
-        }
-        return null;
+        return soapMessage.getSOAPHeader().getChildElements(ObjectFactory._Messaging_QNAME).next();
     }
 
     public Ebms3MessagingWithSecurityProfileMetadata getMessagingAndSecurityProfileMetadataWithDom(final Node messagingNode) throws SOAPException, EbMS3Exception {

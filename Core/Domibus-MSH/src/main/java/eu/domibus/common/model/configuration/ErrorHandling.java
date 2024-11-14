@@ -53,7 +53,7 @@ public class ErrorHandling extends AbstractBaseEntity {
     @XmlAttribute(name = "deliveryFailureNotifyProducer", required = true)
     @Column(name = "DELIVERY_FAIL_NOTIFY_PRODUCER")
     protected boolean deliveryFailureNotifyProducer;
-    @XmlAttribute(name = "processErrorNotifyProducer", required = true)
+    @XmlAttribute(name = "processErrorNotifyProducer", required = false)
     @Column(name = "PROCESS_ERROR_NOTIFY_PRODUCER")
     protected boolean processErrorNotifyProducer;
 

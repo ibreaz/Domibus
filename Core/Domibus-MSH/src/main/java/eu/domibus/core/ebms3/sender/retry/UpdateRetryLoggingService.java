@@ -8,7 +8,6 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
-import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.core.exception.ConfigurationException;
 import eu.domibus.core.message.MessageStatusDao;
 import eu.domibus.core.message.UserMessageLogDao;
@@ -22,6 +21,7 @@ import eu.domibus.core.scheduler.ReprogrammableService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -58,15 +58,14 @@ public class UpdateRetryLoggingService {
 
     private final PModeProvider pModeProvider;
 
-    private final MessageRetentionDefaultService messageRetentionService;
+    @Autowired
+    MessageRetentionDefaultService messageRetentionService;
 
     private final MessageGroupDao messageGroupDao;
 
     private final MessageStatusDao messageStatusDao;
 
     private final ReprogrammableService reprogrammableService;
-
-    private final ErrorLogService errorLogService;
 
     public UpdateRetryLoggingService(BackendNotificationService backendNotificationService,
                                      UserMessageLogDao userMessageLogDao,
@@ -79,8 +78,7 @@ public class UpdateRetryLoggingService {
                                      MessageRetentionDefaultService messageRetentionService,
                                      MessageGroupDao messageGroupDao,
                                      MessageStatusDao messageStatusDao,
-                                     ReprogrammableService reprogrammableService,
-                                     ErrorLogService errorLogService) {
+                                     ReprogrammableService reprogrammableService) {
         this.backendNotificationService = backendNotificationService;
         this.userMessageLogDao = userMessageLogDao;
         this.userMessageLogService = userMessageLogService;
@@ -93,7 +91,6 @@ public class UpdateRetryLoggingService {
         this.messageGroupDao = messageGroupDao;
         this.messageStatusDao = messageStatusDao;
         this.reprogrammableService = reprogrammableService;
-        this.errorLogService = errorLogService;
     }
 
     /**
@@ -113,7 +110,7 @@ public class UpdateRetryLoggingService {
      * Set a message as failed if it has expired
      *
      * @param userMessage The userMessage to be checked for expiration
-     * @param legConfiguration associated with the message
+     * @param legConfiguration
      * @return true in case the message was set as expired
      */
     @Transactional
@@ -190,7 +187,6 @@ public class UpdateRetryLoggingService {
         LOG.debug("Scheduled flag for message [{}] has been reset to false", userMessage);
 
         userMessageLogDao.update(userMessageLog);
-
         if (hasAttemptsLeft(userMessageLog, legConfiguration) && !userMessage.isTestMessage()) {
             updateNextAttemptAndNotify(userMessage, legConfiguration, messageStatus, userMessageLog);
         } else { // max retries reached, mark message as ultimately failed (the message may be pushed back to the send queue by an administrator but this send completely failed)
@@ -226,8 +222,6 @@ public class UpdateRetryLoggingService {
 
         userMessageLogService.setMessageAsSendFailure(userMessage, userMessageLog);
         messageRetentionService.deletePayloadOnSendFailure(userMessage, userMessageLog);
-
-
     }
 
     @Transactional
@@ -340,7 +334,7 @@ public class UpdateRetryLoggingService {
         long delayInMillis = domibusPropertyProvider.getLongProperty(MESSAGE_EXPIRATION_DELAY);
         int crtInterval = 0;
         if (legConfiguration.getReceptionAwareness().getStrategy() == RetryStrategy.PROGRESSIVE) {
-            crtInterval = legConfiguration.getReceptionAwareness().getRetryIntervals().get(userMessageLog.getSendAttempts() - 1);
+            crtInterval = legConfiguration.getReceptionAwareness().getRetryIntervals().get(userMessageLog.getSendAttempts()-1);
         }
 
         Date newNextAttempt = algorithm.compute(nextAttempt, retryCount, retryTimeout, crtInterval, delayInMillis);

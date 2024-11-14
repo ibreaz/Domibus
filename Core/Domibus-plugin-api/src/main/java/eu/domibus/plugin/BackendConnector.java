@@ -264,13 +264,6 @@ public interface BackendConnector<U, T> {
     void payloadProcessedEvent(PayloadProcessedEvent event);
 
     /**
-     * Notifies the plugins when the receipt is not received after sending a message
-     *
-     * @param event The event containing the details of the message receive sent
-     */
-    void receiptIsMissingEvent(ReceiptMissingEvent event);
-
-    /**
      * This method gets called when an outgoing message associated with an associated
      * PMode[1].errorHandling.Report.ProcessErrorNotifyProducer=true has finally failed to be delivered. The error details
      * are provided by #getErrorsForMessage. This is only called for messages that have no retry attempts left.

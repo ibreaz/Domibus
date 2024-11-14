@@ -10,7 +10,6 @@ import eu.domibus.api.multitenancy.lock.DomibusSynchronizationException;
 import eu.domibus.api.pki.SecurityProfileService;
 import eu.domibus.api.pmode.PModeEventListener;
 import eu.domibus.api.pmode.PModeException;
-import eu.domibus.api.pmode.PModeValidationException;
 import eu.domibus.api.pmode.ValidationIssue;
 import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.api.security.SecurityProfileException;
@@ -356,8 +355,8 @@ public class CachingPModeProvider extends PModeProvider {
         return true;
     }
 
-    public SecurityProfile determineSecurityProfileForMultipleLegsSupport() {
-        return securityProfileService.determineSecurityProfileForMultipleLegsSupport();
+    public SecurityProfile getHighestRankingConfiguredSecurityProfile() {
+        return securityProfileService.getHighestRankingConfiguredSecurityProfile();
     }
 
     /**
@@ -415,7 +414,7 @@ public class CachingPModeProvider extends PModeProvider {
             if (!areMultipleLegsSupported) {
                 return matchingLegs.stream().findFirst();
             }
-            securityProfile = securityProfileService.determineSecurityProfileForMultipleLegsSupport();
+            securityProfile = securityProfileService.getHighestRankingConfiguredSecurityProfile();
             return getLegConfigurationFromBusinessProcesses(securityProfile, matchingLegs);
         }
 

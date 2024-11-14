@@ -13,7 +13,6 @@ import eu.domibus.core.ebms3.mapper.Ebms3Converter;
 import eu.domibus.core.ebms3.sender.EbMS3MessageBuilder;
 import eu.domibus.core.ebms3.sender.ResponseHandler;
 import eu.domibus.core.ebms3.sender.ResponseResult;
-import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.core.message.PartInfoDao;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageLogDao;
@@ -59,7 +58,6 @@ public class IncomingUserMessageReceiptHandler implements IncomingMessageHandler
     protected final SoapUtil soapUtil;
     protected Ebms3Converter ebms3Converter;
     protected PartInfoDao partInfoDao;
-    private final ErrorLogService errorLogService;
 
     public IncomingUserMessageReceiptHandler(ReliabilityService reliabilityService,
                                              ReliabilityChecker reliabilityChecker,
@@ -71,8 +69,7 @@ public class IncomingUserMessageReceiptHandler implements IncomingMessageHandler
                                              MessageUtil messageUtil,
                                              SoapUtil soapUtil,
                                              Ebms3Converter ebms3Converter,
-                                             PartInfoDao partInfoDao,
-                                             ErrorLogService errorLogService) {
+                                             PartInfoDao partInfoDao) {
         this.reliabilityService = reliabilityService;
         this.reliabilityChecker = reliabilityChecker;
         this.userMessageLogDao = userMessageLogDao;
@@ -84,7 +81,6 @@ public class IncomingUserMessageReceiptHandler implements IncomingMessageHandler
         this.soapUtil = soapUtil;
         this.ebms3Converter = ebms3Converter;
         this.partInfoDao = partInfoDao;
-        this.errorLogService = errorLogService;
     }
 
     @Transactional
@@ -119,7 +115,7 @@ public class IncomingUserMessageReceiptHandler implements IncomingMessageHandler
         UserMessage sentUserMessage = null;
         try {
             sentUserMessage = userMessageDao.findByMessageId(messageId, MSHRole.SENDING);
-            if (sentUserMessage == null) {
+            if(sentUserMessage == null){
                 LOG.error("Couldn't find sent user message with message ID [{}]", messageId);
                 throw EbMS3ExceptionBuilder.getInstance()
                         .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0004)
@@ -147,7 +143,7 @@ public class IncomingUserMessageReceiptHandler implements IncomingMessageHandler
             LOG.error("EbMS3 exception occurred when handling receipt for message with ID [{}]", messageId, e);
             reliabilityChecker.handleEbms3Exception(e, sentUserMessage);
         } finally {
-            if (sentUserMessage != null) {
+            if(sentUserMessage != null) {
                 reliabilityService.handleReliability(sentUserMessage, userMessageLog, reliabilityCheckSuccessful, null, request, responseResult, legConfiguration, null);
                 if (ReliabilityChecker.CheckResult.OK == reliabilityCheckSuccessful) {
                     final boolean isTestMessage = sentUserMessage.isTestMessage();

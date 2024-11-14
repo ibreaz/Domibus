@@ -341,14 +341,10 @@ public class FSPluginImpl extends AbstractBackendConnector<FSMessage, FSMessage>
         return extension;
     }
 
+
     @Override
     public void payloadSubmittedEvent(PayloadSubmittedEvent event) {
         LOG.debug("Handling PayloadSubmittedEvent [{}]", event);
-    }
-
-    @Override
-    public void receiptIsMissingEvent(ReceiptMissingEvent event) {
-        LOG.debug("Handling ReceiptMissingEvent [{}]", event);
     }
 
     @Override

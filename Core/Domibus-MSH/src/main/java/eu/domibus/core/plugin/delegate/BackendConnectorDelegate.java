@@ -29,6 +29,4 @@ public interface BackendConnectorDelegate {
 
     void payloadProcessed(BackendConnector backendConnector, PayloadProcessedEvent event);
 
-    void receiptIsMissing(BackendConnector backendConnector, ReceiptMissingEvent event);
-
 }

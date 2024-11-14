@@ -310,11 +310,6 @@ public abstract class AbstractBackendConnector<U, T> implements BackendConnector
     }
 
     @Override
-    public void receiptIsMissingEvent(ReceiptMissingEvent event) {
-        //this method should be implemented by the plugins needed to be notified about missing receipt events
-    }
-
-    @Override
     public String getName() {
         return name;
     }

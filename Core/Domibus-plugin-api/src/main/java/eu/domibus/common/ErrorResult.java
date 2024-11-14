@@ -16,8 +16,8 @@ import java.util.Date;
 public interface ErrorResult {
 
     /**
-     * @return MSHRole.SENDING if the related message was outgoing.
-     * MSHRole.RECEIVING if the related message was incoming
+     * @return MSHRole.SENDING if the related message was outgiong.
+     * MSHRole.RECIEVING if the related message was incoming
      */
     MSHRole getMshRole();
 

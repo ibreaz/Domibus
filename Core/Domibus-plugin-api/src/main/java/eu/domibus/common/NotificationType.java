@@ -27,8 +27,7 @@ public enum NotificationType {
     MESSAGE_DELETED,
     MESSAGE_DELETE_BATCH,
     PAYLOAD_SUBMITTED,
-    PAYLOAD_PROCESSED,
-    RECEIPT_MISSING;
+    PAYLOAD_PROCESSED;
 
     public static final List<NotificationType> DEFAULT_PUSH_NOTIFICATIONS = unmodifiableList(asList(
             MESSAGE_RECEIVED,
@@ -39,6 +38,5 @@ public enum NotificationType {
             MESSAGE_DELETED,
             MESSAGE_DELETE_BATCH,
             PAYLOAD_SUBMITTED,
-            PAYLOAD_PROCESSED,
-            RECEIPT_MISSING));
+            PAYLOAD_PROCESSED));
 }

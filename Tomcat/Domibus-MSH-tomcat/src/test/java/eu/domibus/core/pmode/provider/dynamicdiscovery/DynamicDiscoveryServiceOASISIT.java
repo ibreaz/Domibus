@@ -31,7 +31,6 @@ import static eu.domibus.core.crypto.MultiDomainCryptoServiceImpl.DOMIBUS_TRUSTS
  * @version 5.1
  * @since 27-12-22
  */
-
 public class DynamicDiscoveryServiceOASISIT extends AbstractTomcatTestIT {
 
 

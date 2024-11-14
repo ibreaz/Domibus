@@ -18,6 +18,7 @@ import eu.domibus.core.user.ui.UserDao;
 import eu.domibus.messaging.XmlProcessingException;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
@@ -83,7 +84,7 @@ class AlertEventsTestIT extends AbstractTomcatTestIT {
     void sendEventMessageNotFinal() {
         String messageId = "messageId";
         MessageStatus messageStatus = MessageStatus.RECEIVED;
-        domibusPropertyProvider.setProperty("domibus.alert.earchive.messages_non_final.active", "true");
+
         eventService.enqueueEvent(EventType.ARCHIVING_MESSAGES_NON_FINAL, messageId, new EventProperties(messageId, messageStatus.name()));
 
         Assertions.assertEquals(1, dispatchedAlerts.size());

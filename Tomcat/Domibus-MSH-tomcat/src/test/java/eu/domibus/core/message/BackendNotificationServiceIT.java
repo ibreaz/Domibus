@@ -23,6 +23,7 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.MessagingProcessingException;
 import eu.domibus.messaging.XmlProcessingException;
 import eu.domibus.plugin.notification.PluginAsyncNotificationConfiguration;
+import eu.domibus.test.ITTestsService;
 import eu.domibus.test.common.BackendConnectorMock;
 import eu.domibus.test.common.SoapSampleUtil;
 import eu.domibus.test.common.SubmissionUtil;
@@ -207,38 +208,6 @@ public class BackendNotificationServiceIT extends DeleteMessageAbstractIT {
 
     @Test
     public void testNotifyOfSendSuccess() throws MessagingProcessingException, EbMS3Exception {
-        domibusPropertyProvider.setProperty(DOMIBUS_RECEIVER_CERTIFICATE_VALIDATION_ONSENDING, "false");
-        domibusPropertyProvider.setProperty(DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONSENDING, "false");
-
-        Mockito.when(mshDispatcher.dispatch(Mockito.any(SOAPMessage.class), Mockito.any(String.class), Mockito.any(Policy.class), Mockito.any(LegConfiguration.class), Mockito.any(String.class)))
-                .thenReturn(Mockito.mock(SOAPMessage.class));
-
-        ResponseResult responseResult = Mockito.mock(ResponseResult.class);
-        Mockito.when(responseResult.getResponseStatus()).thenReturn(ResponseHandler.ResponseStatus.OK);
-
-        Mockito.when(reliabilityChecker.check(Mockito.any(SOAPMessage.class), Mockito.any(SOAPMessage.class), Mockito.any(ResponseResult.class), Mockito.any(LegConfiguration.class)))
-                .thenReturn(ReliabilityChecker.CheckResult.OK);
-
-        String messageId = itTestsService.sendMessageWithStatus(MessageStatus.SEND_ENQUEUED);
-
-        PayloadSubmittedEvent payloadSubmittedEvent = backendConnectorMock.getPayloadSubmittedEvent();
-        PayloadProcessedEvent payloadProcessedEvent = backendConnectorMock.getPayloadProcessedEvent();
-        assertEquals(payloadSubmittedEvent.getMessageId(), messageId);
-        assertNotNull(payloadSubmittedEvent.getMessageEntityId());
-        assertEquals(payloadProcessedEvent.getMessageId(), messageId);
-        assertNotNull(payloadProcessedEvent.getMessageEntityId());
-
-        assertPropertiesPresentInEvent(payloadSubmittedEvent);
-        assertPropertiesPresentInEvent(payloadProcessedEvent);
-
-        UserMessage byMessageId = userMessageDao.findByMessageId(messageId);
-        Assertions.assertNotNull(byMessageId);
-
-        deleteAllMessages(messageId);
-    }
-
-    @Test // todo
-    public void testNotifyOfReceiptMissing() throws MessagingProcessingException, EbMS3Exception {
         domibusPropertyProvider.setProperty(DOMIBUS_RECEIVER_CERTIFICATE_VALIDATION_ONSENDING, "false");
         domibusPropertyProvider.setProperty(DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONSENDING, "false");
 

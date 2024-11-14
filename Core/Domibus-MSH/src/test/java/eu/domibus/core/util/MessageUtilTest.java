@@ -118,8 +118,8 @@ public class MessageUtilTest {
     }
 
     @Test
-    public void getMessagingWithDom_soapException() throws EbMS3Exception, SOAPException {
-        Assertions.assertNull(messageUtil.getMessagingWithDom((Node) null));
+    public void getMessagingWithDom_soapException() {
+        assertThrows(eu.domibus.api.message.UserMessageException.class, () -> messageUtil.getMessagingWithDom((Node) null));
     }
 
     @Test

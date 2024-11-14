@@ -400,7 +400,9 @@ public class BackendNotificationService {
         messageStatusChangeEvent.setToStatus(eu.domibus.common.MessageStatus.valueOf(messageProperties.get(MessageConstants.STATUS_TO)));
         messageStatusChangeEvent.setChangeTimestamp(new Timestamp(NumberUtils.toLong(messageProperties.get(MessageConstants.CHANGE_TIMESTAMP))));
         addMessagePropertiesToEvent(messageStatusChangeEvent, userMessage, null);
-
+//        if (messageLog.getMessageStatus() == MessageStatus.WAITING_FOR_RECEIPT) {
+//            messageStatusChangeEvent.addProperty();
+//        }
         notify(messageStatusChangeEvent, backend, notificationType);
     }
 

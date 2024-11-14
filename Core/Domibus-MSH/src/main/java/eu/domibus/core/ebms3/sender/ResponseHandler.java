@@ -4,9 +4,12 @@ import eu.domibus.api.ebms3.model.Ebms3Error;
 import eu.domibus.api.ebms3.model.Ebms3Messaging;
 import eu.domibus.api.ebms3.model.Ebms3SignalMessage;
 import eu.domibus.api.exceptions.DomibusDateTimeException;
-import eu.domibus.api.model.*;
+import eu.domibus.api.message.UserMessageException;
+import eu.domibus.api.model.MSHRole;
+import eu.domibus.api.model.MSHRoleEntity;
+import eu.domibus.api.model.SignalMessageResult;
+import eu.domibus.api.model.UserMessage;
 import eu.domibus.common.ErrorCode;
-import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.ebms3.mapper.Ebms3Converter;
@@ -16,7 +19,6 @@ import eu.domibus.core.message.dictionary.MshRoleDao;
 import eu.domibus.core.message.nonrepudiation.NonRepudiationService;
 import eu.domibus.core.message.signal.SignalMessageDao;
 import eu.domibus.core.message.signal.SignalMessageLogDefaultService;
-import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.core.util.MessageUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -51,8 +53,6 @@ public class ResponseHandler {
 
     protected final MshRoleDao mshRoleDao;
 
-    private final BackendNotificationService backendNotificationService;
-
     public ResponseHandler(SignalMessageLogDefaultService signalMessageLogDefaultService,
                            NonRepudiationService nonRepudiationService,
                            SignalMessageDao signalMessageDao,
@@ -60,8 +60,7 @@ public class ResponseHandler {
                            ErrorLogService errorLogService,
                            Ebms3Converter ebms3Converter,
                            UserMessageDao userMessageDao,
-                           MshRoleDao mshRoleDao,
-                           BackendNotificationService backendNotificationService) {
+                           MshRoleDao mshRoleDao) {
         this.signalMessageLogDefaultService = signalMessageLogDefaultService;
         this.nonRepudiationService = nonRepudiationService;
         this.signalMessageDao = signalMessageDao;
@@ -70,7 +69,6 @@ public class ResponseHandler {
         this.ebms3Converter = ebms3Converter;
         this.userMessageDao = userMessageDao;
         this.mshRoleDao = mshRoleDao;
-        this.backendNotificationService = backendNotificationService;
     }
 
     public ResponseResult verifyResponse(final SOAPMessage response, String messageId) throws EbMS3Exception {
@@ -82,7 +80,16 @@ public class ResponseHandler {
         try {
             ebms3Messaging = messageUtil.getMessagingWithDom(response);
             result.setResponseMessaging(ebms3Messaging);
-        } catch (SOAPException | DomibusDateTimeException ex) {
+        } catch (UserMessageException ex) {
+            throw EbMS3ExceptionBuilder
+                    .getInstance()
+                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0301)
+                    .message("Receipt is missing")
+                    .refToMessageId(messageId)
+                    .mshRole(MSHRole.SENDING)
+                    .cause(ex)
+                    .build();
+        }  catch (SOAPException | DomibusDateTimeException ex) {
             throw EbMS3ExceptionBuilder
                     .getInstance()
                     .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0004)
@@ -172,17 +179,6 @@ public class ResponseHandler {
         }
 
         return ResponseStatus.WARNING;
-    }
-
-    public void notifyReceiptMissing(EbMS3Exception e, LegConfiguration legConfiguration, UserMessage sentUserMessage, UserMessageLog userMessageLog) {
-        if (legConfiguration == null || legConfiguration.getErrorHandling() == null) {
-            LOG.debug("Could not notify backend of receipt missing because legConfiguration is not loaded.");
-            return;
-        }
-        if (legConfiguration.getErrorHandling().isProcessErrorNotifyProducer() && e.getEbMS3ErrorCode() == ErrorCode.EbMS3ErrorCode.EBMS_0301) {
-            LOG.info("Notifying backend for receipt missing");
-            backendNotificationService.notifyOfReceiptMissing(sentUserMessage, userMessageLog);
-        }
     }
 
     public enum ResponseStatus {

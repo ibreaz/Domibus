@@ -13,6 +13,7 @@ import eu.domibus.core.ebms3.mapper.Ebms3Converter;
 import eu.domibus.core.ebms3.sender.EbMS3MessageBuilder;
 import eu.domibus.core.ebms3.sender.ResponseHandler;
 import eu.domibus.core.ebms3.sender.ResponseResult;
+import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.core.message.PartInfoDao;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageLogDao;
@@ -58,6 +59,7 @@ public class IncomingUserMessageReceiptHandler implements IncomingMessageHandler
     protected final SoapUtil soapUtil;
     protected Ebms3Converter ebms3Converter;
     protected PartInfoDao partInfoDao;
+    private final ErrorLogService errorLogService;
 
     public IncomingUserMessageReceiptHandler(ReliabilityService reliabilityService,
                                              ReliabilityChecker reliabilityChecker,
@@ -69,7 +71,8 @@ public class IncomingUserMessageReceiptHandler implements IncomingMessageHandler
                                              MessageUtil messageUtil,
                                              SoapUtil soapUtil,
                                              Ebms3Converter ebms3Converter,
-                                             PartInfoDao partInfoDao) {
+                                             PartInfoDao partInfoDao,
+                                             ErrorLogService errorLogService) {
         this.reliabilityService = reliabilityService;
         this.reliabilityChecker = reliabilityChecker;
         this.userMessageLogDao = userMessageLogDao;
@@ -81,6 +84,7 @@ public class IncomingUserMessageReceiptHandler implements IncomingMessageHandler
         this.soapUtil = soapUtil;
         this.ebms3Converter = ebms3Converter;
         this.partInfoDao = partInfoDao;
+        this.errorLogService = errorLogService;
     }
 
     @Transactional
@@ -141,7 +145,6 @@ public class IncomingUserMessageReceiptHandler implements IncomingMessageHandler
             }
         } catch (final EbMS3Exception e) {
             LOG.error("EbMS3 exception occurred when handling receipt for message with ID [{}]", messageId, e);
-            responseHandler.notifyReceiptMissing(e, legConfiguration, sentUserMessage, userMessageLog);
             reliabilityChecker.handleEbms3Exception(e, sentUserMessage);
         } finally {
             if (sentUserMessage != null) {

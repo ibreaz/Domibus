@@ -57,8 +57,10 @@ public class SoapServiceImpl implements SoapService {
     public Ebms3MessagingWithSecurityProfileMetadata getMessageWithSecurityProfileMetadata(final SoapMessage message) throws IOException, EbMS3Exception {
         final Node messagingNode = getMessagingNode(message);
         if (messagingNode == null) {
-            LOG.warn("Messaging header is empty!");
-            return null;
+            throw EbMS3ExceptionBuilder.getInstance()
+                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0009)
+                    .message("Messaging header is empty!")
+                    .build();
         }
 
         try {

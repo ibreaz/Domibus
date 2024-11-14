@@ -8,6 +8,7 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
+import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.core.exception.ConfigurationException;
 import eu.domibus.core.message.MessageStatusDao;
 import eu.domibus.core.message.UserMessageLogDao;
@@ -65,6 +66,8 @@ public class UpdateRetryLoggingService {
 
     private final ReprogrammableService reprogrammableService;
 
+    private final ErrorLogService errorLogService;
+
     public UpdateRetryLoggingService(BackendNotificationService backendNotificationService,
                                      UserMessageLogDao userMessageLogDao,
                                      UserMessageLogDefaultService userMessageLogService,
@@ -76,7 +79,8 @@ public class UpdateRetryLoggingService {
                                      MessageRetentionDefaultService messageRetentionService,
                                      MessageGroupDao messageGroupDao,
                                      MessageStatusDao messageStatusDao,
-                                     ReprogrammableService reprogrammableService) {
+                                     ReprogrammableService reprogrammableService,
+                                     ErrorLogService errorLogService) {
         this.backendNotificationService = backendNotificationService;
         this.userMessageLogDao = userMessageLogDao;
         this.userMessageLogService = userMessageLogService;
@@ -89,6 +93,7 @@ public class UpdateRetryLoggingService {
         this.messageGroupDao = messageGroupDao;
         this.messageStatusDao = messageStatusDao;
         this.reprogrammableService = reprogrammableService;
+        this.errorLogService = errorLogService;
     }
 
     /**
@@ -146,8 +151,6 @@ public class UpdateRetryLoggingService {
             MessageGroupEntity messageGroup = messageGroupDao.findByUserMessageEntityId(userMessage.getEntityId());
             userMessageService.scheduleSplitAndJoinSendFailed(messageGroup.getGroupId(), "Message fragment [" + messageId + "] has failed to be sent");
         }
-
-        notifyMissingReceipt(userMessage, userMessageLog);
     }
 
     public LegConfiguration getLegConfiguration(UserMessage userMessage) {
@@ -187,6 +190,7 @@ public class UpdateRetryLoggingService {
         LOG.debug("Scheduled flag for message [{}] has been reset to false", userMessage);
 
         userMessageLogDao.update(userMessageLog);
+
         if (hasAttemptsLeft(userMessageLog, legConfiguration) && !userMessage.isTestMessage()) {
             updateNextAttemptAndNotify(userMessage, legConfiguration, messageStatus, userMessageLog);
         } else { // max retries reached, mark message as ultimately failed (the message may be pushed back to the send queue by an administrator but this send completely failed)
@@ -224,26 +228,6 @@ public class UpdateRetryLoggingService {
         messageRetentionService.deletePayloadOnSendFailure(userMessage, userMessageLog);
 
 
-    }
-
-    public void notifyMissingReceipt(UserMessageLog userMessageLog) {
-        notifyMissingReceipt(null, userMessageLog);
-    }
-
-    public void notifyMissingReceipt(UserMessage userMessage, UserMessageLog userMessageLog) {
-        if (userMessageLog.getMessageStatus() == MessageStatus.WAITING_FOR_RECEIPT) {
-            if (userMessage == null) {
-                LOG.debug("Fetch userMessage");
-                userMessage = userMessageService.getByMessageEntityId(userMessageLog.getEntityId());
-            }
-            LegConfiguration legConfiguration = getLegConfiguration(userMessage);
-            if (legConfiguration != null && legConfiguration.getErrorHandling().isProcessErrorNotifyProducer()) {
-                LOG.info("Notifying backend for receipt missing");
-                backendNotificationService.notifyOfReceiptMissing(userMessage, userMessageLog);
-            } else {
-                LOG.warn("Leg configuration not found for messageId [{}] ", userMessage.getMessageId());
-            }
-        }
     }
 
     @Transactional

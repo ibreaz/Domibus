@@ -7,6 +7,7 @@ import eu.domibus.api.model.*;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.common.model.configuration.LegConfiguration;
+import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.core.message.MessageStatusDao;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageLogDao;
@@ -45,6 +46,9 @@ public class UpdateRetryLoggingServiceTest {
 
     @Tested
     private UpdateRetryLoggingService updateRetryLoggingService;
+
+    @Injectable
+    private ErrorLogService errorLogService;
 
     @Injectable
     private BackendNotificationService backendNotificationService;

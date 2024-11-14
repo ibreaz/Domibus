@@ -411,7 +411,7 @@ public class AbstractEbms3UserMessageSenderTest {
             Assertions.assertEquals("Problem occurred during marshalling", ebMS3ExceptionActual.getErrorDetail());
             Assertions.assertEquals(MSHRole.SENDING, ebMS3ExceptionActual.getMshRole());
 
-            responseHandler.notifyReceiptMissing(ebMS3ExceptionActual, legConfiguration, userMessage, userMessageLog);
+//            responseHandler.notifyReceiptMissing(ebMS3ExceptionActual, legConfiguration, userMessage, userMessageLog);
 
             ReliabilityChecker.CheckResult checkResultActual;
             reliabilityService.handleReliability(

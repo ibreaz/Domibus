@@ -163,13 +163,6 @@ public class WSPluginImpl extends AbstractBackendConnector<Messaging, UserMessag
     }
 
     @Override
-    public void receiptIsMissingEvent(ReceiptMissingEvent event) {
-        checkEnabled();
-        LOG.info("Receipt missing for sent message [{}]", event);
-        wsPluginBackendService.send(event, RECEIPT_MISSING);
-    }
-
-    @Override
     @Transactional(propagation = Propagation.REQUIRED)
     public void messageDeletedBatchEvent(final MessageDeletedBatchEvent event) {
         checkEnabled();

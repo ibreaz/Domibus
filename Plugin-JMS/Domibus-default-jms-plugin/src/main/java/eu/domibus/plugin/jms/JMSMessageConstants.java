@@ -45,7 +45,6 @@ public final class JMSMessageConstants {
     public static final String MESSAGE_TYPE_SEND_SUCCESS = "messageSent";
     public static final String MESSAGE_TYPE_SEND_FAILURE = "messageSendFailure";
     public static final String MESSAGE_TYPE_RECEIVE_FAILURE = "messageReceptionFailure";
-    public static final String RECEIPT_MISSING = "receiptMissing";
     public static final String ERROR_CODE = "errorCode";
     public static final String ERROR_DETAIL = "errorDetail";
     public static final String PROPERTY_PREFIX = "property_";

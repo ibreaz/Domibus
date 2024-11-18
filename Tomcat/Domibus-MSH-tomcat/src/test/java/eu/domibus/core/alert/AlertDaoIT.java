@@ -52,6 +52,7 @@ public class AlertDaoIT extends AbstractTomcatTestIT {
 
     @BeforeEach
     public void setUp() {
+        alertDao.deleteAll(alertDao.findAll());
         createAlert("blue_gw", "red_gw", false, null);
         createAlert("blue_gw", "red_gw", true, null);
         LOG.putMDC(DomibusLogger.MDC_USER, "test_user");

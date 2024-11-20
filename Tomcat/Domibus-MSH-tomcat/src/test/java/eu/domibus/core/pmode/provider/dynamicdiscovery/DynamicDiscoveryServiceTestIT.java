@@ -15,7 +15,6 @@ import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.AuthenticationException;
 import eu.domibus.api.security.TrustStoreEntry;
-import eu.domibus.common.MessageSendFailedEvent;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.Party;
 import eu.domibus.common.model.configuration.Process;
@@ -31,7 +30,6 @@ import eu.domibus.core.pmode.provider.PModeProviderFactoryImpl;
 import eu.domibus.core.util.DateUtilImpl;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import eu.domibus.messaging.MessagingProcessingException;
 import eu.domibus.messaging.XmlProcessingException;
 import eu.domibus.plugin.ProcessingType;
 import eu.domibus.test.common.PKIUtil;
@@ -45,10 +43,9 @@ import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.RandomUtils;
 import org.apache.commons.lang3.time.DateUtils;
 import org.apache.neethi.Policy;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.AfterClass;
+import org.junit.BeforeClass;
+import org.junit.jupiter.api.*;
 import org.mockito.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -61,7 +58,6 @@ import java.math.BigInteger;
 import java.net.URI;
 import java.security.KeyStoreException;
 import java.security.cert.X509Certificate;
-import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -146,6 +142,10 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     @Captor
     private ArgumentCaptor<ILoggingEvent> logCaptor;
 
+    AutoCloseable mocks;
+
+    ch.qos.logback.classic.Logger rootLogger;
+
     private void initializePmodeAndProperties(String pmodeFilePath) throws XmlProcessingException, IOException {
         deleteCurrentPMode();
 
@@ -156,6 +156,21 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
         domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_CLIENT_SPECIFICATION, DynamicDiscoveryClientSpecification.PEPPOL.getName());
         domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_TRANSPORTPROFILEAS_4, "peppol-transport-as4-v2_0");
+    }
+
+    @BeforeAll
+    void beforeClass() {
+        mocks = MockitoAnnotations.openMocks(this);
+        rootLogger = (ch.qos.logback.classic.Logger)
+                org.slf4j.LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
+        rootLogger.setLevel(ch.qos.logback.classic.Level.DEBUG);
+        rootLogger.addAppender(mockAppender);
+    }
+
+    @AfterAll
+    void afterClass() throws Exception {
+        rootLogger.detachAppender(mockAppender);
+        mocks.close();
     }
 
     @AfterEach
@@ -375,11 +390,11 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     public void dynamicDiscoveryInSMPTriggeredOnce_secondTimeConfigurationIsLoadedFromCache() throws Exception {
         initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
 
-        AutoCloseable mocks = MockitoAnnotations.openMocks(this);
-        ch.qos.logback.classic.Logger rootLogger = (ch.qos.logback.classic.Logger)
-                org.slf4j.LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
-        rootLogger.setLevel(ch.qos.logback.classic.Level.DEBUG);
-        rootLogger.addAppender(mockAppender);
+//        AutoCloseable mocks = MockitoAnnotations.openMocks(this);
+//        ch.qos.logback.classic.Logger rootLogger = (ch.qos.logback.classic.Logger)
+//                org.slf4j.LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
+//        rootLogger.setLevel(ch.qos.logback.classic.Level.DEBUG);
+//        rootLogger.addAppender(mockAppender);
 
         //clean up
         cleanBeforeLookup();
@@ -416,8 +431,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         List<ILoggingEvent> loggingEvents = logCaptor.getAllValues();
         assertTrue(loggingEvents.stream().anyMatch(event -> event.getMessage().contains("Checking public certificate for dynamic receiver party")));
 
-        rootLogger.detachAppender(mockAppender);
-        mocks.close();
+//        rootLogger.detachAppender(mockAppender);
+//        mocks.close();
     }
 
     @Test
@@ -1106,11 +1121,11 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     public void testMethodVerifyIfReceiverPublicCertificateIsInTheTruststoreNotCalledBecauseReceiverPartyIsStatic() throws Exception {
         setUpTest();
 
-        AutoCloseable mocks = MockitoAnnotations.openMocks(this);
-        ch.qos.logback.classic.Logger rootLogger = (ch.qos.logback.classic.Logger)
-                org.slf4j.LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
-        rootLogger.setLevel(ch.qos.logback.classic.Level.DEBUG);
-        rootLogger.addAppender(mockAppender);
+//        AutoCloseable mocks = MockitoAnnotations.openMocks(this);
+//        ch.qos.logback.classic.Logger rootLogger = (ch.qos.logback.classic.Logger)
+//                org.slf4j.LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
+//        rootLogger.setLevel(ch.qos.logback.classic.Level.DEBUG);
+//        rootLogger.addAppender(mockAppender);
 
         domibusPropertyProvider.setProperty(DOMIBUS_RECEIVER_CERTIFICATE_VALIDATION_ONSENDING, "false");
         domibusPropertyProvider.setProperty(DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONSENDING, "false");
@@ -1136,8 +1151,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
         deleteAllMessages(messageId);
 
-        rootLogger.detachAppender(mockAppender);
-        mocks.close();
+//        rootLogger.detachAppender(mockAppender);
+//        mocks.close();
     }
 
     private void setUpTest() throws IOException, XmlProcessingException {

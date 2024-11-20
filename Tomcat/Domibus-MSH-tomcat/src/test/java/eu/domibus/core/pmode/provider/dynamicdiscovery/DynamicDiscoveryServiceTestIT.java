@@ -1102,53 +1102,52 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         assertTrue(retriesDetected.get(), "The optimistic lock mechanism should have been triggered at least once");
     }
 
-//    @Test
-//    public void testMethodVerifyIfReceiverPublicCertificateIsInTheTruststoreNotCalledBecauseReceiverPartyIsStatic() throws MessagingProcessingException, EbMS3Exception, IOException {
-//        setUpTest();
-//
-//        domibusPropertyProvider.setProperty(DOMIBUS_RECEIVER_CERTIFICATE_VALIDATION_ONSENDING, "false");
-//        domibusPropertyProvider.setProperty(DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONSENDING, "false");
-//        domibusPropertyProvider.setProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, "true");
-//
-//        Mockito.when(mshDispatcher.dispatch(Mockito.any(SOAPMessage.class), Mockito.any(String.class), Mockito.any(Policy.class), Mockito.any(LegConfiguration.class), Mockito.any(String.class)))
-//                .thenReturn(Mockito.mock(SOAPMessage.class));
-//
-//        String messageId = itTestsService.sendMessageWithStatus(MessageStatus.WAITING_FOR_RETRY);
-//        UserMessageLog userMessageLog = userMessageLogDao.findByMessageId(messageId, MSHRole.SENDING);
-//        userMessageLog.setScheduled(false);
-//        userMessageLog.setSendAttempts(5);
-//        NotificationStatusEntity entity = notificationStatusDao.findOrCreate(NotificationStatus.REQUIRED);
-//        userMessageLog.setNotificationStatus(entity);
-//        userMessageLogDao.update(userMessageLog);
-//
-//        LOG.putMDC(DomibusLogger.MDC_MESSAGE_ID, messageId);
-//        messageSenderErrorHandler.handleError(new Exception());
-//
-//        Mockito.verify(mockAppender, Mockito.atLeastOnce()).doAppend(logCaptor.capture());
-//        List<ILoggingEvent> loggingEvents = logCaptor.getAllValues();
-//        assertTrue(loggingEvents.stream().anyMatch(event -> event.getMessage().contains("is not dynamic, skipping the verification of the public certificate")));
-//
-//        deleteAllMessages(messageId);
-//    }
+    @Test
+    public void testMethodVerifyIfReceiverPublicCertificateIsInTheTruststoreNotCalledBecauseReceiverPartyIsStatic() throws Exception {
+        setUpTest();
 
-//    private void setUpTest() throws IOException, XmlProcessingException {
-//        uploadPMode();
-//
-//        Mockito.when(backendConnectorProvider.getBackendConnector(ArgumentMatchers.anyString()))
-//                .thenReturn(backendConnectorMock);
-//
+        AutoCloseable mocks = MockitoAnnotations.openMocks(this);
+        ch.qos.logback.classic.Logger rootLogger = (ch.qos.logback.classic.Logger)
+                org.slf4j.LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
+        rootLogger.setLevel(ch.qos.logback.classic.Level.DEBUG);
+        rootLogger.addAppender(mockAppender);
+
+        domibusPropertyProvider.setProperty(DOMIBUS_RECEIVER_CERTIFICATE_VALIDATION_ONSENDING, "false");
+        domibusPropertyProvider.setProperty(DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONSENDING, "false");
+        domibusPropertyProvider.setProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, "true");
+
+        Mockito.when(mshDispatcher.dispatch(Mockito.any(SOAPMessage.class), Mockito.any(String.class), Mockito.any(Policy.class), Mockito.any(LegConfiguration.class), Mockito.any(String.class)))
+                .thenReturn(Mockito.mock(SOAPMessage.class));
+
+        String messageId = itTestsService.sendMessageWithStatus(MessageStatus.WAITING_FOR_RETRY);
+        UserMessageLog userMessageLog = userMessageLogDao.findByMessageId(messageId, MSHRole.SENDING);
+        userMessageLog.setScheduled(false);
+        userMessageLog.setSendAttempts(5);
+        NotificationStatusEntity entity = notificationStatusDao.findOrCreate(NotificationStatus.REQUIRED);
+        userMessageLog.setNotificationStatus(entity);
+        userMessageLogDao.update(userMessageLog);
+
+        LOG.putMDC(DomibusLogger.MDC_MESSAGE_ID, messageId);
+        messageSenderErrorHandler.handleError(new Exception());
+
+        Mockito.verify(mockAppender, Mockito.atLeastOnce()).doAppend(logCaptor.capture());
+        List<ILoggingEvent> loggingEvents = logCaptor.getAllValues();
+        assertTrue(loggingEvents.stream().anyMatch(event -> event.getMessage().contains("is not dynamic, skipping the verification of the public certificate")));
+
+        deleteAllMessages(messageId);
+
+        rootLogger.detachAppender(mockAppender);
+        mocks.close();
+    }
+
+    private void setUpTest() throws IOException, XmlProcessingException {
+        uploadPMode();
+
+        Mockito.when(backendConnectorProvider.getBackendConnector(ArgumentMatchers.anyString()))
+                .thenReturn(backendConnectorMock);
+
 //        setUpLoggerForTesting();
-//    }
-
-//    private AutoCloseable setUpLoggerForTesting() {
-//        // setup logging for testing:
-//        AutoCloseable res = MockitoAnnotations.openMocks(this);
-//        ch.qos.logback.classic.Logger rootLogger = (ch.qos.logback.classic.Logger)
-//                org.slf4j.LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
-//        rootLogger.setLevel(ch.qos.logback.classic.Level.DEBUG);
-//        rootLogger.addAppender(mockAppender);
-//        return res;
-//    }
+    }
 
     private void addPartyAndUpdate(DynamicDiscoveryPModeProvider pMode, String partyName) {
         LOG.info("start addPartyAndUpdate [{}]", partyName);

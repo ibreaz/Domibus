@@ -1,5 +1,6 @@
 package eu.domibus.core.pmode.provider.dynamicdiscovery;
 
+import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.ConsoleAppender;
 import eu.domibus.AbstractTomcatTestIT;
@@ -1092,7 +1093,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         AutoCloseable mocks = MockitoAnnotations.openMocks(this);
         ch.qos.logback.classic.Logger rootLogger = (ch.qos.logback.classic.Logger)
                 org.slf4j.LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
-        rootLogger.setLevel(ch.qos.logback.classic.Level.DEBUG);
+        rootLogger.setLevel(Level.INFO);
         rootLogger.addAppender(mockAppender);
 
         domibusPropertyProvider.setProperty(DOMIBUS_RECEIVER_CERTIFICATE_VALIDATION_ONSENDING, "false");

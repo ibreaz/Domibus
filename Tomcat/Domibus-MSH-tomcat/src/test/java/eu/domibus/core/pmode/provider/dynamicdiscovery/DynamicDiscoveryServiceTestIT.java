@@ -43,9 +43,9 @@ import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.RandomUtils;
 import org.apache.commons.lang3.time.DateUtils;
 import org.apache.neethi.Policy;
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
-import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 import org.mockito.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -137,10 +137,10 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     NotificationStatusDao notificationStatusDao;
 
     @Mock
-    private ConsoleAppender<ILoggingEvent> mockAppender;
+    private static ConsoleAppender<ILoggingEvent> mockAppender;
 
     @Captor
-    private ArgumentCaptor<ILoggingEvent> logCaptor;
+    private static ArgumentCaptor<ILoggingEvent> logCaptor;
 
     AutoCloseable mocks;
 
@@ -158,8 +158,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_TRANSPORTPROFILEAS_4, "peppol-transport-as4-v2_0");
     }
 
-    @BeforeAll
-    void beforeClass() {
+    public DynamicDiscoveryServiceTestIT() {
         mocks = MockitoAnnotations.openMocks(this);
         rootLogger = (ch.qos.logback.classic.Logger)
                 org.slf4j.LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
@@ -167,8 +166,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         rootLogger.addAppender(mockAppender);
     }
 
-    @AfterAll
-    void afterClass() throws Exception {
+    protected void finalize() throws Exception {
         rootLogger.detachAppender(mockAppender);
         mocks.close();
     }

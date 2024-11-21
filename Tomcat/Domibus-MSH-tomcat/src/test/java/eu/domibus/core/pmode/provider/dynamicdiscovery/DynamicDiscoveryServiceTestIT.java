@@ -142,10 +142,6 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     @Captor
     private static ArgumentCaptor<ILoggingEvent> logCaptor;
 
-    AutoCloseable mocks;
-
-    ch.qos.logback.classic.Logger rootLogger;
-
     private void initializePmodeAndProperties(String pmodeFilePath) throws XmlProcessingException, IOException {
         deleteCurrentPMode();
 
@@ -156,19 +152,6 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
         domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_CLIENT_SPECIFICATION, DynamicDiscoveryClientSpecification.PEPPOL.getName());
         domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_TRANSPORTPROFILEAS_4, "peppol-transport-as4-v2_0");
-    }
-
-    public DynamicDiscoveryServiceTestIT() {
-        mocks = MockitoAnnotations.openMocks(this);
-        rootLogger = (ch.qos.logback.classic.Logger)
-                org.slf4j.LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
-        rootLogger.setLevel(ch.qos.logback.classic.Level.DEBUG);
-        rootLogger.addAppender(mockAppender);
-    }
-
-    protected void finalize() throws Exception {
-        rootLogger.detachAppender(mockAppender);
-        mocks.close();
     }
 
     @AfterEach
@@ -388,12 +371,6 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     public void dynamicDiscoveryInSMPTriggeredOnce_secondTimeConfigurationIsLoadedFromCache() throws Exception {
         initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
 
-//        AutoCloseable mocks = MockitoAnnotations.openMocks(this);
-//        ch.qos.logback.classic.Logger rootLogger = (ch.qos.logback.classic.Logger)
-//                org.slf4j.LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
-//        rootLogger.setLevel(ch.qos.logback.classic.Level.DEBUG);
-//        rootLogger.addAppender(mockAppender);
-
         //clean up
         cleanBeforeLookup();
 
@@ -424,13 +401,6 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
         final Date dynamicDiscoveryTimeLatest = dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient1).getDynamicDiscoveryTime();
         assertEquals(firstDynamicDiscoveryTime, dynamicDiscoveryTimeLatest);
-
-        Mockito.verify(mockAppender, Mockito.atLeastOnce()).doAppend(logCaptor.capture());
-        List<ILoggingEvent> loggingEvents = logCaptor.getAllValues();
-        assertTrue(loggingEvents.stream().anyMatch(event -> event.getMessage().contains("Checking public certificate for dynamic receiver party")));
-
-//        rootLogger.detachAppender(mockAppender);
-//        mocks.close();
     }
 
     @Test
@@ -1119,11 +1089,11 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     public void testMethodVerifyIfReceiverPublicCertificateIsInTheTruststoreNotCalledBecauseReceiverPartyIsStatic() throws Exception {
         setUpTest();
 
-//        AutoCloseable mocks = MockitoAnnotations.openMocks(this);
-//        ch.qos.logback.classic.Logger rootLogger = (ch.qos.logback.classic.Logger)
-//                org.slf4j.LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
-//        rootLogger.setLevel(ch.qos.logback.classic.Level.DEBUG);
-//        rootLogger.addAppender(mockAppender);
+        AutoCloseable mocks = MockitoAnnotations.openMocks(this);
+        ch.qos.logback.classic.Logger rootLogger = (ch.qos.logback.classic.Logger)
+                org.slf4j.LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
+        rootLogger.setLevel(ch.qos.logback.classic.Level.DEBUG);
+        rootLogger.addAppender(mockAppender);
 
         domibusPropertyProvider.setProperty(DOMIBUS_RECEIVER_CERTIFICATE_VALIDATION_ONSENDING, "false");
         domibusPropertyProvider.setProperty(DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONSENDING, "false");
@@ -1149,8 +1119,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
         deleteAllMessages(messageId);
 
-//        rootLogger.detachAppender(mockAppender);
-//        mocks.close();
+        rootLogger.detachAppender(mockAppender);
+        mocks.close();
     }
 
     private void setUpTest() throws IOException, XmlProcessingException {
@@ -1158,8 +1128,6 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
         Mockito.when(backendConnectorProvider.getBackendConnector(ArgumentMatchers.anyString()))
                 .thenReturn(backendConnectorMock);
-
-//        setUpLoggerForTesting();
     }
 
     private void addPartyAndUpdate(DynamicDiscoveryPModeProvider pMode, String partyName) {

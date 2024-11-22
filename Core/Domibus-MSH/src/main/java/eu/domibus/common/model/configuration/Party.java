@@ -5,6 +5,7 @@ import eu.domibus.api.model.AbstractBaseEntity;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
+import org.apache.commons.lang3.builder.ToStringBuilder;
 import org.hibernate.envers.AuditJoinTable;
 import org.hibernate.envers.Audited;
 
@@ -256,5 +257,13 @@ public class Party extends AbstractBaseEntity {
             result = 31 * result + name.hashCode();
         }
         return result;
+    }
+
+    @Override
+    public String toString() {
+        return new ToStringBuilder(this)
+                .append("name", name)
+                .append(super.toString())
+                .toString();
     }
 }

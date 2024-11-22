@@ -11,6 +11,7 @@ import eu.domibus.ext.exceptions.MessageMonitorExtException;
 import eu.domibus.ext.rest.error.ExtExceptionHelper;
 import eu.domibus.ext.services.DateExtService;
 import eu.domibus.ext.services.MessageMonitorExtService;
+import eu.domibus.ext.services.MessagePullerExtService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import io.swagger.v3.oas.annotations.Operation;
@@ -47,6 +48,9 @@ public class MessageMonitoringExtResource {
 
     @Autowired
     DateExtService dateExtService;
+
+    @Autowired
+    MessagePullerExtService messagePullerExtService;
 
     @ExceptionHandler(MessageMonitorExtException.class)
     public ResponseEntity<ErrorDTO> handleMessageMonitorExtException(MessageMonitorExtException e) {
@@ -172,5 +176,14 @@ public class MessageMonitoringExtResource {
     private DomibusDateTimeExtException getDatesValidationError() {
         return new DomibusDateTimeExtException("starting date-hour and ending date-hour validation error",
                 new DomibusDateTimeException(DomibusCoreErrorCode.DOM_007, "'From date' is after 'To date'"));
+    }
+
+
+    @Operation(summary = "On-demand pull request", description = "Triggers the sending of pull requests phase",
+            security = @SecurityRequirement(name = "DomibusBasicAuth"))
+    @PostMapping(path = "/pull-request")
+    public void newPullRequest() {
+        LOG.info("Initiating pull (on demand)");
+        messagePullerExtService.initiatePull(null);
     }
 }

@@ -1,6 +1,7 @@
 package eu.domibus.common.model.configuration;
 
 import eu.domibus.api.model.AbstractBaseEntity;
+import org.apache.commons.lang3.builder.ToStringBuilder;
 
 import javax.persistence.*;
 import javax.xml.bind.annotation.XmlAccessType;
@@ -61,6 +62,14 @@ public class Action extends AbstractBaseEntity {
         result = 31 * result + name.hashCode();
         result = 31 * result + value.hashCode();
         return result;
+    }
+
+    @Override
+    public String toString() {
+        return new ToStringBuilder(this)
+                .append("name", name)
+                .append(super.toString())
+                .toString();
     }
 
     /**

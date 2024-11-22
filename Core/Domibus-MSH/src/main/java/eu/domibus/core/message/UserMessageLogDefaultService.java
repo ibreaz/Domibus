@@ -10,6 +10,7 @@ import eu.domibus.core.message.signal.SignalMessageLogDao;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -78,6 +79,13 @@ public class UserMessageLogDefaultService implements UserMessageLogService {
 
         userMessageLog.setSendAttemptsMax(maxAttempts);
         userMessageLog.setBackend(backendName);
+
+        /*
+         * TODO: this is a temporary solution to set processingType
+         */
+        if (StringUtils.equalsIgnoreCase(messageStatus, MessageStatus.READY_TO_PULL.name())) {
+            userMessageLog.setProcessingType(ProcessingType.PULL);
+        }
 
         return userMessageLog;
     }

@@ -135,7 +135,7 @@ import java.util.Date;
                         "FROM UserMessageLog uml                                                                     " +
                         "JOIN uml.userMessage um                                                                     " +
                         "left join um.messageProperties p                                                            "
-                        ),
+        ),
         @NamedQuery(name = "UserMessageLog.countEntries", query = "select count(userMessageLog.entityId) from UserMessageLog userMessageLog"),
         @NamedQuery(name = "UserMessageLog.findAllInfo", query = "select userMessageLog from UserMessageLog userMessageLog"),
         @NamedQuery(name = "UserMessageLog.findMessagesForArchivingAsc",
@@ -444,6 +444,14 @@ public class UserMessageLog extends AbstractNoGeneratedPkEntity implements Repro
 
     public void setNotificationStatus(NotificationStatusEntity notificationStatus) {
         this.notificationStatus = notificationStatus;
+    }
+
+    public ProcessingType getProcessingType() {
+        return processingType;
+    }
+
+    public void setProcessingType(ProcessingType processingType) {
+        this.processingType = processingType;
     }
 
     public UserMessage getUserMessage() {

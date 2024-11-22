@@ -26,6 +26,7 @@ import eu.domibus.core.util.SoapUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
+import eu.domibus.plugin.ProcessingType;
 import org.apache.cxf.interceptor.Fault;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -115,7 +116,10 @@ public class IncomingUserMessageReceiptHandler implements IncomingMessageHandler
         UserMessage sentUserMessage = null;
         try {
             sentUserMessage = userMessageDao.findByMessageId(messageId, MSHRole.SENDING);
-            String pModeKey = pModeProvider.findUserMessageExchangeContext(sentUserMessage, MSHRole.SENDING).getPmodeKey();
+            String pModeKey = pModeProvider.findUserMessageExchangeContext(sentUserMessage, MSHRole.SENDING,
+                    false /* isPull */,
+                    userMessageLog.getProcessingType() == null ? null : ProcessingType.valueOf(userMessageLog.getProcessingType().name())
+            ).getPmodeKey();
             LOG.debug("PMode key found : {}", pModeKey);
 
             legConfiguration = pModeProvider.getLegConfiguration(pModeKey);

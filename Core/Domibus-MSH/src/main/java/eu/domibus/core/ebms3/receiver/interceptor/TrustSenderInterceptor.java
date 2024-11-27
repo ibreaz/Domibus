@@ -186,6 +186,7 @@ public class TrustSenderInterceptor extends WSS4JInInterceptor {
         message.put("sigSubjectCertConstraints", dynamicReceiverCertSubjectExpression);
     }
 
+    // TODO IB see here
     protected Boolean checkCertificateValidity(List<? extends Certificate> certificateChain, String sender, boolean isPullMessage) {
         if (domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONRECEIVING)) {
             LOG.debug("Validating sender certificate chain on receiving [{}]", certificateChain);

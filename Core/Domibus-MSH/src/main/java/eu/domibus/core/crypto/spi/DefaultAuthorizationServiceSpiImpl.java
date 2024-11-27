@@ -138,12 +138,14 @@ public class DefaultAuthorizationServiceSpiImpl implements AuthorizationServiceS
     }
 
     protected void doAuthorize(X509Certificate signingCertificate, String alias) {
+        // TODO IB here might be the problem. Pointed by Lucian
         authorizeAgainstTruststoreAlias(signingCertificate, alias);
         authorizeAgainstCertificateSubjectExpression(signingCertificate);
         authorizeAgainstCertificateCNMatch(signingCertificate, alias);
         authorizeAgainstCertificatePolicyMatch(signingCertificate, alias);
     }
 
+    // TODO IB maybe they use dynamic discovery
     protected void authorizeAgainstTruststoreAlias(X509Certificate signingCertificate, String alias) {
         if (!domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_TRUST_VALIDATION_TRUSTSTORE_ALIAS)) {
             LOG.debug("Sender certificate verification is disabled");

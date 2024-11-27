@@ -185,6 +185,7 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
         if (merlin != null) {
             LOG.info("Legacy single keystore alias is used for domain [{}] for crypto type [{}]", domain, domibusCryptoTypes.getObject(cryptoType).asString());
             X509Certificate[] certificates = merlin.getX509Certificates(cryptoType);
+            // TODO IB this certificates[0] is suspect
             if (ArrayUtils.isNotEmpty(certificates) && certificates[0] != null) {
                 Boolean encryptionCertificatesPrintingEnabled = domibusPropertyProvider.getBooleanProperty(DOMIBUS_LOGGING_REMOTE_CERTIFICATES_PRINT);
                 if (encryptionCertificatesPrintingEnabled) {

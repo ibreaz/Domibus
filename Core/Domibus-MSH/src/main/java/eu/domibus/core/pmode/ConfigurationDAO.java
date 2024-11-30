@@ -113,7 +113,7 @@ public class ConfigurationDAO extends BasicDao<Configuration> {
     @Transactional(propagation = Propagation.REQUIRED)
     //TODO: EDELIVERY-14161 PMode update instead of wipe
     public void updateConfiguration(final Configuration configuration) {
-        em.clear();
+//        em.clear();
         if (this.configurationExists()) {
             this.delete(this.read());
             // we need this here because, when we add a party, after persisting, we call refresh,

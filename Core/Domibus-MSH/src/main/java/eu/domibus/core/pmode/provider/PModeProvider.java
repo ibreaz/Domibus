@@ -206,7 +206,7 @@ public abstract class PModeProvider {
 
         //retrieve the persisted configuration before saving (used in dynamic discovery),
         // so not to lose the dynamically added parties that might have been added on other nodes
-        Configuration persistedConfiguration = this.configurationDAO.readEager();
+//        Configuration persistedConfiguration = this.configurationDAO.readEager();
 
         try {
             configurationDAO.updateConfiguration(configuration);
@@ -228,7 +228,7 @@ public abstract class PModeProvider {
         this.refresh();
 
         //let dynamic disc do its job
-        onAfterPModeUpdate(persistedConfiguration);
+//        onAfterPModeUpdate(persistedConfiguration);
 
         // Sends a message into the topic queue in order to refresh all the singleton instances of the PModeProvider.
         signalService.signalPModeUpdate();

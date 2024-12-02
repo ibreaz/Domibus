@@ -40,7 +40,7 @@ public class UserMessagePersistenceService {
     }
 
     @Transactional
-    public void saveIncomingMessage(UserMessage userMessage, List<PartInfo> partInfoList, NotificationStatus notificationStatus, String backendName, UserMessageRaw userMessageRaw, SignalMessageResult signalMessageResult, Runnable notifyBackend) {
+    public void saveIncomingMessage(UserMessage userMessage, List<PartInfo> partInfoList, NotificationStatus notificationStatus, String backendName, UserMessageRaw userMessageRaw, SignalMessageResult signalMessageResult, Runnable notifyBackend, Boolean asyncNotification) {
         messagingService.saveUserMessageAndPayloads(userMessage, partInfoList);
         LOG.putMDC(DomibusLogger.MDC_MESSAGE_ENTITY_ID, String.valueOf(userMessage.getEntityId()));
 
@@ -50,7 +50,7 @@ public class UserMessagePersistenceService {
                 notificationStatus.toString(),
                 MSHRole.RECEIVING.toString(),
                 0,
-                backendName);
+                backendName, asyncNotification);
         userMessageRaw.setUserMessage(userMessage);
         rawEnvelopeLogDao.create(userMessageRaw);
 

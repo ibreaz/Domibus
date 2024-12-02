@@ -312,7 +312,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
             MessageStatusEntity messageStatus = messageExchangeService.getMessageStatusForPush();
             final UserMessageLog userMessageLog = userMessageLogService.save(userMessage, messageStatus.getMessageStatus().toString(), pModeDefaultService.getNotificationStatus(legConfiguration).toString(),
                     MSHRole.SENDING.toString(), messageSubmitterHelper.getMaxAttempts(legConfiguration),
-                    backendName);
+                    backendName, legConfiguration.isAsyncNotification());
             messageSubmitterHelper.prepareForPushOrPull(userMessage, userMessageLog, pModeKey, messageStatus.getMessageStatus());
 
             LOG.info("Message fragment submitted");

@@ -182,8 +182,8 @@ public class FileSystemPayloadPersistenceTest {
 
 
         new Verifications() {{
-            backendNotificationService.notifyPayloadSubmitted(userMessage, myfile, partInfo, backendName);
-            backendNotificationService.notifyPayloadProcessed(userMessage, myfile, partInfo, backendName);
+            backendNotificationService.notifyPayloadSubmitted(userMessage, myfile, partInfo, backendName, null);
+            backendNotificationService.notifyPayloadProcessed(userMessage, myfile, partInfo, backendName, legConfiguration.isAsyncNotification());
 
             partInfo.setLength(length);
             partInfo.setFileName(myFilePath);

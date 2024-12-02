@@ -129,7 +129,7 @@ public class DownloadMessageJMSIT extends AbstractBackendJMSIT {
         partInfoList.add(partInfo);
         messagingService.storeMessagePayloads(userMessage, partInfoList, MSHRole.RECEIVING, legConfiguration, "backendWebservice");
 
-        userMessageLogService.save(userMessage, eu.domibus.common.MessageStatus.RECEIVED.name(), NotificationStatus.REQUIRED.name(), MSHRole.RECEIVING.name(), 1, "backendWebservice");
+        userMessageLogService.save(userMessage, eu.domibus.common.MessageStatus.RECEIVED.name(), NotificationStatus.REQUIRED.name(), MSHRole.RECEIVING.name(), 1, "backendWebservice", null);
 
         LOG.info("userMessage.getEntityId() [{}]", userMessage.getEntityId());
         LOG.info("userMessage.getMessageId() [{}]", userMessage.getMessageId());

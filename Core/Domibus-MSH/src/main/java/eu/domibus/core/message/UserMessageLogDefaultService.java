@@ -83,14 +83,14 @@ public class UserMessageLogDefaultService implements UserMessageLogService {
     }
 
     @Transactional
-    public UserMessageLog save(UserMessage userMessage, String messageStatus, String notificationStatus, String mshRole, Integer maxAttempts, String backendName) {
+    public UserMessageLog save(UserMessage userMessage, String messageStatus, String notificationStatus, String mshRole, Integer maxAttempts, String backendName, Boolean asyncNotification) {
         final MessageStatus status = MessageStatus.valueOf(messageStatus);
         // Builds the user message log
         final UserMessageLog userMessageLog = createUserMessageLog(userMessage, messageStatus, notificationStatus, mshRole, maxAttempts, backendName);
         userMessageLog.setUserMessage(userMessage);
 
         if (!userMessage.isTestMessage()) {
-            backendNotificationService.notifyOfMessageStatusChange(userMessage, userMessageLog, status, new Timestamp(System.currentTimeMillis()));
+            backendNotificationService.notifyOfMessageStatusChange(userMessage, userMessageLog, status, new Timestamp(System.currentTimeMillis()), asyncNotification);
         }
         userMessageLogDao.create(userMessageLog);
         LOG.putMDC(MDC_MESSAGE_ENTITY_ID, String.valueOf(userMessage.getEntityId()));
@@ -98,11 +98,11 @@ public class UserMessageLogDefaultService implements UserMessageLogService {
         return userMessageLog;
     }
 
-    protected void updateUserMessageStatus(final UserMessage userMessage, final UserMessageLog messageLog, final MessageStatus newStatus) {
+    protected void updateUserMessageStatus(final UserMessage userMessage, final UserMessageLog messageLog, final MessageStatus newStatus, Boolean asyncNotification) {
         LOG.debug("Updating message status to [{}]", newStatus);
 
         if (!userMessage.isTestMessage()) {
-            backendNotificationService.notifyOfMessageStatusChange(userMessage, messageLog, newStatus, new Timestamp(System.currentTimeMillis()));
+            backendNotificationService.notifyOfMessageStatusChange(userMessage, messageLog, newStatus, new Timestamp(System.currentTimeMillis()), asyncNotification);
         } else {
             eventService.enqueueMonitoringEvent(userMessage.getMessageId(), messageLog.getMshRole().getRole(), messageLog.getMessageStatus(),
                     newStatus, userMessage.getPartyInfo().getFromParty(), userMessage.getPartyInfo().getToParty());
@@ -111,7 +111,7 @@ public class UserMessageLogDefaultService implements UserMessageLogService {
     }
 
     public void setMessageAsDeleted(final UserMessage userMessage, final UserMessageLog messageLog) {
-        updateUserMessageStatus(userMessage, messageLog, MessageStatus.DELETED);
+        updateUserMessageStatus(userMessage, messageLog, MessageStatus.DELETED, null);
     }
 
     /**
@@ -138,19 +138,19 @@ public class UserMessageLogDefaultService implements UserMessageLogService {
     }
 
     public void setMessageAsDownloaded(UserMessage userMessage, UserMessageLog userMessageLog) {
-        updateUserMessageStatus(userMessage, userMessageLog, MessageStatus.DOWNLOADED);
+        updateUserMessageStatus(userMessage, userMessageLog, MessageStatus.DOWNLOADED, null);
     }
 
-    public void setMessageAsAcknowledged(UserMessage userMessage, UserMessageLog userMessageLog) {
-        updateUserMessageStatus(userMessage, userMessageLog, MessageStatus.ACKNOWLEDGED);
+    public void setMessageAsAcknowledged(UserMessage userMessage, UserMessageLog userMessageLog, Boolean asyncNotification) {
+        updateUserMessageStatus(userMessage, userMessageLog, MessageStatus.ACKNOWLEDGED, asyncNotification);
     }
 
-    public void setMessageAsAckWithWarnings(UserMessage userMessage, UserMessageLog userMessageLog) {
-        updateUserMessageStatus(userMessage, userMessageLog, MessageStatus.ACKNOWLEDGED_WITH_WARNING);
+    public void setMessageAsAckWithWarnings(UserMessage userMessage, UserMessageLog userMessageLog, Boolean asyncNotification) {
+        updateUserMessageStatus(userMessage, userMessageLog, MessageStatus.ACKNOWLEDGED_WITH_WARNING, asyncNotification);
     }
 
     public void setMessageAsSendFailure(UserMessage userMessage, UserMessageLog userMessageLog) {
-        updateUserMessageStatus(userMessage, userMessageLog, MessageStatus.SEND_FAILURE);
+        updateUserMessageStatus(userMessage, userMessageLog, MessageStatus.SEND_FAILURE, null);
     }
 
     @Override

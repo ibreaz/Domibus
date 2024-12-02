@@ -23,7 +23,6 @@ import mockit.*;
 import mockit.integration.junit4.JMockit;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
 import java.sql.Timestamp;
@@ -316,7 +315,7 @@ public class PullMessageEbms3ServiceImplTest {
             userMessageLog.setMessageStatus(messageStatusEntity);
             messagingLockDao.save(lock);
             userMessageLogDao.update(userMessageLog);
-            backendNotificationService.notifyOfMessageStatusChange(userMessage, userMessageLog, MessageStatus.WAITING_FOR_RECEIPT, withAny(timestamp));
+            backendNotificationService.notifyOfMessageStatusChange(userMessage, userMessageLog, MessageStatus.WAITING_FOR_RECEIPT, withAny(timestamp), null);
             legConfiguration.getReceptionAwareness();
             userMessageLog.getSendAttemptsMax();
             timestamp.toString();
@@ -447,7 +446,7 @@ public class PullMessageEbms3ServiceImplTest {
 
         pullMessageService.pullFailedOnRequest(userMessage, legConfiguration, userMessageLog);
         new VerificationsInOrder() {{
-            updateRetryLoggingService.saveAndNotify(userMessage, MessageStatus.READY_TO_PULL, userMessageLog);
+            updateRetryLoggingService.saveAndNotify(userMessage, MessageStatus.READY_TO_PULL, userMessageLog, null);
             lock.setMessageState(MessageState.READY);
             lock.setSendAttempts(3);
             reprogrammableService.setRescheduleInfo(lock, nextAttempt);

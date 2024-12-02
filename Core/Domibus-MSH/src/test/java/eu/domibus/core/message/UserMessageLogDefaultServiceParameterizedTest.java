@@ -98,7 +98,7 @@ public class UserMessageLogDefaultServiceParameterizedTest {
             notificationStatusDao.findOrCreate(NotificationStatus.valueOf(notificationStatus));
             result = notifStatus;
         }};
-        userMessageLogDefaultService.save(userMessage, messageStatus, notificationStatus, mshRole, maxAttempts, backendName);
+        userMessageLogDefaultService.save(userMessage, messageStatus, notificationStatus, mshRole, maxAttempts, backendName, null);
 
         new Verifications() {{
 

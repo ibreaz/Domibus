@@ -148,10 +148,10 @@ public class BackendNotificationServiceTest {
         String backendName = "backendName";
         NotificationType notificationType = NotificationType.MESSAGE_RECEIVED;
         new Expectations(backendNotificationService) {{
-            backendNotificationService.notify(messageEvent, backendName, notificationType);
+            backendNotificationService.notify(messageEvent, backendName, notificationType, null);
         }};
 
-        backendNotificationService.notify(messageEvent, backendName, notificationType);
+        backendNotificationService.notify(messageEvent, backendName, notificationType, null);
 
         new Verifications() {
         };
@@ -182,7 +182,7 @@ public class BackendNotificationServiceTest {
             backendNotificationService.notifySync(messageEvent, backendConnector, NotificationType.MESSAGE_RECEIVED);
         }};
 
-        backendNotificationService.notify(messageEvent, BACKEND_NAME, NotificationType.MESSAGE_RECEIVED);
+        backendNotificationService.notify(messageEvent, BACKEND_NAME, NotificationType.MESSAGE_RECEIVED, null);
 
         new FullVerifications() {
         };
@@ -213,7 +213,7 @@ public class BackendNotificationServiceTest {
             asyncNotificationConfigurationService.getAsyncPluginConfiguration(BACKEND_NAME);
             result = notificationListener;
 
-            backendNotificationService.shouldNotifyAsync(notificationListener);
+            backendNotificationService.shouldNotifyAsync(notificationListener, anyBoolean);
             result = true;
 
             userMessage.getMessageId();
@@ -228,7 +228,7 @@ public class BackendNotificationServiceTest {
             backendNotificationService.notifyAsync(messageEvent, notificationListener, MSHRole.RECEIVING, NotificationType.MESSAGE_RECEIVED, null);
         }};
 
-        backendNotificationService.notify(messageEvent, BACKEND_NAME, NotificationType.MESSAGE_RECEIVED);
+        backendNotificationService.notify(messageEvent, BACKEND_NAME, NotificationType.MESSAGE_RECEIVED, null);
 
         new FullVerifications() {
         };
@@ -257,7 +257,7 @@ public class BackendNotificationServiceTest {
             asyncNotificationConfigurationService.getAsyncPluginConfiguration(BACKEND_NAME);
             result = notificationListener;
 
-            backendNotificationService.shouldNotifyAsync(notificationListener);
+            backendNotificationService.shouldNotifyAsync(notificationListener, anyBoolean);
             result = false;
 
             messageEvent.getMessageId();
@@ -265,7 +265,7 @@ public class BackendNotificationServiceTest {
             backendNotificationService.notifySync(messageEvent, backendConnector, NotificationType.MESSAGE_RECEIVED);
         }};
 
-        backendNotificationService.notify(messageEvent, BACKEND_NAME, NotificationType.MESSAGE_RECEIVED);
+        backendNotificationService.notify(messageEvent, BACKEND_NAME, NotificationType.MESSAGE_RECEIVED, null);
 
         new FullVerifications() {
         };
@@ -285,7 +285,7 @@ public class BackendNotificationServiceTest {
             messageEvent.getMessageId();
         }};
 
-        backendNotificationService.notify(messageEvent, BACKEND_NAME, NotificationType.MESSAGE_RECEIVED);
+        backendNotificationService.notify(messageEvent, BACKEND_NAME, NotificationType.MESSAGE_RECEIVED, null);
 
         new FullVerifications() {
         };
@@ -299,7 +299,7 @@ public class BackendNotificationServiceTest {
             result = null;
         }};
 
-        backendNotificationService.notify(deliverMessageEvent, BACKEND_NAME, NotificationType.MESSAGE_RECEIVED);
+        backendNotificationService.notify(deliverMessageEvent, BACKEND_NAME, NotificationType.MESSAGE_RECEIVED, null);
 
         new Verifications() {
         };
@@ -324,7 +324,7 @@ public class BackendNotificationServiceTest {
 
         }};
 
-        backendNotificationService.notify(deliverMessageEvent, BACKEND_NAME, NotificationType.MESSAGE_RECEIVED);
+        backendNotificationService.notify(deliverMessageEvent, BACKEND_NAME, NotificationType.MESSAGE_RECEIVED, null);
 
         new FullVerifications() {
         };
@@ -339,7 +339,7 @@ public class BackendNotificationServiceTest {
             userMessageDao.findByEntityId(messageLog.getEntityId());
             result = userMessage;
 
-            backendNotificationService.notifyOfMessageStatusChange(userMessage, messageLog, status, TIMESTAMP);
+            backendNotificationService.notifyOfMessageStatusChange(userMessage, messageLog, status, TIMESTAMP, null);
         }};
 
         backendNotificationService.notifyOfMessageStatusChange(messageLog, status, TIMESTAMP);
@@ -383,7 +383,7 @@ public class BackendNotificationServiceTest {
             result = role;
         }};
 
-        backendNotificationService.notifyOfMessageStatusChange(userMessage, messageLog, status, TIMESTAMP);
+        backendNotificationService.notifyOfMessageStatusChange(userMessage, messageLog, status, TIMESTAMP, null);
 
         new FullVerificationsInOrder() {{
             eventService.enqueueMessageStatusChangedEvent(messageId, previousStatus, status, role);
@@ -437,11 +437,11 @@ public class BackendNotificationServiceTest {
             userMessage.getMshRole().getRole();
             result = MSHRole.SENDING;
 
-            backendNotificationService.notify(messageStatusChangeEvent, anyString, NotificationType.MESSAGE_STATUS_CHANGE);
+            backendNotificationService.notify(messageStatusChangeEvent, anyString, NotificationType.MESSAGE_STATUS_CHANGE, null);
             times = 1;
         }};
 
-        backendNotificationService.notifyOfMessageStatusChange(userMessage, messageLog, status, TIMESTAMP);
+        backendNotificationService.notifyOfMessageStatusChange(userMessage, messageLog, status, TIMESTAMP, null);
 
         new FullVerificationsInOrder() {{
             eventService.enqueueMessageStatusChangedEvent(messageId, previousStatus, status, role);
@@ -494,11 +494,11 @@ public class BackendNotificationServiceTest {
             userMessage.getMshRole().getRole();
             result = MSHRole.SENDING;
 
-            backendNotificationService.notify(messageStatusChangeEvent, anyString, NotificationType.MESSAGE_FRAGMENT_STATUS_CHANGE);
+            backendNotificationService.notify(messageStatusChangeEvent, anyString, NotificationType.MESSAGE_FRAGMENT_STATUS_CHANGE, null);
             times = 1;
         }};
 
-        backendNotificationService.notifyOfMessageStatusChange(userMessage, messageLog, status, TIMESTAMP);
+        backendNotificationService.notifyOfMessageStatusChange(userMessage, messageLog, status, TIMESTAMP, null);
 
         new FullVerificationsInOrder() {{
             eventService.enqueueMessageStatusChangedEvent(messageId, previousStatus, status, role);
@@ -530,7 +530,7 @@ public class BackendNotificationServiceTest {
             result = role;
         }};
 
-        backendNotificationService.notifyOfMessageStatusChange(userMessage, messageLog, status, TIMESTAMP);
+        backendNotificationService.notifyOfMessageStatusChange(userMessage, messageLog, status, TIMESTAMP, null);
 
         new FullVerifications() {{
             eventService.enqueueMessageStatusChangedEvent(messageId, previousStatus, status, role);
@@ -893,7 +893,7 @@ public class BackendNotificationServiceTest {
             backendNotificationService.shouldNotify(userMessage, anyString);
             result = false;
         }};
-        backendNotificationService.notifyOfSendSuccess(userMessage, userMessageLog);
+        backendNotificationService.notifyOfSendSuccess(userMessage, userMessageLog, null);
         new FullVerifications() {
         };
     }
@@ -920,7 +920,7 @@ public class BackendNotificationServiceTest {
             userMessageLogDao.setAsNotified(userMessageLog);
             times = 1;
         }};
-        backendNotificationService.notifyOfSendSuccess(userMessage, userMessageLog);
+        backendNotificationService.notifyOfSendSuccess(userMessage, userMessageLog, null);
         new Verifications() {
         };
     }
@@ -944,14 +944,14 @@ public class BackendNotificationServiceTest {
             backendConnectorService.isBackendConnectorEnabled(BACKEND_NAME);
             result = true;
 
-            backendNotificationService.notify((MessageSendSuccessEvent) any, BACKEND_NAME, MESSAGE_FRAGMENT_SEND_SUCCESS);
+            backendNotificationService.notify((MessageSendSuccessEvent) any, BACKEND_NAME, MESSAGE_FRAGMENT_SEND_SUCCESS, null);
             times = 1;
 
             userMessageLogDao.setAsNotified(userMessageLog);
             times = 1;
         }};
 
-        backendNotificationService.notifyOfSendSuccess(userMessage, userMessageLog);
+        backendNotificationService.notifyOfSendSuccess(userMessage, userMessageLog, null);
         new Verifications() {
         };
     }
@@ -1047,7 +1047,7 @@ public class BackendNotificationServiceTest {
             times = 1;
         }};
 
-        backendNotificationService.notifyPayloadSubmitted(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME);
+        backendNotificationService.notifyPayloadSubmitted(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME, null);
 
         new FullVerifications() {
         };
@@ -1069,7 +1069,7 @@ public class BackendNotificationServiceTest {
 //            result = true;
         }};
 
-        backendNotificationService.notifyPayloadSubmitted(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME);
+        backendNotificationService.notifyPayloadSubmitted(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME, null);
 
         new Verifications() {
         };
@@ -1113,7 +1113,7 @@ public class BackendNotificationServiceTest {
 
         }};
 
-        backendNotificationService.notifyPayloadProcessed(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME);
+        backendNotificationService.notifyPayloadProcessed(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME, null);
 
         new FullVerifications() {
         };
@@ -1141,7 +1141,7 @@ public class BackendNotificationServiceTest {
             result = false;
         }};
 
-        backendNotificationService.notifyPayloadProcessed(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME);
+        backendNotificationService.notifyPayloadProcessed(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME, null);
 
         new Verifications() {
         };
@@ -1187,7 +1187,7 @@ public class BackendNotificationServiceTest {
             matchingBackendFilter.getBackendName();
             result = BACKEND_NAME;
 
-            backendNotificationService.notify(messageEvent, BACKEND_NAME, MESSAGE_RECEIVED);
+            backendNotificationService.notify(messageEvent, BACKEND_NAME, MESSAGE_RECEIVED, null);
             times = 1;
         }};
 
@@ -1275,7 +1275,7 @@ public class BackendNotificationServiceTest {
             userMessage.isMessageFragment();
             result = false;
 
-            backendNotificationService.notify((MessageSendFailedEvent) any, BACKEND_NAME, NotificationType.MESSAGE_SEND_FAILURE);
+            backendNotificationService.notify((MessageSendFailedEvent) any, BACKEND_NAME, NotificationType.MESSAGE_SEND_FAILURE, null);
             times = 1;
         }};
 

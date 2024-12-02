@@ -101,7 +101,7 @@ public class ReliabilityServiceImpl implements ReliabilityService {
                 ResponseHandler.ResponseStatus responseStatus = responseResult.getResponseStatus();
                 switch (responseStatus) {
                     case OK:
-                        userMessageLogService.setMessageAsAcknowledged(userMessage, userMessageLog);
+                        userMessageLogService.setMessageAsAcknowledged(userMessage, userMessageLog, legConfiguration.isAsyncNotification());
 
                         if (userMessage.isMessageFragment()) {
                             MessageGroupEntity messageGroupEntity = messageGroupDao.findByUserMessageEntityId(userMessage.getEntityId());
@@ -109,13 +109,13 @@ public class ReliabilityServiceImpl implements ReliabilityService {
                         }
                         break;
                     case WARNING:
-                        userMessageLogService.setMessageAsAckWithWarnings(userMessage, userMessageLog);
+                        userMessageLogService.setMessageAsAckWithWarnings(userMessage, userMessageLog, legConfiguration.isAsyncNotification());
                         break;
                     default:
                         assert false;
                 }
 
-                backendNotificationService.notifyOfSendSuccess(userMessage, userMessageLog);
+                backendNotificationService.notifyOfSendSuccess(userMessage, userMessageLog, legConfiguration.isAsyncNotification());
 
                 userMessageLog.setSendAttempts(userMessageLog.getSendAttempts() + 1);
                 messageRetentionService.deletePayloadOnSendSuccess(userMessage, userMessageLog);

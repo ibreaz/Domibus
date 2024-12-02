@@ -177,7 +177,7 @@ public class UserMessageDefaultRestoreServiceTest {
         restoreService.restoreFailedMessage(messageId);
 
         new FullVerifications(restoreService) {{
-            backendNotificationService.notifyOfMessageStatusChange(userMessage, withAny(new UserMessageLog()), MessageStatus.SEND_ENQUEUED, withAny(new Timestamp(System.currentTimeMillis())));
+            backendNotificationService.notifyOfMessageStatusChange(userMessage, withAny(new UserMessageLog()), MessageStatus.SEND_ENQUEUED, withAny(new Timestamp(System.currentTimeMillis())), null);
 
             userMessageLog.setMessageStatus(messageStatusEntity);
             userMessageLog.setRestored(withAny(new Date()));

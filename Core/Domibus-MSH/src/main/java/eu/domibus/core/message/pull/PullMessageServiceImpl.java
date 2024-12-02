@@ -24,7 +24,6 @@ import eu.domibus.core.scheduler.ReprogrammableService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -33,9 +32,6 @@ import org.springframework.transaction.annotation.Transactional;
 import javax.xml.soap.SOAPMessage;
 import java.sql.Timestamp;
 import java.util.Date;
-
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PULL_DYNAMIC_INITIATOR;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PULL_MULTIPLE_LEGS;
 
 @Service
 public class PullMessageServiceImpl implements PullMessageService {
@@ -158,17 +154,17 @@ public class PullMessageServiceImpl implements PullMessageService {
                 }
                 switch (isOk) {
                     case OK:
-                        userMessageLogService.setMessageAsAcknowledged(userMessage, userMessageLog);
+                        userMessageLogService.setMessageAsAcknowledged(userMessage, userMessageLog, legConfiguration.isAsyncNotification());
                         LOG.debug("[PULL_RECEIPT]:Message:[{}] acknowledged.", messageId);
                         break;
                     case WARNING:
-                        userMessageLogService.setMessageAsAckWithWarnings(userMessage, userMessageLog);
+                        userMessageLogService.setMessageAsAckWithWarnings(userMessage, userMessageLog, legConfiguration.isAsyncNotification());
                         LOG.debug("[PULL_RECEIPT]:Message:[{}] acknowledged with warning.", messageId);
                         break;
                     default:
                         assert false;
                 }
-                backendNotificationService.notifyOfSendSuccess(userMessage, userMessageLog);
+                backendNotificationService.notifyOfSendSuccess(userMessage, userMessageLog, legConfiguration.isAsyncNotification());
                 LOG.businessInfo(userMessage.isTestMessage() ? DomibusMessageCode.BUS_TEST_MESSAGE_SEND_SUCCESS : DomibusMessageCode.BUS_MESSAGE_SEND_SUCCESS,
                         userMessage.getPartyInfo().getFromParty(), userMessage.getPartyInfo().getToParty());
                 messageRetentionService.deletePayloadOnSendSuccess(userMessage, userMessageLog);
@@ -316,7 +312,7 @@ public class PullMessageServiceImpl implements PullMessageService {
         userMessageLog.setMessageStatus(messageStatus);
         messagingLockDao.save(lock);
         userMessageLogDao.update(userMessageLog);
-        backendNotificationService.notifyOfMessageStatusChange(userMessage, userMessageLog, waitingForReceipt, new Timestamp(System.currentTimeMillis()));
+        backendNotificationService.notifyOfMessageStatusChange(userMessage, userMessageLog, waitingForReceipt, new Timestamp(System.currentTimeMillis()), legConfiguration.isAsyncNotification());
     }
 
     /**
@@ -353,7 +349,7 @@ public class PullMessageServiceImpl implements PullMessageService {
         if (attemptNumberLeftIsStricltyLowerThenMaxAttemps(userMessageLog, legConfiguration)) {
             LOG.debug("[PULL_REQUEST]:Message:[{}] has been pulled [{}] times", userMessage.getMessageId(), userMessageLog.getSendAttempts() + 1);
             updateRetryLoggingService.updateMessageLogNextAttemptDate(legConfiguration, userMessageLog);
-            updateRetryLoggingService.saveAndNotify(userMessage, MessageStatus.READY_TO_PULL, userMessageLog);
+            updateRetryLoggingService.saveAndNotify(userMessage, MessageStatus.READY_TO_PULL, userMessageLog, legConfiguration.isAsyncNotification());
             LOG.debug("[pullFailedOnRequest]:Message:[{}] release lock", userMessage.getMessageId());
             LOG.debug("[PULL_REQUEST]:Message:[{}] will be available for pull at [{}]", userMessage.getMessageId(), userMessageLog.getNextAttempt());
             lock.setMessageState(MessageState.READY);

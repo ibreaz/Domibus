@@ -448,7 +448,7 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
 
         final UserMessageRaw finalUserMessageRaw = userMessageRaw;
         metricRegistry.timer(name("saveIncomingMessage.timer")).time(
-                () -> userMessagePersistenceService.saveIncomingMessage(userMessage, partInfoList, notificationStatus, backendName, finalUserMessageRaw, signalMessageResult, notifyBackend)
+                () -> userMessagePersistenceService.saveIncomingMessage(userMessage, partInfoList, notificationStatus, backendName, finalUserMessageRaw, signalMessageResult, notifyBackend, legConfiguration.isAsyncNotification())
         );
 
         return userMessage.getMessageId();

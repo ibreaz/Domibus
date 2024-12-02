@@ -57,7 +57,7 @@ public class MessageSubmitterHelper {
         final boolean sourceMessage = userMessage.isSourceMessage();
         final UserMessageLog userMessageLog = userMessageLogService.save(userMessage, messageStatus.toString(), pModeDefaultService.getNotificationStatus(legConfiguration).toString(),
                 MSHRole.SENDING.toString(), getMaxAttempts(legConfiguration),
-                backendName);
+                backendName, legConfiguration.isAsyncNotification());
         if (!sourceMessage) {
             prepareForPushOrPull(userMessage, userMessageLog, pModeKey, messageStatus);
         }

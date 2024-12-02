@@ -242,11 +242,11 @@ public class UpdateRetryLoggingService {
 
     protected void updateNextAttemptAndNotify(UserMessage userMessage, LegConfiguration legConfiguration, MessageStatus messageStatus, UserMessageLog userMessageLog) {
         updateMessageLogNextAttemptDate(legConfiguration, userMessageLog);
-        saveAndNotify(userMessage, messageStatus, userMessageLog);
+        saveAndNotify(userMessage, messageStatus, userMessageLog, legConfiguration.isAsyncNotification());
     }
 
-    public void saveAndNotify(UserMessage userMessage, MessageStatus messageStatus, UserMessageLog userMessageLog) {
-        backendNotificationService.notifyOfMessageStatusChange(userMessage, userMessageLog, messageStatus, new Timestamp(System.currentTimeMillis()));
+    public void saveAndNotify(UserMessage userMessage, MessageStatus messageStatus, UserMessageLog userMessageLog, Boolean asyncNotification) {
+        backendNotificationService.notifyOfMessageStatusChange(userMessage, userMessageLog, messageStatus, new Timestamp(System.currentTimeMillis()), asyncNotification);
         userMessageLog.setMessageStatus(messageStatusDao.findOrCreate(messageStatus));
         LOG.debug("Updating status to [{}]", userMessageLog.getMessageStatus());
         userMessageLogDao.update(userMessageLog);

@@ -115,7 +115,7 @@ public class ConfigurationDAO extends BasicDao<Configuration> {
     public void updateConfiguration(final Configuration configuration) {
 //        em.clear();
         if (this.configurationExists()) {
-            this.delete(this.read());
+            this.delete(this.readEager());
             // we need this here because, when we add a party, after persisting, we call refresh,
             // which, in turn, calls readEager, which fails on unique constraint violation if we already had some parties in the table
             // because it seems that hibernate does not delete the existing parties before trying to insert the new ones

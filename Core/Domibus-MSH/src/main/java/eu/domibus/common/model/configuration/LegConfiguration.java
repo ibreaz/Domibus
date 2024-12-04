@@ -344,7 +344,7 @@ public class LegConfiguration extends AbstractBaseEntity {
         return asyncNotification;
     }
 
-    public void setAsyncNotification(Boolean notificationConcurrency) {
-        this.asyncNotification = notificationConcurrency;
+    public void setAsyncNotification(Boolean asyncNotification) {
+        this.asyncNotification = asyncNotification;
     }
 }

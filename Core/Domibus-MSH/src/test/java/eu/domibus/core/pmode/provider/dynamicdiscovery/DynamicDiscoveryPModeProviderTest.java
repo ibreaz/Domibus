@@ -264,6 +264,7 @@ public class DynamicDiscoveryPModeProviderTest {
         lenient().doReturn(true).when(configurationDAO).configurationExists();
         lenient().doReturn(testData).when(configurationDAO).readEager();
         lenient().doNothing().when(dynamicPartyDao).create(any());
+        lenient().doNothing().when(dynamicPartyDao).flush();
         lenient().doNothing().when(signalService).signalPModePartyAdded(any());
         lenient().doReturn(2).when(domibusPropertyProvider).getIntegerProperty(DOMIBUS_PMODE_UPDATE_LOCK_OPTIMISTIC_ATTEMPTS_MAX);
         dynamicDiscoveryPModeProvider.init();

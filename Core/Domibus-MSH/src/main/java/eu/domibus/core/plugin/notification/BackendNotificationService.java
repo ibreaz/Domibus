@@ -153,12 +153,12 @@ public class BackendNotificationService {
         event.setErrorResult(errorResult);
         event.setEndpoint(errorProperties.get(MessageConstants.ENDPOINT));
 
-        notifyOfIncoming(event, matchingBackendFilter, notificationType);
+        notifyOfIncoming(event, matchingBackendFilter, notificationType, null);
     }
 
     @Timer(clazz = BackendNotificationService.class, value = "notifyMessageReceived")
     @Counter(clazz = BackendNotificationService.class, value = "notifyMessageReceived")
-    public void notifyMessageReceived(final BackendFilter matchingBackendFilter, final UserMessage userMessage) {
+    public void notifyMessageReceived(final BackendFilter matchingBackendFilter, final UserMessage userMessage, Boolean asyncNotification) {
         if (!shouldNotify(userMessage, matchingBackendFilter)) {
             return;
         }
@@ -174,7 +174,7 @@ public class BackendNotificationService {
         addMessagePropertiesToEvent(deliverMessageEvent, userMessage, null);
 
         LOG.debug("Notify for incoming deliverMessageEvent.");
-        notifyOfIncoming(deliverMessageEvent, matchingBackendFilter, notificationType);
+        notifyOfIncoming(deliverMessageEvent, matchingBackendFilter, notificationType, asyncNotification);
     }
 
     @Timer(clazz = BackendNotificationService.class, value = "notifyMessageResponseSent")
@@ -193,7 +193,7 @@ public class BackendNotificationService {
         MessageResponseSentEvent messageResponseSentEvent = new MessageResponseSentEvent(userMessage.getMessageId());
         messageResponseSentEvent.setMessageEntityId(userMessage.getEntityId());
         addMessagePropertiesToEvent(messageResponseSentEvent, userMessage, null);
-        notifyOfIncoming(messageResponseSentEvent, matchingBackendFilter, notificationType);
+        notifyOfIncoming(messageResponseSentEvent, matchingBackendFilter, notificationType, null);
     }
 
     public void notifyMessageDeleted(List<UserMessageLogDto> userMessageLogs) {
@@ -436,7 +436,7 @@ public class BackendNotificationService {
         return messageDeletedEvent;
     }
 
-    protected void notifyOfIncoming(MessageEvent messageEvent, final BackendFilter matchingBackendFilter, final NotificationType notificationType) {
+    protected void notifyOfIncoming(MessageEvent messageEvent, final BackendFilter matchingBackendFilter, final NotificationType notificationType, Boolean asyncNotification) {
         if (matchingBackendFilter == null) {
             LOG.error("No backend responsible for message [{}] found. Sending notification to [{}]", messageEvent.getMessageId(), unknownReceiverQueue);
             MSHRole role = getMshRole(messageEvent);
@@ -445,7 +445,7 @@ public class BackendNotificationService {
             return;
         }
 
-        notify(messageEvent, matchingBackendFilter.getBackendName(), notificationType, null);
+        notify(messageEvent, matchingBackendFilter.getBackendName(), notificationType, asyncNotification);
     }
 
     private MSHRole getMshRole(MessageEvent messageEvent) {

@@ -830,7 +830,7 @@ public class BackendNotificationServiceTest {
             backendNotificationService.isPluginNotificationDisabled();
             result = false;
 
-            backendNotificationService.notifyOfIncoming(messageReceiveFailureEvent, null, MESSAGE_FRAGMENT_RECEIVED_FAILURE);
+            backendNotificationService.notifyOfIncoming(messageReceiveFailureEvent, null, MESSAGE_FRAGMENT_RECEIVED_FAILURE, null);
 
         }};
 
@@ -970,7 +970,7 @@ public class BackendNotificationServiceTest {
             times = 1;
         }};
 
-        backendNotificationService.notifyMessageReceived(matchingBackendFilter, userMessage);
+        backendNotificationService.notifyMessageReceived(matchingBackendFilter, userMessage, null);
 
         new FullVerifications() {
         };
@@ -989,7 +989,7 @@ public class BackendNotificationServiceTest {
             result = false;
         }};
 
-        backendNotificationService.notifyMessageReceived(matchingBackendFilter, userMessage);
+        backendNotificationService.notifyMessageReceived(matchingBackendFilter, userMessage, null);
 
         new Verifications() {
         };
@@ -1010,7 +1010,7 @@ public class BackendNotificationServiceTest {
             times = 1;
         }};
 
-        backendNotificationService.notifyMessageReceived(matchingBackendFilter, userMessage);
+        backendNotificationService.notifyMessageReceived(matchingBackendFilter, userMessage, null);
 
         new Verifications() {
         };
@@ -1166,7 +1166,7 @@ public class BackendNotificationServiceTest {
 //            routingService.getMatchingBackendFilter(userMessage);
         }};
 
-        backendNotificationService.notifyOfIncoming(messageEvent, null, notificationType);
+        backendNotificationService.notifyOfIncoming(messageEvent, null, notificationType, null);
 
         //It's not fullVerification because it was raising an UnexpectedInvocation on Queue#toString() (for logging)
         new Verifications() {{
@@ -1191,7 +1191,7 @@ public class BackendNotificationServiceTest {
             times = 1;
         }};
 
-        backendNotificationService.notifyOfIncoming(messageEvent, matchingBackendFilter, MESSAGE_RECEIVED);
+        backendNotificationService.notifyOfIncoming(messageEvent, matchingBackendFilter, MESSAGE_RECEIVED, null);
 
         new Verifications() {{
             //routingService.getMatchingBackendFilter(userMessage);
@@ -1210,11 +1210,11 @@ public class BackendNotificationServiceTest {
             routingService.getMatchingBackendFilter(userMessage);
             result = matchingBackendFilter;
 
-            backendNotificationService.notifyOfIncoming(messageEvent, matchingBackendFilter, MESSAGE_RECEIVED);
+            backendNotificationService.notifyOfIncoming(messageEvent, matchingBackendFilter, MESSAGE_RECEIVED, null);
             times = 1;
         }};
 
-        backendNotificationService.notifyOfIncoming(messageEvent, matchingBackendFilter, MESSAGE_RECEIVED);
+        backendNotificationService.notifyOfIncoming(messageEvent, matchingBackendFilter, MESSAGE_RECEIVED, null);
 
         new FullVerifications() {
         };

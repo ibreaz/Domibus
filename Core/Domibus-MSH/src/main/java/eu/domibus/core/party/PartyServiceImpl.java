@@ -181,22 +181,7 @@ public class PartyServiceImpl implements PartyService {
 
     @Override
     public synchronized void addDynamicParty(String partyName) {
-        // TODO aici
-        //look in the db for it, should be persisted there
-        Configuration persistedConfiguration = this.configurationDAO.readEager();
-        if (persistedConfiguration == null) {
-            LOG.warn("No pMode configuration found, cannot add dynamic party");
-            return;
-        }
-        Optional<eu.domibus.common.model.configuration.Party> theParty = persistedConfiguration.getBusinessProcesses().getParties().stream()
-                .filter(party -> party.getName().equals(partyName))
-                .findAny();
-        if (theParty.isPresent()) {
-            LOG.debug("Find the party named [{}] in the persisted pMode; adding to the in-memory pMode.", partyName);
-            pModeProvider.addAlreadyPersistedParty(persistedConfiguration, theParty.get());
-        } else {
-            LOG.info("Could not find the party named [{}] in the persisted pMode, so no adding to the in-memory pMode.", partyName);
-        }
+        pModeProvider.addAlreadyPersistedParty(partyName);
     }
 
     /**
@@ -726,6 +711,7 @@ public class PartyServiceImpl implements PartyService {
             if (party.getCreationTime() != null) {
                 return party.getCreationTime().before(dateLimit);
             }
+            LOG.warn("Invalid dynamic party [{}] will be removed - no creation or modification time", party);
             return true;
         };
 
@@ -734,7 +720,12 @@ public class PartyServiceImpl implements PartyService {
                 .map(eu.domibus.common.model.configuration.Party::getName)
                 .collect(Collectors.toList());
 
-        LOG.debug("Removing dynamic parties [{}] that are older than [{}]", partyNames, dateLimit);
+        if (CollectionUtils.isEmpty(partyNames)) {
+            LOG.debug("No dynamic parties older than [{}] found", dateLimit);
+            return;
+        }
+
+        LOG.debug("Removing [{}] dynamic parties [{}] that are older than [{}]", partyNames.size(), partyNames, dateLimit);
         pModeProvider.removePartiesAndPersist(partyNames);
     }
 

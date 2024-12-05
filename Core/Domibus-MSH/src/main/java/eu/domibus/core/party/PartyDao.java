@@ -5,6 +5,7 @@ import eu.domibus.core.dao.BasicDao;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.BooleanUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,8 +30,15 @@ public class PartyDao extends BasicDao<Party2> {
     }
 
     public List<Party2> findDynamicParties() {
-        return this.findAll().stream().filter(party2 -> BooleanUtils.isTrue(party2.isDynamic()))
+        return this.findAll().stream()
+                .filter(party2 -> BooleanUtils.isTrue(party2.isDynamic()))
                 .collect(java.util.stream.Collectors.toList());
+    }
+
+    public Party2 findDynamicParty(String partyName) {
+        return this.findAll().stream()
+                .filter(party2 -> StringUtils.equalsIgnoreCase(party2.getName(), partyName))
+                .findFirst().orElse(null);
     }
 
     @Override

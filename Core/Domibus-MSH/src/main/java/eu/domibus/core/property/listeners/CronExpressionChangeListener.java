@@ -83,7 +83,7 @@ public class CronExpressionChangeListener implements DomibusPropertyChangeListen
         try {
             domibusScheduler.rescheduleJob(domain, jobName, propertyValue);
         } catch (DomibusSchedulerException ex) {
-            LOGGER.error("Could not reschedule [{}] ", propertyName, ex);
+            LOGGER.error("Could not reschedule job [{}] with cron property name [{}] and value [{}]", jobName, propertyName, propertyValue, ex);
             throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "Could not reschedule job: " + jobName, ex);
         }
     }

@@ -427,10 +427,6 @@ public class MultiDomainPModeProvider extends PModeProvider {
         return getCurrentPModeProvider().getPartyByName(partyName);
     }
 
-    @Override
-    public Party removeParty(String partyName) {
-        return getCurrentPModeProvider().removeParty(partyName);
-    }
 
     @Override
     public void logCurrentPMode() {
@@ -438,8 +434,8 @@ public class MultiDomainPModeProvider extends PModeProvider {
     }
 
     @Override
-    public void addAlreadyPersistedParty(Configuration persistedConfiguration, Party party) {
-        getCurrentPModeProvider().addAlreadyPersistedParty(persistedConfiguration, party);
+    public void addAlreadyPersistedParty(String partyName) {
+        getCurrentPModeProvider().addAlreadyPersistedParty(partyName);
     }
 
     @Override

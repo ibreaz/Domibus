@@ -835,8 +835,7 @@ public class CachingPModeProvider extends PModeProvider {
         }
     }
 
-    @Override
-    public synchronized Party removeParty(String partyName) {
+    protected synchronized Party removeParty(String partyName) {
         Party party = doRemoveParty(partyName);
         if (party == null) {
             LOG.info("Could not remove party [{}]", partyName);
@@ -1267,7 +1266,7 @@ public class CachingPModeProvider extends PModeProvider {
     @Transactional(propagation = Propagation.REQUIRED)
     public void removePartiesAndPersist(List<String> partyNamesToDelete) {
         if(CollectionUtils.isEmpty(partyNamesToDelete)) {
-            LOG.info("No parties to delete");
+            LOG.debug("No parties to delete");
             return;
         }
 
@@ -1283,13 +1282,13 @@ public class CachingPModeProvider extends PModeProvider {
     }
 
     /**
-     * Delete the provided parties from the PMode party list businessProcesses->parties and from each process initiator and responder parties
+     * Remove the provided parties from the PMode party list businessProcesses->parties and from each process initiator and responder parties
      */
     @Override
     public void removeParties(List<String> partyNames) {
-        LOG.info("Preparing to delete the following  parties [{}] from pMode", partyNames);
+        LOG.info("Preparing to remove the following  parties [{}] from pMode", partyNames);
         for (String partyName : partyNames) {
-            LOG.info("Deleting from the PMode the party with alias [{}]", partyName);
+            LOG.info("Removing from the PMode the party with alias [{}]", partyName);
 
             removeParty(partyName);
         }
@@ -1700,18 +1699,5 @@ public class CachingPModeProvider extends PModeProvider {
 
         LOG.info("Current PMode content: \n[{}]", sb);
     }
-
-    @Override
-    public void addAlreadyPersistedParty(Configuration persistedConfiguration, Party party) {
-    }
-
-
-//    protected void onPersist(Configuration conf) {
-//        this.configuration = conf;
-//
-//        this.pullProcessByMpcCache.clear();
-//        this.pullProcessesByInitiatorCache.clear();
-//        initPullProcessesCache();
-//    }
 
 }

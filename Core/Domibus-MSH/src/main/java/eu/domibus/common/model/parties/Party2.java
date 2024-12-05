@@ -178,6 +178,6 @@ public class Party2 extends AbstractBaseEntity {
 
     @Override
     public String toString() {
-        return "Party(name=" + this.getName() + ", endpoint=" + this.getEndpoint() + ", dynamic=" + this.isDynamic() + ")";
+        return "Party2(entityId=" + this.getEntityId() + ", name=" + this.getName() + ", endpoint=" + this.getEndpoint() + ", dynamic=" + this.isDynamic() + ")";
     }
 }

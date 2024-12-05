@@ -608,11 +608,6 @@ public abstract class PModeProvider {
 
     public abstract Party getPartyByName(String partyName);
 
-    /**
-     * Removes party from the list of available parties businessProcesses->parties
-     */
-    public abstract Party removeParty(String partyName);
-
     public abstract Service getService(String pModeKey);
 
     public abstract Action getAction(String pModeKey);
@@ -727,7 +722,7 @@ public abstract class PModeProvider {
 
     public abstract void logCurrentPMode();
 
-    public abstract void addAlreadyPersistedParty(Configuration persistedConfiguration, Party party);
+    public void addAlreadyPersistedParty(String partyName) {}
 
     public abstract void removePartiesAndPersist(List<String> partyNamesToDelete);
 

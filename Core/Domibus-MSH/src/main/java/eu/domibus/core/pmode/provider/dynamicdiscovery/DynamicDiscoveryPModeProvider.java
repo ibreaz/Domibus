@@ -681,31 +681,32 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         Configuration configuration = doGetConfiguration(); // existing in-memory configuration
         List<Party2> dynamicParties = partyDao.findDynamicParties();
 
-        dynamicParties.forEach(party2 -> {
-
-            // enrich dynamic parties with names of linked processes:
-            List<String> initiatorProcessNames = configuration.getBusinessProcesses().getProcesses().stream()
-                    .filter(process -> process.getInitiatorParties().stream().anyMatch(p -> p.getName().equals(party2.getName())))
-                    .map(process -> process.getName())
-                    .collect(Collectors.toList());
-            party2.setProcessNamesWherePartyIsInitiator(initiatorProcessNames);
-
-            List<String> responderProcessNames = configuration.getBusinessProcesses().getProcesses().stream()
-                    .filter(process -> process.getResponderParties().stream().anyMatch(p -> p.getName().equals(party2.getName())))
-                    .map(process -> process.getName())
-                    .collect(Collectors.toList());
-            party2.setProcessNamesWherePartyIsResponder(responderProcessNames);
-
-            // enrich identifiers with the value of the partyIdType:
-            party2.getIdentifiers().forEach(identifier2 -> {
-                String partyIdTypeValue = configuration.getBusinessProcesses().getPartyIdTypes().stream()
-                        .filter(partyIdType -> partyIdType.getEntityId() == identifier2.getPartyIdType())
-                        .findFirst().get().getValue();
-                identifier2.setPartyIdTypeValue(partyIdTypeValue);
-            });
-        });
+        dynamicParties.forEach(party2 -> enrichDynamicParty(party2, configuration));
 
         return dynamicParties;
+    }
+
+    private void enrichDynamicParty(Party2 party2, Configuration configuration) {
+        // enrich dynamic parties with names of linked processes:
+        List<String> initiatorProcessNames = configuration.getBusinessProcesses().getProcesses().stream()
+                .filter(process -> process.getInitiatorParties().stream().anyMatch(p -> p.getName().equals(party2.getName())))
+                .map(process -> process.getName())
+                .collect(Collectors.toList());
+        party2.setProcessNamesWherePartyIsInitiator(initiatorProcessNames);
+
+        List<String> responderProcessNames = configuration.getBusinessProcesses().getProcesses().stream()
+                .filter(process -> process.getResponderParties().stream().anyMatch(p -> p.getName().equals(party2.getName())))
+                .map(process -> process.getName())
+                .collect(Collectors.toList());
+        party2.setProcessNamesWherePartyIsResponder(responderProcessNames);
+
+        // enrich identifiers with the value of the partyIdType:
+        party2.getIdentifiers().forEach(identifier2 -> {
+            String partyIdTypeValue = configuration.getBusinessProcesses().getPartyIdTypes().stream()
+                    .filter(partyIdType -> partyIdType.getEntityId() == identifier2.getPartyIdType())
+                    .findFirst().get().getValue();
+            identifier2.setPartyIdTypeValue(partyIdTypeValue);
+        });
     }
 
     @Override
@@ -742,65 +743,21 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     }
 
     @Override
-    public void addAlreadyPersistedParty(Configuration persistedConfiguration, Party party) {
-        Party newParty = updateConfigurationParty(party.getName(), party.getIdentifiers().get(0).getPartyIdType().getValue(), party.getEndpoint());
-        updateInitiatorsAndResponders(persistedConfiguration, newParty);
-    }
-
-    public Party addAlreadyPersistedParty(Party2 party2) {
-        Configuration configuration = doGetConfiguration();
-        Party newParty = updateConfigurationParty(party2.getName(), party2.getIdentifiers().get(0).getPartyIdTypeValue(), party2.getEndpoint());
-
-        // update initiators and responders in the in-memory processes
-        if (CollectionUtils.isNotEmpty(party2.getProcessNamesWherePartyIsInitiator())) {
-            party2.getProcessNamesWherePartyIsInitiator().forEach(processName -> {
-                Process process = configuration.getBusinessProcesses().getProcesses().stream()
-                        .filter(p -> p.getName().equals(processName))
-                        .findFirst().orElse(null);
-                if (process == null) {
-                    LOG.debug("Process [{}] not found in the updated configuration, party [{}] cannot be an initiator anymore", processName, newParty.getName());
-                } else if (partyIsInitiator(newParty, process)) {
-                    LOG.debug("Party [{}] is already an initiator for process [{}]: no action", newParty, process);
-                } else {
-                    process.getInitiatorParties().add(newParty);
-                }
-            });
-        }
-        if (CollectionUtils.isNotEmpty(party2.getProcessNamesWherePartyIsResponder())) {
-            party2.getProcessNamesWherePartyIsResponder().forEach(processName -> {
-                Process process = configuration.getBusinessProcesses().getProcesses().stream()
-                        .filter(p -> p.getName().equals(processName))
-                        .findFirst().orElse(null);
-                if (process == null) {
-                    LOG.debug("Process [{}] not found in the updated configuration, party [{}] cannot be a responder anymore", processName, newParty.getName());
-                } else if (partyIsResponder(newParty, process)) {
-                    LOG.debug("Party [{}] is already a responder for process [{}]: no action", newParty, process);
-                } else {
-                    process.getResponderParties().add(newParty);
-                }
-            });
+    public void addAlreadyPersistedParty(String partyName) {
+        Party2  dynamicParty = partyDao.findDynamicParty(partyName);
+        if (dynamicParty == null) {
+            LOG.warn("Dynamic party [{}] is no longer present in the database", partyName);
+            return;
         }
 
-        return newParty;
-    }
+        Configuration configuration = doGetConfiguration(); // existing in-memory configuration
+        enrichDynamicParty(dynamicParty, configuration);
 
+        Party newParty = updateConfigurationParty(dynamicParty.getName(), dynamicParty.getIdentifiers().get(0).getPartyIdTypeValue(), dynamicParty.getEndpoint());
 
-//    @Override
-//    protected void onPersist(Configuration conf) {
-//        super.onPersist(conf);
-//
-//        dynamicResponderProcesses = findDynamicResponderProcesses();
-//        dynamicInitiatorProcesses = findDynamicSenderProcesses();
-//    }
-
-    private void updateInitiatorsAndResponders(Configuration persistedConfiguration, Party newParty) {
         // update the initiator and responder parties in the in-memory processes
-        // using the persistedConfiguration as reference
-        List<Process> processesWherePartyIsInitiator = persistedConfiguration.getBusinessProcesses().getProcesses().stream()
-                .filter(process -> partyIsInitiator(newParty, process))
-                .collect(Collectors.toList());
-        processesWherePartyIsInitiator.forEach(initProc -> {
-            Optional<Process> destProc = getProcessByName(doGetConfiguration().getBusinessProcesses(), initProc);
+        dynamicParty.getProcessNamesWherePartyIsInitiator().forEach(processName -> {
+            Optional<Process> destProc = getProcessByName(doGetConfiguration().getBusinessProcesses(), processName);
             destProc.ifPresent(process -> {
                 if (partyIsInitiator(newParty, process)) {
                     LOG.debug("Party [{}] is already an initiator for process [{}]: no action", newParty, process);
@@ -809,12 +766,8 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
                 }
             });
         });
-
-        List<Process> processesWherePartyIsResponder = persistedConfiguration.getBusinessProcesses().getProcesses().stream()
-                .filter(process -> partyIsResponder(newParty, process))
-                .collect(Collectors.toList());
-        processesWherePartyIsResponder.forEach(respProc -> {
-            Optional<Process> destProc = getProcessByName(doGetConfiguration().getBusinessProcesses(), respProc);
+        dynamicParty.getProcessNamesWherePartyIsResponder().forEach(processName -> {
+            Optional<Process> destProc = getProcessByName(doGetConfiguration().getBusinessProcesses(), processName);
             destProc.ifPresent(process -> {
                 if (partyIsResponder(newParty, process)) {
                     LOG.debug("Party [{}] is already a responder for process [{}]: no action", newParty, process);
@@ -825,9 +778,10 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         });
     }
 
-    private Optional<Process> getProcessByName(BusinessProcesses processes, Process initProc) {
+    private Optional<Process> getProcessByName(BusinessProcesses processes, String processName) {
         return processes.getProcesses().stream()
-                .filter(process -> process.getName().equals(initProc.getName())).findAny();
+                .filter(process -> StringUtils.equalsIgnoreCase(process.getName(), processName))
+                .findAny();
     }
 
     private boolean partyIsInitiator(Party newParty, Process process) {

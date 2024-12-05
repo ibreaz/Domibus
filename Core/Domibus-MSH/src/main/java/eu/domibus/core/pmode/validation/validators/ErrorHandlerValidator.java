@@ -33,15 +33,15 @@ public class ErrorHandlerValidator implements PModeValidator {
     public List<ValidationIssue> validate(Configuration pMode) {
         List<ValidationIssue> issues = new ArrayList<>();
 
-        Long count = pMode.getBusinessProcesses().getErrorHandlings().stream()
-                .filter(eh -> BooleanUtils.isTrue(eh.isDefault()))
+        Long defaultEHCount = pMode.getBusinessProcesses().getErrorHandlings().stream()
+                .filter(errorHandling -> BooleanUtils.isTrue(errorHandling.isDefault()))
                 .count();
 
-        if(count == 0) {
+        if(defaultEHCount == 0) {
             issues.add( new ValidationIssue("It is advisable to have a default error handler", ValidationIssue.Level.WARNING));
         }
 
-        if(count > 1) {
+        if(defaultEHCount > 1) {
             issues.add(new ValidationIssue("No more than one default error handler is allowed", ValidationIssue.Level.ERROR));
         }
 

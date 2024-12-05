@@ -27,6 +27,7 @@ import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.message.UserMessageServiceHelper;
 import eu.domibus.core.message.dictionary.PartyIdDictionaryService;
 import eu.domibus.core.message.dictionary.PartyRoleDictionaryService;
+import eu.domibus.core.party.PartyDao;
 import eu.domibus.core.pmode.ConfigurationDAO;
 import eu.domibus.core.pmode.PModeBeanConfiguration;
 import eu.domibus.core.pmode.provider.CachingPModeProvider;
@@ -119,6 +120,10 @@ public class DynamicDiscoveryPModeProviderTest {
 
     @Spy
     ConfigurationDAO configurationDAO;
+
+    @Spy
+    PartyDao partyDao;
+
     @Spy
     SignalService signalService;
     @Mock
@@ -258,7 +263,7 @@ public class DynamicDiscoveryPModeProviderTest {
         Configuration testData = initializeConfiguration(DYNAMIC_DISCOVERY_ENABLED);
         lenient().doReturn(true).when(configurationDAO).configurationExists();
         lenient().doReturn(testData).when(configurationDAO).readEager();
-        lenient().doNothing().when(configurationDAO).persist(any());
+        lenient().doNothing().when(partyDao).create(any());
         lenient().doNothing().when(signalService).signalPModePartyAdded(any());
         lenient().doReturn(2).when(domibusPropertyProvider).getIntegerProperty(DOMIBUS_PMODE_UPDATE_LOCK_OPTIMISTIC_ATTEMPTS_MAX);
         dynamicDiscoveryPModeProvider.init();

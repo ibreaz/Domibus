@@ -182,6 +182,7 @@ public class PartyServiceImpl implements PartyService {
 
     @Override
     public synchronized void addDynamicParty(String partyName) {
+        // TODO aici
         //look in the db for it, should be persisted there
         Configuration persistedConfiguration = this.configurationDAO.readEager();
         if(persistedConfiguration == null) {
@@ -193,7 +194,7 @@ public class PartyServiceImpl implements PartyService {
                 .findAny();
         if (theParty.isPresent()) {
             LOG.debug("Find the party named [{}] in the persisted pMode; adding to the in-memory pMode.", partyName);
-            pModeProvider.addPersistedParty(persistedConfiguration, theParty.get());
+            pModeProvider.addAlreadyPersistedParty(persistedConfiguration, theParty.get());
         } else {
             LOG.info("Could not find the party named [{}] in the persisted pMode, so no adding to the in-memory pMode.", partyName);
         }

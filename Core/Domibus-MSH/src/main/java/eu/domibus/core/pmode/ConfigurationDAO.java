@@ -33,8 +33,11 @@ public class ConfigurationDAO extends BasicDao<Configuration> {
     @Transactional
     public boolean configurationExists() {
         final TypedQuery<Long> query = this.em.createNamedQuery("Configuration.count", Long.class);
-
-        return query.getSingleResult() != 0;
+        Long result = query.getSingleResult();
+        if (result > 1) {
+            throw new ConfigurationException("Only one configuration is allowed");
+        }
+        return result != 0;
     }
 
     public Configuration read() {
@@ -121,21 +124,42 @@ public class ConfigurationDAO extends BasicDao<Configuration> {
             flush();
         }
         this.create(configuration);
-        flush();
     }
 
-    @Transactional(propagation = Propagation.REQUIRED)
-    public void persist(Configuration configuration) {
-        LOG.trace("Persisting configuration instance [{}]", configuration);
+//    @Transactional(propagation = Propagation.REQUIRES_NEW)
+//    public Configuration persist(Configuration configuration) {
+//        LOG.trace("Persisting configuration instance [{}]", configuration);
+//
+//        // make sure an UPDATE statement will be generated even when only adding children(ex: party):
+//        configuration.setVersionSupport("v" + new Random().nextDouble());
+//
+//        // we need to retrieve the updated 'version' value from the db, otherwise the optimistic locking will not triggerred:
+//        Configuration updatedConfiguration = em.merge(configuration);
+//        em.flush();
+//        configuration.setVersion(updatedConfiguration.getVersion());
+//
+//        fixPartyId(configuration, updatedConfiguration);
+//
+//        LOG.trace("Persisted configuration instance [{}]", configuration);
+//        return updatedConfiguration;
+//    }
 
-        // make sure an UPDATE statement will be generated even when only adding children(ex: party):
-        configuration.setVersionSupport("v" + new Random().nextDouble());
-
-        // we need to retrieve the updated 'version' value from the db, otherwise the optimistic locking will not triggerred:
-        Configuration updatedConfiguration = em.merge(configuration);
-        em.flush();
-        configuration.setVersion(updatedConfiguration.getVersion());
-
-        LOG.trace("Persisted configuration instance [{}]", configuration);
-    }
+//    private static void fixPartyId(Configuration configuration, Configuration updatedConfiguration) {
+//        // This is a temporary workaround to returning the updatedConfiguration:
+//        // We need to make sure that other code using the same 'configuration' instance will have the updated 'entityId' values;
+//        // since this method is only used when adding new parties, we can safely update the 'entityId' values only for the parties.
+//        // But what we need to do is return the updatedConfiguration, so that the caller(s) can use it from now on.
+//
+//        for (final Party party : configuration.getBusinessProcesses().getParties()) {
+//            if (party.getEntityId() != 0) { // this party was already persisted, ignore it
+//                continue;
+//            }
+//            Party updatedParty = updatedConfiguration.getBusinessProcesses().getParties().stream()
+//                    .filter(p -> p.getName().equals(party.getName()))
+//                    .findFirst()
+//                    .orElseThrow(() -> new ConfigurationException("Party not found: " + party.getName()));
+//
+//            party.setEntityId(updatedParty.getEntityId());
+//        }
+//    }
 }

@@ -10,7 +10,6 @@ import eu.domibus.api.multitenancy.lock.DomibusSynchronizationException;
 import eu.domibus.api.pki.SecurityProfileService;
 import eu.domibus.api.pmode.PModeEventListener;
 import eu.domibus.api.pmode.PModeException;
-import eu.domibus.api.pmode.PModeValidationException;
 import eu.domibus.api.pmode.ValidationIssue;
 import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.api.security.SecurityProfileException;
@@ -1190,19 +1189,23 @@ public class CachingPModeProvider extends PModeProvider {
             this.pullProcessByMpcCache.clear();
             this.pullProcessesByInitiatorCache.clear();
 
-            if (CollectionUtils.isNotEmpty(pModeEventListeners)) {
-                //we call the pmode event listeners
-                pModeEventListeners.stream().forEach(pModeEventListener -> {
-                    try {
-                        pModeEventListener.onRefreshPMode();
-                    } catch (Exception e) {
-                        LOG.error("Error in PMode event listener [{}]: onRefreshPMode", pModeEventListener.getName(), e);
-                    }
-                });
-            }
+            notifyListeners();
 
             //add here a listener when clearing the pmode cache
             this.init(); //reloads the config
+        }
+    }
+
+    private void notifyListeners() {
+        if (CollectionUtils.isNotEmpty(pModeEventListeners)) {
+            //we call the pmode event listeners
+            pModeEventListeners.stream().forEach(pModeEventListener -> {
+                try {
+                    pModeEventListener.onRefreshPMode();
+                } catch (Exception e) {
+                    LOG.error("Error in PMode event listener [{}]: onRefreshPMode", pModeEventListener.getName(), e);
+                }
+            });
         }
     }
 
@@ -1260,11 +1263,21 @@ public class CachingPModeProvider extends PModeProvider {
     }
 
     @Override
+    @Transactional(propagation = Propagation.REQUIRED)
     public void removePartiesAndPersist(List<String> partyNamesToDelete) {
+        if(CollectionUtils.isEmpty(partyNamesToDelete)) {
+            LOG.info("No parties to delete");
+            return;
+        }
+
+        LOG.info("Preparing to delete the following parties [{}] from pMode", partyNamesToDelete);
         try {
             synchronizedCall(() -> doRemovePartiesAndPersist(partyNamesToDelete));
         } catch (EbMS3Exception ignored) {
             LOG.trace("Ignored exception ", ignored);
+        } catch (Exception ex) {
+            LOG.error("Error occurred while removing parties and persisting the pMode", ex);
+            throw new DomibusSynchronizationException("Error occurred while removing parties and persisting the pMode", ex);
         }
     }
 
@@ -1273,6 +1286,7 @@ public class CachingPModeProvider extends PModeProvider {
      */
     @Override
     public void removeParties(List<String> partyNames) {
+        LOG.info("Preparing to delete the following  parties [{}] from pMode", partyNames);
         for (String partyName : partyNames) {
             final Domain currentDomain = domainProvider.getCurrentDomain();
             LOG.info("Deleting from the PMode the party with alias [{}] for domain [{}]", partyName, currentDomain);
@@ -1284,9 +1298,10 @@ public class CachingPModeProvider extends PModeProvider {
     private void doRemovePartiesAndPersist(List<String> partyNamesToDelete) {
         removeParties(partyNamesToDelete);
 
-        persist();
+//        LOG.info("Persisting in db the deleted parties [{}] from pMode", partyNamesToDelete);
+//        persist();
 
-        LOG.debug("Signaling deleted parties [{}] from pMode", partyNamesToDelete);
+        LOG.info("Signaling deleted parties [{}] from pMode", partyNamesToDelete);
         signalService.signalDeletePmodeParties(partyNamesToDelete);
     }
 
@@ -1313,7 +1328,7 @@ public class CachingPModeProvider extends PModeProvider {
                     LOG.trace("Executed method [{}] at attempt no [{}]", method.getClass(), attemptNo);
                     return attemptNo;
                 } catch (OptimisticLockException | ObjectOptimisticLockingFailureException ex) {
-                    // checks here to avoind unnecessary refresh
+                    // checks here to avoid unnecessary refresh
                     if (attemptNo == maxAttempts - 1) {
                         throw new DomibusSynchronizationException("Could not persist pMode after " + maxAttempts + " retrials", ex);
                     }
@@ -1683,13 +1698,16 @@ public class CachingPModeProvider extends PModeProvider {
     }
 
     @Override
-    public void addPersistedParty(Configuration persistedConfiguration, Party party) {
+    public void addAlreadyPersistedParty(Configuration persistedConfiguration, Party party) {
     }
 
-    @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void persist() {
-        configurationDAO.persist(this.configuration);
-    }
+
+//    protected void onPersist(Configuration conf) {
+//        this.configuration = conf;
+//
+//        this.pullProcessByMpcCache.clear();
+//        this.pullProcessesByInitiatorCache.clear();
+//        initPullProcessesCache();
+//    }
 
 }

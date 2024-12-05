@@ -52,6 +52,7 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
+import java.util.Map;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PMODE_DIAGNOSTICS_ENABLED;
 
@@ -207,9 +208,9 @@ public abstract class PModeProvider {
 
         issues.addAll(pModeValidationService.validate(configuration));
 
-        //retrieve the persisted configuration before saving (used in dynamic discovery),
-        // so not to lose the dynamically added parties that might have been added on other nodes
-        Configuration persistedConfiguration = this.configurationDAO.readEager();
+
+        // retrieve preexisting parties before update
+        List data = onBeforePModeUpdate();
 
         try {
             configurationDAO.updateConfiguration(configuration);
@@ -230,8 +231,8 @@ public abstract class PModeProvider {
 
         this.refresh();
 
-        //let dynamic disc do its job
-        onAfterPModeUpdate(persistedConfiguration);
+        // let dynamic disc provider handle parties
+        onAfterPModeUpdate(data);
 
         // Sends a message into the topic queue in order to refresh all the singleton instances of the PModeProvider.
         signalService.signalPModeUpdate();
@@ -239,7 +240,11 @@ public abstract class PModeProvider {
         return issues;
     }
 
-    protected void onAfterPModeUpdate(final Configuration persistedConfiguration) {
+    protected void onAfterPModeUpdate(final List data) {
+    }
+
+    protected List onBeforePModeUpdate() {
+        return null;
     }
 
     private String validateDescriptionSize(final String description) {
@@ -722,9 +727,7 @@ public abstract class PModeProvider {
 
     public abstract void logCurrentPMode();
 
-    public abstract void addPersistedParty(Configuration persistedConfiguration, Party party);
-
-    public abstract void persist();
+    public abstract void addAlreadyPersistedParty(Configuration persistedConfiguration, Party party);
 
     public abstract void removePartiesAndPersist(List<String> partyNamesToDelete);
 
@@ -732,7 +735,7 @@ public abstract class PModeProvider {
 
     public ErrorHandling getDefaultErrorHandling() {
         return getCurrentConfiguration().getBusinessProcesses().getErrorHandlings().stream()
-                .filter(ErrorHandling::isDefault)
+                .filter(eh -> BooleanUtils.isTrue(eh.isDefault()))
                 .findFirst()
                 .orElse(null);
     }

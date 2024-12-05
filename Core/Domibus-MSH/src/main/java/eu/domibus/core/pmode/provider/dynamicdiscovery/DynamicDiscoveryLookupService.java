@@ -15,6 +15,7 @@ import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.time.DateUtils;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.security.cert.X509Certificate;
 import java.util.Date;
@@ -160,7 +161,8 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
             return;
         }
 
-        LOG.info("Deleting [{}] from PMode the DDC parties not discovered more recently than [{}] with the following party names: [{}]", partyNamesToDelete.size(), dateLimit, partyNamesToDelete);
+        LOG.info("Deleting [{}] from PMode the DDC parties not discovered more recently than [{}] with the following party names: [{}]",
+                partyNamesToDelete.size(), dateLimit, partyNamesToDelete);
         pModeProvider.removePartiesAndPersist(partyNamesToDelete);
     }
 

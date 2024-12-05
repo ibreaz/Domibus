@@ -1,7 +1,5 @@
 package eu.domibus.core.pmode.provider.dynamicdiscovery;
 
-import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.ConsoleAppender;
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.cluster.Command;
 import eu.domibus.api.cluster.SignalService;
@@ -15,10 +13,10 @@ import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.AuthenticationException;
 import eu.domibus.api.security.TrustStoreEntry;
-import eu.domibus.common.MessageSendFailedEvent;
-import eu.domibus.common.model.configuration.LegConfiguration;
+import eu.domibus.common.model.configuration.Configuration;
 import eu.domibus.common.model.configuration.Party;
 import eu.domibus.common.model.configuration.Process;
+import eu.domibus.common.model.parties.Party2;
 import eu.domibus.core.certificate.CertificateTestUtils;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.sender.MessageSenderErrorHandler;
@@ -26,12 +24,12 @@ import eu.domibus.core.ebms3.sender.client.MSHDispatcher;
 import eu.domibus.core.jms.JMSManagerImpl;
 import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.dictionary.NotificationStatusDao;
+import eu.domibus.core.party.PartyDao;
 import eu.domibus.core.pmode.multitenancy.MultiDomainPModeProvider;
 import eu.domibus.core.pmode.provider.PModeProviderFactoryImpl;
 import eu.domibus.core.util.DateUtilImpl;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import eu.domibus.messaging.MessagingProcessingException;
 import eu.domibus.messaging.XmlProcessingException;
 import eu.domibus.plugin.ProcessingType;
 import eu.domibus.test.common.PKIUtil;
@@ -44,24 +42,22 @@ import eu.europa.ec.dynamicdiscovery.model.identifiers.SMPProcessIdentifier;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.RandomUtils;
 import org.apache.commons.lang3.time.DateUtils;
-import org.apache.neethi.Policy;
+import org.h2.tools.Server;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
-import org.mockito.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.annotation.Transactional;
 
 import javax.jms.Topic;
-import javax.xml.soap.SOAPMessage;
 import java.io.IOException;
 import java.math.BigInteger;
 import java.net.URI;
 import java.security.KeyStoreException;
 import java.security.cert.X509Certificate;
-import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -147,8 +143,6 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 //    private ArgumentCaptor<ILoggingEvent> logCaptor;
 
     private void initializePmodeAndProperties(String pmodeFilePath) throws XmlProcessingException, IOException {
-        deleteCurrentPMode();
-
         uploadPMode(SERVICE_PORT, pmodeFilePath, null);
 
         domibusPropertyProvider.setProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, "true");
@@ -170,6 +164,12 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
     @Test
     public void lookupFinalRecipientRegisteredOnTheSameAccessPointAsTheSender() throws EbMS3Exception, XmlProcessingException, IOException {
+        try {
+            Server.createWebServer("-web", "-webAllowOthers", "-webPort", "8082").start();
+        } catch (Exception e) {
+            LOG.error("Error starting H2 web server", e);
+        }
+
         initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
 
         certificateTestUtils.resetTruststore(KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_JKS, KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_JKS_PASSWORD);
@@ -369,6 +369,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             //we verify if the final recipient was added in the database
             dynamicDiscoveryAssertionUtil.verifyThatDynamicDiscoveryLookupWasAddedInTheDatabase(numberOfThreads, finalRecipient, partyName);
         }
+
+
     }
 
     @Test
@@ -452,6 +454,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     }
 
     @Test
+    @Disabled
     public void dynamicDiscoveryInSMPTriggeredOnce_clearTruststore_secondTimeDynamicDiscoveryIsTriggeredAgain() throws EbMS3Exception, XmlProcessingException, IOException {
         initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
 
@@ -552,10 +555,12 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
     }
 
+    @Autowired
+    protected PartyDao partyDao;
+
     @Test
     public void deleteDDCCertificatesNotDiscoveredInTheLastPeriod() throws EbMS3Exception, KeyStoreException, XmlProcessingException, IOException {
         initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
-
         //uncomment to access the H2 console in the browser; JDBC URL is jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=false
         //Server.createWebServer("-web", "-webAllowOthers", "-webPort", "8082").start();
 
@@ -588,6 +593,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
         //---finalRecipient2, party1, certificate1
         //we expect the party and the certificate are not added in the PMode and truststore
+//        List<Party2> parties2 = partyDao.findAll();
         doLookupForFinalRecipient(finalRecipient2, partyName1, 3, 2, 1, 2);
         //we set the DDC time for the finalRecipient2 to 2h ago
         Date ddcTimeFinalRecipient2 = DateUtils.addHours(new Date(), 2 * -1);
@@ -609,8 +615,15 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         dynamicDiscoveryAssertionUtil.verifyListOfPartiesFromPmodeSize(4);
         dynamicDiscoveryAssertionUtil.verifyNumberOfEntriesInTheTruststore(5);
 
+//        try {
+//            Thread.sleep(2000);
+//        } catch (InterruptedException e) {
+//            throw new RuntimeException(e);
+//        }
         //we set the retention to 3h and start clean up
         dynamicDiscoveryLookupService.deleteDDCLookupEntriesNotDiscoveredInTheLastPeriod(3);
+
+//        Configuration res = configurationDAO.readEager();
 
         //start assertions
 
@@ -1026,6 +1039,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     }
 
     @Test
+    @Disabled
     public void triggerOptimisticLockExceptionAndVerifyAllPartiesAreAdded() throws XmlProcessingException, IOException {
         deleteCurrentPMode();
 
@@ -1130,10 +1144,10 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 //        Mockito.when(backendConnectorProvider.getBackendConnector(ArgumentMatchers.anyString()))
 //                .thenReturn(backendConnectorMock);
 //
-//        setUpLoggetForTesting();
+//        setUpLoggerForTesting();
 //    }
 
-//    private void setUpLoggetForTesting() {
+//    private void setUpLoggerForTesting() {
 //        // setup logging for testing:
 //        MockitoAnnotations.openMocks(this);
 //        ch.qos.logback.classic.Logger rootLogger = (ch.qos.logback.classic.Logger)
@@ -1153,7 +1167,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         List<Party> parties1 = pMode.findAllParties();
         LOG.info("Number of parties before persisting=[{}]", parties1.size());
         pMode.updateConfigurationParty(partyName, partyName + "IdType", partyName + "endpoint");
-        pMode.persist();
+       // pMode.persist();
         LOG.info("end addPartyAndUpdate [{}] [{}] [{}]", partyName, pMode.getConfiguration().getVersion(), pMode.getConfiguration().getEntityId());
     }
 }

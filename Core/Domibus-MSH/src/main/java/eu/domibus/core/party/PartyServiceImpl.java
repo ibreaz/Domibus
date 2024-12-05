@@ -15,7 +15,6 @@ import eu.domibus.api.pki.CertificateEntry;
 import eu.domibus.api.pki.CertificateService;
 import eu.domibus.api.pki.DomibusCertificateException;
 import eu.domibus.api.pki.MultiDomainCryptoService;
-import eu.domibus.api.pmode.PModeArchiveInfo;
 import eu.domibus.api.pmode.PModeException;
 import eu.domibus.api.pmode.PModeValidationException;
 import eu.domibus.api.pmode.ValidationIssue;
@@ -185,7 +184,7 @@ public class PartyServiceImpl implements PartyService {
         // TODO aici
         //look in the db for it, should be persisted there
         Configuration persistedConfiguration = this.configurationDAO.readEager();
-        if(persistedConfiguration == null) {
+        if (persistedConfiguration == null) {
             LOG.warn("No pMode configuration found, cannot add dynamic party");
             return;
         }
@@ -683,7 +682,7 @@ public class PartyServiceImpl implements PartyService {
         //check if party exists
         final String partyName = party.getName();
         boolean partyExists = configuration.getBusinessProcesses().getPartiesXml().getParty().stream()
-                        .anyMatch(p -> p.getName().equalsIgnoreCase(partyName));
+                .anyMatch(p -> p.getName().equalsIgnoreCase(partyName));
         if (partyExists) {
             throw new PModeException(DomibusCoreErrorCode.DOM_003, "Party with partyName=[" + partyName + "] already exists!");
         }
@@ -717,8 +716,21 @@ public class PartyServiceImpl implements PartyService {
 
     @Override
     public void removeDynamicPartiesOlderThan(Date dateLimit) {
+        Predicate<eu.domibus.common.model.configuration.Party> partyPredicate = party -> {
+            if (!party.isDynamic()) {
+                return false;
+            }
+            if (party.getModificationTime() != null) {
+                return party.getModificationTime().before(dateLimit);
+            }
+            if (party.getCreationTime() != null) {
+                return party.getCreationTime().before(dateLimit);
+            }
+            return true;
+        };
+
         final List<String> partyNames = pModeProvider.findAllParties().stream()
-                .filter(party -> party.isDynamic() && party.getModificationTime() != null && party.getModificationTime().before(dateLimit))
+                .filter(partyPredicate)
                 .map(eu.domibus.common.model.configuration.Party::getName)
                 .collect(Collectors.toList());
 

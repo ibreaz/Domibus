@@ -322,7 +322,6 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
             signalService.signalPModePartyAdded(configurationParty.getName());
         } catch (PersistenceException | DataIntegrityViolationException e) {
             if (e.getCause() instanceof ConstraintViolationException) {
-                List<Party2> parties = partyDao.findAll();
                 LOG.warn("Could not persist party [{}] because it is already saved.", configurationParty.getName(), e);
             } else {
                 throw e;
@@ -663,8 +662,10 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
             partyIdentifier.setPartyIdType(partyIdType);
 
             configurationParty.setIdentifiers(Arrays.asList(partyIdentifier));
-            configurationParty.setEndpoint(endpoint);
+            configurationParty.setEndpoint(newEndpoint);
             configurationParty.setDynamic(true);
+
+            configurationParty.setModificationTime(new Date());
 
             return configurationParty;
         }
@@ -848,6 +849,7 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         newConfigurationParty.setEndpoint(endpoint);
 
         newConfigurationParty.setDynamic(true);
+        newConfigurationParty.setCreationTime(new Date());
 
         return newConfigurationParty;
     }

@@ -1036,7 +1036,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     }
 
     @Test
-    @Disabled
+    @Disabled // TODO: rewrite test
     public void triggerOptimisticLockExceptionAndVerifyAllPartiesAreAdded() throws XmlProcessingException, IOException {
         deleteCurrentPMode();
 
@@ -1076,7 +1076,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                     //perform logic
                     int attempts = pMode.synchronizedCall(() -> addPartyAndUpdate(pMode, partyName));
                     if (attempts > 0) {
-                        LOG.info("Optimistic lock was detected, attemots = [{}]", attempts);
+                        LOG.info("Optimistic lock was detected, attempts = [{}]", attempts);
                         retriesDetected.set(true);
                     } else {
                         LOG.info("No optimistic lock was detected");
@@ -1163,7 +1163,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         }
         List<Party> parties1 = pMode.findAllParties();
         LOG.info("Number of parties before persisting=[{}]", parties1.size());
-        pMode.updateConfigurationParty(partyName, partyName + "IdType", partyName + "endpoint");
+        pMode.createOrUpdateParty(partyName, partyName + "IdType", partyName + "endpoint");
        // pMode.persist();
         LOG.info("end addPartyAndUpdate [{}] [{}] [{}]", partyName, pMode.getConfiguration().getVersion(), pMode.getConfiguration().getEntityId());
     }

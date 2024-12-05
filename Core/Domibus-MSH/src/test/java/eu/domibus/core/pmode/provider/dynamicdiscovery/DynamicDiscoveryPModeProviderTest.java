@@ -452,7 +452,7 @@ public class DynamicDiscoveryPModeProviderTest {
         doReturn(testData).when(configurationDAO).readEager();
         dynamicDiscoveryPModeProvider.init();
 
-        Party party = dynamicDiscoveryPModeProvider.updateConfigurationParty("Name", null, null);
+        Party party = dynamicDiscoveryPModeProvider.createOrUpdateParty("Name", null, null);
         assertEquals("Name", party.getName());
         assertEquals("msh_endpoint", party.getEndpoint());
         assertTrue(dynamicDiscoveryPModeProvider.getConfiguration().getBusinessProcesses().getParties().contains(party));
@@ -464,7 +464,7 @@ public class DynamicDiscoveryPModeProviderTest {
         doReturn(testData).when(configurationDAO).readEager();
         dynamicDiscoveryPModeProvider.init();
 
-        Party party = dynamicDiscoveryPModeProvider.updateConfigurationParty("self", null, null);
+        Party party = dynamicDiscoveryPModeProvider.createOrUpdateParty("self", null, null);
         assertEquals("self", party.getName());
         assertEquals("http://test.domibus.eu/domibus-msh", party.getEndpoint());
         assertTrue(dynamicDiscoveryPModeProvider.getConfiguration().getBusinessProcesses().getParties().contains(party));

@@ -20,6 +20,7 @@ import eu.domibus.api.util.xml.XMLUtil;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.Process;
 import eu.domibus.common.model.configuration.*;
+import eu.domibus.common.model.parties.DynamicParty;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.message.MessageExchangeConfiguration;
@@ -242,10 +243,10 @@ public abstract class PModeProvider {
         return issues;
     }
 
-    protected void onAfterPModeUpdate(final List data) {
+    protected void onAfterPModeUpdate(final List<DynamicParty> data) {
     }
 
-    protected List onBeforePModeUpdate() {
+    protected List<DynamicParty> onBeforePModeUpdate() {
         return null;
     }
 
@@ -709,6 +710,12 @@ public abstract class PModeProvider {
 
     public abstract int getMaxRetryTimeout();
 
+    public ErrorHandling getDefaultErrorHandling() {
+        return getCurrentConfiguration().getBusinessProcesses().getErrorHandlings().stream()
+                .filter(eh -> BooleanUtils.isTrue(eh.isDefault()))
+                .findFirst()
+                .orElse(null);
+    }
 
     private void logDiagnosticsData(UserMessage userMessage, MSHRole mshRole) {
         if (BooleanUtils.isNotTrue(domibusPropertyProvider.getBooleanProperty(DOMIBUS_PMODE_DIAGNOSTICS_ENABLED))) {
@@ -726,14 +733,8 @@ public abstract class PModeProvider {
 
     public void addAlreadyPersistedParty(String partyName) {}
 
-    public abstract void removePartiesAndPersist(List<String> partyNamesToDelete);
+    public void removePartiesAndPersist(List<String> partyNamesToDelete) {}
 
-    public abstract void removeParties(List<String> partyNamesToDelete);
+    public void removeParties(List<String> partyNamesToDelete) {}
 
-    public ErrorHandling getDefaultErrorHandling() {
-        return getCurrentConfiguration().getBusinessProcesses().getErrorHandlings().stream()
-                .filter(eh -> BooleanUtils.isTrue(eh.isDefault()))
-                .findFirst()
-                .orElse(null);
-    }
 }

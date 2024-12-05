@@ -1262,52 +1262,6 @@ public class CachingPModeProvider extends PModeProvider {
         return result;
     }
 
-    @Override
-    @Transactional(propagation = Propagation.REQUIRED)
-    public void removePartiesAndPersist(List<String> partyNamesToDelete) {
-        if(CollectionUtils.isEmpty(partyNamesToDelete)) {
-            LOG.debug("No parties to delete");
-            return;
-        }
-
-        LOG.info("Preparing to delete the following parties [{}] from pMode", partyNamesToDelete);
-        try {
-            synchronizedCall(() -> doRemovePartiesAndPersist(partyNamesToDelete));
-        } catch (EbMS3Exception ignored) {
-            LOG.trace("Ignored exception ", ignored);
-        } catch (Exception ex) {
-            LOG.error("Error occurred while removing parties and persisting the pMode", ex);
-            throw new DomibusSynchronizationException("Error occurred while removing parties and persisting the pMode", ex);
-        }
-    }
-
-    /**
-     * Remove the provided parties from the PMode party list businessProcesses->parties and from each process initiator and responder parties
-     */
-    @Override
-    public void removeParties(List<String> partyNames) {
-        LOG.info("Preparing to remove the following  parties [{}] from pMode", partyNames);
-        for (String partyName : partyNames) {
-            LOG.info("Removing from the PMode the party with alias [{}]", partyName);
-
-            removeParty(partyName);
-        }
-    }
-
-    @Autowired
-    DynamicPartyDao dynamicPartyDao;
-
-    private void doRemovePartiesAndPersist(List<String> partyNamesToDelete) {
-        removeParties(partyNamesToDelete);
-
-        for (String partyName : partyNamesToDelete) {
-            dynamicPartyDao.deleteByName(partyName);
-        }
-
-        LOG.info("Signaling deleted parties [{}] from pMode", partyNamesToDelete);
-        signalService.signalDeletePmodeParties(partyNamesToDelete);
-    }
-
     /**
      * Calls a method that tries to persist the pMode by using optimistic locking; needed for synchronization between nodes in the cluster
      * If more than one node tries to add some parties, the last one overrites the parties added by others

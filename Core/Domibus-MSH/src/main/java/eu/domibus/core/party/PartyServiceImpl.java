@@ -93,7 +93,7 @@ public class PartyServiceImpl implements PartyService {
     protected ConfigurationDAO configurationDAO;
 
     @Autowired
-    protected PartyDao partyDao;
+    protected DynamicPartyDao dynamicPartyDao;
 
     @Autowired
     protected SignalService signalService;
@@ -540,7 +540,7 @@ public class PartyServiceImpl implements PartyService {
                 .collect(toList());
 
         //remove from db directly
-        partiesToremove.forEach(partyName -> partyDao.deleteByName(partyName));
+        partiesToremove.forEach(partyName -> dynamicPartyDao.deleteByName(partyName));
     }
 
     protected void validatePartyCertificates(Map<String, String> partyToCertificateMap) {

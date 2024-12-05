@@ -112,7 +112,7 @@ public class ConfigurationDAO extends BasicDao<Configuration> {
         businessProcesses.getServices().size();
 
         // IMPORTANT NOTE:
-        // This clear() is detaches the configuration object from the entity manager.
+        // This clear() detaches the configuration object from the entity manager.
         // This configuration object is the in-memory pmode cached by the pmode provider;
         // it needs to be detached from the entity manager, so that changes made at runtime
         // on these objects (e.g. adding dynamically discovered parties)
@@ -127,12 +127,17 @@ public class ConfigurationDAO extends BasicDao<Configuration> {
     public void updateConfiguration(final Configuration configuration) {
         if (this.configurationExists()) {
             this.delete(this.read());
-            // we need this here because, when we add a party, after persisting, we call refresh,
-            // which, in turn, calls readEager, which fails on unique constraint violation if we already had some parties in the table
-            // because it seems that hibernate does not delete the existing parties before trying to insert the new ones
-            flush();
         }
         this.create(configuration);
+    }
+
+    @Override
+    @Transactional
+    public void delete(final Configuration configuration) {
+        super.delete(configuration);
+
+        // We need to flush after deleting to make sure there is no conflict (unique constraint violation)
+        // when a new identical configuration is created immediately after
         flush();
     }
 

@@ -3,7 +3,7 @@ package eu.domibus.test;
 import eu.domibus.common.model.configuration.Configuration;
 import eu.domibus.common.model.configuration.ConfigurationRaw;
 import eu.domibus.common.model.configuration.Party;
-import eu.domibus.core.party.PartyDao;
+import eu.domibus.core.party.DynamicPartyDao;
 import eu.domibus.core.pmode.ConfigurationDAO;
 import eu.domibus.core.pmode.ConfigurationRawDAO;
 import eu.domibus.core.pmode.provider.PModeProvider;
@@ -40,20 +40,10 @@ public class PModeTestService {
     LockDao lockDao;
 
     @Autowired
-    PartyDao partyDao;
+    DynamicPartyDao dynamicPartyDao;
 
     @Autowired
     protected ConfigurationRawDAO configurationRawDAO;
-
-    @Transactional
-    public void uploadPMode(Integer redHttpPort) throws IOException, XmlProcessingException {
-        uploadPMode(redHttpPort, null);
-    }
-
-    @Transactional
-    public void uploadPMode(Integer redHttpPort, Map<String, String> toReplace) throws IOException, XmlProcessingException {
-        uploadPMode(redHttpPort, "dataset/pmode/PModeTemplate.xml", toReplace);
-    }
 
     @Transactional
     public void uploadPMode(Integer redHttpPort, String pModeFilepath, Map<String, String> toReplace) throws IOException, XmlProcessingException {
@@ -103,12 +93,6 @@ public class PModeTestService {
             LOG.info("Could not delete current pmode");
         }
     }
-
-    @Transactional
-    public void uploadPMode() throws IOException, XmlProcessingException {
-        uploadPMode(null);
-    }
-
 
     protected String replace(String body, Map<String, String> toReplace) {
         for (String key : toReplace.keySet()) {

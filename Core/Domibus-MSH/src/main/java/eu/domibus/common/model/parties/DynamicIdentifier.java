@@ -2,17 +2,15 @@ package eu.domibus.common.model.parties;
 
 
 import eu.domibus.api.model.AbstractBaseEntity;
-import eu.domibus.common.model.configuration.PartyIdType;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
 import org.apache.commons.lang3.builder.ToStringBuilder;
 
 import javax.persistence.*;
-import java.util.List;
 
 @Entity
 @Table(name = "TB_PM_PARTY_IDENTIFIER")
-public class Identifier2 extends AbstractBaseEntity {
+public class DynamicIdentifier extends AbstractBaseEntity {
 
     @Column(name = "PARTY_ID")
     protected String partyId;
@@ -53,7 +51,7 @@ public class Identifier2 extends AbstractBaseEntity {
 
         if (o == null || getClass() != o.getClass()) return false;
 
-        Identifier2 that = (Identifier2) o;
+        DynamicIdentifier that = (DynamicIdentifier) o;
 
         if (!StringUtils.equalsIgnoreCase(partyId, that.partyId)) return false;
         if (partyIdType == null && that.partyIdType != null) return false;

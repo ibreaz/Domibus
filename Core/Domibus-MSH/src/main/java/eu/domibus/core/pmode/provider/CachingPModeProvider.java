@@ -21,7 +21,7 @@ import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.exception.ConfigurationException;
 import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.pull.PullProcessValidator;
-import eu.domibus.core.party.PartyDao;
+import eu.domibus.core.party.DynamicPartyDao;
 import eu.domibus.core.pmode.CallableMethod;
 import eu.domibus.core.pmode.ProcessPartyExtractorProvider;
 import eu.domibus.core.pmode.ProcessTypePartyExtractor;
@@ -1295,13 +1295,13 @@ public class CachingPModeProvider extends PModeProvider {
     }
 
     @Autowired
-    PartyDao partyDao;
+    DynamicPartyDao dynamicPartyDao;
 
     private void doRemovePartiesAndPersist(List<String> partyNamesToDelete) {
         removeParties(partyNamesToDelete);
 
         for (String partyName : partyNamesToDelete) {
-            partyDao.deleteByName(partyName);
+            dynamicPartyDao.deleteByName(partyName);
         }
 
         LOG.info("Signaling deleted parties [{}] from pMode", partyNamesToDelete);

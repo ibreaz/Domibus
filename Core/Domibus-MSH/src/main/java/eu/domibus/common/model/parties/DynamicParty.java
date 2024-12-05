@@ -10,23 +10,21 @@ import java.util.List;
 @Entity
 @Table(name = "TB_PM_PARTY")
 @NamedQueries({
-        @NamedQuery(name = "Party2.deleteByName", query = "delete from Party2 p where p.name = :NAME")
+        @NamedQuery(name = "DynamicParty.deleteByName", query = "delete from DynamicParty p where p.name = :NAME")
 })
-//@Audited(withModifiedFlag = true)
-//@RevisionLogicalName(value = "Party", auditOrder = 1)
-public class Party2 extends AbstractBaseEntity {
+public class DynamicParty extends AbstractBaseEntity {
 
     @OneToMany(cascade = CascadeType.ALL, fetch = FetchType.LAZY, orphanRemoval = true)
     @JoinColumn(name = "FK_PARTY")
-    protected List<Identifier2> identifiers; //NOSONAR
+    protected List<DynamicIdentifier> identifiers; //NOSONAR
 
     @OneToMany(cascade = CascadeType.ALL, fetch = FetchType.LAZY, orphanRemoval = true)
     @JoinColumn(name = "PARTY_FK")
-    protected List<InitiatorParty2> initiatorList; //NOSONAR
+    protected List<DynamicInitiatorParty> initiatorList; //NOSONAR
 
     @OneToMany(cascade = CascadeType.ALL, fetch = FetchType.LAZY, orphanRemoval = true)
     @JoinColumn(name = "PARTY_FK")
-    protected List<ResponderParty2> responderList; //NOSONAR
+    protected List<DynamicResponderParty> responderList; //NOSONAR
 
     @Column(name = "FK_BUSINESSPROCESS")//TODO:HASH!
     protected Long businessProcess;
@@ -68,14 +66,14 @@ public class Party2 extends AbstractBaseEntity {
         this.processNamesWherePartyIsResponder = processNamesWherePartyIsResponder;
     }
 
-    public List<Identifier2> getIdentifiers() {
+    public List<DynamicIdentifier> getIdentifiers() {
         if (this.identifiers == null) {
             this.identifiers = new ArrayList<>();
         }
         return this.identifiers;
     }
 
-    public void setIdentifiers(List<Identifier2> identifiers) {
+    public void setIdentifiers(List<DynamicIdentifier> identifiers) {
         this.identifiers = identifiers;
     }
 
@@ -129,25 +127,25 @@ public class Party2 extends AbstractBaseEntity {
         this.businessProcess = businessProcess;
     }
 
-    public List<InitiatorParty2> getInitiatorList() {
+    public List<DynamicInitiatorParty> getInitiatorList() {
         if (initiatorList == null) {
             initiatorList = new ArrayList<>();
         }
         return initiatorList;
     }
 
-    public void setInitiatorList(List<InitiatorParty2> initiatorList) {
+    public void setInitiatorList(List<DynamicInitiatorParty> initiatorList) {
         this.initiatorList = initiatorList;
     }
 
-    public List<ResponderParty2> getResponderList() {
+    public List<DynamicResponderParty> getResponderList() {
         if (responderList == null) {
             responderList = new ArrayList<>();
         }
         return responderList;
     }
 
-    public void setResponderList(List<ResponderParty2> responderList) {
+    public void setResponderList(List<DynamicResponderParty> responderList) {
         this.responderList = responderList;
     }
 
@@ -159,7 +157,7 @@ public class Party2 extends AbstractBaseEntity {
 
         if (!super.equals(otherParty)) return false;
 
-        Party2 party = (Party2) otherParty;
+        DynamicParty party = (DynamicParty) otherParty;
 
         return StringUtils.equalsIgnoreCase(name, party.name);
     }
@@ -178,6 +176,6 @@ public class Party2 extends AbstractBaseEntity {
 
     @Override
     public String toString() {
-        return "Party2(entityId=" + this.getEntityId() + ", name=" + this.getName() + ", endpoint=" + this.getEndpoint() + ", dynamic=" + this.isDynamic() + ")";
+        return "DynamicParty(entityId=" + this.getEntityId() + ", name=" + this.getName() + ", endpoint=" + this.getEndpoint() + ", dynamic=" + this.isDynamic() + ")";
     }
 }

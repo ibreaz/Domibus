@@ -1,30 +1,28 @@
 package eu.domibus.common.model.parties;
 
 import eu.domibus.api.model.AbstractBaseEntity;
-import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
 import org.apache.commons.lang3.builder.ToStringBuilder;
 
 import javax.persistence.*;
-import java.util.List;
 
 
 @Entity
 @Table(name = "TB_PM_JOIN_PROCESS_INIT_PARTY")
-public class InitiatorParty2 extends AbstractBaseEntity {
+public class DynamicInitiatorParty extends AbstractBaseEntity {
 
     @Column(name = "PROCESS_FK")
     protected Long process;
 
     @ManyToOne
     @JoinColumn(name = "PARTY_FK")
-    protected Party2 party;
+    protected DynamicParty party;
 
-    public Party2 getParty() {
+    public DynamicParty getParty() {
         return party;
     }
 
-    public void setParty(Party2 party) {
+    public void setParty(DynamicParty party) {
         this.party = party;
     }
 
@@ -42,7 +40,7 @@ public class InitiatorParty2 extends AbstractBaseEntity {
 
         if (o == null || getClass() != o.getClass()) return false;
 
-        InitiatorParty2 that = (InitiatorParty2) o;
+        DynamicInitiatorParty that = (DynamicInitiatorParty) o;
 
         if (process == null && that.process != null) return false;
         if (process != null && !process.equals(that.process)) return false;

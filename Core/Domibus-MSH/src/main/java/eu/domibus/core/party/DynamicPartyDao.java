@@ -1,6 +1,6 @@
 package eu.domibus.core.party;
 
-import eu.domibus.common.model.parties.Party2;
+import eu.domibus.common.model.parties.DynamicParty;
 import eu.domibus.core.dao.BasicDao;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -12,32 +12,33 @@ import org.springframework.transaction.annotation.Transactional;
 
 import javax.persistence.Query;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Repository
-public class PartyDao extends BasicDao<Party2> {
+public class DynamicPartyDao extends BasicDao<DynamicParty> {
 
-    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(PartyDao.class);
+    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DynamicPartyDao.class);
 
-    public PartyDao() {
-        super(Party2.class);
+    public DynamicPartyDao() {
+        super(DynamicParty.class);
     }
 
     @Transactional(propagation = Propagation.REQUIRED)
     public void deleteByName(String name) {
-        Query query = em.createNamedQuery("Party2.deleteByName");
+        Query query = em.createNamedQuery("DynamicParty.deleteByName");
         query.setParameter("NAME", name);
         query.executeUpdate();
     }
 
-    public List<Party2> findDynamicParties() {
+    public List<DynamicParty> findDynamicParties() {
         return this.findAll().stream()
-                .filter(party2 -> BooleanUtils.isTrue(party2.isDynamic()))
-                .collect(java.util.stream.Collectors.toList());
+                .filter(dynamicParty -> BooleanUtils.isTrue(dynamicParty.isDynamic()))
+                .collect(Collectors.toList());
     }
 
-    public Party2 findDynamicParty(String partyName) {
+    public DynamicParty findDynamicParty(String partyName) {
         return this.findAll().stream()
-                .filter(party2 -> StringUtils.equalsIgnoreCase(party2.getName(), partyName))
+                .filter(dynamicParty -> StringUtils.equalsIgnoreCase(dynamicParty.getName(), partyName))
                 .findFirst().orElse(null);
     }
 
@@ -48,7 +49,4 @@ public class PartyDao extends BasicDao<Party2> {
         this.em.clear(); // TODO: do we still need this??
     }
 
-    public void clear() {
-        this.em.clear();
-    }
 }

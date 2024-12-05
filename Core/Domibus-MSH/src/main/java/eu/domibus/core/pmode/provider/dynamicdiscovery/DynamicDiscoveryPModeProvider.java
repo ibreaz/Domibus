@@ -318,6 +318,8 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
             //we persist the newly added party so that it can be retrieved on any node
             persistNewParty(configurationParty);
 
+            partyDao.flush();
+
             //signal to the nodes in cluster
             signalService.signalPModePartyAdded(configurationParty.getName());
         } catch (PersistenceException | DataIntegrityViolationException e) {
@@ -366,7 +368,6 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         }
 
         partyDao.create(party2);
-
     }
 
     public void cloneParty(Party2 newParty) {

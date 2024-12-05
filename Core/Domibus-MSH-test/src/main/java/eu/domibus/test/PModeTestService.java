@@ -78,6 +78,7 @@ public class PModeTestService {
         configurationRaw.setXml(bytes);
         configurationRaw.setDescription("upload Pmode for testing on port: " + redHttpPort);
         configurationRawDAO.create(configurationRaw);
+        configurationDAO.flush();
 
         pModeProvider.refresh();
     }

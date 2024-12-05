@@ -110,6 +110,15 @@ public class ConfigurationDAO extends BasicDao<Configuration> {
         }
         businessProcesses.getRoles().size();
         businessProcesses.getServices().size();
+
+        // IMPORTANT NOTE:
+        // This clear() is detaches the configuration object from the entity manager.
+        // This configuration object is the in-memory pmode cached by the pmode provider;
+        // it needs to be detached from the entity manager, so that changes made at runtime
+        // on these objects (e.g. adding dynamically discovered parties)
+        // are not automatically persisted to the database
+        this.em.clear();
+
         return configuration;
     }
 
@@ -124,42 +133,7 @@ public class ConfigurationDAO extends BasicDao<Configuration> {
             flush();
         }
         this.create(configuration);
+        flush();
     }
 
-//    @Transactional(propagation = Propagation.REQUIRES_NEW)
-//    public Configuration persist(Configuration configuration) {
-//        LOG.trace("Persisting configuration instance [{}]", configuration);
-//
-//        // make sure an UPDATE statement will be generated even when only adding children(ex: party):
-//        configuration.setVersionSupport("v" + new Random().nextDouble());
-//
-//        // we need to retrieve the updated 'version' value from the db, otherwise the optimistic locking will not triggerred:
-//        Configuration updatedConfiguration = em.merge(configuration);
-//        em.flush();
-//        configuration.setVersion(updatedConfiguration.getVersion());
-//
-//        fixPartyId(configuration, updatedConfiguration);
-//
-//        LOG.trace("Persisted configuration instance [{}]", configuration);
-//        return updatedConfiguration;
-//    }
-
-//    private static void fixPartyId(Configuration configuration, Configuration updatedConfiguration) {
-//        // This is a temporary workaround to returning the updatedConfiguration:
-//        // We need to make sure that other code using the same 'configuration' instance will have the updated 'entityId' values;
-//        // since this method is only used when adding new parties, we can safely update the 'entityId' values only for the parties.
-//        // But what we need to do is return the updatedConfiguration, so that the caller(s) can use it from now on.
-//
-//        for (final Party party : configuration.getBusinessProcesses().getParties()) {
-//            if (party.getEntityId() != 0) { // this party was already persisted, ignore it
-//                continue;
-//            }
-//            Party updatedParty = updatedConfiguration.getBusinessProcesses().getParties().stream()
-//                    .filter(p -> p.getName().equals(party.getName()))
-//                    .findFirst()
-//                    .orElseThrow(() -> new ConfigurationException("Party not found: " + party.getName()));
-//
-//            party.setEntityId(updatedParty.getEntityId());
-//        }
-//    }
 }

@@ -42,8 +42,13 @@ public class PartyDao extends BasicDao<Party2> {
     }
 
     @Override
+    @Transactional
     public void flush() {
         super.flush();
+        this.em.clear(); // TODO: do we still need this??
+    }
+
+    public void clear() {
         this.em.clear();
     }
 }

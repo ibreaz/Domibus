@@ -11,6 +11,7 @@ import eu.domibus.core.util.SoapUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.cxf.binding.soap.SoapMessage;
+import org.apache.cxf.interceptor.Fault;
 import org.apache.cxf.interceptor.StaxInInterceptor;
 import org.apache.neethi.builders.converters.ConverterException;
 import org.apache.neethi.builders.converters.StaxToDOMConverter;
@@ -23,6 +24,7 @@ import org.w3c.dom.Node;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.soap.SOAPException;
+import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 import javax.xml.transform.TransformerException;
@@ -88,7 +90,17 @@ public class SoapServiceImpl implements SoapService {
         copy(inputStream, byteArrayOutputStream);
         final byte[] data = byteArrayOutputStream.toByteArray();
         message.setContent(InputStream.class, new ByteArrayInputStream(data));
-        new StaxInInterceptor().handleMessage(message);
+
+        try {
+            new StaxInInterceptor().handleMessage(message);
+        } catch (Exception exception) {
+            LOG.error("Error while handling message", exception.getMessage());
+            throw EbMS3ExceptionBuilder.getInstance()
+                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0009)
+                    .message("Couldn't create an XMLStreamReader from the InputStream on the Message")
+                    .build();
+        }
+
         final XMLStreamReader xmlStreamReader = message.getContent(XMLStreamReader.class);
         if (xmlStreamReader == null) {
             throw EbMS3ExceptionBuilder.getInstance()

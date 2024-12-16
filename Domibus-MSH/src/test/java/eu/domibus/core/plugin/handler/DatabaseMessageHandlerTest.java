@@ -7,9 +7,11 @@ import eu.domibus.api.message.UserMessageSecurityService;
 import eu.domibus.api.message.validation.UserMessageValidatorSpiService;
 import eu.domibus.api.model.*;
 import eu.domibus.api.model.splitandjoin.MessageFragmentEntity;
+import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.pmode.PModeConstants;
 import eu.domibus.api.pmode.PModeException;
+import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.AuthUtils;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.ErrorResult;
@@ -188,6 +190,9 @@ public class DatabaseMessageHandlerTest {
     @Injectable
     UserMessageValidatorSpiService userMessageValidatorSpiService;
 
+    @Injectable
+    protected DomibusPropertyProvider domibusPropertyProvider;
+
     @Tested
     private DatabaseMessageHandler databaseMessageHandler;
 
@@ -348,6 +353,9 @@ public class DatabaseMessageHandlerTest {
 
             errorLogService.createErrorLog((EbMS3Exception) any, MSHRole.SENDING, null);
             times = 1;
+
+            domibusPropertyProvider.getBooleanProperty("domibus.message.submission.diagnostics.enabled");
+            times = 1;
         }};
 
     }
@@ -378,6 +386,8 @@ public class DatabaseMessageHandlerTest {
         }
 
         new FullVerifications() {{
+            domibusPropertyProvider.getBooleanProperty("domibus.message.submission.diagnostics.enabled");
+            times = 1;
             authUtils.getOriginalUserWithUnsecureLoginAllowed();
             times = 1;
             authUtils.isUnsecureLoginAllowed();

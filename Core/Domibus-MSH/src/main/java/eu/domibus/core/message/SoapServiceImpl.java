@@ -88,16 +88,7 @@ public class SoapServiceImpl implements SoapService {
         copy(inputStream, byteArrayOutputStream);
         final byte[] data = byteArrayOutputStream.toByteArray();
         message.setContent(InputStream.class, new ByteArrayInputStream(data));
-
-        try {
-            new StaxInInterceptor().handleMessage(message);
-        } catch (Exception exception) {
-            LOG.error("Error while handling message", exception.getMessage());
-            throw EbMS3ExceptionBuilder.getInstance()
-                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0009)
-                    .message("Couldn't create an XMLStreamReader from the InputStream on the Message")
-                    .build();
-        }
+        new StaxInInterceptor().handleMessage(message);
         final XMLStreamReader xmlStreamReader = message.getContent(XMLStreamReader.class);
         if (xmlStreamReader == null) {
             throw EbMS3ExceptionBuilder.getInstance()

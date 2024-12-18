@@ -47,9 +47,12 @@ import org.apache.wss4j.common.ext.WSSecurityException;
 import org.apache.xml.security.c14n.InvalidCanonicalizerException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.w3c.dom.Node;
 
 import javax.xml.bind.JAXBException;
 import javax.xml.namespace.QName;
+import javax.xml.soap.SOAPBody;
+import javax.xml.soap.SOAPException;
 import javax.xml.soap.SOAPMessage;
 import javax.xml.ws.WebServiceException;
 import javax.xml.ws.handler.MessageContext;
@@ -402,14 +405,45 @@ public class FaultInHandler extends AbstractFaultHandler {
             if (legConfigurationExtractor == null) {
                 return null;
             }
-
+            isSOAPMessageEmpty(message);
             SecurityProfile securityProfile = getSecurityProfile(soapMessage);
-            return legConfigurationExtractor.extractMessageConfiguration(securityProfile);
+          //  if (securityProfile != null) {
+                return legConfigurationExtractor.extractMessageConfiguration(securityProfile);
+          //  }
         } catch (Exception e) {
             LOG.info("Could not extract leg configuration for message [{}]", ebms3Messaging.getUserMessage().getMessageInfo().getMessageId(), e);
             return null;
         }
+       // return null;
     }
+
+    private boolean isSOAPMessageEmpty(SOAPMessage soapMessage) throws SOAPException {
+        if (soapMessage == null) {
+            return true; // Null message is considered empty
+        }
+
+        SOAPBody soapBody = soapMessage.getSOAPBody();
+        if (soapBody == null) {
+            return true; // Missing SOAPBody
+        }
+
+        // Check if SOAPBody has no child nodes
+        if (!soapBody.hasChildNodes()) {
+            return true;
+        }
+
+        // Check if all child nodes are just whitespace or empty
+        Node childNode = soapBody.getFirstChild();
+        while (childNode != null) {
+            if (childNode.getNodeType() != Node.TEXT_NODE || !childNode.getTextContent().trim().isEmpty()) {
+                return false; // Found non-whitespace content
+            }
+            childNode = childNode.getNextSibling();
+        }
+
+        return true; // Only whitespace or no content
+    }
+
 
     private SecurityProfile getSecurityProfile(SoapMessage soapMessage) throws IOException, JAXBException, EbMS3Exception {
         Ebms3MessagingWithSecurityProfileMetadata ebms3MessagingWithSecurityProfileMetadata = soapService.getMessageWithSecurityProfileMetadata(soapMessage);

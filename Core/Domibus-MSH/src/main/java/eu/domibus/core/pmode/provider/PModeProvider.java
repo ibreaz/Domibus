@@ -53,6 +53,7 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
+import java.util.Set;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PMODE_DIAGNOSTICS_ENABLED;
 
@@ -711,10 +712,14 @@ public abstract class PModeProvider {
     public abstract int getMaxRetryTimeout();
 
     public ErrorHandling getDefaultErrorHandling() {
-        return getCurrentConfiguration().getBusinessProcesses().getErrorHandlings().stream()
-                .filter(eh -> BooleanUtils.isTrue(eh.isDefault()))
-                .findFirst()
-                .orElse(null);
+        Set<ErrorHandling> errorHandlings = getCurrentConfiguration().getBusinessProcesses().getErrorHandlings();
+        if (errorHandlings != null) {
+            return getCurrentConfiguration().getBusinessProcesses().getErrorHandlings().stream()
+                    .filter(eh -> BooleanUtils.isTrue(eh.isDefault()))
+                    .findFirst()
+                    .orElse(null);
+        }
+        return null;
     }
 
     private void logDiagnosticsData(UserMessage userMessage, MSHRole mshRole) {
@@ -740,12 +745,4 @@ public abstract class PModeProvider {
     public void removeParties(List<String> partyNamesToDelete) {
     }
 
-    public abstract void removeParties(List<String> partyNamesToDelete);
-
-    public ErrorHandling getDefaultErrorHandling() {
-        return getCurrentConfiguration().getBusinessProcesses().getErrorHandlings().stream()
-                .filter(ErrorHandling::isDefault)
-                .findFirst()
-                .orElse(null);
-    }
 }

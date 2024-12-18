@@ -83,6 +83,11 @@ mvn install:install-file -Dfile=com.oracle.weblogic.security.jar -DgroupId=com.o
 mvn install:install-file -Dfile=com.oracle.weblogic.jms.jar -DgroupId=com.oracle.weblogic -DartifactId=com.oracle.weblogic.jms -Dversion=12.2.1.4.0 -Dpackaging=jar
 ```
 
+```cmd
+mvn install:install-file -Dfile="weblogic.server.merged-12.1.2-0-0.jar" -DgroupId="com.oracle.weblogic" -DartifactId="weblogic.server.merged" -Dversion="12.1.2-0-0" -Dpackaging=jar
+mvn install:install-file -Dfile="com.oracle.css.weblogic.security.wls_7.0.0.0-12.1.2-0-0.jar" -DgroupId="com.oracle.weblogic" -DartifactId="com.oracle.css.weblogic.security.wls_7.0.0.0" -Dversion="12.1.2-0-0" -Dpackaging=jar
+```
+
 Finally, build Domibus for Weblogic including all release artifacts using the following profiles:
 
 ```shell

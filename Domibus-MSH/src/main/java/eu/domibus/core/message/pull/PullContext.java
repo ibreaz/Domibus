@@ -5,6 +5,8 @@ import com.google.common.collect.Collections2;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.Party;
 import eu.domibus.common.model.configuration.Process;
+import eu.domibus.logging.DomibusLogger;
+import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.Validate;
 
@@ -18,21 +20,25 @@ import java.util.Collection;
  */
 public class PullContext {
 
+    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(PullContext.class);
+
     private Process process;
     private Party responder;
+    private Party initiator;
     private String mpcQualifiedName;
     public static final String MPC = "mpc";
     public static final String PULL_REQUEST_ID = "pullRequestId";
     public static final String PMODE_KEY = "pmodKey";
     public static final String NOTIFY_BUSINNES_ON_ERROR = "NOTIFY_BUSINNES_ON_ERROR";
 
-    public PullContext(final Process process, final Party responder, final String mpcQualifiedName) {
+    public PullContext(final Process process, final Party responder, final Party initiator, final String mpcQualifiedName) {
         Validate.notNull(process);
         Validate.notNull(responder);
         Validate.notNull(mpcQualifiedName);
         this.process = process;
         this.mpcQualifiedName = mpcQualifiedName;
         this.responder = responder;
+        this.initiator = initiator;
     }
 
     public String getAgreement() {
@@ -47,10 +53,11 @@ public class PullContext {
     }
 
     public Party getInitiator() {
+        // FIXME: not sure if the check for no initiator parties is still needed
         if (CollectionUtils.isEmpty(process.getInitiatorParties())) {
             return null;
         }
-        return process.getInitiatorParties().iterator().next();
+        return initiator;
     }
 
     public String getMpcQualifiedName() {
@@ -69,7 +76,13 @@ public class PullContext {
                     return mpcQualifiedName.equalsIgnoreCase(legConfiguration.getDefaultMpc().getQualifiedName());
                 }
             });
-            return filter.iterator().next();
+
+            LegConfiguration legConfiguration = filter.iterator().next();
+            if (CollectionUtils.size(filter) > 1) {
+                 LOG.debug("[{}] legs found for mpc [{}], the first one will be used: [{}]", CollectionUtils.size(filter), mpcQualifiedName, legConfiguration.getName());
+            }
+
+            return legConfiguration;
         } else throw new IllegalArgumentException("Method should be called after correct context setup.");
     }
 

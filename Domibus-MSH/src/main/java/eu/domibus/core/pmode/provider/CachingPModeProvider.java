@@ -1028,7 +1028,8 @@ public class CachingPModeProvider extends PModeProvider {
         return process.getLegs().stream().anyMatch(leg -> StringUtils.equals(leg.getName(), legName));
     }
 
-    protected boolean hasInitiatorParty(Process process, String partyName) {
+    @Override
+    public boolean hasInitiatorParty(Process process, String partyName) {
         return matchInitiator(process, partyName);
     }
 

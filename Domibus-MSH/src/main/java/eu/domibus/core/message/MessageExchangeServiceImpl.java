@@ -30,6 +30,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.plugin.ProcessingType;
 import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.neethi.Policy;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -238,7 +239,7 @@ public class MessageExchangeServiceImpl implements MessageExchangeService {
             }
             //@thom remove the pullcontext from here.
             PullContext pullContext = new PullContext(pullProcess,
-                    responder,
+                    responder, initiator,
                     mpcQualifiedName);
             MessageExchangeConfiguration messageExchangeConfiguration = new MessageExchangeConfiguration(pullContext.getAgreement(),
                     responder.getName(),
@@ -321,8 +322,13 @@ public class MessageExchangeServiceImpl implements MessageExchangeService {
     @Override
     public PullContext extractProcessOnMpc(final String mpcQualifiedName) {
         try {
+            // identify mpc - it is sent in the pull request (but maybe suffixed with the party identifier):
             String mpc = mpcQualifiedName;
+
+            // identify responder party - it is the gateway party:
             final Party gatewayParty = pModeProvider.getGatewayParty();
+
+            // identify the pull process - it is the process that corresponds to the mpc:
             List<Process> processes = pModeProvider.findPullProcessByMpc(mpc);
             if (CollectionUtils.isEmpty(processes) && mpcService.forcePullOnMpc(mpc)) {
                 LOG.debug("No process corresponds to mpc:[{}]", mpc);
@@ -345,7 +351,38 @@ public class MessageExchangeServiceImpl implements MessageExchangeService {
                         processes.size(), mpcQualifiedName, processes.stream().map(p -> p.getName()).collect(Collectors.joining(",")));
             }
 
-            return new PullContext(processes.get(0), gatewayParty, mpc);
+            Process chosenProcess = processes.get(0); // we choose the first one. To be refactored in EDELIVERY-12876
+
+            // identify initiator party - from mpc or from the process:
+            Party initiatorParty = null;
+
+            String initiatorPartyName = extractInitiator(mpcQualifiedName); // eg "CBPull@DE6373283"
+            if (initiatorPartyName != null) {
+                initiatorParty = pModeProvider.findAllParties().stream()
+                        .filter(p -> StringUtils.equalsIgnoreCase(p.getName(), initiatorPartyName)).findFirst().orElse(null);
+                if (initiatorParty == null) {
+                    // try to find the party by partyId
+                    initiatorParty = pModeProvider.findAllParties().stream()
+                            .filter(p -> p.getIdentifiers().stream().anyMatch(i -> StringUtils.equalsIgnoreCase(i.getPartyId(), initiatorPartyName))).findFirst().orElse(null);
+                    if (initiatorParty != null) {
+                        LOG.warn("Could not find initiator party by name [{}], but found by partyId [{}]", initiatorPartyName);
+                    }
+                }
+                if (initiatorParty != null) { // initiator party specified in the mpc exists in the pmode
+                    // now check if it is (or can be) an initiator of the chosen process
+                    if (!pModeProvider.hasInitiatorParty(chosenProcess, initiatorParty.getName())) {
+                        LOG.warn("Initiator party [{}] specified in the mpc [{}] is not an initiator of the chosen process [{}].",
+                                initiatorParty.getName(), mpcQualifiedName, chosenProcess.getName());
+                        initiatorParty = null;
+                    }
+                }
+            } else {
+                if (CollectionUtils.size(chosenProcess.getInitiatorParties()) == 1) {
+                    initiatorParty = chosenProcess.getInitiatorParties().iterator().next();
+                }
+            }
+
+            return new PullContext(chosenProcess, gatewayParty, initiatorParty, mpc);
         } catch (IllegalArgumentException e) {
             throw new PModeException(DomibusCoreErrorCode.DOM_003, "No pmode configuration found");
         } catch (Exception e) {

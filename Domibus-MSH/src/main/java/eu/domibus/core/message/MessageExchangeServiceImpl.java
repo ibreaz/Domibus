@@ -16,6 +16,7 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.reliability.ReliabilityException;
 import eu.domibus.api.security.ChainCertificateInvalidException;
 import eu.domibus.common.model.configuration.LegConfiguration;
+import eu.domibus.common.model.configuration.Mpc;
 import eu.domibus.common.model.configuration.Party;
 import eu.domibus.common.model.configuration.Process;
 import eu.domibus.core.ebms3.EbMS3Exception;
@@ -212,10 +213,15 @@ public class MessageExchangeServiceImpl implements MessageExchangeService {
         if (pause(maxPullRequestNumber)) {
             return;
         }
-        validPullProcesses.forEach(pullProcess ->
-                pullProcess.getLegs().stream().filter(distinctByKey(LegConfiguration::getDefaultMpc)).
-                        forEach(legConfiguration ->
-                                preparePullRequestForMpc(mpc, initiator, pullProcess, legConfiguration)));
+        validPullProcesses.forEach(pullProcess -> {
+            Set<LegConfiguration> legs = pullProcess.getLegs().stream()
+                    .filter(distinctByKey(LegConfiguration::getDefaultMpc)).collect(Collectors.toSet());
+            LOG.debug("Preparing pull requests for pull process [{}] - [{}] distinct mpcs found: [{}], chosen legs: [{}]",
+                    pullProcess.getName(), legs.size(),
+                    legs.stream().map(LegConfiguration::getDefaultMpc).map(Mpc::getName).collect(Collectors.joining(",")),
+                    legs.stream().map(LegConfiguration::getName).collect(Collectors.joining(",")));
+            legs.forEach(legConfiguration -> preparePullRequestForMpc(mpc, initiator, pullProcess, legConfiguration));
+        });
     }
 
     private List<Process> getValidProcesses(List<Process> pullProcesses) {

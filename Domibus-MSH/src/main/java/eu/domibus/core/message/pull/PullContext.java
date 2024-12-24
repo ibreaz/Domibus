@@ -53,11 +53,26 @@ public class PullContext {
     }
 
     public Party getInitiator() {
-        // FIXME: not sure if the check for no initiator parties is still needed
-        if (CollectionUtils.isEmpty(process.getInitiatorParties())) {
-            return null;
+        if (process.isDynamicInitiator()) {
+            // FIXME: not sure if the check for no initiator parties is still needed
+            if (CollectionUtils.isEmpty(process.getInitiatorParties())) {
+                return null;
+            }
+            return initiator;
+        } else {
+            // no initiator parties - return null
+            if (CollectionUtils.isEmpty(process.getInitiatorParties())) {
+                return null;
+            }
+            // exactly one initiator party - all is good
+            if (CollectionUtils.size(process.getInitiatorParties()) == 1) {
+                return process.getInitiatorParties().iterator().next();
+            }
+            // more than one initiator party - warning but continue with the first one
+            initiator = process.getInitiatorParties().iterator().next();
+            LOG.warn("[{}] initiator parties found for pull process [{}], the first one will be used: [{}]", CollectionUtils.size(process.getInitiatorParties()), process.getName(), initiator.getName());
+            return initiator;
         }
-        return initiator;
     }
 
     public String getMpcQualifiedName() {

@@ -71,7 +71,7 @@ public class HttpUtilImplTest {
             result = true;
 
             proxyUtil.getConfiguredProxy();
-            result = new HttpHost("158.169.9.13", 8012);
+            result = new HttpHost("123.123.123.123", 8012);
 
             proxyUtil.getConfiguredCredentialsProvider();
             result = getTestCredentialsProvider();
@@ -92,7 +92,7 @@ public class HttpUtilImplTest {
 
     protected CredentialsProvider getTestCredentialsProvider() {
         CredentialsProvider credsProvider = new BasicCredentialsProvider();
-        credsProvider.setCredentials(new AuthScope("158.169.9.13", 8012),
+        credsProvider.setCredentials(new AuthScope("123.123.123.123", 8012),
                 new UsernamePasswordCredentials("baciuco", "pass"));
 
         return credsProvider;

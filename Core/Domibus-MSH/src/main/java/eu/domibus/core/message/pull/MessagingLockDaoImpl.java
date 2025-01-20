@@ -30,7 +30,7 @@ public class MessagingLockDaoImpl implements MessagingLockDao {
 
     private static final String MESSAGE_ID = "MESSAGE_ID";
 
-    protected static final String IDPK = "idpk";
+    protected static final String IDPK = "ID_PK";
 
     private static final String MPC = "MPC";
 
@@ -57,13 +57,11 @@ public class MessagingLockDaoImpl implements MessagingLockDao {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public PullMessageId getNextPullMessageToProcess(final String initiator, final String mpc) {
         try {
-            String sqlString = (DataBaseEngine.ORACLE == domibusConfigurationService.getDataBaseEngine() ? "MessagingLock.lockQuerySkipBlocked_Oracle" :
-                    "MessagingLock.lockQuerySkipBlocked_MySQL");
-            Query q = entityManager.createNamedQuery(sqlString, MessagingLock.class);
-            q.setParameter(MPC, mpc);
-            q.setParameter(INITIATOR, initiator);
-            q.setParameter(CURRENT_TIMESTAMP, dateUtil.getUtcDate());
-            final MessagingLock messagingLock = (MessagingLock) q.getSingleResult();
+            final MessagingLock messagingLock = getMessagingLock(initiator, mpc);
+            if(messagingLock==null) {
+                throw new NoResultException("No unlocked ready-to-pull message found for mpc=[" + mpc + "], initiator=[" + initiator + "]");
+            }
+
             LOG.debug("[getNextPullMessageToProcess]:id[{}] locked", messagingLock.getEntityId());
             final String messageId = messagingLock.getMessageId();
             final int sendAttempts = messagingLock.getSendAttempts();
@@ -95,8 +93,46 @@ public class MessagingLockDaoImpl implements MessagingLockDao {
             LOG.error("MessageLock lock could not be acquired for mpc=[{}], initiator=[{}]", mpc, initiator, e);
             return null;
         }
+    }
 
+    private MessagingLock getMessagingLock(String initiator, String mpc) {
+        Query q = entityManager.createNamedQuery("MessagingLock.getPotentialCandidates_Oracle", MessagingLock.class);
+        q.setParameter(MPC, mpc);
+        q.setParameter(INITIATOR, initiator);
+        q.setParameter(CURRENT_TIMESTAMP, dateUtil.getUtcDate());
+        final List<MessagingLock> candidates = q.getResultList();
+        if (candidates.isEmpty()) {
+            LOG.info("No candidates to lock found for mpc=[{}], initiator=[{}]", mpc, initiator);
+            return null;
+        }
 
+        candidates.sort((o1, o2) -> Math.random() > 0.5 ? 1 : -1); // randomize the order of the candidates
+        for (MessagingLock candidate : candidates) {
+            Query q2 = entityManager.createNamedQuery("MessagingLock.lockOneSkipBlocked_Oracle", MessagingLock.class);
+            q2.setParameter(IDPK, candidate.getEntityId());
+            final List<MessagingLock> oneOrZero = q2.getResultList();
+            if (!oneOrZero.isEmpty()) {
+                LOG.info("Message[{}] locked", oneOrZero.get(0).getMessageId());
+                return oneOrZero.get(0);
+            }
+        }
+        LOG.info("[{}] candidates found for mpc=[{}], initiator=[{}], but none could be locked. More details when in debug", candidates.size(), mpc, initiator);
+        if (LOG.isDebugEnabled()) {
+            for (MessagingLock candidate : candidates) {
+                LOG.debug("Candidate: [{}]", candidate);
+            }
+        }
+        //apel recursiv??
+        return null;
+
+//        String sqlString = (DataBaseEngine.ORACLE == domibusConfigurationService.getDataBaseEngine() ? "MessagingLock.lockQuerySkipBlocked_Oracle" :
+//                "MessagingLock.lockQuerySkipBlocked_MySQL");
+//        Query q = entityManager.createNamedQuery(sqlString, MessagingLock.class);
+//        q.setParameter(MPC, mpc);
+//        q.setParameter(INITIATOR, initiator);
+//        q.setParameter(CURRENT_TIMESTAMP, dateUtil.getUtcDate());
+//        final MessagingLock messagingLock = (MessagingLock) q.getSingleResult();
+//        return messagingLock;
     }
 
     public MessagingLock getLock(final String messageId) {

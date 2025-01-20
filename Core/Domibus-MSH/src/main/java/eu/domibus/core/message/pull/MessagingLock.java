@@ -43,6 +43,20 @@ import static eu.domibus.api.model.MessageState.READY;
                 "AND ROWNUM <= 1 " +
                 "FOR UPDATE SKIP LOCKED",
         resultClass = MessagingLock.class)
+@NamedNativeQuery(name = "MessagingLock.getPotentialCandidates_Oracle",
+        query = "SELECT ID_PK,MESSAGE_TYPE,MESSAGE_RECEIVED,MESSAGE_STATE,MESSAGE_ID,INITIATOR,MPC,SEND_ATTEMPTS,SEND_ATTEMPTS_MAX,NEXT_ATTEMPT,FK_TIMEZONE_OFFSET,MESSAGE_STALED,CREATED_BY,CREATION_TIME,MODIFIED_BY,MODIFICATION_TIME " +
+                "FROM TB_MESSAGING_LOCK ml " +
+                "WHERE ml.MESSAGE_STATE='READY' " +
+                "AND ml.MPC=:MPC " +
+                "AND LOWER(ml.INITIATOR)=LOWER(:INITIATOR) " +
+                "AND ml.MESSAGE_TYPE='PULL' " +
+                "AND ml.NEXT_ATTEMPT<:CURRENT_TIMESTAMP " +
+                "AND ml.MESSAGE_STALED>:CURRENT_TIMESTAMP " +
+                "AND ROWNUM <= 10 ",
+        resultClass = MessagingLock.class)
+@NamedNativeQuery(name = "MessagingLock.lockOneSkipBlocked_Oracle",
+        query = "select ml from MessagingLock ml where ml.entityId=:ID_PK FOR UPDATE SKIP LOCKED")
+
 @NamedNativeQuery(name = "MessagingLock.lockQuerySkipBlocked_MySQL",
         query = "SELECT ID_PK,MESSAGE_TYPE,MESSAGE_RECEIVED,MESSAGE_STATE,MESSAGE_ID,INITIATOR,MPC,SEND_ATTEMPTS,SEND_ATTEMPTS_MAX,NEXT_ATTEMPT,FK_TIMEZONE_OFFSET,MESSAGE_STALED,CREATED_BY,CREATION_TIME,MODIFIED_BY,MODIFICATION_TIME " +
                 "FROM TB_MESSAGING_LOCK ml " +
@@ -230,6 +244,24 @@ public class MessagingLock extends AbstractBaseEntity implements Reprogrammable 
                 .append(staled)
                 .append(nextAttempt)
                 .toHashCode();
+    }
+
+    @Override
+    public String toString() {
+        return "MessagingLock{" +
+                "messageType='" + messageType + '\'' +
+                ", received=" + received +
+                ", messageState=" + messageState +
+                ", messageId='" + messageId + '\'' +
+                ", initiator='" + initiator + '\'' +
+                ", mpc='" + mpc + '\'' +
+                ", staled=" + staled +
+                ", nextAttempt=" + nextAttempt +
+                ", timezoneOffset=" + timezoneOffset +
+                ", sendAttempts=" + sendAttempts +
+                ", sendAttemptsMax=" + sendAttemptsMax +
+                ", entityId=" + entityId +
+                '}';
     }
 
 }

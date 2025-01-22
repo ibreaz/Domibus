@@ -5,6 +5,8 @@ import eu.domibus.api.property.DataBaseEngine;
 import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.common.JPAConstants;
+import eu.domibus.core.metrics.Counter;
+import eu.domibus.core.metrics.Timer;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.stereotype.Repository;
@@ -55,6 +57,8 @@ public class MessagingLockDaoImpl implements MessagingLockDao {
 
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Timer(clazz = MessagingLockDaoImpl.class, value = "acquire_lock")
+    @Counter(clazz = MessagingLockDaoImpl.class, value = "acquire_lock")
     public PullMessageId getNextPullMessageToProcess(final String initiator, final String mpc) {
         try {
             final MessagingLock messagingLock = getMessagingLock(initiator, mpc);
@@ -102,24 +106,28 @@ public class MessagingLockDaoImpl implements MessagingLockDao {
         q.setParameter(CURRENT_TIMESTAMP, dateUtil.getUtcDate());
         final List<MessagingLock> candidates = q.getResultList();
         if (candidates.isEmpty()) {
-            LOG.info("No candidates to lock found for mpc=[{}], initiator=[{}]", mpc, initiator);
+            LOG.info("AAAAA No candidates to lock found for mpc=[{}], initiator=[{}]", mpc, initiator);
             return null;
         }
 
-        candidates.sort((o1, o2) -> Math.random() > 0.5 ? 1 : -1); // randomize the order of the candidates
+        LOG.info("AAAAA [{}] candidates to lock found for mpc=[{}], initiator=[{}]", candidates.size(), mpc, initiator);
+
+        // candidates.sort((o1, o2) -> Math.random() > 0.5 ? 1 : -1); // randomize the order of the candidates
         for (MessagingLock candidate : candidates) {
             Query q2 = entityManager.createNamedQuery("MessagingLock.lockOneSkipBlocked_Oracle", MessagingLock.class);
             q2.setParameter(IDPK, candidate.getEntityId());
             final List<MessagingLock> oneOrZero = q2.getResultList();
             if (!oneOrZero.isEmpty()) {
-                LOG.info("Message[{}] locked", oneOrZero.get(0).getMessageId());
+                LOG.info("AAAAA Message[{}] with index [{}] : lock acquired now", oneOrZero.get(0).getMessageId(), candidates.indexOf(candidate));
                 return oneOrZero.get(0);
             }
+            LOG.info("AAAAA Candidate with index [{}] could not be locked", candidates.indexOf(candidate));
         }
-        LOG.info("[{}] candidates found for mpc=[{}], initiator=[{}], but none could be locked. More details when in debug", candidates.size(), mpc, initiator);
+
+        LOG.info("AAAA CCCC [{}] candidates found for mpc=[{}], initiator=[{}], but none could be locked. More details when in debug", candidates.size(), mpc, initiator);
         if (LOG.isDebugEnabled()) {
             for (MessagingLock candidate : candidates) {
-                LOG.debug("Candidate: [{}]", candidate);
+                LOG.debug("DDDDD AAAAA Candidate: [{}]", candidate);
             }
         }
         //apel recursiv??

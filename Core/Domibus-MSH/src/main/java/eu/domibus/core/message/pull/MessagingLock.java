@@ -55,7 +55,10 @@ import static eu.domibus.api.model.MessageState.READY;
                 "AND ROWNUM <= 10 ",
         resultClass = MessagingLock.class)
 @NamedNativeQuery(name = "MessagingLock.lockOneSkipBlocked_Oracle",
-        query = "select ml from MessagingLock ml where ml.entityId=:ID_PK FOR UPDATE SKIP LOCKED",
+        query = "SELECT ID_PK,MESSAGE_TYPE,MESSAGE_RECEIVED,MESSAGE_STATE,MESSAGE_ID,INITIATOR,MPC,SEND_ATTEMPTS,SEND_ATTEMPTS_MAX,NEXT_ATTEMPT,FK_TIMEZONE_OFFSET,MESSAGE_STALED,CREATED_BY,CREATION_TIME,MODIFIED_BY,MODIFICATION_TIME " +
+                "FROM TB_MESSAGING_LOCK ml " +
+                "WHERE ml.ID_PK=:ID_PK " +
+                "FOR UPDATE SKIP LOCKED ",
         resultClass = MessagingLock.class)
 
 @NamedNativeQuery(name = "MessagingLock.lockQuerySkipBlocked_MySQL",

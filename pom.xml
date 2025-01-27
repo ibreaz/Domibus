@@ -6,7 +6,7 @@
 
     <groupId>eu.domibus</groupId>
     <artifactId>domibus</artifactId>
-    <version>5.0.8-PATCH-EA-PULL</version>
+    <version>5.0.8-PATCH-EA-PULL-CXF</version>
     <packaging>pom</packaging>
     <name>Domibus MSH</name>
     <modules>
@@ -27,8 +27,8 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!--!!Important!! Please update also the WSS4J version in case you update the CXF version -->
-        <cxf.version>3.4.10</cxf.version>
-        <wss4j-ws-security.version>2.3.3</wss4j-ws-security.version>
+        <cxf.version>3.5.10</cxf.version>
+        <wss4j-ws-security.version>2.3.4</wss4j-ws-security.version>
         <spring.version>5.3.32</spring.version>
         <spring.security.version>5.7.11</spring.security.version>
         <spring.session.core.version>2.6.3</spring.session.core.version>

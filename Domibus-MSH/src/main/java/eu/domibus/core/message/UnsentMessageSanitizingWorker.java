@@ -1,6 +1,7 @@
 package eu.domibus.core.message;
 
 import eu.domibus.api.exceptions.DomibusDateTimeException;
+import eu.domibus.api.message.UserMessageException;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.AuthUtils;
@@ -13,7 +14,9 @@ import org.quartz.DisallowConcurrentExecution;
 import org.quartz.JobExecutionContext;
 import org.quartz.JobExecutionException;
 import org.springframework.beans.factory.annotation.Autowired;
+import static org.apache.commons.collections4.CollectionUtils.isEmpty;
 
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
@@ -81,7 +84,21 @@ public class UnsentMessageSanitizingWorker extends DomibusQuartzJobBean {
             return;
         }
 
-        LOG.info("Prepare unsent messages for dispatch {}", unsentMessageIds);
-        unsentMessageIds.forEach(userMessageService::sendEnqueuedMessage);
+        List<String> skippedMessageIds = new ArrayList<>();
+        LOG.info("Prepare [{}] unsent messages for dispatch", unsentMessageIds.size());
+        if (LOG.isDebugEnabled()) {
+            LOG.debug("Unsent messages {}", unsentMessageIds);
+        }
+        for (String unsentMessageId : unsentMessageIds) {
+            try {
+                userMessageService.sendEnqueuedMessage(unsentMessageId);
+            } catch (UserMessageException e) {
+                skippedMessageIds.add(unsentMessageId);
+                LOG.debug("UserMessage [{}] skipped", unsentMessageId, e);
+            }
+        }
+        if (!isEmpty(skippedMessageIds)) {
+            LOG.info("[{}] messages skipped {}", skippedMessageIds.size(), skippedMessageIds);
+        }
     }
 }

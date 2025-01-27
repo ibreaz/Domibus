@@ -12,7 +12,7 @@
     <parent>
         <groupId>eu.domibus</groupId>
         <artifactId>domibus</artifactId>
-        <version>5.0.8-PATCH-EA-PULL</version>
+        <version>5.0.8-PATCH-EA-PULL-CXF</version>
     </parent>
     <packaging>pom</packaging>
     <artifactId>domibus-distribution</artifactId>

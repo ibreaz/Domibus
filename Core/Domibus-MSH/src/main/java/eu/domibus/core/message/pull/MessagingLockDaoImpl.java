@@ -7,6 +7,7 @@ import eu.domibus.api.util.DateUtil;
 import eu.domibus.common.JPAConstants;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import org.hibernate.procedure.ProcedureOutputs;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,6 +54,37 @@ public class MessagingLockDaoImpl implements MessagingLockDao {
     }
 
 
+    public PullMessageId getNextPullMessageToProcess2(final String initiator, final String mpc) {
+        StoredProcedureQuery query = entityManager.createStoredProcedureQuery("LOCK_AND_SKIP_BLOCKED")
+                .registerStoredProcedureParameter("p_MPC", String.class, ParameterMode.IN)
+                .setParameter("p_MPC", mpc)
+                .registerStoredProcedureParameter("p_INITIATOR", String.class, ParameterMode.IN)
+                .setParameter("p_INITIATOR", initiator)
+                .registerStoredProcedureParameter("p_CURRENT_TIMESTAMP", Date.class, ParameterMode.IN)
+                .setParameter("p_CURRENT_TIMESTAMP", dateUtil.getUtcDate());
+        try {
+            Boolean outcome = query.execute();
+            if(outcome) {
+                LOG.info("Procedure executed successfully");
+                final MessagingLock messagingLock = (MessagingLock) query.getSingleResult();
+                return buildPullMessageId(messagingLock);
+            } else {
+                LOG.debug("Procedure execution didn't return a result set");
+                return null;
+            }
+        } catch (Exception ex) {
+            LOG.error("Exception encountered", ex);
+            return null;
+        } finally {
+            try {
+                query.unwrap(ProcedureOutputs.class).release();
+                LOG.debug("Finished releasing  procedure");
+            } catch (Exception ex) {
+                LOG.error("Finally exception when using the procedure to ", ex);
+            }
+        }
+    }
+
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public PullMessageId getNextPullMessageToProcess(final String initiator, final String mpc) {
@@ -64,30 +96,8 @@ public class MessagingLockDaoImpl implements MessagingLockDao {
             q.setParameter(INITIATOR, initiator);
             q.setParameter(CURRENT_TIMESTAMP, dateUtil.getUtcDate());
             final MessagingLock messagingLock = (MessagingLock) q.getSingleResult();
-            LOG.debug("[getNextPullMessageToProcess]:id[{}] locked", messagingLock.getEntityId());
-            final String messageId = messagingLock.getMessageId();
-            final int sendAttempts = messagingLock.getSendAttempts();
-            final int sendAttemptsMax = messagingLock.getSendAttemptsMax();
-            final Date messageStaled = messagingLock.getStaled();
 
-            final Timestamp currentDate = new Timestamp(System.currentTimeMillis());
-            LOG.debug("expiration date[{}], current date[{}] ", messageStaled, currentDate);
-            if (messageStaled.compareTo(currentDate) < 0) {
-                messagingLock.setMessageState(MessageState.DEL);
-                return new PullMessageId(messageId, EXPIRED, String.format("Maximum time to send the message has been reached:[%tc]", messageStaled));
-            }
-            LOG.debug("sendattempts[{}], sendattemptsmax[{}]", sendAttempts, sendAttemptsMax);
-            if (sendAttempts >= sendAttemptsMax) {
-                messagingLock.setMessageState(MessageState.DEL);
-                return new PullMessageId(messageId, EXPIRED, String.format("Maximum number of attempts to send the message has been reached:[%d]", sendAttempts));
-            }
-            if (sendAttempts >= 0) {
-                messagingLock.setMessageState(MessageState.PROCESS);
-            }
-            if (sendAttempts > 0) {
-                return new PullMessageId(messageId, RETRY);
-            }
-            return new PullMessageId(messageId);
+            return buildPullMessageId(messagingLock);
         } catch (NoResultException ne) {
             LOG.trace("No message to lock found for for mpc=[{}], initiator=[{}]", mpc, initiator, ne);
             return null;
@@ -97,6 +107,33 @@ public class MessagingLockDaoImpl implements MessagingLockDao {
         }
 
 
+    }
+
+    private static PullMessageId buildPullMessageId(MessagingLock messagingLock) {
+        LOG.debug("[getNextPullMessageToProcess]:id[{}] locked", messagingLock.getEntityId());
+        final String messageId = messagingLock.getMessageId();
+        final int sendAttempts = messagingLock.getSendAttempts();
+        final int sendAttemptsMax = messagingLock.getSendAttemptsMax();
+        final Date messageStaled = messagingLock.getStaled();
+
+        final Timestamp currentDate = new Timestamp(System.currentTimeMillis());
+        LOG.debug("expiration date[{}], current date[{}] ", messageStaled, currentDate);
+        if (messageStaled.compareTo(currentDate) < 0) {
+            messagingLock.setMessageState(MessageState.DEL);
+            return new PullMessageId(messageId, EXPIRED, String.format("Maximum time to send the message has been reached:[%tc]", messageStaled));
+        }
+        LOG.debug("sendattempts[{}], sendattemptsmax[{}]", sendAttempts, sendAttemptsMax);
+        if (sendAttempts >= sendAttemptsMax) {
+            messagingLock.setMessageState(MessageState.DEL);
+            return new PullMessageId(messageId, EXPIRED, String.format("Maximum number of attempts to send the message has been reached:[%d]", sendAttempts));
+        }
+        if (sendAttempts >= 0) {
+            messagingLock.setMessageState(MessageState.PROCESS);
+        }
+        if (sendAttempts > 0) {
+            return new PullMessageId(messageId, RETRY);
+        }
+        return new PullMessageId(messageId);
     }
 
     public MessagingLock getLock(final String messageId) {

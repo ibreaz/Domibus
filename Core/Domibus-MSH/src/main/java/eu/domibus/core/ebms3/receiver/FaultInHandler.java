@@ -404,8 +404,11 @@ public class FaultInHandler extends AbstractFaultHandler {
             if (legConfigurationExtractor == null) {
                 return null;
             }
-
-            SecurityProfile securityProfile = getSecurityProfile(soapMessage);
+            SecurityProfile securityProfile = null;
+            LOG.debug("SOAPMessage fault [{}]", message.getSOAPBody().getFault().getDetail());
+            if(message.getSOAPBody().getFault()== null) {
+                securityProfile = getSecurityProfile(soapMessage);
+            }
             return legConfigurationExtractor.extractMessageConfiguration(securityProfile);
         } catch (Exception e) {
             LOG.info("Could not extract leg configuration for message [{}]", ebms3Messaging.getUserMessage().getMessageInfo().getMessageId(), e);

@@ -129,7 +129,7 @@ public class FileSystemPayloadManagerSpi implements DomibusPayloadManagerSpi {
     protected Path createOrGetLocation(String path) {
         Path payloadPath;
         try {
-            payloadPath = Paths.get(path).normalize();
+            payloadPath = Paths.get(path).toAbsolutePath();
             if (!payloadPath.isAbsolute()) {
                 throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "Relative path [" + payloadPath + "] is forbidden. Please provide absolute path for payload storage");
             }

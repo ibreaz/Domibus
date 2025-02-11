@@ -107,21 +107,27 @@ public class MessagingLockDaoImpl implements MessagingLockDao {
                     return null;
                 }
                 final MessagingLock messagingLock = new MessagingLock();
-                messagingLock.setEntityId(resultSet.getLong("ID_PK"));
-                messagingLock.setMessageState(MessageState.valueOf(resultSet.getString("MESSAGE_STATE")));
-                messagingLock.setMessageId(resultSet.getString("MESSAGE_ID"));
-                messagingLock.setInitiator(resultSet.getString("INITIATOR"));
-                messagingLock.setMpc(resultSet.getString("MPC"));
-                messagingLock.setSendAttempts(resultSet.getInt("SEND_ATTEMPTS"));
-                messagingLock.setSendAttemptsMax(resultSet.getInt("SEND_ATTEMPTS_MAX"));
-                messagingLock.setNextAttempt(resultSet.getTimestamp("NEXT_ATTEMPT"));
-                messagingLock.setStaled(resultSet.getTimestamp("MESSAGE_STALED"));
-                messagingLock.setReceived(resultSet.getTimestamp("MESSAGE_RECEIVED"));
-                messagingLock.setMessageType(resultSet.getString("MESSAGE_TYPE"));
-                messagingLock.setCreatedBy(resultSet.getString("CREATED_BY"));
-                messagingLock.setCreationTime(resultSet.getTimestamp("CREATION_TIME"));
-                messagingLock.setModifiedBy(resultSet.getString("MODIFIED_BY"));
-                messagingLock.setModificationTime(resultSet.getTimestamp("MODIFICATION_TIME"));
+
+                try {
+                    messagingLock.setEntityId(resultSet.getLong("ID_PK"));
+                    messagingLock.setMessageState(MessageState.valueOf(resultSet.getString("MESSAGE_STATE")));
+                    messagingLock.setMessageId(resultSet.getString("MESSAGE_ID"));
+                    messagingLock.setInitiator(resultSet.getString("INITIATOR"));
+                    messagingLock.setMpc(resultSet.getString("MPC"));
+                    messagingLock.setSendAttempts(resultSet.getInt("SEND_ATTEMPTS"));
+                    messagingLock.setSendAttemptsMax(resultSet.getInt("SEND_ATTEMPTS_MAX"));
+                    messagingLock.setNextAttempt(resultSet.getTimestamp("NEXT_ATTEMPT"));
+                    messagingLock.setStaled(resultSet.getTimestamp("MESSAGE_STALED"));
+                    messagingLock.setReceived(resultSet.getTimestamp("MESSAGE_RECEIVED"));
+                    messagingLock.setMessageType(resultSet.getString("MESSAGE_TYPE"));
+                    messagingLock.setCreatedBy(resultSet.getString("CREATED_BY"));
+                    messagingLock.setCreationTime(resultSet.getTimestamp("CREATION_TIME"));
+                    messagingLock.setModifiedBy(resultSet.getString("MODIFIED_BY"));
+                    messagingLock.setModificationTime(resultSet.getTimestamp("MODIFICATION_TIME"));
+                } catch (Exception ex) {
+                    LOG.error("Error when reading result set", ex);
+                    return null;
+                }
 
                 return buildPullMessageId(messagingLock);
             }

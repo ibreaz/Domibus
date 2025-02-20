@@ -1,4 +1,6 @@
 # Domibus upgrade information
+## Domibus 5.0.11 (from 5.0.10)
+                
 ## Domibus 5.0.10 (from 5.0.9)
 
 ## Domibus 5.0.9 (from 5.0.8)

@@ -920,7 +920,7 @@
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-webmvc@.*$</packageUrl>
         <!--Not affecting Domibus since WebMvc.fn and Webflux.fn are not used-->
         <vulnerabilityName>CVE-2024-38816</vulnerabilityName>
-        <!-- Domibus does not use disallowedFields in DataBinder-->
+        <!--Domibus does not use disallowedFields in DataBinder-->
         <cve>CVE-2024-38820</cve>
     </suppress>
     <suppress>
@@ -982,5 +982,31 @@
         <packageUrl regex="true">^pkg:maven/org\.apache\.tomcat\.embed/tomcat\-embed\-websocket@.*$</packageUrl>
         <!--Used in testing environment-->
         <cve>CVE-2024-38286</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-spring-boot-starter-jaxws-3.4.1.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-spring\-boot\-starter\-jaxws@.*$</packageUrl>
+        <!--Used in testing environment-->
+        <cve>CVE-2024-29736</cve>
+        <cve>CVE-2024-32007</cve>
+        <cve>CVE-2025-23184</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: jetty-xml-9.2.28.v20190418.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-xml@.*$</packageUrl>
+        <!--Used in testing environment-->
+        <cve>CVE-2024-6763</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: spring-aop-5.3.34.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-aop@.*$</packageUrl>
+        <!--Domibus does not use disallowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
     </suppress>
 </suppressions>

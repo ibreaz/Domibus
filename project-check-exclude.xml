@@ -909,7 +909,7 @@
         <!--ETags are not used in Domibus-->
         <vulnerabilityName>CVE-2024-38809</vulnerabilityName>
         <!-- Domibus does not have Spring MVC Controller methods having a parameter annotated with with @RequestBody byte[] -->
-        <vulnerabilityName>CVE-2024-38828</vulnerabilityName>\
+        <vulnerabilityName>CVE-2024-38828</vulnerabilityName>
         <!-- Domibus does not use disallowedFields in DataBinder-->
         <cve>CVE-2024-38820</cve>
     </suppress>

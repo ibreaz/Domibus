@@ -6,7 +6,8 @@ import mockit.Injectable;
 import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.core.io.ClassPathResource;
 
@@ -17,6 +18,7 @@ import javax.xml.bind.JAXBException;
  * Created by baciuco on 08/08/2016.
  */
 @ExtendWith(JMockitExtension.class)
+@Disabled("Until JMockit is removed from the project")
 public class Ebms3SchemaPayloadSubmissionValidatorTestIT {
 
     SchemaPayloadSubmissionValidator schemaPayloadSubmissionValidator;
@@ -29,7 +31,7 @@ public class Ebms3SchemaPayloadSubmissionValidatorTestIT {
         schemaPayloadSubmissionValidator.setSchema(new ClassPathResource("eu/domibus/core/plugin/validation/payload.xsd"));
     }
 
-    @Test
+    @Test @Disabled
     public void testValidatePayloadWithValidPayload(@Injectable final Submission.Payload payload) throws Exception {
         new Expectations() {{
             payload.getPayloadDatahandler().getInputStream();
@@ -39,7 +41,7 @@ public class Ebms3SchemaPayloadSubmissionValidatorTestIT {
         schemaPayloadSubmissionValidator.validatePayload(payload);
     }
 
-    @Test
+    @Test @Disabled
     void testValidatePayloadWithValidInvalidPayload(@Injectable final Submission.Payload payload) throws Exception {
         new Expectations() {{
             payload.getPayloadDatahandler().getInputStream();

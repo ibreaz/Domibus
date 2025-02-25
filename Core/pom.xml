@@ -76,5 +76,11 @@
                 <module>Domibus-MSH-swagger</module>
             </modules>
         </profile>
+<!--        <profile>-->
+<!--            <id>aggregate-reports</id>-->
+<!--            <modules>-->
+<!--                <module>Domibus-aggregator</module>-->
+<!--            </modules>-->
+<!--        </profile>-->
     </profiles>
 </project>

@@ -19,7 +19,8 @@ import mockit.Injectable;
 import mockit.Tested;
 import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.io.IOException;
@@ -28,6 +29,7 @@ import java.io.IOException;
  * @author Sebastian-Ion TINCU
  */
 @ExtendWith(JMockitExtension.class)
+@Disabled("Until JMockit is removed from the project")
 public class TestServiceIT {
 
     @Tested
@@ -69,7 +71,7 @@ public class TestServiceIT {
     @Injectable
     ConnectionMonitoringHelper connectionMonitoringHelper;
 
-    @Test
+    @Test @Disabled
     public void createSubmission() throws IOException {
         // GIVEN
         new Expectations() {{

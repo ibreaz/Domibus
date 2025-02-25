@@ -120,7 +120,7 @@
         <dependency>
             <groupId>org.jmockit</groupId>
             <artifactId>jmockit</artifactId>
-            <scope>test</scope>
+            <scope>provided</scope>
         </dependency>
         <!-- End Test dependencies -->
     </dependencies>

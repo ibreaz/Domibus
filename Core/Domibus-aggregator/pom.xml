@@ -9,7 +9,6 @@
     <modelVersion>4.0.0</modelVersion>
 
     <artifactId>Domibus-aggregator</artifactId>
-    <packaging>jar</packaging>
 
     <name>Domibus MSH Aggregator</name>
 
@@ -21,9 +20,6 @@
                 <artifactId>jacoco-maven-plugin</artifactId>
                 <configuration>
                     <outputDirectory>${project.basedir}/target/site/jacoco</outputDirectory>
-                    <includes>
-                        <include>eu/domibus/**</include>
-                    </includes>
                 </configuration>
                 <executions>
                     <execution>

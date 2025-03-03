@@ -76,25 +76,24 @@
 
         <maven-jar-plugin.version>3.3.0</maven-jar-plugin.version>
         <maven-shade-plugin.version>2.4.3</maven-shade-plugin.version>
-        <maven-source-plugin.version>2.3</maven-source-plugin.version>
-
-        <maven.test.argLine> -XX:+EnableDynamicAgentLoading </maven.test.argLine>
+        <maven-source-plugin.version>3.3.1</maven-source-plugin.version>
 
         <!-- Sonar properties -->
-        <skipUT>false</skipUT>
-        <skipIT>false</skipIT>
-        <sonar.host.url>http://localhost:9000/sonar/</sonar.host.url>
-        <sonar.language>java</sonar.language>
+        <maven.test.argLine> -XX:+EnableDynamicAgentLoading </maven.test.argLine>
+        <jacocoRemotePort />
+        <jacocoRemoteAddress />
+        <sonar.jacoco.remotePort>${jacocoRemotePort}</sonar.jacoco.remotePort>
+        <sonar.jacoco.remoteAddress>${jacocoRemoteAddress}</sonar.jacoco.remoteAddress>
         <jacoco.append>true</jacoco.append>
-        <jacoco-outputDirectory>${project.build.directory}/</jacoco-outputDirectory>
-        <jacoco.dataFile-it>${jacoco-outputDirectory}jacoco-it.exec</jacoco.dataFile-it>
+        <sonar.coverage.jacoco.xmlReportPaths>${project.basedir}/target/site/jacoco/jacoco.xml
+        </sonar.coverage.jacoco.xmlReportPaths>
+        <sonar.jacoco.itReportPath>${project.basedir}/../target/jacoco-it.exec</sonar.jacoco.itReportPath>
+
+        <plugin.sonar-maven-plugin.version>3.11.0.3922</plugin.sonar-maven-plugin.version>
         <sonar.binaries>target/classes</sonar.binaries>
         <!--suppress UnresolvedMavenProperty -->
-        <sonar.coverage.jacoco.xmlReportPaths>
-            ${maven.multiModuleProjectDirectory}/Core/Domibus-aggregator/target/site/jacoco/jacoco.xml
-        </sonar.coverage.jacoco.xmlReportPaths>
-        <!--suppress UnresolvedMavenProperty -->
         <sonar.jacoco.codeCoveragePath>${maven.multiModuleProjectDirectory}/target</sonar.jacoco.codeCoveragePath>
+        <sonar.jacoco.reportPath>jacoco-ut.exec</sonar.jacoco.reportPath>
         <sonar.scm.disabled>true</sonar.scm.disabled>
         <sonar.exclusions>
             **/target/**,
@@ -127,13 +126,15 @@
             **/pom.xml
         </sonar.coverage.exclusions>
         <sonar.core.coveragePlugin>jacoco</sonar.core.coveragePlugin>
+        <sonar.host.url>http://localhost:9000/sonar/</sonar.host.url>
+        <sonar.language>java</sonar.language>
         <sonar.ws.timeout>300</sonar.ws.timeout>
         <!-- downgrade JaCoCo due to condy(Dynamic class-file constants - introduced in Java 11) issue causing a JaCoCo conflict with JMockit on Java 11: https://github.com/jacoco/jacoco/issues/896 When JMockit-JaCoCo conflict issue is fixed, please upgrade both-->
         <jacoco.maven.plugin.version>0.8.12</jacoco.maven.plugin.version>
         <maven-surefire-plugin.version>3.2.5</maven-surefire-plugin.version>
         <maven-failsafe-plugin.version>3.5.2</maven-failsafe-plugin.version>
         <!--   Enable the proxy when running sonar from within the EC network -->
-        <!--<sonar.web.javaAdditionalOpts>-Dhttp.proxyHost=123.123.123.123 -Dhttp.proxyPort=1234 -Dhttp.proxyUser=theuser -Dhttp.proxyPassword=thepassword -Dhttps.proxyHost=123.123.123.123 -Dhttps.proxyPort=1234 -Dhttps.proxyUser=theuser -Dhttps.proxyPassword=thepassword -Dhttps.nonProxyHosts=localhost -Dhttp.nonProxyHosts=localhost</sonar.web.javaAdditionalOpts>-->
+        <!--<sonar.web.javaAdditionalOpts>-Dhttp.proxyHost=158.169.9.13 -Dhttp.proxyPort=8012 -Dhttp.proxyUser=theuser -Dhttp.proxyPassword=thepassword -Dhttps.proxyHost=158.169.9.13 -Dhttps.proxyPort=8012 -Dhttps.proxyUser=theuser -Dhttps.proxyPassword=thepassword -Dhttps.nonProxyHosts=localhost -Dhttp.nonProxyHosts=localhost</sonar.web.javaAdditionalOpts>-->
         <!--IAM extension properties -->
         <!--Uumds properties-->
         <maven-compiler-plugin.version>3.13.0</maven-compiler-plugin.version>
@@ -195,7 +196,6 @@
         <maven-resources-plugin.version>3.3.1</maven-resources-plugin.version>
         <hypersistence-tsid.version>2.1.2</hypersistence-tsid.version>
         <maven-enforcer-plugin.version>3.5.0</maven-enforcer-plugin.version>
-        <sonar-maven-plugin.version>3.11.0.3922</sonar-maven-plugin.version>
     </properties>
 
     <scm>
@@ -1173,7 +1173,7 @@
                 <groupId>org.jmockit</groupId>
                 <artifactId>jmockit</artifactId>
                 <version>${jmockit.version}</version>
-                <scope>provided</scope>
+                <scope>test</scope>
             </dependency>
             <dependency>
                 <groupId>org.mockito</groupId>
@@ -1403,19 +1403,17 @@
                 <plugin>
                     <groupId>org.sonarsource.scanner.maven</groupId>
                     <artifactId>sonar-maven-plugin</artifactId>
-                    <version>${sonar-maven-plugin.version}</version>
+                    <version>${plugin.sonar-maven-plugin.version}</version>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-surefire-plugin</artifactId>
                     <version>${maven-surefire-plugin.version}</version>
-                    <configuration>
-                        <skipExec>${skipUT}</skipExec> <!--TODO: re-enable the unit tests after jmockit is removed from the project-->
-                    </configuration>
                     <executions>
                         <execution>
                             <id>default-test</id>
                             <configuration>
+                                <runOrder>alphabetical</runOrder>
                                 <!--suppress UnresolvedMavenProperty -->
                                 <argLine>-server -ea -Duser.language=en -Xms512m -Xmx1024m ${maven.test.argLine} ${argLine}</argLine>
                                 <excludes>
@@ -1430,37 +1428,46 @@
                     <artifactId>maven-failsafe-plugin</artifactId>
                     <version>${maven-failsafe-plugin.version}</version>
                     <configuration>
-                        <skipExec>${skipIT}</skipExec>
-                        <!-- make sure methods are  always run in same order -->
                         <runOrder>alphabetical</runOrder>
-                        <argLine>@{argLine} ${maven.test.argLine}</argLine>
+                        <argLine>${maven.test.argLine} @{argLine}</argLine>
                         <includes>
                             <include>**/*IT.java</include>
                         </includes>
                     </configuration>
                     <executions>
                         <execution>
-                            <id>default-integration-tests</id>
-                            <phase>integration-test</phase>
                             <goals>
                                 <goal>integration-test</goal>
                             </goals>
-                            <configuration>
-                                <!-- Sets the VM argument line used when integration tests are run. -->
-                                <!--suppress UnresolvedMavenProperty -->
-                                <argLine>-server -ea -Xms512m -Xmx3048m -Duser.language=en ${argLine}</argLine>
-                                <!-- Skips integration tests if the value of skipITs property is true-->
-                                <!--suppress UnresolvedMavenProperty -->
-                            </configuration>
-                        </execution>
-                        <execution>
-                            <id>verify</id>
-                            <phase>verify</phase>
-                            <goals>
-                                <goal>verify</goal>
-                            </goals>
                         </execution>
                     </executions>
+
+<!--                    <executions>-->
+<!--                        <execution>-->
+<!--                            <id>integration-tests</id>-->
+<!--                            <phase>verify</phase>-->
+<!--                            <goals>-->
+<!--                                <goal>integration-test</goal>-->
+<!--                            </goals>-->
+<!--                            <configuration>-->
+<!--                                &lt;!&ndash; Sets the VM argument line used when integration tests are run. &ndash;&gt;-->
+<!--                                &lt;!&ndash;suppress UnresolvedMavenProperty &ndash;&gt;-->
+<!--                                <argLine>-server -ea -Xms512m -Xmx3048m -Duser.language=en ${failsafeArgLine}-->
+<!--                                    -javaagent:${settings.localRepository}/org/jmockit/jmockit/${jmockit.version}/jmockit-${jmockit.version}.jar-->
+<!--                                </argLine>-->
+<!--                                &lt;!&ndash; Skips integration tests if the value of skipITs property is true&ndash;&gt;-->
+<!--                                &lt;!&ndash;suppress UnresolvedMavenProperty &ndash;&gt;-->
+<!--                                <skipTests>${skipITs}</skipTests>-->
+<!--                            </configuration>-->
+<!--                        </execution>-->
+<!--                        <execution>-->
+<!--                            <id>verify</id>-->
+<!--                            <phase>verify</phase>-->
+<!--                            <goals>-->
+<!--                                <goal>verify</goal>-->
+<!--                            </goals>-->
+<!--                        </execution>-->
+<!--                    </executions>-->
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
@@ -1557,117 +1564,47 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
             </plugin>
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <configuration>
+                    <formats>
+                        <!-- Eclipse uses exec files, SonarQube uses xml reports -->
+                        <format>XML</format>
+                        <format>HTML</format>
+                    </formats>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>default-prepare-agent</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>default-prepare-agent-integration</id>
+                        <goals>
+                            <goal>prepare-agent-integration</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>default-report</id>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>default-report-integration</id>
+                        <goals>
+                            <goal>report-integration</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
         </plugins>
     </build>
 
     <profiles>
-        <profile>
-            <id>module-coverage</id>
-            <build>
-                <plugins>
-                    <plugin>
-                        <groupId>org.jacoco</groupId>
-                        <artifactId>jacoco-maven-plugin</artifactId>
-                        <executions>
-                            <execution>
-                                <id>default-prepare-agent</id>
-                                <goals>
-                                    <goal>prepare-agent</goal>
-                                </goals>
-                                <configuration>
-                                    <destFile>${jacoco-outputDirectory}jacoco.exec</destFile>
-                                </configuration>
-                            </execution>
-                            <execution>
-                                <id>default-report</id>
-                                <phase>package</phase>
-                                <goals>
-                                    <goal>report</goal>
-                                </goals>
-                                <configuration>
-                                    <dataFile>${jacoco-outputDirectory}jacoco.exec</dataFile>
-                                    <outputDirectory>${jacoco-outputDirectory}report-ut</outputDirectory>
-                                </configuration>
-                            </execution>
-
-                            <execution>
-                                <id>default-prepare-agent-integration</id>
-                                <goals>
-                                    <goal>prepare-agent-integration</goal>
-                                </goals>
-                                <configuration>
-                                    <destFile>${jacoco-outputDirectory}jacoco-it.exec</destFile>
-                                </configuration>
-                            </execution>
-                            <execution>
-                                <id>default-report-integration</id>
-                                <phase>post-integration-test</phase>
-                                <goals>
-                                    <goal>report-integration</goal>
-                                </goals>
-                                <configuration>
-                                    <dataFile>${jacoco-outputDirectory}jacoco-it.exec</dataFile>
-                                    <outputDirectory>${jacoco-outputDirectory}report-it</outputDirectory>
-                                </configuration>
-                            </execution>
-                        </executions>
-                    </plugin>
-                </plugins>
-            </build>
-        </profile>
-        <profile>
-            <id>merge-coverage</id>
-            <build>
-                <plugins>
-                    <plugin>
-                        <groupId>org.jacoco</groupId>
-                        <artifactId>jacoco-maven-plugin</artifactId>
-                        <executions>
-<!--                            <execution>-->
-<!--                                <id>report-merge</id>-->
-<!--                                <phase>verify</phase>-->
-<!--                                <goals>-->
-<!--                                    <goal>merge</goal>-->
-<!--                                </goals>-->
-<!--                                <configuration>-->
-<!--                                    <fileSets>-->
-<!--                                        <fileSet>-->
-<!--                                            <directory>${project.build.directory}</directory>-->
-<!--                                            <includes>-->
-<!--                                                <include>*.exec</include>-->
-<!--                                            </includes>-->
-<!--                                        </fileSet>-->
-<!--                                    </fileSets>-->
-<!--                                    <destFile>target/merged.exec</destFile>-->
-<!--                                </configuration>-->
-<!--                            </execution>-->
-
-                            <execution>
-                                <id>report-aggregate</id>
-                                <phase>install</phase>
-                                <goals>
-                                    <goal>report-aggregate</goal>
-                                </goals>
-                                <configuration>
-                                    <dataFileIncludes>
-                                        <dataFileInclude>Core/Domibus-MSH/target/jacoco.exec</dataFileInclude>
-                                        <dataFileInclude>Core/Domibus-MSH-api/target/jacoco.exec</dataFileInclude>
-                                        <dataFileInclude>Tomcat/Domibus-MSH-tomcat/target/jacoco-it.exec</dataFileInclude>
-                                        <dataFileInclude>Tomcat/Domibus-MSH-tomcat/target/jacoco.exec</dataFileInclude>
-                                    </dataFileIncludes>
-                                    <outputDirectory>${project.reporting.outputDirectory}/jacoco-aggregate</outputDirectory>
-                                    <formats>
-                                        <format>XML</format>
-                                        <format>HTML</format>
-                                    </formats>
-                                </configuration>
-                            </execution>
-                        </executions>
-                    </plugin>
-                </plugins>
-            </build>
-        </profile>
-
         <profile>
             <id>distribution</id>
             <activation>
@@ -1749,7 +1686,7 @@
             </activation>
             <modules>
                 <module>Tomcat</module>
-<!--                <module>Core/Domibus-aggregator</module>-->
+                <module>Core/Domibus-aggregator</module>
             </modules>
         </profile>
         <profile>

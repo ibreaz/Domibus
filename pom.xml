@@ -81,11 +81,13 @@
         <maven.test.argLine> -XX:+EnableDynamicAgentLoading </maven.test.argLine>
 
         <!-- Sonar properties -->
-        <skipUT>true</skipUT>
+        <skipUT>false</skipUT>
         <skipIT>false</skipIT>
         <sonar.host.url>http://localhost:9000/sonar/</sonar.host.url>
         <sonar.language>java</sonar.language>
         <jacoco.append>true</jacoco.append>
+        <jacoco-outputDirectory>${project.build.directory}/</jacoco-outputDirectory>
+        <jacoco.dataFile-it>${jacoco-outputDirectory}jacoco-it.exec</jacoco.dataFile-it>
         <sonar.binaries>target/classes</sonar.binaries>
         <!--suppress UnresolvedMavenProperty -->
         <sonar.coverage.jacoco.xmlReportPaths>
@@ -1438,9 +1440,24 @@
                     </configuration>
                     <executions>
                         <execution>
-                            <id>default-integration-test</id>
+                            <id>default-integration-tests</id>
+                            <phase>integration-test</phase>
                             <goals>
                                 <goal>integration-test</goal>
+                            </goals>
+                            <configuration>
+                                <!-- Sets the VM argument line used when integration tests are run. -->
+                                <!--suppress UnresolvedMavenProperty -->
+                                <argLine>-server -ea -Xms512m -Xmx3048m -Duser.language=en ${argLine}</argLine>
+                                <!-- Skips integration tests if the value of skipITs property is true-->
+                                <!--suppress UnresolvedMavenProperty -->
+                            </configuration>
+                        </execution>
+                        <execution>
+                            <id>verify</id>
+                            <phase>verify</phase>
+                            <goals>
+                                <goal>verify</goal>
                             </goals>
                         </execution>
                     </executions>
@@ -1524,6 +1541,11 @@
                         </execution>
                     </executions>
                 </plugin>
+                <plugin>
+                    <groupId>org.jacoco</groupId>
+                    <artifactId>jacoco-maven-plugin</artifactId>
+                    <version>${jacoco.maven.plugin.version}</version>
+                </plugin>
             </plugins>
         </pluginManagement>
         <plugins>
@@ -1535,47 +1557,117 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
             </plugin>
-            <plugin>
-                <groupId>org.jacoco</groupId>
-                <artifactId>jacoco-maven-plugin</artifactId>
-                <version>${jacoco.maven.plugin.version}</version>
-                <configuration>
-                    <formats>
-                        <format>XML</format>
-                        <format>HTML</format>
-                    </formats>
-                </configuration>
-                <executions>
-                    <execution>
-                        <id>default-prepare-agent</id>
-                        <goals>
-                            <goal>prepare-agent</goal>
-                        </goals>
-                    </execution>
-                    <execution>
-                        <id>default-prepare-agent-integration</id>
-                        <goals>
-                            <goal>prepare-agent-integration</goal>
-                        </goals>
-                    </execution>
-                    <execution>
-                        <id>default-report</id>
-                        <goals>
-                            <goal>report</goal>
-                        </goals>
-                    </execution>
-                    <execution>
-                        <id>default-report-integration</id>
-                        <goals>
-                            <goal>report-integration</goal>
-                        </goals>
-                    </execution>
-                </executions>
-            </plugin>
         </plugins>
     </build>
 
     <profiles>
+        <profile>
+            <id>module-coverage</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.jacoco</groupId>
+                        <artifactId>jacoco-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>default-prepare-agent</id>
+                                <goals>
+                                    <goal>prepare-agent</goal>
+                                </goals>
+                                <configuration>
+                                    <destFile>${jacoco-outputDirectory}jacoco.exec</destFile>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>default-report</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>report</goal>
+                                </goals>
+                                <configuration>
+                                    <dataFile>${jacoco-outputDirectory}jacoco.exec</dataFile>
+                                    <outputDirectory>${jacoco-outputDirectory}report-ut</outputDirectory>
+                                </configuration>
+                            </execution>
+
+                            <execution>
+                                <id>default-prepare-agent-integration</id>
+                                <goals>
+                                    <goal>prepare-agent-integration</goal>
+                                </goals>
+                                <configuration>
+                                    <destFile>${jacoco-outputDirectory}jacoco-it.exec</destFile>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>default-report-integration</id>
+                                <phase>post-integration-test</phase>
+                                <goals>
+                                    <goal>report-integration</goal>
+                                </goals>
+                                <configuration>
+                                    <dataFile>${jacoco-outputDirectory}jacoco-it.exec</dataFile>
+                                    <outputDirectory>${jacoco-outputDirectory}report-it</outputDirectory>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <id>merge-coverage</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.jacoco</groupId>
+                        <artifactId>jacoco-maven-plugin</artifactId>
+                        <executions>
+<!--                            <execution>-->
+<!--                                <id>report-merge</id>-->
+<!--                                <phase>verify</phase>-->
+<!--                                <goals>-->
+<!--                                    <goal>merge</goal>-->
+<!--                                </goals>-->
+<!--                                <configuration>-->
+<!--                                    <fileSets>-->
+<!--                                        <fileSet>-->
+<!--                                            <directory>${project.build.directory}</directory>-->
+<!--                                            <includes>-->
+<!--                                                <include>*.exec</include>-->
+<!--                                            </includes>-->
+<!--                                        </fileSet>-->
+<!--                                    </fileSets>-->
+<!--                                    <destFile>target/merged.exec</destFile>-->
+<!--                                </configuration>-->
+<!--                            </execution>-->
+
+                            <execution>
+                                <id>report-aggregate</id>
+                                <phase>install</phase>
+                                <goals>
+                                    <goal>report-aggregate</goal>
+                                </goals>
+                                <configuration>
+                                    <dataFileIncludes>
+                                        <dataFileInclude>Core/Domibus-MSH/target/jacoco.exec</dataFileInclude>
+                                        <dataFileInclude>Core/Domibus-MSH-api/target/jacoco.exec</dataFileInclude>
+                                        <dataFileInclude>Tomcat/Domibus-MSH-tomcat/target/jacoco-it.exec</dataFileInclude>
+                                        <dataFileInclude>Tomcat/Domibus-MSH-tomcat/target/jacoco.exec</dataFileInclude>
+                                    </dataFileIncludes>
+                                    <outputDirectory>${project.reporting.outputDirectory}/jacoco-aggregate</outputDirectory>
+                                    <formats>
+                                        <format>XML</format>
+                                        <format>HTML</format>
+                                    </formats>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
         <profile>
             <id>distribution</id>
             <activation>
@@ -1657,7 +1749,7 @@
             </activation>
             <modules>
                 <module>Tomcat</module>
-                <module>Core/Domibus-aggregator</module>
+<!--                <module>Core/Domibus-aggregator</module>-->
             </modules>
         </profile>
         <profile>

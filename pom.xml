@@ -85,7 +85,7 @@
         <sonar.jacoco.remotePort>${jacocoRemotePort}</sonar.jacoco.remotePort>
         <sonar.jacoco.remoteAddress>${jacocoRemoteAddress}</sonar.jacoco.remoteAddress>
         <jacoco.append>true</jacoco.append>
-        <sonar.coverage.jacoco.xmlReportPaths>${project.basedir}/target/site/jacoco/jacoco.xml
+        <sonar.coverage.jacoco.xmlReportPaths>${project.basedir}/Core/Domibus-aggregator/target/site/jacoco/jacoco.xml
         </sonar.coverage.jacoco.xmlReportPaths>
         <sonar.jacoco.itReportPath>${project.basedir}/../target/jacoco-it.exec</sonar.jacoco.itReportPath>
 
@@ -1686,7 +1686,6 @@
             </activation>
             <modules>
                 <module>Tomcat</module>
-                <module>Core/Domibus-aggregator</module>
             </modules>
         </profile>
         <profile>
@@ -2052,6 +2051,12 @@
                     </plugin>
                 </plugins>
             </build>
+        </profile>
+        <profile>       <!--keep last-->
+            <id>aggregator</id>
+            <modules>
+                <module>Core/Domibus-aggregator</module>
+            </modules>
         </profile>
     </profiles>
     <licenses>

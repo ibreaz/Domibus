@@ -2079,40 +2079,40 @@
                                 <format>XML</format>
                                 <format>HTML</format>
                             </formats>
-                            <!-- TODO IB !!!! replace with params -->
-                            <address>localhost</address>
-                            <port>6401</port>
-                            <reset>false</reset>
-                            <append>true</append>
                         </configuration>
                         <executions>
                             <execution>
-                                <id>dump coverage from blue</id>
+                                <id>dump-coverage-blue</id>
                                 <phase>post-integration-test</phase>
                                 <goals>
                                     <goal>dump</goal>
                                 </goals>
                                 <configuration>
                                     <!-- TODO IB !!!! replace with params -->
+                                    <address>localhost</address>
+                                    <port>6401</port>
+                                    <reset>false</reset>
+                                    <append>true</append>
                                     <destFile>./jacoco-soap.exec</destFile>
-                                    <!--                                    <address>${sonar.jacoco.remoteAddress.blue}</address>-->
-                                    <!--                                    <port>${sonar.jacoco.remotePort.blue}</port>-->
-                                    <!--                                    <reset>false</reset>-->
-                                    <!--                                    <append>true</append>-->
+                                    <append>true</append>
                                 </configuration>
                             </execution>
-                            <!--                            <execution>-->
-                            <!--                                <id>default-prepare-agent</id>-->
-                            <!--                                <goals>-->
-                            <!--                                    <goal>prepare-agent</goal>-->
-                            <!--                                </goals>-->
-                            <!--                            </execution>-->
-                            <!--                            <execution>-->
-                            <!--                                <id>default-prepare-agent-integration</id>-->
-                            <!--                                <goals>-->
-                            <!--                                    <goal>prepare-agent-integration</goal>-->
-                            <!--                                </goals>-->
-                            <!--                            </execution>-->
+                            <execution>
+                                <id>dump-coverage-red</id>
+                                <phase>post-integration-test</phase>
+                                <goals>
+                                    <goal>dump</goal>
+                                </goals>
+                                <configuration>
+                                    <!-- TODO IB !!!! replace with params -->
+                                    <address>localhost</address>
+                                    <port>6402</port>
+                                    <reset>false</reset>
+                                    <append>true</append>
+                                    <destFile>./jacoco-soap.exec</destFile>
+                                    <append>true</append>
+                                </configuration>
+                            </execution>
                             <execution>
                                 <id>default-report</id>
                                 <goals>
@@ -2129,30 +2129,8 @@
                                     <outputDirectory>./</outputDirectory>
                                 </configuration>
                             </execution>
-                            <!--                            <execution>-->
-                            <!--                                <id>default-report-integration</id>-->
-                            <!--                                <goals>-->
-                            <!--                                    <goal>report-integration</goal>-->
-                            <!--                                </goals>-->
-                            <!--                            </execution>-->
-
-                            <!--                            <execution>-->
-                            <!--                                <id>dump coverage from red</id>-->
-                            <!--                                <phase>post-integration-test</phase>-->
-                            <!--                                <goals>-->
-                            <!--                                    <goal>dump</goal>-->
-                            <!--                                </goals>-->
-                            <!--                                <configuration>-->
-                            <!--                                    <destFile>${sonar.jacoco.reportPath}</destFile>-->
-                            <!--                                    <address>${sonar.jacoco.remoteAddress.red}</address>-->
-                            <!--                                    <port>${sonar.jacoco.remotePort.red}</port>-->
-                            <!--                                    <reset>false</reset>-->
-                            <!--                                    <append>true</append>-->
-                            <!--                                </configuration>-->
-                            <!--                            </execution>-->
                         </executions>
                     </plugin>
-
                 </plugins>
             </build>
         </profile>

@@ -2061,7 +2061,7 @@
             <id>jacoco-soapui</id>
             <!-- profile will run only if only '-DjacocoRemotePortBlue' property is specified in the run command line
              otherwise said, if we don't want to have the call the dump foal we will NOT specify this property  -->
-            <!-- TODO IB !!!! add activation -->
+            <!-- TODO IB !!!! add activation to make sure this is not run all the time -->
             <!--            <activation>-->
             <!--                <property>-->
             <!--                    <name>jacocoRemotePortBlue</name>-->

@@ -2104,6 +2104,36 @@
                                 </configuration>
                             </execution>
                             <execution>
+                                <id>dump-coverage-blue1</id>
+                                <phase>post-integration-test</phase>
+                                <goals>
+                                    <goal>dump</goal>
+                                </goals>
+                                <configuration>
+                                    <address>localhost</address>
+                                    <port>6401</port>
+                                    <reset>false</reset>
+                                    <append>true</append>
+                                    <destFile>./jacoco-soap1.exec</destFile>
+                                    <append>true</append>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>dump-coverage-red1</id>
+                                <phase>post-integration-test</phase>
+                                <goals>
+                                    <goal>dump</goal>
+                                </goals>
+                                <configuration>
+                                    <address>localhost</address>
+                                    <port>6402</port>
+                                    <reset>false</reset>
+                                    <append>true</append>
+                                    <destFile>./jacoco-soap1.exec</destFile>
+                                    <append>true</append>
+                                </configuration>
+                            </execution>
+                            <execution>
                                 <id>default-report</id>
                                 <goals>
                                     <goal>report</goal>

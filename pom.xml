@@ -2059,14 +2059,6 @@
 
         <profile>
             <id>jacoco-soapui</id>
-            <!-- profile will run only if only '-DjacocoRemotePortBlue' property is specified in the run command line
-             otherwise said, if we don't want to have the call the dump foal we will NOT specify this property  -->
-            <!-- TODO IB !!!! add activation to make sure this is not run all the time -->
-            <!--            <activation>-->
-            <!--                <property>-->
-            <!--                    <name>jacocoRemotePortBlue</name>-->
-            <!--                </property>-->
-            <!--            </activation>-->
             <build>
                 <plugins>
                     <plugin>
@@ -2088,7 +2080,6 @@
                                     <goal>dump</goal>
                                 </goals>
                                 <configuration>
-                                    <!-- TODO IB !!!! replace with params -->
                                     <address>localhost</address>
                                     <port>6401</port>
                                     <reset>false</reset>
@@ -2104,7 +2095,6 @@
                                     <goal>dump</goal>
                                 </goals>
                                 <configuration>
-                                    <!-- TODO IB !!!! replace with params -->
                                     <address>localhost</address>
                                     <port>6402</port>
                                     <reset>false</reset>
@@ -2119,14 +2109,11 @@
                                     <goal>report</goal>
                                 </goals>
                                 <configuration>
-                                    <!-- TODO IB !!!! replace with params -->
                                     <dataFile>./jacoco-soap.exec</dataFile>
                                     <formats>
                                         <format>XML</format>
                                         <format>HTML</format>
                                     </formats>
-                                    <!-- TODO IB !!!! improve -->
-                                    <outputDirectory>./</outputDirectory>
                                 </configuration>
                             </execution>
                         </executions>

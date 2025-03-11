@@ -434,10 +434,9 @@ public class UserMessageDefaultServiceTest {
 
             userMessageLogDao.findByEntityIdSafely(1L);
             result = umlog1;
+
             userMessageLogDao.findByEntityIdSafely(2L);
             result = umlog2;
-
-
         }};
 
         userMessageDefaultService.deleteMessages(userMessageLogDtos);
@@ -445,15 +444,15 @@ public class UserMessageDefaultServiceTest {
         new FullVerifications() {{
             session.setJdbcBatchSize(BATCH_SIZE);
 
-            backendNotificationService.notifyMessageDeleted((List<UserMessageLogDto>) any);
-
             partInfoService.deletePayloadFiles(filenames);
 
             em.flush();
             times = 2;
 
-            backendNotificationService.notifyOfMessageStatusChange(eq(umlog1), eq(MessageStatus.DELETED), (Timestamp) any);
-            backendNotificationService.notifyOfMessageStatusChange(eq(umlog2), eq(MessageStatus.DELETED), (Timestamp) any);
+            backendNotificationService.notifyOfMessageStatusChange(eq(umlog1), eq(MessageStatus.DELETED), withInstanceOf(Timestamp.class));
+            backendNotificationService.notifyOfMessageStatusChange(eq(umlog2), eq(MessageStatus.DELETED), withInstanceOf(Timestamp.class));
+
+            backendNotificationService.notifyMessageDeleted((List<UserMessageLogDto>) any);
         }};
     }
 

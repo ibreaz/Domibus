@@ -47,6 +47,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 import javax.jms.Queue;
 import javax.persistence.EntityManager;
+import java.sql.Timestamp;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.*;
@@ -56,6 +57,7 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 import static eu.domibus.core.message.UserMessageDefaultService.*;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.fail;
+import static org.mockito.ArgumentMatchers.eq;
 
 /**
  * @author Cosmin Baciu, Soumya
@@ -389,6 +391,8 @@ public class UserMessageDefaultServiceTest {
     @Test
     public void testDeleteMessages(@Injectable UserMessageLogDto uml1,
                                    @Injectable UserMessageLogDto uml2,
+                                   @Injectable UserMessageLog umlog1,
+                                   @Injectable UserMessageLog umlog2,
                                    @Injectable Session session) {
         List<UserMessageLogDto> userMessageLogDtos = Arrays.asList(uml1, uml2);
         List<String> filenames = new ArrayList<>();
@@ -427,6 +431,13 @@ public class UserMessageDefaultServiceTest {
 
             userMessageDao.deleteMessages((List<Long>) any);
             result = 1;
+
+            userMessageLogDao.findByEntityIdSafely(1L);
+            result = umlog1;
+            userMessageLogDao.findByEntityIdSafely(2L);
+            result = umlog2;
+
+
         }};
 
         userMessageDefaultService.deleteMessages(userMessageLogDtos);
@@ -440,6 +451,9 @@ public class UserMessageDefaultServiceTest {
 
             em.flush();
             times = 2;
+
+            backendNotificationService.notifyOfMessageStatusChange(eq(umlog1), eq(MessageStatus.DELETED), (Timestamp) any);
+            backendNotificationService.notifyOfMessageStatusChange(eq(umlog2), eq(MessageStatus.DELETED), (Timestamp) any);
         }};
     }
 

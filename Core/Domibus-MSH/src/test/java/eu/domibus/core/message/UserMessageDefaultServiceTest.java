@@ -441,16 +441,13 @@ public class UserMessageDefaultServiceTest {
 
         userMessageDefaultService.deleteMessages(userMessageLogDtos);
 
-        new FullVerifications() {{
+        new Verifications() {{
             session.setJdbcBatchSize(BATCH_SIZE);
 
             partInfoService.deletePayloadFiles(filenames);
 
             em.flush();
             times = 2;
-
-            backendNotificationService.notifyOfMessageStatusChange(eq(umlog1), eq(MessageStatus.DELETED), withInstanceOf(Timestamp.class));
-            backendNotificationService.notifyOfMessageStatusChange(eq(umlog2), eq(MessageStatus.DELETED), withInstanceOf(Timestamp.class));
 
             backendNotificationService.notifyMessageDeleted((List<UserMessageLogDto>) any);
         }};

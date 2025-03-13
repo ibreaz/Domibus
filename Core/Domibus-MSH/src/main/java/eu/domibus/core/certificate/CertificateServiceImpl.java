@@ -12,6 +12,7 @@ import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.property.encryption.PasswordDecryptionService;
 import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.util.DomibusStringUtil;
 import eu.domibus.core.alerts.configuration.common.AlertConfigurationService;
 import eu.domibus.core.alerts.configuration.generic.RepetitiveAlertConfiguration;
 import eu.domibus.core.alerts.model.common.AlertType;
@@ -104,6 +105,8 @@ public class CertificateServiceImpl implements CertificateService {
 
     private final FieldBlacklistValidator fieldBlacklistValidator;
 
+    private final DomibusStringUtil domibusStringUtil1;
+
     public CertificateServiceImpl(CRLService crlService,
                                   DomibusPropertyProvider domibusPropertyProvider,
                                   CertificateDao certificateDao,
@@ -116,7 +119,8 @@ public class CertificateServiceImpl implements CertificateService {
                                   SecurityUtilImpl securityUtil,
                                   AlertConfigurationService alertConfigurationService,
                                   AuditService auditService,
-                                  FieldBlacklistValidator fieldBlacklistValidator) {
+                                  FieldBlacklistValidator fieldBlacklistValidator,
+                                  DomibusStringUtil domibusStringUtil1) {
         this.crlService = crlService;
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.certificateDao = certificateDao;
@@ -124,13 +128,13 @@ public class CertificateServiceImpl implements CertificateService {
         this.certificateHelper = certificateHelper;
         this.keystorePersistenceService = keystorePersistenceService;
         this.domainTaskExecutor = domainTaskExecutor;
-
         this.passwordDecryptionService = passwordDecryptionService;
         this.domainContextProvider = domainContextProvider;
         this.alertConfigurationService = alertConfigurationService;
         this.auditService = auditService;
         this.securityUtil = securityUtil;
         this.fieldBlacklistValidator = fieldBlacklistValidator;
+        this.domibusStringUtil1 = domibusStringUtil1;
         fieldBlacklistValidator.init();
     }
 
@@ -548,7 +552,7 @@ public class CertificateServiceImpl implements CertificateService {
     @Override
     public void saveStoresFromDBToDisk(KeystorePersistenceInfo keystorePersistenceInfo, List<Domain> domains) {
         String name = keystorePersistenceInfo.getName();
-        LOG.debug("Persisting the store [{}] for all domains if not yet exists.", name);
+        LOG.info("Persisting the store [{}] for all domains if not yet exists.", name);
         for (Domain domain : domains) {
             try {
                 domainTaskExecutor.submit(() -> keystorePersistenceService.saveStoreFromDBToDisk(keystorePersistenceInfo), domain);
@@ -556,7 +560,7 @@ public class CertificateServiceImpl implements CertificateService {
                 LOG.warn("The store [{}] for domain [{}] could not be persisted!", name, domain, dce);
             }
         }
-        LOG.debug("Finished persisting the store [{}] for all domains.", name);
+        LOG.info("Finished persisting the store [{}] for all domains.", name);
     }
 
     @Override
@@ -993,14 +997,12 @@ public class CertificateServiceImpl implements CertificateService {
                 trustName + ".password", password);
     }
 
-    private void validateAliases(KeyStore uploadedStore) {
+    protected void validateAliases(KeyStore uploadedStore) {
         try {
             final Enumeration<String> aliases = uploadedStore.aliases();
             while (aliases.hasMoreElements()) {
                 final String alias = aliases.nextElement();
-                try {
-                    fieldBlacklistValidator.validate(alias);
-                } catch (ValidationException e) {
+                if (!domibusStringUtil1.isValidString(alias)) {
                     throw new ValidationException("Forbidden character detected in store alias [" + alias + "].");
                 }
             }

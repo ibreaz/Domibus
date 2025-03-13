@@ -85,15 +85,14 @@
         <sonar.jacoco.remotePort>${jacocoRemotePort}</sonar.jacoco.remotePort>
         <sonar.jacoco.remoteAddress>${jacocoRemoteAddress}</sonar.jacoco.remoteAddress>
         <jacoco.append>true</jacoco.append>
-        <sonar.coverage.jacoco.xmlReportPaths>${project.basedir}/Core/Domibus-aggregator/target/site/jacoco/jacoco.xml
-        </sonar.coverage.jacoco.xmlReportPaths>
-        <sonar.jacoco.itReportPath>${project.basedir}/../target/jacoco-it.exec</sonar.jacoco.itReportPath>
+        <sonar.coverage.jacoco.xmlReportPaths>${maven.multiModuleProjectDirectory}/Core/Domibus-aggregator/target/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
 
-        <plugin.sonar-maven-plugin.version>3.11.0.3922</plugin.sonar-maven-plugin.version>
+        <!--Skip unit test execution if true but run integration tests-->
+        <skipUT>true</skipUT>
+        <plugin.sonar-maven-plugin.version>5.0.0.4389</plugin.sonar-maven-plugin.version>
         <sonar.binaries>target/classes</sonar.binaries>
         <!--suppress UnresolvedMavenProperty -->
         <sonar.jacoco.codeCoveragePath>${maven.multiModuleProjectDirectory}/target</sonar.jacoco.codeCoveragePath>
-        <sonar.jacoco.reportPath>jacoco-ut.exec</sonar.jacoco.reportPath>
         <sonar.scm.disabled>true</sonar.scm.disabled>
         <sonar.exclusions>
             **/target/**,
@@ -128,7 +127,7 @@
         <sonar.core.coveragePlugin>jacoco</sonar.core.coveragePlugin>
         <sonar.host.url>http://localhost:9000/sonar/</sonar.host.url>
         <sonar.language>java</sonar.language>
-        <sonar.ws.timeout>300</sonar.ws.timeout>
+        <sonar.scanner.socketTimeout>300</sonar.scanner.socketTimeout>
         <!-- downgrade JaCoCo due to condy(Dynamic class-file constants - introduced in Java 11) issue causing a JaCoCo conflict with JMockit on Java 11: https://github.com/jacoco/jacoco/issues/896 When JMockit-JaCoCo conflict issue is fixed, please upgrade both-->
         <jacoco.maven.plugin.version>0.8.12</jacoco.maven.plugin.version>
         <maven-surefire-plugin.version>3.2.5</maven-surefire-plugin.version>
@@ -196,6 +195,7 @@
         <maven-resources-plugin.version>3.3.1</maven-resources-plugin.version>
         <hypersistence-tsid.version>2.1.2</hypersistence-tsid.version>
         <maven-enforcer-plugin.version>3.5.0</maven-enforcer-plugin.version>
+        <edelivery-vault.version>1.0-SNAPSHOT</edelivery-vault.version>
     </properties>
 
     <scm>
@@ -292,6 +292,14 @@
                 <artifactId>hypersistence-tsid</artifactId>
                 <version>${hypersistence-tsid.version}</version>
             </dependency>
+
+            <!-- Vault API -->
+            <dependency>
+                <groupId>eu.europa.ec.edelivery.vault</groupId>
+                <artifactId>edelivery-vault-api</artifactId>
+                <version>${edelivery-vault.version}</version>
+            </dependency>
+
 
             <!-- Hazelcast  -->
             <dependency>
@@ -1409,10 +1417,14 @@
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-surefire-plugin</artifactId>
                     <version>${maven-surefire-plugin.version}</version>
+                    <configuration>
+                        <skipExec>${skipUT}</skipExec>
+                    </configuration>
                     <executions>
                         <execution>
                             <id>default-test</id>
                             <configuration>
+                                <!--Always run the tests in the same order for consistency of test results-->
                                 <runOrder>alphabetical</runOrder>
                                 <!--suppress UnresolvedMavenProperty -->
                                 <argLine>-server -ea -Duser.language=en -Xms512m -Xmx1024m ${maven.test.argLine} ${argLine}</argLine>
@@ -1428,6 +1440,7 @@
                     <artifactId>maven-failsafe-plugin</artifactId>
                     <version>${maven-failsafe-plugin.version}</version>
                     <configuration>
+                        <!--Always run the tests in the same order for consistency of test results-->
                         <runOrder>alphabetical</runOrder>
                         <argLine>${maven.test.argLine} @{argLine}</argLine>
                         <includes>
@@ -1574,7 +1587,7 @@
                 <artifactId>jacoco-maven-plugin</artifactId>
                 <configuration>
                     <formats>
-                        <!-- Eclipse uses exec files, SonarQube uses xml reports -->
+                        <!-- New SonarQube versions only accept xml reports, the exec files are only used by the jacoco plugin -->
                         <format>XML</format>
                         <format>HTML</format>
                     </formats>
@@ -1909,6 +1922,7 @@
                                 Plexus|
                                 BCL|
                                 WTFPL|
+                                EUPL-1.2|
                             </includedLicenses>
                             <useMissingFile>false</useMissingFile>
                             <excludeTransitiveDependencies>true</excludeTransitiveDependencies>
@@ -2055,6 +2069,12 @@
                     </plugin>
                 </plugins>
             </build>
+        </profile>
+        <profile>
+            <id>aggregator</id>
+            <modules>
+                <module>Core/Domibus-aggregator</module>
+            </modules>
         </profile>
 
         <profile>

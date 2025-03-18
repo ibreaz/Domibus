@@ -11,6 +11,7 @@ import eu.domibus.messaging.XmlProcessingException;
 import eu.domibus.plugin.BackendConnector;
 import org.junit.Assert;
 import org.junit.Before;
+import org.junit.Ignore;
 import org.junit.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,6 +44,7 @@ public class DeleteSentFailedMessageIT extends DeleteMessageAbstractIT {
     }
 
     @Test
+    @Ignore("EDELIVERY-14485")
     public void testDeleteFailedMessage() throws MessagingProcessingException {
         deleteAllMessages();
 

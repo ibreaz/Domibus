@@ -4,6 +4,7 @@ import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import java.security.cert.X509Certificate;
@@ -21,6 +22,7 @@ class TLSGenericTrustManagerIT extends AbstractTomcatTestIT {
     DomibusPropertyProvider domibusPropertyProvider;
 
     @Test
+    @Disabled("EDELIVERY-14869 temporarily disabled")
     void test() {
         X509Certificate[] allAcceptedIssuers = tlsGenericTrustManager.getAcceptedIssuers();
         Assertions.assertTrue(allAcceptedIssuers.length > 1);

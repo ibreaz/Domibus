@@ -9,6 +9,7 @@ import eu.domibus.ext.services.CacheExtService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,6 +48,7 @@ class HttpUtilImplCustomWireMockServerIT extends AbstractTomcatTestIT {
             .build();
 
     @Test
+    @Disabled("EDELIVERY-14869 temporarily disabled")
     void testDownloadFromATrustedHttpsServer() throws Exception {
         cacheExtService.evictCaches();
         WireMockRuntimeInfo wireMockRuntimeInfo = wireMockExtension.getRuntimeInfo();

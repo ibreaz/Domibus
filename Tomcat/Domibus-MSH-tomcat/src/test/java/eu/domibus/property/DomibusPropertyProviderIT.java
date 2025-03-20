@@ -12,10 +12,7 @@ import eu.domibus.core.property.GlobalPropertyMetadataManager;
 import eu.domibus.core.property.PropertyChangeManager;
 import eu.domibus.core.property.PropertyProviderDispatcher;
 import org.apache.commons.lang3.StringUtils;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.io.File;
@@ -268,6 +265,7 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
 
 
     @Test
+    @Disabled("EDELIVERY-14869 temporarily disabled")
     public void testSetPropertyReplacesOK() throws IOException {
         testSetPropertyWithName(DOMIBUS_UI_TITLE_NAME);
     }

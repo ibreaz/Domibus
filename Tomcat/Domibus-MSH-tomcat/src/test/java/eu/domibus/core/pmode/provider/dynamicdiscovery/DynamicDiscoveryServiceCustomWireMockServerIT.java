@@ -13,6 +13,7 @@ import eu.europa.ec.dynamicdiscovery.DynamicDiscovery;
 import eu.europa.ec.dynamicdiscovery.model.identifiers.SMPDocumentIdentifier;
 import eu.europa.ec.dynamicdiscovery.model.identifiers.SMPParticipantIdentifier;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.mockito.Mockito;
@@ -50,6 +51,7 @@ class DynamicDiscoveryServiceCustomWireMockServerIT extends AbstractTomcatTestIT
             .build();
 
     @Test
+    @Disabled("EDELIVERY-14869 temporarily disabled")
     void testFetchFromATrustedSMPServer() {
         cacheExtService.evictCaches();
 

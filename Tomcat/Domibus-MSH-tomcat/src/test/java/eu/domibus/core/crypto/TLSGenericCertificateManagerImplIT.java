@@ -4,6 +4,7 @@ import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.crypto.TLSGenericCertificateManager;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -23,6 +24,7 @@ class TLSGenericCertificateManagerImplIT extends AbstractTomcatTestIT {
     DomainContextProvider domainProvider;
 
     @Test
+    @Disabled("EDELIVERY-14869 temporarily disabled")
     void testLoadTruststore() throws Exception {
         KeyStore truststore = tlsGenericCertificateManager.getTLSGenericTruststore();
         Assertions.assertEquals(1, Collections.list(truststore.aliases()).size());

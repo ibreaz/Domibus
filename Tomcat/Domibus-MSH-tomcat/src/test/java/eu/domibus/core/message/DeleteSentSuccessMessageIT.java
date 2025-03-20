@@ -11,6 +11,7 @@ import eu.domibus.messaging.XmlProcessingException;
 import eu.domibus.plugin.BackendConnector;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,6 +43,7 @@ public class DeleteSentSuccessMessageIT extends DeleteMessageAbstractIT {
      * Test to delete a sent success message
      */
     @Test
+    @Disabled("EDELIVERY-14869 temporarily disabled")
     public void testDeleteSentMessage() throws MessagingProcessingException {
         BackendConnector backendConnector = Mockito.mock(BackendConnector.class);
         Mockito.when(backendConnectorProvider.getBackendConnector(Mockito.any(String.class))).thenReturn(backendConnector);

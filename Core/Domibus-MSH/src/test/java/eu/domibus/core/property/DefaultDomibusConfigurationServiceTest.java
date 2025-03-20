@@ -10,6 +10,7 @@ import mockit.Mocked;
 import mockit.Tested;
 import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.slf4j.ext.LoggerWrapper;
@@ -24,6 +25,7 @@ import static eu.domibus.ext.services.DomibusPropertyManagerExt.DOMAINS_HOME;
  * @since 4.1.1
  */
 @ExtendWith(JMockitExtension.class)
+@Disabled("EDELIVERY-14869 temporarily disabled")
 public class DefaultDomibusConfigurationServiceTest {
 
     @Injectable

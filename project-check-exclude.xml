@@ -411,6 +411,8 @@
         <vulnerabilityName>CVE-2020-5408</vulnerabilityName>
         <!--Domibus does not use Spring Webflux-->
         <cve>CVE-2023-34034</cve>
+        <!-- Probability is very low since the vulnerability is manifesting when passwords are above 72 characters and then the first 72 characters must be identical -->
+        <vulnerabilityName>CVE-2025-22228</vulnerabilityName>
     </suppress>
 
     <suppress>
@@ -925,11 +927,12 @@
     </suppress>
     <suppress>
         <notes><![CDATA[
-   file name: tomcat-embed-core-9.0.86.jar
+   file name: tomcat-embed-core-9.0.xx.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.tomcat\.embed/tomcat\-embed\-core@.*$</packageUrl>
         <!--Used in testing environment-->
         <cve>CVE-2024-38286</cve>
+        <cve>CVE-2025-24813</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[

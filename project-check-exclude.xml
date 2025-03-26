@@ -1152,4 +1152,14 @@
         <!-- An external DTD file has to be provided (https://github.com/qos-ch/logback/commit/5f05041cba4c4ac0a62748c5c527a2da48999f2d)- scoring is low-->
         <vulnerabilityName>CVE-2024-12801</vulnerabilityName>
     </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: commons-vfs2-2.9.0.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.commons/commons\-vfs2@.*$</packageUrl>
+        <!-- FSPlugin is used and administered in a controlled environment therefore the file path is not a parameter received from outside -->
+        <vulnerabilityName>CVE-2025-27553</vulnerabilityName>
+        <!-- Domibus does not log passwords -->
+        <vulnerabilityName>CVE-2025-30474</vulnerabilityName>
+    </suppress>
 </suppressions>

@@ -109,7 +109,6 @@ public class JMSPluginImpl extends AbstractBackendConnector<MapMessage, MapMessa
             final String jmsCorrelationID = map.getJMSCorrelationID();
             final String messageType = map.getStringProperty(JMSMessageConstants.JMS_BACKEND_MESSAGE_TYPE_PROPERTY_KEY);
             LOG.putMDC(CONVERSATION_ID, conversationId);
-            LOG.businessInfo(DomibusMessageCode.BUS_MSG_RECEIVED_FROM_JMS_IN_QUEUE, messageID, conversationId, jmsCorrelationID);
 
             QueueContext queueContext = jmsMessageTransformer.getQueueContext(messageID, map);
             LOG.debug("Extracted queue context [{}]", queueContext);
@@ -125,6 +124,7 @@ public class JMSPluginImpl extends AbstractBackendConnector<MapMessage, MapMessa
             try {
                 //in case the messageID is not sent by the user it will be generated
                 messageID = submit(map);
+                LOG.businessInfo(DomibusMessageCode.BUS_MSG_RECEIVED_FROM_JMS_IN_QUEUE, messageID, conversationId, jmsCorrelationID);
             } catch (final MessagingProcessingException e) {
                 if (e instanceof DuplicateMessageException) {
                     LOG.businessError(DUPLICATE_MESSAGEID, messageID);
@@ -174,7 +174,6 @@ public class JMSPluginImpl extends AbstractBackendConnector<MapMessage, MapMessa
         final String to = event.getProps().get(MessageConstants.TO_PARTY_ID);
         LOG.putMDC(DomibusLogger.MDC_TO, to);
 
-        LOG.businessInfo(DomibusMessageCode.BUS_MSG_DELIVERED_TO_JMS_OUT_QUEUE, messageId, messageEntityId, conversationId);
         LOG.debug("Delivering message [{}] for final recipient [{}]", messageId, event.getProps().get(MessageConstants.FINAL_RECIPIENT));
 
         try {
@@ -182,6 +181,7 @@ public class JMSPluginImpl extends AbstractBackendConnector<MapMessage, MapMessa
             final String queueValue = jmsPluginQueueService.getJMSQueue(queueContext, JMSPLUGIN_QUEUE_OUT, JMSPLUGIN_QUEUE_OUT_ROUTING);
             LOG.info("Sending message to queue [{}]", queueValue);
             mshToBackendTemplate.send(queueValue, new DownloadMessageCreator(event.getMessageEntityId(), queueValue));
+            LOG.businessInfo(DomibusMessageCode.BUS_MSG_DELIVERED_TO_JMS_OUT_QUEUE, messageId, messageEntityId, conversationId);
         } catch (Exception e) {
             LOG.businessError(BUS_MSG_DELIVERED_TO_JMS_OUT_QUEUE_FAILED, e);
             throw e;

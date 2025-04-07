@@ -8,6 +8,10 @@ import eu.domibus.core.ebms3.sender.ResponseResult;
 
 import javax.xml.soap.SOAPMessage;
 
+/**
+ * @author François Gautier
+ * @since 5.1.8
+ */
 public class ReliabilityDTOBuilder {
     private UserMessage userMessage;
     private UserMessageLog userMessageLog;

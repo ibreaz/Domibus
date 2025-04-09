@@ -259,7 +259,7 @@ public class PartInfoServiceImpl implements PartInfoService {
         LOG.debug("delete All Payload From partitions [{}] present in the File System", toDeletePartition);
 
         if (storageProvider.isPayloadsPersistenceInDatabaseConfigured()) {
-            LOG.info("Payloads are not from file system");
+            LOG.info("Payloads are not from file system. No deletion of payloads from the file system will be performed");
             return;
         }
         Domain currentDomain = domainContextProvider.getCurrentDomain();

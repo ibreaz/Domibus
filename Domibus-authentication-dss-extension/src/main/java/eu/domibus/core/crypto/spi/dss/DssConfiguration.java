@@ -17,6 +17,7 @@ import eu.europa.esig.dss.spi.client.http.IgnoreDataLoader;
 import eu.europa.esig.dss.spi.tsl.TrustedListsCertificateSource;
 import eu.europa.esig.dss.spi.x509.CertificateSource;
 import eu.europa.esig.dss.spi.x509.KeyStoreCertificateSource;
+import eu.europa.esig.dss.spi.x509.aia.DefaultAIASource;
 import eu.europa.esig.dss.tsl.alerts.LOTLAlert;
 import eu.europa.esig.dss.tsl.alerts.TLAlert;
 import eu.europa.esig.dss.tsl.alerts.detections.LOTLLocationChangeDetection;
@@ -186,6 +187,10 @@ public class DssConfiguration {
         certificateVerifier.setCrlSource(crlSource);
         certificateVerifier.setOcspSource(onlineOCSPSource);
         certificateVerifier.setTrustedCertSources(trustedListSource());
+
+        DefaultAIASource defaultAIASource = new DefaultAIASource();
+        defaultAIASource.setDataLoader(dataLoader);
+        certificateVerifier.setAIASource(defaultAIASource);
 
         // Default configs
         certificateVerifier.setAlertOnMissingRevocationData(new ExceptionOnStatusAlert());

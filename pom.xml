@@ -63,7 +63,7 @@
         <h2.version>2.2.224</h2.version>
         <liquibase.version>4.17.0</liquibase.version>
         <mysql.connector.java.version>8.0.32</mysql.connector.java.version>
-        <wiremock.version>2.27.2</wiremock.version>
+        <wiremock.version>3.0.0-beta-10</wiremock.version>
         <handlebars.version>4.3.1</handlebars.version>
         <dropwizard.metrics.version>4.2.17</dropwizard.metrics.version>
         <owasp.dependency.check.version>10.0.1</owasp.dependency.check.version>

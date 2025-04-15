@@ -351,7 +351,6 @@
         <cve>CVE-2024-8184</cve>
         <cve>CVE-2023-41900</cve>
     </suppress>
-
     <suppress>
         <notes><![CDATA[
    file name: json-unit-core-2.38.0.jar
@@ -360,6 +359,90 @@
         <!--dependency brought by wiremock, used in testing environment-->
         <cve>CVE-2022-45688</cve>
         <cve>CVE-2023-5072</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: accessors-smart-2.4.8.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/net\.minidev/accessors\-smart@.*$</packageUrl>
+        <!--dependency brought by wiremock, used in testing environment-->
+        <cve>CVE-2023-1370</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: jetty-alpn-server-11.0.12.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-alpn\-server@.*$</packageUrl>
+        <!--dependency brought by wiremock, used in testing environment-->
+        <cve>CVE-2023-36478</cve>
+        <cve>CVE-2024-22201</cve>
+        <cve>CVE-2024-6762</cve>
+        <cve>CVE-2024-8184</cve>
+        <cve>CVE-2023-41900</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: jetty-servlets-11.0.12.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-servlets@.*$</packageUrl>
+        <!--dependency brought by wiremock, used in testing environment-->
+        <cve>CVE-2023-36478</cve>
+        <cve>CVE-2024-22201</cve>
+        <vulnerabilityName>CVE-2024-9823</vulnerabilityName>
+        <cve>CVE-2024-6762</cve>
+        <cve>CVE-2024-8184</cve>
+        <cve>CVE-2023-41900</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: jetty-xml-11.0.12.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-xml@.*$</packageUrl>
+        <!--dependency brought by wiremock, used in testing environment-->
+        <cve>CVE-2023-36478</cve>
+        <cve>CVE-2024-22201</cve>
+        <cve>CVE-2024-6762</cve>
+        <cve>CVE-2024-8184</cve>
+        <cve>CVE-2023-41900</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: wiremock-3.0.0-beta-10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/com\.github\.tomakehurst/wiremock@.*$</packageUrl>
+        <!--used in testing environment-->
+        <cve>CVE-2023-41329</cve>
+        <cve>CVE-2023-41327</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: wiremock-3.0.0-beta-10.jar: swagger-ui-bundle.js
+   ]]></notes>
+        <packageUrl regex="true">^pkg:javascript/DOMPurify@.*$</packageUrl>
+        <!--used in testing environment-->
+        <vulnerabilityName>CVE-2024-45801</vulnerabilityName>
+        <vulnerabilityName>CVE-2024-47875</vulnerabilityName>
+        <vulnerabilityName>CVE-2024-48910</vulnerabilityName>
+        <vulnerabilityName>CVE-2025-26791</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: wiremock-3.0.0-beta-10.jar: swagger-ui-es-bundle.js
+   ]]></notes>
+        <packageUrl regex="true">^pkg:javascript/DOMPurify@.*$</packageUrl>
+        <!--used in testing environment-->
+        <vulnerabilityName>CVE-2024-45801</vulnerabilityName>
+        <vulnerabilityName>CVE-2024-47875</vulnerabilityName>
+        <vulnerabilityName>CVE-2024-48910</vulnerabilityName>
+        <vulnerabilityName>CVE-2025-26791</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: xmlunit-core-2.9.1.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.xmlunit/xmlunit\-core@.*$</packageUrl>
+        <!--dependency brought by wiremock, used in testing environment-->
+        <vulnerabilityName>CVE-2024-31573</vulnerabilityName>
     </suppress>
 
     <!-- test modules exclusions end here -->

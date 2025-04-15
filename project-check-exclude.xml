@@ -527,6 +527,17 @@
         <cve>CVE-2024-8184</cve>
         <cve>CVE-2023-41900</cve>
     </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: jetty-alpn-client-11.0.12.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-alpn\-client@.*$</packageUrl>
+        <!--dependency brought by wiremock, used in testing environment-->
+        <cve>CVE-2023-36478</cve><cve>CVE-2024-22201</cve>
+        <cve>CVE-2024-6762</cve>
+        <cve>CVE-2024-8184</cve>
+        <cve>CVE-2023-41900</cve>
+    </suppress>
 
     <!-- test modules exclusions end here -->
 

@@ -52,7 +52,7 @@ class DynamicDiscoveryServiceDefaultWireMockServerIT extends AbstractTomcatTestI
             SMPParticipantIdentifier resourceId = Mockito.mock(SMPParticipantIdentifier.class);
             SMPDocumentIdentifier subresourceId = Mockito.mock(SMPDocumentIdentifier.class);
             ConnectionException connectionException = Assertions.assertThrows(ConnectionException.class,
-                    () -> dynamicDiscoveryClient.getService().discoverEndpoint(resourceId, subresourceId, "any", "any", Collections.singletonList("any")));
+                    () -> dynamicDiscoveryClient.getService().discoverEndpoint(resourceId, subresourceId, "any", "any", "any"));
             LOG.info("Exception: {}", connectionException.toString());
             Assertions.assertTrue(connectionException.getMessage().contains("SunCertPathBuilderException: unable to find valid certification path to requested target"));
         } finally {

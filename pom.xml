@@ -6,7 +6,7 @@
 
     <groupId>eu.domibus</groupId>
     <artifactId>domibus</artifactId>
-    <version>5.0.8-PATCH-EA-PULL-CXF</version>
+    <version>5.0.8-PATCH-EA-PULL-CXF-DSS-4</version>
     <packaging>pom</packaging>
     <name>Domibus MSH</name>
     <modules>

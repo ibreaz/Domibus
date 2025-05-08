@@ -46,6 +46,16 @@ public class DomibusDssCryptoSpiIT extends AbstractDssIT {
         });
     }
 
+    @Test
+    public void verifyTrustTSLv6_811() throws Exception {
+        String[] aliases = {"cert-test-8.1.1 (sdi-8.1.1)", "sdi-8.1.1"};
+        X509Certificate[] certificateChain = loadCertificates("JKS", "keystores/testTSLv6_811.jks", aliases, "test123");
+
+        dssRefreshCommand.execute(new HashMap<>());
+
+        domibusDssCryptoProvider.verifyTrust(certificateChain, false, null, null);
+    }
+
     // In JUnit 4.1 to have a parametrized test we need a separate class
     // So it's better to do like this to keep this code similar with the version using JUnit 5
     @Test

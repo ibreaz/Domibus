@@ -33,8 +33,7 @@ import java.util.List;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_EXTENSION_IAM_AUTHENTICATION_ENABLED;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_EXTENSION_IAM_AUTHENTICATION_IDENTIFIER;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static eu.domibus.core.crypto.spi.AbstractCryptoServiceSpi.DEFAULT_AUTHENTICATION_SPI;
 
 /**
@@ -333,7 +332,7 @@ public class DomainCryptoServiceImpl implements DomainCryptoService {
     }
 
     protected Boolean isTrustValidationEnabled() {
-        return domibusPropertyProvider.getBooleanProperty(domain, DOMIBUS_EXTENSION_IAM_AUTHENTICATION_ENABLED);
+        return domibusPropertyProvider.getBooleanProperty(domain, DOMIBUS_EXTENSION_IAM_TRUST_ENABLED);
     }
 
     protected String getSpiIdentifier() {

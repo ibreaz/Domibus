@@ -126,7 +126,7 @@ public class DomainCryptoServiceImpl implements DomainCryptoService {
 
     @Override
     public void verifyTrust(PublicKey publicKey) throws WSSecurityException {
-        if(!isTrustValidationEnabled()) {
+        if (!isTrustValidationEnabled()) {
             LOG.debug("Trust verification is disabled, publicKey will not be validated at this stage");
             return;
         }
@@ -135,12 +135,10 @@ public class DomainCryptoServiceImpl implements DomainCryptoService {
 
     @Override
     public void verifyTrust(X509Certificate[] certs, boolean enableRevocation, Collection<Pattern> subjectCertConstraints, Collection<Pattern> issuerCertConstraints) throws WSSecurityException {
-
-        if(!isTrustValidationEnabled()) {
+        if (!isTrustValidationEnabled()) {
             LOG.debug("Trust verification is disabled, certificates will not be validated at this stage");
             return;
         }
-
         try {
             iamProvider.verifyTrust(certs, enableRevocation, subjectCertConstraints, issuerCertConstraints);
         } catch (AuthenticationException e) {

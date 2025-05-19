@@ -106,6 +106,9 @@
         <cve>CVE-2023-42795</cve>
         <cve>CVE-2023-45648</cve>
         <cve>CVE-2025-24813</cve>
+        <cve>CVE-2025-31651</cve>
+        <cve>CVE-2025-31650</cve>
+        <cve>CVE-2024-52316</cve>
     </suppress>
     <suppress>
         <!--Only used in testing environment-->
@@ -1014,6 +1017,8 @@
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-context\-support@.*$</packageUrl>
         <!--does not affect Domibus, it does not use disallowedFields in DataBinder-->
         <cve>CVE-2024-38820</cve>
+        <!--does not affect Domibus, it does not use disallowedFields-->
+        <vulnerabilityName>CVE-2025-22233</vulnerabilityName>
     </suppress>
 
     <suppress>

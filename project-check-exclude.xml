@@ -1036,4 +1036,21 @@
         <!-- Domibus does not log passwords -->
         <vulnerabilityName>CVE-2025-30474</vulnerabilityName>
     </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: activemq-client-5.16.7.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.activemq/activemq\-client@.*$</packageUrl>
+        <!--Domibus and JMS plugin reside on the same server-->
+        <vulnerabilityName>CVE-2025-27533</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: activemq-openwire-legacy-5.16.7.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.activemq/activemq\-openwire\-legacy@.*$</packageUrl>
+        <!--Domibus and JMS plugin reside on the same server-->
+        <vulnerabilityName>CVE-2025-27533</vulnerabilityName>
+    </suppress>
+
 </suppressions>

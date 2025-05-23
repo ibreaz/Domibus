@@ -991,6 +991,7 @@ in order to create the structure-->
         <cve>CVE-2025-31651</cve>
         <cve>CVE-2024-38286</cve>
         <cve>CVE-2025-31650</cve>
+        <cve>CVE-2024-52316</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1193,6 +1194,8 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-context@.*$</packageUrl>
         <!--Domibus does not use dissalowedFields in DataBinder-->
         <cve>CVE-2024-38820</cve>
+        <!--Domibus does not use dissalowedFields-->
+        <vulnerabilityName>CVE-2025-22233</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1209,6 +1212,23 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-context\-support@.*$</packageUrl>
         <!--Domibus does not use dissalowedFields in DataBinder-->
         <cve>CVE-2024-38820</cve>
+    </suppress>
+
+    <suppress>
+        <notes><![CDATA[
+   file name: activemq-client-5.16.7.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.activemq/activemq\-client@.*$</packageUrl>
+        <!-- Domibus and JMS plugin reside on the same server -->
+        <vulnerabilityName>CVE-2025-27533</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: activemq-openwire-legacy-5.16.7.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.activemq/activemq\-openwire\-legacy@.*$</packageUrl>
+        <!-- Domibus and JMS plugin reside on the same server -->
+        <vulnerabilityName>CVE-2025-27533</vulnerabilityName>
     </suppress>
 
 </suppressions>

@@ -109,6 +109,7 @@
         <cve>CVE-2025-31651</cve>
         <cve>CVE-2025-31650</cve>
         <cve>CVE-2024-52316</cve>
+        <vulnerabilityName>CVE-2025-46701</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -930,4 +931,13 @@
         <cve>CVE-2024-38820</cve>
     </suppress>
     <!--end - disallowedFields in DataBinder - to be removed when Spring is updated-->
+
+    <suppress>
+        <notes><![CDATA[
+   file name: commons-beanutils-1.9.4.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/commons\-beanutils/commons\-beanutils@.*$</packageUrl>
+        <!-- feature not used in Domibus, pom dependency removed in future versions -->
+        <vulnerabilityName>CVE-2025-48734</vulnerabilityName>
+    </suppress>
 </suppressions>

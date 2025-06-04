@@ -937,6 +937,7 @@
         <cve>CVE-2025-31650</cve>
         <cve>CVE-2024-52316</cve>
         <vulnerabilityName>CVE-2025-46701</vulnerabilityName>
+        <cve>CVE-2024-34750</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[

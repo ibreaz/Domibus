@@ -68,7 +68,6 @@
         <cve>CVE-2022-23181</cve>
         <cve>CVE-2022-34305</cve>
         <cve>CVE-2022-45143</cve>
-        <vulnerabilityName>CVE-2025-46701</vulnerabilityName>
     </suppress>
 
     <suppress>
@@ -937,6 +936,7 @@
         <cve>CVE-2025-31651</cve>
         <cve>CVE-2025-31650</cve>
         <cve>CVE-2024-52316</cve>
+        <vulnerabilityName>CVE-2025-46701</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[

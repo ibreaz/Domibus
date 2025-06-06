@@ -13,7 +13,7 @@ See the Licence for the specific language governing permissions and limitations 
 This product includes dynamically linked software developed by third parties which is provided under their respective licences:
 
 
-***ch.qos.logback:logback-classic:1.3.14*** 
+***ch.qos.logback:logback-classic:1.3.15*** 
 - License: EPL-1.0
 - Url: http://www.eclipse.org/legal/epl-v10.html
 - File: license/third-party-licenses/EPL-1.0.txt
@@ -24,7 +24,7 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2005 - 2024 QOS.ch (http://www.qos.ch), Ceki Gulcu, Joern Huxhorn
 
-***ch.qos.logback:logback-core:1.3.14*** 
+***ch.qos.logback:logback-core:1.3.15*** 
 - License: EPL-1.0
 - Url: http://www.eclipse.org/legal/epl-v10.html
 - File: license/third-party-licenses/EPL-1.0.txt
@@ -105,6 +105,13 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2002 - 2024 The Apache Software Foundation (https://www.apache.org/), Henri Yandell, Tim OBrien, Scott Sanders, Rodney Waldhoff, Daniel Rall, Jon S. Stevens, Gary Gregory, David Graham, Julius Davies, Thomas Neidhart, Rob Tompkins
 
+***commons-collections:commons-collections:3.2.2*** 
+- License: Apache-2.0
+- Url: http://www.apache.org/licenses/LICENSE-2.0.txt
+- File: license/third-party-licenses/Apache-2.0.txt
+- Copyright:
+  - Copyright (c) 2001 - 2024 The Apache Software Foundation (http://www.apache.org/), Stephen Colebourne, Morgan Delagrange, Matthew Hawthorne, Geir Magnusson, Craig McClanahan, Phil Steitz, Arun M. Thomas, Rodney Waldhoff, Henri Yandell, James Carman, Robert Burrell Donkin
+
 ***commons-fileupload:commons-fileupload:1.5*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
@@ -132,97 +139,6 @@ This product includes dynamically linked software developed by third parties whi
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2001 - 2024 The Apache Software Foundation (https://www.apache.org/), Jeffrey D. Brekke, Steve Cohen, Bruno D'Avanzo, Daniel F. Savarese, Rory Winston, Rory Winston, Gary Gregory
-
-***eu.europa.ec.joinup.sd-dss:dss-detailed-report-jaxb:5.13*** 
-- License: LGPL-2.1+
-- Url: https://www.gnu.org/licenses/lgpl-2.1.html
-- File: license/third-party-licenses/LGPL-2.1+.txt
-- Copyright:
-  - Copyright (c) 2024, David Naramski, Pierrick Vandenbroucke, Aleksandr Beliakov
-
-***eu.europa.ec.joinup.sd-dss:dss-document:5.13*** 
-- License: LGPL-2.1+
-- Url: https://www.gnu.org/licenses/lgpl-2.1.html
-- File: license/third-party-licenses/LGPL-2.1+.txt
-- Copyright:
-  - Copyright (c) 2024, David Naramski, Pierrick Vandenbroucke, Aleksandr Beliakov
-
-***eu.europa.ec.joinup.sd-dss:dss-enumerations:5.13*** 
-- License: LGPL-2.1+
-- Url: https://www.gnu.org/licenses/lgpl-2.1.html
-- File: license/third-party-licenses/LGPL-2.1+.txt
-- Copyright:
-  - Copyright (c) 2024, David Naramski, Pierrick Vandenbroucke, Aleksandr Beliakov
-
-***eu.europa.ec.joinup.sd-dss:dss-model:5.13*** 
-- License: LGPL-2.1+
-- Url: https://www.gnu.org/licenses/lgpl-2.1.html
-- File: license/third-party-licenses/LGPL-2.1+.txt
-- Copyright:
-  - Copyright (c) 2024, David Naramski, Pierrick Vandenbroucke, Aleksandr Beliakov
-
-***eu.europa.ec.joinup.sd-dss:dss-policy-jaxb:5.13*** 
-- License: LGPL-2.1+
-- Url: https://www.gnu.org/licenses/lgpl-2.1.html
-- File: license/third-party-licenses/LGPL-2.1+.txt
-- Copyright:
-  - Copyright (c) 2024, David Naramski, Pierrick Vandenbroucke, Aleksandr Beliakov
-
-***eu.europa.ec.joinup.sd-dss:dss-service:5.13*** 
-- License: LGPL-2.1+
-- Url: https://www.gnu.org/licenses/lgpl-2.1.html
-- File: license/third-party-licenses/LGPL-2.1+.txt
-- Copyright:
-  - Copyright (c) 2024, David Naramski, Pierrick Vandenbroucke, Aleksandr Beliakov
-
-***eu.europa.ec.joinup.sd-dss:dss-simple-report-jaxb:5.13*** 
-- License: LGPL-2.1+
-- Url: https://www.gnu.org/licenses/lgpl-2.1.html
-- File: license/third-party-licenses/LGPL-2.1+.txt
-- Copyright:
-  - Copyright (c) 2024, David Naramski, Pierrick Vandenbroucke, Aleksandr Beliakov
-
-***eu.europa.ec.joinup.sd-dss:dss-spi:5.13*** 
-- License: LGPL-2.1+
-- Url: https://www.gnu.org/licenses/lgpl-2.1.html
-- File: license/third-party-licenses/LGPL-2.1+.txt
-- Copyright:
-  - Copyright (c) 2024, David Naramski, Pierrick Vandenbroucke, Aleksandr Beliakov
-
-***eu.europa.ec.joinup.sd-dss:dss-tsl-validation:5.13*** 
-- License: LGPL-2.1+
-- Url: https://www.gnu.org/licenses/lgpl-2.1.html
-- File: license/third-party-licenses/LGPL-2.1+.txt
-- Copyright:
-  - Copyright (c) 2024, David Naramski, Pierrick Vandenbroucke, Aleksandr Beliakov
-
-***eu.europa.ec.joinup.sd-dss:dss-utils:5.13*** 
-- License: LGPL-2.1+
-- Url: https://www.gnu.org/licenses/lgpl-2.1.html
-- File: license/third-party-licenses/LGPL-2.1+.txt
-- Copyright:
-  - Copyright (c) 2024, David Naramski, Pierrick Vandenbroucke, Aleksandr Beliakov
-
-***eu.europa.ec.joinup.sd-dss:dss-utils-apache-commons:5.13*** 
-- License: LGPL-2.1+
-- Url: https://www.gnu.org/licenses/lgpl-2.1.html
-- File: license/third-party-licenses/LGPL-2.1+.txt
-- Copyright:
-  - Copyright (c) 2024, David Naramski, Pierrick Vandenbroucke, Aleksandr Beliakov
-
-***eu.europa.ec.joinup.sd-dss:dss-xades:5.13*** 
-- License: LGPL-2.1+
-- Url: https://www.gnu.org/licenses/lgpl-2.1.html
-- File: license/third-party-licenses/LGPL-2.1+.txt
-- Copyright:
-  - Copyright (c) 2024, David Naramski, Pierrick Vandenbroucke, Aleksandr Beliakov
-
-***eu.europa.ec.joinup.sd-dss:validation-policy:5.13*** 
-- License: LGPL-2.1+
-- Url: https://www.gnu.org/licenses/lgpl-2.1.html
-- File: license/third-party-licenses/LGPL-2.1+.txt
-- Copyright:
-  - Copyright (c) 2024, David Naramski, Pierrick Vandenbroucke, Aleksandr Beliakov
 
 ***io.dropwizard.metrics:metrics-core:4.2.8*** 
 - License: Apache-2.0
@@ -258,13 +174,6 @@ This product includes dynamically linked software developed by third parties whi
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2024, Tony Tam, Ron Ratovsky
-
-***jakarta.xml.bind:jakarta.xml.bind-api:2.3.3*** 
-- License: EDL-1.0
-- Url: http://www.eclipse.org/org/documents/edl-v10.php
-- File: license/third-party-licenses/EDL-1.0.txt
-- Copyright:
-  - Copyright (c) 2017 - 2024 Eclipse Foundation (https://www.eclipse.org), Roman Grigoriadi
 
 ***javax:javaee-api:8.0.1*** 
 - License: CDDL+GPLv2-with-classpath-exception
@@ -478,70 +387,70 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2002 - 2024 The Apache Software Foundation (https://www.apache.org/), Adam Murdoch, James Strachan, Mario Ivankovits, Rahul Akolkar, James Carman, Ralph Goers, Joerg Schaible, Gary Gregory, Bernd Eckenfels
 
-***org.apache.cxf:cxf-core:3.5.9*** 
+***org.apache.cxf:cxf-core:3.5.10*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
 
-***org.apache.cxf:cxf-rt-bindings-soap:3.5.9*** 
+***org.apache.cxf:cxf-rt-bindings-soap:3.5.10*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
 
-***org.apache.cxf:cxf-rt-features-logging:3.5.9*** 
+***org.apache.cxf:cxf-rt-features-logging:3.5.10*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
 
-***org.apache.cxf:cxf-rt-frontend-jaxws:3.5.9*** 
+***org.apache.cxf:cxf-rt-frontend-jaxws:3.5.10*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
 
-***org.apache.cxf:cxf-rt-security:3.5.9*** 
+***org.apache.cxf:cxf-rt-security:3.5.10*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
 
-***org.apache.cxf:cxf-rt-transports-http:3.5.9*** 
+***org.apache.cxf:cxf-rt-transports-http:3.5.10*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
 
-***org.apache.cxf:cxf-rt-transports-local:3.5.9*** 
+***org.apache.cxf:cxf-rt-transports-local:3.5.10*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
 
-***org.apache.cxf:cxf-rt-ws-policy:3.5.9*** 
+***org.apache.cxf:cxf-rt-ws-policy:3.5.10*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
 
-***org.apache.cxf:cxf-rt-ws-security:3.5.9*** 
+***org.apache.cxf:cxf-rt-ws-security:3.5.10*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
 
-***org.apache.cxf:cxf-spring-boot-starter-jaxws:3.5.9*** 
+***org.apache.cxf:cxf-spring-boot-starter-jaxws:3.5.10*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
@@ -589,13 +498,6 @@ This product includes dynamically linked software developed by third parties whi
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 1999 - 2024 The Apache Software Foundation (https://www.apache.org/), Michael Osipov, Ortwin Glueck, Oleg Kalnichevski, Asankha C. Perera, Sebastian Bazley, Erik Abele, Ant Elder, Paul Fremantle, Roland Weber, Sam Berlin, Sean C. Sullivan, Jonathan Moore, Gary Gregory, William Speirs, Karl Wright, Francois-Xavier Bonnet, Ryan Schmitt
-
-***org.apache.santuario:xmlsec:2.2.6*** 
-- License: Apache-2.0
-- Url: https://www.apache.org/licenses/LICENSE-2.0.txt
-- File: license/third-party-licenses/Apache-2.0.txt
-- Copyright:
-  - Copyright (c) 2000 - 2024 The Apache Software Foundation (https://www.apache.org/)
 
 ***org.apache.tika:tika-core:2.4.1*** 
 - License: Apache-2.0

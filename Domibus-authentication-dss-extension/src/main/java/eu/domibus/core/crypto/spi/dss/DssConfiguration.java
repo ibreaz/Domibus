@@ -475,7 +475,7 @@ public class DssConfiguration {
 
     private DSSFileLoader onlineLoader(CommonsDataLoader dataLoader) {
         FileCacheDataLoader onlineFileLoader = new FileCacheDataLoader();
-        onlineFileLoader.setCacheExpirationTime(0);
+        onlineFileLoader.setCacheExpirationTime(Long.MAX_VALUE);
         onlineFileLoader.setDataLoader(dataLoader);
         onlineFileLoader.setFileCacheDirectory(cacheDirectory());
         return onlineFileLoader;

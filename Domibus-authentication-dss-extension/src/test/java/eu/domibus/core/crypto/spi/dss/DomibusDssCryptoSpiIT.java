@@ -36,6 +36,16 @@ public class DomibusDssCryptoSpiIT extends AbstractDssIT {
     }
 
     @Test
+    public void verifyTrustValidNL() throws Exception {
+        String[] aliases = {"leaf", "ca1", "ca2", "root"};
+        X509Certificate[] certificateChain = loadCertificates("JKS", "keystores/nl.jks", aliases, "test123");
+
+        dssRefreshCommand.execute(new HashMap<>());
+
+        domibusDssCryptoProvider.verifyTrust(certificateChain, false, null, null);
+    }
+
+    @Test
     public void verifyTrustNotValid() throws Exception {
         X509Certificate[] certificateChain = loadCertificateChain("JKS", "keystores/gateway_keystore.jks", "blue_gw", "test123");
 

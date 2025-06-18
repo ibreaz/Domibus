@@ -315,10 +315,18 @@
 
     <suppress>
         <notes><![CDATA[
-   file name: spring-web-5.3.20.jar
+   file name: spring-web-5.3.xx.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-web@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--ETags are not used in Domibus-->
+        <vulnerabilityName>CVE-2024-38809</vulnerabilityName>
+        <!-- Domibus does not have Spring MVC Controller methods having a parameter annotated with with @RequestBody byte[] -->
+        <vulnerabilityName>CVE-2024-38828</vulnerabilityName>
+        <!-- Domibus does not use disallowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
+        <!-- Domibus does not use org.springframework.http.ContentDisposition -->
+        <vulnerabilityName>CVE-2025-41234</vulnerabilityName>
     </suppress>
 
     <suppress>
@@ -884,6 +892,8 @@
         <vulnerabilityName>CVE-2024-38808</vulnerabilityName>
         <!-- Domibus does not use disallowedFields in DataBinder-->
         <cve>CVE-2024-38820</cve>
+        <!-- Does not affect since the url used for earchiving is formed inside Domibus-->
+        <cve>CVE-2024-22259</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -902,18 +912,6 @@
         <packageUrl regex="true">^pkg:maven/org\.springframework\.security/spring\-security\-web@.*$</packageUrl>
         <!--Domibus does not use WebFlux-->
         <vulnerabilityName>CVE-2024-38821</vulnerabilityName>
-    </suppress>
-    <suppress>
-        <notes><![CDATA[
-   file name: spring-web-5.3.34.jar
-   ]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-web@.*$</packageUrl>
-        <!--ETags are not used in Domibus-->
-        <vulnerabilityName>CVE-2024-38809</vulnerabilityName>
-        <!-- Domibus does not have Spring MVC Controller methods having a parameter annotated with with @RequestBody byte[] -->
-        <vulnerabilityName>CVE-2024-38828</vulnerabilityName>
-        <!-- Domibus does not use disallowedFields in DataBinder-->
-        <cve>CVE-2024-38820</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -938,6 +936,8 @@
         <cve>CVE-2024-52316</cve>
         <vulnerabilityName>CVE-2025-46701</vulnerabilityName>
         <cve>CVE-2024-34750</cve>
+        <vulnerabilityName>CVE-2025-48988</vulnerabilityName>
+        <vulnerabilityName>CVE-2025-49125</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[

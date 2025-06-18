@@ -291,10 +291,15 @@
 
     <suppress>
         <notes><![CDATA[
-   file name: spring-aop-5.3.20.jar
+   file name: spring-aop-5.3.xx.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-aop@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--Domibus does not use dissalowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
+        <!-- Does not affect since the url used for earchiving is formed inside Domibus-->
+        <cve>CVE-2024-22259</cve>
+
     </suppress>
 
     <suppress>
@@ -1063,14 +1068,6 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-xml@.*$</packageUrl>
         <!-- used in testing environment -->
         <cve>CVE-2024-6763</cve>
-    </suppress>
-    <suppress>
-        <notes><![CDATA[
-   file name: spring-aop-5.3.32.jar
-   ]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-aop@.*$</packageUrl>
-        <!--Domibus does not use dissalowedFields in DataBinder-->
-        <cve>CVE-2024-38820</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[

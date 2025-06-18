@@ -1084,6 +1084,8 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-jcl@.*$</packageUrl>
         <!--Domibus does not use dissalowedFields in DataBinder-->
         <cve>CVE-2024-38820</cve>
+        <!-- Does not affect since the url used for earchiving is formed inside Domibus-->
+        <cve>CVE-2024-22259</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[

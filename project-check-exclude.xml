@@ -261,13 +261,17 @@
 
     <suppress>
         <notes><![CDATA[
-   file name: spring-tx-5.3.20.jar
+   file name: spring-tx-5.3.xx.jar
    ]]></notes>
         <!--
         see EDELIVERY-9237 (vulnerability CVE-2016-1000027 not affecting the project or affecting probability is low)
         -->
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-tx@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--Domibus does not use dissalowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
+        <!-- Does not affect since the url used for earchiving is formed inside Domibus-->
+        <cve>CVE-2024-22259</cve>
     </suppress>
 
     <suppress>
@@ -1029,14 +1033,6 @@ in order to create the structure-->
     </suppress>
     <suppress>
         <notes><![CDATA[
-   file name: spring-tx-5.3.32.jar
-   ]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-tx@.*$</packageUrl>
-        <!--Domibus does not use dissalowedFields in DataBinder-->
-        <cve>CVE-2024-38820</cve>
-    </suppress>
-    <suppress>
-        <notes><![CDATA[
    file name: tomcat-embed-websocket-9.0.xx.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.tomcat\.embed/tomcat\-embed\-websocket@.*$</packageUrl>
@@ -1222,6 +1218,14 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.apache\.activemq/activemq\-openwire\-legacy@.*$</packageUrl>
         <!-- Domibus and JMS plugin reside on the same server -->
         <vulnerabilityName>CVE-2025-27533</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: commons-beanutils-1.9.4.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/commons\-beanutils/commons\-beanutils@.*$</packageUrl>
+        <!-- feature used directly by Domibus only in testing scope in the Domibus-MSH-jms-weblogic project, in the other projects it is brought as a transitive dependency of opencsv -->
+        <vulnerabilityName>CVE-2025-48734</vulnerabilityName>
     </suppress>
 
 </suppressions>

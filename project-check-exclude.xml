@@ -402,7 +402,7 @@
         <cve>CVE-2024-38820</cve>
         <!--Domibus does not have a Spring MVC controller method with a @RequestBody byte[] parameter-->
         <vulnerabilityName>CVE-2024-38828</vulnerabilityName>
-        <!-- Domibus does not useorg.springframework.http.ContentDisposition -->
+        <!-- Domibus does not use org.springframework.http.ContentDisposition -->
         <vulnerabilityName>CVE-2025-41234</vulnerabilityName>
     </suppress>
 

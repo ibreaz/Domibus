@@ -261,32 +261,50 @@
 
     <suppress>
         <notes><![CDATA[
-   file name: spring-tx-5.3.20.jar
+   file name: spring-tx-5.3.xx.jar
    ]]></notes>
         <!--
         see EDELIVERY-9237 (vulnerability CVE-2016-1000027 not affecting the project or affecting probability is low)
         -->
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-tx@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--Domibus does not use dissalowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
+        <!-- Does not affect since the url used for earchiving is formed inside Domibus-->
+        <cve>CVE-2024-22259</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
     </suppress>
 
     <suppress>
         <notes><![CDATA[
-   file name: spring-core-5.3.20.jar
+   file name: spring-core-5.3.xx.jar
    ]]></notes>
         <!--
         see EDELIVERY-9237 (vulnerability CVE-2016-1000027 not affecting the project or affecting probability is low)
         -->
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-core@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--does not affect Domibus, it does not use disallowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
+        <!-- Does not affect since the url used for earchiving is formed inside Domibus-->
+        <cve>CVE-2024-22259</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
     </suppress>
 
     <suppress>
         <notes><![CDATA[
-   file name: spring-aop-5.3.20.jar
+   file name: spring-aop-5.3.xx.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-aop@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--Domibus does not use dissalowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
+        <!-- Does not affect since the url used for earchiving is formed inside Domibus-->
+        <cve>CVE-2024-22259</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
     </suppress>
 
     <suppress>
@@ -299,10 +317,17 @@
 
     <suppress>
         <notes><![CDATA[
-   file name: spring-jms-5.3.20.jar
+   file name: spring-jms-5.3.xx.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-jms@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--Domibus does not use dissalowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
+        <!--UriComponentsBuilder is used in EArchiving to create a path based on a batchId, which is Domibus internal - does not affect
+                                   since the batchId is internally controlled by Domibus-->
+        <vulnerabilityName>CVE-2024-22259</vulnerabilityName>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <vulnerabilityName>CVE-2024-38808</vulnerabilityName>
     </suppress>
 
     <suppress>
@@ -315,10 +340,24 @@
 
     <suppress>
         <notes><![CDATA[
-   file name: spring-web-5.3.20.jar
+   file name: spring-web-5.3.xx.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-web@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--ETags are not used in Domibus-->
+        <vulnerabilityName>CVE-2024-38809</vulnerabilityName>
+        <!--UriComponentsBuilder is used in EArchiving to create a path based on a batchId, which is Domibus internal - does not affect
+									since the batchId is internally controlled by Domibus-->
+        <vulnerabilityName>CVE-2024-22259</vulnerabilityName>
+        <vulnerabilityName>CVE-2024-22262</vulnerabilityName>
+        <!--Domibus does not have Spring MVC Controller methods having a parameter annotated with with @RequestBody byte[]-->
+        <vulnerabilityName>CVE-2024-38828</vulnerabilityName>
+        <!--Domibus does not use dissalowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
+        <!-- Domibus does not use org.springframework.http.ContentDisposition -->
+        <vulnerabilityName>CVE-2025-41234</vulnerabilityName>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
     </suppress>
 
     <suppress>
@@ -335,6 +374,10 @@
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-test@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!-- Does not affect since the url used for earchiving is formed inside Domibus-->
+        <cve>CVE-2024-22259</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
     </suppress>
 
     <suppress>
@@ -347,10 +390,18 @@
 
     <suppress>
         <notes><![CDATA[
-   file name: spring-webmvc-5.3.20.jar
+   file name: spring-webmvc-5.3.xx.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-webmvc@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--Not affecting Domibus since WebMvc.fn and Webflux.fn are not used-->
+        <vulnerabilityName>CVE-2024-38816</vulnerabilityName>
+        <!--Domibus does not use dissalowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
+        <!-- Does not affect since the url used for earchiving is formed inside Domibus-->
+        <cve>CVE-2024-22259</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
     </suppress>
 
     <suppress>
@@ -371,10 +422,16 @@
 
     <suppress>
         <notes><![CDATA[
-   file name: spring-expression-5.3.20.jar
+   file name: spring-expression-5.3.xx.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-expression@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <vulnerabilityName>CVE-2024-38808</vulnerabilityName>
+        <!--does not affect Domibus, it does not use disallowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
+        <!-- Does not affect since the url used for earchiving is formed inside Domibus-->
+        <cve>CVE-2024-22259</cve>
     </suppress>
 
     <suppress>
@@ -906,24 +963,6 @@ in order to create the structure-->
     </suppress>
     <suppress>
         <notes><![CDATA[
-   file name: spring-core-5.3.32.jar
-   ]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-core@.*$</packageUrl>
-        <!--does not affect Domibus, it does not use disallowedFields in DataBinder-->
-        <cve>CVE-2024-38820</cve>
-    </suppress>
-    <suppress>
-        <notes><![CDATA[
-   file name: spring-expression-5.3.32.jar
-   ]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-expression@.*$</packageUrl>
-        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
-        <vulnerabilityName>CVE-2024-38808</vulnerabilityName>
-        <!--does not affect Domibus, it does not use disallowedFields in DataBinder-->
-        <cve>CVE-2024-38820</cve>
-    </suppress>
-    <suppress>
-        <notes><![CDATA[
    file name: spring-security-core-5.7.11.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework\.security/spring\-security\-core@.*$</packageUrl>
@@ -948,32 +987,6 @@ in order to create the structure-->
     </suppress>
     <suppress>
         <notes><![CDATA[
-   file name: spring-web-5.3.32.jar
-   ]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-web@.*$</packageUrl>
-        <!--ETags are not used in Domibus-->
-        <vulnerabilityName>CVE-2024-38809</vulnerabilityName>
-        <!--UriComponentsBuilder is used in EArchiving to create a path based on a batchId, which is Domibus internal - does not affect
-									since the batchId is internally controlled by Domibus-->
-        <vulnerabilityName>CVE-2024-22259</vulnerabilityName>
-        <vulnerabilityName>CVE-2024-22262</vulnerabilityName>
-        <!--Domibus does not have Spring MVC Controller methods having a parameter annotated with with @RequestBody byte[]-->
-        <vulnerabilityName>CVE-2024-38828</vulnerabilityName>
-        <!--Domibus does not use dissalowedFields in DataBinder-->
-        <cve>CVE-2024-38820</cve>
-    </suppress>
-    <suppress>
-        <notes><![CDATA[
-   file name: spring-webmvc-5.3.32.jar
-   ]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-webmvc@.*$</packageUrl>
-        <!--Not affecting Domibus since WebMvc.fn and Webflux.fn are not used-->
-        <vulnerabilityName>CVE-2024-38816</vulnerabilityName>
-        <!--Domibus does not use dissalowedFields in DataBinder-->
-        <cve>CVE-2024-38820</cve>
-    </suppress>
-    <suppress>
-        <notes><![CDATA[
    file name: tar:4.4.18
    ]]></notes>
         <packageUrl regex="true">^pkg:npm/tar@.*$</packageUrl>
@@ -983,7 +996,7 @@ in order to create the structure-->
     </suppress>
     <suppress>
         <notes><![CDATA[
-   file name: tomcat-embed-core-9.0.85.jar
+   file name: tomcat-embed-core-9.0.xx.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.tomcat\.embed/tomcat\-embed\-core@.*$</packageUrl>
         <!--used in testing environment-->
@@ -994,6 +1007,9 @@ in order to create the structure-->
         <cve>CVE-2024-52316</cve>
         <cve>CVE-2024-23672</cve>
         <cve>CVE-2024-24549</cve>
+        <vulnerabilityName>CVE-2025-48988</vulnerabilityName>
+        <vulnerabilityName>CVE-2025-49125</vulnerabilityName>
+        <cve>CVE-2024-34750</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1042,15 +1058,7 @@ in order to create the structure-->
     </suppress>
     <suppress>
         <notes><![CDATA[
-   file name: spring-tx-5.3.32.jar
-   ]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-tx@.*$</packageUrl>
-        <!--Domibus does not use dissalowedFields in DataBinder-->
-        <cve>CVE-2024-38820</cve>
-    </suppress>
-    <suppress>
-        <notes><![CDATA[
-   file name: tomcat-embed-websocket-9.0.85.jar
+   file name: tomcat-embed-websocket-9.0.xx.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.tomcat\.embed/tomcat\-embed\-websocket@.*$</packageUrl>
         <!-- used in testing environment -->
@@ -1061,6 +1069,7 @@ in order to create the structure-->
         <cve>CVE-2024-23672</cve>
         <cve>CVE-2024-24549</cve>
         <cve>CVE-2024-52316</cve>
+        <cve>CVE-2024-34750</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1082,14 +1091,6 @@ in order to create the structure-->
     </suppress>
     <suppress>
         <notes><![CDATA[
-   file name: spring-aop-5.3.32.jar
-   ]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-aop@.*$</packageUrl>
-        <!--Domibus does not use dissalowedFields in DataBinder-->
-        <cve>CVE-2024-38820</cve>
-    </suppress>
-    <suppress>
-        <notes><![CDATA[
    file name: jetty-http-9.2.28.v20190418.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-http@.*$</packageUrl>
@@ -1103,6 +1104,10 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-jcl@.*$</packageUrl>
         <!--Domibus does not use dissalowedFields in DataBinder-->
         <cve>CVE-2024-38820</cve>
+        <!-- Does not affect since the url used for earchiving is formed inside Domibus-->
+        <cve>CVE-2024-22259</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1111,14 +1116,6 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-util@.*$</packageUrl>
         <!-- used in testing environment -->
         <cve>CVE-2024-6763</cve>
-    </suppress>
-    <suppress>
-        <notes><![CDATA[
-   file name: spring-jms-5.3.32.jar
-   ]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-jms@.*$</packageUrl>
-        <!--Domibus does not use dissalowedFields in DataBinder-->
-        <cve>CVE-2024-38820</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1135,6 +1132,10 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-orm@.*$</packageUrl>
         <!--Domibus does not use dissalowedFields in DataBinder-->
         <cve>CVE-2024-38820</cve>
+        <!-- Does not affect since the url used for earchiving is formed inside Domibus-->
+        <cve>CVE-2024-22259</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1151,6 +1152,10 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-jdbc@.*$</packageUrl>
         <!--Domibus does not use dissalowedFields in DataBinder-->
         <cve>CVE-2024-38820</cve>
+        <!-- Does not affect since the url used for earchiving is formed inside Domibus-->
+        <cve>CVE-2024-22259</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1183,6 +1188,10 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-beans@.*$</packageUrl>
         <!--Domibus does not use dissalowedFields in DataBinder-->
         <cve>CVE-2024-38820</cve>
+        <!-- Does not affect since the url used for earchiving is formed inside Domibus-->
+        <cve>CVE-2024-22259</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1201,6 +1210,10 @@ in order to create the structure-->
         <cve>CVE-2024-38820</cve>
         <!--Domibus does not use dissalowedFields-->
         <vulnerabilityName>CVE-2025-22233</vulnerabilityName>
+        <!-- Does not affect since the url used for earchiving is formed inside Domibus-->
+        <cve>CVE-2024-22259</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1209,6 +1222,10 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-messaging@.*$</packageUrl>
         <!--Domibus does not use dissalowedFields in DataBinder-->
         <cve>CVE-2024-38820</cve>
+        <!-- Does not affect since the url used for earchiving is formed inside Domibus-->
+        <cve>CVE-2024-22259</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1217,6 +1234,10 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-context\-support@.*$</packageUrl>
         <!--Domibus does not use dissalowedFields in DataBinder-->
         <cve>CVE-2024-38820</cve>
+        <!-- Does not affect since the url used for earchiving is formed inside Domibus-->
+        <cve>CVE-2024-22259</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
     </suppress>
 
     <suppress>
@@ -1234,6 +1255,14 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.apache\.activemq/activemq\-openwire\-legacy@.*$</packageUrl>
         <!-- Domibus and JMS plugin reside on the same server -->
         <vulnerabilityName>CVE-2025-27533</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: commons-beanutils-1.9.4.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/commons\-beanutils/commons\-beanutils@.*$</packageUrl>
+        <!-- feature used directly by Domibus only in testing scope in the Domibus-MSH-jms-weblogic project, in the other projects it is brought as a transitive dependency of opencsv -->
+        <vulnerabilityName>CVE-2025-48734</vulnerabilityName>
     </suppress>
 
 </suppressions>

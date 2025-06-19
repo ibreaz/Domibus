@@ -272,6 +272,8 @@
         <cve>CVE-2024-38820</cve>
         <!-- Does not affect since the url used for earchiving is formed inside Domibus-->
         <cve>CVE-2024-22259</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
     </suppress>
 
     <suppress>
@@ -393,6 +395,8 @@
         <cve>CVE-2024-38820</cve>
         <!-- Does not affect since the url used for earchiving is formed inside Domibus-->
         <cve>CVE-2024-22259</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
     </suppress>
 
     <suppress>
@@ -1121,6 +1125,10 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-orm@.*$</packageUrl>
         <!--Domibus does not use dissalowedFields in DataBinder-->
         <cve>CVE-2024-38820</cve>
+        <!-- Does not affect since the url used for earchiving is formed inside Domibus-->
+        <cve>CVE-2024-22259</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[

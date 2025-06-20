@@ -356,10 +356,14 @@
 
     <suppress>
         <notes><![CDATA[
-   file name: spring-jdbc-5.3.20.jar
+   file name: spring-jdbc-5.3.xx.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-jdbc@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--Domibus does not use disallowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
     </suppress>
 
     <suppress>
@@ -1051,14 +1055,6 @@
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-webapp@.*$</packageUrl>
         <!--Used in testing environment-->
         <cve>CVE-2024-6763</cve>
-    </suppress>
-    <suppress>
-        <notes><![CDATA[
-   file name: spring-jdbc-5.3.34.jar
-   ]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-jdbc@.*$</packageUrl>
-        <!--Domibus does not use disallowedFields in DataBinder-->
-        <cve>CVE-2024-38820</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[

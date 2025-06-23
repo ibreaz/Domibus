@@ -66,7 +66,7 @@ public class OngoingMessagesSanitizingWorker  extends DomibusQuartzJobBean {
 
     protected void executeJob() {
         if (!configurationDAO.configurationExists()) {
-            LOG.debug("Missing pMode configuration.");
+            LOG.warn("Missing pMode configuration.");
             return;
         }
 

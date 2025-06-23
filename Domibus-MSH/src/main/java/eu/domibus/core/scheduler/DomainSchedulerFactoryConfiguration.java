@@ -676,6 +676,12 @@ public class DomainSchedulerFactoryConfiguration {
         properties.setProperty("org.quartz.jobStore.isClustered", domibusPropertyProvider.getProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DEPLOYMENT_CLUSTERED));
         properties.setProperty("org.quartz.jobStore.clusterCheckinInterval", "20000");
         properties.setProperty("org.quartz.jobStore.useProperties", "false");
+        // Setting acquireTriggersWithinLock to true ensures that only one node in the cluster can acquire triggers at a time,
+        // which is essential for preventing duplicate job execution in a clustered environment.
+        // The isClustered property alone doesn't guarantee that a job will run on only one node in the cluster.
+        // TODO IB !!!! !!!! re-enable this one
+//        properties.setProperty("org.quartz.jobStore.acquireTriggersWithinLock", "true");
+
         properties.setProperty("org.quartz.scheduler.instanceId", "AUTO");
         properties.setProperty("org.quartz.scheduler.jmx.export", "false");
         properties.setProperty("org.quartz.threadExecutor.class", DomibusQuartzThreadExecutor.class.getCanonicalName());

@@ -19,7 +19,7 @@ import java.security.KeyStore;
  * @since 4.0
  */
 @DisallowConcurrentExecution
-public class SaveCertificateAndLogRevocationJob extends DomibusQuartzJobBean {
+public class SaveCertificateAndLogRevocationJob extends DomibusQuartzJobBean { //every 1h
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(SaveCertificateAndLogRevocationJob.class);
 
@@ -34,7 +34,6 @@ public class SaveCertificateAndLogRevocationJob extends DomibusQuartzJobBean {
 
     @Override
     protected void executeJob(JobExecutionContext context, Domain domain) {
-        LOG.info("Checking certificate expiration");
         try {
             final KeyStore trustStore = multiDomainCertificateProvider.getTrustStore(domain);
             final KeyStore keyStore = multiDomainCertificateProvider.getKeyStore(domain);

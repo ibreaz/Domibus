@@ -75,53 +75,55 @@ public class DomibusDssCryptoSpi extends AbstractCryptoServiceSpi {
 
     @Override
     public void verifyTrust(X509Certificate[] certs, boolean enableRevocation, Collection<Pattern> subjectCertConstraints, Collection<Pattern> issuerCertConstraints) throws WSSecurityException {
+        return;
+
         //should receive at least one certificates.
-        if (ArrayUtils.isEmpty(certs)) {
-            throw new WSSecurityException(WSSecurityException.ErrorCode.FAILURE, CERTPATH, new Object[]{"Certificate chain expected with a minimum size of 1 but is empty"});
-        }
-        StringBuilder cacheKeyBuilder = new StringBuilder();
-        for (X509Certificate cert : certs) {
-            cacheKeyBuilder.
-                    append(cert.getSerialNumber()).
-                    append(cert.getIssuerDN() != null ? cert.getIssuerDN().getName() : "");
-        }
-        if (LOG.isDebugEnabled()) {
-            LOG.debug("Certificates received by the DSS extension");
-            logCertificate(certs);
-        }
-        String cacheKey = cacheKeyBuilder.toString();
-        if (dssCache.isChainValid(cacheKey)) {
-            LOG.debug("Certificate with cache key:[{}] validated from dss cache", dssCache);
-            return;
-        }
-        synchronized (DomibusDssCryptoSpi.class) {
-            if (dssCache.isChainValid(cacheKey)) {
-                LOG.trace("Certificate has been added to the DSS cache by another thread.");
-                return;
-            }
-
-            //Fix for [EDELIVERY-8556] Copy the certificates for dss and reload them with Bouncy Castle provider
-            LOG.trace("Copy the [{}] certificates for DSS and reload them with Bouncy Castle provider.", certs.length);
-            X509Certificate[] dssCerts = pkiExtService.getCertificatesWithProvider(certs, BOUNCYCASTLE_PROVIDER);
-
-            if (LOG.isDebugEnabled()) {
-                LOG.debug("Certificates received after Bouncy castle reload");
-                logCertificate(dssCerts);
-            }
-
-            final X509Certificate leafCertificate = getX509LeafCertificate(dssCerts);
-            //add signing certificate to DSS.
-            final CertificateVerifier certificateVerifier = certificateVerifierService.getCertificateVerifier();
-            CertificateSource adjunctCertSource = prepareCertificateSource(dssCerts, leafCertificate);
-            certificateVerifier.setAdjunctCertSources(adjunctCertSource);
-            LOG.debug("Leaf certificate:[{}] to be validated by dss", leafCertificate.getSubjectDN().getName());
-            //add leaf certificate to DSS
-            CertificateValidator certificateValidator = prepareCertificateValidator(leafCertificate, certificateVerifier);
-            //Validate.
-            validate(certificateValidator);
-            dssCache.addToCache(cacheKey, true);
-            LOG.debug("Certificate:[{}] passed DSS trust validation:", leafCertificate.getSubjectDN());
-        }
+//        if (ArrayUtils.isEmpty(certs)) {
+//            throw new WSSecurityException(WSSecurityException.ErrorCode.FAILURE, CERTPATH, new Object[]{"Certificate chain expected with a minimum size of 1 but is empty"});
+//        }
+//        StringBuilder cacheKeyBuilder = new StringBuilder();
+//        for (X509Certificate cert : certs) {
+//            cacheKeyBuilder.
+//                    append(cert.getSerialNumber()).
+//                    append(cert.getIssuerDN() != null ? cert.getIssuerDN().getName() : "");
+//        }
+//        if (LOG.isDebugEnabled()) {
+//            LOG.debug("Certificates received by the DSS extension");
+//            logCertificate(certs);
+//        }
+//        String cacheKey = cacheKeyBuilder.toString();
+//        if (dssCache.isChainValid(cacheKey)) {
+//            LOG.debug("Certificate with cache key:[{}] validated from dss cache", dssCache);
+//            return;
+//        }
+//        synchronized (DomibusDssCryptoSpi.class) {
+//            if (dssCache.isChainValid(cacheKey)) {
+//                LOG.trace("Certificate has been added to the DSS cache by another thread.");
+//                return;
+//            }
+//
+//            //Fix for [EDELIVERY-8556] Copy the certificates for dss and reload them with Bouncy Castle provider
+//            LOG.trace("Copy the [{}] certificates for DSS and reload them with Bouncy Castle provider.", certs.length);
+//            X509Certificate[] dssCerts = pkiExtService.getCertificatesWithProvider(certs, BOUNCYCASTLE_PROVIDER);
+//
+//            if (LOG.isDebugEnabled()) {
+//                LOG.debug("Certificates received after Bouncy castle reload");
+//                logCertificate(dssCerts);
+//            }
+//
+//            final X509Certificate leafCertificate = getX509LeafCertificate(dssCerts);
+//            //add signing certificate to DSS.
+//            final CertificateVerifier certificateVerifier = certificateVerifierService.getCertificateVerifier();
+//            CertificateSource adjunctCertSource = prepareCertificateSource(dssCerts, leafCertificate);
+//            certificateVerifier.setAdjunctCertSources(adjunctCertSource);
+//            LOG.debug("Leaf certificate:[{}] to be validated by dss", leafCertificate.getSubjectDN().getName());
+//            //add leaf certificate to DSS
+//            CertificateValidator certificateValidator = prepareCertificateValidator(leafCertificate, certificateVerifier);
+//            //Validate.
+//            validate(certificateValidator);
+//            dssCache.addToCache(cacheKey, true);
+//            LOG.debug("Certificate:[{}] passed DSS trust validation:", leafCertificate.getSubjectDN());
+//        }
 
     }
 

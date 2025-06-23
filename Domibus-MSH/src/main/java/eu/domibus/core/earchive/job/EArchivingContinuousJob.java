@@ -29,7 +29,7 @@ public class EArchivingContinuousJob extends DomibusQuartzJobBean {
     @Override
     protected void executeJob(JobExecutionContext context, Domain domain) throws JobExecutionException {
         if (!configurationDAO.configurationExists()) {
-            LOG.debug("Missing pMode configuration.");
+            LOG.warn("Missing pMode configuration.");
             return;
         }
         eArchiveBatchService.startBatch(domain, EArchiveRequestType.CONTINUOUS);

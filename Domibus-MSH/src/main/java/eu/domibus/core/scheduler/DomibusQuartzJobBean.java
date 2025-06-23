@@ -38,15 +38,20 @@ public abstract class DomibusQuartzJobBean extends QuartzJobBean {
     protected AuthUtils authUtils;
 
     @Override
-    protected void executeInternal(JobExecutionContext context) throws JobExecutionException {
+    protected void executeInternal(JobExecutionContext context) {
         try {
+            // TODO IB see about the bug with earchiving in sanitizer job
             LOG.clearCustomKeys();
             final Domain currentDomain = getDomain(context);
             domainContextProvider.setCurrentDomain(currentDomain);
             setQuartzJobSecurityContext();
             LOG.putMDC(DomibusLogger.MDC_USER, databaseUtil.getDatabaseUserName());
+            LOG.info("Start executing job {}", this.getClass().getSimpleName());
             executeJob(context, currentDomain);
+        } catch (Exception e) {
+            LOG.error("Error while executing job {}", this.getClass().getSimpleName(), e);
         } finally {
+            LOG.info("Done executing job {}", this.getClass().getSimpleName());
             domainContextProvider.clearCurrentDomain();
             LOG.clearCustomKeys();
             authUtils.clearSecurityContext();

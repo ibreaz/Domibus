@@ -6,7 +6,7 @@
     <parent>
         <groupId>eu.domibus</groupId>
         <artifactId>domibus</artifactId>
-        <version>5.0.8-PATCH-EA-PULL-CXF-DSS-4</version>
+        <version>5.0.8-PATCH-5</version>
     </parent>
 
     <artifactId>domibus-MSH-tomcat</artifactId>

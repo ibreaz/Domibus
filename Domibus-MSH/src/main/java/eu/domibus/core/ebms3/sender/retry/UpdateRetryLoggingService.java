@@ -117,7 +117,7 @@ public class UpdateRetryLoggingService {
     @Transactional
     public boolean failIfExpired(UserMessage userMessage, final @NotNull LegConfiguration legConfiguration) {
         final String messageId = userMessage.getMessageId();
-        UserMessageLog userMessageLog = userMessageLogDao.findByMessageId(messageId, MSHRole.SENDING);
+        UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(userMessage.getEntityId());
 
         boolean expired = isExpired(legConfiguration, userMessageLog);
         if (!expired) {
@@ -131,9 +131,8 @@ public class UpdateRetryLoggingService {
 
     @Transactional
     public boolean failIfInvalidConfig(UserMessage userMessage, final LegConfiguration legConfiguration) {
-        final String messageId = userMessage.getMessageId();
-        UserMessageLog userMessageLog = userMessageLogDao.findByMessageId(messageId, MSHRole.SENDING);
         if (legConfiguration == null) {
+            UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(userMessage.getEntityId());
             setMessageFailed(userMessage, userMessageLog);
             return true;
         }

@@ -22,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.List;
 
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_RETRY_MAX_MESSAGE_COUNT;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_RETRY_TIMEOUT_DELAY;
 import static java.util.concurrent.TimeUnit.MINUTES;
 
@@ -123,8 +124,9 @@ public class RetryDefaultService implements RetryService {
         long minEntityId = dateUtil.getMinEntityId(MINUTES.toSeconds(maxRetryTimeout + retryTimeoutDelay));
         long maxEntityId = dateUtil.getMaxEntityId(0);
 
-        LOG.trace("minEntityId [{}], maxEntityId [{}]", minEntityId, maxEntityId);
-        final List<Long> messageEntityIdsToSend = userMessageLogDao.findRetryMessages(minEntityId, maxEntityId);
+        int maxMessageCount = domibusPropertyProvider.getIntegerProperty(DOMIBUS_MSH_RETRY_MAX_MESSAGE_COUNT);
+        LOG.trace("minEntityId [{}], maxEntityId [{}], maxMessageCount [{}]", minEntityId, maxEntityId, maxMessageCount);
+        final List<Long> messageEntityIdsToSend = userMessageLogDao.findRetryMessages(minEntityId, maxEntityId, maxMessageCount);
         if (messageEntityIdsToSend.isEmpty()) {
             LOG.trace("No message found to be resend");
             return result;

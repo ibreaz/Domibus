@@ -1,5 +1,6 @@
 package eu.domibus.core.ebms3.sender.retry;
 
+import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.property.DomibusPropertyProvider;
@@ -95,6 +96,10 @@ public class RetryDefaultService implements RetryService {
         }
         LOG.trace("Enqueueing message for retrial [{}]", userMessage.getMessageId());
         final UserMessageLog userMessageLog = userMessageLogDao.findByEntityIdSafely(messageEntityId);
+        if (userMessageLog.getMessageStatus() != MessageStatus.WAITING_FOR_RETRY && userMessageLog.getMessageStatus() != MessageStatus.SEND_ENQUEUED) {
+            LOG.debug("Message [{}] not scheduled for retry, current status is [{}]", userMessage.getMessageId(), userMessageLog.getMessageStatus());
+            return false;
+        }
 
         final LegConfiguration legConfiguration = updateRetryLoggingService.getLegConfiguration(userMessage);
 

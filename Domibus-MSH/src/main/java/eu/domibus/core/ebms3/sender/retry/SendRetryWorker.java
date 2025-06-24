@@ -36,7 +36,6 @@ public class SendRetryWorker extends DomibusQuartzJobBean {
     @Autowired
     private ConfigurationDAO configurationDAO;
 
-
     @Override
     protected void executeJob(final JobExecutionContext context, final Domain domain) throws JobExecutionException {
         if (!configurationDAO.configurationExists()) {
@@ -44,12 +43,16 @@ public class SendRetryWorker extends DomibusQuartzJobBean {
             return;
         }
 
-        final List<Long> messagesNotAlreadyQueued = retryService.getMessagesNotAlreadyScheduled();
+        try {
+            final List<Long> messagesNotAlreadyQueued = retryService.getMessagesNotAlreadyScheduled();
 
         LOG.info("There are [{}] retry messages", messagesNotAlreadyQueued.size());
 
-        for (final Long messageEntityId : messagesNotAlreadyQueued) {
-            retryService.enqueueMessage(messageEntityId);
+            for (final Long messageEntityId : messagesNotAlreadyQueued) {
+                retryService.enqueueMessage(messageEntityId);
+            }
+        } catch (Exception e) {
+            LOG.error("Error while enqueueing messages.", e);
         }
     }
 

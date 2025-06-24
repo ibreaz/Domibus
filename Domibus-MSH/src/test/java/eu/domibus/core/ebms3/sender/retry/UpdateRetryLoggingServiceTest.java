@@ -444,7 +444,7 @@ public class UpdateRetryLoggingServiceTest {
         }};
 
         //tested method
-        boolean result = updateRetryLoggingService.failIfExpired(userMessage, legConfiguration);
+        boolean result = updateRetryLoggingService.failIfExpired(userMessage, userMessageLog, legConfiguration);
         Assert.assertTrue(result);
 
         new FullVerifications(updateRetryLoggingService) {{
@@ -481,7 +481,7 @@ public class UpdateRetryLoggingServiceTest {
         }};
 
         //tested method
-        boolean result = updateRetryLoggingService.failIfExpired(userMessage, legConfiguration);
+        boolean result = updateRetryLoggingService.failIfExpired(userMessage, userMessageLog, legConfiguration);
         Assert.assertFalse(result);
 
         new FullVerifications() {{

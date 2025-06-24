@@ -94,21 +94,21 @@ public class RetryDefaultService implements RetryService {
             return false;
         }
         LOG.trace("Enqueueing message for retrial [{}]", userMessage.getMessageId());
+        final UserMessageLog userMessageLog = userMessageLogDao.findByEntityIdSafely(messageEntityId);
 
         final LegConfiguration legConfiguration = updateRetryLoggingService.getLegConfiguration(userMessage);
 
-        boolean invalidConfig = updateRetryLoggingService.failIfInvalidConfig(userMessage, legConfiguration);
+        boolean invalidConfig = updateRetryLoggingService.failIfInvalidConfig(userMessage, userMessageLog, legConfiguration);
         if (invalidConfig) {
             LOG.warn("Message was not enqueued: invalid LegConfiguration for message [{}]", userMessage.getMessageId());
             return false;
         }
 
-        boolean setAsExpired = updateRetryLoggingService.failIfExpired(userMessage, legConfiguration);
+        boolean setAsExpired = updateRetryLoggingService.failIfExpired(userMessage, userMessageLog, legConfiguration);
         if (setAsExpired) {
             LOG.debug("Message [{}] was marked as expired", userMessage.getMessageId());
             return false;
         }
-        final UserMessageLog userMessageLog = userMessageLogDao.findByEntityIdSafely(messageEntityId);
         userMessageService.scheduleSending(userMessage, userMessageLog);
         return true;
     }

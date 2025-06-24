@@ -133,10 +133,10 @@ public class RetryDefaultServiceTest {
             updateRetryLoggingService.getLegConfiguration(userMessage);
             result = legConfiguration;
 
-            updateRetryLoggingService.failIfInvalidConfig(userMessage, legConfiguration);
+            updateRetryLoggingService.failIfInvalidConfig(userMessage, userMessageLog, legConfiguration);
             result = false;
 
-            updateRetryLoggingService.failIfExpired(userMessage, legConfiguration);
+            updateRetryLoggingService.failIfExpired(userMessage, userMessageLog, legConfiguration);
             result = true;
 
             userMessage.isSourceMessage();
@@ -169,10 +169,10 @@ public class RetryDefaultServiceTest {
             updateRetryLoggingService.getLegConfiguration(userMessage);
             result = legConfiguration;
 
-            updateRetryLoggingService.failIfInvalidConfig(userMessage, legConfiguration);
+            updateRetryLoggingService.failIfInvalidConfig(userMessage, userMessageLog, legConfiguration);
             result = false;
 
-            updateRetryLoggingService.failIfExpired(userMessage, legConfiguration);
+            updateRetryLoggingService.failIfExpired(userMessage, userMessageLog, legConfiguration);
             result = false;
 
             userMessageLogDao.findByEntityIdSafely(messageEntityId);

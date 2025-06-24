@@ -434,9 +434,6 @@ public class UpdateRetryLoggingServiceTest {
             userMessage.getMessageId();
             result = messageId;
 
-            userMessageLogDao.findByMessageId(messageId, MSHRole.SENDING);
-            result = userMessageLog;
-
             updateRetryLoggingService.isExpired(legConfiguration, userMessageLog);
             result = true;
 
@@ -472,9 +469,6 @@ public class UpdateRetryLoggingServiceTest {
         new Expectations(updateRetryLoggingService) {{
             userMessage.getMessageId();
             result = messageId;
-
-            userMessageLogDao.findByMessageId(messageId, MSHRole.SENDING);
-            result = userMessageLog;
 
             updateRetryLoggingService.isExpired(legConfiguration, userMessageLog);
             result = false;

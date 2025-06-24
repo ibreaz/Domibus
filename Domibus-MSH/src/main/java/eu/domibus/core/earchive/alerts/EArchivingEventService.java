@@ -28,20 +28,23 @@ public class EArchivingEventService {
     }
 
     public void sendEventMessageNotFinal(String messageId, MessageStatus messageStatus) {
+        LOG.debug("Creating Alert for message [{}] status [{}]", messageId, messageStatus);
+        eventService.enqueueEArchivingMessageNonFinalEvent(messageId, messageStatus);
+    }
+
+    public boolean isEventMessageNotFinalActive() {
         ArchivingMessagesNonFinalModuleConfiguration alertConfiguration = archivingMessagesNonFinalStatusConfigurationManager.getConfiguration();
         if (!alertConfiguration.isActive()) {
             LOG.debug("E-Archiving messages not final alerts module is not enabled, no alert will be created");
-            return;
+            return false;
         }
-
-        LOG.debug("Creating Alert for message [{}] status [{}]", messageId, messageStatus);
-        eventService.enqueueEArchivingMessageNonFinalEvent(messageId, messageStatus);
+        return true;
     }
 
     public void sendEventStartDateStopped() {
         ArchivingStartDateStoppedModuleConfiguration alertConfiguration = archivingStartDateStoppedModuleConfiguration.getConfiguration();
         if (!alertConfiguration.isActive()) {
-            LOG.debug("E-Archiving messages not final alerts module is not enabled, no alert will be created");
+            LOG.debug("E-Archiving start date stopped is not enabled, no alert will be created");
             return;
         }
 

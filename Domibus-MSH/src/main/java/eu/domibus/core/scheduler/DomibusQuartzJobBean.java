@@ -45,12 +45,12 @@ public abstract class DomibusQuartzJobBean extends QuartzJobBean {
             domainContextProvider.setCurrentDomain(currentDomain);
             setQuartzJobSecurityContext();
             LOG.putMDC(DomibusLogger.MDC_USER, databaseUtil.getDatabaseUserName());
-            LOG.info("Start executing job {}", this.getClass().getSimpleName());
+            LOG.debug("Start executing job {}", this.getClass().getSimpleName());
             executeJob(context, currentDomain);
         } catch (Exception e) {
-            LOG.error("Error while executing job {}", this.getClass().getSimpleName(), e);
+            LOG.error("Error while executing job [{}]", this.getClass().getSimpleName(), e);
         } finally {
-            LOG.info("Done executing job {}", this.getClass().getSimpleName());
+            LOG.debug("Done executing job {}", this.getClass().getSimpleName());
             domainContextProvider.clearCurrentDomain();
             LOG.clearCustomKeys();
             authUtils.clearSecurityContext();

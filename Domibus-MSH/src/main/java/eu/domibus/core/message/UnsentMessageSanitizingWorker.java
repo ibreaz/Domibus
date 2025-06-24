@@ -80,7 +80,7 @@ public class UnsentMessageSanitizingWorker extends DomibusQuartzJobBean {
         List<String> unsentMessageIds = userMessageLogDao.findUnsentMessageIds(minutesAgo, maxEntityId);
 
         if (unsentMessageIds == null || unsentMessageIds.isEmpty()) {
-            LOG.info("No unsent stuck messages found to dispatch");
+            LOG.debug("No unsent stuck messages found to dispatch");
             return;
         } else {
             LOG.info("{} unsent stuck messages found to dispatch", unsentMessageIds.size());

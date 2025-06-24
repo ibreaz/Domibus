@@ -6,7 +6,6 @@ import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.property.DataBaseEngine;
 import eu.domibus.api.property.DomibusConfigurationService;
-import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.alerts.job.AlertCleanerJob;
 import eu.domibus.core.alerts.job.AlertRetryJob;
@@ -671,17 +670,17 @@ public class DomainSchedulerFactoryConfiguration {
         scheduler.setDataSource(dataSource);
         scheduler.setTransactionManager(transactionManager);
         Properties properties = new Properties();
-        properties.setProperty("org.quartz.jobStore.misfireThreshold", "60000");
+        properties.setProperty("org.quartz.jobStore.isClustered", domibusPropertyProvider.getProperty(DOMIBUS_DEPLOYMENT_CLUSTERED));
+        if (domain == null) {
+            properties.setProperty("org.quartz.jobStore.misfireThreshold", domibusPropertyProvider.getProperty(DOMIBUS_QUARTZ_JOB_STORE_MISFIRED_THRESHOLD));
+            properties.setProperty("org.quartz.jobStore.acquireTriggersWithinLock", domibusPropertyProvider.getProperty(DOMIBUS_QUARTZ_JOB_STORE_ACQUIRE_TRIGGER_WITHIN_LOCK));
+        } else {
+            properties.setProperty("org.quartz.jobStore.misfireThreshold", domibusPropertyProvider.getProperty(domain, DOMIBUS_QUARTZ_JOB_STORE_MISFIRED_THRESHOLD));
+            properties.setProperty("org.quartz.jobStore.acquireTriggersWithinLock", domibusPropertyProvider.getProperty(domain, DOMIBUS_QUARTZ_JOB_STORE_ACQUIRE_TRIGGER_WITHIN_LOCK));
+        }
         properties.setProperty("org.quartz.jobStore.driverDelegateClass", getQuartzDriverDelegateClass());
-        properties.setProperty("org.quartz.jobStore.isClustered", domibusPropertyProvider.getProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DEPLOYMENT_CLUSTERED));
         properties.setProperty("org.quartz.jobStore.clusterCheckinInterval", "20000");
         properties.setProperty("org.quartz.jobStore.useProperties", "false");
-        // Setting acquireTriggersWithinLock to true ensures that only one node in the cluster can acquire triggers at a time,
-        // which is essential for preventing duplicate job execution in a clustered environment.
-        // The isClustered property alone doesn't guarantee that a job will run on only one node in the cluster.
-        // TODO IB !!!! !!!! re-enable this one
-//        properties.setProperty("org.quartz.jobStore.acquireTriggersWithinLock", "true");
-
         properties.setProperty("org.quartz.scheduler.instanceId", "AUTO");
         properties.setProperty("org.quartz.scheduler.jmx.export", "false");
         properties.setProperty("org.quartz.threadExecutor.class", DomibusQuartzThreadExecutor.class.getCanonicalName());
@@ -699,6 +698,7 @@ public class DomainSchedulerFactoryConfiguration {
             }
             properties.setProperty("org.quartz.jobStore.tablePrefix", tablePrefix);
         }
+        LOG.debug("Quartz properties [{}]", properties);
 
         scheduler.setQuartzProperties(properties);
         scheduler.setJobFactory(autowiringSpringBeanJobFactory);

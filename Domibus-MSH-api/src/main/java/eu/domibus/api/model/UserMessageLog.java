@@ -13,7 +13,6 @@ import java.util.Date;
 @Entity
 @Table(name = "TB_USER_MESSAGE_LOG")
 @NamedQueries({
-        // TODO IB - order / take only first x messages
         @NamedQuery(name = "UserMessageLog.findRetryMessages",
                 query = "select userMessageLog.entityId " +
                         "from UserMessageLog userMessageLog " +
@@ -23,7 +22,6 @@ import java.util.Date;
                         "and userMessageLog.nextAttempt < :CURRENT_TIMESTAMP " +
                         "and 1 <= userMessageLog.sendAttempts " +
                         "and userMessageLog.sendAttempts <= userMessageLog.sendAttemptsMax " +
-                        // TODO IB order
                         "and (userMessageLog.scheduled is null or userMessageLog.scheduled=false)"),
         @NamedQuery(name = "UserMessageLog.getMessageStatus", query = "select userMessageLog.messageStatus from UserMessageLog userMessageLog where userMessageLog.userMessage.messageId=:MESSAGE_ID"),
         @NamedQuery(name = "UserMessageLog.getMessageStatusByEntityId", query = "select userMessageLog.messageStatus from UserMessageLog userMessageLog where userMessageLog.userMessage.entityId=:MESSAGE_ENTITY_ID"),
@@ -174,7 +172,6 @@ import java.util.Date;
                         "INNER JOIN uml.userMessage um " +
                         "where uml.received <= :MINUTES_AGO_TIMESTAMP " +
                         "and (uml.messageStatus = :SEND_ENQUEUED " +
-                        // TODO IB - maybe here we should not take scheduled messages
                         "       or uml.messageStatus = :WAITING_FOR_RETRY) " +
                         "and uml.entityId < :MAX_ENTITY_ID"),
 
@@ -270,7 +267,6 @@ public class UserMessageLog extends AbstractNoGeneratedPkEntity implements Repro
     private ProcessingType processingType;
 
     public UserMessageLog() {
-        // TODO IB is this ok?
         setReceived(new Date());
         setSendAttempts(0);
     }

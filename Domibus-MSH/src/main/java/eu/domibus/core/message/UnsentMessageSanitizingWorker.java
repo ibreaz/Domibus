@@ -60,9 +60,7 @@ public class UnsentMessageSanitizingWorker extends DomibusQuartzJobBean {
         authUtils.runWithSecurityContext(this::sanitize, "unsent_user", "unsent_password");
     }
 
-    // TODO IB this is executed every 3 hours by default
     protected void sanitize() {
-        // TODO IB this is by default 360 minutes = 6 hours
         int ignoreMinutes = domibusPropertyProvider.getIntegerProperty(DOMIBUS_MESSAGES_STUCK_IGNORE_RECENT_MINUTES);
         LOG.debug("Checking for scheduled messages that have been stuck for more than [{}] minutes", ignoreMinutes);
 
@@ -79,7 +77,6 @@ public class UnsentMessageSanitizingWorker extends DomibusQuartzJobBean {
         }
 
         long maxEntityId = dateUtil.getMaxEntityId(MINUTES.toSeconds(retryIgnoreMinutes));
-        // TODO IB here the sanitizer gets unsend messages
         List<String> unsentMessageIds = userMessageLogDao.findUnsentMessageIds(minutesAgo, maxEntityId);
 
         if (unsentMessageIds == null || unsentMessageIds.isEmpty()) {
@@ -96,7 +93,6 @@ public class UnsentMessageSanitizingWorker extends DomibusQuartzJobBean {
         }
         for (String unsentMessageId : unsentMessageIds) {
             try {
-                // TODO IB here apply again the filter conditions inside
                 userMessageService.sendEnqueuedMessage(unsentMessageId);
             } catch (UserMessageException e) {
                 skippedMessageIds.add(unsentMessageId);

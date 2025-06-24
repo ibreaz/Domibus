@@ -62,10 +62,8 @@ public class IncomingUserMessageHandler extends AbstractIncomingMessageHandler {
         }
 
         authorizationService.authorizeUserMessage(request, userMessage);
-        // TODO IB here is the response to a userMessage created
         final SOAPMessage response = userMessageHandlerService.handleNewUserMessage(legConfiguration, pmodeKey, request, userMessage, ebms3MessageFragmentType, partInfoList, testMessage);
         attachmentCleanupService.cleanAttachments(request);
-        // Thread.sleep(35000); // Force a socket timeout
         return response;
     }
 }

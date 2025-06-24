@@ -85,7 +85,6 @@ public class RetryDefaultService implements RetryService {
     protected void doEnqueueMessage(long messageEntityId) {
         LOG.trace("Enqueueing message for retrial with entityId [{}]", messageEntityId);
 
-        // TODO IB - we should add logs when we retry a message
         final UserMessage userMessage = userMessageDao.findByEntityId(messageEntityId);
         if (userMessage.isSourceMessage()) {
             LOG.debug("Source message [{}] not scheduled for retry.", userMessage.getMessageId());
@@ -115,8 +114,6 @@ public class RetryDefaultService implements RetryService {
         List<Long> result = new ArrayList<>();
 
         int maxRetryTimeout = pModeProvider.getMaxRetryTimeout();
-        // TODO IB This delay is used only here.
-        // TODO IB !!!!!!!!!! !!!!! FIFO
         int retryTimeoutDelay = domibusPropertyProvider.getIntegerProperty(DOMIBUS_MSH_RETRY_TIMEOUT_DELAY);
         LOG.trace("maxRetryTimeout [{}], retryTimeoutDelay [{}]", maxRetryTimeout, retryTimeoutDelay);
 
@@ -124,7 +121,6 @@ public class RetryDefaultService implements RetryService {
         long maxEntityId = dateUtil.getMaxEntityId(0);
 
         LOG.trace("minEntityId [{}], maxEntityId [{}]", minEntityId, maxEntityId);
-        // TODO IB Get all messages from 612 min ago to now in WAITING_FOR_RETRY
         final List<Long> messageEntityIdsToSend = userMessageLogDao.findRetryMessages(minEntityId, maxEntityId);
         if (messageEntityIdsToSend.isEmpty()) {
             LOG.trace("No message found to be resend");

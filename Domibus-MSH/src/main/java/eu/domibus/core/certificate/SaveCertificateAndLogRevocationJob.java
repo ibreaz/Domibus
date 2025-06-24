@@ -19,7 +19,7 @@ import java.security.KeyStore;
  * @since 4.0
  */
 @DisallowConcurrentExecution
-public class SaveCertificateAndLogRevocationJob extends DomibusQuartzJobBean { //every 1h
+public class SaveCertificateAndLogRevocationJob extends DomibusQuartzJobBean {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(SaveCertificateAndLogRevocationJob.class);
 

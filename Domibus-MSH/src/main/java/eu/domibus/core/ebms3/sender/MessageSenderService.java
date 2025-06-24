@@ -77,7 +77,6 @@ public class MessageSenderService {
         LOG.businessInfo(testMessage ? DomibusMessageCode.BUS_TEST_MESSAGE_SEND_INITIATION : DomibusMessageCode.BUS_MESSAGE_SEND_INITIATION,
                 userMessage.getPartyInfo().getFromParty(), userMessage.getPartyInfo().getToParty());
 
-        LOG.debug("This is the messageSender.sendMessage that fails in the ticket with Read timed out. Message [{}] has a status [{}]", messageId, messageStatus);
         messageSender.sendMessage(userMessage, userMessageLog);
     }
 

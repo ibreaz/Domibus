@@ -6,7 +6,7 @@
 
     <groupId>eu.domibus</groupId>
     <artifactId>domibus</artifactId>
-    <version>5.0.8-PATCH-EA-PULL-CXF</version>
+    <version>5.0.8-PATCH-5</version>
     <packaging>pom</packaging>
     <name>Domibus MSH</name>
     <modules>
@@ -48,7 +48,7 @@
         <commons-collections4.version>4.4</commons-collections4.version>
         <commons-beanutils.version>1.9.4</commons-beanutils.version>
         <commons-codec.version>1.15</commons-codec.version>
-        <bouncycastle.version>1.74</bouncycastle.version>
+        <bouncycastle.version>1.80</bouncycastle.version>
         <quartz.version>2.3.2</quartz.version>
         <org.mapstruct.version>1.4.2.Final</org.mapstruct.version>
         <jackson.version>2.13.2</jackson.version>
@@ -79,7 +79,7 @@
         <hikaricp.version>4.0.3</hikaricp.version><!-- 5.0.0 is compatible with jdk11 only -->
         <wlthint3client.version>12.1.1</wlthint3client.version>
         <com.oracle.css.weblogic.security.wls_7.0.0.0.version>12.1.2-0-0</com.oracle.css.weblogic.security.wls_7.0.0.0.version>
-        <dss.version>5.11</dss.version>
+        <dss.version>5.13.1</dss.version>
         <tomcat-embed.version>9.0.85</tomcat-embed.version>
         <json-smart.version>2.4.6</json-smart.version>
 

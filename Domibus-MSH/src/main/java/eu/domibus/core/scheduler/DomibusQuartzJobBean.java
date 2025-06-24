@@ -40,7 +40,6 @@ public abstract class DomibusQuartzJobBean extends QuartzJobBean {
     @Override
     protected void executeInternal(JobExecutionContext context) {
         try {
-            // TODO IB see about the bug with earchiving in sanitizer job
             LOG.clearCustomKeys();
             final Domain currentDomain = getDomain(context);
             domainContextProvider.setCurrentDomain(currentDomain);

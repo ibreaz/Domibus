@@ -46,7 +46,7 @@ public class SendRetryWorker extends DomibusQuartzJobBean {
         try {
             final List<Long> messagesNotAlreadyQueued = retryService.getMessagesNotAlreadyScheduled();
 
-        LOG.info("There are [{}] retry messages", messagesNotAlreadyQueued.size());
+            LOG.info("There are [{}] retry messages", messagesNotAlreadyQueued.size());
 
             for (final Long messageEntityId : messagesNotAlreadyQueued) {
                 retryService.enqueueMessage(messageEntityId);

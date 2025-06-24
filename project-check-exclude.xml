@@ -796,11 +796,13 @@
 
     <suppress>
         <notes><![CDATA[
-   file name: commons-fileupload-1.4.jar
+   file name: commons-fileupload-1.X.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/commons\-fileupload/commons\-fileupload@.*$</packageUrl>
         <!-- Domibus limits the max upload size based on the property domibus.file.upload.maxSize -->
         <cve>CVE-2023-24998</cve>
+        <!--The user has to be authenticated to upload files, so the probability of this vulnerability is low-->
+        <vulnerabilityName>CVE-2025-48976</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[

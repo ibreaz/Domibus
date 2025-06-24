@@ -130,6 +130,12 @@ public class RetryDefaultServiceTest {
             userMessageDao.findByEntityId(messageEntityId);
             result = userMessage;
 
+            userMessageLogDao.findByEntityIdSafely(messageEntityId);
+            result = userMessageLog;
+
+            userMessageLog.getMessageStatus();
+            result = eu.domibus.api.model.MessageStatus.WAITING_FOR_RETRY;
+
             updateRetryLoggingService.getLegConfiguration(userMessage);
             result = legConfiguration;
 
@@ -165,6 +171,12 @@ public class RetryDefaultServiceTest {
 
             userMessageDao.findByEntityId(messageEntityId);
             result = userMessage;
+            
+            userMessageLogDao.findByEntityIdSafely(messageEntityId);
+            result = userMessageLog;
+
+            userMessageLog.getMessageStatus();
+            result = eu.domibus.api.model.MessageStatus.WAITING_FOR_RETRY;
 
             updateRetryLoggingService.getLegConfiguration(userMessage);
             result = legConfiguration;

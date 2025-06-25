@@ -82,8 +82,6 @@ public class UnsentMessageSanitizingWorker extends DomibusQuartzJobBean {
         if (unsentMessageIds == null || unsentMessageIds.isEmpty()) {
             LOG.debug("No unsent stuck messages found to dispatch");
             return;
-        } else {
-            LOG.info("{} unsent stuck messages found to dispatch", unsentMessageIds.size());
         }
 
         List<String> skippedMessageIds = new ArrayList<>();

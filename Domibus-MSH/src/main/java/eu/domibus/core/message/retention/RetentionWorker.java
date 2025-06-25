@@ -44,7 +44,7 @@ public class RetentionWorker extends DomibusQuartzJobBean {
 
     protected void executeJob() {
         if (!configurationDAO.configurationExists()) {
-            LOG.warn("Missing pMode configuration.");
+            LOG.debug("Missing pMode configuration.");
             return;
         }
 

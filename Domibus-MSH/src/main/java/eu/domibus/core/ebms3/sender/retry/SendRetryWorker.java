@@ -39,7 +39,7 @@ public class SendRetryWorker extends DomibusQuartzJobBean {
     @Override
     protected void executeJob(final JobExecutionContext context, final Domain domain) throws JobExecutionException {
         if (!configurationDAO.configurationExists()) {
-            LOG.warn("Missing pMode configuration.");
+            LOG.debug("Missing pMode configuration.");
             return;
         }
 

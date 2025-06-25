@@ -15,6 +15,7 @@ import eu.domibus.core.message.pull.PullMessageService;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import org.apache.commons.lang3.BooleanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -98,6 +99,10 @@ public class RetryDefaultService implements RetryService {
         final UserMessageLog userMessageLog = userMessageLogDao.findByEntityIdSafely(messageEntityId);
         if (userMessageLog.getMessageStatus() != MessageStatus.WAITING_FOR_RETRY && userMessageLog.getMessageStatus() != MessageStatus.SEND_ENQUEUED) {
             LOG.debug("Message [{}] not scheduled for retry, current status is [{}]", userMessage.getMessageId(), userMessageLog.getMessageStatus());
+            return false;
+        }
+        if (BooleanUtils.isTrue(userMessageLog.getScheduled())) {
+            LOG.warn("Message [{}] with entity id [{}] is already scheduled, it will not be enqueued again.", userMessage.getMessageId(), messageEntityId);
             return false;
         }
 

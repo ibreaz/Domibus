@@ -105,7 +105,7 @@ public class RetryDefaultServiceTest {
         List<Long> retryMessageIds = Arrays.asList(123L, 456L, 789L);
 
         new Expectations(retryService) {{
-            userMessageLogDao.findRetryMessages(anyLong, anyLong);
+            userMessageLogDao.findRetryMessages(anyLong, anyLong, anyInt);
             result = new ArrayList<>(retryMessageIds);
         }};
 
@@ -130,13 +130,19 @@ public class RetryDefaultServiceTest {
             userMessageDao.findByEntityId(messageEntityId);
             result = userMessage;
 
+            userMessageLogDao.findByEntityIdSafely(messageEntityId);
+            result = userMessageLog;
+
+            userMessageLog.getMessageStatus();
+            result = eu.domibus.api.model.MessageStatus.WAITING_FOR_RETRY;
+
             updateRetryLoggingService.getLegConfiguration(userMessage);
             result = legConfiguration;
 
-            updateRetryLoggingService.failIfInvalidConfig(userMessage, legConfiguration);
+            updateRetryLoggingService.failIfInvalidConfig(userMessage, userMessageLog, legConfiguration);
             result = false;
 
-            updateRetryLoggingService.failIfExpired(userMessage, legConfiguration);
+            updateRetryLoggingService.failIfExpired(userMessage, userMessageLog, legConfiguration);
             result = true;
 
             userMessage.isSourceMessage();
@@ -165,14 +171,20 @@ public class RetryDefaultServiceTest {
 
             userMessageDao.findByEntityId(messageEntityId);
             result = userMessage;
+            
+            userMessageLogDao.findByEntityIdSafely(messageEntityId);
+            result = userMessageLog;
+
+            userMessageLog.getMessageStatus();
+            result = eu.domibus.api.model.MessageStatus.WAITING_FOR_RETRY;
 
             updateRetryLoggingService.getLegConfiguration(userMessage);
             result = legConfiguration;
 
-            updateRetryLoggingService.failIfInvalidConfig(userMessage, legConfiguration);
+            updateRetryLoggingService.failIfInvalidConfig(userMessage, userMessageLog, legConfiguration);
             result = false;
 
-            updateRetryLoggingService.failIfExpired(userMessage, legConfiguration);
+            updateRetryLoggingService.failIfExpired(userMessage, userMessageLog, legConfiguration);
             result = false;
 
             userMessageLogDao.findByEntityIdSafely(messageEntityId);

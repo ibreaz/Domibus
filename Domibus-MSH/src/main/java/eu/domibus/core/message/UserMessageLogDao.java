@@ -80,7 +80,7 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
         this.mpcDao = mpcDao;
     }
 
-    public List<Long> findRetryMessages(final long minEntityId, final long maxEntityId) {
+    public List<Long> findRetryMessages(final long minEntityId, final long maxEntityId, final int maxMessageCount) {
         MessageStatusEntity statusEntity = messageStatusDao.findByValue(MessageStatus.WAITING_FOR_RETRY);
 
         TypedQuery<Long> query = this.em.createNamedQuery("UserMessageLog.findRetryMessages", Long.class);
@@ -88,6 +88,7 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
         query.setParameter("MAX_ENTITY_ID", maxEntityId);
         query.setParameter("WAITING_FOR_RETRY", statusEntity);
         query.setParameter("CURRENT_TIMESTAMP", dateUtil.getUtcDate());
+        query.setMaxResults(maxMessageCount);
 
         return query.getResultList();
     }

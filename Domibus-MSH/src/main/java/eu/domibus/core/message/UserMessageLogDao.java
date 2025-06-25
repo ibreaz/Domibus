@@ -674,13 +674,14 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
         }
     }
 
-    public List<String> findUnsentMessageIds(Date minutesAgo, long maxEntityId) {
+    public List<String> findUnsentMessageIds(Date minutesAgo, long maxEntityId, int maxMessageCount) {
         TypedQuery<String> query = this.em.createNamedQuery("UserMessageLog.findUnsentAndWaitingForRetryMessages", String.class);
 
         query.setParameter("MINUTES_AGO_TIMESTAMP", minutesAgo);
         query.setParameter("MAX_ENTITY_ID", maxEntityId);
         query.setParameter("SEND_ENQUEUED", messageStatusDao.findByValue(MessageStatus.SEND_ENQUEUED));
         query.setParameter("WAITING_FOR_RETRY", messageStatusDao.findByValue(MessageStatus.WAITING_FOR_RETRY));
+        query.setMaxResults(maxMessageCount);
 
         return query.getResultList();
     }

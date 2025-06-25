@@ -85,8 +85,8 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
         LOG.info("Restoring message [{}]", messageId);
         final UserMessageLog userMessageLog = userMessageService.getFailedMessage(messageId);
 
-        if (MessageStatus.DELETED == userMessageLog.getMessageStatus()) {
-            throw new UserMessageException(DomibusCoreErrorCode.DOM_001, "Could not restore message [" + messageId + "]. Message status is [" + MessageStatus.DELETED + "]");
+        if (MessageStatus.DELETED == userMessageLog.getMessageStatus() || MessageStatus.ACKNOWLEDGED == userMessageLog.getMessageStatus()) {
+            throw new UserMessageException(DomibusCoreErrorCode.DOM_001, "Could not restore message [" + messageId + "]. Message status is [" + userMessageLog.getMessageStatus() + "]");
         }
 
         UserMessage userMessage = userMessageDao.findByMessageId(messageId);

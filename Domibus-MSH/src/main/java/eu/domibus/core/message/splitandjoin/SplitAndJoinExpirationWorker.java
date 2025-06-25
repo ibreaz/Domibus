@@ -37,7 +37,7 @@ public class SplitAndJoinExpirationWorker extends DomibusQuartzJobBean {
     @Override
     protected void executeJob(JobExecutionContext context, Domain domain) {
         if (!configurationDAO.configurationExists()) {
-            LOG.debug("Could not checked for expired SplitAndJoin messages: PMode is not configured");
+            LOG.warn("Could not checked for expired SplitAndJoin messages: PMode is not configured");
             return;
         }
         final boolean hasLegWithSplittingConfiguration = pModeProvider.hasLegWithSplittingConfiguration();

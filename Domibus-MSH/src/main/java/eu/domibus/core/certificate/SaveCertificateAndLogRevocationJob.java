@@ -34,7 +34,6 @@ public class SaveCertificateAndLogRevocationJob extends DomibusQuartzJobBean {
 
     @Override
     protected void executeJob(JobExecutionContext context, Domain domain) {
-        LOG.info("Checking certificate expiration");
         try {
             final KeyStore trustStore = multiDomainCertificateProvider.getTrustStore(domain);
             final KeyStore keyStore = multiDomainCertificateProvider.getKeyStore(domain);

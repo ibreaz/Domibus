@@ -148,6 +148,9 @@ public class RetryDefaultServiceTest {
             userMessage.isSourceMessage();
             result = false;
 
+            userMessageLog.getScheduled();
+            result = Boolean.FALSE;
+
         }};
 
         retryService.doEnqueueMessage(messageEntityId);
@@ -192,6 +195,9 @@ public class RetryDefaultServiceTest {
 
             userMessage.isSourceMessage();
             result = false;
+
+            userMessageLog.getScheduled();
+            result = Boolean.FALSE;
         }};
 
         retryService.doEnqueueMessage(messageEntityId);

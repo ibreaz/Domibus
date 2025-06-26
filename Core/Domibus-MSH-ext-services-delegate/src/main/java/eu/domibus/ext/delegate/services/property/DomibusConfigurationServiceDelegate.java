@@ -42,6 +42,7 @@ public class DomibusConfigurationServiceDelegate implements DomibusConfiguration
     }
 
     @Override
+    // TODO IB Maybe return byte[] instead of stream. ask AI
     public InputStream getResource(String location) throws Exception {
         return domibusConfigurationService.getResource(location);
     }

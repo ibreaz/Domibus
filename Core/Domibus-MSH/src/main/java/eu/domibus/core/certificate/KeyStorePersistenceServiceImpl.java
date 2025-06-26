@@ -208,6 +208,7 @@ public class KeyStorePersistenceServiceImpl implements KeystorePersistenceServic
 
         final DomibusConfigurationManagerSpi domibusConfigurationProvider = DomibusConfigurationManagerSpiProvider.getConfigurationProvider();
 
+        // TODO IB fix leak - DomibusResource is not closed after use
         DomibusResource domibusResource = new DomibusResource(persistenceInfo.getName(), persistenceInfo.getName(), storeFileLocation, null, new ByteArrayInputStream(storeContent), null);
         domibusConfigurationProvider.storeResource(domibusResource);
 
@@ -229,6 +230,8 @@ public class KeyStorePersistenceServiceImpl implements KeystorePersistenceServic
         try {
             final DomibusResource resource = domibusConfigurationProvider.getResource(location, name);
             DomibusResourceUtil domibusResourceUtil = new DomibusResourceUtil();
+            // TODO IB here it is converted to byte[]
+            // TODO IB fix leak - DomibusResource is not closed after use
             return domibusResourceUtil.domibusResourceToByteArray(resource);
         } catch (Exception e) {
             throw new DomibusCertificateException("Could not read store from [" + location + "]");

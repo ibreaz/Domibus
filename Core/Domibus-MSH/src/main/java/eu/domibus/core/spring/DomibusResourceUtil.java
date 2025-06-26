@@ -50,6 +50,7 @@ public class DomibusResourceUtil {
         return lines;
     }
 
+    // TODO IB fix leak - DomibusResource itself is not closed, only the inputStream
     public byte[] domibusResourceToByteArray(DomibusResource domibusResource) {
         InputStream inputStream = domibusResource.getInputStream();
         try {

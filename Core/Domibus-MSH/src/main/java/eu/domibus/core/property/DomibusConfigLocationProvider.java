@@ -42,6 +42,7 @@ public class DomibusConfigLocationProvider {
                     domibusConfigLocationValue = Paths.get(domibusLocation).normalize().toString();
 
                     //set domibus.config.location as system variable to be resolved when using ${domibus.config.location}
+                    // TODO IB here the ${domibus.config.location} is set...
                     System.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_CONFIG_LOCATION, domibusConfigLocationValue);
                     LOG.info("Setting [{}] as system property to [{}]", DomibusPropertyMetadataManagerSPI.DOMIBUS_CONFIG_LOCATION, domibusConfigLocationValue);
                 }
@@ -62,6 +63,7 @@ public class DomibusConfigLocationProvider {
         return getDefaultDomibusConfigLocation();
     }
 
+    // TODO IB should I use this?
     protected static String getDefaultDomibusConfigLocation() {
         return System.getProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_CONFIG_LOCATION);
     }

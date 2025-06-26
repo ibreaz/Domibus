@@ -57,6 +57,8 @@ public class DomibusConfigurationProviderFileSystem implements DomibusConfigurat
         backupFileService = new BackupFileServiceImpl();
     }
 
+    // TODO IB create ticket about DomibusResource that produces leaks
+    // TODO IB fix leak - DomibusResource is not closed by the caller
     @Override
     public DomibusResource getResource(String location, String description) throws DomibusConfigurationManagerSpiException {
         final String absoluteLocationWithProtocol = getFileLocationWithProtocol(location);
@@ -193,6 +195,7 @@ public class DomibusConfigurationProviderFileSystem implements DomibusConfigurat
         return filteredDomainHomes;
     }
 
+    // TODO IB fix leak - DomibusResource instances in the returned list are not closed by the caller
     @Override
     public List<DomibusResource> findFiles(String parent,
                                            String pattern,

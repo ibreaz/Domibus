@@ -220,6 +220,7 @@ public class DomibusPropertyProviderImpl implements DomibusPropertyProvider {
         ConfigurableEnvironment configurableEnvironment = rootContext.getEnvironment();
         MutablePropertySources propertySources = configurableEnvironment.getPropertySources();
 
+        // TODO IB here it works because propertiesFilePath is not taken from properties files to have ${domibus.config.location} in front
         String configFile = domibusConfigurationService.getConfigLocation() + File.separator + propertiesFilePath;
         LOG.debug("Loading properties file for domain [{}]: [{}]...", domain, configFile);
         try (FileInputStream fis = new FileInputStream(configFile)) {

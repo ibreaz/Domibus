@@ -51,7 +51,7 @@ public class DomibusApplicationInitializerHelper {
     public AnnotationConfigWebApplicationContext onStartup() {
         //get the Domibus config directory
         final String domibusConfigLocation = DomibusConfigLocationProvider.getDomibusConfigLocation();
-        LOG.info("Using Domibus config location: [{}]", domibusConfigLocation);
+        LOG.info("Using Domibus config location: [{}]", domibusConfigLocation); // TODO IB this is the path for S3
 
 
         final DomibusConfigurationManagerSpi domibusConfigurationProvider = DomibusConfigurationManagerSpiProvider.getConfigurationProvider();
@@ -256,6 +256,7 @@ public class DomibusApplicationInitializerHelper {
     /**
      * Replace all occurrences of ${domibus.config.location} with the temporary directory where the Domibus configuration is copied on local machine
      */
+    // TODO IB interesting.
     protected byte[] replaceDomibusConfigInLogbackConfiguration(final DomibusResource logbackResource, File targetDomibusConfigTempDirectory) {
         DomibusResourceUtil domibusResourceUtil = new DomibusResourceUtil();
         final byte[] logbackByteArray = domibusResourceUtil.domibusResourceToByteArray(logbackResource);

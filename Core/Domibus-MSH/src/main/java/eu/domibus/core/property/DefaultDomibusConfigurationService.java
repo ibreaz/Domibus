@@ -5,11 +5,19 @@ import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.property.DataBaseEngine;
 import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.common.DomibusCacheConstants;
+import eu.domibus.configuration.spi.DomibusConfigurationManagerSpi;
+import eu.domibus.configuration.spi.DomibusConfigurationManagerSpiException;
+import eu.domibus.configuration.spi.DomibusResource;
+import eu.domibus.core.configuration.DomibusConfigurationManagerSpiProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Component;
+
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.InputStream;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_HIBERNATE_DIALECT;
 
@@ -81,6 +89,16 @@ public class DefaultDomibusConfigurationService implements DomibusConfigurationS
     @Override
     public String getConfigurationFileName(Domain domain) {
         return DomibusConfigurationServiceUtil.getDomainConfigurationFileName(domain);
+    }
+
+    // TODO IB do I care about domain?
+    @Override
+    public InputStream getResource(String location) throws Exception {
+        try (DomibusResource domibusResource = DomibusConfigurationManagerSpiProvider.getConfigurationProvider().getResource(location, "NOT_USED")) {
+            // Create a copy of the bytes so we can close the original resource
+            byte[] bytes = domibusResource.getInputStream().readAllBytes();
+            return new ByteArrayInputStream(bytes);
+        }
     }
 
     @Override

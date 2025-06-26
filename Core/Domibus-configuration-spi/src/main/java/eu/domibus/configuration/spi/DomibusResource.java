@@ -10,6 +10,8 @@ import java.util.StringJoiner;
  * @author Cosmin Baciu
  * @since 5.2
  */
+// TODO IB fix leaks?
+// TODO IB I should be sure these are leaks
 public class DomibusResource implements AutoCloseable {
 
     protected String name;

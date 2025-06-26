@@ -44,6 +44,7 @@ public class PasswordEncryptionDaoImpl implements PasswordEncryptionDao {
         LOG.debug("Getting the secret key from file [{}]", encryptedKeyLocation);
         String fileContent;
         final DomibusConfigurationManagerSpi domibusConfigurationProvider = DomibusConfigurationManagerSpiProvider.getConfigurationProvider();
+        // TODO IB resource leak here
         DomibusResource resource = domibusConfigurationProvider.getResource(encryptedKeyLocation, "encryptedKey");
 
         try (InputStream inputStream = resource.getInputStream()){

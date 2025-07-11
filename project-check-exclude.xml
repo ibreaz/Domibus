@@ -1113,6 +1113,14 @@ in order to create the structure-->
     </suppress>
     <suppress>
         <notes><![CDATA[
+   file name: spring-tx-5.3.32.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-tx@.*$</packageUrl>
+        <!--Domibus does not use dissalowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
    file name: tomcat-embed-websocket-9.0.xx.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.tomcat\.embed/tomcat\-embed\-websocket@.*$</packageUrl>

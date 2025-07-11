@@ -754,6 +754,8 @@
         <cve>CVE-2022-45688</cve>
         <!--Domibus receives json strings only from controlled environment -->
         <cve>CVE-2023-5072</cve>
+        <!--Domibus receives json strings only from controlled environment -->
+        <vulnerabilityName>CVE-2025-52999</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -842,6 +844,7 @@ in order to create the structure-->
         <cve>CVE-2024-29736</cve>
         <cve>CVE-2024-32007</cve>
         <cve>CVE-2025-23184</cve>
+        <cve>CVE-2024-28752</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -983,7 +986,7 @@ in order to create the structure-->
     </suppress>
     <suppress>
         <notes><![CDATA[
-   file name: tomcat-embed-core-9.0.85.jar
+   file name: tomcat-embed-core-9.0.xx.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.tomcat\.embed/tomcat\-embed\-core@.*$</packageUrl>
         <!--used in testing environment-->
@@ -991,6 +994,10 @@ in order to create the structure-->
         <cve>CVE-2025-31651</cve>
         <cve>CVE-2024-38286</cve>
         <cve>CVE-2025-31650</cve>
+        <cve>CVE-2024-50379</cve>
+        <cve>CVE-2024-54677</cve>
+        <cve>CVE-2025-46701</cve>
+        <cve>CVE-2025-49124</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1047,7 +1054,7 @@ in order to create the structure-->
     </suppress>
     <suppress>
         <notes><![CDATA[
-   file name: tomcat-embed-websocket-9.0.85.jar
+   file name: tomcat-embed-websocket-9.0.xx.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.tomcat\.embed/tomcat\-embed\-websocket@.*$</packageUrl>
         <!-- used in testing environment -->
@@ -1055,6 +1062,12 @@ in order to create the structure-->
         <cve>CVE-2025-31651</cve>
         <cve>CVE-2024-38286</cve>
         <cve>CVE-2025-31650</cve>
+        <cve>CVE-2024-50379</cve>
+        <cve>CVE-2024-54677</cve>
+        <cve>CVE-2025-46701</cve>
+        <cve>CVE-2025-48988</cve>
+        <cve>CVE-2025-49124</cve>
+        <cve>CVE-2025-49125</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[

@@ -319,10 +319,17 @@
 
     <suppress>
         <notes><![CDATA[
-   file name: spring-jms-5.3.20.jar
+   file name: spring-jms-5.3.xx.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-jms@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--Domibus does not use dissalowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
+        <!--UriComponentsBuilder is used in EArchiving to create a path based on a batchId, which is Domibus internal - does not affect
+                                   since the batchId is internally controlled by Domibus-->
+        <vulnerabilityName>CVE-2024-22259</vulnerabilityName>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <vulnerabilityName>CVE-2024-38808</vulnerabilityName>
     </suppress>
 
     <suppress>
@@ -369,6 +376,10 @@
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-test@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!-- Does not affect since the url used for earchiving is formed inside Domibus-->
+        <cve>CVE-2024-22259</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
     </suppress>
 
     <suppress>
@@ -1162,6 +1173,10 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-jcl@.*$</packageUrl>
         <!--Domibus does not use dissalowedFields in DataBinder-->
         <cve>CVE-2024-38820</cve>
+        <!-- Does not affect since the url used for earchiving is formed inside Domibus-->
+        <cve>CVE-2024-22259</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1194,6 +1209,10 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-orm@.*$</packageUrl>
         <!--Domibus does not use dissalowedFields in DataBinder-->
         <cve>CVE-2024-38820</cve>
+        <!-- Does not affect since the url used for earchiving is formed inside Domibus-->
+        <cve>CVE-2024-22259</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1210,6 +1229,10 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-jdbc@.*$</packageUrl>
         <!--Domibus does not use dissalowedFields in DataBinder-->
         <cve>CVE-2024-38820</cve>
+        <!-- Does not affect since the url used for earchiving is formed inside Domibus-->
+        <cve>CVE-2024-22259</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1242,6 +1265,10 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-beans@.*$</packageUrl>
         <!--Domibus does not use dissalowedFields in DataBinder-->
         <cve>CVE-2024-38820</cve>
+        <!-- Does not affect since the url used for earchiving is formed inside Domibus-->
+        <cve>CVE-2024-22259</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1272,6 +1299,10 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-messaging@.*$</packageUrl>
         <!--Domibus does not use dissalowedFields in DataBinder-->
         <cve>CVE-2024-38820</cve>
+        <!-- Does not affect since the url used for earchiving is formed inside Domibus-->
+        <cve>CVE-2024-22259</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[

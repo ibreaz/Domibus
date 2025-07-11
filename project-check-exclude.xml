@@ -105,6 +105,7 @@
         <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-features\-metrics@.*$</packageUrl>
         <cve>CVE-2021-22696</cve>
         <cve>CVE-2021-30468</cve>
+        <cve>CVE-2024-28752</cve>
     </suppress>
 
     <suppress>
@@ -812,6 +813,8 @@
         <cve>CVE-2022-45688</cve>
         <!--Domibus receives json strings only from controlled environment -->
         <cve>CVE-2023-5072</cve>
+        <!--Domibus receives json strings only from controlled environment -->
+        <vulnerabilityName>CVE-2025-52999</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -975,6 +978,9 @@
         <cve>CVE-2024-34750</cve>
         <vulnerabilityName>CVE-2025-48988</vulnerabilityName>
         <vulnerabilityName>CVE-2025-49125</vulnerabilityName>
+        <cve>CVE-2024-50379</cve>
+        <cve>CVE-2024-54677</cve>
+        <cve>CVE-2025-49124</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1025,6 +1031,12 @@
         <cve>CVE-2025-31650</cve>
         <cve>CVE-2024-52316</cve>
         <cve>CVE-2024-34750</cve>
+        <cve>CVE-2024-50379</cve>
+        <cve>CVE-2024-54677</cve>
+        <cve>CVE-2025-46701</cve>
+        <cve>CVE-2025-48988</cve>
+        <cve>CVE-2025-49124</cve>
+        <cve>CVE-2025-49125</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[

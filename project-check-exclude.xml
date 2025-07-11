@@ -115,6 +115,7 @@
         <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-spring\-boot\-autoconfigure@.*$</packageUrl>
         <cve>CVE-2021-22696</cve>
         <cve>CVE-2021-30468</cve>
+        <cve>CVE-2024-28752</cve>
     </suppress>
 
     <suppress>

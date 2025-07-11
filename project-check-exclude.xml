@@ -901,6 +901,7 @@ in order to create the structure-->
         <cve>CVE-2024-29736</cve>
         <cve>CVE-2024-32007</cve>
         <cve>CVE-2025-23184</cve>
+        <cve>CVE-2024-28752</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1012,6 +1013,10 @@ in order to create the structure-->
         <vulnerabilityName>CVE-2025-48988</vulnerabilityName>
         <vulnerabilityName>CVE-2025-49125</vulnerabilityName>
         <cve>CVE-2024-34750</cve>
+        <cve>CVE-2024-50379</cve>
+        <cve>CVE-2024-54677</cve>
+        <cve>CVE-2025-46701</cve>
+        <cve>CVE-2025-49124</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1072,6 +1077,12 @@ in order to create the structure-->
         <cve>CVE-2024-24549</cve>
         <cve>CVE-2024-52316</cve>
         <cve>CVE-2024-34750</cve>
+        <cve>CVE-2024-50379</cve>
+        <cve>CVE-2024-54677</cve>
+        <cve>CVE-2025-46701</cve>
+        <cve>CVE-2025-48988</cve>
+        <cve>CVE-2025-49124</cve>
+        <cve>CVE-2025-49125</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[

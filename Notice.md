@@ -13,6 +13,13 @@ See the Licence for the specific language governing permissions and limitations 
 This product includes dynamically linked software developed by third parties which is provided under their respective licences:
 
 
+***commons-beanutils:commons-beanutils:1.11.0*** 
+- License: Apache-2.0
+- Url: http://www.apache.org/licenses/LICENSE-2.0.txt
+- File: license/third-party-licenses/Apache-2.0.txt
+- Copyright:
+  - Copyright (c) 2000-2024 The Apache Software Foundation
+
 ***ch.qos.logback:logback-classic:1.5.13*** 
 - License: EPL-1.0
 - Url: http://www.eclipse.org/legal/epl-v10.html
@@ -97,13 +104,6 @@ This product includes dynamically linked software developed by third parties whi
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2005 - 2024, Scott Conway, Andrew Rucker Jones
-
-***commons-beanutils:commons-beanutils:1.11.0*** 
-- License: Apache-2.0
-- Url: http://www.apache.org/licenses/LICENSE-2.0.txt
-- File: license/third-party-licenses/Apache-2.0.txt
-- Copyright:
-  - Copyright (c) 2000-2024 The Apache Software Foundation
 
 ***com.sun.mail:javax.mail:1.6.2*** 
 - License: CDDL+GPLv2-with-classpath-exception

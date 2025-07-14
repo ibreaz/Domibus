@@ -98,6 +98,13 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2005 - 2024, Scott Conway, Andrew Rucker Jones
 
+***commons-beanutils:commons-beanutils:1.11.0*** 
+- License: Apache-2.0
+- Url: http://www.apache.org/licenses/LICENSE-2.0.txt
+- File: license/third-party-licenses/Apache-2.0.txt
+- Copyright:
+  - Copyright (c) 2000-2024 The Apache Software Foundation
+
 ***com.sun.mail:javax.mail:1.6.2*** 
 - License: CDDL+GPLv2-with-classpath-exception
 - Url: https://javaee.github.io/javamail/LICENSE
@@ -4592,4 +4599,3 @@ OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
 ```
-

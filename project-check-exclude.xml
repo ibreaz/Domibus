@@ -114,6 +114,7 @@
         <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-spring\-boot\-autoconfigure@.*$</packageUrl>
         <cve>CVE-2021-22696</cve>
         <cve>CVE-2021-30468</cve>
+        <cve>CVE-2024-28752</cve>
     </suppress>
 
     <suppress>
@@ -123,6 +124,7 @@
         <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-spring\-boot\-starter\-jaxws@.*$</packageUrl>
         <cve>CVE-2021-22696</cve>
         <cve>CVE-2021-30468</cve>
+        <cve>CVE-2024-28752</cve>
     </suppress>
 
     <suppress>
@@ -813,6 +815,8 @@
         <cve>CVE-2022-45688</cve>
         <!--Domibus receives json strings only from controlled environment -->
         <cve>CVE-2023-5072</cve>
+        <!--Domibus receives json strings only from controlled environment -->
+        <vulnerabilityName>CVE-2025-52999</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -901,6 +905,7 @@ in order to create the structure-->
         <cve>CVE-2024-29736</cve>
         <cve>CVE-2024-32007</cve>
         <cve>CVE-2025-23184</cve>
+        <cve>CVE-2024-28752</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -965,6 +970,24 @@ in order to create the structure-->
     </suppress>
     <suppress>
         <notes><![CDATA[
+   file name: spring-core-5.3.32.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-core@.*$</packageUrl>
+        <!--does not affect Domibus, it does not use disallowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: spring-expression-5.3.32.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-expression@.*$</packageUrl>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <vulnerabilityName>CVE-2024-38808</vulnerabilityName>
+        <!--does not affect Domibus, it does not use disallowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
    file name: spring-security-core-5.7.11.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework\.security/spring\-security\-core@.*$</packageUrl>
@@ -986,6 +1009,32 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.springframework\.security/spring\-security\-web@.*$</packageUrl>
         <!--Domibus does not use WebFlux-->
         <vulnerabilityName>CVE-2024-38821</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: spring-web-5.3.32.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-web@.*$</packageUrl>
+        <!--ETags are not used in Domibus-->
+        <vulnerabilityName>CVE-2024-38809</vulnerabilityName>
+        <!--UriComponentsBuilder is used in EArchiving to create a path based on a batchId, which is Domibus internal - does not affect
+									since the batchId is internally controlled by Domibus-->
+        <vulnerabilityName>CVE-2024-22259</vulnerabilityName>
+        <vulnerabilityName>CVE-2024-22262</vulnerabilityName>
+        <!--Domibus does not have Spring MVC Controller methods having a parameter annotated with with @RequestBody byte[]-->
+        <vulnerabilityName>CVE-2024-38828</vulnerabilityName>
+        <!--Domibus does not use dissalowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: spring-webmvc-5.3.32.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-webmvc@.*$</packageUrl>
+        <!--Not affecting Domibus since WebMvc.fn and Webflux.fn are not used-->
+        <vulnerabilityName>CVE-2024-38816</vulnerabilityName>
+        <!--Domibus does not use dissalowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1012,6 +1061,10 @@ in order to create the structure-->
         <vulnerabilityName>CVE-2025-48988</vulnerabilityName>
         <vulnerabilityName>CVE-2025-49125</vulnerabilityName>
         <cve>CVE-2024-34750</cve>
+        <cve>CVE-2024-50379</cve>
+        <cve>CVE-2024-54677</cve>
+        <cve>CVE-2025-46701</cve>
+        <cve>CVE-2025-49124</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1060,6 +1113,14 @@ in order to create the structure-->
     </suppress>
     <suppress>
         <notes><![CDATA[
+   file name: spring-tx-5.3.32.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-tx@.*$</packageUrl>
+        <!--Domibus does not use dissalowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
    file name: tomcat-embed-websocket-9.0.xx.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.tomcat\.embed/tomcat\-embed\-websocket@.*$</packageUrl>
@@ -1072,6 +1133,12 @@ in order to create the structure-->
         <cve>CVE-2024-24549</cve>
         <cve>CVE-2024-52316</cve>
         <cve>CVE-2024-34750</cve>
+        <cve>CVE-2024-50379</cve>
+        <cve>CVE-2024-54677</cve>
+        <cve>CVE-2025-46701</cve>
+        <cve>CVE-2025-48988</cve>
+        <cve>CVE-2025-49124</cve>
+        <cve>CVE-2025-49125</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1090,6 +1157,14 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-xml@.*$</packageUrl>
         <!-- used in testing environment -->
         <cve>CVE-2024-6763</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: spring-aop-5.3.32.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-aop@.*$</packageUrl>
+        <!--Domibus does not use dissalowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1118,6 +1193,14 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-util@.*$</packageUrl>
         <!-- used in testing environment -->
         <cve>CVE-2024-6763</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: spring-jms-5.3.32.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-jms@.*$</packageUrl>
+        <!--Domibus does not use dissalowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[

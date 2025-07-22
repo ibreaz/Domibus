@@ -14,12 +14,14 @@ import eu.domibus.core.earchive.alerts.EArchivingEventService;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.pmode.provider.LegConfigurationPerMpc;
 import eu.domibus.core.pmode.provider.PModeProvider;
+import eu.domibus.core.util.DateUtilImpl;
 import mockit.Expectations;
 import mockit.FullVerifications;
 import mockit.Injectable;
 import mockit.Tested;
 import mockit.integration.junit4.JMockit;
 import org.junit.Assert;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -29,8 +31,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_EARCHIVE_BATCH_MPCS;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_EARCHIVE_START_DATE_STOPPED_ALLOWED_HOURS;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static java.util.Arrays.asList;
 import static java.util.Collections.singletonList;
 import static org.junit.Assert.assertEquals;
@@ -67,8 +68,76 @@ public class EArchivingJobServiceTest {
     private UserMessageLogDao userMessageLogDao;
     @Injectable
     private EArchivingEventService eArchivingEventService;
-    @Injectable
-    private DateUtil dateUtil;
+
+    private DateUtilImpl dateUtil;
+
+    @Before
+    public void setUp() throws Exception {
+        //DateUtil is a utility class, so we need to inject it manually to override the mocked instance
+        dateUtil = new DateUtilImpl();
+        eArchivingJobService = new EArchivingJobService(eArchiveBatchUserMessageDao, domibusPropertyProvider, pModeProvider,
+                eArchiveBatchDao, eArchiveBatchStartDao, uuidGenerator, userMessageLogDao, eArchivingEventService,
+                dateUtil);
+    }
+
+    @Test
+    public void testGetMaxEntityIdToArchived_Sanitizer() {
+        EArchiveRequestType type = EArchiveRequestType.SANITIZER;
+        long sanitizerDelay = 5L;
+        ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
+        long minEntityId = dateUtil.getMinEntityId(now.minusDays(10), 0L);
+
+        new Expectations() {{
+            eArchiveBatchStartDao.findByReference(EArchivingDefaultService.CONTINUOUS_ID).getLastPkUserMessage();
+            result = dateUtil.getMinEntityId(now.minusDays(5), 0L) + 123;
+            domibusPropertyProvider.getIntegerProperty(DOMIBUS_EARCHIVE_SANITIZER_TIME_WINDOW_LIMIT);
+            result = 2;
+            domibusPropertyProvider.getLongProperty(DOMIBUS_EARCHIVE_SANITY_DELAY);
+            result = sanitizerDelay;
+        }};
+
+        long result = eArchivingJobService.getMaxEntityIdToArchived(type, minEntityId);
+        //expected to be 10 days ago - 2 days (time window limit)
+        assertEquals(dateUtil.getMaxEntityId(now.minusDays(8), 0L), result);
+    }
+
+    @Test
+    public void testGetMaxEntityIdToArchived_Sanitizer_delay() {
+        EArchiveRequestType type = EArchiveRequestType.SANITIZER;
+        long sanitizerDelay = 5L;
+        ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
+        long minEntityId = dateUtil.getMinEntityId(now.minusDays(10), 0L);
+
+        ZonedDateTime continuousStartDate = now.minusDays(5);
+        new Expectations() {{
+            eArchiveBatchStartDao.findByReference(EArchivingDefaultService.CONTINUOUS_ID).getLastPkUserMessage();
+            result = dateUtil.getMinEntityId(continuousStartDate, 0L) + 123;
+            domibusPropertyProvider.getIntegerProperty(DOMIBUS_EARCHIVE_SANITIZER_TIME_WINDOW_LIMIT);
+            result = 200;
+            domibusPropertyProvider.getLongProperty(DOMIBUS_EARCHIVE_SANITY_DELAY);
+            result = sanitizerDelay;
+        }};
+
+        long result = eArchivingJobService.getMaxEntityIdToArchived(type, minEntityId);
+        //expected to be 10 days ago - 2 days (time window limit)
+        assertEquals(dateUtil.getMaxEntityId(continuousStartDate.minusHours(sanitizerDelay), 0L), result);
+    }
+
+    @Test
+    public void testGetMaxEntityIdToArchived_Continuous_window_limit() {
+        EArchiveRequestType type = EArchiveRequestType.CONTINUOUS;
+        ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
+
+        new Expectations() {{
+            domibusPropertyProvider.getIntegerProperty(DOMIBUS_EARCHIVE_TIME_WINDOW_LIMIT);
+            result = 3;
+            domibusPropertyProvider.getLongProperty(DOMIBUS_EARCHIVE_BATCH_RETRY_TIMEOUT);
+            result = 70L;
+        }};
+        //expected to be 5 days ago - 2 days (time window limit)
+        long result = eArchivingJobService.getMaxEntityIdToArchived(type, dateUtil.getMinEntityId(now.minusDays(5), 0L));
+        assertEquals(dateUtil.getMaxEntityId(now.minusDays(2), 0L), result);
+    }
 
     @Test
     public void getMpcs() {

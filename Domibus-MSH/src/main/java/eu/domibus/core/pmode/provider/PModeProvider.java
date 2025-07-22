@@ -570,7 +570,7 @@ public abstract class PModeProvider {
 
     public abstract LegConfigurationPerMpc getAllLegConfigurations();
 
-    public abstract int getMaxRetryTimeout();
+    public abstract int getMaxRetryTimeout(eu.domibus.api.model.ProcessingType processingType);
 
     public abstract List<String> findPartiesByInitiatorServiceAndAction(String selfParty, String testService, String testAction, List<MessageExchangePattern> meps);
 

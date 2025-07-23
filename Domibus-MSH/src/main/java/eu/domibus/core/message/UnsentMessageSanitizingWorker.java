@@ -123,9 +123,8 @@ public class UnsentMessageSanitizingWorker extends DomibusQuartzJobBean {
 
         List<String> skippedMessageIds = new ArrayList<>();
         LOG.info("Preparing [{}] unsent stuck messages for dispatch (threshold date: [{}], threshold id: [{}])", unsentMessageIds.size(), minutesAgo, maxEntityId);
-        if (LOG.isDebugEnabled()) {
-            LOG.trace("Unsent messages {}", unsentMessageIds);
-        }
+        LOG.trace("Unsent messages {}", unsentMessageIds);
+
         for (String unsentMessageId : unsentMessageIds) {
             try {
                 userMessageService.sendEnqueuedMessage(unsentMessageId);

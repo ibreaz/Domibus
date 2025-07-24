@@ -172,12 +172,20 @@ import java.util.Date;
                         "FROM UserMessageLog uml " +
                         "INNER JOIN uml.userMessage um " +
                         "where uml.received <= :MINUTES_AGO_TIMESTAMP " +
-                        "and (uml.messageStatus = :SEND_ENQUEUED " +
-                        "       or uml.messageStatus = :WAITING_FOR_RETRY) " +
+                        "and (uml.restored is null or uml.restored <= :MINUTES_AGO_TIMESTAMP) " +
+                        "and (uml.messageStatus = :SEND_ENQUEUED or uml.messageStatus = :WAITING_FOR_RETRY) " +
                         "and uml.entityId < :MAX_ENTITY_ID " +
                         "and uml.acknowledged is null " + // this is only a preventive measure, as WFR and SEND_ENQUEUED messages should not normally have the 'acknowledged' timestamp set
                         "order by uml.entityId asc"), // ensure consistent ordering when retrying messages (prioritize older messages)
-
+        @NamedQuery(name = "UserMessageLog.countUnsentAndWaitingForRetryMessages",
+                query = "select count(um.messageId) " +
+                        "FROM UserMessageLog uml " +
+                        "INNER JOIN uml.userMessage um " +
+                        "where uml.received <= :MINUTES_AGO_TIMESTAMP " +
+                        "and (uml.restored is null or uml.restored <= :MINUTES_AGO_TIMESTAMP) " +
+                        "and (uml.messageStatus = :SEND_ENQUEUED or uml.messageStatus = :WAITING_FOR_RETRY) " +
+                        "and uml.entityId < :MAX_ENTITY_ID " +
+                        "and uml.acknowledged is null"), // this is only a preventive measure, as WFR and SEND_ENQUEUED messages should not normally have the 'acknowledged' timestamp set
 })
 public class UserMessageLog extends AbstractNoGeneratedPkEntity implements Reprogrammable {
 
@@ -430,4 +438,13 @@ public class UserMessageLog extends AbstractNoGeneratedPkEntity implements Repro
     public void setUserMessage(UserMessage userMessage) {
         this.userMessage = userMessage;
     }
+
+    public ProcessingType getProcessingType() {
+        return processingType;
+    }
+
+    public void setProcessingType(ProcessingType processingType) {
+        this.processingType = processingType;
+    }
+
 }

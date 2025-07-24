@@ -84,6 +84,8 @@ public class EArchiveBatchDispatcherServiceIT extends AbstractIT {
     private EArchiveBatchUserMessageDao eArchiveBatchUserMessageDao;
     @Autowired
     protected RoutingService routingService;
+    @Autowired
+    protected EArchivingJobService eArchivingJobService;
 
     @Before
     public void setUp() throws Exception {
@@ -105,6 +107,9 @@ public class EArchiveBatchDispatcherServiceIT extends AbstractIT {
                 jmsManagerTriggered = true;
             }
         };
+        Long lastPkUserMessage = 230101230000005588L; // January 2023
+        eArchivingJobService.updateLastEntityIdExported(lastPkUserMessage, EArchiveRequestType.CONTINUOUS);
+        eArchivingJobService.updateLastEntityIdExported(lastPkUserMessage, EArchiveRequestType.SANITIZER);
     }
 
     @Test

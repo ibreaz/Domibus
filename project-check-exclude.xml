@@ -641,6 +641,8 @@
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/commons\-lang/commons\-lang@.*$</packageUrl>
         <cve>CVE-2021-37533</cve>
+        <!-- ClassUtils.getClass(...) is used only in ClassUtilImpl which is used in the testing environment -->
+        <vulnerabilityName>CVE-2025-48924</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1021,6 +1023,7 @@ in order to create the structure-->
         <cve>CVE-2024-54677</cve>
         <cve>CVE-2025-46701</cve>
         <cve>CVE-2025-49124</cve>
+        <cve>CVE-2024-56337</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1087,6 +1090,7 @@ in order to create the structure-->
         <cve>CVE-2025-48988</cve>
         <cve>CVE-2025-49124</cve>
         <cve>CVE-2025-49125</cve>
+        <cve>CVE-2024-56337</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[

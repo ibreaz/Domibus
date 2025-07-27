@@ -28,7 +28,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!--!!Important!! Please update also the WSS4J version in case you update the CXF version -->
         <cxf.version>3.5.11</cxf.version>
-        <wss4j-ws-security.version>2.3.4</wss4j-ws-security.version>
+        <wss4j-ws-security.version>2.4.1</wss4j-ws-security.version>
         <spring.version>5.3.32</spring.version>
         <spring.security.version>5.7.11</spring.security.version>
         <spring.session.core.version>2.6.3</spring.session.core.version>
@@ -37,12 +37,12 @@
         <io.swagger.core.v3.version>2.1.12</io.swagger.core.v3.version>
         <swagger-ui.version>4.15.5</swagger-ui.version>
         <hibernate.version>5.5.9.Final</hibernate.version>
-        <activemq.version>5.16.7</activemq.version>
+        <activemq.version>5.16.8</activemq.version>
         <aspectj.version>1.9.8</aspectj.version>
         <slf4j.version>2.0.9</slf4j.version>
         <logback.version>1.3.14</logback.version>
         <httpclient.version>4.5.13</httpclient.version>
-        <commons-lang3.version>3.12.0</commons-lang3.version>
+        <commons-lang3.version>3.18.0</commons-lang3.version>
         <commons-io.version>2.11.0</commons-io.version>
         <commons-fileupload.version>1.5</commons-fileupload.version>
         <commons-collections4.version>4.4</commons-collections4.version>
@@ -134,7 +134,7 @@
         <javax.jms-api.version>2.0.1</javax.jms-api.version>
         <activation.version>1.1.1</activation.version>
         <jsr181-api.version>1.0-MR1</jsr181-api.version>
-        <xmlsec.version>2.2.6</xmlsec.version>
+        <xmlsec.version>2.3.4</xmlsec.version>
         <httpcore.version>4.4.15</httpcore.version>
         <ehcache.version>3.9.9</ehcache.version>
         <cache-api.version>1.1.1</cache-api.version>

@@ -897,6 +897,8 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.apache\.commons/commons\-vfs2@.*$</packageUrl>
         <!--FSPlugin is used and administered in a controlled environment therefore the file path is not a parameter received from outside-->
         <cve>CVE-2025-27553</cve>
+        <!-- Domibus does not log passwords -->
+        <cve>CVE-2025-30474</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[

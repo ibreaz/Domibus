@@ -451,10 +451,13 @@
     </suppress>
     <suppress>
         <notes><![CDATA[
-   file name: activemq-broker-5.16.5.jar
+   file name: activemq-broker-5.16.x.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.activemq/activemq\-broker@.*$</packageUrl>
         <vulnerabilityName>CVE-2015-3208</vulnerabilityName>
+        <!-- affects only when using the ActiveMQ broker without mutula TLS. Although the default configuration of the ActiveMQ broker in Domibus
+         does not use mutual TLS, in production environments it is usually configured with TLS and therefore the probability of the vulnerability affecting is low -->
+        <cve>CVE-2025-27533</cve>
     </suppress>
 
     <suppress>
@@ -1148,7 +1151,7 @@
     </suppress>
     <suppress>
         <notes><![CDATA[
-   file name: activemq-client-5.16.7.jar
+   file name: activemq-client-5.16.x.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.activemq/activemq\-client@.*$</packageUrl>
         <!--Domibus and JMS plugin reside on the same server-->
@@ -1156,7 +1159,16 @@
     </suppress>
     <suppress>
         <notes><![CDATA[
-   file name: activemq-openwire-legacy-5.16.7.jar
+   file name: activemq-kahadb-store-5.16.x.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.activemq/activemq\-kahadb\-store@.*$</packageUrl>
+        <!-- affects only when using the ActiveMQ broker without mutula TLS. Although the default configuration of the ActiveMQ broker in Domibus
+         does not use mutual TLS, in production environments it is usually configured with TLS and therefore the probability of the vulnerability affecting is low -->
+        <cve>CVE-2025-27533</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: activemq-openwire-legacy-5.16.x.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.activemq/activemq\-openwire\-legacy@.*$</packageUrl>
         <!--Domibus and JMS plugin reside on the same server-->
@@ -1173,7 +1185,7 @@
     </suppress>
     <suppress>
         <notes><![CDATA[
-   file name: activemq-jaas-5.16.7.jar
+   file name: activemq-jaas-5.16.x.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.activemq/activemq\-jaas@.*$</packageUrl>
         <!-- affects only when using the ActiveMQ broker without mutula TLS. Although the default configuration of the ActiveMQ broker in Domibus

@@ -27,8 +27,8 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!--!!Important!! Please update also the WSS4J version in case you update the CXF version -->
-        <cxf.version>3.5.10</cxf.version>
-        <wss4j-ws-security.version>2.3.4</wss4j-ws-security.version>
+        <cxf.version>3.5.11</cxf.version>
+        <wss4j-ws-security.version>2.4.1</wss4j-ws-security.version>
         <spring.version>5.3.39</spring.version>
         <spring.security.version>5.8.14</spring.security.version>
         <spring.session.core.version>2.6.3</spring.session.core.version>
@@ -42,7 +42,7 @@
         <slf4j.version>2.0.9</slf4j.version>
         <logback.version>1.3.15</logback.version>
         <httpclient.version>4.5.13</httpclient.version>
-        <commons-lang3.version>3.12.0</commons-lang3.version>
+        <commons-lang3.version>3.18.0</commons-lang3.version>
         <commons-io.version>2.17.0</commons-io.version>
         <commons-fileupload.version>1.6.0</commons-fileupload.version>
         <commons-collections4.version>4.4</commons-collections4.version>
@@ -134,7 +134,7 @@
         <javax.jms-api.version>2.0.1</javax.jms-api.version>
         <activation.version>1.1.1</activation.version>
         <jsr181-api.version>1.0-MR1</jsr181-api.version>
-        <xmlsec.version>2.2.6</xmlsec.version>
+        <xmlsec.version>2.3.4</xmlsec.version>
         <httpcore.version>4.4.15</httpcore.version>
         <ehcache.version>3.9.9</ehcache.version>
         <cache-api.version>1.1.1</cache-api.version>

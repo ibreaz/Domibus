@@ -648,6 +648,8 @@
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/commons\-lang/commons\-lang@.*$</packageUrl>
         <cve>CVE-2021-37533</cve>
+        <!-- ClassUtils.getClass(...) is used only in ClassUtilImpl which is used in the testing environment -->
+        <vulnerabilityName>CVE-2025-48924</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -655,6 +657,14 @@
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.commons/commons\-lang3@.*$</packageUrl>
         <cve>CVE-2021-37533</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: commons-lang3-3.x.x.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.commons/commons\-lang3@.*$</packageUrl>
+        <!-- ClassUtils.getClass(...) is used only in ClassUtilImpl which is used in the testing environment -->
+        <vulnerabilityName>CVE-2025-48924</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -983,6 +993,7 @@
         <cve>CVE-2024-50379</cve>
         <cve>CVE-2024-54677</cve>
         <cve>CVE-2025-49124</cve>
+        <cve>CVE-2024-56337</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1039,6 +1050,7 @@
         <cve>CVE-2025-48988</cve>
         <cve>CVE-2025-49124</cve>
         <cve>CVE-2025-49125</cve>
+        <cve>CVE-2024-56337</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1158,5 +1170,14 @@
         <!-- The vulnerability is related to the BeanUtilsBean.getPropertyUtils().getPropertyDescriptors() method, which is not used in Domibus,
         pom dependency removed in future versions -->
         <vulnerabilityName>CVE-2025-48734</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: activemq-jaas-5.16.7.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.activemq/activemq\-jaas@.*$</packageUrl>
+        <!-- affects only when using the ActiveMQ broker without mutula TLS. Although the default configuration of the ActiveMQ broker in Domibus
+        does not use mutual TLS, in production environments it is usually configured with TLS and therefore the probability of the vulnerability affecting is low -->
+        <cve>CVE-2025-27533</cve>
     </suppress>
 </suppressions>

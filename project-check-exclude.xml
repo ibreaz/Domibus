@@ -1386,7 +1386,7 @@ in order to create the structure-->
    file name: activemq-client-5.16.7.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.activemq/activemq\-client@.*$</packageUrl>
-        <!-- affects only when using the ActiveMQ broker without mutula TLS. Although the default configuration of the ActiveMQ broker in Domibus
+        <!-- affects only when using the ActiveMQ broker without mutual TLS. Although the default configuration of the ActiveMQ broker in Domibus
          does not use mutual TLS, in production environments it is usually configured with TLS and therefore the probability of the vulnerability affecting is low -->
         <cve>CVE-2025-27533</cve>
     </suppress>

@@ -1224,6 +1224,7 @@
         <cve>CVE-2024-29736</cve>
         <cve>CVE-2024-32007</cve>
         <cve>CVE-2025-23184</cve>
+        <cve>CVE-2025-48795</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1232,6 +1233,7 @@
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-xml@.*$</packageUrl>
         <!--Used in testing environment-->
         <cve>CVE-2024-6763</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[

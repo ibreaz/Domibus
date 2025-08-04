@@ -1167,13 +1167,14 @@
     </suppress>
     <suppress>
         <notes><![CDATA[
-   file name: cxf-spring-boot-autoconfigure-3.4.1.jar
+   file name: cxf-spring-boot-autoconfigure-3.x.x.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-spring\-boot\-autoconfigure@.*$</packageUrl>
         <!--Used in testing environment-->
         <cve>CVE-2024-29736</cve>
         <cve>CVE-2024-32007</cve>
         <cve>CVE-2025-23184</cve>
+        <cve>CVE-2025-48795</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1182,6 +1183,7 @@
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-io@.*$</packageUrl>
         <!--Used in testing environment-->
         <cve>CVE-2024-6763</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1209,6 +1211,9 @@
         <cve>CVE-2025-49124</cve>
         <cve>CVE-2025-49125</cve>
         <cve>CVE-2024-56337</cve>
+        <cve>CVE-2025-52434</cve>
+        <cve>CVE-2025-52520</cve>
+        <cve>CVE-2025-53506</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[

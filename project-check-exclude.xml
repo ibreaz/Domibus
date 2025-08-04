@@ -482,6 +482,7 @@
         <cve>CVE-2023-36479</cve>
         <cve>CVE-2023-44487</cve>
         <cve>CVE-2024-6763</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -874,6 +875,7 @@
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-http@.*$</packageUrl>
         <!--This is a dependency brought by wiremock and is used only in testing environment-->
         <vulnerabilityName>CVE-2024-6763</vulnerabilityName>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1077,6 +1079,7 @@
         <!--Used in testing environment-->
         <vulnerabilityName>CVE-2024-9823</vulnerabilityName>
         <cve>CVE-2024-6763</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1352,6 +1355,7 @@
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-continuation@.*$</packageUrl>
         <!--Used in testing environment-->
         <cve>CVE-2024-6763</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[

@@ -536,6 +536,8 @@
         <cve>CVE-2023-40167</cve>
         <cve>CVE-2023-36479</cve>
         <cve>CVE-2023-44487</cve>
+        <cve>CVE-2024-6763</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -938,6 +940,7 @@
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-server@.*$</packageUrl>
         <!--Used in testing environment-->
         <cve>CVE-2024-6763</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -947,6 +950,7 @@
         <!--Used in testing environment-->
         <vulnerabilityName>CVE-2024-9823</vulnerabilityName>
         <cve>CVE-2024-6763</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -997,6 +1001,9 @@
         <cve>CVE-2024-54677</cve>
         <cve>CVE-2025-49124</cve>
         <cve>CVE-2024-56337</cve>
+        <cve>CVE-2025-52434</cve>
+        <cve>CVE-2025-52520</cve>
+        <cve>CVE-2025-53506</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1034,6 +1041,7 @@
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-io@.*$</packageUrl>
         <!--Used in testing environment-->
         <cve>CVE-2024-6763</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1054,6 +1062,9 @@
         <cve>CVE-2025-49124</cve>
         <cve>CVE-2025-49125</cve>
         <cve>CVE-2024-56337</cve>
+        <cve>CVE-2025-52434</cve>
+        <cve>CVE-2025-52520</cve>
+        <cve>CVE-2025-53506</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1072,6 +1083,7 @@
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-xml@.*$</packageUrl>
         <!--Used in testing environment-->
         <cve>CVE-2024-6763</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1080,6 +1092,7 @@
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-http@.*$</packageUrl>
         <!--Used in testing environment-->
         <cve>CVE-2024-6763</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1088,6 +1101,7 @@
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-util@.*$</packageUrl>
         <!--Used in testing environment-->
         <cve>CVE-2024-6763</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1096,6 +1110,7 @@
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-client@.*$</packageUrl>
         <!--Used in testing environment-->
         <cve>CVE-2024-6763</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1104,6 +1119,7 @@
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-webapp@.*$</packageUrl>
         <!--Used in testing environment-->
         <cve>CVE-2024-6763</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1112,6 +1128,7 @@
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-servlet@.*$</packageUrl>
         <!--Used in testing environment-->
         <cve>CVE-2024-6763</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1120,6 +1137,7 @@
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-security@.*$</packageUrl>
         <!--Used in testing environment-->
         <cve>CVE-2024-6763</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1128,6 +1146,7 @@
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-continuation@.*$</packageUrl>
         <!--Used in testing environment-->
         <cve>CVE-2024-6763</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[

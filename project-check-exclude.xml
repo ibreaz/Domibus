@@ -582,11 +582,13 @@
     </suppress>
     <suppress>
         <notes><![CDATA[
-   file name: cxf-core-3.4.6.jar
+   file name: cxf-core-3.x.x.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-core@.*$</packageUrl>
         <vulnerabilityName>CVE-2022-46363</vulnerabilityName>
         <cve>CVE-2022-46364</cve>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
+        <cve>CVE-2025-48795</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -785,12 +787,122 @@
     </suppress>
     <suppress>
         <notes><![CDATA[
-   file name: cxf-rt-bindings-soap-3.4.10.jar
+   file name: cxf-rt-bindings-soap-3.x.x.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-bindings\-soap@.*$</packageUrl>
         <!-- According to AS4 profile, Domibus must use https, the bug reproduces on http. More, Domibus uses Soap 1.2, the vulnerabilities is reported on Apache SOAP version 2.2 and later versions. -->
         <cve>CVE-2022-40705</cve>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
+        <cve>CVE-2025-48795</cve>
     </suppress>
+
+    <!-- To be removed after CXF vulneravility CVE-2025-48795 is fixed by upgrading CXF to 3.5.11+ -->
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-wsdl-3.5.x.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-wsdl@.*$</packageUrl>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
+        <cve>CVE-2025-48795</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-ws-addr-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-ws\-addr@.*$</packageUrl>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
+        <cve>CVE-2025-48795</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-security-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-security@.*$</packageUrl>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
+        <cve>CVE-2025-48795</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-ws-policy-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-ws\-policy@.*$</packageUrl>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
+        <cve>CVE-2025-48795</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-ws-security-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-ws\-security@.*$</packageUrl>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
+        <cve>CVE-2025-48795</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-bindings-xml-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-bindings\-xml@.*$</packageUrl>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
+        <cve>CVE-2025-48795</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-security-saml-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-security\-saml@.*$</packageUrl>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
+        <cve>CVE-2025-48795</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-frontend-jaxws-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-frontend\-jaxws@.*$</packageUrl>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
+        <cve>CVE-2025-48795</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-frontend-simple-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-frontend\-simple@.*$</packageUrl>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
+        <cve>CVE-2025-48795</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-transports-http-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-transports\-http@.*$</packageUrl>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
+        <cve>CVE-2025-48795</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-databinding-jaxb-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-databinding\-jaxb@.*$</packageUrl>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
+        <cve>CVE-2025-48795</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-features-logging-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-features\-logging@.*$</packageUrl>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
+        <cve>CVE-2025-48795</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-transports-local-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-transports\-local@.*$</packageUrl>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
+        <cve>CVE-2025-48795</cve>
+    </suppress>
+
+    <!-- End To be removed after CXF vulneravility CVE-2025-48795 is fixed by upgrading CXF to 3.5.11+ -->
     <suppress>
         <notes><![CDATA[
    file name: json-xxx-yyy.jar

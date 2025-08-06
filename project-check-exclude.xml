@@ -795,6 +795,8 @@
         <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
         <cve>CVE-2025-48795</cve>
     </suppress>
+
+    <!-- To be removed after CXF vulneravility CVE-2025-48795 is fixed by upgrading CXF to 3.5.11+ -->
     <suppress>
         <notes><![CDATA[
    file name: cxf-rt-wsdl-3.5.x.jar
@@ -883,6 +885,16 @@
         <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
         <cve>CVE-2025-48795</cve>
     </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-features-logging-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-features\-logging@.*$</packageUrl>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
+        <cve>CVE-2025-48795</cve>
+    </suppress>
+
+    <!-- End To be removed after CXF vulneravility CVE-2025-48795 is fixed by upgrading CXF to 3.5.11+ -->
     <suppress>
         <notes><![CDATA[
    file name: json-xxx-yyy.jar

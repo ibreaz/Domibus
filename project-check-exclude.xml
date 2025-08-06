@@ -893,6 +893,14 @@
         <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
         <cve>CVE-2025-48795</cve>
     </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-transports-local-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-transports\-local@.*$</packageUrl>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
+        <cve>CVE-2025-48795</cve>
+    </suppress>
 
     <!-- End To be removed after CXF vulneravility CVE-2025-48795 is fixed by upgrading CXF to 3.5.11+ -->
     <suppress>

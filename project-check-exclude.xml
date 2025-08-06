@@ -1075,6 +1075,7 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-io@.*$</packageUrl>
         <!-- used in testing environment -->
         <cve>CVE-2024-6763</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1118,6 +1119,7 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-xml@.*$</packageUrl>
         <!-- used in testing environment -->
         <cve>CVE-2024-6763</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1126,6 +1128,7 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-http@.*$</packageUrl>
         <!-- used in testing environment -->
         <cve>CVE-2024-6763</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1146,6 +1149,7 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-util@.*$</packageUrl>
         <!-- used in testing environment -->
         <cve>CVE-2024-6763</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1154,6 +1158,7 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-client@.*$</packageUrl>
         <!-- used in testing environment -->
         <cve>CVE-2024-6763</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1174,6 +1179,7 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-webapp@.*$</packageUrl>
         <!-- used in testing environment -->
         <cve>CVE-2024-6763</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1194,6 +1200,7 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-servlet@.*$</packageUrl>
         <!-- used in testing environment -->
         <cve>CVE-2024-6763</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1210,6 +1217,7 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-security@.*$</packageUrl>
         <!-- used in testing environment -->
         <cve>CVE-2024-6763</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1230,6 +1238,7 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-continuation@.*$</packageUrl>
         <!-- used in testing environment -->
         <cve>CVE-2024-6763</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[

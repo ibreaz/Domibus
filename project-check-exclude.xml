@@ -950,6 +950,7 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-server@.*$</packageUrl>
         <!--used in testing environment-->
         <cve>CVE-2024-6763</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1026,6 +1027,9 @@ in order to create the structure-->
         <cve>CVE-2025-46701</cve>
         <cve>CVE-2025-49124</cve>
         <cve>CVE-2024-56337</cve>
+        <cve>CVE-2025-52434</cve>
+        <cve>CVE-2025-52520</cve>
+        <cve>CVE-2025-53506</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1093,6 +1097,9 @@ in order to create the structure-->
         <cve>CVE-2025-49124</cve>
         <cve>CVE-2025-49125</cve>
         <cve>CVE-2024-56337</cve>
+        <cve>CVE-2025-52434</cve>
+        <cve>CVE-2025-52520</cve>
+        <cve>CVE-2025-53506</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[

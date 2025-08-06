@@ -864,6 +864,7 @@
    file name: cxf-rt-frontend-simple-3.5.10.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-frontend\-simple@.*$</packageUrl>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
         <cve>CVE-2025-48795</cve>
     </suppress>
     <suppress>

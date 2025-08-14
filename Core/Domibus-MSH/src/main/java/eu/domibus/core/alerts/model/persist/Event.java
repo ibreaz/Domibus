@@ -77,6 +77,9 @@ public class Event extends AbstractBaseEntity {
 
     public void setType(EventType type) {
         this.type = type;
+        if (properties != null && !properties.isEmpty()) {
+            properties.values().forEach(property -> property.setEventType(type));
+        }
     }
 
     public Date getReportingTime() {

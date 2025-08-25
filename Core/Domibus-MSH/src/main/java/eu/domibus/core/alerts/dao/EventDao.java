@@ -9,6 +9,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.persistence.TypedQuery;
+import java.util.Optional;
 
 /**
  * @author Thomas Dussart
@@ -27,7 +28,9 @@ public class EventDao extends BasicDao<Event> {
         namedQuery.setParameter("TYPE", type);
         namedQuery.setParameter("PROPERTY", property);
         namedQuery.setParameter("VALUE", value);
-        return namedQuery.getResultList().stream().findFirst().map(EventDao::init).orElse(null);
+        namedQuery.setMaxResults(1);
+        Optional<Event> existingEvent = namedQuery.getResultList().stream().findFirst();
+        return existingEvent.map(event -> EventDao.init(event)).orElse(null);
     }
 
     @SuppressWarnings("ResultOfMethodCallIgnored")

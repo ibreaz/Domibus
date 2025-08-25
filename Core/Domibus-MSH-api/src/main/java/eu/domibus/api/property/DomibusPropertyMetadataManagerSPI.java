@@ -570,6 +570,7 @@ public interface DomibusPropertyMetadataManagerSPI {
     String DOMIBUS_MESSAGES_STUCK_MAX_COUNT = "domibus.messages.stuck.maxMessageCount";
 
     String DOMIBUS_MESSAGE_SUBMISSION_DIAGNOSTICS_ENABLED = "domibus.message.submission.diagnostics.enabled";
+    String DOMIBUS_CXF_CACHED_OUTPUT_STREAM_CLEANER_DELAY = "domibus.cxf.cachedOutputStreamCleaner.delay";
 
     String DOMIBUS_PMODE_LEG_CONFIGURATION_SUPPORT_MULTIPLE_LEGS_WITH_DIFFERENT_SECURITY_PROFILES = "domibus.pmode.legConfiguration.supportMultipleLegsWithDifferentSecurityProfiles";
 

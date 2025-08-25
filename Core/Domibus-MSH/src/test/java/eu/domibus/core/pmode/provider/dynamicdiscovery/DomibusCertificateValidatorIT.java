@@ -71,7 +71,7 @@ public class DomibusCertificateValidatorIT {
 
 
     @Test
-    public void testValidateIsPassingValidation() throws  CertificateException, NoSuchProviderException {
+    public void testValidateIsPassingValidation() throws CertificateException, NoSuchProviderException {
         new MockUp<DomibusCertificateValidator>() {
             @Mock
             private void validateSMPCertificate(X509Certificate cert) {

@@ -300,6 +300,57 @@ public abstract class PModeProvider {
         return findUserMessageExchangeContext(userMessage, mshRole, processingType, null /* securityProfile */, null);
     }
 
+    @MDCKey({DomibusLogger.MDC_MESSAGE_ID, DomibusLogger.MDC_MESSAGE_ENTITY_ID, DomibusLogger.MDC_FROM, DomibusLogger.MDC_TO, DomibusLogger.MDC_SERVICE, DomibusLogger.MDC_ACTION})
+    public MessageExchangeConfiguration findUserMessageExchangeContext(final UserMessage userMessage, final MSHRole mshRole, final boolean isPull, ProcessingType processingType) throws EbMS3Exception {
+        return findUserMessageExchangeContext(userMessage, mshRole, isPull, processingType, false);
+    }
+
+    @MDCKey({DomibusLogger.MDC_MESSAGE_ID, DomibusLogger.MDC_MESSAGE_ENTITY_ID, DomibusLogger.MDC_FROM, DomibusLogger.MDC_TO, DomibusLogger.MDC_SERVICE, DomibusLogger.MDC_ACTION})
+    public MessageExchangeConfiguration findUserMessageExchangeContext(final UserMessage userMessage, final MSHRole mshRole, final boolean isPull, ProcessingType processingType, boolean beforeDynamicDiscovery) throws EbMS3Exception {
+        final String agreementName;
+        final String service;
+        final String action;
+        final String leg;
+        String mpc;
+        String senderParty;
+        String receiverParty;
+
+        final String messageId = userMessage.getMessageId();
+
+        UserMessageDefaultService.setMDCContext(userMessage);
+
+        try {
+            agreementName = findAgreement(userMessage.getAgreementRef());
+            LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_AGREEMENT_FOUND, agreementName, userMessage.getAgreementRef());
+
+            senderParty = findSenderParty(userMessage);
+            receiverParty = findReceiverParty(userMessage, isPull, senderParty, beforeDynamicDiscovery);
+            final Role senderRole = findSenderRole(userMessage);
+            final Role receiverRole = findReceiverRole(userMessage);
+
+            LOG.debug("Found SenderParty as [{}], senderRole as [{}] and  Receiver Party as [{}], receiverRole as [{}]", senderParty, senderRole, receiverParty, receiverRole);
+
+            service = findServiceName(userMessage.getService());
+            LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_SERVICE_FOUND, service, userMessage.getService());
+            action = findActionName(userMessage.getActionValue());
+            LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_ACTION_FOUND, action, userMessage.getActionValue());
+
+
+            if (isPull && mpcService.forcePullOnMpc(userMessage.getMpcValue())) {  //TODO - refactor EDELIVERY-12876
+                // in pull, the responder is the From party that sends the UserMessage
+                LOG.debug("Pull context, switching roles.");
+                Role initiatorRole = receiverRole;
+                Role responderRole = senderRole;
+                LOG.info("Found roles for PULL processing type: initiatorRole=[{}], responderRole=[{}]", initiatorRole, responderRole);
+                mpc = mpcService.extractBaseMpc(userMessage.getMpcValue());
+                LOG.debug("Extracted base mpc [{}] ", mpc);
+                leg = findPullLegName(agreementName, senderParty, receiverParty, service, action, mpc, initiatorRole, responderRole);
+            } else {
+                mpc = userMessage.getMpcValue();
+                LOG.debug("UserMessage mpc [{}] ", mpc);
+                leg = findLegName(agreementName, senderParty, receiverParty, service, action, senderRole, receiverRole, processingType, mpc);
+    }
+
     public MessageExchangeConfiguration findUserMessageExchangeContext(final UserMessage userMessage,
                                                                        final MSHRole mshRole,
                                                                        final ProcessingType processingType,

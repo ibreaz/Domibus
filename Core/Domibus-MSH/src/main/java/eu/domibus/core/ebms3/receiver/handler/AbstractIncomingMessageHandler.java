@@ -14,6 +14,7 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.mapper.Ebms3Converter;
+import eu.domibus.core.message.UserMessageDefaultService;
 import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.UserMessageErrorCreator;
 import eu.domibus.core.message.UserMessageHandlerService;
@@ -92,7 +93,10 @@ public abstract class AbstractIncomingMessageHandler implements IncomingMessageH
         }
         Ebms3Messaging ebms3Messaging = ebms3MessagingWithSecurityProfileMetadata.getEbms3Messaging();
         final UserMessage userMessage = ebms3Converter.convertFromEbms3(ebms3Messaging.getUserMessage());
-        if (userMessage.isTestMessage()) {
+        UserMessageDefaultService.setMDCContext(userMessage);
+        boolean testMessage = userMessage.isTestMessage();
+        if (testMessage) {
+            String finalPmodeKey = pmodeKey;
             try {
                 return metricRegistry.timer(name(AbstractIncomingMessageHandler.class, INCOMING_TEST_MESSAGE, "timer")).time(
                         () -> {

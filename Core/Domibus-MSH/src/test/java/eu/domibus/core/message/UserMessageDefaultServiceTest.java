@@ -24,6 +24,7 @@ import eu.domibus.core.message.signal.SignalMessageLogDao;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.core.plugin.routing.RoutingService;
 import eu.domibus.core.scheduler.ReprogrammableService;
+import eu.domibus.logging.DomibusLogger;
 import eu.domibus.messaging.MessageConstants;
 import mockit.*;
 import mockit.integration.junit5.JMockitExtension;
@@ -40,9 +41,11 @@ import java.util.*;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MESSAGE_DOWNLOAD_MAX_SIZE;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RESEND_BUTTON_ENABLED_RECEIVED_MINUTES;
-import static eu.domibus.core.message.UserMessageDefaultService.MIME_TYPE;
-import static eu.domibus.core.message.UserMessageDefaultService.PAYLOAD_NAME;
-import static org.junit.jupiter.api.Assertions.*;
+import static eu.domibus.core.message.UserMessageDefaultService.*;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * @author Cosmin Baciu, Soumya
@@ -194,7 +197,7 @@ public class UserMessageDefaultServiceTest {
             userMessageLog.getFailed();
             result = null;
         }};
-        Assertions.assertThrows(UserMessageException.class,
+        assertThrows(UserMessageException.class,
                 () -> userMessageDefaultService.getFailedMessageElapsedTime(messageId));
     }
 
@@ -269,7 +272,7 @@ public class UserMessageDefaultServiceTest {
             result = MessageStatus.RECEIVED;
         }};
 
-        Assertions.assertThrows(UserMessageException.class,
+        assertThrows(UserMessageException.class,
                 () -> userMessageDefaultService.getFailedMessage(messageId));
     }
 
@@ -509,7 +512,7 @@ public class UserMessageDefaultServiceTest {
         }};
 
         //tested method
-        Assertions.assertThrows(UserMessageException.class, () -> userMessageDefaultService.sendEnqueuedOrWaitingMessage(messageId, null));
+        assertThrows(UserMessageException.class, () -> userMessageDefaultService.sendEnqueuedOrWaitingMessage(messageId, null));
     }
 
     @Test
@@ -703,8 +706,8 @@ public class UserMessageDefaultServiceTest {
             result = new HashSet<>(Arrays.asList(mimeTypeProperty, compressionProperty));
         }};
 
-        Assertions.assertEquals(originalExtension, userMessageDefaultService.getPayloadExtension(partInfoNotCompressed));
-        Assertions.assertEquals(originalExtension, userMessageDefaultService.getPayloadExtension(partInfoCompressed));
+        assertEquals(originalExtension, userMessageDefaultService.getPayloadExtension(partInfoNotCompressed));
+        assertEquals(originalExtension, userMessageDefaultService.getPayloadExtension(partInfoCompressed));
     }
 
     @Test
@@ -731,9 +734,9 @@ public class UserMessageDefaultServiceTest {
 
         }};
 
-        Assertions.assertEquals("bodyload.xml", userMessageDefaultService.getPayloadName(partInfoWithBodyload));
-        Assertions.assertEquals("1234Payload.xml", userMessageDefaultService.getPayloadName(partInfoWithPayload));
-        Assertions.assertEquals("test.txt", userMessageDefaultService.getPayloadName(partInfoWithPartProperties));
+        assertEquals("bodyload.xml", userMessageDefaultService.getPayloadName(partInfoWithBodyload));
+        assertEquals("1234Payload.xml", userMessageDefaultService.getPayloadName(partInfoWithPayload));
+        assertEquals("test.txt", userMessageDefaultService.getPayloadName(partInfoWithPartProperties));
     }
 
     @Test
@@ -746,7 +749,7 @@ public class UserMessageDefaultServiceTest {
 
         UserMessage result = userMessageDefaultService.getUserMessageById(messageId, MSHRole.RECEIVING);
 
-        Assertions.assertEquals(userMessage, result);
+        assertEquals(userMessage, result);
     }
 
     @Test
@@ -758,7 +761,7 @@ public class UserMessageDefaultServiceTest {
             result = null;
         }};
 
-        Assertions.assertThrows(MessageNotFoundException.class,
+        assertThrows(MessageNotFoundException.class,
                 () ->  userMessageDefaultService.getUserMessageById(messageId, MSHRole.RECEIVING));
 
         new Verifications() {{
@@ -881,7 +884,7 @@ public class UserMessageDefaultServiceTest {
 
         MessagingException ex = assertThrows(MessagingException.class,
                 () -> userMessageDefaultService.checkCanGetMessageContent(messageId, MSHRole.RECEIVING));
-        Assertions.assertEquals("[DOM_001]:The message size exceeds maximum download size limit: 1", ex.getMessage());
+        assertEquals("[DOM_001]:The message size exceeds maximum download size limit: 1", ex.getMessage());
     }
 
     @Test
@@ -920,6 +923,69 @@ public class UserMessageDefaultServiceTest {
 
         MessagingException ex = assertThrows(MessagingException.class,
                 () -> userMessageDefaultService.checkCanGetMessageContent("messageId", MSHRole.RECEIVING));
-        Assertions.assertEquals("[DOM_001]:No message found for message id: messageId", ex.getMessage());
+        assertEquals("[DOM_001]:No message found for message id: messageId", ex.getMessage());
+    }
+
+    @Test
+    public void setMDCContext_override() {
+        UserMessage userMessage1 = getUserMessage(UUID.randomUUID().toString());
+        UserMessage userMessage2 = getUserMessage(UUID.randomUUID().toString());
+
+        UserMessageDefaultService.setMDCContext(userMessage1);
+        assertEquals(userMessage1.getMessageId(), LOG.getMDC(DomibusLogger.MDC_MESSAGE_ID));
+
+        UserMessageDefaultService.setMDCContext(userMessage2);
+        assertEquals(userMessage2.getMessageId(), LOG.getMDC(DomibusLogger.MDC_MESSAGE_ID));
+
+        LOG.removeMDC(DomibusLogger.MDC_MESSAGE_ID);
+        LOG.removeMDC(DomibusLogger.MDC_MESSAGE_ENTITY_ID);
+        LOG.removeMDC(DomibusLogger.MDC_FROM);
+        LOG.removeMDC(DomibusLogger.MDC_TO);
+        LOG.removeMDC(DomibusLogger.MDC_SERVICE);
+        LOG.removeMDC(DomibusLogger.MDC_CONVERSATION_ID);
+        LOG.removeMDC(DomibusLogger.MDC_MESSAGE_ROLE);
+        LOG.removeMDC(DomibusLogger.MDC_ACTION);
+    }
+
+    private UserMessage getUserMessage(String string) {
+        UserMessage userMessage = new UserMessage();
+        userMessage.setMessageId(string);
+        userMessage.setEntityId(new Random().nextLong());
+        userMessage.setPartyInfo(getPartyInfo());
+        ServiceEntity service = new ServiceEntity();
+        service.setType("serviceType");
+        service.setValue("serviceValue");
+        userMessage.setService(service);
+        userMessage.setConversationId(UUID.randomUUID().toString());
+        MSHRoleEntity mshRole = new MSHRoleEntity();
+        mshRole.setRole(MSHRole.SENDING);
+        userMessage.setMshRole(mshRole);
+        return userMessage;
+    }
+
+    private PartyInfo getPartyInfo() {
+        PartyInfo partyInfo = new PartyInfo();
+        From from = new From();
+        from.setFromPartyId(getPartyId("FromPartyType", "FromPartyValue"));
+        from.setFromRole(getRole("role"));
+        partyInfo.setFrom(from);
+        To to = new To();
+        to.setToPartyId(getPartyId("ToPartyType", "ToPartyValue"));
+        to.setToRole(getRole("role"));
+        partyInfo.setTo(to);
+        return partyInfo;
+    }
+
+    private PartyRole getRole(String role) {
+        PartyRole partyRole = new PartyRole();
+        partyRole.setValue(role);
+        return partyRole;
+    }
+
+    private PartyId getPartyId(String type, String value) {
+        PartyId partyId = new PartyId();
+        partyId.setType(type);
+        partyId.setValue(value);
+        return partyId;
     }
 }

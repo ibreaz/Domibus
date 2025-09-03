@@ -1089,14 +1089,14 @@
         <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf-rt-frontend-simple@.*$</packageUrl>
         <!-- Domibus does not configure CXF to use a JMS broker, using instead HTTP as a transport layer  -->
         <cve>CVE-2025-48913</cve>
-        <suppress>
-            <notes><![CDATA[
+    </suppress>
+    <suppress>
+       <notes><![CDATA[
    file name: cxf-rt-transports-http-3.5.11.jar
    ]]></notes>
             <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf-rt-transports-http@.*$</packageUrl>
             <!-- Domibus does not configure CXF to use a JMS broker, using instead HTTP as a transport layer  -->
             <cve>CVE-2025-48913</cve>
-        </suppress>
     </suppress>
     <!-- CXF end - remove when CXF is updated to at least 3.6.8-->
 

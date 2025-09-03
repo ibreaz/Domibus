@@ -1012,4 +1012,13 @@
         <!-- Domibus does not use the tika-parser-pdf-module -->
         <cve>CVE-2025-54988</cve>
     </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: brace-expansion:1.1.11
+   ]]></notes>
+        <packageUrl regex="true">^pkg:npm/brace-expansion@.*$</packageUrl>
+        <!-- Exploitation complexity is high, vulnearability is rating is low -->
+        <vulnerabilityName>CVE-2025-5889</vulnerabilityName>
+        <vulnerabilityName>GHSA-v6h2-p8h4-qcjw</vulnerabilityName>
+    </suppress>
 </suppressions>

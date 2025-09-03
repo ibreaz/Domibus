@@ -998,6 +998,8 @@
          does not use mutual TLS, in production environments it is usually configured with TLS and therefore the probability of the vulnerability affecting is low -->
         <cve>CVE-2025-27533</cve>
     </suppress>
+
+    <!-- CXF start - remove when CXF is updated to at least 3.6.8-->
     <suppress>
         <notes><![CDATA[
    file name: cxf-core-3.5.11.jar
@@ -1030,6 +1032,16 @@
         <!-- Domibus does not configure CXF to use a JMS broker, using instead HTTP as a transport layer  -->
         <cve>CVE-2025-48913</cve>
     </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-ws-policy-3.5.11.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf-rt-ws-policy@.*$</packageUrl>
+        <!-- Domibus does not configure CXF to use a JMS broker, using instead HTTP as a transport layer  -->
+        <cve>CVE-2025-48913</cve>
+    </suppress>
+    <!-- CXF end - remove when CXF is updated to at least 3.6.8-->
+
     <suppress>
         <notes><![CDATA[
    file name: tika-core-2.7.0.jar

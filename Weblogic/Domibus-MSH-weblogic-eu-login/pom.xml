@@ -28,21 +28,22 @@
             <artifactId>domibus-MSH</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <dependency>
-            <groupId>eu.domibus</groupId>
-            <artifactId>domibus-msh-jms-weblogic</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>eu.domibus</groupId>
-            <artifactId>domibus-msh-taskexecutor-weblogic</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>eu.domibus</groupId>
-            <artifactId>domibus-MSH-weblogic-common</artifactId>
-            <version>${project.version}</version>
-        </dependency>
+        <!--TODO: uncomment when weblogic supports Jakarta EE 10-->
+<!--        <dependency>-->
+<!--            <groupId>eu.domibus</groupId>-->
+<!--            <artifactId>domibus-msh-jms-weblogic</artifactId>-->
+<!--            <version>${project.version}</version>-->
+<!--        </dependency>-->
+<!--        <dependency>-->
+<!--            <groupId>eu.domibus</groupId>-->
+<!--            <artifactId>domibus-msh-taskexecutor-weblogic</artifactId>-->
+<!--            <version>${project.version}</version>-->
+<!--        </dependency>-->
+<!--        <dependency>-->
+<!--            <groupId>eu.domibus</groupId>-->
+<!--            <artifactId>domibus-MSH-weblogic-common</artifactId>-->
+<!--            <version>${project.version}</version>-->
+<!--        </dependency>-->
         <dependency>
             <groupId>eu.domibus</groupId>
             <artifactId>domibus-logging</artifactId>

@@ -1179,6 +1179,8 @@
         <cve>CVE-2025-52434</cve>
         <cve>CVE-2025-52520</cve>
         <cve>CVE-2025-53506</cve>
+        <cve>CVE-2025-48989</cve>
+        <cve>CVE-2025-55668</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1476,6 +1478,14 @@
    file name: cxf-spring-boot-starter-jaxws-3.5.10.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf-spring-boot-starter-jaxws@.*$</packageUrl>
+        <!-- Domibus does not configure CXF to use a JMS broker, using instead HTTP as a transport layer  -->
+        <cve>CVE-2025-48913</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-bindings-soap-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf-rt-bindings-soap@.*$</packageUrl>
         <!-- Domibus does not configure CXF to use a JMS broker, using instead HTTP as a transport layer  -->
         <cve>CVE-2025-48913</cve>
     </suppress>

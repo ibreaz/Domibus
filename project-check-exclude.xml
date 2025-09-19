@@ -662,6 +662,14 @@
     </suppress>
     <suppress>
         <notes><![CDATA[
+   file name: @angular/platform-server:16.2.12
+   ]]></notes>
+        <packageUrl regex="true">^pkg:npm/%40angular%2Fplatform-server@.*$</packageUrl>
+        <!--The srr functionality is not used in Domibus-->
+        <vulnerabilityName>GHSA-68x2-mx4q-78m7</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
    file name: cxf-rt-bindings-soap-3.x.x.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-bindings\-soap@.*$</packageUrl>
@@ -838,6 +846,8 @@
         <cve>CVE-2024-38820</cve>
         <!-- Domibus is not deployed on non compliant Servlet containers(supported ones are Tomcat, Wildfly,Weblogic) -->
         <vulnerabilityName>CVE-2025-41242</vulnerabilityName>
+        <!--Functionality used only in testing environment-->
+        <vulnerabilityName>CVE-2025-41249</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -854,6 +864,8 @@
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-webmvc@.*$</packageUrl>
         <!-- Domibus does not use disallowedFields in DataBinder -->
         <cve>CVE-2024-38820</cve>
+        <!-- Functionality used only in testing environment-->
+        <vulnerabilityName>CVE-2025-41249</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[

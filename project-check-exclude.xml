@@ -416,6 +416,8 @@
         <vulnerabilityName>CVE-2024-38828</vulnerabilityName>
         <!-- Domibus does not use org.springframework.http.ContentDisposition -->
         <vulnerabilityName>CVE-2025-41234</vulnerabilityName>
+        <!-- Feaature used in Domibus only in testing environment -->
+        <vulnerabilityName>CVE-2025-41249</vulnerabilityName>
     </suppress>
 
     <suppress>
@@ -864,8 +866,6 @@
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-webmvc@.*$</packageUrl>
         <!-- Domibus does not use disallowedFields in DataBinder -->
         <cve>CVE-2024-38820</cve>
-        <!-- Functionality used only in testing environment-->
-        <vulnerabilityName>CVE-2025-41249</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[

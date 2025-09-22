@@ -333,6 +333,8 @@
         <vulnerabilityName>CVE-2024-38828</vulnerabilityName>
         <!-- Domibus does not use org.springframework.http.ContentDisposition -->
         <vulnerabilityName>CVE-2025-41234</vulnerabilityName>
+        <!--Functionality currently not used in this version of Domibus-->
+        <vulnerabilityName>CVE-2025-41249</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -728,6 +730,14 @@
     </suppress>
     <suppress>
         <notes><![CDATA[
+   file name: @angular/platform-server:16.2.12
+   ]]></notes>
+        <packageUrl regex="true">^pkg:npm/%40angular%2Fplatform-server@.*$</packageUrl>
+        <!--The srr functionality is not used in Domibus-->
+        <vulnerabilityName>GHSA-68x2-mx4q-78m7</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
    file name: cxf-rt-bindings-soap-3.4.xx.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-bindings\-soap@.*$</packageUrl>
@@ -906,6 +916,8 @@
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-core@.*$</packageUrl>
         <!-- Domibus does not use disallowedFields in DataBinder -->
         <cve>CVE-2024-38820</cve>
+        <!--Functionality currently not used in this version of Domibus-->
+        <vulnerabilityName>CVE-2025-41249</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1539,6 +1551,16 @@
     </suppress>
 
     <!-- CXF end - remove when CXF is updated to at least 3.6.8-->
+
+    <suppress>
+        <notes><![CDATA[
+   file name: brace-expansion:1.1.11
+   ]]></notes>
+        <packageUrl regex="true">^pkg:npm/brace-expansion@.*$</packageUrl>
+        <!-- Exploitation complexity is high, vulnearability is rating is low -->
+        <vulnerabilityName>CVE-2025-5889</vulnerabilityName>
+        <vulnerabilityName>GHSA-v6h2-p8h4-qcjw</vulnerabilityName>
+    </suppress>
 
     <suppress>
         <notes><![CDATA[

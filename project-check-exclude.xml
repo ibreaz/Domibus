@@ -360,6 +360,8 @@
         <vulnerabilityName>CVE-2025-41234</vulnerabilityName>
         <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
         <cve>CVE-2024-38808</cve>
+        <!--Functionality currently not used in this version of Domibus-->
+        <vulnerabilityName>CVE-2025-41249</vulnerabilityName>
     </suppress>
 
     <suppress>
@@ -769,6 +771,14 @@
         <packageUrl regex="true">^pkg:npm/%40angular%2Fcore@.*$</packageUrl>
         <!-- not affecting Domibus because it requires an authentication first -->
         <vulnerabilityName>1088994</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: @angular/platform-server:16.2.12
+   ]]></notes>
+        <packageUrl regex="true">^pkg:npm/%40angular%2Fplatform-server@.*$</packageUrl>
+        <!--The srr functionality is not used in Domibus-->
+        <vulnerabilityName>GHSA-68x2-mx4q-78m7</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1480,6 +1490,8 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring-core@.*$</packageUrl>
         <!-- Domibus is not deployed on non compliant Servlet containers(supported ones are Tomcat, Wildfly,Weblogic) -->
         <vulnerabilityName>CVE-2025-41242</vulnerabilityName>
+        <!--Functionality currently not used in this version of Domibus-->
+        <vulnerabilityName>CVE-2025-41249</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[

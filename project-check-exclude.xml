@@ -1015,6 +1015,7 @@ in order to create the structure-->
         <!--is used by the console admin, user needs to be logged in -->
         <vulnerabilityName>CVE-2024-28863</vulnerabilityName>
         <vulnerabilityName>1097493</vulnerabilityName>
+        <vulnerabilityName>GHSA-f5x3-32g6-xq36</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[

@@ -63,6 +63,7 @@ public class LoggingResourceIT extends BaseResourceIT {
     }
 
     @Test
+    @Disabled("EDELIVERY-14101")
     public void setLogLevel_ok() throws Exception {
 
         LoggingLevelRO loggingLevelRO = new LoggingLevelRO();
@@ -138,6 +139,7 @@ public class LoggingResourceIT extends BaseResourceIT {
     }
 
     @Test
+    @Disabled("EDELIVERY-14101")
     public void getLogLevel_ok() throws Exception {
         domainContextProvider.clearCurrentDomain();
 

@@ -555,7 +555,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
     private void fillMpcIfNull(UserMessage userMessage, LegConfiguration legConfiguration) {
         if (userMessage.getMpc() != null) {
             LOG.debug("MPC already set on UserMessage, not overwriting it");
-            return;
+            return; 
         }
 
         // use mpc from leg, if possible; use default mpc in other cases

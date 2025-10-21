@@ -177,8 +177,7 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
 
 
     private SecurityProfile getSecurityProfile(Ebms3MessagingWithSecurityProfileMetadata ebms3MessagingWithSecurityProfileMetadata) {
-        SecurityProfileMetadata securityProfileMetadata = ebms3MessagingWithSecurityProfileMetadata.getSecurityProfileMetadata();
-        return securityProfileProvider.determineSecurityProfile(securityProfileMetadata);
+        return securityProfileProvider.determineSecurityProfile(ebms3MessagingWithSecurityProfileMetadata);
     }
 
     protected void saveRawMessageMessageContext(SoapMessage message) throws IOException {

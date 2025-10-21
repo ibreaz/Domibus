@@ -1,6 +1,7 @@
 package eu.domibus.core.crypto;
 
 import eu.domibus.AbstractTomcatTestIT;
+import eu.domibus.api.ebms3.model.Ebms3MessagingWithSecurityProfileMetadata;
 import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.api.security.SecurityProfileMetadata;
 import eu.domibus.logging.DomibusLogger;
@@ -23,7 +24,10 @@ public class SecurityProfileServiceImplTestIT extends AbstractTomcatTestIT {
         securityProfileMetadata.setEncryptionKeyTransportAlgorithm("http://www.w3.org/2009/xmlenc11#rsa-oaep");
         securityProfileMetadata.setEncryptionMGFAlgorithm("http://www.w3.org/2009/xmlenc11#mgf1sha256");
         securityProfileMetadata.setEncryptionDigestAlgorithm("http://www.w3.org/2001/04/xmlenc#sha256");
-        final SecurityProfile securityProfileBasedOnWSSecurityMetadata = securityProfileProvider.determineSecurityProfile(securityProfileMetadata);
+
+        Ebms3MessagingWithSecurityProfileMetadata ebms3MessagingWithSecurityProfileMetadata = new Ebms3MessagingWithSecurityProfileMetadata(null, securityProfileMetadata);
+
+        final SecurityProfile securityProfileBasedOnWSSecurityMetadata = securityProfileProvider.determineSecurityProfile(ebms3MessagingWithSecurityProfileMetadata);
         Assertions.assertEquals(SecurityProfile.RSA, securityProfileBasedOnWSSecurityMetadata.getCode());
     }
 }

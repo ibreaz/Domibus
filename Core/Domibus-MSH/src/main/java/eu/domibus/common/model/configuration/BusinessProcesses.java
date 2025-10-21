@@ -227,6 +227,13 @@ public class BusinessProcesses extends AbstractBaseEntity {
         for (final PartyIdType partyIdType : this.partiesXml.getPartyIdTypes().getPartyIdType()) {
             partyIdType.init(configuration);
         }
+
+        for (final Security security : this.securitiesXml.getSecurity()) {
+            security.init(configuration);
+        }
+        this.securities = new HashSet<>();
+        this.securities.addAll(this.securitiesXml.getSecurity());
+
         this.partyIdTypes = new HashSet<>();
         this.partyIdTypes.addAll(this.partiesXml.getPartyIdTypes().getPartyIdType());
         for (final Party party : this.partiesXml.getParty()) {
@@ -297,12 +304,6 @@ public class BusinessProcesses extends AbstractBaseEntity {
         }
         this.as4Reliability = new HashSet<>();
         this.as4Reliability.addAll(this.as4Xml.getReliability());
-
-        for (final Security security : this.securitiesXml.getSecurity()) {
-            security.init(configuration);
-        }
-        this.securities = new HashSet<>();
-        this.securities.addAll(this.securitiesXml.getSecurity());
 
         if (splittingConfigurationsXml != null) {
             this.splittings = new HashSet<>();

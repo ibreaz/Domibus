@@ -104,7 +104,34 @@
                                                                           use="optional"/>
                                                         </xs:complexType>
                                                     </xs:element>
+                                                    <xs:element name="configurations" minOccurs="0">
+                                                        <xs:complexType>
+                                                           <xs:sequence>
+                                                                <xs:element name="configuration" maxOccurs="unbounded">
+                                                                    <xs:complexType>
+                                                                        <xs:sequence>
+                                                                            <xs:element name="securityProfile" minOccurs="1">
+                                                                                <xs:complexType>
+                                                                                    <xs:sequence>
+                                                                                        <xs:element name="certificates" minOccurs="1">
+                                                                                            <xs:complexType>
+                                                                                                <xs:attribute name="signature" type="xs:string" use="required"/>
+                                                                                                <xs:attribute name="encryption" type="xs:string" use="optional"/>
+                                                                                            </xs:complexType>
+                                                                                        </xs:element>
+                                                                                    </xs:sequence>
+                                                                                    <xs:attribute name="securityRef" type="xs:string"/>
+                                                                                </xs:complexType>
+                                                                            </xs:element>
+                                                                        </xs:sequence>
+                                                                        <xs:attribute name="id" type="xs:string"/>
+                                                                    </xs:complexType>
+                                                                </xs:element>
+                                                           </xs:sequence>
+                                                        </xs:complexType>
+                                                    </xs:element>
                                                 </xs:sequence>
+
                                                 <xs:attribute name="name" use="required"
                                                               type="xs:string"/>
                                                 <xs:attribute name="userName" type="max255-non-empty-string"/>

@@ -1,5 +1,6 @@
 package eu.domibus.core.crypto;
 
+import eu.domibus.api.ebms3.model.*;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pki.SecurityProfileProvider;
@@ -60,7 +61,7 @@ public class SecurityProfileProviderImpl implements SecurityProfileProvider {
     }
 
     @Override
-    public SecurityProfile determineSecurityProfile(SecurityProfileMetadata securityProfileMetadata) {
+    public SecurityProfile determineSecurityProfile(Ebms3MessagingWithSecurityProfileMetadata ebms3MessagingWithSecurityProfileMetadata) {
         Domain domain = domainContextProvider.getCurrentDomain();
         //get all configured security profile configurations
         final DomainSecurityProfileProvider securityProfileProvider = getDomainSecurityProfileProvider(domain);
@@ -78,17 +79,17 @@ public class SecurityProfileProviderImpl implements SecurityProfileProvider {
             }
         }
 
-        final Map<String, String> securityProfileMetadataAsMap = securityProfileMetadataToMap(securityProfileMetadata);
+        final Map<String, String> ebms3MessagingWithSecurityProfileMetadataToMap = ebms3MessagingWithSecurityProfileMetadataToMap(ebms3MessagingWithSecurityProfileMetadata);
 
         for (SecurityProfileConfiguration securityProfileConfiguration : securityProfileConfigurations) {
             final Map<String, String> matchExpression = securityProfileConfiguration.getMatchExpression();
-            if (securityProfileMatchExpressionMatchesSecurityProfileMetadata(matchExpression, securityProfileMetadataAsMap)) {
-                LOG.debug("Security profile [{}] matches metadata [{}]", securityProfileConfiguration.getSecurityProfile().getCode(), securityProfileMetadataAsMap);
+            if (securityProfileMatchExpressionMatchesSecurityProfileMetadata(matchExpression, ebms3MessagingWithSecurityProfileMetadataToMap)) {
+                LOG.debug("Security profile [{}] matches metadata [{}]", securityProfileConfiguration.getSecurityProfile().getCode(), ebms3MessagingWithSecurityProfileMetadataToMap);
                 return securityProfileConfiguration.getSecurityProfile();
             }
         }
 
-        LOG.warn("Could not determine security profile for metadata [{}]", securityProfileMetadataAsMap);
+        LOG.warn("Could not determine security profile for metadata [{}]", ebms3MessagingWithSecurityProfileMetadataToMap);
         return null;
     }
 
@@ -106,9 +107,23 @@ public class SecurityProfileProviderImpl implements SecurityProfileProvider {
 
     }
 
+    protected Map<String, String> ebms3MessagingWithSecurityProfileMetadataToMap(Ebms3MessagingWithSecurityProfileMetadata ebms3MessagingWithSecurityProfileMetadata) {
+        Map<String, String> result = new HashMap<>();
+        if (ebms3MessagingWithSecurityProfileMetadata == null) {
+            LOG.debug("Ebms3MessagingWithSecurityProfileMetadata is null");
+            return result;
+        }
+        final Map<String, String> securityProfileMetadataAsMap = securityProfileMetadataToMap(ebms3MessagingWithSecurityProfileMetadata.getSecurityProfileMetadata());
+        final Map<String, String> ebms3MessagingToMap = ebms3MessagingToMap(ebms3MessagingWithSecurityProfileMetadata.getEbms3Messaging());
+        result.putAll(securityProfileMetadataAsMap);
+        result.putAll(ebms3MessagingToMap);
+
+        return result;
+    }
+
     protected Map<String, String> securityProfileMetadataToMap(SecurityProfileMetadata securityProfileMetadata) {
         Map<String, String> result = new HashMap<>();
-        if(securityProfileMetadata == null) {
+        if (securityProfileMetadata == null) {
             LOG.debug("Security profile metadata is null");
             return result;
         }
@@ -119,9 +134,33 @@ public class SecurityProfileProviderImpl implements SecurityProfileProvider {
         result.put("encryptionKeyAgreementMethod", securityProfileMetadata.getEncryptionKeyAgreementMethod());
         result.put("encryptionKeyDerivationFunction", securityProfileMetadata.getEncryptionKeyDerivationFunction());
         final SecurityTokenReferenceEnum signatureCertificateReferenceType = securityProfileMetadata.getSignatureCertificateReferenceType();
-        if(signatureCertificateReferenceType != null) {
+        if (signatureCertificateReferenceType != null) {
             result.put("signatureCertificateReferenceType", signatureCertificateReferenceType.getIdentifierType());
             result.put("isPkiPath", String.valueOf(signatureCertificateReferenceType.isPkiPath()));
+        }
+
+        return result;
+    }
+
+    protected Map<String, String> ebms3MessagingToMap(Ebms3Messaging ebms3Messaging) {
+        Map<String, String> result = new HashMap<>();
+        if (ebms3Messaging == null) {
+            LOG.debug("Ebms3Messaging is null");
+            return result;
+        }
+        final Ebms3UserMessage userMessage = ebms3Messaging.getUserMessage();
+        if (userMessage == null) {
+            LOG.debug("Ebms3UserMessage is null");
+            return result;
+        }
+
+        final Ebms3CollaborationInfo collaborationInfo = userMessage.getCollaborationInfo();
+        if (collaborationInfo != null) {
+            final Ebms3AgreementRef agreementRef = collaborationInfo.getAgreementRef();
+            if (agreementRef != null && StringUtils.isNotEmpty(agreementRef.getValue())) {
+                result.put("ebms3AgreementValue", agreementRef.getValue());
+                result.put("ebms3AgreementType", agreementRef.getType());
+            }
         }
 
         return result;

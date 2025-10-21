@@ -20,11 +20,15 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.test.context.support.AnnotationConfigContextLoader;
+import org.xml.sax.SAXException;
 
 import javax.xml.bind.JAXBContext;
 import javax.xml.bind.JAXBException;
+import javax.xml.parsers.ParserConfigurationException;
+import javax.xml.stream.XMLStreamException;
 import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
 
@@ -101,13 +105,16 @@ public class SamplePModeTestIT {
 
     @Test
     public void testMarshalling() throws Exception {
+        doTestMarshalling("samplePModes/domibus-configuration-valid.xml");
+    }
 
+    private void doTestMarshalling(String pmodeClasspath) throws IOException, SAXException, JAXBException, ParserConfigurationException, XMLStreamException {
         InputStream xsdStream = getClass().getClassLoader().getResourceAsStream(SCHEMAS_DIR + DOMIBUS_PMODE_XSD);
         InputStream xsdStream2 = getClass().getClassLoader().getResourceAsStream(SCHEMAS_DIR + DOMIBUS_PMODE_XSD);
         InputStream xsdStream3 = getClass().getClassLoader().getResourceAsStream(SCHEMAS_DIR + DOMIBUS_PMODE_XSD);
         InputStream xsdStream4 = getClass().getClassLoader().getResourceAsStream(SCHEMAS_DIR + DOMIBUS_PMODE_XSD);
 
-        InputStream is = getClass().getClassLoader().getResourceAsStream("samplePModes/domibus-configuration-valid.xml");
+        InputStream is = getClass().getClassLoader().getResourceAsStream(pmodeClasspath);
         byte[] bytes = IOUtils.toByteArray(is);
 
         ByteArrayInputStream xmlStream = new ByteArrayInputStream(bytes);
@@ -124,6 +131,11 @@ public class SamplePModeTestIT {
 
         assertArrayEquals(bytes2, bytes3);
         assertNotNull(configuration2.getBusinessProcesses());
+    }
+
+    @Test
+    public void testMarshallingWithPartyConfigurations() throws Exception {
+        doTestMarshalling("samplePModes/domibus-configuration-party-configurations.xml");
     }
 
     @Test

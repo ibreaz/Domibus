@@ -3,8 +3,6 @@ package eu.domibus.common.model.configuration;
 import eu.domibus.api.audit.envers.RevisionLogicalName;
 import eu.domibus.api.model.AbstractBaseEntity;
 import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.lang3.builder.EqualsBuilder;
-import org.apache.commons.lang3.builder.HashCodeBuilder;
 import org.hibernate.envers.AuditJoinTable;
 import org.hibernate.envers.Audited;
 
@@ -49,7 +47,7 @@ import static org.hibernate.envers.RelationTargetAuditMode.NOT_AUDITED;
  * @author Christian Koch, Stefan Mueller
  */
 @XmlAccessorType(XmlAccessType.FIELD)
-@XmlType(name = "", propOrder = "identifiers")
+@XmlType(name = "", propOrder = {"identifiers", "partyConfigurationsXml"})
 @Entity
 @Table(name = "TB_PM_PARTY")
 @Audited(withModifiedFlag = true)
@@ -88,6 +86,17 @@ public class Party extends AbstractBaseEntity {
     @Column(name = "SECURITY_PROFILE")
     protected String securityProfile;
 
+    @Transient
+    @XmlElement(required = true, name = "configurations")
+    protected PartyConfigurations partyConfigurationsXml;
+
+    @XmlTransient
+    @OneToMany(cascade = CascadeType.ALL, fetch = FetchType.LAZY, orphanRemoval = true)
+    @JoinColumn(name = "FK_PARTY")
+    @Audited(targetAuditMode = NOT_AUDITED)
+    @AuditJoinTable(name = "TB_PM_PARTY_CONFIGURATION_AUD")
+    protected List<PartyConfiguration> partyConfigurations; //NOSONAR
+
     /**
      * Gets the value of the identifier property.
      *
@@ -119,6 +128,17 @@ public class Party extends AbstractBaseEntity {
 
     public void setIdentifiers(List<Identifier> identifiers) {
         this.identifiers = identifiers;
+    }
+
+    public List<PartyConfiguration> getPartyConfigurations() {
+        if (this.partyConfigurations == null) {
+            this.partyConfigurations = new ArrayList<>();
+        }
+        return this.partyConfigurations;
+    }
+
+    public void setPartyConfigurations(List<PartyConfiguration> partyConfigurations) {
+        this.partyConfigurations = partyConfigurations;
     }
 
     /**
@@ -221,7 +241,20 @@ public class Party extends AbstractBaseEntity {
         for (final Identifier identifier : this.identifiers) {
             identifier.init(configuration);
         }
+        if(partyConfigurationsXml != null){
+            partyConfigurationsXml.init(configuration);
+            partyConfigurations = partyConfigurationsXml.getConfigurations();
+        }
 
+
+    }
+
+    public PartyConfigurations getPartyConfigurationsXml() {
+        return partyConfigurationsXml;
+    }
+
+    public void setPartyConfigurationsXml(PartyConfigurations partyConfigurationsXml) {
+        this.partyConfigurationsXml = partyConfigurationsXml;
     }
 
     @Override
@@ -240,19 +273,19 @@ public class Party extends AbstractBaseEntity {
 
     protected boolean equalIdentifiers(List<Identifier> identifiers, List<Identifier> identifiers1) {
 
-        if(identifiers == null && identifiers1 == null) {
+        if (identifiers == null && identifiers1 == null) {
             return true;
         }
 
-        if(identifiers == null || identifiers1 == null) {
+        if (identifiers == null || identifiers1 == null) {
             return false;
         }
 
-        if(identifiers.size() != identifiers1.size()) {
+        if (identifiers.size() != identifiers1.size()) {
             return false;
         }
 
-        for(Identifier identifier : identifiers) {
+        for (Identifier identifier : identifiers) {
             boolean found = false;
             for (Identifier identifier1 : identifiers1) {
                 if (identifier.equals(identifier1)) {
@@ -270,10 +303,10 @@ public class Party extends AbstractBaseEntity {
     @Override
     public int hashCode() {
         int result = super.hashCode();
-        if(identifiers != null) {
+        if (identifiers != null) {
             result = 31 * result + identifiers.hashCode();
         }
-        if(name != null) {
+        if (name != null) {
             result = 31 * result + name.hashCode();
         }
         return result;

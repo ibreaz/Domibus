@@ -575,7 +575,7 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
 
         //we add the certificate in the Domibus truststore, domain specific
         //save certificate in the truststore using synchronization
-        addInTruststoreCertificatesReceivedFromSmp(userMessage, signatureX509Certificate, partyName, endpointInfo.getCertificates());
+        addInTruststoreCertificatesReceivedFromSmp(userMessage, signatureX509Certificate, partyName, partyEndpointInfo.getSecurityProfile(), endpointInfo.getCertificates());
 
         if (CollectionUtils.isNotEmpty(pModeEventListeners)) {
             //we call the PMode event listeners
@@ -621,16 +621,17 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     private void addInTruststoreCertificatesReceivedFromSmp(UserMessage userMessage,
                                                             X509Certificate signatureCertificate,
                                                             String certificateCn,
+                                                            String securityProfile,
                                                             Map<String, X509Certificate> allCertificates) throws EbMS3Exception {
         //it is important to call the findUserMessageExchangeContext from the super class so that we avoid recursion(endless loop)
-        final MessageExchangeConfiguration exchangeConfig = super.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH /* TODO: EDELIVERY-14841 */, null /* securityProfile */, false /* beforeDynamicDiscovery */);
-        LegConfiguration legConfiguration = getLegConfigurationByName(exchangeConfig.getLeg());
-        LOG.debug("Found leg [{}] for message exchange configuration [{}]", legConfiguration.getName(), exchangeConfig);
+//        final MessageExchangeConfiguration exchangeConfig = super.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH /* TODO: EDELIVERY-14841 */, null /* securityProfile */, false /* beforeDynamicDiscovery */);
+        /*LegConfiguration legConfiguration = getLegConfigurationByName(exchangeConfig.getLeg());
+        LOG.debug("Found leg [{}] for message exchange configuration [{}]", legConfiguration.getName(), exchangeConfig);*/
 
 
         SecurityProfileConfiguration securityProfileConfiguration;
         try {
-            securityProfileConfiguration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(legConfiguration.getSecurity().getSecurityProfile());
+            securityProfileConfiguration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(securityProfile);
             Validate.notNull(securityProfileConfiguration, "Security configuration was not found");
         } catch (final SecurityProfileException | NullPointerException e) {
             throw EbMS3ExceptionBuilder.getInstance()

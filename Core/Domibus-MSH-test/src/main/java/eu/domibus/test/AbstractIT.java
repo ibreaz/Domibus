@@ -16,7 +16,7 @@ import eu.domibus.core.crypto.TruststoreEntity;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.plugin.BackendConnectorProvider;
-import eu.domibus.core.pmode.provider.PModeProvider;
+import eu.domibus.core.pmode.multitenancy.MultiDomainPModeProvider;
 import eu.domibus.core.spring.DomibusApplicationContextListener;
 import eu.domibus.core.spring.DomibusRootConfiguration;
 import eu.domibus.core.spring.lock.LockDao;
@@ -131,7 +131,7 @@ public abstract class AbstractIT {
     protected UserMessageLogDao userMessageLogDao;
 
     @Autowired
-    protected PModeProvider pModeProvider;
+    protected MultiDomainPModeProvider pModeProvider;
 
     @Autowired
     LockDao lockDao;

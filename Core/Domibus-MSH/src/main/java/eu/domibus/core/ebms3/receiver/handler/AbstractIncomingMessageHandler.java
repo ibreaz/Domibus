@@ -121,7 +121,7 @@ public abstract class AbstractIncomingMessageHandler implements IncomingMessageH
         SOAPMessage responseMessage;
         LOG.info("Using message exchange configuration [{}]", exchangeConfig);
 
-        SecurityProfile securityProfile = securityProfileProvider.determineSecurityProfile(ebms3MessagingWithSecurityProfileMetadata.getSecurityProfileMetadata());
+        SecurityProfile securityProfile = securityProfileProvider.determineSecurityProfile(ebms3MessagingWithSecurityProfileMetadata);
 
         Ebms3Messaging ebms3Messaging = ebms3MessagingWithSecurityProfileMetadata.getEbms3Messaging();
         try {

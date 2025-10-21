@@ -109,8 +109,7 @@ public class IncomingPullRequestHandler implements IncomingMessageHandler {
         String refToMessageId = messaging.getSignalMessage().getMessageInfo() == null ? null :
                 messaging.getSignalMessage().getMessageInfo().getMessageId();
 
-        SecurityProfileMetadata securityProfileMetadata = ebms3MessagingWithSecurityProfileMetadata.getSecurityProfileMetadata();
-        SecurityProfile securityProfile = securityProfileProvider.determineSecurityProfile(securityProfileMetadata);
+        SecurityProfile securityProfile = securityProfileProvider.determineSecurityProfile(ebms3MessagingWithSecurityProfileMetadata);
 
         // NOTE: we only need the PullContext at this point;
         // the entire MessageExchangeContext, including the legConfiguration, will be determined after the UserMessage is retrieved from the database

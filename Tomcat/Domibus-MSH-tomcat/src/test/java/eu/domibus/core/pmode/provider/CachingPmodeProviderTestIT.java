@@ -8,15 +8,13 @@ import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pmode.PModeValidationException;
 import eu.domibus.api.property.DomibusProperty;
 import eu.domibus.api.property.DomibusPropertyProvider;
-import eu.domibus.common.model.configuration.Action;
-import eu.domibus.common.model.configuration.LegConfiguration;
-import eu.domibus.common.model.configuration.Mpc;
-import eu.domibus.common.model.configuration.Service;
+import eu.domibus.common.model.configuration.*;
 import eu.domibus.core.property.DomibusPropertyResourceHelperImpl;
 import eu.domibus.messaging.XmlProcessingException;
 import eu.domibus.web.rest.PModeResource;
 import eu.domibus.web.rest.ro.ValidationResponseRO;
 import org.apache.commons.io.IOUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -65,7 +63,7 @@ public class CachingPmodeProviderTestIT extends AbstractTomcatTestIT {
     }
 
     @Test
-    public void testX() throws XmlProcessingException, IOException {
+    public void testFindPartiesByResponderServiceAndAction() throws XmlProcessingException, IOException {
         String selfParty = "domibus-blue";
         uploadPMode();
         final CachingPModeProvider pmodeProvider = (CachingPModeProvider) pModeProviderFactory.createDomainPModeProvider(domainContextProvider.getCurrentDomain());
@@ -77,6 +75,41 @@ public class CachingPmodeProviderTestIT extends AbstractTomcatTestIT {
         List<String> list2 = pModeProvider.findPartiesByResponderServiceAndAction("domibus-red", Ebms3Constants.TEST_SERVICE, Ebms3Constants.TEST_ACTION, getPushMeps());
         Assertions.assertEquals(1, list2.size());
         Assertions.assertTrue(list2.contains("domibus-blue"));
+    }
+
+    @Test
+    public void savePModeWithPartyConfigurations() throws Exception {
+        uploadPMode(null, "samplePModes/domibus-configuration-party-configurations.xml", null);
+
+        final CachingPModeProvider currentPModeProvider = (CachingPModeProvider) pModeProvider.getCurrentPModeProvider();
+        final Configuration currentConfiguration = currentPModeProvider.getConfiguration();
+        final List<Party> parties = currentConfiguration.getBusinessProcesses().getParties();
+        final Party blueParty = parties.stream()
+                .filter(party -> party.getName().equalsIgnoreCase("blue_gw"))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("No blue_gw party found"));
+        final List<PartyConfiguration> partyConfigurations = blueParty.getPartyConfigurations();
+        Assertions.assertEquals(2, partyConfigurations.size());
+
+        final PartyConfiguration partyConfigurationBlue = partyConfigurations.stream()
+                .filter(partyConfiguration -> partyConfiguration.getConfigurationId().equalsIgnoreCase("blue_gw_agreement1"))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("No blue_gw partyconfiguration found with id blue_gw_agreement1"));
+        Assertions.assertEquals("blue_gw_agreement1", partyConfigurationBlue.getConfigurationId());
+        Assertions.assertEquals("rsa", partyConfigurationBlue.getSecurityProfile());
+        Assertions.assertEquals("blue_gw_rsa_sign", partyConfigurationBlue.getSignatureCertificateAlias());
+        Assertions.assertEquals("blue_gw_rsa_encrypt", partyConfigurationBlue.getEncryptionCertificateAlias());
+        Assertions.assertTrue(partyConfigurationBlue.getEntityId() != 0);
+
+        final PartyConfiguration partyConfigurationRed = partyConfigurations.stream()
+                .filter(partyConfiguration -> partyConfiguration.getConfigurationId().equalsIgnoreCase("blue_gw_agreement2"))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("No blue_gw partyconfiguration found with id blue_gw_agreement2"));
+        Assertions.assertEquals("blue_gw_agreement2", partyConfigurationRed.getConfigurationId());
+        Assertions.assertEquals("ecdsa", partyConfigurationRed.getSecurityProfile());
+        Assertions.assertEquals("blue_gw_ecdsa_sign", partyConfigurationRed.getSignatureCertificateAlias());
+        Assertions.assertEquals("blue_gw_ecdsa_encrypt", partyConfigurationRed.getEncryptionCertificateAlias());
+        Assertions.assertTrue(partyConfigurationRed.getEntityId() != 0);
     }
 
     private List<MessageExchangePattern> getPushMeps() {

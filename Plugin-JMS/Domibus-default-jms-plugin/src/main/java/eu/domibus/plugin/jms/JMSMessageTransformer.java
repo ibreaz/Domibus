@@ -9,6 +9,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.plugin.ProcessingType;
 import eu.domibus.plugin.Submission;
+import eu.domibus.plugin.jms.property.JmsPluginPropertyManager;
 import eu.domibus.plugin.transformer.MessageRetrievalTransformer;
 import eu.domibus.plugin.transformer.MessageSubmissionTransformer;
 import org.apache.commons.io.IOUtils;
@@ -53,6 +54,9 @@ public class JMSMessageTransformer implements MessageRetrievalTransformer<MapMes
 
     @Autowired
     protected FileUtilExtService fileUtilExtService;
+
+    @Autowired
+    protected JmsPluginPropertyManager jmsPluginPropertyManager;
 
     /**
      * Transforms {@link eu.domibus.plugin.Submission} to {@link javax.jms.MapMessage}
@@ -308,10 +312,10 @@ public class JMSMessageTransformer implements MessageRetrievalTransformer<MapMes
             processingTypeProperty = messageIn.getStringProperty(PROCESSING_TYPE);
         } catch (JMSException e) {
             LOG.debug("Property:[{}] is empty, setting processing type to default PUSH", PROCESSING_TYPE, e);
-            return ProcessingType.PUSH;
+            return getDefaultProcessingType();
         }
         if (StringUtils.isEmpty(processingTypeProperty)) {
-            return ProcessingType.PUSH;
+            return getDefaultProcessingType();
         }
         try {
             LOG.debug("Processing Type specified explicitly: [{}]", processingTypeProperty);
@@ -319,6 +323,14 @@ public class JMSMessageTransformer implements MessageRetrievalTransformer<MapMes
         } catch (IllegalArgumentException e) {
             throw new DefaultJmsPluginException("Value for processingType property:[" + processingTypeProperty + "] is incorrect. Should be FINAL_RECIPIENT or PARTY_TO.", e);
         }
+    }
+
+    private ProcessingType getDefaultProcessingType() {
+        final String defaultProcessingType = jmsPluginPropertyManager.getKnownPropertyValue(SUBMISSION_PROCESSINGTYPE_DEFAULT);
+        if (StringUtils.isBlank(defaultProcessingType)) {
+            return null;
+        }
+        return ProcessingType.valueOf(defaultProcessingType);
     }
 
     private DynamicDiscoveryValueSource getDynamicDiscoveryValueSource(MapMessage messageIn) {

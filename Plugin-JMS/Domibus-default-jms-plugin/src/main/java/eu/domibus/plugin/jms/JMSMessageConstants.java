@@ -100,4 +100,5 @@ public final class JMSMessageConstants {
     public static final String JMSPLUGIN_DOMAINS_DISABLED = "jmsplugin.domains.disabled";
 
     public static final String JMS_CORRELATION_ID = "jmsCorrelationId";
+    public static final String SUBMISSION_PROCESSINGTYPE_DEFAULT = "jmsplugin.submission.processingType.default";
 }

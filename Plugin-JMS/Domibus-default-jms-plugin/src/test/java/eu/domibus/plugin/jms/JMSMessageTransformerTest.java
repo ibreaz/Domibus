@@ -6,6 +6,7 @@ import eu.domibus.ext.services.FileUtilExtService;
 import eu.domibus.messaging.MessageConstants;
 import eu.domibus.plugin.ProcessingType;
 import eu.domibus.plugin.Submission;
+import eu.domibus.plugin.jms.property.JmsPluginPropertyManager;
 import mockit.*;
 import mockit.integration.junit5.JMockitExtension;
 import org.apache.activemq.command.ActiveMQMapMessage;
@@ -80,6 +81,9 @@ public class JMSMessageTransformerTest {
 
     @Injectable
     protected FileUtilExtService fileUtilExtService;
+
+    @Injectable
+    protected JmsPluginPropertyManager jmsPluginPropertyManager;
 
     @Tested
     JMSMessageTransformer testObj = new JMSMessageTransformer();

@@ -495,7 +495,7 @@ public abstract class PModeProvider {
                 baseMpc = mpcService.extractBaseMpc(mpcValue);
             } catch (DomibusCoreException ce) {
                 LOG.debug("Could not extract base mpc from [{}]", mpcValue, ce);
-                throw new PModeMismatchException(ce);
+                throw e;
             }
 
             try {

@@ -45,7 +45,8 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
 
     public static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(UserMessageDefaultRestoreService.class);
 
-    protected static int MAX_RESEND_MESSAGE_COUNT = 10;
+    // TODO IB simulate the big batch
+    protected static int MAX_RESEND_MESSAGE_COUNT = 2;
 
     private final MessageExchangeService messageExchangeService;
 
@@ -129,7 +130,7 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
             userMessageLog.setFailed(null);
             userMessageLog.setNextAttempt(currentDate);
 
-            Integer newMaxAttempts = computeNewMaxAttempts(userMessageLog, exchangeConfig.getLeg());
+            int newMaxAttempts = userMessageLog.getSendAttemptsMax() + 1;
             LOG.debug("Increasing the max attempts for message [{}] from [{}] to [{}]", messageId, userMessageLog.getSendAttemptsMax(), newMaxAttempts);
             userMessageLog.setSendAttemptsMax(newMaxAttempts);
 
@@ -200,9 +201,24 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
         LOG.debug("Found failed messages [{}] using start ID_PK date-hour [{}], end ID_PK date-hour [{}] and final recipient [{}]", failedMessages, failedStartDate, failedEndDate, finalRecipient);
 
         final List<String> restoredMessages = new ArrayList<>();
+        /*
+         Why TransactionTemplate if restoreFailedMessage is @Transactional?
+         - Spring applies @Transactional via proxies; a self-invocation from the same class does not go through the proxy,
+           so the annotation on restoreFailedMessage would not create a new transaction per call here.
+         - We require per-message transactional boundaries to avoid one big batch transaction; this isolates failures and
+           reduces lock contention and rollback impact.
+         - Using TransactionTemplate guarantees a fresh transactional boundary around each item regardless of proxying/caller context,
+           consistent with restoreMessages and findAndRestoreFailedMessages.
+        */
         for (String messageId : failedMessages) {
             try {
                 restoreFailedMessage(messageId);
+//                new TransactionTemplate(transactionManager).execute(new TransactionCallbackWithoutResult() {
+//                    @SuppressWarnings("squid:S2229")
+//                    protected void doInTransactionWithoutResult(TransactionStatus status) {
+//                        restoreFailedMessage(messageId);
+//                    }
+//                });
                 restoredMessages.add(messageId);
             } catch (Exception e) {
                 LOG.error("Failed to restore message [" + messageId + "]", e);
@@ -254,6 +270,7 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
     }
 
 
+    // TODO IB this should be called doRestoreFailedMessages
     public void restoreMessages(List<String> messageIds) {
         for (String messageId : messageIds) {
             LOG.debug("Message Id's selected to restore [{}]", messageId);

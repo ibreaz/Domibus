@@ -204,6 +204,7 @@ public class UserMessageDefaultService implements UserMessageService {
         }
     }
 
+    // TODO IB not interesting it is called for sendEnqueuedMessage and sendWaitingMessage
     private void validateWaitingTimeBeforeResend(UserMessageLog userMessageLog) {
         int resendButtonReceivedMinutes = domibusPropertyProvider.getIntegerProperty(DOMIBUS_RESEND_BUTTON_ENABLED_RECEIVED_MINUTES);
         Date receivedDateDelta = DateUtils.addMinutes(userMessageLog.getReceived(), resendButtonReceivedMinutes);
@@ -539,7 +540,7 @@ public class UserMessageDefaultService implements UserMessageService {
         return userMessageLog;
     }
 
-    @Transactional
+    @Transactional //TODO IB (do now fix yet)
     @Override
     public List<String> deleteMessagesNotInFinalStatusDuringPeriod(Long start, Long end, String originalUser) {
         final List<UserMessageLogDto> messagesToDelete = userMessageLogService.findMessagesToDeleteNotInFinalStatus(originalUser, start, end);

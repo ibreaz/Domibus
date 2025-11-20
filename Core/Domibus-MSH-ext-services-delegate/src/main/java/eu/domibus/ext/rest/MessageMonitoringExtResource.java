@@ -75,6 +75,7 @@ public class MessageMonitoringExtResource {
       return messageMonitorExtService.getFailedMessageInterval(messageId);
     }
 
+    // TODO IB ext api Resend directly a message which has a SEND_FAILURE status
     @Operation(summary = "Resend failed message", description = "Resend a message which has a SEND_FAILURE status",
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @PutMapping(path = "/failed/{messageId:.+}/restore")
@@ -82,6 +83,7 @@ public class MessageMonitoringExtResource {
        messageMonitorExtService.restoreFailedMessage(messageId);
     }
 
+    // TODO IB ext api Resend directly a message which has a WAITING_FOR_RETRY status
     @Operation(summary = "Send WAITING_FOR_RETRY message", description = "Send a message which has a WAITING_FOR_RETRY status",
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @PutMapping(path = "/waiting/{messageId:.+}/send")
@@ -89,6 +91,7 @@ public class MessageMonitoringExtResource {
         messageMonitorExtService.sendWaitingMessage(messageId);
     }
 
+    // TODO IB ext api Resend directly a message which has a SEND_ENQUEUED status
     @Operation(summary = "Send enqueued message", description = "Send a message which has a SEND_ENQUEUED status",
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @PutMapping(path = "/enqueued/{messageId:.+}/send")
@@ -96,6 +99,7 @@ public class MessageMonitoringExtResource {
       messageMonitorExtService.sendEnqueuedMessage(messageId);
     }
 
+    // TODO IB ext api Resend all messages with SEND_FAILURE status within a certain time interval. Does not use table and job. Seems to use one big transactions
     @Operation(summary = "Resend all messages with SEND_FAILURE status within a certain time interval", description = "Resend all messages with SEND_FAILURE status within a certain time interval",
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @PostMapping(path = "/failed/restore")

@@ -71,11 +71,13 @@ public class MessageResource {
         return errorHandlerService.createResponse(ex, HttpStatus.NOT_FOUND);
     }
 
+    // TODO IB Resend one message directly. can be in WAITING_FOR_RETRY, SEND_ENQUEUED or SEND_FAILURE
     @RequestMapping(path = "/internal/admin/message/restore", method = RequestMethod.PUT)
     public void resend(@RequestParam(value = "messageId", required = true) String messageId) {
         restoreService.resendEnqueuedFailedOrWaitingMessage(messageId);
     }
 
+    // TODO IB Resend selected. Send failed messages. If less than 10, send directly. If more than 10, add in table and trigger the job
     @PutMapping("/internal/admin/message/failed/restore/selected")
     public void restoreSelectedFailedMessages(@RequestBody List<MessageLogRO> messageLogEntries) throws SchedulerException {
         LOG.info("Restoring [{}] Selected Failed Messages...", messageLogEntries.size());
@@ -87,6 +89,7 @@ public class MessageResource {
     }
 
 
+    // TODO IB resend all failed with filter. If less than 10, send directly. If more than 10, add in table and trigger the job
     @PutMapping(value = "/internal/admin/message/failed/restore/filtered")
     public void restoreFilteredFailedMessages(@RequestBody MessageLogFilterRequestRO request) throws SchedulerException {
         LOG.debug("Getting all messages to restore");
@@ -102,6 +105,7 @@ public class MessageResource {
             LOG.debug("No failed messages found to restore");
             return;
         }
+        // TODO IB here we could ignore the messages that are already in MessageResendEntity
         MessageLogResultRO result = messagesLogService.countAndFindPaged(request.getMessageType(), request.getPageSize() * request.getPage(),
                 messageCount, request.getOrderBy(), request.getAsc(), filters, Collections.emptyList());
 

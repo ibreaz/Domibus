@@ -21,14 +21,11 @@ import eu.domibus.core.ebms3.sender.EbMS3MessageBuilder;
 import eu.domibus.core.ebms3.ws.handler.AbstractFaultHandler;
 import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.core.exception.ConfigurationException;
-import eu.domibus.core.message.MessageExchangeConfiguration;
-import eu.domibus.core.message.SoapService;
-import eu.domibus.core.message.TestMessageValidator;
-import eu.domibus.core.message.UserMessageDefaultService;
-import eu.domibus.core.message.UserMessageErrorCreator;
+import eu.domibus.core.message.*;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.core.pmode.NoMatchingPModeFoundException;
 import eu.domibus.core.pmode.provider.PModeProvider;
+import eu.domibus.core.spi.DomibusSpiException;
 import eu.domibus.core.util.SoapUtil;
 import eu.domibus.ext.exceptions.UserMessageExceptionTypeEnum;
 import eu.domibus.ext.exceptions.UserMessageExtException;
@@ -36,6 +33,10 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import eu.domibus.messaging.MessageConstants;
+import jakarta.xml.soap.SOAPMessage;
+import jakarta.xml.ws.WebServiceException;
+import jakarta.xml.ws.handler.MessageContext;
+import jakarta.xml.ws.handler.soap.SOAPMessageContext;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.cxf.binding.soap.SoapFault;
@@ -48,12 +49,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import javax.xml.namespace.QName;
-import jakarta.xml.soap.SOAPMessage;
-import jakarta.xml.ws.WebServiceException;
-import jakarta.xml.ws.handler.MessageContext;
-import jakarta.xml.ws.handler.soap.SOAPMessageContext;
 import java.security.cert.CertificateException;
-import java.util.*;
+import java.util.Collections;
+import java.util.MissingResourceException;
+import java.util.Optional;
+import java.util.Set;
 
 /**
  * This handler is responsible for creation of ebMS3 conformant error messages
@@ -184,7 +184,7 @@ public class FaultInHandler extends AbstractFaultHandler {
                             .cause(cause)
                             .mshRole(MSHRole.RECEIVING)
                             .build();
-                } else if (cause instanceof WebServiceException) {
+                } else if (cause instanceof WebServiceException || cause instanceof DomibusSpiException) {
                     if (cause.getCause() instanceof EbMS3Exception) {
                         ebMS3Exception = (EbMS3Exception) cause.getCause();
                     } else {

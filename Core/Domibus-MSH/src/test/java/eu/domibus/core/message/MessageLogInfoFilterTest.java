@@ -1,6 +1,7 @@
 package eu.domibus.core.message;
 
 import com.google.common.collect.ImmutableMap;
+import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.api.util.TsidUtil;
 import eu.domibus.core.audit.model.Audit;
 import eu.domibus.core.message.dictionary.*;

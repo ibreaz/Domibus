@@ -44,7 +44,7 @@ public class DiagnosticsServiceImplTest {
     private eu.domibus.core.alerts.service.AlertService alertService;
 
     @Injectable
-    private eu.domibus.core.message.MessagesLogService messagesLogService;
+    private eu.domibus.api.message.MessagesLogService messagesLogService;
 
     @Injectable
     private DomainContextProvider domainContextProvider;

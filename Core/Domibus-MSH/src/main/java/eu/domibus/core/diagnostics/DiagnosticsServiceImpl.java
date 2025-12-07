@@ -45,7 +45,7 @@ public class DiagnosticsServiceImpl implements DiagnosticsService {
     private eu.domibus.core.alerts.service.AlertService alertService;
 
     @Autowired
-    private eu.domibus.core.message.MessagesLogService messagesLogService;
+    private eu.domibus.api.message.MessagesLogService messagesLogService;
 
     @Autowired
     private DomainContextProvider domainContextProvider;

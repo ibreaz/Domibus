@@ -4,8 +4,8 @@ import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Lists;
 import eu.domibus.api.model.*;
 import eu.domibus.api.util.DateUtil;
-import eu.domibus.core.message.MessageLogInfo;
-import eu.domibus.core.message.MessagesLogService;
+import eu.domibus.api.message.MessageLogInfo;
+import eu.domibus.api.message.MessagesLogService;
 import eu.domibus.core.message.testservice.TestService;
 import eu.domibus.core.message.testservice.TestServiceException;
 import eu.domibus.logging.DomibusLogger;
@@ -89,7 +89,7 @@ public class MessageLogResource extends BaseResource {
             requestFilterUtils.setDefaultFilters(request, filters);
         }
 
-        MessageLogResultRO result = messagesLogService.countAndFindPaged(request.getMessageType(), request.getPageSize() * request.getPage(),
+        MessageLogResultRO result = (MessageLogResultRO) messagesLogService.countAndFindPaged(request.getMessageType(), request.getPageSize() * request.getPage(),
                 request.getPageSize(), request.getOrderBy(), request.getAsc(), filters, request.getFields());
 
         // return also the current messageType to be shown in GUI

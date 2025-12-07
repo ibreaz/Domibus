@@ -1,4 +1,5 @@
 package eu.domibus.core.message.signal;
+import eu.domibus.api.message.MessageLogInfo;
 
 import eu.domibus.api.model.SignalMessageLog;
 import eu.domibus.core.message.MessageLogDao;

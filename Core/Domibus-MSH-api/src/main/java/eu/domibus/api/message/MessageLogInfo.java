@@ -1,4 +1,4 @@
-package eu.domibus.core.message;
+package eu.domibus.api.message;
 
 import eu.domibus.api.model.*;
 import org.apache.commons.lang3.builder.EqualsBuilder;

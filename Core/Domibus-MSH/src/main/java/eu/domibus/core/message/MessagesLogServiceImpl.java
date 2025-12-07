@@ -1,5 +1,7 @@
 package eu.domibus.core.message;
 
+import eu.domibus.api.message.MessageLogInfo;
+import eu.domibus.api.message.MessagesLogService;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.MessageType;
 import eu.domibus.api.property.DomibusPropertyProvider;
@@ -90,6 +92,33 @@ public class MessagesLogServiceImpl implements MessagesLogService {
         resultList.forEach(msgInfo -> {
             messageLogDictionaryDataService.addDictionaryData(fields, msgInfo);
         });
+        return resultList;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public List<MessageLogInfo> findMessagesForApi(MessageType messageType, String cursor, int pageSize, Map<String, Object> filters, List<String> fields) {
+        LOG.debug("Finding messages for API - messageType: {}, cursor: {}, pageSize: {}", messageType, cursor, pageSize);
+        
+        // Add cursor to filters for pagination
+        Map<String, Object> apiFilters = new HashMap<>(filters != null ? filters : Collections.emptyMap());
+        if (cursor != null && !cursor.isEmpty()) {
+            apiFilters.put("minMessageId", cursor);
+        }
+        
+        // Get appropriate DAO and query messages
+        MessageLogDao dao = getMessageLogDao(messageType);
+        List<MessageLogInfo> resultList = dao.findAllInfoPaged(0, pageSize, "messageId", true, apiFilters, fields);
+        
+        // Add dictionary data for each message
+        resultList.forEach(msgInfo -> {
+            messageLogDictionaryDataService.addDictionaryData(fields, msgInfo);
+        });
+        
+        LOG.debug("Found {} messages for API", resultList.size());
         return resultList;
     }
 

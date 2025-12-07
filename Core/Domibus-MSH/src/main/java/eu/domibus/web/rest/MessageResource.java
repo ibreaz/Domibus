@@ -7,7 +7,7 @@ import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.usermessage.UserMessageRestoreService;
 import eu.domibus.api.usermessage.UserMessageService;
-import eu.domibus.core.message.MessagesLogService;
+import eu.domibus.api.message.MessagesLogService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.web.rest.error.ErrorHandlerService;
@@ -102,7 +102,7 @@ public class MessageResource {
             LOG.debug("No failed messages found to restore");
             return;
         }
-        MessageLogResultRO result = messagesLogService.countAndFindPaged(request.getMessageType(), request.getPageSize() * request.getPage(),
+        MessageLogResultRO result = (MessageLogResultRO) messagesLogService.countAndFindPaged(request.getMessageType(), request.getPageSize() * request.getPage(),
                 messageCount, request.getOrderBy(), request.getAsc(), filters, Collections.emptyList());
 
 

@@ -1,4 +1,5 @@
 package eu.domibus.core.message.signal;
+import eu.domibus.api.message.MessageLogInfo;
 
 import eu.domibus.core.message.MessageLogInfoFilter;
 import org.apache.commons.lang3.StringUtils;

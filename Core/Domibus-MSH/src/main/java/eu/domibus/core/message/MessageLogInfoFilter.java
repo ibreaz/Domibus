@@ -56,6 +56,7 @@ public abstract class MessageLogInfoFilter {
     public static final String MESSAGE_PARTY_INFO_TO_TO_PARTY_ID = "message.partyInfo.to.toPartyId";
     public static final String MIN_ENTITY_ID = "minEntityId";
     public static final String MAX_ENTITY_ID = "maxEntityId";
+    public static final String MIN_MESSAGE_ID = "minMessageId";
     public static final String RECEIVED_FROM = "receivedFrom";
     public static final String RECEIVED_TO = "receivedTo";
 
@@ -103,6 +104,7 @@ public abstract class MessageLogInfoFilter {
             case "entityId":
                 return "message.entityId";
             case "messageId":
+            case MIN_MESSAGE_ID:
                 return LOG_MESSAGE_ID;
             case PROPERTY_MSH_ROLE:
                 return LOG_MSH_ROLE;
@@ -192,6 +194,8 @@ public abstract class MessageLogInfoFilter {
             return " >= :";
         } else if (StringUtils.equalsAny(filterKey, RECEIVED_TO, MAX_ENTITY_ID)) {
             return " <= :";
+        } else if (StringUtils.equalsAny(filterKey, MIN_MESSAGE_ID)) {
+            return " > :";
         } else if (StringUtils.equalsAny(filterKey, MESSAGE_SERVICE_TYPE, MESSAGE_SERVICE_VALUE, PROPERTY_FROM_PARTY_ID, PROPERTY_TO_PARTY_ID)) {
             return " IN :";
         }

@@ -56,6 +56,11 @@ public abstract class MessageLogInfoFilter {
     public static final String MESSAGE_PARTY_INFO_TO_TO_PARTY_ID = "message.partyInfo.to.toPartyId";
     public static final String MIN_ENTITY_ID = "minEntityId";
     public static final String MAX_ENTITY_ID = "maxEntityId";
+    /**
+     * Cursor-based pagination filter using entityId.
+     * Uses strict greater than (>) operator for proper cursor pagination.
+     */
+    public static final String CURSOR_ENTITY_ID = "cursorEntityId";
     public static final String MIN_MESSAGE_ID = "minMessageId";
     public static final String RECEIVED_FROM = "receivedFrom";
     public static final String RECEIVED_TO = "receivedTo";
@@ -83,6 +88,7 @@ public abstract class MessageLogInfoFilter {
     public MessageLogInfoFilter() {
         parameterExtractors.put(MIN_ENTITY_ID, (filter) -> handleMinEntityId(filter));
         parameterExtractors.put(MAX_ENTITY_ID, (filter) -> handleMaxEntityId(filter));
+        parameterExtractors.put(CURSOR_ENTITY_ID, (filter) -> handleCursorEntityId(filter));
 
         parameterExtractors.put(PROPERTY_MESSAGE_STATUS, (filter) -> handleSingleValueDictionary(filter));
         parameterExtractors.put(PROPERTY_NOTIFICATION_STATUS, (filter) -> handleSingleValueDictionary(filter));
@@ -120,6 +126,7 @@ public abstract class MessageLogInfoFilter {
                 return LOG_RECEIVED;
             case MIN_ENTITY_ID:
             case MAX_ENTITY_ID:
+            case CURSOR_ENTITY_ID:
                 return LOG_MESSAGE_ENTITY_ID;
             case "sendAttempts":
                 return LOG_SEND_ATTEMPTS;
@@ -194,7 +201,8 @@ public abstract class MessageLogInfoFilter {
             return " >= :";
         } else if (StringUtils.equalsAny(filterKey, RECEIVED_TO, MAX_ENTITY_ID)) {
             return " <= :";
-        } else if (StringUtils.equalsAny(filterKey, MIN_MESSAGE_ID)) {
+        } else if (StringUtils.equalsAny(filterKey, MIN_MESSAGE_ID, CURSOR_ENTITY_ID)) {
+            // Cursor-based pagination uses strict greater than
             return " > :";
         } else if (StringUtils.equalsAny(filterKey, MESSAGE_SERVICE_TYPE, MESSAGE_SERVICE_VALUE, PROPERTY_FROM_PARTY_ID, PROPERTY_TO_PARTY_ID)) {
             return " IN :";
@@ -279,6 +287,16 @@ public abstract class MessageLogInfoFilter {
     private Object handleMinEntityId(Map.Entry<String, Object> filter) {
         Object value = tsidUtil.zonedTimeDateToTsid(getZonedDateTime(filter));
         LOG.debug("Turned [{}] into min entityId [{}]", filter.getValue(), (Long) value);
+        return value;
+    }
+
+    /**
+     * Handle cursor entityId for cursor-based pagination.
+     * The value is already a Long entityId, no conversion needed.
+     */
+    private Object handleCursorEntityId(Map.Entry<String, Object> filter) {
+        Object value = filter.getValue();
+        LOG.debug("Using cursor entityId [{}] for pagination", value);
         return value;
     }
 

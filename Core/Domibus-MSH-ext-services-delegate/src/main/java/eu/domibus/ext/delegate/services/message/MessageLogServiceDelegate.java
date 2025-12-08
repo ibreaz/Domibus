@@ -78,13 +78,29 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
 
             // Query messages using cursor-based pagination
             MessageType messageType = parseMessageType(filter.getMessageType());
-            String cursor = filter.getCursor();
+            Long cursorEntityId = filter.getCursorEntityId();
+            Long cursorBeforeEntityId = filter.getCursorBeforeEntityId();
             int pageSize = filter.getPageSize();
             List<String> fields = filter.getFields();
+            boolean ascending = filter.getAsc() != null ? filter.getAsc() : true;
 
-            List<MessageLogInfo> messageLogInfos = messagesLogService.findMessagesForApi(
-                    messageType, cursor, pageSize, filters, fields
-            );
+            List<MessageLogInfo> messageLogInfos;
+            if (cursorBeforeEntityId != null) {
+                // Backward pagination: entityId < cursorBefore
+                messageLogInfos = messagesLogService.findMessagesBeforeForApi(
+                        messageType, cursorBeforeEntityId, pageSize, filters, fields
+                );
+            } else if (cursorEntityId != null) {
+                // Forward pagination: entityId > cursor
+                messageLogInfos = messagesLogService.findMessagesForApi(
+                        messageType, cursorEntityId, pageSize, filters, fields
+                );
+            } else {
+                // No cursor - first page
+                messageLogInfos = messagesLogService.findMessagesForApi(
+                        messageType, (Long) null, pageSize, filters, fields
+                );
+            }
 
             long count = messagesLogService.countMessages(messageType, filters);
 

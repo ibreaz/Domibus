@@ -133,16 +133,16 @@ public abstract class MessageLogExtMapper {
             filters.put(PROPERTY_CONVERSATION_ID, filterDTO.getConversationId());
         }
         if (filterDTO.getMshRole() != null) {
-            filters.put(PROPERTY_MSH_ROLE, filterDTO.getMshRole());
+            filters.put(PROPERTY_MSH_ROLE, parseEnum(filterDTO.getMshRole(), eu.domibus.api.model.MSHRole.class));
         }
         if (filterDTO.getProcessingType() != null) {
-            filters.put(PROPERTY_PROCESSING_TYPE, filterDTO.getProcessingType());
+            filters.put(PROPERTY_PROCESSING_TYPE, parseEnum(filterDTO.getProcessingType(), eu.domibus.api.model.ProcessingType.class));
         }
         if (filterDTO.getMessageStatus() != null) {
-            filters.put(PROPERTY_MESSAGE_STATUS, filterDTO.getMessageStatus());
+            filters.put(PROPERTY_MESSAGE_STATUS, parseEnum(filterDTO.getMessageStatus(), eu.domibus.api.model.MessageStatus.class));
         }
         if (filterDTO.getNotificationStatus() != null) {
-            filters.put(PROPERTY_NOTIFICATION_STATUS, filterDTO.getNotificationStatus());
+            filters.put(PROPERTY_NOTIFICATION_STATUS, parseEnum(filterDTO.getNotificationStatus(), eu.domibus.api.model.NotificationStatus.class));
         }
         if (filterDTO.getFromPartyId() != null) {
             filters.put(PROPERTY_FROM_PARTY_ID, filterDTO.getFromPartyId());

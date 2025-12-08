@@ -15,7 +15,7 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
 
     @Override
     public String getFilterMessageLogQuery(String column, boolean asc, Map<String, Object> filters, List<String> fields) {
-        String query = "select new eu.domibus.core.message.MessageLogInfo(" +
+        String query = "select new eu.domibus.api.message.MessageLogInfo(" +
                 "message.messageId," +
                 LOG_MESSAGE_STATUS + ".entityId," +
                 LOG_NOTIFICATION_STATUS + ".entityId," +

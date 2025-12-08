@@ -228,4 +228,90 @@ public class MessagesLogServiceImplTestIT extends AbstractTomcatTestIT {
     public void findAllInfoCSV() {
     }
 
+    // ====== Tests for CREATED status (draft messages) ======
+
+    /**
+     * Test that messages with CREATED status can be filtered and retrieved.
+     */
+    @Test
+    public void countAndFindPaged_withCreatedStatus() {
+        // Create a draft message with CREATED status
+        String draftMsgId = "draft-" + randomUUID();
+        ids.add(messageDaoTestUtil.createDraftMessage(draftMsgId, timeT).getEntityId());
+
+        Map<String, Object> filters = Stream.of(new Object[][]{
+                {"messageStatus", MessageStatus.CREATED},
+        }).collect(Collectors.toMap(data -> (String) data[0], data -> data[1]));
+
+        MessageLogResultRO res = messagesLogService.countAndFindPaged(MessageType.USER_MESSAGE, 0, 100, "received", false, filters, Collections.emptyList());
+        assertEquals(1, res.getMessageLogEntries().size());
+        assertEquals(draftMsgId, res.getMessageLogEntries().get(0).getMessageId());
+    }
+
+    /**
+     * Test that CREATED status messages are excluded when filtering by final statuses.
+     */
+    @Test
+    public void countAndFindPaged_excludesCreatedWhenFilteringByFinalStatus() {
+        // Create a draft message
+        ids.add(messageDaoTestUtil.createDraftMessage("draft-" + randomUUID(), timeT).getEntityId());
+
+        // Filter by RECEIVED status - should not include CREATED
+        Map<String, Object> filters = Stream.of(new Object[][]{
+                {"receivedFrom", before},
+                {"receivedTo", after},
+                {"messageStatus", RECEIVED},
+        }).collect(Collectors.toMap(data -> (String) data[0], data -> data[1]));
+
+        MessageLogResultRO res = messagesLogService.countAndFindPaged(MessageType.USER_MESSAGE, 0, 100, "received", false, filters, Collections.emptyList());
+
+        // Should only return RECEIVED messages, not CREATED
+        assertTrue(res.getMessageLogEntries().stream()
+                .allMatch(entry -> entry.getMessageStatus() == RECEIVED));
+    }
+
+    // ====== Tests for messages with attachments ======
+
+    /**
+     * Test that messages with attachments can be created and retrieved.
+     */
+    @Test
+    public void countAndFindPaged_messageWithAttachments() {
+        String msgWithAttachments = "msg-attachments-" + randomUUID();
+        ids.add(messageDaoTestUtil.createUserMessageWithAttachments(
+                msgWithAttachments,
+                timeT,
+                MSHRole.SENDING,
+                RECEIVED,
+                Arrays.asList("attachment1.pdf", "attachment2.xml")
+        ).getEntityId());
+
+        Map<String, Object> filters = new HashMap<>();
+        filters.put("messageId", msgWithAttachments);
+
+        MessageLogResultRO res = messagesLogService.countAndFindPaged(MessageType.USER_MESSAGE, 0, 100, "received", false, filters, Collections.emptyList());
+        assertEquals(1, res.getMessageLogEntries().size());
+        assertEquals(msgWithAttachments, res.getMessageLogEntries().get(0).getMessageId());
+    }
+
+    /**
+     * Test draft message with attachments (simulating REST plugin workflow).
+     */
+    @Test
+    public void countAndFindPaged_draftMessageWithAttachments() {
+        String draftWithAttachments = "draft-attachments-" + randomUUID();
+        ids.add(messageDaoTestUtil.createDraftMessageWithAttachments(
+                draftWithAttachments,
+                timeT,
+                Arrays.asList("payload1.xml", "payload2.json")
+        ).getEntityId());
+
+        Map<String, Object> filters = new HashMap<>();
+        filters.put("messageId", draftWithAttachments);
+
+        MessageLogResultRO res = messagesLogService.countAndFindPaged(MessageType.USER_MESSAGE, 0, 100, "received", false, filters, Collections.emptyList());
+        assertEquals(1, res.getMessageLogEntries().size());
+        assertEquals(MessageStatus.CREATED, res.getMessageLogEntries().get(0).getMessageStatus());
+    }
+
 }

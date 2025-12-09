@@ -13,6 +13,8 @@ import java.util.Date;
 public class MessageLogInfo {
     // order of the fields is important for CSV generation
 
+    private Long entityId;
+
     private String messageId;
 
     private Long fromPartyIdPk;
@@ -99,7 +101,8 @@ public class MessageLogInfo {
     }
 
     //constructor for signal messages
-    public MessageLogInfo(final String messageId,
+    public MessageLogInfo(final Long entityId,
+                          final String messageId,
                           final Long messageStatusId,
                           final Long mshRoleId,
                           final Date deleted,
@@ -111,6 +114,7 @@ public class MessageLogInfo {
                           final String finalRecipient,
                           final String refToMessageId,
                           final Boolean testMessage) {
+        this.entityId = entityId;
         this.messageType = MessageType.SIGNAL_MESSAGE;
         this.messageId = messageId;
         this.messageStatusId = messageStatusId;
@@ -129,7 +133,8 @@ public class MessageLogInfo {
     }
 
     //constructor for user messages
-    public MessageLogInfo(final String messageId,
+    public MessageLogInfo(final Long entityId,
+                          final String messageId,
                           final Long messageStatusId,
                           final Long notificationStatusId,
                           final Long mshRoleId,
@@ -161,7 +166,7 @@ public class MessageLogInfo {
                           final ProcessingType processingType,
                           final String securityProfile
     ) {
-        this(messageId, messageStatusId, mshRoleId, deleted, received, conversationId, fromPartyIdPk, toPartyIdPk,
+        this(entityId, messageId, messageStatusId, mshRoleId, deleted, received, conversationId, fromPartyIdPk, toPartyIdPk,
                 originalSender, finalRecipient, refToMessageId, testMessage);
 
         this.messageType = MessageType.USER_MESSAGE;
@@ -185,6 +190,14 @@ public class MessageLogInfo {
         this.acknowledged = acknowledged;
         this.processingType = processingType;
         this.securityProfile = securityProfile;
+    }
+
+    public Long getEntityId() {
+        return entityId;
+    }
+
+    public void setEntityId(Long entityId) {
+        this.entityId = entityId;
     }
 
     public void setMessageId(String messageId) {

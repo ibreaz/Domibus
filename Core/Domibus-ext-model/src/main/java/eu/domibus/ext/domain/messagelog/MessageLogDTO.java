@@ -17,6 +17,7 @@ import java.util.List;
  */
 public class MessageLogDTO implements Serializable {
 
+    private Long entityId;
     private String messageId;
     private String conversationId;
     private String fromPartyId;
@@ -349,5 +350,13 @@ public class MessageLogDTO implements Serializable {
 
     public void setErrors(List<MessageError> errors) {
         this.errors = errors;
+    }
+
+    public Long getEntityId() {
+        return entityId;
+    }
+
+    public void setEntityId(Long entityId) {
+        this.entityId = entityId;
     }
 }

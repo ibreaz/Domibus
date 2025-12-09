@@ -246,7 +246,12 @@ public class MessageSubmitterImpl implements MessageSubmitter {
             final Boolean testMessage = testMessageValidator.checkTestMessage(userMessage.getServiceValue(), userMessage.getActionValue());
             userMessage.setTestMessage(testMessage);
 
-            final MessageStatus messageStatus = messageExchangeService.getMessageStatusForProcessingType(processingType).getMessageStatus();
+            MessageStatus messageStatus = messageExchangeService.getMessageStatusForProcessingType(processingType).getMessageStatus();
+            // Check if any payload has missing content (length == 0) - if so, set status to CREATED
+            if (hasPayloadsWithMissingContent(partInfos)) {
+                LOG.info("Message [{}] has payloads with missing content - setting status to CREATED", messageId);
+                messageStatus = MessageStatus.CREATED;
+            }
             if (splitAndJoin) {
                 saveSplitAndJoinMessage(backendName, messageId, userMessage, partInfos, messageStatus, processingType, legConfiguration);
             } else {
@@ -565,6 +570,20 @@ public class MessageSubmitterImpl implements MessageSubmitter {
         MpcEntity mpcEntity = mpcDictionaryService.findOrCreateMpc(mpc);
 
         userMessage.setMpc(mpcEntity);
+    }
+
+    /**
+     * Check if any payload has missing content (length == -1).
+     * This indicates the content will be uploaded separately via REST API.
+     *
+     * @param partInfos list of payloads
+     * @return true if any payload has length == -1 (awaiting content upload)
+     */
+    private boolean hasPayloadsWithMissingContent(List<PartInfo> partInfos) {
+        if (partInfos == null || partInfos.isEmpty()) {
+            return false;
+        }
+        return partInfos.stream().anyMatch(partInfo -> partInfo.getLength() == -1);
     }
 
     private void fillMDC(Submission submission) {

@@ -426,4 +426,85 @@ public class PartInfoServiceImpl implements PartInfoService {
             payloadPersistenceHelper.validatePayloadSize(partInfo, false);
         }
     }
+    @Override
+    @Transactional
+    public void storePayloadContent(Long messageEntityId, String cid, byte[] content, String mimeType) {
+        LOG.info("Storing payload content for messageEntityId=[{}], cid=[{}], size=[{}] bytes", messageEntityId, cid, content.length);
+
+        // Find the PartInfo
+        final PartInfo partInfo = findPartInfo(messageEntityId, cid);
+        if (partInfo == null) {
+            throw new IllegalArgumentException("Payload with contentId [" + cid + "] not found for message [" + messageEntityId + "]");
+        }
+
+        try {
+            // Get SPI and domain context
+            final DomibusPayloadManagerSpi payloadManagerSpi = domibusPayloadManagerSpiProvider.getDomibusPayloadManagerSpiForCurrentDomain();
+            final String spiIdentifier = payloadManagerSpi.getIdentifier();
+            final Domain currentDomain = domainContextProvider.getCurrentDomain();
+            final boolean storedInDatabase = payloadManagerSpi.arePayloadsStoredInDomibusDatabase();
+
+            // Create relative location for the payload
+            final String payloadRelativeLocation = getPayloadFolder(messageEntityId) + java.util.UUID.randomUUID() + ".payload";
+
+            // Store payload using SPI
+            try (java.io.OutputStream outputStream = payloadManagerSpi.getStreamForStoringPayload(currentDomain.getCode(), payloadRelativeLocation);
+                 java.io.InputStream inputStream = new java.io.ByteArrayInputStream(content)) {
+                
+                long totalWritten = org.apache.commons.io.IOUtils.copy(inputStream, outputStream, 32 * 1024);
+                LOG.debug("Written [{}] bytes to payload storage", totalWritten);
+                
+                outputStream.flush();
+            }
+
+            // Update PartInfo with storage details
+            partInfo.setLength((long) content.length);
+            partInfo.setPayloadManagerSPI(spiIdentifier);
+            if (mimeType != null) {
+                partInfo.setMime(mimeType);
+            }
+
+            if (storedInDatabase) {
+                // For DB storage, read back the bytes (SPI stored them in ByteArrayOutputStream)
+                partInfo.setFileName(null);
+                partInfo.setBinaryData(content);
+            } else {
+                // For FileSystem/S3 storage, set the absolute file path
+                final String absolutePayloadLocation = payloadManagerSpi.getAbsolutePayloadLocation(currentDomain.getCode(), payloadRelativeLocation);
+                partInfo.setFileName(absolutePayloadLocation);
+            }
+
+            // Update partInfo in database
+            partInfoDao.update(partInfo);
+
+            LOG.info("Successfully stored payload content for messageEntityId=[{}], cid=[{}], spi=[{}]", messageEntityId, cid, spiIdentifier);
+        } catch (Exception e) {
+            LOG.error("Failed to store payload content for messageEntityId=[{}], cid=[{}]: {}", messageEntityId, cid, e.getMessage(), e);
+            throw new RuntimeException("Failed to store payload content: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean areAllPayloadsUploaded(Long messageEntityId) {
+        List<PartInfo> partInfos = findPartInfo(messageEntityId);
+        if (CollectionUtils.isEmpty(partInfos)) {
+            LOG.debug("No payloads found for message [{}]", messageEntityId);
+            return true; // No payloads means nothing to upload
+        }
+        
+        for (PartInfo partInfo : partInfos) {
+            // Check if payload has content (either binary data or file reference)
+            // length is primitive long, 0 means no content
+            boolean hasContent = partInfo.getLength() > 0 
+                || partInfo.getBinaryData() != null 
+                || StringUtils.isNotBlank(partInfo.getFileName());
+            if (!hasContent) {
+                LOG.debug("Payload [{}] for message [{}] has no content yet", partInfo.getHref(), messageEntityId);
+                return false;
+            }
+        }
+        LOG.debug("All [{}] payloads for message [{}] have content", partInfos.size(), messageEntityId);
+        return true;
+    }
 }

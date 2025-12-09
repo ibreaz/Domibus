@@ -19,7 +19,12 @@ import eu.domibus.core.audit.AuditService;
 import eu.domibus.core.converter.MessageCoreMapper;
 import eu.domibus.core.jms.DispatchMessageCreator;
 import eu.domibus.core.message.converter.MessageConverterService;
+import eu.domibus.common.model.configuration.LegConfiguration;
+import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.message.nonrepudiation.NonRepudiationService;
+import eu.domibus.core.message.pull.PullMessageService;
+import eu.domibus.core.plugin.handler.MessageSubmitterHelper;
+import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.message.signal.SignalMessageDao;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
@@ -140,6 +145,18 @@ public class UserMessageDefaultService implements UserMessageService {
 
     @Autowired
     private PlatformTransactionManager transactionManager;
+
+    @Autowired
+    private MessageExchangeService messageExchangeService;
+
+    @Autowired
+    private PModeProvider pModeProvider;
+
+    @Autowired
+    private PullMessageService pullMessageService;
+
+    @Autowired
+    private MessageSubmitterHelper messageSubmitterHelper;
 
     @Override
     @Transactional(readOnly = true)
@@ -917,6 +934,71 @@ public class UserMessageDefaultService implements UserMessageService {
             LOG.putMDC(DomibusLogger.MDC_MESSAGE_ROLE, userMessage.getMshRole().getRole().name());
         }
         LOG.putMDC(DomibusLogger.MDC_ACTION, userMessage.getActionValue());
+    }
+
+
+    @Override
+    @Transactional
+    public boolean scheduleIfAllPayloadsReady(Long messageEntityId) {
+        LOG.info("Checking if all payloads ready for message [{}]", messageEntityId);
+        
+        // Check if all payloads have content
+        if (!partInfoService.areAllPayloadsUploaded(messageEntityId)) {
+            LOG.info("Not all payloads ready for message [{}], skipping scheduling", messageEntityId);
+            return false;
+        }
+        
+        // Get UserMessageLog
+        UserMessageLog userMessageLog = userMessageLogService.findByEntityId(messageEntityId);
+        if (userMessageLog == null) {
+            LOG.warn("UserMessageLog not found for message [{}]", messageEntityId);
+            return false;
+        }
+        
+        // Only process messages in CREATED status
+        MessageStatus currentStatus = userMessageLog.getMessageStatus();
+        if (currentStatus != MessageStatus.CREATED) {
+            LOG.debug("Message [{}] is not in CREATED status (current: [{}]), skipping", messageEntityId, currentStatus);
+            return false;
+        }
+        
+        // Get UserMessage
+        UserMessage userMessage = userMessageDao.findByEntityId(messageEntityId);
+        if (userMessage == null) {
+            LOG.warn("UserMessage not found for message [{}]", messageEntityId);
+            return false;
+        }
+        
+        ProcessingType processingType = userMessageLog.getProcessingType();
+        
+        try {
+            // Get new status based on processing type (SEND_ENQUEUED for PUSH, READY_TO_PULL for PULL)
+            MessageStatusEntity newMessageStatus = messageExchangeService.getMessageStatusForProcessingType(processingType);
+            MessageStatus targetStatus = newMessageStatus.getMessageStatus();
+            
+            LOG.info("Transitioning message [{}] from CREATED to [{}]", userMessage.getMessageId(), targetStatus);
+            
+            // Update message status
+            userMessageLogService.updateUserMessageStatus(userMessage, userMessageLog, targetStatus);
+            
+            // Get LegConfiguration from PMode
+            MessageExchangeConfiguration exchangeConfig = pModeProvider.findUserMessageExchangeContext(
+                    userMessage, MSHRole.SENDING, processingType);
+            LegConfiguration legConfiguration = pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg());
+            
+            // Delegate to existing helper method to avoid code duplication
+            messageSubmitterHelper.scheduleForPushOrPull(userMessage, userMessageLog, legConfiguration, targetStatus);
+            
+            LOG.info("Successfully scheduled message [{}] for sending (status: [{}])", userMessage.getMessageId(), targetStatus);
+            return true;
+            
+        } catch (EbMS3Exception e) {
+            LOG.error("Failed to schedule message [{}]: PMode configuration error", userMessage.getMessageId(), e);
+            return false;
+        } catch (Exception e) {
+            LOG.error("Failed to schedule message [{}]", userMessage.getMessageId(), e);
+            throw new RuntimeException("Failed to schedule message: " + e.getMessage(), e);
+        }
     }
 
 }

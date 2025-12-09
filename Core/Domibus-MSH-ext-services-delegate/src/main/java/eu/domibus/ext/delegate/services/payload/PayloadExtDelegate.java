@@ -19,6 +19,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.io.InputStream;
 
@@ -91,5 +92,61 @@ public class PayloadExtDelegate implements PayloadExtService {
 
     public boolean isValidatorActive() {
         return userMessageValidatorSpi != null;
+    }
+
+    @Override
+    @Transactional
+    public void storePayloadContent(Long messageEntityId, String cid, byte[] content, String mimeType) throws PayloadExtException {
+        LOG.info("Storing payload content for messageEntityId=[{}], cid=[{}], size=[{}] bytes", messageEntityId, cid, content.length);
+
+        // Find the user message
+        final UserMessage userMessage = userMessageService.getMessageEntity(messageEntityId);
+        if (userMessage == null) {
+            throw new MessageNotFoundException(messageEntityId);
+        }
+
+        // Check authorization
+        userMessageSecurityService.checkMessageAuthorization(userMessage);
+
+        // Check message status - only allow for CREATED status (draft messages)
+        MessageStatus messageStatus = userMessageLogService.getMessageStatus(messageEntityId);
+        if (messageStatus != MessageStatus.CREATED) {
+            throw new PayloadExtException(DomibusErrorCode.DOM_005,
+                "Cannot update payload for message [" + messageEntityId + "] with status [" + messageStatus + "]. Only CREATED messages can be updated.");
+        }
+
+        try {
+            // Delegate to PartInfoService which handles the storage
+            partInfoService.storePayloadContent(messageEntityId, cid, content, mimeType);
+            LOG.info("Successfully stored payload content for messageEntityId=[{}], cid=[{}]", messageEntityId, cid);
+        } catch (Exception e) {
+            LOG.error("Failed to store payload content for messageEntityId=[{}], cid=[{}]: {}", messageEntityId, cid, e.getMessage(), e);
+            throw new PayloadExtException(DomibusErrorCode.DOM_005,
+                "Failed to store payload content: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    @Transactional
+    public boolean scheduleIfAllPayloadsReady(Long messageEntityId) throws PayloadExtException {
+        LOG.info("Checking if all payloads ready and scheduling if so for messageEntityId=[{}]", messageEntityId);
+        
+        // Find the user message
+        final UserMessage userMessage = userMessageService.getMessageEntity(messageEntityId);
+        if (userMessage == null) {
+            throw new MessageNotFoundException(messageEntityId);
+        }
+
+        // Check authorization
+        userMessageSecurityService.checkMessageAuthorization(userMessage);
+
+        try {
+            // Delegate to UserMessageService which handles the scheduling logic
+            return userMessageService.scheduleIfAllPayloadsReady(messageEntityId);
+        } catch (Exception e) {
+            LOG.error("Failed to schedule message [{}]: {}", messageEntityId, e.getMessage(), e);
+            throw new PayloadExtException(DomibusErrorCode.DOM_005,
+                "Failed to schedule message: " + e.getMessage(), e);
+        }
     }
 }

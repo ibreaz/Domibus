@@ -818,16 +818,14 @@ public class UserMessageLogDaoIT extends AbstractTomcatTestIT {
     public void findMessagesForArchivingAsc_excludesCreatedStatus() {
         messageDaoTestUtil.clear();
 
-        String finalRecipient = "finalRecipient";
-        String originalSender = "originalSender";
-
         // Create a message with CREATED status - should NOT be selected for archiving
+        // Using overload with archived=null so messages are eligible for archiving query
         messageDaoTestUtil.createUserMessageAndUserMessageLog(
-                "created_msg_" + randomUUID(), new Date(), MSHRole.SENDING, MessageStatus.CREATED, finalRecipient, originalSender);
+                "created_msg_" + randomUUID(), new Date(), MSHRole.SENDING, MessageStatus.CREATED, true, MPC, null);
 
         // Create a message with ACKNOWLEDGED status - should be selected for archiving
         UserMessageLog acknowledgedMsg = messageDaoTestUtil.createUserMessageAndUserMessageLog(
-                "acknowledged_msg_" + randomUUID(), new Date(), MSHRole.SENDING, MessageStatus.ACKNOWLEDGED, finalRecipient, originalSender);
+                "acknowledged_msg_" + randomUUID(), new Date(), MSHRole.SENDING, MessageStatus.ACKNOWLEDGED, true, MPC, null);
 
         em.flush();
 
@@ -835,7 +833,7 @@ public class UserMessageLogDaoIT extends AbstractTomcatTestIT {
 
         // Only successful messages (ACKNOWLEDGED) should be selected for archiving
         List<Long> archiveEntityIds = archiveMessages.stream()
-                .map(EArchiveBatchUserMessage::getEntityId)
+                .map(EArchiveBatchUserMessage::getUserMessageEntityId)
                 .collect(Collectors.toList());
 
         assertThat(archiveEntityIds, hasItem(acknowledgedMsg.getEntityId()));
@@ -852,27 +850,25 @@ public class UserMessageLogDaoIT extends AbstractTomcatTestIT {
     public void findMessagesNotFinalAsc_includesCreatedStatus() {
         messageDaoTestUtil.clear();
 
-        String finalRecipient = "finalRecipient";
-        String originalSender = "originalSender";
-
         // Create a message with CREATED status - should be included in not-final
+        // Using overload with archived=null so messages are eligible for archiving query
         UserMessageLog createdMsg = messageDaoTestUtil.createUserMessageAndUserMessageLog(
-                "created_msg_" + randomUUID(), new Date(), MSHRole.SENDING, MessageStatus.CREATED, finalRecipient, originalSender);
+                "created_msg_" + randomUUID(), new Date(), MSHRole.SENDING, MessageStatus.CREATED, true, MPC, null);
 
         // Create a message with ACKNOWLEDGED status - should NOT be in not-final (it's final)
         messageDaoTestUtil.createUserMessageAndUserMessageLog(
-                "acknowledged_msg_" + randomUUID(), new Date(), MSHRole.SENDING, MessageStatus.ACKNOWLEDGED, finalRecipient, originalSender);
+                "acknowledged_msg_" + randomUUID(), new Date(), MSHRole.SENDING, MessageStatus.ACKNOWLEDGED, true, MPC, null);
 
         // Create a message with SEND_ENQUEUED status - should be included in not-final
         UserMessageLog enqueuedMsg = messageDaoTestUtil.createUserMessageAndUserMessageLog(
-                "enqueued_msg_" + randomUUID(), new Date(), MSHRole.SENDING, MessageStatus.SEND_ENQUEUED, finalRecipient, originalSender);
+                "enqueued_msg_" + randomUUID(), new Date(), MSHRole.SENDING, MessageStatus.SEND_ENQUEUED, true, MPC, null);
 
         em.flush();
 
         List<EArchiveBatchUserMessage> notFinalMessages = userMessageLogDao.findMessagesNotFinalAsc(0, 999999999999999999L);
 
         List<Long> notFinalEntityIds = notFinalMessages.stream()
-                .map(EArchiveBatchUserMessage::getEntityId)
+                .map(EArchiveBatchUserMessage::getUserMessageEntityId)
                 .collect(Collectors.toList());
 
         // CREATED and SEND_ENQUEUED should be in not-final states

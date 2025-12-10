@@ -28,6 +28,7 @@ import eu.domibus.core.message.pull.MpcService;
 import eu.domibus.core.message.splitandjoin.SplitAndJoinConfigurationService;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
+import eu.domibus.api.payload.AsyncPayloadDownloadService;
 import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
 import eu.domibus.core.payload.persistence.InvalidPayloadSizeException;
 import eu.domibus.core.plugin.transformer.SubmissionAS4Transformer;
@@ -123,6 +124,8 @@ public class MessageSubmitterImpl implements MessageSubmitter {
 
     private MpcService mpcService;
 
+    protected AsyncPayloadDownloadService asyncPayloadDownloadService;
+
     public MessageSubmitterImpl() {
     }
 
@@ -147,7 +150,9 @@ public class MessageSubmitterImpl implements MessageSubmitter {
                                 MessageSubmitterHelper messageSubmitterHelper,
                                 TestMessageValidator testMessageValidator,
                                 BackendConnectorService backendConnectorService,
-                                DomibusPropertyProvider domibusPropertyProvider, MpcService mpcService) {
+                                DomibusPropertyProvider domibusPropertyProvider,
+                                MpcService mpcService,
+                                AsyncPayloadDownloadService asyncPayloadDownloadService) {
         this.authUtils = authUtils;
         this.splitAndJoinConfigurationService = splitAndJoinConfigurationService;
         this.pModeDefaultService = pModeDefaultService;
@@ -170,6 +175,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
         this.backendConnectorService = backendConnectorService;
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.mpcService = mpcService;
+        this.asyncPayloadDownloadService = asyncPayloadDownloadService;
     }
 
     @Timer(clazz = MessageSubmitterImpl.class, value = "submitMessage")
@@ -257,6 +263,10 @@ public class MessageSubmitterImpl implements MessageSubmitter {
             } else {
                 saveMessage(backendName, messageId, userMessage, partInfos, messageStatus, processingType, legConfiguration, dynamicDiscoveryValueSource);
             }
+            
+            // Schedule async downloads for payloads with external references (file://, http://, https://)
+            schedulePayloadDownloads(messageId, userMessage.getEntityId(), partInfos);
+            
             LOG.info("Message with id: [{}] submitted", messageId);
 
             return createMessageSubmitResult(messageStatus, messageId, userMessage.getEntityId(), partInfos);
@@ -584,6 +594,65 @@ public class MessageSubmitterImpl implements MessageSubmitter {
             return false;
         }
         return partInfos.stream().anyMatch(partInfo -> partInfo.getLength() == -1);
+    }
+
+    /**
+     * Schedule async downloads for payloads with external references (file://, http://, https://).
+     * These are payloads where length == -1 AND fileName contains a URL.
+     * Distinguishes from MISSING payloads (length == -1 AND fileName == null).
+     *
+     * @param messageId user message ID for tracking
+     * @param messageEntityId user message entity ID
+     * @param partInfos list of payloads to check
+     */
+    private void schedulePayloadDownloads(String messageId, Long messageEntityId, List<PartInfo> partInfos) {
+        if (partInfos == null || partInfos.isEmpty()) {
+            return;
+        }
+
+        for (PartInfo partInfo : partInfos) {
+            // Check if this is a REFERENCE payload (external URL)
+            if (partInfo.getLength() == -1 && isExternalReference(partInfo.getFileName())) {
+                String sourceUrl = partInfo.getFileName();
+                String contentId = partInfo.getHref();
+                String mimeType = partInfo.getMime();
+                Long attachmentEntityId = partInfo.getEntityId();
+
+                LOG.info("Scheduling async download for payload: messageId=[{}], contentId=[{}], sourceUrl=[{}]",
+                        messageId, contentId, sourceUrl);
+
+                try {
+                    asyncPayloadDownloadService.scheduleDownload(
+                            messageId,
+                            contentId,
+                            messageEntityId,
+                            attachmentEntityId,
+                            sourceUrl,
+                            mimeType
+                    );
+                } catch (Exception e) {
+                    LOG.error("Failed to schedule payload download for messageId=[{}], contentId=[{}], sourceUrl=[{}]",
+                            messageId, contentId, sourceUrl, e);
+                    // Don't fail the message submission - the download will be retried or handled separately
+                }
+            }
+        }
+    }
+
+    /**
+     * Check if the fileName represents an external reference (file://, http://, https://).
+     *
+     * @param fileName the fileName from PartInfo
+     * @return true if fileName is a URL to download from
+     */
+    private boolean isExternalReference(String fileName) {
+        if (StringUtils.isBlank(fileName)) {
+            return false;
+        }
+        String lowerFileName = fileName.toLowerCase();
+        return lowerFileName.startsWith("file://") ||
+               lowerFileName.startsWith("http://") ||
+               lowerFileName.startsWith("https://");
     }
 
     private void fillMDC(Submission submission) {

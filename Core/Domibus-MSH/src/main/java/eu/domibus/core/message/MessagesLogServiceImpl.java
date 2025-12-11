@@ -202,6 +202,31 @@ public class MessagesLogServiceImpl implements MessagesLogService {
         }
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public MessageLogInfo getMessageByEntityId(Long messageEntityId, List<String> fields) {
+        LOG.debug("Getting message by entityId [{}] with fields [{}]", messageEntityId, fields);
+        
+        // Use findAllInfoPaged with entityId filter to get MessageLogInfo directly from query
+        Map<String, Object> filters = new HashMap<>();
+        filters.put("entityId", messageEntityId);
+        
+        // Ensure fields is not null - use empty list if null
+        List<String> safeFields = fields != null ? fields : Collections.emptyList();
+        
+        List<MessageLogInfo> results = userMessageLogDao.findAllInfoPaged(0, 1, "entityId", true, filters, safeFields);
+        
+        if (results.isEmpty()) {
+            LOG.debug("No message found for entityId [{}]", messageEntityId);
+            return null;
+        }
+        
+        MessageLogInfo messageLogInfo = results.get(0);
+        messageLogDictionaryDataService.addDictionaryData(safeFields, messageLogInfo);
+        
+        return messageLogInfo;
+    }
+
     private void setCanDownloadMessage(MessageLogRO messageLogRO) {
         if (messageLogRO.getMessageType() == MessageType.SIGNAL_MESSAGE
                 || messageLogRO.isSplitAndJoin()

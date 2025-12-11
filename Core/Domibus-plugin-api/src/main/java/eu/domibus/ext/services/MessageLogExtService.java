@@ -5,6 +5,8 @@ import eu.domibus.ext.domain.messagelog.MessageLogResultDTO;
 import eu.domibus.ext.exceptions.AuthenticationExtException;
 import eu.domibus.ext.exceptions.MessageMonitorExtException;
 
+import java.util.List;
+
 /**
  * Service for querying message logs from plugins.
  * Provides access to Domibus message log filtering functionality.
@@ -25,5 +27,18 @@ public interface MessageLogExtService {
      * @throws AuthenticationExtException Raised in case the security is enabled and the user is not authenticated
      */
     MessageLogResultDTO findMessages(MessageLogFilterDTO filter) 
+            throws AuthenticationExtException, MessageMonitorExtException;
+
+    /**
+     * Retrieves a single message log entry by its entity ID.
+     * User permissions are taken into account when retrieving the message.
+     *
+     * @param messageEntityId The entity ID of the message to retrieve
+     * @param fields List of specific fields to retrieve; null to retrieve all fields
+     * @return MessageLogDTO containing the message details, or null if not found
+     * @throws MessageMonitorExtException Raised in case an exception occurs while retrieving the message
+     * @throws AuthenticationExtException Raised in case the security is enabled and the user is not authenticated
+     */
+    eu.domibus.ext.domain.messagelog.MessageLogDTO getMessage(Long messageEntityId, List<String> fields)
             throws AuthenticationExtException, MessageMonitorExtException;
 }

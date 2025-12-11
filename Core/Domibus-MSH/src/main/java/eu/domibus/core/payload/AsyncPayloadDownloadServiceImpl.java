@@ -8,6 +8,13 @@ import eu.domibus.ext.services.PayloadExtService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.plugin.handler.PayloadDownloadListener;
+import org.apache.http.HttpResponse;
+import org.apache.http.HttpStatus;
+import org.apache.http.client.methods.CloseableHttpResponse;
+import org.apache.http.client.methods.HttpGet;
+import org.apache.http.impl.client.CloseableHttpClient;
+import org.apache.http.impl.client.HttpClients;
+import org.apache.http.util.EntityUtils;
 import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayInputStream;
@@ -59,11 +66,13 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
         // Notify listeners that download is starting
         notifyDownloadStarted(messageId, contentId);
 
-        // Execute download in background using DomibusTaskExecutor to preserve domain context
-        domibusTaskExecutor.submit(() -> {
+        // Execute download in background using DomibusTaskExecutor to preserve domain and security context
+        domibusTaskExecutor.submitCallable(() -> {
             executeDownload(messageId, contentId, messageEntityId, attachmentEntityId, sourceUrl, contentType);
             return null;
-        }, domainContextProvider.getCurrentDomain());
+        }, domainContextProvider.getCurrentDomain(), 
+        org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication(),
+        eu.domibus.api.multitenancy.ExecutorWaitPolicy.NO_WAIT, null, null, null);
     }
 
     /**
@@ -144,9 +153,23 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
     private byte[] downloadFromHttp(String url) throws IOException {
         LOG.debug("Downloading from HTTP URL=[{}]", url);
 
-        try {
-            ByteArrayInputStream inputStream = httpUtil.downloadURL(url);
-            return inputStream.readAllBytes();
+        try (CloseableHttpClient httpClient = HttpClients.createDefault()) {
+            HttpGet httpGet = new HttpGet(url);
+            
+            try (CloseableHttpResponse response = httpClient.execute(httpGet)) {
+                int statusCode = response.getStatusLine().getStatusCode();
+                
+                if (statusCode >= 200 && statusCode < 300) {
+                    // Success - return content
+                    return EntityUtils.toByteArray(response.getEntity());
+                } else {
+                    // Error - throw exception with status code
+                    String reasonPhrase = response.getStatusLine().getReasonPhrase();
+                    throw new IOException("HTTP error " + statusCode + ": " + reasonPhrase + " for URL: " + url);
+                }
+            }
+        } catch (IOException e) {
+            throw e;
         } catch (Exception e) {
             throw new IOException("Failed to download from HTTP URL: " + url, e);
         }

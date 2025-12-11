@@ -65,6 +65,15 @@ public interface MessagesLogService {
     List<MessageLogInfo> findMessagesBeforeForApi(MessageType messageType, Long cursorBeforeEntityId, int pageSize, Map<String, Object> filters, List<String> fields);
 
     /**
+     * Get a single message by entity ID.
+     * 
+     * @param messageEntityId the entity ID of the message to retrieve
+     * @param fields list of specific fields to retrieve; null to retrieve all fields
+     * @return MessageLogInfo for the specified entity ID, or null if not found
+     */
+    MessageLogInfo getMessageByEntityId(Long messageEntityId, List<String> fields);
+
+    /**
      * Count and find paged results. Note: This method returns web-layer objects and should only be used internally.
      * For plugin/API usage, prefer findAllInfoCSV.
      * 

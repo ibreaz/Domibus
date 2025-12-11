@@ -141,7 +141,46 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
         }
     }
 
+    @Override
+    public MessageLogDTO getMessage(Long messageEntityId, List<String> fields)
+            throws AuthenticationExtException, MessageMonitorExtException {
+        try {
+            LOG.debug("Getting message by entityId: {}", messageEntityId);
 
+            // Check authentication
+            authUtils.checkHasAdminRoleOrUserRoleWithOriginalUser();
+
+            // Get message from Domibus service
+            MessageLogInfo messageLogInfo = messagesLogService.getMessageByEntityId(messageEntityId, fields);
+            if (messageLogInfo == null) {
+                LOG.debug("No message found for entityId: {}", messageEntityId);
+                return null;
+            }
+
+            // Convert to DTO
+            MessageLogDTO messageLogDTO = messageLogExtMapper.toMessageLogDTO(messageLogInfo);
+
+            // Lazy load attachments and errors if requested in fields
+            if (fields != null && !fields.isEmpty()) {
+                boolean loadAttachments = fields.contains("payload_info");
+                boolean loadErrors = fields.contains("failed") || fields.contains("restored");
+
+                if (loadAttachments) {
+                    enrichWithAttachments(messageLogDTO);
+                }
+                if (loadErrors) {
+                    enrichWithErrors(messageLogDTO);
+                }
+            }
+
+            LOG.debug("Found message with entityId: {}, messageId: {}", messageEntityId, messageLogDTO.getMessageId());
+            return messageLogDTO;
+
+        } catch (Exception e) {
+            LOG.error("Error retrieving message by entityId: {}", messageEntityId, e);
+            throw new MessageMonitorExtException("Error retrieving message: " + e.getMessage(), e);
+        }
+    }
 
     /**
      * Parse message type string to enum, defaulting to USER_MESSAGE

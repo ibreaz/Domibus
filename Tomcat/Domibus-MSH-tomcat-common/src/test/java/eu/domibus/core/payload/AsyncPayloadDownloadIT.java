@@ -5,8 +5,12 @@ import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.MessageStatus;
+import eu.domibus.api.model.PartInfo;
+import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.payload.AsyncPayloadDownloadService;
+import eu.domibus.api.payload.PartInfoService;
+import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.common.MessageDaoTestUtil;
 import eu.domibus.plugin.handler.PayloadDownloadListener;
 import org.junit.jupiter.api.Assertions;
@@ -43,6 +47,12 @@ public class AsyncPayloadDownloadIT extends AbstractTomcatTestIT {
 
     @Autowired
     private MessageDaoTestUtil messageDaoTestUtil;
+
+    @Autowired
+    private PartInfoService partInfoService;
+
+    @Autowired
+    private UserMessageService userMessageService;
 
     @TempDir
     Path tempDir;
@@ -129,10 +139,17 @@ public class AsyncPayloadDownloadIT extends AbstractTomcatTestIT {
 
         // Create persistent message entity
         UserMessageLog userMessageLog = messageDaoTestUtil.createUserMessageAndUserMessageLog(
-                messageId, new Date(), MSHRole.SENDING, MessageStatus.READY_TO_SEND, 
+                messageId, new Date(), MSHRole.SENDING, MessageStatus.CREATED, 
                 false, false, "default", null, false);
         Long messageEntityId = userMessageLog.getUserMessage().getEntityId();
         Long attachmentEntityId = 10L; // Mock attachment ID
+
+        // Create PartInfo for the attachment
+        UserMessage userMessage = userMessageService.getByMessageEntityId(messageEntityId);
+        PartInfo partInfo = new PartInfo();
+        partInfo.setHref("cid:attachment-" + attachmentEntityId);
+        partInfo.setMime(contentType);
+        partInfoService.create(partInfo, userMessage);
 
         testListener.reset(messageId);
 
@@ -171,10 +188,17 @@ public class AsyncPayloadDownloadIT extends AbstractTomcatTestIT {
 
         // Create persistent message entity
         UserMessageLog userMessageLog = messageDaoTestUtil.createUserMessageAndUserMessageLog(
-                messageId, new Date(), MSHRole.SENDING, MessageStatus.READY_TO_SEND, 
+                messageId, new Date(), MSHRole.SENDING, MessageStatus.CREATED, 
                 false, false, "default", null, false);
         Long messageEntityId = userMessageLog.getUserMessage().getEntityId();
         Long attachmentEntityId = 20L; // Mock attachment ID
+
+        // Create PartInfo for the attachment
+        UserMessage userMessage = userMessageService.getByMessageEntityId(messageEntityId);
+        PartInfo partInfo = new PartInfo();
+        partInfo.setHref("cid:attachment-" + attachmentEntityId);
+        partInfo.setMime("application/xml");
+        partInfoService.create(partInfo, userMessage);
 
         testListener.reset(messageId);
 
@@ -209,10 +233,17 @@ public class AsyncPayloadDownloadIT extends AbstractTomcatTestIT {
 
         // Create persistent message entity
         UserMessageLog userMessageLog = messageDaoTestUtil.createUserMessageAndUserMessageLog(
-                messageId, new Date(), MSHRole.SENDING, MessageStatus.READY_TO_SEND, 
+                messageId, new Date(), MSHRole.SENDING, MessageStatus.CREATED, 
                 false, false, "default", null, false);
         Long messageEntityId = userMessageLog.getUserMessage().getEntityId();
         Long attachmentEntityId = 30L; // Mock attachment ID
+
+        // Create PartInfo for the attachment
+        UserMessage userMessage = userMessageService.getByMessageEntityId(messageEntityId);
+        PartInfo partInfo = new PartInfo();
+        partInfo.setHref("cid:attachment-" + attachmentEntityId);
+        partInfo.setMime("text/xml");
+        partInfoService.create(partInfo, userMessage);
 
         testListener.reset(messageId);
 
@@ -252,10 +283,17 @@ public class AsyncPayloadDownloadIT extends AbstractTomcatTestIT {
 
         // Create persistent message entity
         UserMessageLog userMessageLog = messageDaoTestUtil.createUserMessageAndUserMessageLog(
-                messageId, new Date(), MSHRole.SENDING, MessageStatus.READY_TO_SEND, 
+                messageId, new Date(), MSHRole.SENDING, MessageStatus.CREATED, 
                 false, false, "default", null, false);
         Long messageEntityId = userMessageLog.getUserMessage().getEntityId();
         Long attachmentEntityId = 40L; // Mock attachment ID
+
+        // Create PartInfo for the attachment
+        UserMessage userMessage = userMessageService.getByMessageEntityId(messageEntityId);
+        PartInfo partInfo = new PartInfo();
+        partInfo.setHref("cid:attachment-" + attachmentEntityId);
+        partInfo.setMime("application/xml");
+        partInfoService.create(partInfo, userMessage);
 
         testListener.reset(messageId);
 
@@ -301,10 +339,17 @@ public class AsyncPayloadDownloadIT extends AbstractTomcatTestIT {
 
         // Create persistent message entity
         UserMessageLog userMessageLog = messageDaoTestUtil.createUserMessageAndUserMessageLog(
-                messageId, new Date(), MSHRole.SENDING, MessageStatus.READY_TO_SEND, 
+                messageId, new Date(), MSHRole.SENDING, MessageStatus.CREATED, 
                 false, false, "default", null, false);
         Long messageEntityId = userMessageLog.getUserMessage().getEntityId();
         Long attachmentEntityId = 50L; // Mock attachment ID
+
+        // Create PartInfo for the attachment
+        UserMessage userMessage = userMessageService.getByMessageEntityId(messageEntityId);
+        PartInfo partInfo = new PartInfo();
+        partInfo.setHref("cid:attachment-" + attachmentEntityId);
+        partInfo.setMime("application/octet-stream");
+        partInfoService.create(partInfo, userMessage);
 
         testListener.reset(messageId);
 

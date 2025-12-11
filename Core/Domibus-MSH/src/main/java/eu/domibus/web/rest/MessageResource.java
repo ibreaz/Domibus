@@ -7,7 +7,7 @@ import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.usermessage.UserMessageRestoreService;
 import eu.domibus.api.usermessage.UserMessageService;
-import eu.domibus.api.message.MessagesLogService;
+import eu.domibus.core.message.MessagesLogInternalService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.web.rest.error.ErrorHandlerService;
@@ -49,10 +49,10 @@ public class MessageResource {
 
     private final RequestFilterUtils requestFilterUtils;
 
-    private final MessagesLogService messagesLogService;
+    private final MessagesLogInternalService messagesLogService;
 
     public MessageResource(UserMessageService userMessageService, ErrorHandlerService errorHandlerService, DomibusPropertyProvider domibusPropertyProvider,
-                           UserMessageRestoreService restoreService,  RequestFilterUtils requestFilterUtils, MessagesLogService messagesLogService) {
+                           UserMessageRestoreService restoreService,  RequestFilterUtils requestFilterUtils, MessagesLogInternalService messagesLogService) {
         this.userMessageService = userMessageService;
         this.errorHandlerService = errorHandlerService;
         this.domibusPropertyProvider = domibusPropertyProvider;
@@ -102,8 +102,8 @@ public class MessageResource {
             LOG.debug("No failed messages found to restore");
             return;
         }
-        MessageLogResultRO result = (MessageLogResultRO) messagesLogService.countAndFindPaged(request.getMessageType(), request.getPageSize() * request.getPage(),
-                messageCount, request.getOrderBy(), request.getAsc(), filters, Collections.emptyList());
+        MessageLogResultRO result = messagesLogService.countAndFindPaged(request.getMessageType(), request.getPageSize() * request.getPage(),
+            messageCount, request.getOrderBy(), request.getAsc(), filters, Collections.emptyList());
 
 
         List<String> messageIds = result.getMessageLogEntries().stream()

@@ -3,7 +3,7 @@ package eu.domibus.web.rest;
 import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.common.model.configuration.Party;
-import eu.domibus.api.message.MessagesLogService;
+import eu.domibus.core.message.MessagesLogInternalService;
 import eu.domibus.core.csv.CsvServiceImpl;
 import eu.domibus.core.message.testservice.TestService;
 import eu.domibus.core.message.testservice.TestServiceException;
@@ -36,7 +36,7 @@ public class MessageLogResourceTest {
     DateUtil dateUtil;
 
     @Injectable
-    MessagesLogService messagesLogService;
+    MessagesLogInternalService messagesLogService;
 
     @Injectable
     DomibusConfigurationService domibusConfigurationService;

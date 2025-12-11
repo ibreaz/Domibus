@@ -5,7 +5,7 @@ import com.google.common.collect.Lists;
 import eu.domibus.api.model.*;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.api.message.MessageLogInfo;
-import eu.domibus.api.message.MessagesLogService;
+import eu.domibus.core.message.MessagesLogInternalService;
 import eu.domibus.core.message.testservice.TestService;
 import eu.domibus.core.message.testservice.TestServiceException;
 import eu.domibus.logging.DomibusLogger;
@@ -69,9 +69,9 @@ public class MessageLogResource extends BaseResource {
 
     private final RequestFilterUtils requestFilterUtils;
 
-    private final MessagesLogService messagesLogService;
+    private final MessagesLogInternalService messagesLogService;
 
-    public MessageLogResource(TestService testService, DateUtil dateUtil, RequestFilterUtils requestFilterUtils, MessagesLogService messagesLogService) {
+    public MessageLogResource(TestService testService, DateUtil dateUtil, RequestFilterUtils requestFilterUtils, MessagesLogInternalService messagesLogService) {
         this.testService = testService;
         this.dateUtil = dateUtil;
         this.requestFilterUtils = requestFilterUtils;
@@ -89,8 +89,8 @@ public class MessageLogResource extends BaseResource {
             requestFilterUtils.setDefaultFilters(request, filters);
         }
 
-        MessageLogResultRO result = (MessageLogResultRO) messagesLogService.countAndFindPaged(request.getMessageType(), request.getPageSize() * request.getPage(),
-                request.getPageSize(), request.getOrderBy(), request.getAsc(), filters, request.getFields());
+        MessageLogResultRO result = messagesLogService.countAndFindPaged(request.getMessageType(), request.getPageSize() * request.getPage(),
+            request.getPageSize(), request.getOrderBy(), request.getAsc(), filters, request.getFields());
 
         // return also the current messageType to be shown in GUI
         filters.put(PROPERTY_MESSAGE_TYPE, request.getMessageType());

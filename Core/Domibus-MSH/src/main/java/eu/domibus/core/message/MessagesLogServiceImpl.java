@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
  * @since 3.2
  */
 @Service
-public class MessagesLogServiceImpl implements MessagesLogService {
+public class MessagesLogServiceImpl implements MessagesLogService, MessagesLogInternalService {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(MessagesLogServiceImpl.class);
 
@@ -97,12 +97,12 @@ public class MessagesLogServiceImpl implements MessagesLogService {
 
     /**
      * {@inheritDoc}
-     * @deprecated Use {@link #findMessagesForApi(MessageType, Long, int, Map, List)} with entityId cursor instead
+    * @deprecated Use {@link #findMessages(MessageType, Long, int, Map, List)} with entityId cursor instead
      */
     @Override
     @Deprecated
     @Transactional(readOnly = true)
-    public List<MessageLogInfo> findMessagesForApi(MessageType messageType, String cursor, int pageSize, Map<String, Object> filters, List<String> fields) {
+    public List<MessageLogInfo> findMessages(MessageType messageType, String cursor, int pageSize, Map<String, Object> filters, List<String> fields) {
         LOG.debug("Finding messages for API - messageType: {}, cursor (messageId): {}, pageSize: {}", messageType, cursor, pageSize);
         
         // Add cursor to filters for pagination
@@ -129,7 +129,7 @@ public class MessagesLogServiceImpl implements MessagesLogService {
      */
     @Override
     @Transactional(readOnly = true)
-    public List<MessageLogInfo> findMessagesForApi(MessageType messageType, Long cursorEntityId, int pageSize, Map<String, Object> filters, List<String> fields) {
+    public List<MessageLogInfo> findMessages(MessageType messageType, Long cursorEntityId, int pageSize, Map<String, Object> filters, List<String> fields) {
         LOG.debug("Finding messages for API - messageType: {}, cursorEntityId: {}, pageSize: {}", messageType, cursorEntityId, pageSize);
         
         // Add cursor to filters for pagination using cursorEntityId (strict > operator)
@@ -156,7 +156,7 @@ public class MessagesLogServiceImpl implements MessagesLogService {
      */
     @Override
     @Transactional(readOnly = true)
-    public List<MessageLogInfo> findMessagesBeforeForApi(MessageType messageType, Long cursorBeforeEntityId, int pageSize, Map<String, Object> filters, List<String> fields) {
+    public List<MessageLogInfo> findMessagesBefore(MessageType messageType, Long cursorBeforeEntityId, int pageSize, Map<String, Object> filters, List<String> fields) {
         LOG.debug("Finding messages before for API - messageType: {}, cursorBeforeEntityId: {}, pageSize: {}", messageType, cursorBeforeEntityId, pageSize);
         
         // Add cursor to filters for backward pagination using maxEntityId (strict < operator via MAX_ENTITY_ID)

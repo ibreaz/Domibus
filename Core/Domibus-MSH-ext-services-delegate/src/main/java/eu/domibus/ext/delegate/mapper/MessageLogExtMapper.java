@@ -4,7 +4,6 @@ import eu.domibus.api.util.DateUtil;
 import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.ext.domain.messagelog.MessageLogDTO;
 import eu.domibus.ext.domain.messagelog.MessageLogFilterDTO;
-import eu.domibus.web.rest.ro.MessageLogFilterRequestRO;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,52 +57,6 @@ public abstract class MessageLogExtMapper {
      */
     protected String enumToString(Enum<?> enumValue) {
         return enumValue != null ? enumValue.name() : null;
-    }
-
-    /**
-     * Converts MessageLogFilterDTO to MessageLogFilterRequestRO for internal use.
-     */
-    public MessageLogFilterRequestRO toMessageLogFilterRequestRO(MessageLogFilterDTO filterDTO) {
-        if (filterDTO == null) {
-            return null;
-        }
-
-        MessageLogFilterRequestRO ro = new MessageLogFilterRequestRO();
-        ro.setPage(filterDTO.getPage());
-        ro.setPageSize(filterDTO.getPageSize());
-        ro.setAsc(filterDTO.getAsc());
-        ro.setOrderBy(filterDTO.getOrderBy());
-        ro.setMessageId(filterDTO.getMessageId());
-        ro.setConversationId(filterDTO.getConversationId());
-        
-        // Convert String enum values to actual enums
-        ro.setMshRole(parseEnum(filterDTO.getMshRole(), eu.domibus.api.model.MSHRole.class));
-        ro.setMessageType(parseEnum(filterDTO.getMessageType(), eu.domibus.api.model.MessageType.class));
-        ro.setProcessingType(parseEnum(filterDTO.getProcessingType(), eu.domibus.api.model.ProcessingType.class));
-        ro.setMessageStatus(parseEnum(filterDTO.getMessageStatus(), eu.domibus.api.model.MessageStatus.class));
-        ro.setNotificationStatus(parseEnum(filterDTO.getNotificationStatus(), eu.domibus.api.model.NotificationStatus.class));
-        
-        ro.setFromPartyId(filterDTO.getFromPartyId());
-        ro.setToPartyId(filterDTO.getToPartyId());
-        ro.setRefToMessageId(filterDTO.getRefToMessageId());
-        ro.setOriginalSender(filterDTO.getOriginalSender());
-        ro.setFinalRecipient(filterDTO.getFinalRecipient());
-        ro.setTestMessage(filterDTO.getTestMessage());
-        ro.setAction(filterDTO.getAction());
-        ro.setServiceType(filterDTO.getServiceType());
-        ro.setServiceValue(filterDTO.getServiceValue());
-        ro.setFields(filterDTO.getFields());
-        ro.setApplyDefaultFilters(filterDTO.getApplyDefaultFilters());
-
-        // Convert dates if present - using fromDate to convert to timestamp format
-        if (filterDTO.getReceivedFrom() != null) {
-            ro.setReceivedFrom(String.valueOf(filterDTO.getReceivedFrom().getTime()));
-        }
-        if (filterDTO.getReceivedTo() != null) {
-            ro.setReceivedTo(String.valueOf(filterDTO.getReceivedTo().getTime()));
-        }
-
-        return ro;
     }
 
     /**

@@ -87,22 +87,20 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
             List<MessageLogInfo> messageLogInfos;
             if (cursorBeforeEntityId != null) {
                 // Backward pagination: entityId < cursorBefore
-                messageLogInfos = messagesLogService.findMessagesBeforeForApi(
+                messageLogInfos = messagesLogService.findMessagesBefore(
                         messageType, cursorBeforeEntityId, pageSize, filters, fields
                 );
             } else if (cursorEntityId != null) {
                 // Forward pagination: entityId > cursor
-                messageLogInfos = messagesLogService.findMessagesForApi(
+                messageLogInfos = messagesLogService.findMessages(
                         messageType, cursorEntityId, pageSize, filters, fields
                 );
             } else {
                 // No cursor - first page
-                messageLogInfos = messagesLogService.findMessagesForApi(
+                messageLogInfos = messagesLogService.findMessages(
                         messageType, (Long) null, pageSize, filters, fields
                 );
             }
-
-            long count = messagesLogService.countMessages(messageType, filters);
 
             // Convert to DTOs
             List<MessageLogDTO> messageLogs = messageLogInfos.stream()
@@ -128,11 +126,10 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
 
             MessageLogResultDTO result = new MessageLogResultDTO();
             result.setMessageLogEntries(messageLogs);
-            result.setCount(count);
             result.setPage(filter.getPage());
             result.setPageSize(filter.getPageSize());
 
-            LOG.debug("Found [{}] messages matching filter", count);
+            LOG.debug("Found [{}] messages matching filter", messageLogs.size());
             return result;
 
         } catch (Exception e) {

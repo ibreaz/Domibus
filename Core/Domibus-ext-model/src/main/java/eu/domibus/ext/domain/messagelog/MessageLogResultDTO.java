@@ -12,8 +12,6 @@ import java.util.List;
 public class MessageLogResultDTO implements Serializable {
 
     private List<MessageLogDTO> messageLogEntries;
-    private Long count;
-    private boolean estimatedCount;
     private Integer page;
     private Integer pageSize;
 
@@ -23,22 +21,6 @@ public class MessageLogResultDTO implements Serializable {
 
     public void setMessageLogEntries(List<MessageLogDTO> messageLogEntries) {
         this.messageLogEntries = messageLogEntries;
-    }
-
-    public Long getCount() {
-        return count;
-    }
-
-    public void setCount(Long count) {
-        this.count = count;
-    }
-
-    public boolean isEstimatedCount() {
-        return estimatedCount;
-    }
-
-    public void setEstimatedCount(boolean estimatedCount) {
-        this.estimatedCount = estimatedCount;
     }
 
     public Integer getPage() {

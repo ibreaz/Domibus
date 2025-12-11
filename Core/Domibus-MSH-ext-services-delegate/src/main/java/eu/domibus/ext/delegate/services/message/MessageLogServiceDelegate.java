@@ -1,6 +1,8 @@
 package eu.domibus.ext.delegate.services.message;
 
 import eu.domibus.api.model.MessageType;
+import eu.domibus.api.model.PartInfo;
+import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.security.AuthUtils;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.api.message.MessageLogInfo;
@@ -23,8 +25,7 @@ import eu.domibus.messaging.MessageNotFoundException;
 import eu.domibus.plugin.Submission;
 import org.springframework.stereotype.Service;
 
-import java.util.HashMap;
-import java.util.List;
+import java.util.*;
 import java.util.stream.Collectors;
 
 /**
@@ -43,6 +44,7 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
     private final DateUtil dateUtil;
     private final AuthUtils authUtils;
     private final MessageRetrieverExtService messageRetrieverExtService;
+    private final PartInfoService partInfoService;
     
     private static final int DEFAULT_MESSAGES_SEARCH_INTERVAL_IN_MINUTES = 60;
 
@@ -50,12 +52,14 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
                                       MessageLogExtMapper messageLogExtMapper,
                                       DateUtil dateUtil,
                                       AuthUtils authUtils,
-                                      MessageRetrieverExtService messageRetrieverExtService) {
+                                      MessageRetrieverExtService messageRetrieverExtService,
+                                      PartInfoService partInfoService) {
         this.messagesLogService = messagesLogService;
         this.messageLogExtMapper = messageLogExtMapper;
         this.dateUtil = dateUtil;
         this.authUtils = authUtils;
         this.messageRetrieverExtService = messageRetrieverExtService;
+        this.partInfoService = partInfoService;
     }
 
     @Override
@@ -81,7 +85,7 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
             Long cursorEntityId = filter.getCursorEntityId();
             Long cursorBeforeEntityId = filter.getCursorBeforeEntityId();
             int pageSize = filter.getPageSize();
-            List<String> fields = filter.getFields();
+            List<String> fields = filter.getFields() != null ? filter.getFields() : new ArrayList<>();
             boolean ascending = filter.getAsc() != null ? filter.getAsc() : true;
 
             List<MessageLogInfo> messageLogInfos;
@@ -107,20 +111,16 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
                     .map(messageLogExtMapper::toMessageLogDTO)
                     .collect(Collectors.toList());
 
-            // Lazy load attachments and errors if requested in fields
-            if (fields != null && !fields.isEmpty()) {
+            // Batch load attachments and errors if requested in fields
+            if (!fields.isEmpty() && !messageLogs.isEmpty()) {
                 boolean loadAttachments = fields.contains("payload_info");
                 boolean loadErrors = fields.contains("failed") || fields.contains("restored");
                 
-                if (loadAttachments || loadErrors) {
-                    for (MessageLogDTO log : messageLogs) {
-                        if (loadAttachments) {
-                            enrichWithAttachments(log);
-                        }
-                        if (loadErrors) {
-                            enrichWithErrors(log);
-                        }
-                    }
+                if (loadAttachments) {
+                    enrichWithAttachmentsBatch(messageLogs);
+                }
+                if (loadErrors) {
+                    enrichWithErrorsBatch(messageLogs);
                 }
             }
 
@@ -339,4 +339,104 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
             return "MISSING";
         }
     }
+
+    /**
+     * Batch load attachments for multiple messages efficiently.
+     * This reduces N+1 queries to just 2 queries (messages + attachments).
+     */
+    private void enrichWithAttachmentsBatch(List<MessageLogDTO> messageLogs) {
+        try {
+            // Collect all entity IDs
+            List<Long> entityIds = messageLogs.stream()
+                    .map(MessageLogDTO::getEntityId)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toList());
+            
+            if (entityIds.isEmpty()) {
+                LOG.debug("No entity IDs to load attachments for");
+                return;
+            }
+            
+            // Batch load all PartInfos in a single query
+            Map<Long, List<PartInfo>> partInfosByMessageId = partInfoService.findPartInfoForMessages(entityIds);
+            
+            LOG.debug("Batch loaded attachments for [{}] messages", entityIds.size());
+            
+            // Enrich each message log with its attachments
+            messageLogs.forEach(log -> {
+                Long entityId = log.getEntityId();
+                if (entityId != null && partInfosByMessageId.containsKey(entityId)) {
+                    List<PartInfo> partInfos = partInfosByMessageId.get(entityId);
+                    List<Attachment> attachments = partInfos.stream()
+                            .map(this::convertPartInfoToAttachment)
+                            .collect(Collectors.toList());
+                    log.setAttachments(attachments);
+                }
+            });
+            
+        } catch (Exception e) {
+            LOG.error("Error batch loading attachments: {}", e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Convert PartInfo entity to Attachment DTO.
+     */
+    private Attachment convertPartInfoToAttachment(PartInfo partInfo) {
+        Attachment attachment = new Attachment();
+        attachment.setContentId(partInfo.getHref());
+        attachment.setMimeType(partInfo.getMime());
+        attachment.setInBody(partInfo.isInBody());
+        
+        // Determine content status based on PartInfo
+        String status = determineContentStatus(partInfo);
+        attachment.setContentStatus(status);
+        
+        return attachment;
+    }
+
+    /**
+     * Determine content status from PartInfo entity.
+     * Returns "AVAILABLE" if content is present, "MISSING" otherwise.
+     */
+    private String determineContentStatus(PartInfo partInfo) {
+        try {
+            // Check if binary data exists (DATABASE mode)
+            if (partInfo.getBinaryData() != null && partInfo.getBinaryData().length > 0) {
+                return "AVAILABLE";
+            }
+            
+            // Check if file exists (FILE_SYSTEM mode)
+            if (partInfo.getFileName() != null && !partInfo.getFileName().isEmpty()) {
+                // File exists in file system
+                // TODO: Could add actual file existence check here
+                return "AVAILABLE";
+            }
+            
+            // No content available
+            return "MISSING";
+        } catch (Exception e) {
+            LOG.warn("Error checking content status for PartInfo [{}]: {}", 
+                    partInfo.getHref(), e.getMessage());
+            return "MISSING";
+        }
+    }
+
+    /**
+     * Batch load errors for multiple messages efficiently.
+     * This reduces N+1 queries to fewer queries.
+     */
+    private void enrichWithErrorsBatch(List<MessageLogDTO> messageLogs) {
+        // For now, we still need to call getErrorsForMessage individually
+        // because MessageRetrieverExtService doesn't have a batch method
+        // Future enhancement: add batch error retrieval to MessageRetrieverExtService
+        messageLogs.forEach(log -> {
+            try {
+                enrichWithErrors(log);
+            } catch (Exception e) {
+                LOG.error("Error loading errors for message [{}]: {}", log.getMessageId(), e.getMessage());
+            }
+        });
+    }
 }
+

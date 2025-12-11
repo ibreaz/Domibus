@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -131,6 +132,27 @@ public class ErrorLogServiceImpl implements ErrorLogService {
     public List<? extends ErrorResult> getErrorsForMessage(Long messageEntityId) {
         final List<ErrorLogEntry> errorsForMessage = errorLogDao.getErrorsForMessage(messageEntityId);
         return errorsForMessage.stream().map(this::convert).collect(Collectors.toList());
+    }
+
+    @Override
+    public Map<Long, List<ErrorResult>> getErrorsForMessages(List<Long> messageEntityIds) {
+        if (messageEntityIds == null || messageEntityIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        
+        // Batch load all error log entries
+        final List<ErrorLogEntry> allErrors = errorLogDao.getErrorsForMessages(messageEntityIds);
+        
+        // Group by message entity ID and convert to ErrorResult
+        Map<Long, List<ErrorResult>> result = allErrors.stream()
+                .collect(Collectors.groupingBy(
+                        errorLogEntry -> errorLogEntry.getUserMessage().getEntityId(),
+                        Collectors.mapping(
+                                errorLogEntry -> (ErrorResult) this.convert(errorLogEntry),
+                                Collectors.toList()
+                        )
+                ));
+        return result;
     }
 
     @Override

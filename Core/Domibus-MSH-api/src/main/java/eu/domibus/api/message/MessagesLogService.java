@@ -14,21 +14,6 @@ import java.util.Map;
 public interface MessagesLogService {
 
     /**
-     * Find messages with cursor-based pagination.
-    * This method is optimized for API consumption with cursor pagination support.
-     * 
-     * @param messageType the type of messages to query (USER_MESSAGE or SIGNAL_MESSAGE)
-     * @param cursor the cursor value (messageId) for pagination; messages with messageId > cursor will be returned
-     * @param pageSize maximum number of results to return
-     * @param filters filter criteria as key-value pairs (e.g., mshRole, processingType, status, messageId)
-     * @param fields list of specific fields to retrieve; null to retrieve all fields
-     * @return list of MessageLogInfo matching the criteria, ordered by messageId ascending
-    * @deprecated Use {@link #findMessages(MessageType, Long, int, Map, List)} with entityId cursor instead
-     */
-    @Deprecated
-    List<MessageLogInfo> findMessages(MessageType messageType, String cursor, int pageSize, Map<String, Object> filters, List<String> fields);
-
-    /**
     * Find messages with entity ID-based cursor pagination.
     * This method is optimized for API consumption with cursor pagination support using entityId.
      * 

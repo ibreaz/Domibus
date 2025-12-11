@@ -97,35 +97,6 @@ public class MessagesLogServiceImpl implements MessagesLogService, MessagesLogIn
 
     /**
      * {@inheritDoc}
-    * @deprecated Use {@link #findMessages(MessageType, Long, int, Map, List)} with entityId cursor instead
-     */
-    @Override
-    @Deprecated
-    @Transactional(readOnly = true)
-    public List<MessageLogInfo> findMessages(MessageType messageType, String cursor, int pageSize, Map<String, Object> filters, List<String> fields) {
-        LOG.debug("Finding messages for API - messageType: {}, cursor (messageId): {}, pageSize: {}", messageType, cursor, pageSize);
-        
-        // Add cursor to filters for pagination
-        Map<String, Object> apiFilters = new HashMap<>(filters != null ? filters : Collections.emptyMap());
-        if (cursor != null && !cursor.isEmpty()) {
-            apiFilters.put("minMessageId", cursor);
-        }
-        
-        // Get appropriate DAO and query messages
-        MessageLogDao dao = getMessageLogDao(messageType);
-        List<MessageLogInfo> resultList = dao.findAllInfoPaged(0, pageSize, "messageId", true, apiFilters, fields);
-        
-        // Add dictionary data for each message
-        resultList.forEach(msgInfo -> {
-            messageLogDictionaryDataService.addDictionaryData(fields, msgInfo);
-        });
-        
-        LOG.debug("Found {} messages for API", resultList.size());
-        return resultList;
-    }
-
-    /**
-     * {@inheritDoc}
      */
     @Override
     @Transactional(readOnly = true)

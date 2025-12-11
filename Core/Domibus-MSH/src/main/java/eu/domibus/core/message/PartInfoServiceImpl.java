@@ -114,6 +114,23 @@ public class PartInfoServiceImpl implements PartInfoService {
 
     @Override
     @Transactional(readOnly = true)
+    public java.util.Map<Long, List<PartInfo>> findPartInfoForMessages(List<Long> messageEntityIds) {
+        if (messageEntityIds == null || messageEntityIds.isEmpty()) {
+            return java.util.Collections.emptyMap();
+        }
+        
+        // Fetch all PartInfos in a single query
+        List<PartInfo> allPartInfos = partInfoDao.findPartInfoByUserMessageEntityIds(messageEntityIds);
+        
+        // Group by message entity ID
+        return allPartInfos.stream()
+                .collect(java.util.stream.Collectors.groupingBy(
+                        partInfo -> partInfo.getUserMessage().getEntityId()
+                ));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Long findPartInfoTotalLength(long entityId) {
         List<Long> list = partInfoDao.findPartInfoLengthByUserMessageEntityId(entityId);
         return list.stream().filter(Objects::nonNull).mapToLong(Long::longValue).sum();

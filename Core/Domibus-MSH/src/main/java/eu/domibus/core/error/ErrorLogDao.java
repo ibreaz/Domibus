@@ -63,6 +63,23 @@ public class ErrorLogDao extends ListDao<ErrorLogEntry> {
         return initializeChildren(query.getResultList());
     }
 
+    /**
+     * Get errors for multiple messages in a single batch query.
+     * 
+     * @param messageEntityIds list of message entity IDs
+     * @return list of all error log entries for the given messages
+     */
+    public List<ErrorLogEntry> getErrorsForMessages(List<Long> messageEntityIds) {
+        if (messageEntityIds == null || messageEntityIds.isEmpty()) {
+            return new ArrayList<>();
+        }
+        
+        final TypedQuery<ErrorLogEntry> query = this.em.createNamedQuery("ErrorLogEntry.findErrorsByMessageEntityIds", ErrorLogEntry.class);
+        query.setParameter("MESSAGE_ENTITY_IDS", messageEntityIds);
+
+        return initializeChildren(query.getResultList());
+    }
+
     @Override
     protected List<Predicate> getPredicates(Map<String, Object> filters, CriteriaBuilder cb, Root<ErrorLogEntry> ele) {
         List<Predicate> predicates = new ArrayList<>();

@@ -111,57 +111,7 @@
     </changeSet>
     <!-- End WS Plugin specific tables -->
 
-    <!-- Start REST Plugin specific tables -->
-    <changeSet id="REST-PLUGIN-5.2-schema" author="Ion Perpegel">
-        <comment>REST Plugin specific tables for message and attachment tracking</comment>
-
-        <createTable tableName="REST_PLUGIN_TB_MESSAGE">
-            <column name="ID_PK" type="BIGINT" autoIncrement="true">
-                <constraints primaryKey="true" primaryKeyName="PK_REST_PLUGIN_TB_MESSAGE"/>
-            </column>
-            <column name="MESSAGE_ID" type="VARCHAR(255)">
-                <constraints nullable="false"/>
-            </column>
-            <column name="MESSAGE_ENTITY_ID" type="BIGINT"/>
-            <column name="REST_STATUS" type="VARCHAR(50)"/>
-            <column name="AUTO_SEND" type="BOOLEAN" defaultValueBoolean="true"/>
-            <column defaultValueComputed="${now}" name="CREATION_TIME" type="TIMESTAMP">
-                <constraints nullable="false"/>
-            </column>
-            <column name="MODIFICATION_TIME" type="TIMESTAMP"/>
-            <column name="SENT_TIME" type="TIMESTAMP"/>
-            <column defaultValueComputed="${current_db_user}" name="CREATED_BY" type="VARCHAR(255)"/>
-            <column name="MODIFIED_BY" type="VARCHAR(255)"/>
-        </createTable>
-        <addUniqueConstraint columnNames="MESSAGE_ID" constraintName="UK_REST_MESSAGE_ID" tableName="REST_PLUGIN_TB_MESSAGE"/>
-
-        <createTable tableName="REST_PLUGIN_TB_ATTACHMENT">
-            <column name="ID_PK" type="BIGINT" autoIncrement="true">
-                <constraints primaryKey="true" primaryKeyName="PK_REST_PLUGIN_TB_ATTACHMENT"/>
-            </column>
-            <column name="MESSAGE_FK" type="BIGINT">
-                <constraints nullable="false"/>
-            </column>
-            <column name="CONTENT_ID" type="VARCHAR(255)">
-                <constraints nullable="false"/>
-            </column>
-            <column name="CONTENT_STATUS" type="VARCHAR(50)"/>
-            <column name="CONTENT_STATUS_DETAIL" type="VARCHAR(1024)"/>
-            <column name="CONTENT_REF" type="VARCHAR(1024)"/>
-            <column name="UPLOAD_START_TIME" type="TIMESTAMP"/>
-            <column name="UPLOAD_COMPLETE_TIME" type="TIMESTAMP"/>
-            <column name="DOWNLOAD_START_TIME" type="TIMESTAMP"/>
-            <column name="DOWNLOAD_COMPLETE_TIME" type="TIMESTAMP"/>
-        </createTable>
-
-        <addForeignKeyConstraint constraintName="FK_REST_ATTACHMENT_MESSAGE"
-                                 baseTableName="REST_PLUGIN_TB_ATTACHMENT"
-                                 baseColumnNames="MESSAGE_FK"
-                                 referencedTableName="REST_PLUGIN_TB_MESSAGE"
-                                 referencedColumnNames="ID_PK"
-                                 onDelete="CASCADE"/>
-    </changeSet>
-    <!-- End REST Plugin specific tables -->
+    <!-- REST Plugin tables are defined and applied from the REST plugin module changelog -->
 
     <!-- Start Dictionary Tables -->
     <changeSet author="Cosmin Baciu" id="EDELIVERY-7803-Dictionary Tables">

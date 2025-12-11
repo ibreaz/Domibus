@@ -1,5 +1,6 @@
 package eu.domibus.core.message;
 
+import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.api.model.MessageType;
 import eu.domibus.core.converter.MessageCoreMapper;
 import eu.domibus.core.message.nonrepudiation.NonRepudiationService;

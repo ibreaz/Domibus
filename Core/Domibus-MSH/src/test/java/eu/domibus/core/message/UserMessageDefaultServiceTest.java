@@ -17,11 +17,15 @@ import eu.domibus.core.audit.AuditService;
 import eu.domibus.core.converter.DomibusCoreMapper;
 import eu.domibus.core.converter.MessageCoreMapper;
 import eu.domibus.core.jms.DispatchMessageCreator;
+import eu.domibus.core.message.MessageExchangeService;
 import eu.domibus.core.message.converter.MessageConverterService;
+import eu.domibus.core.message.pull.PullMessageService;
 import eu.domibus.core.message.nonrepudiation.NonRepudiationService;
 import eu.domibus.core.message.signal.SignalMessageDao;
 import eu.domibus.core.message.signal.SignalMessageLogDao;
+import eu.domibus.core.plugin.handler.MessageSubmitterHelper;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
+import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.plugin.routing.RoutingService;
 import eu.domibus.core.scheduler.ReprogrammableService;
 import eu.domibus.logging.DomibusLogger;
@@ -34,7 +38,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.transaction.PlatformTransactionManager;
 
-import javax.jms.Queue;
+import jakarta.jms.Queue;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.*;
@@ -133,6 +137,18 @@ public class UserMessageDefaultServiceTest {
 
     @Injectable
     private DomibusStringUtil domibusStringUtil;
+
+    @Injectable
+    private MessageExchangeService messageExchangeService;
+
+    @Injectable
+    private PModeProvider pModeProvider;
+
+    @Injectable
+    private PullMessageService pullMessageService;
+
+    @Injectable
+    private MessageSubmitterHelper messageSubmitterHelper;
 
     @Test
     void testGetFinalRecipient(@Injectable final UserMessage userMessage) {

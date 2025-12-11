@@ -1,8 +1,12 @@
 package eu.domibus.core.message;
 
+import eu.domibus.api.message.MessageLogInfo;
+import eu.domibus.api.message.MessagesLogService;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.MessageType;
+import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.converter.MessageCoreMapper;
+import eu.domibus.core.message.nonrepudiation.NonRepudiationService;
 import eu.domibus.core.message.signal.SignalMessageLogDao;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -20,7 +24,7 @@ import java.util.stream.Collectors;
  * @since 3.2
  */
 @Service
-public class MessagesLogServiceImpl implements MessagesLogService {
+public class MessagesLogServiceImpl implements MessagesLogService, MessagesLogInternalService {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(MessagesLogServiceImpl.class);
 
@@ -63,7 +67,7 @@ public class MessagesLogServiceImpl implements MessagesLogService {
      * {@inheritDoc}
      */
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true) 
     public MessageLogResultRO countAndFindPaged(MessageType messageType, int from, int max, String column, boolean asc, Map<String, Object> filters, List<String> fields) {
         MessageLogResultRO result = new MessageLogResultRO();
 
@@ -91,11 +95,88 @@ public class MessagesLogServiceImpl implements MessagesLogService {
         return resultList;
     }
 
+    /**
+     * {@inheritDoc}
+    * @deprecated Use {@link #findMessages(MessageType, Long, int, Map, List)} with entityId cursor instead
+     */
+    @Override
+    @Deprecated
+    @Transactional(readOnly = true)
+    public List<MessageLogInfo> findMessages(MessageType messageType, String cursor, int pageSize, Map<String, Object> filters, List<String> fields) {
+        LOG.debug("Finding messages for API - messageType: {}, cursor (messageId): {}, pageSize: {}", messageType, cursor, pageSize);
+        
+        // Add cursor to filters for pagination
+        Map<String, Object> apiFilters = new HashMap<>(filters != null ? filters : Collections.emptyMap());
+        if (cursor != null && !cursor.isEmpty()) {
+            apiFilters.put("minMessageId", cursor);
+        }
+        
+        // Get appropriate DAO and query messages
+        MessageLogDao dao = getMessageLogDao(messageType);
+        List<MessageLogInfo> resultList = dao.findAllInfoPaged(0, pageSize, "messageId", true, apiFilters, fields);
+        
+        // Add dictionary data for each message
+        resultList.forEach(msgInfo -> {
+            messageLogDictionaryDataService.addDictionaryData(fields, msgInfo);
+        });
+        
+        LOG.debug("Found {} messages for API", resultList.size());
+        return resultList;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
     @Override
     @Transactional(readOnly = true)
-    public List<Long> findMessageEntityIds(MessageType messageType, Map<String, Object> filters, int max) {
+    public List<MessageLogInfo> findMessages(MessageType messageType, Long cursorEntityId, int pageSize, Map<String, Object> filters, List<String> fields) {
+        LOG.debug("Finding messages for API - messageType: {}, cursorEntityId: {}, pageSize: {}", messageType, cursorEntityId, pageSize);
+        
+        // Add cursor to filters for pagination using cursorEntityId (strict > operator)
+        Map<String, Object> apiFilters = new HashMap<>(filters != null ? filters : Collections.emptyMap());
+        if (cursorEntityId != null) {
+            apiFilters.put(MessageLogInfoFilter.CURSOR_ENTITY_ID, cursorEntityId);
+        }
+        
+        // Get appropriate DAO and query messages ordered by entityId
         MessageLogDao dao = getMessageLogDao(messageType);
-        return dao.findMessageEntityIdsPaged(filters, max);
+        List<MessageLogInfo> resultList = dao.findAllInfoPaged(0, pageSize, "entityId", true, apiFilters, fields);
+        
+        // Add dictionary data for each message
+        resultList.forEach(msgInfo -> {
+            messageLogDictionaryDataService.addDictionaryData(fields, msgInfo);
+        });
+        
+        LOG.debug("Found {} messages for API", resultList.size());
+        return resultList;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public List<MessageLogInfo> findMessagesBefore(MessageType messageType, Long cursorBeforeEntityId, int pageSize, Map<String, Object> filters, List<String> fields) {
+        LOG.debug("Finding messages before for API - messageType: {}, cursorBeforeEntityId: {}, pageSize: {}", messageType, cursorBeforeEntityId, pageSize);
+        
+        // Add cursor to filters for backward pagination using maxEntityId (strict < operator via MAX_ENTITY_ID)
+        Map<String, Object> apiFilters = new HashMap<>(filters != null ? filters : Collections.emptyMap());
+        if (cursorBeforeEntityId != null) {
+            // Use a custom filter key for strict less than
+            apiFilters.put("cursorBeforeEntityId", cursorBeforeEntityId);
+        }
+        
+        // Get appropriate DAO and query messages ordered by entityId descending (for backward pagination)
+        MessageLogDao dao = getMessageLogDao(messageType);
+        List<MessageLogInfo> resultList = dao.findAllInfoPaged(0, pageSize, "entityId", false, apiFilters, fields);
+        
+        // Add dictionary data for each message
+        resultList.forEach(msgInfo -> {
+            messageLogDictionaryDataService.addDictionaryData(fields, msgInfo);
+        });
+        
+        LOG.debug("Found {} messages before for API", resultList.size());
+        return resultList;
     }
 
     protected List<MessageLogInfo> countAndFilter(MessageLogDao dao, int from, int max, String column, boolean asc, Map<String, Object> filters,
@@ -119,6 +200,31 @@ public class MessagesLogServiceImpl implements MessagesLogService {
             setCanDownloadMessage(messageLogRO);
             setCanDownloadEnvelope(messageLogRO);
         }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public MessageLogInfo getMessageByEntityId(Long messageEntityId, List<String> fields) {
+        LOG.debug("Getting message by entityId [{}] with fields [{}]", messageEntityId, fields);
+        
+        // Use findAllInfoPaged with entityId filter to get MessageLogInfo directly from query
+        Map<String, Object> filters = new HashMap<>();
+        filters.put("entityId", messageEntityId);
+        
+        // Ensure fields is not null - use empty list if null
+        List<String> safeFields = fields != null ? fields : Collections.emptyList();
+        
+        List<MessageLogInfo> results = userMessageLogDao.findAllInfoPaged(0, 1, "entityId", true, filters, safeFields);
+        
+        if (results.isEmpty()) {
+            LOG.debug("No message found for entityId [{}]", messageEntityId);
+            return null;
+        }
+        
+        MessageLogInfo messageLogInfo = results.get(0);
+        messageLogDictionaryDataService.addDictionaryData(safeFields, messageLogInfo);
+        
+        return messageLogInfo;
     }
 
     private void setCanDownloadMessage(MessageLogRO messageLogRO) {

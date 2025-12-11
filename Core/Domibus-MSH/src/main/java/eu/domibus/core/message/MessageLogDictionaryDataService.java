@@ -1,4 +1,5 @@
 package eu.domibus.core.message;
+import eu.domibus.api.message.MessageLogInfo;
 
 import eu.domibus.api.model.*;
 import eu.domibus.core.message.dictionary.*;

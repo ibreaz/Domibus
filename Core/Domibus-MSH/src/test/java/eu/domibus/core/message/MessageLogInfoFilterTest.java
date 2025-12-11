@@ -1,6 +1,7 @@
 package eu.domibus.core.message;
 
 import com.google.common.collect.ImmutableMap;
+import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.api.util.TsidUtil;
 import eu.domibus.core.audit.model.Audit;
 import eu.domibus.core.message.dictionary.*;
@@ -13,8 +14,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
-import javax.persistence.EntityManager;
-import javax.persistence.TypedQuery;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.TypedQuery;
 import java.util.*;
 
 import static org.mockito.Mockito.spy;

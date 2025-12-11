@@ -1,5 +1,6 @@
 package eu.domibus.core.message;
 
+import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.api.messaging.DuplicateMessageFoundException;
 import eu.domibus.api.model.*;
 import eu.domibus.api.util.DateUtil;
@@ -22,10 +23,10 @@ import org.springframework.dao.support.DataAccessUtils;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
-import javax.persistence.*;
-import javax.persistence.criteria.CriteriaBuilder;
-import javax.persistence.criteria.Predicate;
-import javax.persistence.criteria.Root;
+import jakarta.persistence.*;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.util.*;
@@ -34,6 +35,7 @@ import java.util.function.IntFunction;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
+import static eu.domibus.api.property.DomibusGeneralConstants.JPA_ESCAPE_CHAR;
 import static eu.domibus.messaging.MessageConstants.FINAL_RECIPIENT;
 import static eu.domibus.messaging.MessageConstants.ORIGINAL_SENDER;
 
@@ -627,7 +629,7 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
                             case "":
                                 break;
                             default:
-                                predicates.add(cb.like(mle.get(filter.getKey()), (String) filter.getValue()));
+                                predicates.add(cb.like(mle.get(filter.getKey()), (String) filter.getValue(), JPA_ESCAPE_CHAR));
                                 break;
                         }
                     }

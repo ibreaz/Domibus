@@ -4,7 +4,7 @@ import eu.domibus.api.message.attempt.MessageAttempt;
 import eu.domibus.api.model.*;
 import eu.domibus.api.usermessage.domain.PartProperties;
 import eu.domibus.api.usermessage.domain.Service;
-import eu.domibus.core.message.MessageLogInfo;
+import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.core.message.attempt.MessageAttemptEntity;
 import eu.domibus.web.rest.ro.MessageLogRO;
 import org.apache.commons.collections4.CollectionUtils;

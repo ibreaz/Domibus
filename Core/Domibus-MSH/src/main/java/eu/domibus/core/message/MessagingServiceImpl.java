@@ -146,10 +146,22 @@ public class MessagingServiceImpl implements MessagingService {
             return;
         }
         for (PartInfo partInfo : partInfoList) {
+            // For payloads with missing content (length == -1), set mime from properties
+            if (partInfo.getLength() == -1) {
+                String mimeFromProperty = partInfo.getMimeProperty();
+                if (mimeFromProperty != null) {
+                    partInfo.setMime(mimeFromProperty);
+                    LOG.debug("Set mime [{}] from properties for payload [{}] with missing content", mimeFromProperty, partInfo.getHref());
+                } else {
+                    // Default mime type for missing content payloads
+                    partInfo.setMime("application/octet-stream");
+                    LOG.debug("Set default mime for payload [{}] with missing content", partInfo.getHref());
+                }
+                continue;
+            }
             setContentType(partInfo);
         }
     }
-
     @Override
     @Timer(clazz = MessagingServiceImpl.class, value = "storePayloads")
     @Counter(clazz = MessagingServiceImpl.class, value = "storePayloads")
@@ -162,6 +174,11 @@ public class MessagingServiceImpl implements MessagingService {
         LOG.debug("Storing payloads");
 
         for (PartInfo partInfo : partInfos) {
+            // Skip payloads with missing content (length == -1) - they will be stored later when content is uploaded
+            if (partInfo.getLength() == -1) {
+                LOG.debug("Skipping payload [{}] with missing content - will be stored when content is uploaded", partInfo.getHref());
+                continue;
+            }
             storePayload(userMessage, mshRole, legConfiguration, backendName, partInfo);
         }
         partInfoService.validatePayloadSize(legConfiguration, partInfos, async);

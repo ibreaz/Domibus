@@ -2,7 +2,7 @@ package eu.domibus.core.converter;
 
 import eu.domibus.api.message.attempt.MessageAttempt;
 import eu.domibus.api.model.*;
-import eu.domibus.core.message.MessageLogInfo;
+import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.core.message.attempt.MessageAttemptEntity;
 import eu.domibus.web.rest.ro.MessageLogRO;
 import org.junit.jupiter.api.Test;

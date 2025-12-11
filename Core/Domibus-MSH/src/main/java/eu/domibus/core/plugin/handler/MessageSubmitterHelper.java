@@ -76,7 +76,27 @@ public class MessageSubmitterHelper {
         }
     }
 
-    public void prepareForPushOrPull(UserMessage userMessage, UserMessageLog userMessageLog, LegConfiguration legConfiguration, MessageStatus messageStatus) {
+    public void prepareForPushOrPull(UserMessage userMessage, UserMessageLog userMessageLog,
+                                     LegConfiguration legConfiguration, MessageStatus messageStatus) {
+        if (MessageStatus.CREATED == messageStatus) {
+            // Message has missing payload content - do not send yet, wait for content upload
+            LOG.info("[submit]:Message:[{}] has status CREATED - waiting for payload content upload before sending", userMessage.getMessageId());
+            return;
+        }
+        scheduleForPushOrPull(userMessage, userMessageLog, legConfiguration, messageStatus);
+    }
+
+    /**
+     * Schedules a message for sending (PUSH) or adds a pull lock (PULL) based on message status.
+     * This method assumes the message is ready to be sent - no CREATED status check is performed.
+     *
+     * @param userMessage      the user message
+     * @param userMessageLog   the user message log
+     * @param legConfiguration the leg configuration (required for PULL)
+     * @param messageStatus    the target message status (READY_TO_PULL or SEND_ENQUEUED)
+     */
+    public void scheduleForPushOrPull(UserMessage userMessage, UserMessageLog userMessageLog,
+                                      LegConfiguration legConfiguration, MessageStatus messageStatus) {
         if (MessageStatus.READY_TO_PULL != messageStatus) {
             // Sends message to the proper queue if not a message to be pulled.
             userMessageService.scheduleSending(userMessage, userMessageLog);

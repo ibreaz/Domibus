@@ -7,10 +7,10 @@ import eu.domibus.api.pmode.PModeService;
 import eu.domibus.api.pmode.PModeServiceHelper;
 import eu.domibus.api.pmode.domain.LegConfiguration;
 import eu.domibus.api.property.DomibusPropertyProvider;
-import eu.domibus.api.util.DateUtil;
 import eu.domibus.core.audit.AuditService;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.message.pull.PullMessageService;
+import eu.domibus.core.message.resend.MessageResendEntity;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.scheduler.DomibusQuartzStarter;
 import mockit.*;
@@ -18,16 +18,14 @@ import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.quartz.SchedulerException;
 import org.springframework.transaction.PlatformTransactionManager;
 
+import java.util.ArrayList;
 import java.util.Date;
-import java.util.UUID;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
+import java.util.UUID;
 
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MESSAGE_RESEND_MAX_MESSAGE_COUNT;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
@@ -78,15 +76,6 @@ public class UserMessageDefaultRestoreServiceTest {
 
     @Injectable
     private PlatformTransactionManager transactionManager;
-
-    @Injectable
-    private MessagesLogService messagesLogService;
-
-    @Injectable
-    private UserMessageLogDao userMessageLogDao;
-
-    @Injectable
-    private DateUtil dateUtil;
 
 
     @Test
@@ -185,6 +174,9 @@ public class UserMessageDefaultRestoreServiceTest {
 
             userMessageLog.getMessageStatus();
             result = MessageStatus.SEND_ENQUEUED;
+
+            userMessageDao.findByEntityId(userMessageLog.getEntityId());
+            result = userMessage;
         }};
 
         restoreService.restoreFailedMessage(messageId);
@@ -226,6 +218,9 @@ public class UserMessageDefaultRestoreServiceTest {
             userMessageLog.getSendAttemptsMax();
             result = prevMaxAttempts;
 
+            userMessageDao.findByEntityId(userMessageLog.getEntityId());
+            result = userMessage;
+
         }};
 
         restoreService.restoreFailedMessage(messageId);
@@ -245,6 +240,9 @@ public class UserMessageDefaultRestoreServiceTest {
 
             userMessageDefaultService.scheduleSending(userMessage, userMessageLog);
             times = 0;
+
+            userMessageDao.findByEntityId(userMessageLog.getEntityId());
+            times = 1;
 
             pullMessageService.addPullMessageLock(userMessage, anyString /* some party id */, (eu.domibus.common.model.configuration.LegConfiguration) any, userMessageLog);
             times = 1;
@@ -299,51 +297,41 @@ public class UserMessageDefaultRestoreServiceTest {
     }
 
     @Test
-    public void test_restoreFailedMessagesWithJob_NoMessages() throws Exception {
-        HashMap<String, Object> filters = new HashMap<>();
+    public void restoreSelectedFailedMessages() throws SchedulerException {
+        final String messageId = UUID.randomUUID().toString();
+        final List<String> messageIds = new ArrayList<>();
+        messageIds.add(messageId);
 
-        new Expectations() {{
-            domibusPropertyProvider.getIntegerProperty(DOMIBUS_MESSAGE_RESEND_MAX_MESSAGE_COUNT);
-            result = 30000;
-
-            messagesLogService.findMessageEntityIds(MessageType.USER_MESSAGE, filters, anyInt);
-            result = Collections.emptyList();
+        new Expectations(restoreService) {{
+            restoreService.MAX_RESEND_MESSAGE_COUNT = 5;
+            restoreService.restoreFailedMessage(messageId);
         }};
 
-        String res = restoreService.restoreFailedMessagesWithJob(filters, MessageType.USER_MESSAGE);
-        Assertions.assertEquals("No failed messages found to resend.", res);
+        restoreService.restoreFailedMessages(messageIds);
 
-        new Verifications() {{
-            domibusQuartzStarter.triggerMessageResendJob();
-            times = 0;
-            
-            userMessageRestoreDao.create((eu.domibus.core.message.resend.MessageResendEntity) any);
-            times = 0;
+        new FullVerifications(restoreService) {{
+            restoreService.restoreMessages(messageIds);
         }};
     }
 
     @Test
-    public void test_restoreFailedMessagesWithJob() throws Exception {
-        HashMap<String, Object> filters = new HashMap<>();
-        List<Long> ids = Arrays.asList(11L, 22L);
+    public void restoreAllFailedMessages() throws SchedulerException {
+        final String messageId = UUID.randomUUID().toString();
+        final String messageId1 = UUID.randomUUID().toString();
+        final List<String> messageIds = new ArrayList<>();
+        messageIds.add(messageId);
+        messageIds.add(messageId1);
 
-        new Expectations() {{
-            domibusPropertyProvider.getIntegerProperty(DOMIBUS_MESSAGE_RESEND_MAX_MESSAGE_COUNT);
-            result = 30000;
-
-            messagesLogService.findMessageEntityIds(MessageType.USER_MESSAGE, filters, anyInt);
-            result = ids;
+        new Expectations(restoreService) {{
+            restoreService.MAX_RESEND_MESSAGE_COUNT = 1;
         }};
 
-        String res = restoreService.restoreFailedMessagesWithJob(filters, MessageType.USER_MESSAGE);
-        Assertions.assertEquals("2 messages marked for resent. Please wait before submitting another resend request.", res);
+        restoreService.restoreFailedMessages(messageIds);
 
-        new Verifications() {{
-            userMessageRestoreDao.create((eu.domibus.core.message.resend.MessageResendEntity) any);
-            times = 2;
-
+        new FullVerifications() {{
+            userMessageRestoreDao.create((MessageResendEntity) any);
             domibusQuartzStarter.triggerMessageResendJob();
-            times = 1;
         }};
     }
+
 }

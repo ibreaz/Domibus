@@ -7,7 +7,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.session.web.context.AbstractHttpSessionApplicationInitializer;
 import org.springframework.util.ClassUtils;
 
-import javax.servlet.ServletContext;
+import jakarta.servlet.ServletContext;
 
 import static eu.domibus.core.spring.DomibusSessionInitializer.SESSION_INITIALIZER_ORDER;
 
@@ -29,8 +29,9 @@ public class DomibusSessionInitializer extends AbstractHttpSessionApplicationIni
     @Override
     public void onStartup(ServletContext servletContext) {
         ClassLoader classLoader = servletContext.getClassLoader();
-        boolean externalAuthenticationProviderPresent = ClassUtils
-                .isPresent("eu.domibus.weblogic.security.ECASSecurityConfiguration", classLoader);
+        boolean externalAuthenticationProviderPresent =
+                ClassUtils.isPresent("eu.domibus.tomcat.security.DomibusCasConfigurer", classLoader)
+                        || ClassUtils.isPresent("eu.domibus.weblogic.security.ECASSecurityConfiguration", classLoader);
         if(externalAuthenticationProviderPresent) {
             LOG.info("Skipping initializing the Spring Session in EU Login");
             return;

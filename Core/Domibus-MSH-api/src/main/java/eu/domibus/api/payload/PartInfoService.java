@@ -51,4 +51,25 @@ public interface PartInfoService {
     String getPayloadFolder(long entityId);
 
     String getPayloadFolder(ZonedDateTime currentDate);
+
+    /**
+     * Store payload content for an existing PartInfo.
+     * Used for deferred payload upload when message was created with empty attachments.
+     *
+     * @param messageEntityId The internal Domibus message entity ID
+     * @param cid             The content ID (href) of the attachment
+     * @param content         The payload content as byte array
+     * @param mimeType        The MIME type of the payload
+     * @since 5.2
+     */
+    void storePayloadContent(Long messageEntityId, String cid, byte[] content, String mimeType);
+
+    /**
+     * Check if all payloads for a message have content uploaded.
+     *
+     * @param messageEntityId The internal Domibus message entity ID
+     * @return true if all payloads have content (length > 0), false otherwise
+     * @since 5.2
+     */
+    boolean areAllPayloadsUploaded(Long messageEntityId);
 }

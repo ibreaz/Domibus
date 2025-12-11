@@ -222,4 +222,18 @@ public interface UserMessageService {
 
     eu.domibus.api.model.UserMessage getByMessageId(String messageId);
 
+    /**
+     * Check if all payloads for a message have content and schedule sending if so.
+     * This method is called after payload content is stored or after a referenced
+     * payload (file://, http://) is downloaded.
+     * 
+     * If all payloads have content and the message is in CREATED status, it transitions
+     * the message to SEND_ENQUEUED (for push) or READY_TO_PULL (for pull) and schedules
+     * the message for sending.
+     *
+     * @param messageEntityId The internal Domibus message entity ID
+     * @return true if the message was scheduled for sending, false if payloads are still missing
+     * @since 5.2
+     */
+    boolean scheduleIfAllPayloadsReady(Long messageEntityId);
 }

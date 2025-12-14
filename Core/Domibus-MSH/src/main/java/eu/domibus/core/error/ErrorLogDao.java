@@ -136,6 +136,17 @@ public class ErrorLogDao extends ListDao<ErrorLogEntry> {
         return result;
     }
 
+    /**
+     * Delete error log entries for the given message entity IDs.
+     * Alias for deleteErrorLogsByMessageIdInError for consistency with named query.
+     * 
+     * @param messageEntityIds list of message entity IDs
+     * @return number of deleted entries
+     */
+    public int deleteByMessageEntityIdsInError(List<Long> messageEntityIds) {
+        return deleteErrorLogsByMessageIdInError(messageEntityIds);
+    }
+
     public int deleteErrorLogsWithoutMessageIdOlderThan(int days, int batchSize) {
         int result = 0;
         LOG.debug("Going to delete ErrorLogs without messageIds older than [{}] in a batch size of [{}]", days, batchSize);

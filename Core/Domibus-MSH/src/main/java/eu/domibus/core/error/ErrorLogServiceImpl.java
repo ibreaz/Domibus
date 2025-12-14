@@ -1,6 +1,8 @@
 package eu.domibus.core.error;
 
 import eu.domibus.api.ebms3.model.Ebms3Messaging;
+import eu.domibus.api.error.ErrorLogInfo;
+import eu.domibus.api.error.ErrorLogInfoService;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.MSHRoleEntity;
 import eu.domibus.api.model.UserMessage;
@@ -33,7 +35,7 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
  * Service in charge or persisting errors.
  */
 @Service
-public class ErrorLogServiceImpl implements ErrorLogService {
+public class ErrorLogServiceImpl implements ErrorLogService, ErrorLogInfoService {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(ErrorLogServiceImpl.class);
     protected ErrorLogDao errorLogDao;
@@ -174,6 +176,45 @@ public class ErrorLogServiceImpl implements ErrorLogService {
         result.setTimestamp(errorLogEntry.getTimestamp());
 
         return result;
+    }
+
+    // Implementation of ErrorLogInfoService (API interface for plugins)
+    @Override
+    public List<ErrorLogInfo> getErrorInfo(Long messageEntityId) {
+        final List<ErrorLogEntry> errorsForMessage = errorLogDao.getErrorsForMessage(messageEntityId);
+        return errorsForMessage.stream()
+                .map(this::convertToErrorLogInfo)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public Map<Long, List<ErrorLogInfo>> getErrorInfoForMessages(List<Long> messageEntityIds) {
+        if (messageEntityIds == null || messageEntityIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        
+        final List<ErrorLogEntry> allErrors = errorLogDao.getErrorsForMessages(messageEntityIds);
+        
+        return allErrors.stream()
+                .collect(Collectors.groupingBy(
+                        errorLogEntry -> errorLogEntry.getUserMessage().getEntityId(),
+                        Collectors.mapping(
+                                this::convertToErrorLogInfo,
+                                Collectors.toList()
+                        )
+                ));
+    }
+
+    private ErrorLogInfo convertToErrorLogInfo(ErrorLogEntry entry) {
+        ErrorLogInfo info = new ErrorLogInfo();
+        info.setErrorSignalMessageId(entry.getErrorSignalMessageId());
+        info.setMessageInErrorId(entry.getMessageInErrorId());
+        info.setMshRole(entry.getMshRole());
+        info.setErrorCode(entry.getErrorCode());
+        info.setErrorDetail(entry.getErrorDetail());
+        info.setTimestamp(entry.getTimestamp());
+        info.setNotified(entry.getNotified());
+        return info;
     }
 
     @Override

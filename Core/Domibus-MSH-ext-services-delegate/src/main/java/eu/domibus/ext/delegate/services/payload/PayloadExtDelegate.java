@@ -1,6 +1,7 @@
 package eu.domibus.ext.delegate.services.payload;
 
 import eu.domibus.api.message.UserMessageSecurityService;
+import eu.domibus.api.message.MessageSchedulingService;
 import eu.domibus.api.messaging.MessageNotFoundException;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.PartInfo;
@@ -32,6 +33,7 @@ public class PayloadExtDelegate implements PayloadExtService {
     protected PartInfoService partInfoService;
     protected DomibusExtMapper domibusExtMapper;
     protected UserMessageService userMessageService;
+    protected MessageSchedulingService messageSchedulingService;
     protected UserMessageLogService userMessageLogService;
     protected UserMessageSecurityService userMessageSecurityService;
 
@@ -39,12 +41,14 @@ public class PayloadExtDelegate implements PayloadExtService {
                               PartInfoService partInfoService,
                               DomibusExtMapper domibusExtMapper,
                               UserMessageService userMessageService,
+                              MessageSchedulingService messageSchedulingService,
                               UserMessageLogService userMessageLogService,
                               UserMessageSecurityService userMessageSecurityService) {
         this.userMessageValidatorSpi = userMessageValidatorSpi;
         this.partInfoService = partInfoService;
         this.domibusExtMapper = domibusExtMapper;
         this.userMessageService = userMessageService;
+        this.messageSchedulingService = messageSchedulingService;
         this.userMessageLogService = userMessageLogService;
         this.userMessageSecurityService = userMessageSecurityService;
     }
@@ -141,8 +145,8 @@ public class PayloadExtDelegate implements PayloadExtService {
         userMessageSecurityService.checkMessageAuthorization(userMessage);
 
         try {
-            // Delegate to UserMessageService which handles the scheduling logic
-            return userMessageService.scheduleIfAllPayloadsReady(messageEntityId);
+            // Delegate directly to MessageSchedulingService to avoid cycles through UserMessageService
+            return messageSchedulingService.scheduleIfAllPayloadsReady(messageEntityId);
         } catch (Exception e) {
             LOG.error("Failed to schedule message [{}]: {}", messageEntityId, e.getMessage(), e);
             throw new PayloadExtException(DomibusErrorCode.DOM_005,

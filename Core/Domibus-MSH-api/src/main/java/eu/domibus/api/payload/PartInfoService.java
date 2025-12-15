@@ -20,6 +20,15 @@ public interface PartInfoService {
 
     List<PartInfo> findPartInfo(long entityId);
 
+    /**
+     * Find PartInfo for multiple messages in a single batch query.
+     * This is more efficient than calling findPartInfo for each message individually.
+     * 
+     * @param messageEntityIds list of message entity IDs
+     * @return map of message entity ID to list of PartInfo for that message
+     */
+    java.util.Map<Long, List<PartInfo>> findPartInfoForMessages(List<Long> messageEntityIds);
+
     Long findPartInfoTotalLength(long entityId);
 
     PartInfo findPartInfo(Long messageEntityId, String cid);

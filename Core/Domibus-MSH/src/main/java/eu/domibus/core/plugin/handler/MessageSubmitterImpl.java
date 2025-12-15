@@ -253,8 +253,14 @@ public class MessageSubmitterImpl implements MessageSubmitter {
             userMessage.setTestMessage(testMessage);
 
             MessageStatus messageStatus = messageExchangeService.getMessageStatusForProcessingType(processingType).getMessageStatus();
+            
+            // Check if processing should be deferred (draft mode)
+            if (submission.isDeferProcessing()) {
+                LOG.info("Message [{}] has deferProcessing=true - setting status to CREATED (draft mode)", messageId);
+                messageStatus = MessageStatus.CREATED;
+            } 
             // Check if any payload has missing content (length == 0) - if so, set status to CREATED
-            if (hasPayloadsWithMissingContent(partInfos)) {
+            else if (hasPayloadsWithMissingContent(partInfos)) {
                 LOG.info("Message [{}] has payloads with missing content - setting status to CREATED", messageId);
                 messageStatus = MessageStatus.CREATED;
             }

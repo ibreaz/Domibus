@@ -1,6 +1,8 @@
 package eu.domibus.core.error;
 
 import eu.domibus.api.ebms3.model.Ebms3Messaging;
+import eu.domibus.api.error.ErrorLogInfo;
+import eu.domibus.api.error.ErrorLogInfoService;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.MSHRoleEntity;
 import eu.domibus.api.model.UserMessage;
@@ -18,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -32,7 +35,7 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
  * Service in charge or persisting errors.
  */
 @Service
-public class ErrorLogServiceImpl implements ErrorLogService {
+public class ErrorLogServiceImpl implements ErrorLogService, ErrorLogInfoService {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(ErrorLogServiceImpl.class);
     protected ErrorLogDao errorLogDao;
@@ -134,6 +137,27 @@ public class ErrorLogServiceImpl implements ErrorLogService {
     }
 
     @Override
+    public Map<Long, List<ErrorResult>> getErrorsForMessages(List<Long> messageEntityIds) {
+        if (messageEntityIds == null || messageEntityIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        
+        // Batch load all error log entries
+        final List<ErrorLogEntry> allErrors = errorLogDao.getErrorsForMessages(messageEntityIds);
+        
+        // Group by message entity ID and convert to ErrorResult
+        Map<Long, List<ErrorResult>> result = allErrors.stream()
+                .collect(Collectors.groupingBy(
+                        errorLogEntry -> errorLogEntry.getUserMessage().getEntityId(),
+                        Collectors.mapping(
+                                errorLogEntry -> (ErrorResult) this.convert(errorLogEntry),
+                                Collectors.toList()
+                        )
+                ));
+        return result;
+    }
+
+    @Override
     public ErrorResultImpl convert(ErrorLogEntry errorLogEntry) {
         ErrorResultImpl result = new ErrorResultImpl();
         final String errorCodeString = errorLogEntry.getErrorCode();
@@ -152,6 +176,45 @@ public class ErrorLogServiceImpl implements ErrorLogService {
         result.setTimestamp(errorLogEntry.getTimestamp());
 
         return result;
+    }
+
+    // Implementation of ErrorLogInfoService (API interface for plugins)
+    @Override
+    public List<ErrorLogInfo> getErrorInfo(Long messageEntityId) {
+        final List<ErrorLogEntry> errorsForMessage = errorLogDao.getErrorsForMessage(messageEntityId);
+        return errorsForMessage.stream()
+                .map(this::convertToErrorLogInfo)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public Map<Long, List<ErrorLogInfo>> getErrorInfoForMessages(List<Long> messageEntityIds) {
+        if (messageEntityIds == null || messageEntityIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        
+        final List<ErrorLogEntry> allErrors = errorLogDao.getErrorsForMessages(messageEntityIds);
+        
+        return allErrors.stream()
+                .collect(Collectors.groupingBy(
+                        errorLogEntry -> errorLogEntry.getUserMessage().getEntityId(),
+                        Collectors.mapping(
+                                this::convertToErrorLogInfo,
+                                Collectors.toList()
+                        )
+                ));
+    }
+
+    private ErrorLogInfo convertToErrorLogInfo(ErrorLogEntry entry) {
+        ErrorLogInfo info = new ErrorLogInfo();
+        info.setErrorSignalMessageId(entry.getErrorSignalMessageId());
+        info.setMessageInErrorId(entry.getMessageInErrorId());
+        info.setMshRole(entry.getMshRole());
+        info.setErrorCode(entry.getErrorCode());
+        info.setErrorDetail(entry.getErrorDetail());
+        info.setTimestamp(entry.getTimestamp());
+        info.setNotified(entry.getNotified());
+        return info;
     }
 
     @Override

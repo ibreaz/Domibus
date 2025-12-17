@@ -62,6 +62,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
     public static final String TEST_ENDPOINT_FAILED_DELETE = TEST_ENDPOINT_FAILED + "/{messageId}";
     public static final String TEST_ENDPOINT_FAILED_ELAPSED = TEST_ENDPOINT_FAILED + "/{messageId}/elapsedtime";
     public static final String TEST_ENDPOINT_ENQUEUED_SEND = TEST_ENDPOINT_RESOURCE + "/enqueued/{messageId}/send";
+    public static final String TEST_ENDPOINT_WFR_SEND = TEST_ENDPOINT_RESOURCE + "/waiting/{messageId}/send";
     public static final String TEST_ENDPOINT_RESTORE = TEST_ENDPOINT_RESOURCE + "/failed/restore";
     public static final String TEST_ENDPOINT_ATTEMPTS = TEST_ENDPOINT_RESOURCE + "/{messageId}/attempts";
 
@@ -87,6 +88,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
     UserMessageLog uml2_enqueued;
     UserMessageLog uml3_failed;
     UserMessageLog uml4_received;
+    UserMessageLog uml5_waiting_for_retry;
 
     @BeforeEach
     public void setUp() throws XmlProcessingException, IOException {
@@ -100,6 +102,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
         uml2_enqueued = messageDaoTestUtil.createUserMessageAndUserMessageLog(UUID.randomUUID().toString(), Date.from(ZonedDateTime.now(ZoneOffset.UTC).minusDays(1).toInstant()), MSHRole.SENDING, MessageStatus.SEND_ENQUEUED, true, MessageDaoTestUtil.DEFAULT_MPC, null);
         uml3_failed = messageDaoTestUtil.createUserMessageAndUserMessageLog(UUID.randomUUID().toString(), currentDate, MSHRole.SENDING, MessageStatus.SEND_FAILURE, true, MessageDaoTestUtil.DEFAULT_MPC, null);
         uml4_received = messageDaoTestUtil.createUserMessageAndUserMessageLog(UUID.randomUUID().toString(), currentDate, MSHRole.RECEIVING, MessageStatus.RECEIVED, true, MessageDaoTestUtil.DEFAULT_MPC, null);
+        uml5_waiting_for_retry = messageDaoTestUtil.createUserMessageAndUserMessageLog(UUID.randomUUID().toString(), currentDate, MSHRole.SENDING, MessageStatus.WAITING_FOR_RETRY, true, MessageDaoTestUtil.DEFAULT_MPC, null);
         uploadPMode(SERVICE_PORT);
     }
 
@@ -344,7 +347,38 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
         } finally {
             domibusPropertyProvider.setProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, previousDelayValue);
         }
+    }
 
+    @Test
+    public void waiting_for_retry_send_ok() throws Exception {
+        Object originalJmsManager = itTestsService.getOriginalJmsManager();
+        itTestsService.setJmsManager(new JMSManagerImpl() {
+            @Override
+            public void sendMessageToQueue(JmsMessage message, Queue destination) {
+                LOG.info("Jms override [{}] [{}]", message, destination);
+
+            }
+        });
+        String previousDelayValue = domibusPropertyProvider.getProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES);
+        try {
+            // Delay is considered from the last modification, which is actually now
+            domibusPropertyProvider.setProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, "0");
+
+            // when
+            MvcResult result = mockMvc.perform(put(TEST_ENDPOINT_WFR_SEND, uml5_waiting_for_retry.getUserMessage().getMessageId())
+                            .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
+                            .with(csrfCookie()))
+                    .andExpect(status().is2xxSuccessful())
+                    .andReturn();
+
+            // then
+            Date nextAttempt = userMessageLogDao.findByMessageId(uml5_waiting_for_retry.getUserMessage().getMessageId()).getNextAttempt();
+            assertNotNull(nextAttempt);
+
+            itTestsService.resetBackJmsManager(originalJmsManager);
+        } finally {
+            domibusPropertyProvider.setProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, previousDelayValue);
+        }
     }
 
 

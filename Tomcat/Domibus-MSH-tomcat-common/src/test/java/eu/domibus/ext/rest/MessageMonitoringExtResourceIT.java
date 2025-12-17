@@ -363,6 +363,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
         try {
             // Delay is considered from the last modification, which is actually now
             domibusPropertyProvider.setProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, "0");
+            Date startDate = new Date();
 
             // when
             MvcResult result = mockMvc.perform(put(TEST_ENDPOINT_WFR_SEND, uml5_waiting_for_retry.getUserMessage().getMessageId())
@@ -372,8 +373,11 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
                     .andReturn();
 
             // then
+            Date endDate = new Date();
             Date nextAttempt = userMessageLogDao.findByMessageId(uml5_waiting_for_retry.getUserMessage().getMessageId()).getNextAttempt();
             assertNotNull(nextAttempt);
+            assertTrue(nextAttempt.compareTo(startDate) > 0, "nextAttempt should be after startDate");
+            assertTrue(nextAttempt.compareTo(endDate) < 0, "nextAttempt should be before endDate");
 
             itTestsService.resetBackJmsManager(originalJmsManager);
         } finally {

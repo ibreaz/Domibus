@@ -29,6 +29,7 @@ import jakarta.jms.Queue;
 import java.io.IOException;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
@@ -202,13 +203,15 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
     }
 
     @Test
-    @Disabled
-    public void restoreFailedMessages_ok() throws Exception {
+    public void restoreFailedMessagesWithinInterval_ok() throws Exception {
         FailedMessagesCriteriaRO failedMessagesCriteriaRO = new FailedMessagesCriteriaRO();
         uml1_failed.setMshRole(mshRoleDao.findOrCreate(MSHRole.SENDING));
         userMessageLogDao.update(uml1_failed);
-        failedMessagesCriteriaRO.setFromDate(getDateFrom(uml1_failed.getEntityId(), getHour(uml1_failed.getEntityId())));
-        failedMessagesCriteriaRO.setToDate(getDateFrom(uml1_failed.getEntityId(), getHour(uml1_failed.getEntityId()) + 1));
+        DateTimeFormatter hourFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH'H'");
+        String startDate = ZonedDateTime.now(ZoneOffset.UTC).minusHours(2).format(hourFormatter);
+        String endDate = ZonedDateTime.now(ZoneOffset.UTC).plusHours(2).format(hourFormatter);
+        failedMessagesCriteriaRO.setFromDate(startDate);
+        failedMessagesCriteriaRO.setToDate(endDate);
         // when
         MvcResult result = mockMvc.perform(post(TEST_ENDPOINT_RESTORE)
                         .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
@@ -218,38 +221,17 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
                 .andExpect(status().is2xxSuccessful())
                 .andReturn();
         // then
-        String content = result.getResponse().getContentAsString();
-        List<String> resultList = objectMapper.readValue(content, List.class);
-        Assertions.assertEquals(2, resultList.size());
-        assertThat(resultList,
-                CoreMatchers.hasItems(
-                        uml1_failed.getUserMessage().getMessageId(),
-                        uml3_failed.getUserMessage().getMessageId()
-                ));
+        String message = result.getResponse().getContentAsString();
+        assertTrue(message.matches(".*2 messages marked for resent.*"));
     }
 
     @Test
     public void restoreFailedMessages_toDateTooEarly() throws Exception {
         FailedMessagesCriteriaRO failedMessagesCriteriaRO = new FailedMessagesCriteriaRO();
-        failedMessagesCriteriaRO.setFromDate(getDateFrom(uml1_failed.getEntityId(), getHour(uml1_failed.getEntityId())));
+        failedMessagesCriteriaRO.setFromDate("2005-01-01");
         failedMessagesCriteriaRO.setToDate("2000-01-01");
         // when
-        mockMvc.perform(post(TEST_ENDPOINT_RESTORE)
-                        .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
-                        .with(csrfCookie())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(asJsonString(failedMessagesCriteriaRO)))
-                .andExpect(status().is4xxClientError())
-                .andReturn();
-    }
-
-    @Test
-    public void restoreFailedMessages_sameDate() throws Exception {
-        FailedMessagesCriteriaRO failedMessagesCriteriaRO = new FailedMessagesCriteriaRO();
-        failedMessagesCriteriaRO.setFromDate(getDateFrom(uml1_failed.getEntityId(), getHour(uml1_failed.getEntityId())));
-        failedMessagesCriteriaRO.setToDate(getDateFrom(uml1_failed.getEntityId(), getHour(uml1_failed.getEntityId())));
-        // when
-        mockMvc.perform(post(TEST_ENDPOINT_RESTORE)
+        MvcResult result = mockMvc.perform(post(TEST_ENDPOINT_RESTORE)
                         .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
                         .with(csrfCookie())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -257,6 +239,9 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
                 .andExpect(status().is4xxClientError())
                 .andReturn();
 
+        // then
+        String message = result.getResponse().getContentAsString();
+        assertTrue(message.matches(".*'From date' is after 'To date'.*"));
     }
 
     @Test

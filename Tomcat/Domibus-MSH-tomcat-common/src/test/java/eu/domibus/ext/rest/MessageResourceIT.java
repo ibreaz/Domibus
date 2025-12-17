@@ -30,7 +30,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * @since 5.1
  */
 //@EnableGlobalMethodSecurity(prePostEnabled = true)
-    @Disabled
+// TODO IB why disabled?
+// TODO IB is this ext or internal?
+@Disabled
 public class MessageResourceIT extends AbstractTomcatTestIT {
 
     public static final String TEST_ENDPOINT_RESOURCE = "/rest/message";
@@ -91,5 +93,7 @@ public class MessageResourceIT extends AbstractTomcatTestIT {
 
         domibusPropertyProvider.setProperty(DOMIBUS_PULL_MPC_INITIATOR_SEPARATOR, "");
     }
+
+    // TODO IB add here
 
 }

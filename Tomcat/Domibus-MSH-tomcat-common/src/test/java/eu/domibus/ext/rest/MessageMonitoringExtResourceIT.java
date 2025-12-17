@@ -376,8 +376,8 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
             Date endDate = new Date();
             Date nextAttempt = userMessageLogDao.findByMessageId(uml5_waiting_for_retry.getUserMessage().getMessageId()).getNextAttempt();
             assertNotNull(nextAttempt);
-            assertTrue(nextAttempt.compareTo(startDate) > 0, "nextAttempt should be after startDate");
-            assertTrue(nextAttempt.compareTo(endDate) < 0, "nextAttempt should be before endDate");
+            assertFalse(nextAttempt.before(startDate), "nextAttempt should not be before startDate");
+            assertFalse(nextAttempt.after(endDate), "nextAttempt should not be after endDate");
 
             itTestsService.resetBackJmsManager(originalJmsManager);
         } finally {

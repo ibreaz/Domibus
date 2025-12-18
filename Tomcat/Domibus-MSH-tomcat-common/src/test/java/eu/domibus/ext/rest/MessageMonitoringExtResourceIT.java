@@ -4,6 +4,7 @@ import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.jms.JmsMessage;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.MessageStatus;
+import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.common.MessageDaoTestUtil;
@@ -35,6 +36,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.UUID;
 
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PULL_MPC_INITIATOR_SEPARATOR;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
@@ -90,7 +92,8 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
     UserMessageLog uml3_failed;
     UserMessageLog uml4_received;
     UserMessageLog uml5_waiting_for_retry;
-    UserMessageLog pull_failed;
+    UserMessageLog uml6_pull_failed;
+    UserMessageLog uml7_deleted;
 
     @BeforeEach
     public void setUp() throws XmlProcessingException, IOException {
@@ -105,7 +108,10 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
         uml3_failed = messageDaoTestUtil.createUserMessageAndUserMessageLog(UUID.randomUUID().toString(), currentDate, MSHRole.SENDING, MessageStatus.SEND_FAILURE, true, MessageDaoTestUtil.DEFAULT_MPC, null);
         uml4_received = messageDaoTestUtil.createUserMessageAndUserMessageLog(UUID.randomUUID().toString(), currentDate, MSHRole.RECEIVING, MessageStatus.RECEIVED, true, MessageDaoTestUtil.DEFAULT_MPC, null);
         uml5_waiting_for_retry = messageDaoTestUtil.createUserMessageAndUserMessageLog(UUID.randomUUID().toString(), currentDate, MSHRole.SENDING, MessageStatus.WAITING_FOR_RETRY, true, MessageDaoTestUtil.DEFAULT_MPC, null);
-        pull_failed = messageDaoTestUtil.createUserMessageAndUserMessageLog(UUID.randomUUID().toString(), Calendar.getInstance().getTime(), MSHRole.SENDING, MessageStatus.SEND_FAILURE, true, MessageDaoTestUtil.PULL_MPC + "/#/PARTYID", null);
+        uml6_pull_failed = messageDaoTestUtil.createUserMessageAndUserMessageLog(UUID.randomUUID().toString(), Calendar.getInstance().getTime(), MSHRole.SENDING, MessageStatus.SEND_FAILURE, true, MessageDaoTestUtil.PULL_MPC + "/#/PARTYID", null);
+        uml6_pull_failed.setProcessingType(ProcessingType.PULL);
+        userMessageLogDao.update(uml6_pull_failed);
+        uml7_deleted = messageDaoTestUtil.createUserMessageAndUserMessageLog(UUID.randomUUID().toString(), Date.from(ZonedDateTime.now(ZoneOffset.UTC).minusDays(1).toInstant()), MSHRole.SENDING, MessageStatus.DELETED, true, MessageDaoTestUtil.DEFAULT_MPC, null);
 
         uploadPMode(SERVICE_PORT);
     }
@@ -470,6 +476,32 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
     }
 
     @Test
+    public void failed_resend_deleted_error() throws Exception {
+        Object originalJmsManager = itTestsService.getOriginalJmsManager();
+        itTestsService.setJmsManager(new JMSManagerImpl() {
+            @Override
+            public void sendMessageToQueue(JmsMessage message, Queue destination) {
+                LOG.info("Jms override [{}] [{}]", message, destination);
+
+            }
+        });
+
+        // when
+        MvcResult result = mockMvc.perform(put(TEST_ENDPOINT_FAILED_RESEND, uml7_deleted.getUserMessage().getMessageId())
+                        .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
+                        .with(csrfCookie()))
+                .andExpect(status().is4xxClientError())
+                .andReturn();
+
+        // then
+        String resultString = result.getResponse().getContentAsString();
+        String messageId = uml7_deleted.getUserMessage().getMessageId();
+        assertTrue(resultString.matches(".*Message \\[" + messageId + "\\] status is not \\[" + MessageStatus.SEND_FAILURE + "\\].*"));
+
+        itTestsService.resetBackJmsManager(originalJmsManager);
+    }
+
+    @Test
     public void failed_resend_not_found() throws Exception {
         Object originalJmsManager = itTestsService.getOriginalJmsManager();
         itTestsService.setJmsManager(new JMSManagerImpl() {
@@ -493,6 +525,37 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
         assertTrue(resultString.matches(".*Message \\[" + messageId + "\\]-\\[SENDING\\] does not exist.*"));
 
         itTestsService.resetBackJmsManager(originalJmsManager);
+    }
+
+    @Test
+    public void failed_pull_message_resend_ok() throws Exception {
+        Object originalJmsManager = itTestsService.getOriginalJmsManager();
+        itTestsService.setJmsManager(new JMSManagerImpl() {
+            @Override
+            public void sendMessageToQueue(JmsMessage message, Queue destination) {
+                LOG.info("Jms override [{}] [{}]", message, destination);
+
+            }
+        });
+        String prevPullMpcInitiatorSeparator = domibusPropertyProvider.getProperty(DOMIBUS_PULL_MPC_INITIATOR_SEPARATOR);
+        try {
+            domibusPropertyProvider.setProperty(DOMIBUS_PULL_MPC_INITIATOR_SEPARATOR, "#");
+            assertEquals(MessageStatus.SEND_FAILURE, uml6_pull_failed.getMessageStatus());
+
+            // when
+            mockMvc.perform(put(TEST_ENDPOINT_FAILED_RESEND, uml6_pull_failed.getUserMessage().getMessageId())
+                            .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
+                            .with(csrfCookie()))
+                        .andExpect(status().is2xxSuccessful())
+                        .andReturn();
+
+            // then
+            MessageStatus newStatus = userMessageLogDao.findByMessageId(uml6_pull_failed.getUserMessage().getMessageId()).getMessageStatus();
+            assertEquals(MessageStatus.READY_TO_PULL, newStatus);
+        } finally {
+            domibusPropertyProvider.setProperty(DOMIBUS_PULL_MPC_INITIATOR_SEPARATOR, prevPullMpcInitiatorSeparator);
+            itTestsService.resetBackJmsManager(originalJmsManager);
+        }
     }
 
     @Test

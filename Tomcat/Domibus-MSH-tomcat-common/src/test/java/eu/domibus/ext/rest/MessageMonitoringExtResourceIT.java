@@ -90,6 +90,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
     UserMessageLog uml3_failed;
     UserMessageLog uml4_received;
     UserMessageLog uml5_waiting_for_retry;
+    UserMessageLog pull_failed;
 
     @BeforeEach
     public void setUp() throws XmlProcessingException, IOException {
@@ -104,6 +105,8 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
         uml3_failed = messageDaoTestUtil.createUserMessageAndUserMessageLog(UUID.randomUUID().toString(), currentDate, MSHRole.SENDING, MessageStatus.SEND_FAILURE, true, MessageDaoTestUtil.DEFAULT_MPC, null);
         uml4_received = messageDaoTestUtil.createUserMessageAndUserMessageLog(UUID.randomUUID().toString(), currentDate, MSHRole.RECEIVING, MessageStatus.RECEIVED, true, MessageDaoTestUtil.DEFAULT_MPC, null);
         uml5_waiting_for_retry = messageDaoTestUtil.createUserMessageAndUserMessageLog(UUID.randomUUID().toString(), currentDate, MSHRole.SENDING, MessageStatus.WAITING_FOR_RETRY, true, MessageDaoTestUtil.DEFAULT_MPC, null);
+        pull_failed = messageDaoTestUtil.createUserMessageAndUserMessageLog(UUID.randomUUID().toString(), Calendar.getInstance().getTime(), MSHRole.SENDING, MessageStatus.SEND_FAILURE, true, MessageDaoTestUtil.PULL_MPC + "/#/PARTYID", null);
+
         uploadPMode(SERVICE_PORT);
     }
 
@@ -233,7 +236,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
         // then
         String content = result.getResponse().getContentAsString();
         List<String> resultList = objectMapper.readValue(content, List.class);
-        Assertions.assertEquals(2, resultList.size());
+        Assertions.assertEquals(3, resultList.size());
         assertThat(resultList, CoreMatchers.hasItems(uml1_failed.getUserMessage().getMessageId()));
     }
 
@@ -270,7 +273,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
                 .andReturn();
         // then
         String resultString = result.getResponse().getContentAsString();
-        assertTrue(resultString.matches(".*2 messages marked for resent.*"));
+        assertTrue(resultString.matches(".*3 messages marked for resent.*"));
     }
 
     @Test
@@ -467,6 +470,32 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
     }
 
     @Test
+    public void failed_resend_not_found() throws Exception {
+        Object originalJmsManager = itTestsService.getOriginalJmsManager();
+        itTestsService.setJmsManager(new JMSManagerImpl() {
+            @Override
+            public void sendMessageToQueue(JmsMessage message, Queue destination) {
+                LOG.info("Jms override [{}] [{}]", message, destination);
+
+            }
+        });
+        String messageId = "notFound";
+
+        // when
+        MvcResult result = mockMvc.perform(put(TEST_ENDPOINT_FAILED_RESEND, messageId)
+                        .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
+                        .with(csrfCookie()))
+                .andExpect(status().is4xxClientError())
+                .andReturn();
+
+        // then
+        String resultString = result.getResponse().getContentAsString();
+        assertTrue(resultString.matches(".*Message \\[" + messageId + "\\]-\\[SENDING\\] does not exist.*"));
+
+        itTestsService.resetBackJmsManager(originalJmsManager);
+    }
+
+    @Test
     public void delete_failed_ok() throws Exception {
 
         // when
@@ -505,7 +534,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
         // then
         String content = result.getResponse().getContentAsString();
         List<String> resultList = objectMapper.readValue(content, List.class);
-        Assertions.assertEquals(2, resultList.size());
+        Assertions.assertEquals(3, resultList.size());
         assertThat(resultList, CoreMatchers.hasItems(uml1_failed.getUserMessage().getMessageId()));
     }
 

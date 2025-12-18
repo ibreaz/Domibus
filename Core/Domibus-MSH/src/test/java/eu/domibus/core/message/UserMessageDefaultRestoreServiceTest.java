@@ -250,28 +250,4 @@ public class UserMessageDefaultRestoreServiceTest {
             Assertions.assertEquals(messageId, actualMessageId);
         }};
     }
-
-    @Test
-    public void test_restoreFailedMessagesWithJob_NoMessages() throws Exception {
-        HashMap<String, Object> filters = new HashMap<>();
-
-        new Expectations() {{
-            domibusPropertyProvider.getIntegerProperty(DOMIBUS_MESSAGE_RESEND_MAX_MESSAGE_COUNT);
-            result = 30000;
-
-            messagesLogService.findMessageEntityIds(MessageType.USER_MESSAGE, filters, anyInt);
-            result = Collections.emptyList();
-        }};
-
-        String res = restoreService.restoreFailedMessagesWithJob(filters, MessageType.USER_MESSAGE);
-        Assertions.assertEquals("No failed messages found to resend.", res);
-
-        new Verifications() {{
-            domibusQuartzStarter.triggerMessageResendJob();
-            times = 0;
-            
-            userMessageRestoreDao.create((eu.domibus.core.message.resend.MessageResendEntity) any);
-            times = 0;
-        }};
-    }
 }

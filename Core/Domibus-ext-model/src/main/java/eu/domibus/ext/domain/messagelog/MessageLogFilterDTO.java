@@ -14,8 +14,7 @@ import java.util.List;
  */
 public class MessageLogFilterDTO implements Serializable {
 
-    private int page = 0;
-    private int pageSize = 10;
+    private int limit = 10;
     private Boolean asc = true;
     private String orderBy;
 
@@ -42,7 +41,6 @@ public class MessageLogFilterDTO implements Serializable {
     private String serviceValue;
 
     private List<String> fields;
-    private Boolean applyDefaultFilters = true;
     /**
      * String-based cursor (typically messageId) for backward compatibility.
      * @deprecated Use cursorEntityId for more reliable cursor-based pagination.
@@ -62,20 +60,12 @@ public class MessageLogFilterDTO implements Serializable {
      */
     private Long cursorBeforeEntityId;
 
-    public int getPage() {
-        return page;
+    public int getLimit() {
+        return limit;
     }
 
-    public void setPage(int page) {
-        this.page = page;
-    }
-
-    public int getPageSize() {
-        return pageSize;
-    }
-
-    public void setPageSize(int pageSize) {
-        this.pageSize = pageSize;
+    public void setLimit(int limit) {
+        this.limit = limit;
     }
 
     public Boolean getAsc() {
@@ -244,14 +234,6 @@ public class MessageLogFilterDTO implements Serializable {
 
     public void setFields(List<String> fields) {
         this.fields = fields;
-    }
-
-    public Boolean getApplyDefaultFilters() {
-        return applyDefaultFilters;
-    }
-
-    public void setApplyDefaultFilters(Boolean applyDefaultFilters) {
-        this.applyDefaultFilters = applyDefaultFilters;
     }
 
     public String getCursor() {

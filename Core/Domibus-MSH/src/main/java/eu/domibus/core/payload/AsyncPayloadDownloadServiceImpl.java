@@ -3,8 +3,8 @@ package eu.domibus.core.payload;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomibusTaskExecutor;
 import eu.domibus.api.payload.AsyncPayloadDownloadService;
+import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.util.HttpUtil;
-import eu.domibus.ext.services.PayloadExtService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.plugin.handler.PayloadDownloadListener;
@@ -27,7 +27,7 @@ import java.util.List;
 /**
  * Implementation of asynchronous payload download service.
  * Downloads payloads from external URLs (file:// or http://) in background threads
- * and stores them using PayloadExtService.
+ * and stores them using PartInfoService.
  *
  * @author Ion Perpegel
  * @since 5.2
@@ -37,18 +37,18 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(AsyncPayloadDownloadServiceImpl.class);
 
-    private final PayloadExtService payloadExtService;
+    private final PartInfoService partInfoService;
     private final HttpUtil httpUtil;
     private final DomibusTaskExecutor domibusTaskExecutor;
     private final DomainContextProvider domainContextProvider;
     private final List<PayloadDownloadListener> downloadListeners;
 
-    public AsyncPayloadDownloadServiceImpl(PayloadExtService payloadExtService, 
+    public AsyncPayloadDownloadServiceImpl(PartInfoService partInfoService, 
                                            HttpUtil httpUtil,
                                            DomibusTaskExecutor domibusTaskExecutor,
                                            DomainContextProvider domainContextProvider,
                                            List<PayloadDownloadListener> downloadListeners) {
-        this.payloadExtService = payloadExtService;
+        this.partInfoService = partInfoService;
         this.httpUtil = httpUtil;
         this.domibusTaskExecutor = domibusTaskExecutor;
         this.domainContextProvider = domainContextProvider;
@@ -92,13 +92,12 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
             // Notify listeners of download progress
             notifyDownloadProgress(messageId, contentId, (long) content.length);
 
-            // Store content using PayloadExtService
-            // Note: cid should be the attachment content ID, mimeType from contentType parameter
-            String cid = "attachment-" + attachmentEntityId;
-            payloadExtService.storePayloadContent(messageEntityId, cid, content, contentType);
+            // Store content using PartInfoService (core service, not the Ext wrapper)
+            // Use the original contentId from the attachment, not a generated one
+            partInfoService.storePayloadContent(messageEntityId, contentId, content, contentType);
 
-            LOG.info("Successfully downloaded and stored payload: messageId=[{}], contentId=[{}], messageEntityId=[{}], attachmentEntityId=[{}], bytes=[{}], cid=[{}]",
-                    messageId, contentId, messageEntityId, attachmentEntityId, content.length, cid);
+            LOG.info("Successfully downloaded and stored payload: messageId=[{}], contentId=[{}], messageEntityId=[{}], attachmentEntityId=[{}], bytes=[{}]",
+                    messageId, contentId, messageEntityId, attachmentEntityId, content.length);
 
             // Notify listeners of successful completion
             notifyDownloadCompleted(messageId, contentId, true, null);

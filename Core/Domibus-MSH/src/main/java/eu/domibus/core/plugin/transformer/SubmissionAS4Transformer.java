@@ -13,6 +13,10 @@ import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import jakarta.activation.DataHandler;
+import jakarta.activation.URLDataSource;
+import java.net.MalformedURLException;
+import java.net.URL;
 import java.util.*;
 
 /**
@@ -167,7 +171,21 @@ public class SubmissionAS4Transformer implements MessageTransformer<Submission> 
         for (final Submission.Payload payload : submission.getPayloads()) {
             final PartInfo partInfo = new PartInfo();
             partInfo.setInBody(payload.isInBody());
-            partInfo.setPayloadDatahandler(payload.getPayloadDatahandler());
+            
+            // Auto-create URLDataSource if filepath is provided but no dataHandler
+            // This allows plugins to simply set filepath without creating URLDataSource themselves
+            DataHandler dataHandler = payload.getPayloadDatahandler();
+            if (dataHandler == null && payload.getFilepath() != null && !payload.getFilepath().isEmpty()) {
+                try {
+                    LOG.debug("Creating URLDataSource for filepath: {}", payload.getFilepath());
+                    dataHandler = new DataHandler(new URLDataSource(new URL(payload.getFilepath())));
+                } catch (MalformedURLException e) {
+                    LOG.warn("Invalid URL in filepath: {}", payload.getFilepath(), e);
+                    // Continue without dataHandler - will be treated as missing payload
+                }
+            }
+            
+            partInfo.setPayloadDatahandler(dataHandler);
             partInfo.setHref(payload.getContentId());
             partInfo.setLength(payload.getPayloadSize());
             partInfo.setFileName(payload.getFilepath());

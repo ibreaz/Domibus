@@ -102,7 +102,7 @@ public class MessageLogServiceDelegateIT extends AbstractTomcatTestIT {
     public void testFindMessages_WithoutFields() throws Exception {
         // Given
         MessageLogFilterDTO filter = new MessageLogFilterDTO();
-        filter.setPageSize(10);
+        filter.setLimit(10);
 
         // When
         MessageLogResultDTO result = messageLogServiceDelegate.findMessages(filter);
@@ -118,7 +118,7 @@ public class MessageLogServiceDelegateIT extends AbstractTomcatTestIT {
     public void testFindMessages_WithAttachmentsField_BatchLoading() throws Exception {
         // Given - request payload_info field to trigger batch attachment loading
         MessageLogFilterDTO filter = new MessageLogFilterDTO();
-        filter.setPageSize(10);
+        filter.setLimit(10);
         filter.setFields(Arrays.asList("payload_info"));
 
         // When
@@ -142,7 +142,7 @@ public class MessageLogServiceDelegateIT extends AbstractTomcatTestIT {
     public void testFindMessages_WithErrorsField_BatchLoading() throws Exception {
         // Given - request error fields to trigger batch error loading
         MessageLogFilterDTO filter = new MessageLogFilterDTO();
-        filter.setPageSize(10);
+        filter.setLimit(10);
         filter.setFields(Arrays.asList("failed", "restored"));
 
         // When
@@ -159,7 +159,7 @@ public class MessageLogServiceDelegateIT extends AbstractTomcatTestIT {
     public void testFindMessages_WithBothAttachmentsAndErrors() throws Exception {
         // Given - request both payload_info and error fields
         MessageLogFilterDTO filter = new MessageLogFilterDTO();
-        filter.setPageSize(10);
+        filter.setLimit(10);
         filter.setFields(Arrays.asList("payload_info", "failed"));
 
         // When
@@ -175,7 +175,7 @@ public class MessageLogServiceDelegateIT extends AbstractTomcatTestIT {
     public void testFindMessages_WithCursorPagination() throws Exception {
         // Given
         MessageLogFilterDTO filter = new MessageLogFilterDTO();
-        filter.setPageSize(5);
+        filter.setLimit(5);
         filter.setFields(Arrays.asList("payload_info"));
 
         // When - first page
@@ -202,7 +202,7 @@ public class MessageLogServiceDelegateIT extends AbstractTomcatTestIT {
     public void testFindMessages_EmptyResult() throws Exception {
         // Given - filter that returns no results
         MessageLogFilterDTO filter = new MessageLogFilterDTO();
-        filter.setPageSize(10);
+        filter.setLimit(10);
         filter.setMessageId("NON_EXISTENT_MESSAGE_ID_12345");
         filter.setFields(Arrays.asList("payload_info", "failed"));
 

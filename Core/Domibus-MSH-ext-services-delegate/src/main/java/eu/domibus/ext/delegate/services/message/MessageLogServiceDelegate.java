@@ -75,16 +75,16 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
             HashMap<String, Object> filters = messageLogExtMapper.createFilterMap(filter, dateUtil);
 
             // Apply default time filters if requested and no time range specified
-            if (Boolean.TRUE.equals(filter.getApplyDefaultFilters()) && 
-                filter.getReceivedFrom() == null && filter.getReceivedTo() == null) {
-                applyDefaultTimeFilter(filters);
-            }
+//            if (Boolean.TRUE.equals(filter.getApplyDefaultFilters()) &&
+//                filter.getReceivedFrom() == null && filter.getReceivedTo() == null) {
+//                applyDefaultTimeFilter(filters);
+//            }
 
             // Query messages using cursor-based pagination
             MessageType messageType = parseMessageType(filter.getMessageType());
             Long cursorEntityId = filter.getCursorEntityId();
             Long cursorBeforeEntityId = filter.getCursorBeforeEntityId();
-            int pageSize = filter.getPageSize();
+            int limit = filter.getLimit();
             List<String> fields = filter.getFields() != null ? filter.getFields() : new ArrayList<>();
             boolean ascending = filter.getAsc() != null ? filter.getAsc() : true;
 
@@ -92,17 +92,17 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
             if (cursorBeforeEntityId != null) {
                 // Backward pagination: entityId < cursorBefore
                 messageLogInfos = messagesLogService.findMessagesBefore(
-                        messageType, cursorBeforeEntityId, pageSize, filters, fields
+                        messageType, cursorBeforeEntityId, limit, filters, fields
                 );
             } else if (cursorEntityId != null) {
                 // Forward pagination: entityId > cursor
                 messageLogInfos = messagesLogService.findMessages(
-                        messageType, cursorEntityId, pageSize, filters, fields
+                        messageType, cursorEntityId, limit, filters, fields
                 );
             } else {
                 // No cursor - first page
                 messageLogInfos = messagesLogService.findMessages(
-                        messageType, (Long) null, pageSize, filters, fields
+                        messageType, (Long) null, limit, filters, fields
                 );
             }
 
@@ -126,8 +126,8 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
 
             MessageLogResultDTO result = new MessageLogResultDTO();
             result.setMessageLogEntries(messageLogs);
-            result.setPage(filter.getPage());
-            result.setPageSize(filter.getPageSize());
+//            result.setPage(filter.getPage());
+            result.setPageSize(filter.getLimit());
 
             LOG.debug("Found [{}] messages matching filter", messageLogs.size());
             return result;
@@ -197,13 +197,13 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
     /**
      * Apply default time filter (last 60 minutes)
      */
-    private void applyDefaultTimeFilter(HashMap<String, Object> filters) {
-        java.util.Date now = new java.util.Date();
-        java.util.Date fromDate = dateUtil.getDateMinutesAgo(DEFAULT_MESSAGES_SEARCH_INTERVAL_IN_MINUTES);
-        filters.put("receivedFrom", fromDate);
-        filters.put("receivedTo", now);
-        LOG.debug("Applied default time filter: from [{}] to [{}]", fromDate, now);
-    }
+//    private void applyDefaultTimeFilter(HashMap<String, Object> filters) {
+//        java.util.Date now = new java.util.Date();
+//        java.util.Date fromDate = dateUtil.getDateMinutesAgo(DEFAULT_MESSAGES_SEARCH_INTERVAL_IN_MINUTES);
+//        filters.put("receivedFrom", fromDate);
+//        filters.put("receivedTo", now);
+//        LOG.debug("Applied default time filter: from [{}] to [{}]", fromDate, now);
+//    }
 
     /**
      * Enrich MessageLogDTO with attachments (payload info) by lazy loading from message retriever.

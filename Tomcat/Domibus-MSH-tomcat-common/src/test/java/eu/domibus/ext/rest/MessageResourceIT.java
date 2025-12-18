@@ -31,12 +31,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 //@EnableGlobalMethodSecurity(prePostEnabled = true)
 // TODO IB why disabled?
-// TODO IB is this ext or internal?
 @Disabled
 public class MessageResourceIT extends AbstractTomcatTestIT {
 
     public static final String TEST_ENDPOINT_RESOURCE = "/rest/message";
-    public static final String TEST_ENDPOINT_RESTORE = TEST_ENDPOINT_RESOURCE+"/restore";
+    public static final String TEST_ENDPOINT_RESTORE = TEST_ENDPOINT_RESOURCE + "/restore";
 
     @Autowired
     private MessageResource messageResource;

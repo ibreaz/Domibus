@@ -207,48 +207,6 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
     }
 
     @Test
-    public void resend_failed_messages_within_interval_ok() throws Exception {
-        FailedMessagesCriteriaRO failedMessagesCriteriaRO = new FailedMessagesCriteriaRO();
-        uml1_failed.setMshRole(mshRoleDao.findOrCreate(MSHRole.SENDING));
-        userMessageLogDao.update(uml1_failed);
-        DateTimeFormatter hourFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH'H'");
-        String startDate = ZonedDateTime.now(ZoneOffset.UTC).minusHours(2).format(hourFormatter);
-        String endDate = ZonedDateTime.now(ZoneOffset.UTC).plusHours(2).format(hourFormatter);
-        failedMessagesCriteriaRO.setFromDate(startDate);
-        failedMessagesCriteriaRO.setToDate(endDate);
-        // when
-        MvcResult result = mockMvc.perform(post(TEST_ENDPOINT_RESEND_INTERVAL)
-                        .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
-                        .with(csrfCookie())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(asJsonString(failedMessagesCriteriaRO)))
-                .andExpect(status().is2xxSuccessful())
-                .andReturn();
-        // then
-        String resultString = result.getResponse().getContentAsString();
-        assertTrue(resultString.matches(".*2 messages marked for resent.*"));
-    }
-
-    @Test
-    public void resend_failed_messages_to_date_too_early() throws Exception {
-        FailedMessagesCriteriaRO failedMessagesCriteriaRO = new FailedMessagesCriteriaRO();
-        failedMessagesCriteriaRO.setFromDate("2005-01-01");
-        failedMessagesCriteriaRO.setToDate("2000-01-01");
-        // when
-        MvcResult result = mockMvc.perform(post(TEST_ENDPOINT_RESEND_INTERVAL)
-                        .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
-                        .with(csrfCookie())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(asJsonString(failedMessagesCriteriaRO)))
-                .andExpect(status().is4xxClientError())
-                .andReturn();
-
-        // then
-        String resultString = result.getResponse().getContentAsString();
-        assertTrue(resultString.matches(".*'From date' is after 'To date'.*"));
-    }
-
-    @Test
     public void failed_id_ok() throws Exception {
 
         // when
@@ -290,6 +248,69 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
         // then
         String content = result.getResponse().getContentAsString();
         assertTrue(Long.parseLong(content) > 0L);
+    }
+
+    @Test
+    public void resend_failed_messages_within_interval_ok() throws Exception {
+        FailedMessagesCriteriaRO failedMessagesCriteriaRO = new FailedMessagesCriteriaRO();
+        uml1_failed.setMshRole(mshRoleDao.findOrCreate(MSHRole.SENDING));
+        userMessageLogDao.update(uml1_failed);
+        DateTimeFormatter hourFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH'H'");
+        String startDate = ZonedDateTime.now(ZoneOffset.UTC).minusHours(2).format(hourFormatter);
+        String endDate = ZonedDateTime.now(ZoneOffset.UTC).plusHours(2).format(hourFormatter);
+        failedMessagesCriteriaRO.setFromDate(startDate);
+        failedMessagesCriteriaRO.setToDate(endDate);
+        // when
+        MvcResult result = mockMvc.perform(post(TEST_ENDPOINT_RESEND_INTERVAL)
+                        .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
+                        .with(csrfCookie())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(asJsonString(failedMessagesCriteriaRO)))
+                .andExpect(status().is2xxSuccessful())
+                .andReturn();
+        // then
+        String resultString = result.getResponse().getContentAsString();
+        assertTrue(resultString.matches(".*2 messages marked for resent.*"));
+    }
+
+    @Test
+    public void resend_failed_messages_within_interval_no_messages() throws Exception {
+        FailedMessagesCriteriaRO failedMessagesCriteriaRO = new FailedMessagesCriteriaRO();
+        DateTimeFormatter hourFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH'H'");
+        String startDate = ZonedDateTime.now(ZoneOffset.UTC).plusHours(2).format(hourFormatter);
+        String endDate = ZonedDateTime.now(ZoneOffset.UTC).plusHours(4).format(hourFormatter);
+        failedMessagesCriteriaRO.setFromDate(startDate);
+        failedMessagesCriteriaRO.setToDate(endDate);
+        // when
+        MvcResult result = mockMvc.perform(post(TEST_ENDPOINT_RESEND_INTERVAL)
+                        .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
+                        .with(csrfCookie())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(asJsonString(failedMessagesCriteriaRO)))
+                .andExpect(status().is2xxSuccessful())
+                .andReturn();
+        // then
+        String resultString = result.getResponse().getContentAsString();
+        assertTrue(resultString.matches(".*No failed messages found to resend.*"));
+    }
+
+    @Test
+    public void resend_failed_messages_to_date_too_early() throws Exception {
+        FailedMessagesCriteriaRO failedMessagesCriteriaRO = new FailedMessagesCriteriaRO();
+        failedMessagesCriteriaRO.setFromDate("2005-01-01");
+        failedMessagesCriteriaRO.setToDate("2000-01-01");
+        // when
+        MvcResult result = mockMvc.perform(post(TEST_ENDPOINT_RESEND_INTERVAL)
+                        .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
+                        .with(csrfCookie())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(asJsonString(failedMessagesCriteriaRO)))
+                .andExpect(status().is4xxClientError())
+                .andReturn();
+
+        // then
+        String resultString = result.getResponse().getContentAsString();
+        assertTrue(resultString.matches(".*'From date' is after 'To date'.*"));
     }
 
     @Test
@@ -514,6 +535,4 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
     private Long getHour(long entityId) {
         return Long.parseLong(StringUtils.substring(String.valueOf(entityId), 6, 8));
     }
-
-
 }

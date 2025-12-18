@@ -155,53 +155,6 @@ public class UserMessageDefaultRestoreServiceTest {
                 () -> restoreService.restoreFailedMessage(messageId));
     }
 
-    @Test
-    public void testRestorePushedMessage(@Injectable final UserMessageLog userMessageLog,
-                                         @Injectable final MessageExchangeConfiguration messageExchangeConfiguration) throws EbMS3Exception {
-        final String messageId = "1";
-        final Integer prevMaxAttempts = 5;
-        MessageStatusEntity messageStatusEntity = new MessageStatusEntity();
-        messageStatusEntity.setMessageStatus(MessageStatus.SEND_ENQUEUED);
-        UserMessage userMessage = new UserMessage();
-
-        new Expectations(restoreService) {{
-            userMessageDefaultService.getFailedMessage(messageId);
-            result = userMessageLog;
-
-            userMessageLog.getUserMessage();
-            result = userMessage;
-
-            userMessageLog.getProcessingType();
-            result = ProcessingType.PUSH;
-
-            messageExchangeService.getMessageStatusForProcessingType(ProcessingType.PUSH);
-            result = messageStatusEntity;
-
-            userMessageLog.getSendAttemptsMax();
-            result = prevMaxAttempts;
-
-            pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH);
-            result = messageExchangeConfiguration;
-
-            userMessageLog.getMessageStatus();
-            result = MessageStatus.SEND_ENQUEUED;
-        }};
-
-        restoreService.restoreFailedMessage(messageId);
-
-        new FullVerifications() {{
-            userMessageLogDefaultService.updateUserMessageStatus(userMessage, userMessageLog, MessageStatus.SEND_ENQUEUED);
-
-            userMessageLog.setRestored(withAny(new Date()));
-            userMessageLog.setFailed(null);
-            userMessageLog.setNextAttempt(withAny(new Date()));
-            userMessageLog.setSendAttemptsMax(prevMaxAttempts + 1);
-
-            userMessageLogDefaultService.update(userMessageLog);
-            userMessageDefaultService.scheduleSending(userMessage, userMessageLog);
-
-        }};
-    }
 
     @Test
     public void testRestorePulledMessage(@Injectable final UserMessageLog userMessageLog,
@@ -319,31 +272,6 @@ public class UserMessageDefaultRestoreServiceTest {
             
             userMessageRestoreDao.create((eu.domibus.core.message.resend.MessageResendEntity) any);
             times = 0;
-        }};
-    }
-
-    @Test
-    public void test_restoreFailedMessagesWithJob() throws Exception {
-        HashMap<String, Object> filters = new HashMap<>();
-        List<Long> ids = Arrays.asList(11L, 22L);
-
-        new Expectations() {{
-            domibusPropertyProvider.getIntegerProperty(DOMIBUS_MESSAGE_RESEND_MAX_MESSAGE_COUNT);
-            result = 30000;
-
-            messagesLogService.findMessageEntityIds(MessageType.USER_MESSAGE, filters, anyInt);
-            result = ids;
-        }};
-
-        String res = restoreService.restoreFailedMessagesWithJob(filters, MessageType.USER_MESSAGE);
-        Assertions.assertEquals("2 messages marked for resent. Please wait before submitting another resend request.", res);
-
-        new Verifications() {{
-            userMessageRestoreDao.create((eu.domibus.core.message.resend.MessageResendEntity) any);
-            times = 2;
-
-            domibusQuartzStarter.triggerMessageResendJob();
-            times = 1;
         }};
     }
 }

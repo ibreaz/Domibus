@@ -1,6 +1,9 @@
 package eu.domibus.web.rest;
 
+import eu.domibus.api.model.MessageStatus;
+import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.common.MSHRole;
+import eu.domibus.common.MessageDaoTestUtil;
 import eu.domibus.core.ebms3.receiver.MSHWebservice;
 import eu.domibus.core.plugin.BackendConnectorProvider;
 import eu.domibus.plugin.BackendConnector;
@@ -11,12 +14,22 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 
 import jakarta.xml.soap.SOAPMessage;
 
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.UUID;
+
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /**
@@ -41,7 +54,12 @@ class MessageResourceIT extends BaseResourceIT {
     @Autowired
     SoapMessageSecurityUtil soapMessageSecurityUtil;
 
+    @Autowired
+    MessageDaoTestUtil messageDaoTestUtil;
+
     private final String messageId = "43bb6883-77d2-4a41-bac4-52a485d50084@domibus.eu";
+    private final String TEST_ENDPOINT_RESOURCE = "/rest/internal/admin/message";
+    private final String TEST_ENDPOINT_RESTORE_MESSAGE = TEST_ENDPOINT_RESOURCE + "/restore";
 
     @BeforeEach
     void before() throws Exception {
@@ -125,4 +143,112 @@ class MessageResourceIT extends BaseResourceIT {
         String content = result.getResponse().getContentAsString();
         Assertions.assertNotNull(content);
     }
+
+    @Test
+    void resend_failed_message_ok() throws Exception {
+        Date startDate = new Date();
+        UserMessageLog failedMessageLog = messageDaoTestUtil.createUserMessageAndUserMessageLog(UUID.randomUUID().toString(), startDate, eu.domibus.api.model.MSHRole.SENDING, MessageStatus.SEND_FAILURE, true, MessageDaoTestUtil.DEFAULT_MPC, null);
+        String failedId = failedMessageLog.getUserMessage().getMessageId();
+
+        try {
+            mockMvc.perform(put(TEST_ENDPOINT_RESTORE_MESSAGE)
+                            .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
+                            .with(csrfCookie())
+                            .param("messageId", failedId)
+                    )
+                    .andExpect(status().is2xxSuccessful())
+                    .andReturn();
+
+            Date endDate = new Date();
+            Date nextAttempt = userMessageLogDao.findByMessageId(failedId).getNextAttempt();
+            assertNotNull(nextAttempt);
+            assertFalse(nextAttempt.before(startDate), "nextAttempt should not be before startDate");
+            assertFalse(nextAttempt.after(endDate), "nextAttempt should not be after endDate");
+        } finally {
+            itTestsService.deleteAllMessages(failedId);
+        }
+    }
+
+    @Test
+    void resend_waiting_for_retry_message_ok() throws Exception {
+        Date currentDate = new Date();
+        UserMessageLog wfrMessageLog = messageDaoTestUtil.createUserMessageAndUserMessageLog(UUID.randomUUID().toString(), currentDate, eu.domibus.api.model.MSHRole.SENDING, MessageStatus.WAITING_FOR_RETRY, true, MessageDaoTestUtil.DEFAULT_MPC, null);
+        String wfrId = wfrMessageLog.getUserMessage().getMessageId();
+
+        Date startDate = new Date();
+        String previousDelayValue = domibusPropertyProvider.getProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES);
+        try {
+            // Delay is considered from the last modification, which is actually now
+            domibusPropertyProvider.setProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, "0");
+            mockMvc.perform(put(TEST_ENDPOINT_RESTORE_MESSAGE)
+                            .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
+                            .with(csrfCookie())
+                            .param("messageId", wfrId)
+                    )
+                    .andExpect(status().is2xxSuccessful())
+                    .andReturn();
+
+            Date endDate = new Date();
+            Date nextAttempt = userMessageLogDao.findByMessageId(wfrId).getNextAttempt();
+            assertNotNull(nextAttempt);
+            assertFalse(nextAttempt.before(startDate), "nextAttempt should not be before startDate");
+            assertFalse(nextAttempt.after(endDate), "nextAttempt should not be after endDate");
+        } finally {
+            domibusPropertyProvider.setProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, previousDelayValue);
+            itTestsService.deleteAllMessages(wfrId);
+        }
+    }
+
+    @Test
+    void resend_waiting_for_retry_message_error() throws Exception {
+        Date currentDate = new Date();
+        UserMessageLog wfrMessageLog = messageDaoTestUtil.createUserMessageAndUserMessageLog(UUID.randomUUID().toString(), currentDate, eu.domibus.api.model.MSHRole.SENDING, MessageStatus.WAITING_FOR_RETRY, true, MessageDaoTestUtil.DEFAULT_MPC, null);
+        String wfrId = wfrMessageLog.getUserMessage().getMessageId();
+
+        try {
+            MvcResult result = mockMvc.perform(put(TEST_ENDPOINT_RESTORE_MESSAGE)
+                            .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
+                            .with(csrfCookie())
+                            .param("messageId", wfrId)
+                    )
+                    .andExpect(status().is5xxServerError())
+                    .andReturn();
+
+            String resultString = result.getResponse().getContentAsString();
+            assertTrue(resultString.matches(".*You have to wait.*minutes before resending the message.*"));
+        } finally {
+            itTestsService.deleteAllMessages(wfrId);
+        }
+    }
+
+    @Test
+    void resend_enqueued_message_ok() throws Exception {
+        UserMessageLog enqueuedMessageLog = messageDaoTestUtil.createUserMessageAndUserMessageLog(UUID.randomUUID().toString(), Date.from(ZonedDateTime.now(ZoneOffset.UTC).minusDays(1).toInstant()), eu.domibus.api.model.MSHRole.SENDING, MessageStatus.SEND_ENQUEUED, true, MessageDaoTestUtil.DEFAULT_MPC, null);
+        String enqueuedId = enqueuedMessageLog.getUserMessage().getMessageId();
+
+        String previousDelayValue = domibusPropertyProvider.getProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES);
+        try {
+            // Delay is considered from the last modification, which is actually now
+            domibusPropertyProvider.setProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, "0");
+            mockMvc.perform(put(TEST_ENDPOINT_RESTORE_MESSAGE)
+                            .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
+                            .with(csrfCookie())
+                            .param("messageId", enqueuedId)
+                    )
+                    .andExpect(status().is2xxSuccessful())
+                    .andReturn();
+
+            Date nextAttempt = userMessageLogDao.findByMessageId(enqueuedId).getNextAttempt();
+            assertNotNull(nextAttempt);
+        } finally {
+            domibusPropertyProvider.setProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, previousDelayValue);
+            itTestsService.deleteAllMessages(enqueuedId);
+        }
+    }
+
+
+
+    // TODO IB add IT for Resend directly a list of failed messages
+
+    // TODO IB add IT for Resend all failed messages using a filter. Uses TB_MESSAGES_TO_RESEND table and the MessageResendJob
 }

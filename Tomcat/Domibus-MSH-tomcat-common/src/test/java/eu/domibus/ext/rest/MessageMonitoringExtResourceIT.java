@@ -225,8 +225,8 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
                 .andExpect(status().is2xxSuccessful())
                 .andReturn();
         // then
-        String message = result.getResponse().getContentAsString();
-        assertTrue(message.matches(".*2 messages marked for resent.*"));
+        String resultString = result.getResponse().getContentAsString();
+        assertTrue(resultString.matches(".*2 messages marked for resent.*"));
     }
 
     @Test
@@ -244,8 +244,8 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
                 .andReturn();
 
         // then
-        String message = result.getResponse().getContentAsString();
-        assertTrue(message.matches(".*'From date' is after 'To date'.*"));
+        String resultString = result.getResponse().getContentAsString();
+        assertTrue(resultString.matches(".*'From date' is after 'To date'.*"));
     }
 
     @Test
@@ -312,8 +312,8 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
                 .andReturn();
 
         // then
-        String message = result.getResponse().getContentAsString();
-        assertTrue(message.matches(".*You have to wait.*minutes before resending the message.*"));
+        String resultString = result.getResponse().getContentAsString();
+        assertTrue(resultString.matches(".*You have to wait.*minutes before resending the message.*"));
 
         itTestsService.resetBackJmsManager(originalJmsManager);
     }
@@ -414,6 +414,33 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
         assertFalse(nextAttempt.before(startDate), "nextAttempt should not be before startDate");
         assertFalse(nextAttempt.after(endDate), "nextAttempt should not be after endDate");
 
+
+        itTestsService.resetBackJmsManager(originalJmsManager);
+    }
+
+    @Test
+    public void failed_resend_error() throws Exception {
+        assertNull(uml2_enqueued.getNextAttempt());
+        Object originalJmsManager = itTestsService.getOriginalJmsManager();
+        itTestsService.setJmsManager(new JMSManagerImpl() {
+            @Override
+            public void sendMessageToQueue(JmsMessage message, Queue destination) {
+                LOG.info("Jms override [{}] [{}]", message, destination);
+
+            }
+        });
+
+        // when
+        MvcResult result = mockMvc.perform(put(TEST_ENDPOINT_FAILED_RESEND, uml2_enqueued.getUserMessage().getMessageId())
+                        .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
+                        .with(csrfCookie()))
+                .andExpect(status().is4xxClientError())
+                .andReturn();
+
+        // then
+        String resultString = result.getResponse().getContentAsString();
+        String messageId = uml2_enqueued.getUserMessage().getMessageId();
+        assertTrue(resultString.matches(".*Message \\[" + messageId + "\\] status is not \\[" + MessageStatus.SEND_FAILURE + "\\].*"));
 
         itTestsService.resetBackJmsManager(originalJmsManager);
     }

@@ -61,9 +61,10 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
     public static final String TEST_ENDPOINT_FAILED = TEST_ENDPOINT_RESOURCE + "/failed";
     public static final String TEST_ENDPOINT_FAILED_DELETE = TEST_ENDPOINT_FAILED + "/{messageId}";
     public static final String TEST_ENDPOINT_FAILED_ELAPSED = TEST_ENDPOINT_FAILED + "/{messageId}/elapsedtime";
-    public static final String TEST_ENDPOINT_ENQUEUED_SEND = TEST_ENDPOINT_RESOURCE + "/enqueued/{messageId}/send";
-    public static final String TEST_ENDPOINT_WFR_SEND = TEST_ENDPOINT_RESOURCE + "/waiting/{messageId}/send";
-    public static final String TEST_ENDPOINT_RESTORE = TEST_ENDPOINT_RESOURCE + "/failed/restore";
+    public static final String TEST_ENDPOINT_ENQUEUED_RESEND = TEST_ENDPOINT_RESOURCE + "/enqueued/{messageId}/send";
+    public static final String TEST_ENDPOINT_WFR_RESEND = TEST_ENDPOINT_RESOURCE + "/waiting/{messageId}/send";
+    public static final String TEST_ENDPOINT_RESEND_INTERVAL = TEST_ENDPOINT_RESOURCE + "/failed/restore";
+    public static final String TEST_ENDPOINT_FAILED_RESEND = TEST_ENDPOINT_RESOURCE + "/failed/{messageId}/restore";
     public static final String TEST_ENDPOINT_ATTEMPTS = TEST_ENDPOINT_RESOURCE + "/{messageId}/attempts";
 
 
@@ -206,7 +207,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
     }
 
     @Test
-    public void restoreFailedMessagesWithinInterval_ok() throws Exception {
+    public void resend_failed_messages_within_interval_ok() throws Exception {
         FailedMessagesCriteriaRO failedMessagesCriteriaRO = new FailedMessagesCriteriaRO();
         uml1_failed.setMshRole(mshRoleDao.findOrCreate(MSHRole.SENDING));
         userMessageLogDao.update(uml1_failed);
@@ -216,7 +217,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
         failedMessagesCriteriaRO.setFromDate(startDate);
         failedMessagesCriteriaRO.setToDate(endDate);
         // when
-        MvcResult result = mockMvc.perform(post(TEST_ENDPOINT_RESTORE)
+        MvcResult result = mockMvc.perform(post(TEST_ENDPOINT_RESEND_INTERVAL)
                         .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
                         .with(csrfCookie())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -229,12 +230,12 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
     }
 
     @Test
-    public void restoreFailedMessages_toDateTooEarly() throws Exception {
+    public void resend_failed_messages_to_date_too_early() throws Exception {
         FailedMessagesCriteriaRO failedMessagesCriteriaRO = new FailedMessagesCriteriaRO();
         failedMessagesCriteriaRO.setFromDate("2005-01-01");
         failedMessagesCriteriaRO.setToDate("2000-01-01");
         // when
-        MvcResult result = mockMvc.perform(post(TEST_ENDPOINT_RESTORE)
+        MvcResult result = mockMvc.perform(post(TEST_ENDPOINT_RESEND_INTERVAL)
                         .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
                         .with(csrfCookie())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -292,7 +293,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
     }
 
     @Test
-    public void enqueued_send_error() throws Exception {
+    public void enqueued_resend_error() throws Exception {
         assertNull(uml2_enqueued.getNextAttempt());
         Object originalJmsManager = itTestsService.getOriginalJmsManager();
         itTestsService.setJmsManager(new JMSManagerImpl() {
@@ -304,7 +305,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
         });
 
         // when
-        MvcResult result = mockMvc.perform(put(TEST_ENDPOINT_ENQUEUED_SEND, uml2_enqueued.getUserMessage().getMessageId())
+        MvcResult result = mockMvc.perform(put(TEST_ENDPOINT_ENQUEUED_RESEND, uml2_enqueued.getUserMessage().getMessageId())
                         .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
                         .with(csrfCookie()))
                 .andExpect(status().is4xxClientError())
@@ -318,7 +319,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
     }
 
     @Test
-    public void enqueued_send_ok() throws Exception {
+    public void enqueued_resend_ok() throws Exception {
         assertNull(uml2_enqueued.getNextAttempt());
         Object originalJmsManager = itTestsService.getOriginalJmsManager();
         itTestsService.setJmsManager(new JMSManagerImpl() {
@@ -334,7 +335,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
             domibusPropertyProvider.setProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, "0");
 
             // when
-            MvcResult result = mockMvc.perform(put(TEST_ENDPOINT_ENQUEUED_SEND, uml2_enqueued.getUserMessage().getMessageId())
+            MvcResult result = mockMvc.perform(put(TEST_ENDPOINT_ENQUEUED_RESEND, uml2_enqueued.getUserMessage().getMessageId())
                             .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
                             .with(csrfCookie()))
                     .andExpect(status().is2xxSuccessful())
@@ -350,7 +351,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
     }
 
     @Test
-    public void waiting_for_retry_send_ok() throws Exception {
+    public void waiting_for_retry_resend_ok() throws Exception {
         Object originalJmsManager = itTestsService.getOriginalJmsManager();
         itTestsService.setJmsManager(new JMSManagerImpl() {
             @Override
@@ -366,7 +367,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
             Date startDate = new Date();
 
             // when
-            MvcResult result = mockMvc.perform(put(TEST_ENDPOINT_WFR_SEND, uml5_waiting_for_retry.getUserMessage().getMessageId())
+            MvcResult result = mockMvc.perform(put(TEST_ENDPOINT_WFR_RESEND, uml5_waiting_for_retry.getUserMessage().getMessageId())
                             .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
                             .with(csrfCookie()))
                     .andExpect(status().is2xxSuccessful())
@@ -386,7 +387,36 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
     }
 
 
-    // TODO IB add tests here for ext
+    @Test
+    public void failed_resend_ok() throws Exception {
+        assertNull(uml1_failed.getNextAttempt());
+        Object originalJmsManager = itTestsService.getOriginalJmsManager();
+        itTestsService.setJmsManager(new JMSManagerImpl() {
+            @Override
+            public void sendMessageToQueue(JmsMessage message, Queue destination) {
+                LOG.info("Jms override [{}] [{}]", message, destination);
+
+            }
+        });
+        Date startDate = new Date();
+
+        // when
+        MvcResult result = mockMvc.perform(put(TEST_ENDPOINT_FAILED_RESEND, uml1_failed.getUserMessage().getMessageId())
+                        .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
+                        .with(csrfCookie()))
+                .andExpect(status().is2xxSuccessful())
+                .andReturn();
+
+        // then
+        Date endDate = new Date();
+        Date nextAttempt = userMessageLogDao.findByMessageId(uml1_failed.getUserMessage().getMessageId()).getNextAttempt();
+        assertNotNull(nextAttempt);
+        assertFalse(nextAttempt.before(startDate), "nextAttempt should not be before startDate");
+        assertFalse(nextAttempt.after(endDate), "nextAttempt should not be after endDate");
+
+
+        itTestsService.resetBackJmsManager(originalJmsManager);
+    }
 
     @Test
     public void delete_failed_ok() throws Exception {

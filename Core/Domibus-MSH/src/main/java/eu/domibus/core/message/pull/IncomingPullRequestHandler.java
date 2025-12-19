@@ -32,6 +32,7 @@ import eu.domibus.core.message.reliability.ReliabilityChecker;
 import eu.domibus.core.message.reliability.ReliabilityMatcher;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
+import eu.domibus.core.plugin.handler.BackendMessageValidator;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.security.AuthorizationServiceImpl;
 import eu.domibus.logging.DomibusLogger;
@@ -98,6 +99,9 @@ public class IncomingPullRequestHandler implements IncomingMessageHandler {
 
     @Autowired
     private PullMessageService pullMessageService;
+
+    @Autowired
+    private BackendMessageValidator backendMessageValidator;
 
     @Override
     @Timer(clazz = IncomingPullRequestHandler.class, value = "incoming_pull_request")
@@ -187,6 +191,11 @@ public class IncomingPullRequestHandler implements IncomingMessageHandler {
             verifySecurityPolicy(messageId, pullContext, leg);
 
             final List<PartInfo> partInfoList = partInfoDao.findPartInfoByUserMessageEntityId(userMessage.getEntityId());
+            
+            // Validate payload and property profiles before preparing PULL response
+            // This ensures that messages (including drafts) are fully validated before transmission via PULL
+            backendMessageValidator.validateBeforeSending(userMessage, partInfoList, leg);
+            
             soapMessage = messageBuilder.buildSOAPMessage(userMessage, partInfoList, leg);
 
             PhaseInterceptorChain.getCurrentMessage().getExchange().put(MSHDispatcher.MESSAGE_TYPE_OUT, MessageType.USER_MESSAGE);

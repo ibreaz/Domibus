@@ -240,9 +240,6 @@ public class MessageSubmitterImpl implements MessageSubmitter {
 
             fillMpcIfNull(userMessage, legConfiguration);
 
-            backendMessageValidator.validatePayloadProfile(userMessage, partInfos, legConfiguration);
-            backendMessageValidator.validatePropertyProfile(userMessage, legConfiguration);
-
             final boolean splitAndJoin = splitAndJoinConfigurationService.useSplitAndJoin(legConfiguration);
             if (splitAndJoin) {
                 validateSplitAndJoinSubmission(userMessage, processingType);
@@ -264,6 +261,23 @@ public class MessageSubmitterImpl implements MessageSubmitter {
                 LOG.info("Message [{}] has payloads with missing content - setting status to CREATED", messageId);
                 messageStatus = MessageStatus.CREATED;
             }
+            
+            // Note: Payload and property profile validation is performed at send time (in AbstractUserMessageSender
+            // for PUSH messages and IncomingPullRequestHandler for PULL messages), not at message creation time.
+            // This allows draft messages (CREATED status) to be created with incomplete payloads and validated later.
+            
+            // REMOVED: Validation at message creation time to avoid duplicate validation
+            // Validation is now done ONLY at send time (see BackendMessageValidator.validateBeforeSending())
+            /*
+            if (messageStatus != MessageStatus.CREATED) {
+                LOG.debug("Validating payload and property profiles for message [{}] with status [{}]", messageId, messageStatus);
+                backendMessageValidator.validatePayloadProfile(userMessage, partInfos, legConfiguration);
+                backendMessageValidator.validatePropertyProfile(userMessage, legConfiguration);
+            } else {
+                LOG.debug("Skipping payload/property profile validation for draft message [{}] with status CREATED", messageId);
+            }
+            */
+            
             if (splitAndJoin) {
                 saveSplitAndJoinMessage(backendName, messageId, userMessage, partInfos, messageStatus, processingType, legConfiguration);
             } else {

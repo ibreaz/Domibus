@@ -8,6 +8,7 @@ import eu.domibus.api.message.attempt.MessageAttempt;
 import eu.domibus.api.message.attempt.MessageAttemptStatus;
 import eu.domibus.api.model.*;
 import eu.domibus.api.party.PartyNotReachableException;
+import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.pmode.PModeService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.ChainCertificateInvalidException;
@@ -30,6 +31,7 @@ import eu.domibus.core.message.reliability.ReliabilityDTOBuilder;
 import eu.domibus.core.message.reliability.ReliabilityService;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
+import eu.domibus.core.plugin.handler.BackendMessageValidator;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.util.SoapUtil;
 import eu.domibus.logging.DomibusLogger;
@@ -43,6 +45,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import jakarta.xml.soap.SOAPMessage;
 import jakarta.xml.ws.soap.SOAPFaultException;
 import java.sql.Timestamp;
+import java.util.List;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_LOOKUP_SOURCE;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY;
@@ -108,6 +111,12 @@ public abstract class AbstractUserMessageSender implements MessageSender {
 
     @Autowired
     SecurityProfileProviderImpl securityProfileProvider;
+
+    @Autowired
+    protected BackendMessageValidator backendMessageValidator;
+
+    @Autowired
+    protected PartInfoService partInfoService;
 
     @Override
     @Timer(clazz = AbstractUserMessageSender.class, value = "outgoing_user_message")
@@ -302,8 +311,32 @@ public abstract class AbstractUserMessageSender implements MessageSender {
         return null; // default security profile will be used
     }
 
-    protected void validateBeforeSending(final UserMessage userMessage) {
-        //can be overridden by child implementations
+    protected void validateBeforeSending(final UserMessage userMessage) throws EbMS3Exception {
+        // Validate payload and property profiles before sending
+        // This ensures that messages (including drafts) are fully validated before actual transmission
+        String messageId = userMessage.getMessageId();
+        getLog().debug("Validating message [{}] before sending", messageId);
+        
+        try {
+            MessageExchangeConfiguration messageExchangeConfiguration = pModeProvider.findUserMessageExchangeContext(
+                    userMessage, MSHRole.SENDING, ProcessingType.PUSH, null, null);
+            LegConfiguration legConfiguration = pModeProvider.getLegConfigurationByName(messageExchangeConfiguration.getLeg());
+            List<PartInfo> partInfos = partInfoService.findPartInfo(userMessage);
+            
+            backendMessageValidator.validateBeforeSending(userMessage, partInfos, legConfiguration);
+        } catch (EbMS3Exception e) {
+            e.setMshRole(MSHRole.SENDING);
+            throw e;
+        } catch (Exception e) {
+            getLog().error("Unexpected error during validation for message [{}]", messageId, e);
+            throw EbMS3ExceptionBuilder.getInstance()
+                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0004)
+                    .message("Validation failed before sending: " + e.getMessage())
+                    .refToMessageId(messageId)
+                    .mshRole(MSHRole.SENDING)
+                    .cause(e)
+                    .build();
+        }
     }
 
     /**

@@ -532,6 +532,29 @@ public class BackendMessageValidator {
         propertyProfileValidator.validate(userMessage, legConfiguration);
     }
 
+    /**
+     * Validates payload and property profiles before sending a message (PUSH or PULL).
+     * This ensures that messages (including drafts) are fully validated before actual transmission.
+     *
+     * @param userMessage the user message to validate
+     * @param partInfos the list of part infos (payloads)
+     * @param legConfiguration the leg configuration to validate against
+     * @throws EbMS3Exception if validation fails
+     */
+    public void validateBeforeSending(UserMessage userMessage, List<PartInfo> partInfos, LegConfiguration legConfiguration) throws EbMS3Exception {
+        String messageId = userMessage.getMessageId();
+        LOG.debug("Validating payload and property profiles for message [{}] before sending", messageId);
+        
+        try {
+            validatePayloadProfile(userMessage, partInfos, legConfiguration);
+            validatePropertyProfile(userMessage, legConfiguration);
+            LOG.debug("Payload and property profile validation successful for message [{}]", messageId);
+        } catch (EbMS3Exception e) {
+            LOG.error("Payload/property profile validation failed for message [{}] before sending", messageId, e);
+            throw e;
+        }
+    }
+
     public void validateMessageIsUnique(String messageId, MSHRole mshRole) throws DuplicateMessageException {
         MessageStatus messageStatus = userMessageLogDao.getMessageStatus(messageId, mshRole);
         if (!MessageStatus.NOT_FOUND.equals(messageStatus)) {

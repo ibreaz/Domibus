@@ -192,23 +192,6 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
         }
     }
 
-    protected Integer getMaxAttemptsConfiguration(final String legName) {
-        final LegConfiguration legConfiguration = pModeService.getLegConfiguration(legName);
-        Integer result = 1;
-        if (legConfiguration == null) {
-            LOG.warn("Could not get the leg configuration for leg with name [{}]. Using the default maxAttempts configuration [{}]", legName, result);
-        } else {
-            result = pModeServiceHelper.getMaxAttempts(legConfiguration);
-        }
-        return result;
-    }
-
-    protected Integer computeNewMaxAttempts(final UserMessageLog userMessageLog, final String legName) {
-        Integer maxAttemptsConfiguration = getMaxAttemptsConfiguration(legName);
-        // always increase maxAttempts (even when not reached by sendAttempts)
-        return userMessageLog.getSendAttemptsMax() + maxAttemptsConfiguration + 1; // max retries plus initial reattempt
-    }
-
     @Transactional
     @Override
     public void resendEnqueuedFailedOrWaitingMessage(String messageId) {

@@ -48,7 +48,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * The complete rest endpoint integration tests
  */
 @Transactional
-@TestMethodOrder(MethodOrderer.MethodName.class)  // TODO IB remove this order
 public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
 
     private final static DomibusLogger LOG = DomibusLoggerFactory.getLogger(MessageMonitoringExtResourceIT.class);

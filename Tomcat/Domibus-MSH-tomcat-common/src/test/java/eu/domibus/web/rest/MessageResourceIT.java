@@ -149,8 +149,7 @@ class MessageResourceIT extends BaseResourceIT {
         Date currentDate = new Date();
         UserMessageLog failedMessageLog = messageDaoTestUtil.createUserMessageAndUserMessageLog(UUID.randomUUID().toString(), currentDate, eu.domibus.api.model.MSHRole.SENDING, MessageStatus.SEND_FAILURE, true, MessageDaoTestUtil.DEFAULT_MPC, null);
         String failedId = failedMessageLog.getUserMessage().getMessageId();
-        Date prevNextAttempt = failedMessageLog.getNextAttempt();
-        assertNull(prevNextAttempt);
+        Date initialScheduled = failedMessageLog.getScheduled();
 
         try {
             mockMvc.perform(put(TEST_ENDPOINT_RESTORE_MESSAGE)
@@ -161,8 +160,9 @@ class MessageResourceIT extends BaseResourceIT {
                     .andExpect(status().is2xxSuccessful())
                     .andReturn();
 
-            Date nextAttempt = userMessageLogDao.findByMessageId(failedId).getNextAttempt();
-            assertNotNull(nextAttempt);
+            Date scheduled = userMessageLogDao.findByMessageId(failedId).getScheduled();
+            assertNotNull(scheduled);
+            assertNotEquals(initialScheduled, scheduled);
         } finally {
             itTestsService.deleteAllMessages(failedId);
         }
@@ -173,7 +173,8 @@ class MessageResourceIT extends BaseResourceIT {
         Date currentDate = new Date();
         UserMessageLog wfrMessageLog = messageDaoTestUtil.createUserMessageAndUserMessageLog(UUID.randomUUID().toString(), currentDate, eu.domibus.api.model.MSHRole.SENDING, MessageStatus.WAITING_FOR_RETRY, true, MessageDaoTestUtil.DEFAULT_MPC, null);
         String wfrId = wfrMessageLog.getUserMessage().getMessageId();
-        Date prevNextAttempt = wfrMessageLog.getNextAttempt();
+        Date initialScheduled = wfrMessageLog.getScheduled();
+
 
         String previousDelayValue = domibusPropertyProvider.getProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES);
         try {
@@ -187,9 +188,9 @@ class MessageResourceIT extends BaseResourceIT {
                     .andExpect(status().is2xxSuccessful())
                     .andReturn();
 
-            Date nextAttempt = userMessageLogDao.findByMessageId(wfrId).getNextAttempt();
-            assertNotNull(nextAttempt);
-            assertNotEquals(prevNextAttempt, nextAttempt);
+            Date scheduled = userMessageLogDao.findByMessageId(wfrId).getScheduled();
+            assertNotNull(scheduled);
+            assertNotEquals(initialScheduled, scheduled);
         } finally {
             domibusPropertyProvider.setProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, previousDelayValue);
             itTestsService.deleteAllMessages(wfrId);
@@ -222,6 +223,7 @@ class MessageResourceIT extends BaseResourceIT {
     void resend_enqueued_message_ok() throws Exception {
         UserMessageLog enqueuedMessageLog = messageDaoTestUtil.createUserMessageAndUserMessageLog(UUID.randomUUID().toString(), Date.from(ZonedDateTime.now(ZoneOffset.UTC).minusDays(1).toInstant()), eu.domibus.api.model.MSHRole.SENDING, MessageStatus.SEND_ENQUEUED, true, MessageDaoTestUtil.DEFAULT_MPC, null);
         String enqueuedId = enqueuedMessageLog.getUserMessage().getMessageId();
+        Date initialScheduled = enqueuedMessageLog.getScheduled();
 
         String previousDelayValue = domibusPropertyProvider.getProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES);
         try {
@@ -235,8 +237,9 @@ class MessageResourceIT extends BaseResourceIT {
                     .andExpect(status().is2xxSuccessful())
                     .andReturn();
 
-            Date nextAttempt = userMessageLogDao.findByMessageId(enqueuedId).getNextAttempt();
-            assertNotNull(nextAttempt);
+            Date scheduled = userMessageLogDao.findByMessageId(enqueuedId).getScheduled();
+            assertNotNull(scheduled);
+            assertNotEquals(initialScheduled, scheduled);
         } finally {
             domibusPropertyProvider.setProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, previousDelayValue);
             itTestsService.deleteAllMessages(enqueuedId);

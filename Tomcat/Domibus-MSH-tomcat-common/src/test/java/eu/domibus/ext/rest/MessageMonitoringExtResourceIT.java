@@ -359,6 +359,8 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
 
             }
         });
+
+        Date initialScheduled = uml2_enqueued.getScheduled();
         String previousDelayValue = domibusPropertyProvider.getProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES);
         try {
             // Delay is considered from the last modification, which is actually now
@@ -372,7 +374,9 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
                     .andReturn();
 
             // then
-            assertNotNull(userMessageLogDao.findByMessageId(uml2_enqueued.getUserMessage().getMessageId()).getNextAttempt());
+            Date scheduled = userMessageLogDao.findByMessageId(uml2_enqueued.getUserMessage().getMessageId()).getScheduled();
+            assertNotNull(scheduled);
+            assertNotEquals(initialScheduled, scheduled);
 
             itTestsService.resetBackJmsManager(originalJmsManager);
         } finally {
@@ -390,8 +394,9 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
 
             }
         });
+
+        Date initialScheduled = uml5_waiting_for_retry.getScheduled();
         String previousDelayValue = domibusPropertyProvider.getProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES);
-        Date prevNextAttempt = uml5_waiting_for_retry.getNextAttempt();
         try {
             // Delay is considered from the last modification, which is actually now
             domibusPropertyProvider.setProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, "0");
@@ -404,9 +409,9 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
                     .andReturn();
 
             // then
-            Date nextAttempt = userMessageLogDao.findByMessageId(uml5_waiting_for_retry.getUserMessage().getMessageId()).getNextAttempt();
-            assertNotNull(nextAttempt);
-            assertNotEquals(prevNextAttempt, nextAttempt);
+            Date scheduled = userMessageLogDao.findByMessageId(uml5_waiting_for_retry.getUserMessage().getMessageId()).getScheduled();
+            assertNotNull(scheduled);
+            assertNotEquals(initialScheduled, scheduled);
 
             itTestsService.resetBackJmsManager(originalJmsManager);
         } finally {
@@ -426,8 +431,8 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
 
             }
         });
-        Date prevNextAttempt = uml1_failed.getNextAttempt();
-        assertNull(prevNextAttempt);
+
+        Date initialScheduled = uml1_failed.getScheduled();
 
         // when
         MvcResult result = mockMvc.perform(put(TEST_ENDPOINT_FAILED_RESEND, uml1_failed.getUserMessage().getMessageId())
@@ -437,8 +442,9 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
                 .andReturn();
 
         // then
-        Date nextAttempt = userMessageLogDao.findByMessageId(uml1_failed.getUserMessage().getMessageId()).getNextAttempt();
-        assertNotNull(nextAttempt);
+        Date scheduled = userMessageLogDao.findByMessageId(uml1_failed.getUserMessage().getMessageId()).getScheduled();
+        assertNotNull(scheduled);
+        assertNotEquals(initialScheduled, scheduled);
 
         itTestsService.resetBackJmsManager(originalJmsManager);
     }

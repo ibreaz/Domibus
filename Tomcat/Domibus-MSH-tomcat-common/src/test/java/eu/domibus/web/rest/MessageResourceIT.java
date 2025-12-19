@@ -9,6 +9,7 @@ import eu.domibus.core.plugin.BackendConnectorProvider;
 import eu.domibus.plugin.BackendConnector;
 import eu.domibus.test.SoapMessageSecurityUtil;
 import eu.domibus.test.common.SoapSampleUtil;
+import eu.domibus.web.rest.ro.MessageLogRO;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,6 +24,8 @@ import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES;
@@ -60,6 +63,7 @@ class MessageResourceIT extends BaseResourceIT {
     private final String messageId = "43bb6883-77d2-4a41-bac4-52a485d50084@domibus.eu";
     private final String TEST_ENDPOINT_RESOURCE = "/rest/internal/admin/message";
     private final String TEST_ENDPOINT_RESTORE_MESSAGE = TEST_ENDPOINT_RESOURCE + "/restore";
+    private final String TEST_ENDPOINT_RESTORE_SELECTED_FAILED_MESSAGES = TEST_ENDPOINT_RESOURCE + "/failed/restore/selected";
 
     @BeforeEach
     void before() throws Exception {
@@ -247,8 +251,45 @@ class MessageResourceIT extends BaseResourceIT {
     }
 
 
+    @Test
+    void resend_selected_failed_messages_ok() throws Exception {
+        Date currentDate = new Date();
+        UserMessageLog failedMessageLog1 = messageDaoTestUtil.createUserMessageAndUserMessageLog(UUID.randomUUID().toString(), currentDate, eu.domibus.api.model.MSHRole.SENDING, MessageStatus.SEND_FAILURE, true, MessageDaoTestUtil.DEFAULT_MPC, null);
+        UserMessageLog failedMessageLog2 = messageDaoTestUtil.createUserMessageAndUserMessageLog(UUID.randomUUID().toString(), currentDate, eu.domibus.api.model.MSHRole.SENDING, MessageStatus.SEND_FAILURE, true, MessageDaoTestUtil.DEFAULT_MPC, null);
 
-    // TODO IB add IT for Resend directly a list of failed messages
+        String failedId1 = failedMessageLog1.getUserMessage().getMessageId();
+        String failedId2 = failedMessageLog2.getUserMessage().getMessageId();
+
+        Date initialScheduled1 = failedMessageLog1.getScheduled();
+        Date initialScheduled2 = failedMessageLog2.getScheduled();
+
+        try {
+            MessageLogRO ro1 = new MessageLogRO();
+            ro1.setMessageId(failedId1);
+            MessageLogRO ro2 = new MessageLogRO();
+            ro2.setMessageId(failedId2);
+            List<MessageLogRO> body = Arrays.asList(ro1, ro2);
+
+            mockMvc.perform(put(TEST_ENDPOINT_RESTORE_SELECTED_FAILED_MESSAGES)
+                            .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
+                            .with(csrfCookie())
+                            .content(asJsonString(body))
+                            .contentType(MediaType.APPLICATION_JSON)
+                    )
+                    .andExpect(status().is2xxSuccessful())
+                    .andReturn();
+
+            Date scheduled1 = userMessageLogDao.findByMessageId(failedId1).getScheduled();
+            assertNotNull(scheduled1);
+            assertNotEquals(initialScheduled1, scheduled1);
+
+            Date scheduled2 = userMessageLogDao.findByMessageId(failedId2).getScheduled();
+            assertNotNull(scheduled2);
+            assertNotEquals(initialScheduled2, scheduled2);
+        } finally {
+            itTestsService.deleteAllMessages(failedId1, failedId2);
+        }
+    }
 
     // TODO IB add IT for Resend all failed messages using a filter. Uses TB_MESSAGES_TO_RESEND table and the MessageResendJob
 }

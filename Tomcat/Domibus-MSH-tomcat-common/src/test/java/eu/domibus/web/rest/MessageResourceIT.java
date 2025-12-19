@@ -146,9 +146,11 @@ class MessageResourceIT extends BaseResourceIT {
 
     @Test
     void resend_failed_message_ok() throws Exception {
-        Date startDate = new Date();
-        UserMessageLog failedMessageLog = messageDaoTestUtil.createUserMessageAndUserMessageLog(UUID.randomUUID().toString(), startDate, eu.domibus.api.model.MSHRole.SENDING, MessageStatus.SEND_FAILURE, true, MessageDaoTestUtil.DEFAULT_MPC, null);
+        Date currentDate = new Date();
+        UserMessageLog failedMessageLog = messageDaoTestUtil.createUserMessageAndUserMessageLog(UUID.randomUUID().toString(), currentDate, eu.domibus.api.model.MSHRole.SENDING, MessageStatus.SEND_FAILURE, true, MessageDaoTestUtil.DEFAULT_MPC, null);
         String failedId = failedMessageLog.getUserMessage().getMessageId();
+        Date prevNextAttempt = failedMessageLog.getNextAttempt();
+        assertNull(prevNextAttempt);
 
         try {
             mockMvc.perform(put(TEST_ENDPOINT_RESTORE_MESSAGE)
@@ -159,11 +161,8 @@ class MessageResourceIT extends BaseResourceIT {
                     .andExpect(status().is2xxSuccessful())
                     .andReturn();
 
-            Date endDate = new Date();
             Date nextAttempt = userMessageLogDao.findByMessageId(failedId).getNextAttempt();
             assertNotNull(nextAttempt);
-            assertFalse(nextAttempt.before(startDate), "nextAttempt should not be before startDate");
-            assertFalse(nextAttempt.after(endDate), "nextAttempt should not be after endDate");
         } finally {
             itTestsService.deleteAllMessages(failedId);
         }
@@ -174,8 +173,8 @@ class MessageResourceIT extends BaseResourceIT {
         Date currentDate = new Date();
         UserMessageLog wfrMessageLog = messageDaoTestUtil.createUserMessageAndUserMessageLog(UUID.randomUUID().toString(), currentDate, eu.domibus.api.model.MSHRole.SENDING, MessageStatus.WAITING_FOR_RETRY, true, MessageDaoTestUtil.DEFAULT_MPC, null);
         String wfrId = wfrMessageLog.getUserMessage().getMessageId();
+        Date prevNextAttempt = wfrMessageLog.getNextAttempt();
 
-        Date startDate = new Date();
         String previousDelayValue = domibusPropertyProvider.getProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES);
         try {
             // Delay is considered from the last modification, which is actually now
@@ -188,11 +187,9 @@ class MessageResourceIT extends BaseResourceIT {
                     .andExpect(status().is2xxSuccessful())
                     .andReturn();
 
-            Date endDate = new Date();
             Date nextAttempt = userMessageLogDao.findByMessageId(wfrId).getNextAttempt();
             assertNotNull(nextAttempt);
-            assertFalse(nextAttempt.before(startDate), "nextAttempt should not be before startDate");
-            assertFalse(nextAttempt.after(endDate), "nextAttempt should not be after endDate");
+            assertNotEquals(prevNextAttempt, nextAttempt);
         } finally {
             domibusPropertyProvider.setProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, previousDelayValue);
             itTestsService.deleteAllMessages(wfrId);

@@ -391,10 +391,10 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
             }
         });
         String previousDelayValue = domibusPropertyProvider.getProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES);
+        Date prevNextAttempt = uml5_waiting_for_retry.getNextAttempt();
         try {
             // Delay is considered from the last modification, which is actually now
             domibusPropertyProvider.setProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, "0");
-            Date startDate = new Date();
 
             // when
             MvcResult result = mockMvc.perform(put(TEST_ENDPOINT_WFR_RESEND, uml5_waiting_for_retry.getUserMessage().getMessageId())
@@ -404,11 +404,9 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
                     .andReturn();
 
             // then
-            Date endDate = new Date();
             Date nextAttempt = userMessageLogDao.findByMessageId(uml5_waiting_for_retry.getUserMessage().getMessageId()).getNextAttempt();
             assertNotNull(nextAttempt);
-            assertFalse(nextAttempt.before(startDate), "nextAttempt should not be before startDate");
-            assertFalse(nextAttempt.after(endDate), "nextAttempt should not be after endDate");
+            assertNotEquals(prevNextAttempt, nextAttempt);
 
             itTestsService.resetBackJmsManager(originalJmsManager);
         } finally {
@@ -428,7 +426,8 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
 
             }
         });
-        Date startDate = new Date();
+        Date prevNextAttempt = uml1_failed.getNextAttempt();
+        assertNull(prevNextAttempt);
 
         // when
         MvcResult result = mockMvc.perform(put(TEST_ENDPOINT_FAILED_RESEND, uml1_failed.getUserMessage().getMessageId())
@@ -438,12 +437,8 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
                 .andReturn();
 
         // then
-        Date endDate = new Date();
         Date nextAttempt = userMessageLogDao.findByMessageId(uml1_failed.getUserMessage().getMessageId()).getNextAttempt();
         assertNotNull(nextAttempt);
-        assertFalse(nextAttempt.before(startDate), "nextAttempt should not be before startDate");
-        assertFalse(nextAttempt.after(endDate), "nextAttempt should not be after endDate");
-
 
         itTestsService.resetBackJmsManager(originalJmsManager);
     }

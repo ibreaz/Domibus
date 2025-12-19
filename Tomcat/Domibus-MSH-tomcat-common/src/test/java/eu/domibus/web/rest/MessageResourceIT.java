@@ -10,6 +10,8 @@ import eu.domibus.plugin.BackendConnector;
 import eu.domibus.test.SoapMessageSecurityUtil;
 import eu.domibus.test.common.SoapSampleUtil;
 import eu.domibus.web.rest.ro.MessageLogRO;
+import eu.domibus.web.rest.ro.MessageLogFilterRequestRO;
+import eu.domibus.core.message.UserMessageRestoreDao;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -60,10 +62,14 @@ class MessageResourceIT extends BaseResourceIT {
     @Autowired
     MessageDaoTestUtil messageDaoTestUtil;
 
+    @Autowired
+    UserMessageRestoreDao userMessageRestoreDao;
+
     private final String messageId = "43bb6883-77d2-4a41-bac4-52a485d50084@domibus.eu";
     private final String TEST_ENDPOINT_RESOURCE = "/rest/internal/admin/message";
     private final String TEST_ENDPOINT_RESTORE_MESSAGE = TEST_ENDPOINT_RESOURCE + "/restore";
     private final String TEST_ENDPOINT_RESTORE_SELECTED_FAILED_MESSAGES = TEST_ENDPOINT_RESOURCE + "/failed/restore/selected";
+    private final String TEST_ENDPOINT_RESTORE_FILTERED_FAILED_MESSAGES = TEST_ENDPOINT_RESOURCE + "/failed/restore/filtered";
 
     @BeforeEach
     void before() throws Exception {
@@ -291,5 +297,54 @@ class MessageResourceIT extends BaseResourceIT {
         }
     }
 
-    // TODO IB add IT for Resend all failed messages using a filter. Uses TB_MESSAGES_TO_RESEND table and the MessageResendJob
+    @Test
+    void resend_all_failed_messages_filtered_ok() throws Exception {
+        Date currentDate = new Date();
+        String originalSender = "os-" + UUID.randomUUID();
+        String finalRecipient = "fr-" + UUID.randomUUID();
+        List<UserMessageLog> created = new java.util.ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            created.add(
+                    messageDaoTestUtil.createUserMessageAndUserMessageLog(
+                            UUID.randomUUID().toString(),
+                            currentDate,
+                            eu.domibus.api.model.MSHRole.SENDING,
+                            MessageStatus.SEND_FAILURE,
+                            true,
+                            MessageDaoTestUtil.DEFAULT_MPC,
+                            null,
+                            originalSender,
+                            finalRecipient,
+                            false)
+            );
+        }
+
+        try {
+            MessageLogFilterRequestRO request = new MessageLogFilterRequestRO();
+            request.setFinalRecipient(finalRecipient);
+
+            MvcResult result = mockMvc.perform(put(TEST_ENDPOINT_RESTORE_FILTERED_FAILED_MESSAGES)
+                            .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
+                            .with(csrfCookie())
+                            .content(asJsonString(request))
+                            .contentType(MediaType.APPLICATION_JSON)
+                    )
+                    .andExpect(status().is2xxSuccessful())
+                    .andExpect(content().contentTypeCompatibleWith("text/plain"))
+                    .andReturn();
+
+            String resultString = result.getResponse().getContentAsString();
+            assertNotNull(resultString);
+            assertTrue(resultString.contains("10 messages marked for resent"));
+
+            List<Long> toRestore = userMessageRestoreDao.getMessagesToRestore();
+            for (UserMessageLog uml : created) {
+                Long id = uml.getUserMessage().getEntityId();
+                assertTrue(toRestore.contains(id));
+            }
+        } finally {
+            String[] ids = created.stream().map(uml -> uml.getUserMessage().getMessageId()).toArray(String[]::new);
+            itTestsService.deleteAllMessages(ids);
+        }
+    }
 }

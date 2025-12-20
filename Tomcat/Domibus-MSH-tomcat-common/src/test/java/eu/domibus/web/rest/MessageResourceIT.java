@@ -283,6 +283,8 @@ class MessageResourceIT extends BaseResourceIT {
                             .contentType(MediaType.APPLICATION_JSON)
                     )
                     .andExpect(status().is2xxSuccessful())
+                    .andExpect(jsonPath("$.totalSelected").value(2))
+                    .andExpect(jsonPath("$.restoredCount").value(2))
                     .andReturn();
 
             Date scheduled1 = userMessageLogDao.findByMessageId(failedId1).getScheduled();

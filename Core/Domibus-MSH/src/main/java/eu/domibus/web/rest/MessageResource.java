@@ -17,8 +17,8 @@ import eu.domibus.web.rest.ro.ErrorRO;
 import eu.domibus.web.rest.ro.MessageLogFilterRequestRO;
 import eu.domibus.web.rest.ro.MessageLogRO;
 import io.swagger.v3.oas.annotations.Operation;
+import eu.domibus.web.rest.ro.RestoreSelectedFailedMessagesResponseRO;
 import org.apache.commons.lang3.ArrayUtils;
-import org.quartz.SchedulerException;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -75,23 +75,36 @@ public class MessageResource {
         restoreService.resendEnqueuedFailedOrWaitingMessage(messageId);
     }
 
-    // TODO IB I think we need to return a class and provide as details which messages failed to be restored
+    // TODO IB test in UI
     @Operation(description = "Resend directly a list of failed messages")
     @PutMapping("/internal/admin/message/failed/restore/selected")
-    public void restoreSelectedFailedMessages(@RequestBody List<MessageLogRO> messageLogEntries) throws SchedulerException {
-        LOG.info("Restoring [{}] Selected Failed Messages...", messageLogEntries.size());
+    public ResponseEntity<RestoreSelectedFailedMessagesResponseRO> restoreSelectedFailedMessages(@RequestBody List<MessageLogRO> messageLogEntries) {
+        int total = messageLogEntries == null ? 0 : messageLogEntries.size();
+        LOG.info("Restoring [{}] Selected Failed Messages...", total);
+
+        RestoreSelectedFailedMessagesResponseRO response = new RestoreSelectedFailedMessagesResponseRO();
+        response.setTotalSelected(total);
+
+        if (total == 0) {
+            return ResponseEntity.ok(response);
+        }
+
         List<String> messageIds = messageLogEntries.stream()
-                .map(messageLogRO -> messageLogRO.getMessageId())
-                .collect(Collectors.toList());
+                .map(MessageLogRO::getMessageId)
+                .toList();
 
         for (String messageId : messageIds) {
             try {
                 LOG.debug("Restoring message with ID [{}]", messageId);
                 restoreService.restoreFailedMessage(messageId);
+                response.addRestoredMessageId(messageId);
             } catch (Exception e) {
                 LOG.error("Failed to restore message [{}]", messageId, e);
+                response.addFailedMessage(messageId, e.getMessage());
             }
         }
+
+        return ResponseEntity.ok(response);
     }
 
     // TODO IB create a class for the result of this method so that we can easily add more details in the future if needed

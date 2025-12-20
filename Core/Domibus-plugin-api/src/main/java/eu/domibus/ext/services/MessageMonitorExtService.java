@@ -4,7 +4,6 @@ import eu.domibus.common.MSHRole;
 import eu.domibus.ext.domain.MessageAttemptDTO;
 import eu.domibus.ext.exceptions.AuthenticationExtException;
 import eu.domibus.ext.exceptions.MessageMonitorExtException;
-import eu.domibus.ext.exceptions.SchedulerExtException;
 
 import java.util.List;
 
@@ -116,9 +115,8 @@ public interface MessageMonitorExtService {
      * @param failedStartDate date and time from which to restore failed messages
      * @param failedEndDate   date and time until which to restore failed messages
      * @return status of the operation.
-     * @throws SchedulerExtException Raised in case the MessageResendJob could not be triggered
      */
-    String restoreFailedMessagesDuringPeriod(String failedStartDate, String failedEndDate) throws SchedulerExtException;
+    String restoreFailedMessagesDuringPeriod(String failedStartDate, String failedEndDate);
 
     void sendPullRequest(String receiverParty, String legName) throws MessageMonitorExtException;
 

@@ -10,7 +10,6 @@ import eu.domibus.api.usermessage.UserMessageRestoreService;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.ext.exceptions.DomibusErrorCode;
 import eu.domibus.ext.exceptions.MessageExtException;
-import eu.domibus.ext.exceptions.SchedulerExtException;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.web.rest.error.ErrorHandlerService;
@@ -112,14 +111,10 @@ public class MessageResource {
             throw new MessageExtException(DomibusErrorCode.DOM_001, "This feature works only for messages in SEND_FAILURE.");
         }
 
-        try {
-            String result = restoreService.restoreFailedMessagesWithJob(filters, request.getMessageType());
-            return ResponseEntity.ok()
-                    .contentType(MediaType.parseMediaType("text/plain"))
-                    .body(result);
-        } catch (SchedulerException ex) {
-            throw new SchedulerExtException(ex);
-        }
+        String result = restoreService.restoreFailedMessagesWithJob(filters, request.getMessageType());
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("text/plain"))
+                .body(result);
     }
 
     @RequestMapping(value = "/internal/user/message/download")

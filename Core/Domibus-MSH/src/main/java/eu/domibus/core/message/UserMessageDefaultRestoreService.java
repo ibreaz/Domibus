@@ -7,7 +7,6 @@ import eu.domibus.api.messaging.MessageNotFoundException;
 import eu.domibus.api.model.*;
 import eu.domibus.api.pmode.PModeService;
 import eu.domibus.api.pmode.PModeServiceHelper;
-import eu.domibus.api.pmode.domain.LegConfiguration;
 import eu.domibus.api.usermessage.UserMessageRestoreService;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.core.audit.AuditService;
@@ -208,8 +207,8 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
         auditService.addMessageResentAudit(messageId);
     }
 
-    @Override // TODO IB SchedulerException is too technical to bubble up at this level, it should be caught at lower levels and rethrown as Domibus exception
-    public String restoreFailedMessagesDuringPeriod(String failedStartDate, String failedEndDate, String finalRecipient, String originalUser) throws SchedulerException {
+    @Override
+    public String restoreFailedMessagesDuringPeriod(String failedStartDate, String failedEndDate, String finalRecipient, String originalUser) {
         HashMap<String, Object> filters = new HashMap<>();
 
         Date startDate = dateUtil.convertFromLocalDateTime(dateUtil.getLocalDateTime(failedStartDate));
@@ -238,29 +237,34 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
 
 
     @Override
-    public String restoreFailedMessagesWithJob(Map<String, Object> filters, MessageType messageType) throws SchedulerException {
+    public String restoreFailedMessagesWithJob(Map<String, Object> filters, MessageType messageType) {
         LOG.debug("Getting message entity IDs to restore");
 
-        final int resendMaxCount = domibusPropertyProvider.getIntegerProperty(DOMIBUS_MESSAGE_RESEND_MAX_MESSAGE_COUNT);
+        try {
+            final int resendMaxCount = domibusPropertyProvider.getIntegerProperty(DOMIBUS_MESSAGE_RESEND_MAX_MESSAGE_COUNT);
 
-        // we load resendMaxCount + 1 message ids just to check if there are more than resendMaxCount messages
-        List<Long> messageEntityIds = messagesLogService.findMessageEntityIds(messageType, filters, resendMaxCount + 1);
-        if (messageEntityIds == null || messageEntityIds.isEmpty()) {
-            LOG.debug("No failed messages found to resend");
-            return "No failed messages found to resend.";
+            // we load resendMaxCount + 1 message ids just to check if there are more than resendMaxCount messages
+            List<Long> messageEntityIds = messagesLogService.findMessageEntityIds(messageType, filters, resendMaxCount + 1);
+            if (messageEntityIds == null || messageEntityIds.isEmpty()) {
+                LOG.debug("No failed messages found to resend");
+                return "No failed messages found to resend.";
+            }
+
+            boolean moreThanMax = messageEntityIds.size() > resendMaxCount;
+            if (moreThanMax) {
+                messageEntityIds.removeLast();
+            }
+
+            int markedForResendCount = triggerMessageResendJob(messageEntityIds);
+
+            if (moreThanMax) {
+                return "More than " + resendMaxCount + " failed messages found. " + markedForResendCount + " messages marked for resent. Please wait before submitting another resend request.";
+            }
+            return markedForResendCount + " messages marked for resent. Please wait before submitting another resend request.";
+        } catch (SchedulerException ex) {
+            LOG.error("Could not trigger message resend job", ex);
+            throw new UserMessageException("Could not trigger message resend job", ex);
         }
-
-        boolean moreThanMax = messageEntityIds.size() > resendMaxCount;
-        if (moreThanMax) {
-            messageEntityIds.removeLast();
-        }
-
-        int markedForResendCount = triggerMessageResendJob(messageEntityIds);
-
-        if (moreThanMax) {
-            return "More than " + resendMaxCount + " failed messages found. " + markedForResendCount + " messages marked for resent. Please wait before submitting another resend request.";
-        }
-        return markedForResendCount + " messages marked for resent. Please wait before submitting another resend request.";
     }
 
     protected int triggerMessageResendJob(List<Long> messageEntityIds) throws SchedulerException {

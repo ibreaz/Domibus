@@ -262,21 +262,29 @@ public class MessageSubmitterImpl implements MessageSubmitter {
                 messageStatus = MessageStatus.CREATED;
             }
             
-            // Note: Payload and property profile validation is performed at send time (in AbstractUserMessageSender
-            // for PUSH messages and IncomingPullRequestHandler for PULL messages), not at message creation time.
-            // This allows draft messages (CREATED status) to be created with incomplete payloads and validated later.
-            
-            // REMOVED: Validation at message creation time to avoid duplicate validation
-            // Validation is now done ONLY at send time (see BackendMessageValidator.validateBeforeSending())
-            /*
+            // Validate payload and property profiles at creation time ONLY for payloads with content
+            // Payloads without content (MISSING or with external REF) will be validated later when content arrives:
+            // - At send time for MISSING payloads that were uploaded manually
+            // - After download for REF payloads
+            // - This ensures validation happens BEFORE compression, which modifies MIME type
             if (messageStatus != MessageStatus.CREATED) {
-                LOG.debug("Validating payload and property profiles for message [{}] with status [{}]", messageId, messageStatus);
-                backendMessageValidator.validatePayloadProfile(userMessage, partInfos, legConfiguration);
+                // Filter partInfos to include only those with content (length != -1)
+                List<PartInfo> partInfosWithContent = partInfos.stream()
+                        .filter(partInfo -> partInfo.getLength() != -1)
+                        .collect(java.util.stream.Collectors.toList());
+                
+                if (!partInfosWithContent.isEmpty()) {
+                    LOG.debug("Validating payload and property profiles for message [{}] - {} payloads with content out of {} total",
+                            messageId, partInfosWithContent.size(), partInfos.size());
+                    backendMessageValidator.validatePayloadProfile(userMessage, partInfosWithContent, legConfiguration);
+                } else {
+                    LOG.debug("Skipping payload profile validation for message [{}] - no payloads with content yet", messageId);
+                }
+                
                 backendMessageValidator.validatePropertyProfile(userMessage, legConfiguration);
             } else {
                 LOG.debug("Skipping payload/property profile validation for draft message [{}] with status CREATED", messageId);
             }
-            */
             
             if (splitAndJoin) {
                 saveSplitAndJoinMessage(backendName, messageId, userMessage, partInfos, messageStatus, processingType, legConfiguration);
@@ -631,6 +639,8 @@ public class MessageSubmitterImpl implements MessageSubmitter {
         }
 
         for (PartInfo partInfo : partInfos) {
+            LOG.warn("DEBUG-FILEPATH: Checking partInfo - contentId=[{}], length=[{}], fileName=[{}]",
+                    partInfo.getHref(), partInfo.getLength(), partInfo.getFileName());
             // Check if this is a REFERENCE payload (external URL)
             if (partInfo.getLength() == -1 && isExternalReference(partInfo.getFileName())) {
                 String sourceUrl = partInfo.getFileName();

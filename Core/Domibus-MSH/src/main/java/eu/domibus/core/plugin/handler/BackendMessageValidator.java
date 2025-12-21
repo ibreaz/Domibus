@@ -533,24 +533,24 @@ public class BackendMessageValidator {
     }
 
     /**
-     * Validates payload and property profiles before sending a message (PUSH or PULL).
-     * This ensures that messages (including drafts) are fully validated before actual transmission.
+     * Validates payload profile for draft messages (status = CREATED) before sending.
+     * This is called ONLY when a draft message transitions to SEND_ENQUEUED status.
+     * Regular messages (created with content) are validated at creation time before compression.
      *
      * @param userMessage the user message to validate
-     * @param partInfos the list of part infos (payloads)
+     * @param partInfos the list of part infos (payloads) - should all have content by now
      * @param legConfiguration the leg configuration to validate against
      * @throws EbMS3Exception if validation fails
      */
-    public void validateBeforeSending(UserMessage userMessage, List<PartInfo> partInfos, LegConfiguration legConfiguration) throws EbMS3Exception {
+    public void validateDraftMessageBeforeSending(UserMessage userMessage, List<PartInfo> partInfos, LegConfiguration legConfiguration) throws EbMS3Exception {
         String messageId = userMessage.getMessageId();
-        LOG.debug("Validating payload and property profiles for message [{}] before sending", messageId);
+        LOG.debug("Validating draft message [{}] payload profile before sending", messageId);
         
         try {
             validatePayloadProfile(userMessage, partInfos, legConfiguration);
             validatePropertyProfile(userMessage, legConfiguration);
-            LOG.debug("Payload and property profile validation successful for message [{}]", messageId);
         } catch (EbMS3Exception e) {
-            LOG.error("Payload/property profile validation failed for message [{}] before sending", messageId, e);
+            LOG.error("Payload profile validation failed for draft message [{}]", messageId, e);
             throw e;
         }
     }

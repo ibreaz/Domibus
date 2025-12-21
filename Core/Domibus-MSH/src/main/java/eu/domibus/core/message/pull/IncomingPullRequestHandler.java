@@ -100,9 +100,6 @@ public class IncomingPullRequestHandler implements IncomingMessageHandler {
     @Autowired
     private PullMessageService pullMessageService;
 
-    @Autowired
-    private BackendMessageValidator backendMessageValidator;
-
     @Override
     @Timer(clazz = IncomingPullRequestHandler.class, value = "incoming_pull_request")
     @Counter(clazz = IncomingPullRequestHandler.class, value = "incoming_pull_request")
@@ -192,9 +189,7 @@ public class IncomingPullRequestHandler implements IncomingMessageHandler {
 
             final List<PartInfo> partInfoList = partInfoDao.findPartInfoByUserMessageEntityId(userMessage.getEntityId());
             
-            // Validate payload and property profiles before preparing PULL response
-            // This ensures that messages (including drafts) are fully validated before transmission via PULL
-            backendMessageValidator.validateBeforeSending(userMessage, partInfoList, leg);
+            // NOTE: Payload validation is now done at message creation time (before compression) - see MessageSubmitterImpl
             
             soapMessage = messageBuilder.buildSOAPMessage(userMessage, partInfoList, leg);
 

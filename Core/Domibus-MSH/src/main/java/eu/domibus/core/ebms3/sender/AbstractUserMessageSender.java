@@ -113,9 +113,6 @@ public abstract class AbstractUserMessageSender implements MessageSender {
     SecurityProfileProviderImpl securityProfileProvider;
 
     @Autowired
-    protected BackendMessageValidator backendMessageValidator;
-
-    @Autowired
     protected PartInfoService partInfoService;
 
     @Override
@@ -141,16 +138,8 @@ public abstract class AbstractUserMessageSender implements MessageSender {
                 .userMessage(userMessage)
                 .userMessageLog(userMessageLog);
         try {
-            try {
-                validateBeforeSending(userMessage);
-            } catch (DomibusCoreException e) {
-                getLog().error("Validation exception: message [{}] will not be send", messageId, e);
-                attempt.setError(e.getMessage());
-                attempt.setStatus(MessageAttemptStatus.ABORT);
-                // this flag is used in the final clause
-                reliabilityCheckResult = ReliabilityChecker.CheckResult.ABORT;
-                return;
-            }
+            // NOTE: Payload validation is now done at message creation time (before compression)
+            // Removed validateBeforeSending() call - see MessageSubmitterImpl
 
             final DynamicDiscoveryValueSource dynamicDiscoveryValueSource = getDynamicDiscoveryValueSource(userMessageLog.getDynamicDiscoveryValueSource());
             messageExchangeConfiguration = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH, null, dynamicDiscoveryValueSource);
@@ -311,32 +300,8 @@ public abstract class AbstractUserMessageSender implements MessageSender {
         return null; // default security profile will be used
     }
 
-    protected void validateBeforeSending(final UserMessage userMessage) throws EbMS3Exception {
-        // Validate payload and property profiles before sending
-        // This ensures that messages (including drafts) are fully validated before actual transmission
-        String messageId = userMessage.getMessageId();
-        getLog().debug("Validating message [{}] before sending", messageId);
-        
-        try {
-            MessageExchangeConfiguration messageExchangeConfiguration = pModeProvider.findUserMessageExchangeContext(
-                    userMessage, MSHRole.SENDING, ProcessingType.PUSH, null, null);
-            LegConfiguration legConfiguration = pModeProvider.getLegConfigurationByName(messageExchangeConfiguration.getLeg());
-            List<PartInfo> partInfos = partInfoService.findPartInfo(userMessage);
-            
-            backendMessageValidator.validateBeforeSending(userMessage, partInfos, legConfiguration);
-        } catch (EbMS3Exception e) {
-            e.setMshRole(MSHRole.SENDING);
-            throw e;
-        } catch (Exception e) {
-            getLog().error("Unexpected error during validation for message [{}]", messageId, e);
-            throw EbMS3ExceptionBuilder.getInstance()
-                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0004)
-                    .message("Validation failed before sending: " + e.getMessage())
-                    .refToMessageId(messageId)
-                    .mshRole(MSHRole.SENDING)
-                    .cause(e)
-                    .build();
-        }
+    protected void validateBeforeSending(final UserMessage userMessage) {
+        //can be overridden by child implementations
     }
 
     /**

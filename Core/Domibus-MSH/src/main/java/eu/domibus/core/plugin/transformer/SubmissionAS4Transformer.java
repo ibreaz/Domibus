@@ -188,7 +188,10 @@ public class SubmissionAS4Transformer implements MessageTransformer<Submission> 
             partInfo.setPayloadDatahandler(dataHandler);
             partInfo.setHref(payload.getContentId());
             partInfo.setLength(payload.getPayloadSize());
-            partInfo.setFileName(payload.getFilepath());
+            String filepath = payload.getFilepath();
+            LOG.warn("DEBUG-FILEPATH: SubmissionAS4Transformer - payload.getFilepath()=[{}] for contentId=[{}]",
+                    filepath, payload.getContentId());
+            partInfo.setFileName(filepath);
 
             Set<PartProperty> properties = new HashSet<>();
             for (final Submission.TypedProperty entry : payload.getPayloadProperties()) {

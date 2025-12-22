@@ -7,6 +7,7 @@ import eu.domibus.api.messaging.MessageNotFoundException;
 import eu.domibus.api.model.*;
 import eu.domibus.api.pmode.PModeService;
 import eu.domibus.api.pmode.PModeServiceHelper;
+import eu.domibus.api.usermessage.RestoreFailedMessagesResponse;
 import eu.domibus.api.usermessage.UserMessageRestoreService;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.core.audit.AuditService;
@@ -208,7 +209,7 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
     }
 
     @Override
-    public String restoreFailedMessagesDuringPeriod(String failedStartDate, String failedEndDate, String finalRecipient, String originalUser) {
+    public RestoreFailedMessagesResponse restoreFailedMessagesDuringPeriod(String failedStartDate, String failedEndDate, String finalRecipient, String originalUser) {
         HashMap<String, Object> filters = new HashMap<>();
 
         Date startDate = dateUtil.convertFromLocalDateTime(dateUtil.getLocalDateTime(failedStartDate));
@@ -237,37 +238,45 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
 
 
     @Override
-    public String restoreFailedMessagesWithJob(Map<String, Object> filters, MessageType messageType) {
+    public RestoreFailedMessagesResponse restoreFailedMessagesWithJob(Map<String, Object> filters, MessageType messageType) {
         LOG.debug("Getting message entity IDs to restore");
 
-        try {
-            final int resendMaxCount = domibusPropertyProvider.getIntegerProperty(DOMIBUS_MESSAGE_RESEND_MAX_MESSAGE_COUNT);
+        RestoreFailedMessagesResponse response = new RestoreFailedMessagesResponse();
+        final int resendMaxCount = domibusPropertyProvider.getIntegerProperty(DOMIBUS_MESSAGE_RESEND_MAX_MESSAGE_COUNT);
+        response.setMaxLimit(resendMaxCount);
 
-            // we load resendMaxCount + 1 message ids just to check if there are more than resendMaxCount messages
-            List<Long> messageEntityIds = messagesLogService.findMessageEntityIds(messageType, filters, resendMaxCount + 1);
-            if (messageEntityIds == null || messageEntityIds.isEmpty()) {
-                LOG.debug("No failed messages found to resend");
-                return "No failed messages found to resend.";
-            }
-
-            boolean moreThanMax = messageEntityIds.size() > resendMaxCount;
-            if (moreThanMax) {
-                messageEntityIds.removeLast();
-            }
-
-            int markedForResendCount = triggerMessageResendJob(messageEntityIds);
-
-            if (moreThanMax) {
-                return "More than " + resendMaxCount + " failed messages found. " + markedForResendCount + " messages marked for resent. Please wait before submitting another resend request.";
-            }
-            return markedForResendCount + " messages marked for resent. Please wait before submitting another resend request.";
-        } catch (SchedulerException ex) {
-            LOG.error("Could not trigger message resend job", ex);
-            throw new UserMessageException("Could not trigger message resend job", ex);
+        // we load resendMaxCount + 1 message ids just to check if there are more than resendMaxCount messages
+        List<Long> messageEntityIds = messagesLogService.findMessageEntityIds(messageType, filters, resendMaxCount + 1);
+        if (messageEntityIds == null || messageEntityIds.isEmpty()) {
+            LOG.debug("No failed messages found to resend");
+            response.setMessage("No failed messages found to resend.");
+            response.setMoreThanMax(false);
+            response.setTotalMessagesToResend(0);
+            response.setMarkedCount(0);
+            response.setFailedCount(0);
+            response.setJobTriggered(false);
+            return response;
         }
+
+        boolean moreThanMax = messageEntityIds.size() > resendMaxCount;
+        response.setMoreThanMax(moreThanMax);
+        if (moreThanMax) {
+            messageEntityIds.removeLast();
+        }
+
+        response.setTotalMessagesToResend(messageEntityIds.size());
+
+        triggerMessageResendJob(messageEntityIds, response);
+
+        if (moreThanMax) {
+            response.setMessage("More than " + resendMaxCount + " failed messages found. " + response.getMarkedCount() + " messages marked for resent. Please wait before submitting another resend request.");
+        } else {
+            response.setMessage(response.getMarkedCount() + " messages marked for resent. Please wait before submitting another resend request.");
+        }
+        return response;
     }
 
-    protected int triggerMessageResendJob(List<Long> messageEntityIds) throws SchedulerException {
+    protected void triggerMessageResendJob(List<Long> messageEntityIds, RestoreFailedMessagesResponse response) {
         int failedCount = 0;
         int markedForResendCount = 0;
         for (Long entityId : messageEntityIds) {
@@ -287,8 +296,15 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
             LOG.info("All [{}] failed messages were enqueued for restoring successfully.", messageEntityIds.size());
         }
 
-        domibusQuartzStarter.triggerMessageResendJob();
+        response.setMarkedCount(markedForResendCount);
+        response.setFailedCount(failedCount);
 
-        return markedForResendCount;
+        try {
+            domibusQuartzStarter.triggerMessageResendJob();
+            response.setJobTriggered(true);
+        } catch (SchedulerException ex) {
+            LOG.error("Could not trigger message resend job", ex);
+            response.setJobTriggered(false);
+        }
     }
 }

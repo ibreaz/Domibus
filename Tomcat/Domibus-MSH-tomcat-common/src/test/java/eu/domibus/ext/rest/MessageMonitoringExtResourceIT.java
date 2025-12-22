@@ -42,7 +42,7 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /**
  * The complete rest endpoint integration tests
@@ -268,17 +268,21 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
         String endDate = ZonedDateTime.now(ZoneOffset.UTC).plusHours(2).format(hourFormatter);
         failedMessagesCriteriaRO.setFromDate(startDate);
         failedMessagesCriteriaRO.setToDate(endDate);
-        // when
-        MvcResult result = mockMvc.perform(post(TEST_ENDPOINT_RESEND_INTERVAL)
+
+        mockMvc.perform(post(TEST_ENDPOINT_RESEND_INTERVAL)
                         .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
                         .with(csrfCookie())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(asJsonString(failedMessagesCriteriaRO)))
                 .andExpect(status().is2xxSuccessful())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON_VALUE))
+                .andExpect(jsonPath("$.message").value("3 messages marked for resent. Please wait before submitting another resend request."))
+                .andExpect(jsonPath("$.totalMessagesToResend").value(3))
+                .andExpect(jsonPath("$.markedCount").value(3))
+                .andExpect(jsonPath("$.failedCount").value(0))
+                .andExpect(jsonPath("$.moreThanMax").value(false))
+                .andExpect(jsonPath("$.jobTriggered").value(true))
                 .andReturn();
-        // then
-        String resultString = result.getResponse().getContentAsString();
-        assertTrue(resultString.matches(".*3 messages marked for resent.*"));
     }
 
     @Test
@@ -289,17 +293,21 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
         String endDate = ZonedDateTime.now(ZoneOffset.UTC).plusHours(4).format(hourFormatter);
         failedMessagesCriteriaRO.setFromDate(startDate);
         failedMessagesCriteriaRO.setToDate(endDate);
-        // when
-        MvcResult result = mockMvc.perform(post(TEST_ENDPOINT_RESEND_INTERVAL)
+
+        mockMvc.perform(post(TEST_ENDPOINT_RESEND_INTERVAL)
                         .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
                         .with(csrfCookie())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(asJsonString(failedMessagesCriteriaRO)))
                 .andExpect(status().is2xxSuccessful())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON_VALUE))
+                .andExpect(jsonPath("$.message").value("No failed messages found to resend."))
+                .andExpect(jsonPath("$.totalMessagesToResend").value(0))
+                .andExpect(jsonPath("$.markedCount").value(0))
+                .andExpect(jsonPath("$.failedCount").value(0))
+                .andExpect(jsonPath("$.moreThanMax").value(false))
+                .andExpect(jsonPath("$.jobTriggered").value(false))
                 .andReturn();
-        // then
-        String resultString = result.getResponse().getContentAsString();
-        assertTrue(resultString.matches(".*No failed messages found to resend.*"));
     }
 
     @Test

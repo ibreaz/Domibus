@@ -2,6 +2,7 @@ package eu.domibus.ext.services;
 
 import eu.domibus.common.MSHRole;
 import eu.domibus.ext.domain.MessageAttemptDTO;
+import eu.domibus.ext.domain.RestoreFailedMessagesResponseDTO;
 import eu.domibus.ext.exceptions.AuthenticationExtException;
 import eu.domibus.ext.exceptions.MessageMonitorExtException;
 
@@ -116,7 +117,7 @@ public interface MessageMonitorExtService {
      * @param failedEndDate   date and time until which to restore failed messages
      * @return status of the operation.
      */
-    String restoreFailedMessagesDuringPeriod(String failedStartDate, String failedEndDate);
+    RestoreFailedMessagesResponseDTO restoreFailedMessagesDuringPeriod(String failedStartDate, String failedEndDate);
 
     void sendPullRequest(String receiverParty, String legName) throws MessageMonitorExtException;
 

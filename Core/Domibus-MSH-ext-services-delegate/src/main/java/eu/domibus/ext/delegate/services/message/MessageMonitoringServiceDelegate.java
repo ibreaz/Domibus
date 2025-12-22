@@ -10,10 +10,12 @@ import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.pmode.PModeException;
 import eu.domibus.api.pull.PullRequestSenderService;
 import eu.domibus.api.security.AuthUtils;
+import eu.domibus.api.usermessage.RestoreFailedMessagesResponse;
 import eu.domibus.api.usermessage.UserMessageRestoreService;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.ext.delegate.mapper.MessageExtMapper;
 import eu.domibus.ext.domain.MessageAttemptDTO;
+import eu.domibus.ext.domain.RestoreFailedMessagesResponseDTO;
 import eu.domibus.ext.exceptions.AuthenticationExtException;
 import eu.domibus.ext.exceptions.DomibusDateTimeExtException;
 import eu.domibus.ext.exceptions.MessageMonitorExtException;
@@ -100,10 +102,11 @@ public class MessageMonitoringServiceDelegate implements MessageMonitorExtServic
     }
 
     @Override
-    public String restoreFailedMessagesDuringPeriod(String failedStartDate, String failedEndDate) {
+    public RestoreFailedMessagesResponseDTO restoreFailedMessagesDuringPeriod(String failedStartDate, String failedEndDate) {
         String originalUser = getOriginalUserOrNullIfAdmin();
         try {
-            return restoreService.restoreFailedMessagesDuringPeriod(failedStartDate, failedEndDate, null, originalUser);
+            RestoreFailedMessagesResponse response = restoreService.restoreFailedMessagesDuringPeriod(failedStartDate, failedEndDate, null, originalUser);
+            return messageExtMapper.restoreFailedMessagesResponseToDTO(response);
         } catch (UserMessageException e) {
             throw new UserMessageExtException(e);
         } catch (DomibusDateTimeException e) {

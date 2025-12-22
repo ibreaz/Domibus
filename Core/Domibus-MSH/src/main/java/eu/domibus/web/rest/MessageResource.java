@@ -18,6 +18,7 @@ import eu.domibus.web.rest.ro.MessageLogFilterRequestRO;
 import eu.domibus.web.rest.ro.MessageLogRO;
 import io.swagger.v3.oas.annotations.Operation;
 import eu.domibus.web.rest.ro.RestoreSelectedFailedMessagesResponseRO;
+import eu.domibus.api.usermessage.RestoreFailedMessagesResponse;
 import org.apache.commons.lang3.ArrayUtils;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpStatus;
@@ -28,7 +29,6 @@ import org.springframework.web.bind.annotation.*;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
-import java.util.stream.Collectors;
 
 /**
  * Created by musatmi on 10/05/2017.
@@ -107,10 +107,9 @@ public class MessageResource {
         return ResponseEntity.ok(response);
     }
 
-    // TODO IB create a class for the result of this method so that we can easily add more details in the future if needed
     @Operation(description = "Resend all failed messages using a filter. Uses TB_MESSAGES_TO_RESEND table and the MessageResendJob")
-    @PutMapping(value = "/internal/admin/message/failed/restore/filtered", produces = "text/plain")
-    public ResponseEntity<String> restoreFilteredFailedMessages(@RequestBody MessageLogFilterRequestRO request) {
+    @PutMapping(value = "/internal/admin/message/failed/restore/filtered")
+    public ResponseEntity<RestoreFailedMessagesResponse> restoreFilteredFailedMessages(@RequestBody MessageLogFilterRequestRO request) {
         LOG.debug("Resend all failed messages with filter");
 
         HashMap<String, Object> filters = requestFilterUtils.createFilterMap(request);
@@ -124,10 +123,8 @@ public class MessageResource {
             throw new MessageExtException(DomibusErrorCode.DOM_001, "This feature works only for messages in SEND_FAILURE.");
         }
 
-        String result = restoreService.restoreFailedMessagesWithJob(filters, request.getMessageType());
-        return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType("text/plain"))
-                .body(result);
+        RestoreFailedMessagesResponse result = restoreService.restoreFailedMessagesWithJob(filters, request.getMessageType());
+        return ResponseEntity.ok(result);
     }
 
     @RequestMapping(value = "/internal/user/message/download")

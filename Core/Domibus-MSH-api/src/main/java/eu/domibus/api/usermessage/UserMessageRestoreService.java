@@ -42,9 +42,9 @@ public interface UserMessageRestoreService {
      * @param failedEndDate   date and time until which to restore failed messages
      * @param finalRecipient  final recipient of failed message
      * @param originalUser    original user of failed message
-     * @return the status of the operation
+     * @return details about the messages marked for resend/restore and job triggering
      */
-    String restoreFailedMessagesDuringPeriod(String failedStartDate, String failedEndDate, String finalRecipient, String originalUser);
+    RestoreFailedMessagesResponse restoreFailedMessagesDuringPeriod(String failedStartDate, String failedEndDate, String finalRecipient, String originalUser);
 
     /**
      * Restore all failed messages with the given filter and message type with the help of the MessageResendJob
@@ -52,5 +52,5 @@ public interface UserMessageRestoreService {
      * @param filters       filter parameters
      * @param messageType   message type
      */
-    String restoreFailedMessagesWithJob(Map<String, Object> filters, MessageType messageType);
+    RestoreFailedMessagesResponse restoreFailedMessagesWithJob(Map<String, Object> filters, MessageType messageType);
 }

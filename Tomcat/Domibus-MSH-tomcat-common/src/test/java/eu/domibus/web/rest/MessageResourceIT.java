@@ -325,19 +325,21 @@ class MessageResourceIT extends BaseResourceIT {
             MessageLogFilterRequestRO request = new MessageLogFilterRequestRO();
             request.setFinalRecipient(finalRecipient);
 
-            MvcResult result = mockMvc.perform(put(TEST_ENDPOINT_RESTORE_FILTERED_FAILED_MESSAGES)
+            mockMvc.perform(put(TEST_ENDPOINT_RESTORE_FILTERED_FAILED_MESSAGES)
                             .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
                             .with(csrfCookie())
                             .content(asJsonString(request))
                             .contentType(MediaType.APPLICATION_JSON)
                     )
                     .andExpect(status().is2xxSuccessful())
-                    .andExpect(content().contentTypeCompatibleWith("text/plain"))
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON_VALUE))
+                    .andExpect(jsonPath("$.message").value("10 messages marked for resent. Please wait before submitting another resend request."))
+                    .andExpect(jsonPath("$.totalMessagesToResend").value(10))
+                    .andExpect(jsonPath("$.markedCount").value(10))
+                    .andExpect(jsonPath("$.failedCount").value(0))
+                    .andExpect(jsonPath("$.moreThanMax").value(false))
+                    .andExpect(jsonPath("$.jobTriggered").value(true))
                     .andReturn();
-
-            String resultString = result.getResponse().getContentAsString();
-            assertNotNull(resultString);
-            assertTrue(resultString.contains("10 messages marked for resent"));
 
             List<Long> toRestore = userMessageRestoreDao.getMessagesToRestore();
             for (UserMessageLog uml : created) {

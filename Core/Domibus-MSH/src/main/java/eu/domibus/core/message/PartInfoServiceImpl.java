@@ -17,8 +17,8 @@ import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
 import eu.domibus.core.payload.persistence.PayloadPersistenceHelper;
-import eu.domibus.core.spi.util.DeleteFolderResult;
 import eu.domibus.core.spi.payload.DomibusPayloadManagerSpi;
+import eu.domibus.core.spi.util.DeleteFolderResult;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
@@ -68,6 +68,8 @@ public class PartInfoServiceImpl implements PartInfoService {
     private final UserMessageDao userMessageDao;
     private final eu.domibus.core.pmode.provider.PModeProvider pModeProvider;
     private final eu.domibus.core.plugin.handler.BackendMessageValidator backendMessageValidator;
+    private final eu.domibus.core.plugin.notification.BackendNotificationService backendNotificationService;
+    private final UserMessageLogDao userMessageLogDao;
 
     public PartInfoServiceImpl(
             PartInfoDao partInfoDao,
@@ -78,7 +80,9 @@ public class PartInfoServiceImpl implements PartInfoService {
             TsidUtil tsidUtil,
             UserMessageDao userMessageDao,
             eu.domibus.core.pmode.provider.PModeProvider pModeProvider,
-            eu.domibus.core.plugin.handler.BackendMessageValidator backendMessageValidator) {
+            eu.domibus.core.plugin.handler.BackendMessageValidator backendMessageValidator,
+            eu.domibus.core.plugin.notification.BackendNotificationService backendNotificationService,
+            UserMessageLogDao userMessageLogDao) {
         this.partInfoDao = partInfoDao;
         this.domainContextProvider = domainContextProvider;
         this.domibusPropertyProvider = domibusPropertyProvider;
@@ -88,6 +92,8 @@ public class PartInfoServiceImpl implements PartInfoService {
         this.userMessageDao = userMessageDao;
         this.pModeProvider = pModeProvider;
         this.backendMessageValidator = backendMessageValidator;
+        this.backendNotificationService = backendNotificationService;
+        this.userMessageLogDao = userMessageLogDao;
     }
 
     @Override
@@ -127,10 +133,10 @@ public class PartInfoServiceImpl implements PartInfoService {
         if (messageEntityIds == null || messageEntityIds.isEmpty()) {
             return java.util.Collections.emptyMap();
         }
-        
+
         // Fetch all PartInfos in a single query
         List<PartInfo> allPartInfos = partInfoDao.findPartInfoByUserMessageEntityIds(messageEntityIds);
-        
+
         // Group by message entity ID
         return allPartInfos.stream()
                 .collect(java.util.stream.Collectors.groupingBy(
@@ -361,6 +367,7 @@ public class PartInfoServiceImpl implements PartInfoService {
     /**
      * For a partition holding messages between 13h and 13h59, the databasePartitionHighValue will be 14h
      * We subtract one, to find the name of the folder: 13.
+     *
      * @param databasePartitionHighValue TSID
      * @return folder name associated with the partition (YYYY/MM/dd/HH/)
      */
@@ -452,6 +459,7 @@ public class PartInfoServiceImpl implements PartInfoService {
             payloadPersistenceHelper.validatePayloadSize(partInfo, false);
         }
     }
+
     @Override
     @Transactional
     public void storePayloadContent(Long messageEntityId, String cid, byte[] content, String mimeType) {
@@ -476,10 +484,10 @@ public class PartInfoServiceImpl implements PartInfoService {
             // Store payload using SPI
             try (java.io.OutputStream outputStream = payloadManagerSpi.getStreamForStoringPayload(currentDomain.getCode(), payloadRelativeLocation);
                  java.io.InputStream inputStream = new java.io.ByteArrayInputStream(content)) {
-                
+
                 long totalWritten = org.apache.commons.io.IOUtils.copy(inputStream, outputStream, 32 * 1024);
                 LOG.debug("Written [{}] bytes to payload storage", totalWritten);
-                
+
                 outputStream.flush();
             }
 
@@ -504,7 +512,7 @@ public class PartInfoServiceImpl implements PartInfoService {
             partInfoDao.update(partInfo);
 
             LOG.info("Successfully stored payload content for messageEntityId=[{}], cid=[{}], spi=[{}]", messageEntityId, cid, spiIdentifier);
-            
+
             // Validate payload profile after upload completes (validates BEFORE compression)
             try {
                 validatePayloadAfterUpload(messageEntityId, cid);
@@ -512,6 +520,15 @@ public class PartInfoServiceImpl implements PartInfoService {
                 LOG.error("Payload validation failed after upload for messageEntityId=[{}], cid=[{}]: {}", messageEntityId, cid, e.getMessage(), e);
                 // Re-throw validation errors to prevent invalid payloads from being stored
                 throw new RuntimeException("Payload validation failed: " + e.getMessage(), e);
+            }
+
+            // Notify plugins that payload was submitted
+            UserMessage userMessage = userMessageDao.findByEntityId(messageEntityId);
+            if (userMessage != null) {
+                String backendName = userMessageLogDao.findBackendForMessageEntityId(userMessage.getEntityId());
+                String originalFilename = partInfo.getFileName();
+                backendNotificationService.notifyPayloadSubmitted(userMessage, originalFilename, partInfo, backendName, null);
+                LOG.debug("Notified backend [{}] about payload submission for messageEntityId=[{}], cid=[{}]", backendName, messageEntityId, cid);
             }
         } catch (Exception e) {
             LOG.error("Failed to store payload content for messageEntityId=[{}], cid=[{}]: {}", messageEntityId, cid, e.getMessage(), e);
@@ -527,13 +544,13 @@ public class PartInfoServiceImpl implements PartInfoService {
             LOG.debug("No payloads found for message [{}]", messageEntityId);
             return true; // No payloads means nothing to upload
         }
-        
+
         for (PartInfo partInfo : partInfos) {
             // Check if payload has content (either binary data or file reference)
             // length is primitive long, 0 means no content
-            boolean hasContent = partInfo.getLength() > 0 
-                || partInfo.getBinaryData() != null 
-                || StringUtils.isNotBlank(partInfo.getFileName());
+            boolean hasContent = partInfo.getLength() > 0
+                    || partInfo.getBinaryData() != null
+                    || StringUtils.isNotBlank(partInfo.getFileName());
             if (!hasContent) {
                 LOG.debug("Payload [{}] for message [{}] has no content yet", partInfo.getHref(), messageEntityId);
                 return false;
@@ -549,7 +566,7 @@ public class PartInfoServiceImpl implements PartInfoService {
      */
     private void validatePayloadAfterUpload(Long messageEntityId, String cid) throws EbMS3Exception {
         LOG.debug("Validating payload after upload: messageEntityId=[{}], cid=[{}]", messageEntityId, cid);
-        
+
         try {
             // Find UserMessage
             UserMessage userMessage = userMessageDao.findByEntityId(messageEntityId);
@@ -557,29 +574,29 @@ public class PartInfoServiceImpl implements PartInfoService {
                 LOG.warn("Cannot validate - UserMessage not found for entityId=[{}]", messageEntityId);
                 return;
             }
-            
+
             // Find the uploaded PartInfo
             List<PartInfo> allPartInfos = findPartInfo(messageEntityId);
             PartInfo uploadedPartInfo = allPartInfos.stream()
                     .filter(p -> cid.equals(p.getHref()))
                     .findFirst()
                     .orElse(null);
-            
+
             if (uploadedPartInfo == null) {
                 LOG.warn("Cannot validate - PartInfo not found for cid=[{}]", cid);
                 return;
             }
-            
+
             // Get PMode configuration
             MessageExchangeConfiguration config =
-                    pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, 
+                    pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING,
                             eu.domibus.api.model.ProcessingType.PUSH, null, null);
             LegConfiguration legConfig = pModeProvider.getLegConfigurationByName(config.getLeg());
-            
+
             // Validate only this uploaded payload (not all)
             List<PartInfo> singlePartInfo = java.util.Collections.singletonList(uploadedPartInfo);
             backendMessageValidator.validatePayloadProfile(userMessage, singlePartInfo, legConfig);
-            
+
             LOG.debug("Payload validation successful after upload: cid=[{}]", cid);
         } catch (EbMS3Exception e) {
             LOG.error("Payload profile validation failed after upload: cid=[{}]", cid, e);

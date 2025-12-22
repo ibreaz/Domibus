@@ -234,7 +234,14 @@ public class EbMS3MessageBuilder {
                 }
             }
         }
+        LOG.debug("Attaching payload: href=[{}], mime=[{}], hasDataHandler={}", 
+            partInfo.getHref(), partInfo.getMime(), partInfo.getPayloadDatahandler() != null);
         final DataHandler dataHandler = partInfo.getPayloadDatahandler();
+        if (dataHandler == null) {
+            LOG.error("DataHandler is NULL for payload href=[{}], length=[{}], payloadManagerSPI=[{}]", 
+                partInfo.getHref(), partInfo.getLength(), partInfo.getPayloadManagerSPI());
+            throw new SOAPException("DataHandler is null for payload: " + partInfo.getHref());
+        }
         if (partInfo.isInBody() && mimeType != null && mimeType.toLowerCase().contains("xml")) { //TODO: respect empty soap body config
             final DocumentBuilderFactory documentBuilderFactory = xmlUtil.getDocumentBuilderFactoryNamespaceAware();
             final DocumentBuilder builder = documentBuilderFactory.newDocumentBuilder();

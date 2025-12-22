@@ -99,7 +99,6 @@ public class PayloadExtDelegate implements PayloadExtService {
     }
 
     @Override
-    @Transactional
     public void storePayloadContent(Long messageEntityId, String cid, byte[] content, String mimeType) throws PayloadExtException {
         LOG.info("Storing payload content for messageEntityId=[{}], cid=[{}], size=[{}] bytes", messageEntityId, cid, content.length);
 
@@ -123,6 +122,17 @@ public class PayloadExtDelegate implements PayloadExtService {
             // Delegate to PartInfoService which handles the storage
             partInfoService.storePayloadContent(messageEntityId, cid, content, mimeType);
             LOG.info("Successfully stored payload content for messageEntityId=[{}], cid=[{}]", messageEntityId, cid);
+
+            // Check if all payloads are ready and schedule sending if so
+            try {
+                boolean scheduled = messageSchedulingService.scheduleIfAllPayloadsReady(messageEntityId);
+                if (scheduled) {
+                    LOG.info("Message auto-scheduled for sending after payload upload: messageEntityId=[{}]", messageEntityId);
+                }
+            } catch (Exception scheduleEx) {
+                LOG.warn("Failed to schedule message after payload upload: messageEntityId=[{}], error=[{}]",
+                        messageEntityId, scheduleEx.getMessage(), scheduleEx);
+            }
         } catch (Exception e) {
             LOG.error("Failed to store payload content for messageEntityId=[{}], cid=[{}]: {}", messageEntityId, cid, e.getMessage(), e);
             throw new PayloadExtException(DomibusErrorCode.DOM_005,

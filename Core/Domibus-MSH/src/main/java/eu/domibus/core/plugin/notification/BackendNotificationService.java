@@ -278,6 +278,16 @@ public class BackendNotificationService {
     }
 
     public void notifyPayloadProcessed(final UserMessage userMessage, String originalFilename, PartInfo partInfo, String backendName, Boolean asyncNotificationForLeg) {
+        notifyPayloadProcessedWithProperties(userMessage, originalFilename, partInfo, backendName, asyncNotificationForLeg, null);
+    }
+    
+    /**
+     * Notify plugins that payload has been processed, with optional custom properties.
+     * Used for async downloads to include error information when download fails.
+     */
+    public void notifyPayloadProcessedWithProperties(final UserMessage userMessage, String originalFilename, PartInfo partInfo, 
+                                                     String backendName, Boolean asyncNotificationForLeg, 
+                                                     Map<String, String> customProperties) {
         if (!shouldNotify(userMessage, backendName)) {
             return;
         }
@@ -288,7 +298,7 @@ public class BackendNotificationService {
         payloadProcessedEvent.setMessageEntityId(userMessage.getEntityId());
         payloadProcessedEvent.setMessageId(userMessage.getMessageId());
         payloadProcessedEvent.setMime(partInfo.getMime());
-        addMessagePropertiesToEvent(payloadProcessedEvent, userMessage, null);
+        addMessagePropertiesToEvent(payloadProcessedEvent, userMessage, customProperties);
 
         Boolean asyncNotification = isAsyncNotification(asyncNotificationForLeg);
         notify(payloadProcessedEvent, backendName, NotificationType.PAYLOAD_PROCESSED, asyncNotification);

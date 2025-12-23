@@ -172,6 +172,7 @@ public class MessageLogInfo {
         this(messageId, messageStatusId, mshRoleId, deleted, received, conversationId, fromPartyIdPk, toPartyIdPk,
                 originalSender, finalRecipient, refToMessageId, testMessage, modificationTime);
 
+        this.entityId = entityId;
         this.messageType = MessageType.USER_MESSAGE;
         this.notificationStatusId = notificationStatusId;
         this.notificationStatus = notificationStatus;

@@ -103,6 +103,22 @@ public interface MessageMonitorExtService {
     void sendWaitingMessage(String messageId) throws AuthenticationExtException, MessageMonitorExtException;
 
     /**
+     * Operation to resend a message regardless of its current status (SEND_FAILURE, WAITING_FOR_RETRY, or SEND_ENQUEUED).
+     * <p>This operation will automatically determine the appropriate action based on the message status:
+     * <ul>
+     * <li>For SEND_FAILURE: restores the message and increases send_attempts_max</li>
+     * <li>For WAITING_FOR_RETRY: schedules immediate retry</li>
+     * <li>For SEND_ENQUEUED: schedules sending</li>
+     * </ul>
+     * <p>Afterwards, in case of failure, the retry mechanism, as configured in the PMode, will apply.
+     *
+     * @param messageId Unique id of the message
+     * @throws MessageMonitorExtException Raised in case an exception occurs while trying to resend the message
+     * @throws AuthenticationExtException Raised in case the security is enabled and the user is not authenticated or the user does not have the permission to access the message
+     */
+    void resendMessage(String messageId) throws AuthenticationExtException, MessageMonitorExtException;
+
+    /**
      * Operation to unblock and retry to send all messages which had the SEND_FAILURE status
      * during the period occurred between the "begin" and "end" times.
      * <p>This operation will set each message to SEND_ENQUEUED status, so that a new send is attempted.

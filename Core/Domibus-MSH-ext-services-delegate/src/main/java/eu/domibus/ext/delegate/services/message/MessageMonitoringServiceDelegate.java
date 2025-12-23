@@ -96,6 +96,12 @@ public class MessageMonitoringServiceDelegate implements MessageMonitorExtServic
     }
 
     @Override
+    public void resendMessage(String messageId) throws AuthenticationExtException, MessageMonitorExtException {
+        userMessageSecurityService.checkMessageAuthorization(messageId, MSHRole.SENDING);
+        restoreService.resendEnqueuedFailedOrWaitingMessage(messageId);
+    }
+
+    @Override
     public List<String> restoreFailedMessagesDuringPeriod(Long begin, Long end) throws AuthenticationExtException, MessageMonitorExtException {
         String originalUser = getOriginalUserOrNullIfAdmin();
         return restoreService.restoreFailedMessagesDuringPeriod(begin, end, null, originalUser);

@@ -6,7 +6,6 @@ import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.multitenancy.DomainsAware;
-import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.payload.encryption.PayloadEncryptionService;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.api.util.TsidUtil;
@@ -78,8 +77,6 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
     @Autowired
     protected TsidUtil tsidUtil;
     @Autowired
-    private PartInfoService partInfoService;
-    @Autowired
     private DomibusPropertyProviderImpl domibusPropertyProvider;
 
     @Override
@@ -145,7 +142,7 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
         final String uuid = UUID.randomUUID() + PAYLOAD_EXTENSION;
         Integer addedMinutes = domibusPropertyProvider.getIntegerProperty(DOMIBUS_PAYLOAD_FILE_SYSTEM_FOLDER_ADDED_MINUTES);
         ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
-        String relativePath = partInfoService.getPayloadFolder(now.plusMinutes(addedMinutes)) + uuid;
+        String relativePath = payloadPersistenceHelper.getPayloadFolder(now.plusMinutes(addedMinutes)) + uuid;
         if(LOG.isDebugEnabled()) {
             LOG.debug("Created relative location [{}] with time [{}] + [{}]", relativePath, now.format(DateTimeFormatter.ISO_ZONED_DATE_TIME), addedMinutes);
         }

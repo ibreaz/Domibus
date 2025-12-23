@@ -124,6 +124,8 @@ public class PayloadExtDelegate implements PayloadExtService {
             LOG.info("Successfully stored payload content for messageEntityId=[{}], cid=[{}]", messageEntityId, cid);
 
             // Check if all payloads are ready and schedule sending if so
+            // Note: scheduleIfAllPayloadsReady() only schedules if message status is CREATED
+            // Messages in draft/manual mode remain in CREATED until explicitly triggered
             try {
                 boolean scheduled = messageSchedulingService.scheduleIfAllPayloadsReady(messageEntityId);
                 if (scheduled) {

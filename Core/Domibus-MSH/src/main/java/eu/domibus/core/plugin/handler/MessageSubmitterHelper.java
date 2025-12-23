@@ -9,6 +9,7 @@ import eu.domibus.core.message.pull.PullMessageService;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.core.pmode.PModeDefaultService;
+import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.stereotype.Service;
@@ -37,15 +38,19 @@ public class MessageSubmitterHelper {
 
     private final PullMessageService pullMessageService;
 
+    private final PModeProvider pModeProvider;
+
     public MessageSubmitterHelper(UserMessageDefaultService userMessageService,
                                   PModeDefaultService pModeDefaultService, MessagingService messagingService,
                                   UserMessageLogDefaultService userMessageLogService,
-                                  PullMessageService pullMessageService) {
+                                  PullMessageService pullMessageService,
+                                  PModeProvider pModeProvider) {
         this.userMessageService = userMessageService;
         this.pModeDefaultService = pModeDefaultService;
         this.messagingService = messagingService;
         this.userMessageLogService = userMessageLogService;
         this.pullMessageService = pullMessageService;
+        this.pModeProvider = pModeProvider;
     }
 
     @Transactional
@@ -108,6 +113,14 @@ public class MessageSubmitterHelper {
 
     public int getMaxAttempts(LegConfiguration legConfiguration) {
         return (legConfiguration.getReceptionAwareness() == null ? 1 : legConfiguration.getReceptionAwareness().getRetryCount()) + 1; // counting retries after the first send attempt
+    }
+
+    /**
+     * Get backend name for a user message.
+     * Delegates to UserMessageLogDefaultService.
+     */
+    public String getBackendNameForMessage(UserMessage userMessage) {
+        return userMessageLogService.getBackendNameForMessage(userMessage);
     }
 
 }

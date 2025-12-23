@@ -1,19 +1,11 @@
 package eu.domibus.core.payload;
 
 import eu.domibus.api.message.MessageSchedulingService;
-import eu.domibus.api.model.PartInfo;
-import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomibusTaskExecutor;
 import eu.domibus.api.payload.AsyncPayloadDownloadService;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.util.HttpUtil;
-import eu.domibus.common.model.configuration.LegConfiguration;
-import eu.domibus.core.ebms3.EbMS3Exception;
-import eu.domibus.core.message.MessageExchangeConfiguration;
-import eu.domibus.core.message.UserMessageDao;
-import eu.domibus.core.plugin.handler.BackendMessageValidator;
-import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.plugin.handler.PayloadDownloadListener;
@@ -48,9 +40,6 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
     private final DomibusTaskExecutor domibusTaskExecutor;
     private final DomainContextProvider domainContextProvider;
     private final List<PayloadDownloadListener> downloadListeners;
-    private final UserMessageDao userMessageDao;
-    private final PModeProvider pModeProvider;
-    private final BackendMessageValidator backendMessageValidator;
     private final MessageSchedulingService messageSchedulingService;
 
     public AsyncPayloadDownloadServiceImpl(PartInfoService partInfoService,
@@ -58,18 +47,12 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
                                            DomibusTaskExecutor domibusTaskExecutor,
                                            DomainContextProvider domainContextProvider,
                                            List<PayloadDownloadListener> downloadListeners,
-                                           UserMessageDao userMessageDao,
-                                           PModeProvider pModeProvider,
-                                           BackendMessageValidator backendMessageValidator,
                                            MessageSchedulingService messageSchedulingService) {
         this.partInfoService = partInfoService;
         this.httpUtil = httpUtil;
         this.domibusTaskExecutor = domibusTaskExecutor;
         this.domainContextProvider = domainContextProvider;
         this.downloadListeners = downloadListeners;
-        this.userMessageDao = userMessageDao;
-        this.pModeProvider = pModeProvider;
-        this.backendMessageValidator = backendMessageValidator;
         this.messageSchedulingService = messageSchedulingService;
         LOG.info("AsyncPayloadDownloadService initialized with {} listener(s)", downloadListeners.size());
     }
@@ -112,24 +95,24 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
             notifyDownloadProgress(messageId, contentId, (long) content.length);
 
             // Store content using PartInfoService (core service, not the Ext wrapper)
-            // Use the original contentId from the attachment, not a generated one
+            // This uses native Domibus flow which handles:
+            // - Storage through SPI
+            // - Compression (if enabled)
+            // - Encryption (if enabled)
+            // - Size validation
+            // - Backend notifications (PayloadSubmittedEvent sent to plugins)
+            // Note: PayloadSubmittedEvent does NOT trigger auto-scheduling
             partInfoService.storePayloadContent(messageEntityId, contentId, content, contentType);
 
-            LOG.info("Successfully downloaded and stored payload: messageId=[{}], contentId=[{}], messageEntityId=[{}], attachmentEntityId=[{}], bytes=[{}]",
+            LOG.info("Successfully downloaded and stored payload using native flow: messageId=[{}], contentId=[{}], messageEntityId=[{}], attachmentEntityId=[{}], bytes=[{}]",
                     messageId, contentId, messageEntityId, attachmentEntityId, content.length);
-
-            // Validate payload profile after download completes (validates BEFORE compression)
-            try {
-                validatePayloadAfterDownload(messageEntityId, contentId);
-            } catch (Exception e) {
-                LOG.error("Payload validation failed after download for messageId=[{}], contentId=[{}]: {}", messageId, contentId, e.getMessage(), e);
-                // Continue with notification - validation error will be reported but won't abort the download
-            }
 
             // Notify listeners of successful completion
             notifyDownloadCompleted(messageId, contentId, true, null);
 
-            // Check if all payloads are ready and schedule message for sending
+            // Explicitly check if all payloads are ready and schedule message for sending
+            // Note: scheduleIfAllPayloadsReady() only schedules if message status is CREATED
+            // Messages in draft/manual mode remain in CREATED until explicitly triggered
             try {
                 boolean scheduled = messageSchedulingService.scheduleIfAllPayloadsReady(messageEntityId);
                 if (scheduled) {
@@ -237,52 +220,6 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
         }
     }
 
-    /**
-     * Validate payload profile after download completes.
-     * This validates the downloaded payload BEFORE compression occurs.
-     */
-    private void validatePayloadAfterDownload(Long messageEntityId, String contentId) throws EbMS3Exception {
-        LOG.debug("Validating payload after download: messageEntityId=[{}], contentId=[{}]", messageEntityId, contentId);
-
-        try {
-            // Find UserMessage
-            UserMessage userMessage = userMessageDao.findByEntityId(messageEntityId);
-            if (userMessage == null) {
-                LOG.warn("Cannot validate - UserMessage not found for entityId=[{}]", messageEntityId);
-                return;
-            }
-
-            // Find the downloaded PartInfo
-            List<PartInfo> allPartInfos = partInfoService.findPartInfo(userMessage);
-            PartInfo downloadedPartInfo = allPartInfos.stream()
-                    .filter(p -> contentId.equals(p.getHref()))
-                    .findFirst()
-                    .orElse(null);
-
-            if (downloadedPartInfo == null) {
-                LOG.warn("Cannot validate - PartInfo not found for contentId=[{}]", contentId);
-                return;
-            }
-
-            // Get PMode configuration
-            MessageExchangeConfiguration config =
-                    pModeProvider.findUserMessageExchangeContext(userMessage, eu.domibus.api.model.MSHRole.SENDING,
-                            eu.domibus.api.model.ProcessingType.PUSH, null, null);
-            LegConfiguration legConfig = pModeProvider.getLegConfigurationByName(config.getLeg());
-
-            // Validate only this downloaded payload (not all)
-            java.util.List<PartInfo> singlePartInfo = java.util.Collections.singletonList(downloadedPartInfo);
-            backendMessageValidator.validatePayloadProfile(userMessage, singlePartInfo, legConfig);
-
-            LOG.debug("Payload validation successful after download: contentId=[{}]", contentId);
-        } catch (EbMS3Exception e) {
-            LOG.error("Payload profile validation failed after download: contentId=[{}]", contentId, e);
-            throw e;
-        } catch (Exception e) {
-            LOG.error("Unexpected error during payload validation after download: contentId=[{}]", contentId, e);
-            throw new RuntimeException("Validation failed: " + e.getMessage(), e);
-        }
-    }
 
     /**
      * Notify all registered listeners about download progress

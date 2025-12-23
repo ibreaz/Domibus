@@ -10,6 +10,7 @@ import org.apache.commons.collections4.CollectionUtils;
 import org.quartz.DisallowConcurrentExecution;
 import org.quartz.JobExecutionContext;
 import org.quartz.JobExecutionException;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.List;
 
@@ -23,16 +24,11 @@ public class MessageResendJob extends DomibusQuartzJobBean {
 
     private final static DomibusLogger LOG = DomibusLoggerFactory.getLogger(MessageResendJob.class);
 
-    private final UserMessageRestoreService restoreService;
+    @Autowired
+    private UserMessageRestoreService restoreService;
 
-    private final UserMessageRestoreDao userMessageRestoreDao;
-
-    // TODO IB test in real app
-    public MessageResendJob(UserMessageRestoreService restoreService,
-                            UserMessageRestoreDao userMessageRestoreDao) {
-        this.restoreService = restoreService;
-        this.userMessageRestoreDao = userMessageRestoreDao;
-    }
+    @Autowired
+    private UserMessageRestoreDao userMessageRestoreDao;
 
     @Override
     protected void executeJob(JobExecutionContext context, Domain domain) throws JobExecutionException {

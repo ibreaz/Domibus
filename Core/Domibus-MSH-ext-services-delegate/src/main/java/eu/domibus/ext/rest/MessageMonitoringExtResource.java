@@ -96,13 +96,20 @@ public class MessageMonitoringExtResource {
       messageMonitorExtService.sendEnqueuedMessage(messageId);
     }
 
-    // TODO IB add more fields to this. Ex: From/To PartyID
+    // TODO IB si de verificat ca daca bagam mesaje direct in tabela aia nu crapa
+    // TODO IB test all changes in UI and adapt UI to use the new format
     @Operation(summary = "Resend all messages with SEND_FAILURE status within a certain time interval",
             description = "Resend all messages with SEND_FAILURE status within a certain time interval. Uses TB_MESSAGES_TO_RESEND table and the MessageResendJob",
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @PostMapping(path = "/failed/restore")
-    public ResponseEntity<RestoreFailedMessagesResponseDTO> restoreFailedMessages(@RequestBody FailedMessagesCriteriaRO failedMessagesCriteriaRO) {
-        RestoreFailedMessagesResponseDTO result = messageMonitorExtService.restoreFailedMessagesDuringPeriod(failedMessagesCriteriaRO.getFromDate(), failedMessagesCriteriaRO.getToDate());
+    public ResponseEntity<RestoreFailedMessagesResponseDTO> restoreFailedMessages(@RequestBody RestoreFailedMessagesCriteriaRO failedMessagesCriteriaRO) {
+        RestoreFailedMessagesResponseDTO result = messageMonitorExtService.restoreFailedMessagesDuringPeriod(
+                failedMessagesCriteriaRO.getFromDate(),
+                failedMessagesCriteriaRO.getToDate(),
+                failedMessagesCriteriaRO.getFromPartyId(),
+                failedMessagesCriteriaRO.getToPartyId(),
+                failedMessagesCriteriaRO.getProcessingType()
+        );
         return ResponseEntity.ok(result);
     }
 

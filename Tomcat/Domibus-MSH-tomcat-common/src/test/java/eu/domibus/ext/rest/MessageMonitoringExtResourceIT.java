@@ -12,6 +12,7 @@ import eu.domibus.core.jms.JMSManagerImpl;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.message.dictionary.MshRoleDao;
 import eu.domibus.ext.domain.FailedMessagesCriteriaRO;
+import eu.domibus.ext.domain.RestoreFailedMessagesCriteriaRO;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.XmlProcessingException;
@@ -260,20 +261,22 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
 
     @Test
     public void resend_failed_messages_within_interval_ok() throws Exception {
-        FailedMessagesCriteriaRO failedMessagesCriteriaRO = new FailedMessagesCriteriaRO();
         uml1_failed.setMshRole(mshRoleDao.findOrCreate(MSHRole.SENDING));
         userMessageLogDao.update(uml1_failed);
+
         DateTimeFormatter hourFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH'H'");
         String startDate = ZonedDateTime.now(ZoneOffset.UTC).minusHours(2).format(hourFormatter);
         String endDate = ZonedDateTime.now(ZoneOffset.UTC).plusHours(2).format(hourFormatter);
-        failedMessagesCriteriaRO.setFromDate(startDate);
-        failedMessagesCriteriaRO.setToDate(endDate);
+
+        RestoreFailedMessagesCriteriaRO restoreFailedMessagesCriteriaRO = new RestoreFailedMessagesCriteriaRO();
+        restoreFailedMessagesCriteriaRO.setFromDate(startDate);
+        restoreFailedMessagesCriteriaRO.setToDate(endDate);
 
         mockMvc.perform(post(TEST_ENDPOINT_RESEND_INTERVAL)
                         .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
                         .with(csrfCookie())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(asJsonString(failedMessagesCriteriaRO)))
+                        .content(asJsonString(restoreFailedMessagesCriteriaRO)))
                 .andExpect(status().is2xxSuccessful())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON_VALUE))
                 .andExpect(jsonPath("$.message").value("3 messages marked for resent. Please wait before submitting another resend request."))
@@ -286,19 +289,52 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
     }
 
     @Test
-    public void resend_failed_messages_within_interval_no_messages() throws Exception {
-        FailedMessagesCriteriaRO failedMessagesCriteriaRO = new FailedMessagesCriteriaRO();
+    public void resend_failed_messages_within_interval_more_filters_ok() throws Exception {
+        uml1_failed.setMshRole(mshRoleDao.findOrCreate(MSHRole.SENDING));
+        userMessageLogDao.update(uml1_failed);
+
         DateTimeFormatter hourFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH'H'");
-        String startDate = ZonedDateTime.now(ZoneOffset.UTC).plusHours(2).format(hourFormatter);
-        String endDate = ZonedDateTime.now(ZoneOffset.UTC).plusHours(4).format(hourFormatter);
-        failedMessagesCriteriaRO.setFromDate(startDate);
-        failedMessagesCriteriaRO.setToDate(endDate);
+        String startDate = ZonedDateTime.now(ZoneOffset.UTC).minusHours(2).format(hourFormatter);
+        String endDate = ZonedDateTime.now(ZoneOffset.UTC).plusHours(2).format(hourFormatter);
+
+        RestoreFailedMessagesCriteriaRO restoreFailedMessagesCriteriaRO = new RestoreFailedMessagesCriteriaRO();
+        restoreFailedMessagesCriteriaRO.setFromDate(startDate);
+        restoreFailedMessagesCriteriaRO.setToDate(endDate);
+        restoreFailedMessagesCriteriaRO.setFromPartyId("domibus-blue");
+        restoreFailedMessagesCriteriaRO.setToPartyId("domibus-red");
+        restoreFailedMessagesCriteriaRO.setProcessingType("PUSH");
 
         mockMvc.perform(post(TEST_ENDPOINT_RESEND_INTERVAL)
                         .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
                         .with(csrfCookie())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(asJsonString(failedMessagesCriteriaRO)))
+                        .content(asJsonString(restoreFailedMessagesCriteriaRO)))
+                .andExpect(status().is2xxSuccessful())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON_VALUE))
+                .andExpect(jsonPath("$.message").value("2 messages marked for resent. Please wait before submitting another resend request."))
+                .andExpect(jsonPath("$.totalMessagesToResend").value(2))
+                .andExpect(jsonPath("$.markedCount").value(2))
+                .andExpect(jsonPath("$.failedCount").value(0))
+                .andExpect(jsonPath("$.moreThanMax").value(false))
+                .andExpect(jsonPath("$.jobTriggered").value(true))
+                .andReturn();
+    }
+
+    @Test
+    public void resend_failed_messages_within_interval_no_messages() throws Exception {
+        DateTimeFormatter hourFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH'H'");
+        String startDate = ZonedDateTime.now(ZoneOffset.UTC).plusHours(2).format(hourFormatter);
+        String endDate = ZonedDateTime.now(ZoneOffset.UTC).plusHours(4).format(hourFormatter);
+
+        RestoreFailedMessagesCriteriaRO restoreFailedMessagesCriteriaRO = new RestoreFailedMessagesCriteriaRO();
+        restoreFailedMessagesCriteriaRO.setFromDate(startDate);
+        restoreFailedMessagesCriteriaRO.setToDate(endDate);
+
+        mockMvc.perform(post(TEST_ENDPOINT_RESEND_INTERVAL)
+                        .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
+                        .with(csrfCookie())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(asJsonString(restoreFailedMessagesCriteriaRO)))
                 .andExpect(status().is2xxSuccessful())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON_VALUE))
                 .andExpect(jsonPath("$.message").value("No failed messages found to resend."))
@@ -312,15 +348,15 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
 
     @Test
     public void resend_failed_messages_to_date_too_early() throws Exception {
-        FailedMessagesCriteriaRO failedMessagesCriteriaRO = new FailedMessagesCriteriaRO();
-        failedMessagesCriteriaRO.setFromDate("2005-01-01");
-        failedMessagesCriteriaRO.setToDate("2000-01-01");
+        RestoreFailedMessagesCriteriaRO restoreFailedMessagesCriteriaRO = new RestoreFailedMessagesCriteriaRO();
+        restoreFailedMessagesCriteriaRO.setFromDate("2005-01-01");
+        restoreFailedMessagesCriteriaRO.setToDate("2000-01-01");
         // when
         MvcResult result = mockMvc.perform(post(TEST_ENDPOINT_RESEND_INTERVAL)
                         .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
                         .with(csrfCookie())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(asJsonString(failedMessagesCriteriaRO)))
+                        .content(asJsonString(restoreFailedMessagesCriteriaRO)))
                 .andExpect(status().is4xxClientError())
                 .andReturn();
 

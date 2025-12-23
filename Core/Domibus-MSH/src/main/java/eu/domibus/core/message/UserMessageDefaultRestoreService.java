@@ -20,6 +20,7 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MESSAGE_RESEND_MAX_MESSAGE_COUNT;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import org.apache.commons.lang3.StringUtils;
 import org.quartz.SchedulerException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -52,21 +53,13 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
 
     private final PullMessageService pullMessageService;
 
-    private final PModeService pModeService;
-
-    private final PModeServiceHelper pModeServiceHelper;
-
     private final UserMessageDefaultService userMessageService;
-
-    private final UserMessageDao userMessageDao;
 
     private final AuditService auditService;
 
     private final UserMessageRestoreDao userMessageRestoreDao;
 
     private final DomibusQuartzStarter domibusQuartzStarter;
-
-    private final PlatformTransactionManager transactionManager;
 
     private final MessagesLogService messagesLogService;
 
@@ -76,25 +69,21 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
 
     private final DomibusPropertyProvider domibusPropertyProvider;
 
+
+
     public UserMessageDefaultRestoreService(MessageExchangeService messageExchangeService, UserMessageLogDefaultService userMessageLogDefaultService,
-                                            PModeProvider pModeProvider, PullMessageService pullMessageService,
-                                            PModeService pModeService, PModeServiceHelper pModeServiceHelper, UserMessageDefaultService userMessageService,
-                                            UserMessageDao userMessageDao, AuditService auditService, UserMessageRestoreDao userMessageRestoreDao,
-                                            DomibusQuartzStarter domibusQuartzStarter, PlatformTransactionManager transactionManager,
+                                            PModeProvider pModeProvider, PullMessageService pullMessageService, UserMessageDefaultService userMessageService,
+                                            AuditService auditService, UserMessageRestoreDao userMessageRestoreDao, DomibusQuartzStarter domibusQuartzStarter,
                                             MessagesLogService messagesLogService, UserMessageLogDao userMessageLogDao, DateUtil dateUtil,
                                             DomibusPropertyProvider domibusPropertyProvider) {
         this.messageExchangeService = messageExchangeService;
         this.userMessageLogDefaultService = userMessageLogDefaultService;
         this.pModeProvider = pModeProvider;
         this.pullMessageService = pullMessageService;
-        this.pModeService = pModeService;
-        this.pModeServiceHelper = pModeServiceHelper;
         this.userMessageService = userMessageService;
-        this.userMessageDao = userMessageDao;
         this.auditService = auditService;
         this.userMessageRestoreDao = userMessageRestoreDao;
         this.domibusQuartzStarter = domibusQuartzStarter;
-        this.transactionManager = transactionManager;
         this.messagesLogService = messagesLogService;
         this.userMessageLogDao = userMessageLogDao;
         this.dateUtil = dateUtil;
@@ -209,7 +198,9 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
     }
 
     @Override
-    public RestoreFailedMessagesResponse restoreFailedMessagesDuringPeriod(String failedStartDate, String failedEndDate, String finalRecipient, String originalUser) {
+    public RestoreFailedMessagesResponse restoreFailedMessagesDuringPeriod(String failedStartDate, String failedEndDate,
+                                                                           String fromPartyId, String toPartyId, String processingType,
+                                                                           String finalRecipient, String originalUser) {
         HashMap<String, Object> filters = new HashMap<>();
 
         Date startDate = dateUtil.convertFromLocalDateTime(dateUtil.getLocalDateTime(failedStartDate));
@@ -228,10 +219,25 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
         }
 
         filters.put(eu.domibus.web.rest.MessageLogResource.PROPERTY_MESSAGE_STATUS, MessageStatus.SEND_FAILURE);
-        filters.put(eu.domibus.core.message.MessageLogInfoFilter.MIN_ENTITY_ID, startDate);
-        filters.put(eu.domibus.core.message.MessageLogInfoFilter.MAX_ENTITY_ID, endDate);
-        filters.put(eu.domibus.core.message.MessageLogInfoFilter.FINAL_RECIPIENT, finalRecipient);
-        filters.put(eu.domibus.core.message.MessageLogInfoFilter.ORIGINAL_SENDER, originalUser);
+        filters.put(eu.domibus.web.rest.MessageLogResource.PROPERTY_MIN_ENTITY_ID, startDate);
+        filters.put(eu.domibus.web.rest.MessageLogResource.PROPERTY_MAX_ENTITY_ID, endDate);
+        if (StringUtils.isNotEmpty(fromPartyId)) {
+            filters.put(eu.domibus.web.rest.MessageLogResource.PROPERTY_FROM_PARTY_ID, fromPartyId);
+        }
+        if (StringUtils.isNotEmpty(toPartyId)) {
+            filters.put(eu.domibus.web.rest.MessageLogResource.PROPERTY_TO_PARTY_ID, toPartyId);
+        }
+        if (StringUtils.isNotEmpty(processingType)) {
+            try {
+                filters.put(eu.domibus.web.rest.MessageLogResource.PROPERTY_PROCESSING_TYPE,
+                        eu.domibus.api.model.ProcessingType.valueOf(processingType));
+            } catch (IllegalArgumentException ex) {
+                LOG.warn("Invalid processing type: {}. Filter will be ignored.", processingType);
+                throw new IllegalArgumentException("Invalid processing type: " + processingType, ex);
+            }
+        }
+        filters.put(eu.domibus.web.rest.MessageLogResource.PROPERTY_FINAL_RECIPIENT, finalRecipient);
+        filters.put(eu.domibus.web.rest.MessageLogResource.PROPERTY_ORIGINAL_SENDER, originalUser);
 
         return restoreFailedMessagesWithJob(filters, MessageType.USER_MESSAGE);
     }

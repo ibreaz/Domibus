@@ -104,20 +104,27 @@ public interface MessageMonitorExtService {
     void sendWaitingMessage(String messageId) throws AuthenticationExtException, MessageMonitorExtException;
 
     /**
-     * Operation to unblock and retry to send all messages which had the SEND_FAILURE status
-     * during the period occurred between the "begin" and "end" times.
-     * This operation will add the messages to the TB_MESSAGES_TO_RESEND table, and MessageResendJob will schedule sending them.
-     * The method takes into account the user permissions:
-     * <ul>
-     * <li>It restores all failed messages matching the criteria if unsecured authorization is allowed or the user has ROLE_ADMIN</li>
-     * <li>It restores the messages matching the finalRecipient value in case the user has ROLE_USER</li>
-     * </ul>
+     //     * Operation to unblock and retry to send all messages which have the SEND_FAILURE status
+     //     * for all the messages created between "failedStartDate" and "failedEndDate".
+     //     * This operation will add the messages to the TB_MESSAGES_TO_RESEND table, and MessageResendJob will schedule sending them.
+     //     * The method takes into account the user permissions:
+     //     * <ul>
+     //     * <li>It restores all failed messages matching the criteria if the user has ROLE_ADMIN</li>
+     //     * <li>It restores the messages matching the finalRecipient value in case the user has ROLE_USER</li>
+     //     * </ul>
      *
      * @param failedStartDate date and time from which to restore failed messages
      * @param failedEndDate   date and time until which to restore failed messages
-     * @return status of the operation.
+     * @param fromPartyId     optional From Party ID filter
+     * @param toPartyId       optional To Party ID filter
+     * @param processingType  optional Processing Type filter (PUSH or PULL)
+     * @return status of the operation
      */
-    RestoreFailedMessagesResponseDTO restoreFailedMessagesDuringPeriod(String failedStartDate, String failedEndDate);
+    RestoreFailedMessagesResponseDTO restoreFailedMessagesDuringPeriod(String failedStartDate,
+                                                                       String failedEndDate,
+                                                                       String fromPartyId,
+                                                                       String toPartyId,
+                                                                       String processingType);
 
     void sendPullRequest(String receiverParty, String legName) throws MessageMonitorExtException;
 

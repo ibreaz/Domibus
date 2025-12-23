@@ -102,12 +102,14 @@ public class MessageMonitoringServiceDelegate implements MessageMonitorExtServic
     }
 
     @Override
-    public RestoreFailedMessagesResponseDTO restoreFailedMessagesDuringPeriod(String failedStartDate, String failedEndDate) {
+    public RestoreFailedMessagesResponseDTO restoreFailedMessagesDuringPeriod(String failedStartDate, String failedEndDate,
+                                                                              String fromPartyId, String toPartyId, String processingType) {
         String originalUser = getOriginalUserOrNullIfAdmin();
         try {
-            RestoreFailedMessagesResponse response = restoreService.restoreFailedMessagesDuringPeriod(failedStartDate, failedEndDate, null, originalUser);
+            RestoreFailedMessagesResponse response = restoreService.restoreFailedMessagesDuringPeriod(
+                    failedStartDate, failedEndDate, fromPartyId, toPartyId, processingType, null, originalUser);
             return messageExtMapper.restoreFailedMessagesResponseToDTO(response);
-        } catch (UserMessageException e) {
+        } catch (IllegalArgumentException e) {
             throw new UserMessageExtException(e);
         } catch (DomibusDateTimeException e) {
             throw new DomibusDateTimeExtException("Invalid interval", e);

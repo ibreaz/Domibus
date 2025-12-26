@@ -114,7 +114,7 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
             // Batch load attachments and errors if requested in fields
             if (!fields.isEmpty() && !messageLogs.isEmpty()) {
                 boolean loadAttachments = fields.contains("payload_info");
-                boolean loadErrors = fields.contains("failed") || fields.contains("restored");
+                boolean loadErrors = fields.contains("errors") || fields.contains("failed") || fields.contains("restored");
                 
                 if (loadAttachments) {
                     enrichWithAttachmentsBatch(messageLogs);
@@ -160,7 +160,9 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
             // Lazy load attachments and errors if requested in fields
             if (fields != null && !fields.isEmpty()) {
                 boolean loadAttachments = fields.contains("payload_info");
-                boolean loadErrors = fields.contains("failed") || fields.contains("restored");
+                boolean loadErrors = fields.contains("errors") || fields.contains("failed") || fields.contains("restored");
+
+                LOG.info("getMessage() entityId={} - fields={}, loadErrors={}", messageEntityId, fields, loadErrors);
 
                 if (loadAttachments) {
                     enrichWithAttachments(messageLogDTO);

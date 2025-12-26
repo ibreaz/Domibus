@@ -20,4 +20,6 @@ public interface PayloadPersistence {
     void storeIncomingPayload(PartInfo partInfo, UserMessage userMessage, LegConfiguration legConfiguration) throws IOException;
 
     void storeOutgoingPayload(PartInfo partInfo, UserMessage userMessage, final LegConfiguration legConfiguration, String backendName) throws IOException, EbMS3Exception;
+    
+    void storeOutgoingPayload(PartInfo partInfo, UserMessage userMessage, final LegConfiguration legConfiguration, String backendName, boolean sendNotifications) throws IOException, EbMS3Exception;
 }

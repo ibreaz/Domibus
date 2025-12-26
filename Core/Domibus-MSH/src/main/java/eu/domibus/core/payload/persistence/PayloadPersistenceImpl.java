@@ -202,16 +202,22 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
 
     @Override
     public void storeOutgoingPayload(PartInfo partInfo, UserMessage userMessage, LegConfiguration legConfiguration, String backendName) throws IOException, EbMS3Exception {
+        storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, true);
+    }
+    
+    @Override
+    public void storeOutgoingPayload(PartInfo partInfo, UserMessage userMessage, LegConfiguration legConfiguration, String backendName, boolean sendNotifications) throws IOException, EbMS3Exception {
         //message fragment files are already saved on the file system
         if (!userMessage.isMessageFragment()) {
-            saveOutgoingPayload(partInfo, userMessage, legConfiguration, backendName);
+            saveOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, sendNotifications);
         }
     }
 
     protected void saveOutgoingPayload(PartInfo partInfo,
                                        UserMessage userMessage,
                                        LegConfiguration legConfiguration,
-                                       String backendName) throws IOException, EbMS3Exception {
+                                       String backendName,
+                                       boolean sendNotifications) throws IOException, EbMS3Exception {
         final DomibusPayloadManagerSpi domibusPayloadManagerSpiForCurrentDomain = domibusPayloadManagerSpiProvider.getDomibusPayloadManagerSpiForCurrentDomain();
         final String payloadManagerSpiForCurrentDomainIdentifier = domibusPayloadManagerSpiForCurrentDomain.getIdentifier();
 
@@ -241,8 +247,9 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
             payloadPersistenceHelper.validatePayloadSize(partInfo, false);
             LOG.debug("Finished saving outgoing payload [{}] for file", partInfo.getHref());
         }
-        backendNotificationService.notifyPayloadProcessed(userMessage, originalFileName, partInfo, backendName, legConfiguration.isAsyncNotification());
-
+        if (sendNotifications) {
+            backendNotificationService.notifyPayloadProcessed(userMessage, originalFileName, partInfo, backendName, legConfiguration.isAsyncNotification());
+        }
     }
 
     protected FileWriteResult saveOutgoingFile(String relativeFileLocation,

@@ -1,6 +1,7 @@
 package eu.domibus.core.payload;
 
 import eu.domibus.api.message.MessageSchedulingService;
+import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.UserMessage;
@@ -10,11 +11,12 @@ import eu.domibus.api.multitenancy.DomibusTaskExecutor;
 import eu.domibus.api.payload.AsyncPayloadDownloadService;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.util.HttpUtil;
+import eu.domibus.common.ErrorCode;
+import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import eu.domibus.plugin.handler.PayloadDownloadListener;
 import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.impl.client.CloseableHttpClient;
@@ -55,38 +57,40 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(AsyncPayloadDownloadServiceImpl.class);
     
-    // Property key for error message in PayloadProcessedEvent (for failed downloads)
+    // Property keys for error information in PayloadProcessedEvent
     private static final String ERROR_MESSAGE_KEY = "errorMessage";
+    private static final String OPERATION_TYPE_KEY = "operationType";
+    private static final String OPERATION_TYPE_DOWNLOAD = "DOWNLOAD";
 
     private final PartInfoService partInfoService;
     private final HttpUtil httpUtil;
     private final DomibusTaskExecutor domibusTaskExecutor;
     private final DomainContextProvider domainContextProvider;
-    private final List<PayloadDownloadListener> downloadListeners;
     private final MessageSchedulingService messageSchedulingService;
     private final BackendNotificationService backendNotificationService;
     private final UserMessageService userMessageService;
     private final UserMessageLogDao userMessageLogDao;
+    private final ErrorLogService errorLogService;
 
     public AsyncPayloadDownloadServiceImpl(PartInfoService partInfoService,
                                            HttpUtil httpUtil,
                                            DomibusTaskExecutor domibusTaskExecutor,
                                            DomainContextProvider domainContextProvider,
-                                           List<PayloadDownloadListener> downloadListeners,
                                            MessageSchedulingService messageSchedulingService,
                                            BackendNotificationService backendNotificationService,
                                            UserMessageService userMessageService,
-                                           UserMessageLogDao userMessageLogDao) {
+                                           UserMessageLogDao userMessageLogDao,
+                                           ErrorLogService errorLogService) {
         this.partInfoService = partInfoService;
         this.httpUtil = httpUtil;
         this.domibusTaskExecutor = domibusTaskExecutor;
         this.domainContextProvider = domainContextProvider;
-        this.downloadListeners = downloadListeners;
         this.messageSchedulingService = messageSchedulingService;
         this.backendNotificationService = backendNotificationService;
         this.userMessageService = userMessageService;
         this.userMessageLogDao = userMessageLogDao;
-        LOG.info("AsyncPayloadDownloadService initialized with {} listener(s)", downloadListeners.size());
+        this.errorLogService = errorLogService;
+        LOG.info("AsyncPayloadDownloadService initialized");
     }
 
     @Override
@@ -96,10 +100,7 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
         LOG.info("Scheduling async download for messageId=[{}], contentId=[{}], messageEntityId=[{}], attachmentEntityId=[{}] from URL=[{}]",
                 messageId, contentId, messageEntityId, attachmentEntityId, sourceUrl);
 
-        // Notify listeners that download is starting (backward compatibility)
-        notifyDownloadStarted(messageId, contentId);
-        
-        // NEW: Send PayloadSubmittedEvent with downloadStatus=STARTED
+        // Send PayloadSubmittedEvent with downloadStatus=STARTED
         sendPayloadDownloadStartedEvent(messageId, contentId, messageEntityId, sourceUrl, contentType);
 
         // Execute download in the background using DomibusTaskExecutor to preserve domain and security context
@@ -126,9 +127,6 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
             // Download content based on URL scheme
             byte[] content = downloadContent(sourceUrl);
 
-            // Notify listeners of download progress
-            notifyDownloadProgress(messageId, contentId, (long) content.length);
-
             // Store content using PartInfoService (core service, not the Ext wrapper)
             // This uses native Domibus flow which handles:
             // - Storage through SPI
@@ -142,9 +140,6 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
             LOG.info("Successfully downloaded and stored payload using native flow: messageId=[{}], contentId=[{}], messageEntityId=[{}], attachmentEntityId=[{}], bytes=[{}]",
                     messageId, contentId, messageEntityId, attachmentEntityId, content.length);
 
-            // Notify listeners of successful completion (backward compatibility)
-            notifyDownloadCompleted(messageId, contentId, true, null);
-            
             // NOTE: PayloadProcessedEvent was already sent automatically by storePayloadContent() → storeOutgoingPayload()
             // No need to send it manually for SUCCESS case
 
@@ -169,9 +164,22 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
             LOG.error("Failed to download payload from URL=[{}] for messageId=[{}], contentId=[{}], messageEntityId=[{}], attachmentEntityId=[{}]",
                     sourceUrl, messageId, contentId, messageEntityId, attachmentEntityId, e);
 
-            // Notify listeners of failed completion (backward compatibility)
-            notifyDownloadCompleted(messageId, contentId, false, e.getMessage());
-            
+            // Create error log entry where the problem occurred
+            try {
+                UserMessage userMessage = userMessageService.getByMessageEntityId(messageEntityId);
+                if (userMessage != null) {
+                    String errorDetail = String.format("Failed to download attachment from URL [%s]: %s", 
+                            sourceUrl, e.getMessage());
+                    errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0004, errorDetail, 
+                            MSHRole.SENDING, userMessage);
+                    LOG.debug("Created error log entry for download failure: messageId=[{}]", messageId);
+                } else {
+                    LOG.warn("Cannot create error log - UserMessage not found for messageEntityId=[{}]", messageEntityId);
+                }
+            } catch (Exception ex) {
+                LOG.warn("Failed to create error log entry for download failure: messageId=[{}]", messageId, ex);
+            }
+
             // Send PayloadProcessedEvent with errorMessage for FAILURE case
             sendPayloadDownloadFailedEvent(messageId, contentId, messageEntityId, sourceUrl, e.getMessage());
         }
@@ -312,10 +320,11 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
             LOG.debug("Sending PayloadProcessedEvent with errorMessage for failed download: messageId=[{}], contentId=[{}]", 
                     messageId, contentId);
             
-            // Create custom properties with error message
+            // Create custom properties with error message and operation type
             Map<String, String> customProperties = new HashMap<>();
             if (errorMessage != null) {
                 customProperties.put(ERROR_MESSAGE_KEY, errorMessage);
+                customProperties.put(OPERATION_TYPE_KEY, OPERATION_TYPE_DOWNLOAD);
             }
             
             // Send event through BackendNotificationService with custom properties
@@ -327,62 +336,4 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
         }
     }
 
-    /**
-     * Notify all registered listeners that download has started
-     */
-    private void notifyDownloadStarted(String messageId, String contentId) {
-        if (downloadListeners.isEmpty()) {
-            return;
-        }
-        LOG.debug("Notifying {} listener(s) that download started for messageId=[{}], contentId=[{}]",
-                downloadListeners.size(), messageId, contentId);
-
-        for (PayloadDownloadListener listener : downloadListeners) {
-            try {
-                listener.onDownloadStarted(messageId, contentId);
-            } catch (Exception e) {
-                LOG.warn("Listener [{}] failed to handle onDownloadStarted: {}",
-                        listener.getClass().getSimpleName(), e.getMessage(), e);
-            }
-        }
-    }
-
-
-    /**
-     * Notify all registered listeners about download progress
-     */
-    private void notifyDownloadProgress(String messageId, String contentId, long bytesDownloaded) {
-        if (downloadListeners.isEmpty()) {
-            return;
-        }
-
-        for (PayloadDownloadListener listener : downloadListeners) {
-            try {
-                listener.onDownloadProgress(messageId, contentId, bytesDownloaded);
-            } catch (Exception e) {
-                LOG.warn("Listener [{}] failed to handle onDownloadProgress: {}",
-                        listener.getClass().getSimpleName(), e.getMessage(), e);
-            }
-        }
-    }
-
-    /**
-     * Notify all registered listeners that download has completed
-     */
-    private void notifyDownloadCompleted(String messageId, String contentId, boolean success, String errorMessage) {
-        if (downloadListeners.isEmpty()) {
-            return;
-        }
-        LOG.debug("Notifying {} listener(s) that download completed for messageId=[{}], contentId=[{}], success=[{}]",
-                downloadListeners.size(), messageId, contentId, success);
-
-        for (PayloadDownloadListener listener : downloadListeners) {
-            try {
-                listener.onDownloadCompleted(messageId, contentId, success, errorMessage);
-            } catch (Exception e) {
-                LOG.warn("Listener [{}] failed to handle onDownloadCompleted: {}",
-                        listener.getClass().getSimpleName(), e.getMessage(), e);
-            }
-        }
-    }
 }

@@ -15,7 +15,9 @@ import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
+import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
+import eu.domibus.core.payload.persistence.InvalidPayloadSizeException;
 import eu.domibus.core.payload.persistence.PayloadPersistenceHelper;
 import eu.domibus.core.spi.payload.DomibusPayloadManagerSpi;
 import eu.domibus.core.spi.util.DeleteFolderResult;
@@ -29,9 +31,11 @@ import jakarta.mail.util.ByteArrayDataSource;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.aop.framework.AopContext;
 
 import javax.crypto.Cipher;
 import java.time.ZonedDateTime;
@@ -54,6 +58,11 @@ public class PartInfoServiceImpl implements PartInfoService {
     public static final String PROPERTY_PAYLOADS_SCHEDULE_THRESHOLD = DOMIBUS_DISPATCHER_SPLIT_AND_JOIN_PAYLOADS_SCHEDULE_THRESHOLD;
 
     protected static final Long BYTES_IN_MB = 1048576L; // 1024 * 1024
+    
+    // Property keys for error information in PayloadProcessedEvent
+    private static final String ERROR_MESSAGE_KEY = "errorMessage";
+    private static final String OPERATION_TYPE_KEY = "operationType";
+    private static final String OPERATION_TYPE_UPLOAD = "UPLOAD";
 
     private final PartInfoDao partInfoDao;
 
@@ -72,6 +81,7 @@ public class PartInfoServiceImpl implements PartInfoService {
     private final UserMessageLogDao userMessageLogDao;
     private final eu.domibus.core.payload.persistence.PayloadPersistence payloadPersistence;
     private final UserMessageLogDefaultService userMessageLogService;
+    private final ErrorLogService errorLogService;
 
     public PartInfoServiceImpl(
             PartInfoDao partInfoDao,
@@ -86,7 +96,8 @@ public class PartInfoServiceImpl implements PartInfoService {
             eu.domibus.core.plugin.notification.BackendNotificationService backendNotificationService,
             UserMessageLogDao userMessageLogDao,
             eu.domibus.core.payload.persistence.PayloadPersistence payloadPersistence,
-            UserMessageLogDefaultService userMessageLogService) {
+            UserMessageLogDefaultService userMessageLogService,
+            ErrorLogService errorLogService) {
         this.partInfoDao = partInfoDao;
         this.domainContextProvider = domainContextProvider;
         this.domibusPropertyProvider = domibusPropertyProvider;
@@ -100,6 +111,7 @@ public class PartInfoServiceImpl implements PartInfoService {
         this.userMessageLogDao = userMessageLogDao;
         this.payloadPersistence = payloadPersistence;
         this.userMessageLogService = userMessageLogService;
+        this.errorLogService = errorLogService;
     }
 
     @Override
@@ -469,6 +481,14 @@ public class PartInfoServiceImpl implements PartInfoService {
         }
 
         try {
+            // Reset content-related fields from any previous failed upload attempts
+            // Keep other fields (href, mimeType, inBody, partOrder, etc.) intact
+            partInfo.setLength(0);
+            partInfo.setFileName(null);
+            partInfo.setBinaryData(null);
+            partInfo.setEncrypted(null);
+            // Note: Do NOT reset maxSize here - it will be set by validatePayloadAfterUpload()
+            
             // Create DataHandler with content
             final DataHandler dataHandler = new DataHandler(new ByteArrayDataSource(content, mimeType));
             partInfo.setPayloadDatahandler(dataHandler);
@@ -483,34 +503,85 @@ public class PartInfoServiceImpl implements PartInfoService {
             final LegConfiguration legConfiguration = pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg());
             final String backendName = userMessageLogService.getBackendNameForMessage(userMessage);
 
+            // CRITICAL: Validate payload profile FIRST to set maxSize on partInfo
+            // This allows the storage flow to validate size correctly
+            // IMPORTANT: Pass the partInfo object so validation can set maxSize on it
+            try {
+                validatePayloadAfterUpload(messageEntityId, cid, partInfo);
+            } catch (Exception e) {
+                LOG.error("Payload validation failed before upload for messageEntityId=[{}], cid=[{}]: {}", messageEntityId, cid, e.getMessage(), e);
+                // Re-throw validation errors to prevent invalid payloads from being stored
+                throw new RuntimeException("Payload validation failed: " + e.getMessage(), e);
+            }
+
             // Call native Domibus flow - this handles:
             // - Compression (if enabled in PMode)
             // - Encryption (if enabled)
             // - Storage through SPI (DB or FileSystem)
             // - Setting length, fileName/binaryData, encrypted, payloadManagerSPI
-            // - Payload size validation
-            // - Backend notifications (notifyPayloadSubmitted and notifyPayloadProcessed)
-            payloadPersistence.storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName);
+            // - Payload size validation (using maxSize set above)
+            // - PayloadSubmitted notification (but NOT PayloadProcessed - we send it manually after DB commit)
+            payloadPersistence.storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, true);
             
             LOG.info("Successfully stored payload content using native Domibus flow: length=[{}], encrypted=[{}]",
                     partInfo.getLength(), partInfo.getEncrypted());
 
-            // Persist PartInfo changes to database
+            // Persist PartInfo changes to database AFTER validation passes
             partInfoDao.update(partInfo);
             LOG.debug("Updated PartInfo in database with length=[{}], fileName=[{}]",
                     partInfo.getLength(), partInfo.getFileName());
-
-            // Validate payload profile after upload completes
-            try {
-                validatePayloadAfterUpload(messageEntityId, cid);
-            } catch (Exception e) {
-                LOG.error("Payload validation failed after upload for messageEntityId=[{}], cid=[{}]: {}", messageEntityId, cid, e.getMessage(), e);
-                // Re-throw validation errors to prevent invalid payloads from being stored
-                throw new RuntimeException("Payload validation failed: " + e.getMessage(), e);
-            }
+            
+            // Send SUCCESS notification AFTER all processing completes (including DB commit)
+            // This ensures we don't send success event if DB commit fails (e.g., MySQL packet too large)
+            sendPayloadUploadSuccessEvent(userMessage, cid, backendName, partInfo);
+            
         } catch (Exception e) {
             LOG.error("Failed to store payload content for messageEntityId=[{}], cid=[{}]: {}", messageEntityId, cid, e.getMessage(), e);
+            
+            // Create error log entry and send notification event for upload failure
+            try {
+                UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(userMessage.getEntityId());
+                if (userMessageLog != null) {
+                    String errorDetail = String.format("Failed to upload attachment [contentId=%s]: %s", cid, e.getMessage());
+                    errorLogService.createErrorLog(userMessage.getMessageId(), ErrorCode.EBMS_0004, errorDetail, 
+                            userMessageLog.getMshRole().getRole(), userMessage);
+                    
+                    // Send notification event with error message (same pattern as download ref)
+                    // Use AOP proxy to ensure @Transactional(REQUIRES_NEW) works
+                    try {
+                        PartInfoServiceImpl proxy = (PartInfoServiceImpl) AopContext.currentProxy();
+                        proxy.sendPayloadUploadFailedEvent(userMessage, cid, userMessageLog.getBackend(), e.getMessage());
+                    } catch (IllegalStateException ise) {
+                        // AOP proxy not available, call directly (REQUIRES_NEW won't work)
+                        LOG.warn("AOP proxy not available, calling sendPayloadUploadFailedEvent directly");
+                        sendPayloadUploadFailedEvent(userMessage, cid, userMessageLog.getBackend(), e.getMessage());
+                    }
+                }
+            } catch (Exception ex) {
+                LOG.warn("Failed to create error log entry for upload failure of messageEntityId=[{}], cid=[{}]: {}", 
+                        messageEntityId, cid, ex.getMessage());
+            }
+            
             throw new RuntimeException("Failed to store payload content: " + e.getMessage(), e);
+        }
+    }
+    
+    /**
+     * Send notification event for upload success.
+     * This is called AFTER DB commit to ensure we don't send success if commit fails.
+     */
+    private void sendPayloadUploadSuccessEvent(UserMessage userMessage, String contentId,
+                                               String backendName, PartInfo partInfo) {
+        try {
+            LOG.debug("Sending PayloadProcessedEvent for successful upload: messageId=[{}], contentId=[{}]", 
+                    userMessage.getMessageId(), contentId);
+            
+            // Send event without error message (indicates success)
+            backendNotificationService.notifyPayloadProcessed(userMessage, null, partInfo, backendName, false);
+            
+        } catch (Exception e) {
+            LOG.warn("Failed to send PayloadProcessedEvent for upload success: messageId=[{}], contentId=[{}]", 
+                    userMessage.getMessageId(), contentId, e);
         }
     }
 
@@ -541,8 +612,9 @@ public class PartInfoServiceImpl implements PartInfoService {
     /**
      * Validate payload profile after manual upload completes.
      * This validates the uploaded payload BEFORE compression occurs.
+     * Sets maxSize on the partInfo parameter so it can be validated and persisted.
      */
-    private void validatePayloadAfterUpload(Long messageEntityId, String cid) throws EbMS3Exception {
+    private void validatePayloadAfterUpload(Long messageEntityId, String cid, PartInfo partInfo) throws EbMS3Exception {
         LOG.debug("Validating payload after upload: messageEntityId=[{}], cid=[{}]", messageEntityId, cid);
 
         try {
@@ -553,29 +625,19 @@ public class PartInfoServiceImpl implements PartInfoService {
                 return;
             }
 
-            // Find the uploaded PartInfo
-            List<PartInfo> allPartInfos = findPartInfo(messageEntityId);
-            PartInfo uploadedPartInfo = allPartInfos.stream()
-                    .filter(p -> cid.equals(p.getHref()))
-                    .findFirst()
-                    .orElse(null);
-
-            if (uploadedPartInfo == null) {
-                LOG.warn("Cannot validate - PartInfo not found for cid=[{}]", cid);
-                return;
-            }
-
             // Get PMode configuration
             MessageExchangeConfiguration config =
                     pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING,
                             eu.domibus.api.model.ProcessingType.PUSH, null, null);
             LegConfiguration legConfig = pModeProvider.getLegConfigurationByName(config.getLeg());
 
-            // Validate only this uploaded payload (not all)
-            List<PartInfo> singlePartInfo = java.util.Collections.singletonList(uploadedPartInfo);
+            // Validate this uploaded payload
+            // IMPORTANT: This will set maxSize on partInfo from the PMode configuration
+            List<PartInfo> singlePartInfo = java.util.Collections.singletonList(partInfo);
             backendMessageValidator.validatePayloadProfile(userMessage, singlePartInfo, legConfig);
 
-            LOG.debug("Payload validation successful after upload: cid=[{}]", cid);
+            LOG.debug("Payload validation successful after upload: cid=[{}], maxSize set to [{}]", 
+                    cid, partInfo.getMaxSize());
         } catch (EbMS3Exception e) {
             LOG.error("Payload profile validation failed after upload: cid=[{}]", cid, e);
             throw e;
@@ -584,4 +646,44 @@ public class PartInfoServiceImpl implements PartInfoService {
             throw new RuntimeException("Validation failed: " + e.getMessage(), e);
         }
     }
+
+    /**
+     * Send notification event for upload failure (same pattern as download ref).
+     * Uses BackendNotificationService.notifyPayloadProcessedWithProperties with custom error properties.
+     * Runs in a new transaction (REQUIRES_NEW) to ensure event is sent even if the main transaction rolls back.
+     * 
+     * NOTE: Must be called through self-reference proxy for @Transactional to work.
+     * Made public so Spring can proxy it.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void sendPayloadUploadFailedEvent(UserMessage userMessage, String contentId, 
+                                              String backendName, String errorMessage) {
+        try {
+            PartInfo partInfo = findPartInfo(userMessage.getEntityId(), contentId);
+            if (partInfo == null) {
+                LOG.warn("Cannot send PayloadProcessedEvent for upload failure - partInfo not found: contentId=[{}]", contentId);
+                return;
+            }
+            
+            LOG.debug("Sending PayloadProcessedEvent with errorMessage for failed upload: messageId=[{}], contentId=[{}]", 
+                    userMessage.getMessageId(), contentId);
+            
+            // Create custom properties with error message and operation type
+            java.util.Map<String, String> customProperties = new java.util.HashMap<>();
+            if (errorMessage != null) {
+                customProperties.put(ERROR_MESSAGE_KEY, errorMessage);
+                customProperties.put(OPERATION_TYPE_KEY, OPERATION_TYPE_UPLOAD);
+            }
+            
+            // Send event through BackendNotificationService with custom properties
+            // Uses null for originalFilename since upload doesn't have source URL like download
+            backendNotificationService.notifyPayloadProcessedWithProperties(userMessage, null, partInfo, 
+                    backendName, false, customProperties);
+            
+        } catch (Exception e) {
+            LOG.warn("Failed to send PayloadProcessedEvent for upload failure: messageId=[{}], contentId=[{}]", 
+                    userMessage.getMessageId(), contentId, e);
+        }
+    }
+
 }

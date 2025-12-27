@@ -22,9 +22,9 @@ public interface MessagePayloadManagementService {
      * @param contentId the content ID (cid:xxx)
      * @param content the payload bytes
      * @param mimeType the MIME type
-     * @param source description of source for logging (e.g., "manual upload", "download from URL")
+     * @param source the source of the payload upload (REST API or async downloader)
      * @throws RuntimeException if storage fails
      */
     void storeAndScheduleIfReady(Long messageEntityId, String contentId, byte[] content, 
-                                  String mimeType, String source);
+                                  String mimeType, PayloadUploadSource source);
 }

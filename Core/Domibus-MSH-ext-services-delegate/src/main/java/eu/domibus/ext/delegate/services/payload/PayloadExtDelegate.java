@@ -3,6 +3,7 @@ package eu.domibus.ext.delegate.services.payload;
 import eu.domibus.api.message.UserMessageSecurityService;
 import eu.domibus.api.message.MessageSchedulingService;
 import eu.domibus.api.payload.MessagePayloadManagementService;
+import eu.domibus.api.payload.PayloadUploadSource;
 import eu.domibus.api.messaging.MessageNotFoundException;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.PartInfo;
@@ -144,7 +145,7 @@ public class PayloadExtDelegate implements PayloadExtService {
                     cid, 
                     content, 
                     mimeType, 
-                    String.format("manual upload via API for messageEntityId=[%s]", messageEntityId));
+                    PayloadUploadSource.REST_API);
         } catch (Exception e) {
             LOG.error("Failed to store payload content for messageEntityId=[{}], cid=[{}]: {}", messageEntityId, cid, e.getMessage(), e);
             throw new PayloadExtException(DomibusErrorCode.DOM_005,

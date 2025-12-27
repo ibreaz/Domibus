@@ -9,6 +9,7 @@ import eu.domibus.api.multitenancy.DomibusTaskExecutor;
 import eu.domibus.api.payload.AsyncPayloadDownloadService;
 import eu.domibus.api.payload.MessagePayloadManagementService;
 import eu.domibus.api.payload.PartInfoService;
+import eu.domibus.api.payload.PayloadUploadSource;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.api.util.HttpUtil;
 import eu.domibus.common.ErrorCode;
@@ -129,8 +130,7 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
                     contentId,
                     content,
                     contentType,
-                    String.format("download from URL=[%s] for messageId=[%s], attachmentEntityId=[%s]",
-                            sourceUrl, messageId, attachmentEntityId));
+                    PayloadUploadSource.ASYNC_DOWNLOADER);
 
         } catch (Exception e) {
             LOG.error("Failed to download payload from URL=[{}] for messageId=[{}], contentId=[{}], messageEntityId=[{}], attachmentEntityId=[{}]",

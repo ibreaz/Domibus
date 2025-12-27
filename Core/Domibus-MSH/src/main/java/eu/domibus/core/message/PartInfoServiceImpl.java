@@ -484,12 +484,8 @@ public class PartInfoServiceImpl implements PartInfoService {
 
         try {
             // Reset content-related fields from any previous failed upload attempts
-            // Keep other fields (href, mimeType, inBody, partOrder, etc.) intact
-            partInfo.setLength(0);
-            partInfo.setFileName(null);
-            partInfo.setBinaryData(null);
-            partInfo.setEncrypted(null);
-            // Note: Do NOT reset maxSize here - it will be set by validatePayloadAfterUpload()
+            // Uses centralized resetContent() to ensure complete cleanup
+            partInfo.resetContent();
             
             // Create DataHandler with content
             final DataHandler dataHandler = new DataHandler(new ByteArrayDataSource(content, mimeType));

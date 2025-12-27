@@ -4,10 +4,14 @@ import eu.domibus.api.message.MessageSchedulingService;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.payload.MessagePayloadManagementService;
 import eu.domibus.api.payload.PartInfoService;
+import eu.domibus.api.payload.PayloadUploadSource;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.stereotype.Service;
+
+import static eu.domibus.plugin.Submission.PROPERTY_AUTO_SEND_IF_COMPLETE;
+import static eu.domibus.plugin.Submission.VALUE_TRUE;
 
 /**
  * Implementation of MessagePayloadManagementService.
@@ -35,7 +39,7 @@ public class MessagePayloadManagementServiceImpl implements MessagePayloadManage
     
     @Override
     public void storeAndScheduleIfReady(Long messageEntityId, String contentId, 
-                                        byte[] content, String mimeType, String source) {
+                                        byte[] content, String mimeType, PayloadUploadSource source) {
         // Step 1: Store payload content through PartInfoService
         // This uses native Domibus flow which handles:
         // - Storage through SPI
@@ -90,6 +94,7 @@ public class MessagePayloadManagementServiceImpl implements MessagePayloadManage
             return false;
         }
         return userMessage.getMessageProperties().stream()
-                .anyMatch(p -> "autoSendIfComplete".equalsIgnoreCase(p.getName()) && "true".equalsIgnoreCase(p.getValue()));
+                .anyMatch(p -> PROPERTY_AUTO_SEND_IF_COMPLETE.equalsIgnoreCase(p.getName()) 
+                            && VALUE_TRUE.equalsIgnoreCase(p.getValue()));
     }
 }

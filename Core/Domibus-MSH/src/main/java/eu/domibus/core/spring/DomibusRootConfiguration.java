@@ -30,7 +30,7 @@ import static eu.domibus.ext.services.DomibusPropertyManagerExt.PLUGINS_CONFIG_H
 )
 @EnableJms
 @EnableTransactionManagement(proxyTargetClass = true)
-@EnableAspectJAutoProxy(proxyTargetClass = true, exposeProxy = true)
+@EnableAspectJAutoProxy(proxyTargetClass = true)
 @EnableCaching
 @Import({SecurityAdminConsoleConfiguration.class, DomibusAuthenticationConfiguration.class, PropertyListenersConfiguration.class})
 public class DomibusRootConfiguration {

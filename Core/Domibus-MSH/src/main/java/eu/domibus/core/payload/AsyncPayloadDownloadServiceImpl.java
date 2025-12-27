@@ -1,15 +1,15 @@
 package eu.domibus.core.payload;
 
-import eu.domibus.api.message.MessageSchedulingService;
 import eu.domibus.api.model.MSHRole;
-import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomibusTaskExecutor;
 import eu.domibus.api.payload.AsyncPayloadDownloadService;
+import eu.domibus.api.payload.MessagePayloadManagementService;
 import eu.domibus.api.payload.PartInfoService;
+import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.api.util.HttpUtil;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.core.error.ErrorLogService;
@@ -29,20 +29,7 @@ import java.io.IOException;
 import java.net.URL;
 import java.nio.file.Files;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
-import org.apache.http.client.methods.CloseableHttpResponse;
-import org.apache.http.client.methods.HttpGet;
-import org.apache.http.impl.client.CloseableHttpClient;
-import org.apache.http.impl.client.HttpClients;
-import org.apache.http.util.EntityUtils;
-import org.springframework.stereotype.Service;
-
-import java.io.File;
-import java.io.IOException;
-import java.net.URL;
-import java.nio.file.Files;
-import java.util.List;
 
 /**
  * Implementation of asynchronous payload download service.
@@ -56,7 +43,7 @@ import java.util.List;
 public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadService {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(AsyncPayloadDownloadServiceImpl.class);
-    
+
     // Property keys for error information in PayloadProcessedEvent
     private static final String ERROR_MESSAGE_KEY = "errorMessage";
     private static final String OPERATION_TYPE_KEY = "operationType";
@@ -66,7 +53,7 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
     private final HttpUtil httpUtil;
     private final DomibusTaskExecutor domibusTaskExecutor;
     private final DomainContextProvider domainContextProvider;
-    private final MessageSchedulingService messageSchedulingService;
+    private final MessagePayloadManagementService messagePayloadManagementService;
     private final BackendNotificationService backendNotificationService;
     private final UserMessageService userMessageService;
     private final UserMessageLogDao userMessageLogDao;
@@ -76,7 +63,7 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
                                            HttpUtil httpUtil,
                                            DomibusTaskExecutor domibusTaskExecutor,
                                            DomainContextProvider domainContextProvider,
-                                           MessageSchedulingService messageSchedulingService,
+                                           MessagePayloadManagementService messagePayloadManagementService,
                                            BackendNotificationService backendNotificationService,
                                            UserMessageService userMessageService,
                                            UserMessageLogDao userMessageLogDao,
@@ -85,7 +72,7 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
         this.httpUtil = httpUtil;
         this.domibusTaskExecutor = domibusTaskExecutor;
         this.domainContextProvider = domainContextProvider;
-        this.messageSchedulingService = messageSchedulingService;
+        this.messagePayloadManagementService = messagePayloadManagementService;
         this.backendNotificationService = backendNotificationService;
         this.userMessageService = userMessageService;
         this.userMessageLogDao = userMessageLogDao;
@@ -135,30 +122,15 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
             // - Size validation
             // - Backend notifications (PayloadSubmittedEvent sent to plugins)
             // Note: PayloadSubmittedEvent does NOT trigger auto-scheduling
-            partInfoService.storePayloadContent(messageEntityId, contentId, content, contentType);
 
-            LOG.info("Successfully downloaded and stored payload using native flow: messageId=[{}], contentId=[{}], messageEntityId=[{}], attachmentEntityId=[{}], bytes=[{}]",
-                    messageId, contentId, messageEntityId, attachmentEntityId, content.length);
-
-            // NOTE: PayloadProcessedEvent was already sent automatically by storePayloadContent() → storeOutgoingPayload()
-            // No need to send it manually for SUCCESS case
-
-            // Explicitly check if all payloads are ready and schedule message for sending
-            // Note: scheduleIfAllPayloadsReady() only schedules if message status is CREATED
-            // Messages in draft/manual mode remain in CREATED until explicitly triggered
-            try {
-                boolean scheduled = messageSchedulingService.scheduleIfAllPayloadsReady(messageEntityId);
-                if (scheduled) {
-                    LOG.info("Message scheduled for sending after download completion: messageId=[{}], messageEntityId=[{}]", 
-                            messageId, messageEntityId);
-                } else {
-                    LOG.debug("Message not scheduled yet (some payloads still missing): messageId=[{}], messageEntityId=[{}]", 
-                            messageId, messageEntityId);
-                }
-            } catch (Exception e) {
-                LOG.error("Failed to schedule message after download: messageId=[{}], messageEntityId=[{}]", 
-                        messageId, messageEntityId, e);
-            }
+            // Use unified payload management service for storage + scheduling
+            messagePayloadManagementService.storeAndScheduleIfReady(
+                    messageEntityId,
+                    contentId,
+                    content,
+                    contentType,
+                    String.format("download from URL=[%s] for messageId=[%s], attachmentEntityId=[%s]",
+                            sourceUrl, messageId, attachmentEntityId));
 
         } catch (Exception e) {
             LOG.error("Failed to download payload from URL=[{}] for messageId=[{}], contentId=[{}], messageEntityId=[{}], attachmentEntityId=[{}]",
@@ -168,9 +140,9 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
             try {
                 UserMessage userMessage = userMessageService.getByMessageEntityId(messageEntityId);
                 if (userMessage != null) {
-                    String errorDetail = String.format("Failed to download attachment from URL [%s]: %s", 
+                    String errorDetail = String.format("Failed to download attachment from URL [%s]: %s",
                             sourceUrl, e.getMessage());
-                    errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0004, errorDetail, 
+                    errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0004, errorDetail,
                             MSHRole.SENDING, userMessage);
                     LOG.debug("Created error log entry for download failure: messageId=[{}]", messageId);
                 } else {
@@ -253,22 +225,22 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
      * Send PayloadSubmittedEvent to plugins when async download starts.
      * This allows plugins to track that a download has begun.
      */
-    private void sendPayloadDownloadStartedEvent(String messageId, String contentId, Long messageEntityId, 
-                                                  String sourceUrl, String contentType) {
+    private void sendPayloadDownloadStartedEvent(String messageId, String contentId, Long messageEntityId,
+                                                 String sourceUrl, String contentType) {
         try {
             UserMessage userMessage = userMessageService.getByMessageEntityId(messageEntityId);
             if (userMessage == null) {
                 LOG.warn("Cannot send PayloadSubmittedEvent for download start - userMessage not found: messageEntityId=[{}]", messageEntityId);
                 return;
             }
-            
+
             // Get PartInfo to have all payload metadata
             PartInfo partInfo = partInfoService.findPartInfo(messageEntityId, contentId);
             if (partInfo == null) {
                 LOG.warn("Cannot send PayloadSubmittedEvent for download start - partInfo not found: contentId=[{}]", contentId);
                 return;
             }
-            
+
             // Get backend name from user message log
             final UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(messageEntityId);
             if (userMessageLog == null) {
@@ -276,39 +248,39 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
                 return;
             }
             String backendName = userMessageLog.getBackend();
-            
-            LOG.debug("Sending PayloadSubmittedEvent for async download start: messageId=[{}], contentId=[{}]", 
+
+            LOG.debug("Sending PayloadSubmittedEvent for async download start: messageId=[{}], contentId=[{}]",
                     messageId, contentId);
-            
+
             // Send event through BackendNotificationService (no custom properties needed for START)
             backendNotificationService.notifyPayloadSubmitted(userMessage, sourceUrl, partInfo, backendName, false);
-            
+
         } catch (Exception e) {
-            LOG.warn("Failed to send PayloadSubmittedEvent for download start: messageId=[{}], contentId=[{}]", 
+            LOG.warn("Failed to send PayloadSubmittedEvent for download start: messageId=[{}], contentId=[{}]",
                     messageId, contentId, e);
         }
     }
-    
+
     /**
      * Send PayloadProcessedEvent to plugins when async download fails.
      * Includes errorMessage in properties to distinguish from successful processing.
      */
     private void sendPayloadDownloadFailedEvent(String messageId, String contentId, Long messageEntityId,
-                                                 String sourceUrl, String errorMessage) {
+                                                String sourceUrl, String errorMessage) {
         try {
             UserMessage userMessage = userMessageService.getByMessageEntityId(messageEntityId);
             if (userMessage == null) {
                 LOG.warn("Cannot send PayloadProcessedEvent for download failure - userMessage not found: messageEntityId=[{}]", messageEntityId);
                 return;
             }
-            
+
             // Get PartInfo to have all payload metadata
             PartInfo partInfo = partInfoService.findPartInfo(messageEntityId, contentId);
             if (partInfo == null) {
                 LOG.warn("Cannot send PayloadProcessedEvent for download failure - partInfo not found: contentId=[{}]", contentId);
                 return;
             }
-            
+
             // Get backend name from user message log
             final UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(messageEntityId);
             if (userMessageLog == null) {
@@ -316,22 +288,22 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
                 return;
             }
             String backendName = userMessageLog.getBackend();
-            
-            LOG.debug("Sending PayloadProcessedEvent with errorMessage for failed download: messageId=[{}], contentId=[{}]", 
+
+            LOG.debug("Sending PayloadProcessedEvent with errorMessage for failed download: messageId=[{}], contentId=[{}]",
                     messageId, contentId);
-            
+
             // Create custom properties with error message and operation type
             Map<String, String> customProperties = new HashMap<>();
             if (errorMessage != null) {
                 customProperties.put(ERROR_MESSAGE_KEY, errorMessage);
                 customProperties.put(OPERATION_TYPE_KEY, OPERATION_TYPE_DOWNLOAD);
             }
-            
+
             // Send event through BackendNotificationService with custom properties
             backendNotificationService.notifyPayloadProcessedWithProperties(userMessage, sourceUrl, partInfo, backendName, false, customProperties);
-            
+
         } catch (Exception e) {
-            LOG.warn("Failed to send PayloadProcessedEvent for download failure: messageId=[{}], contentId=[{}]", 
+            LOG.warn("Failed to send PayloadProcessedEvent for download failure: messageId=[{}], contentId=[{}]",
                     messageId, contentId, e);
         }
     }

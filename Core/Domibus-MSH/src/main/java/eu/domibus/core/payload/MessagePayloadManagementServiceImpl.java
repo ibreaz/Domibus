@@ -1,0 +1,95 @@
+package eu.domibus.core.payload;
+
+import eu.domibus.api.message.MessageSchedulingService;
+import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.payload.MessagePayloadManagementService;
+import eu.domibus.api.payload.PartInfoService;
+import eu.domibus.core.message.UserMessageDao;
+import eu.domibus.logging.DomibusLogger;
+import eu.domibus.logging.DomibusLoggerFactory;
+import org.springframework.stereotype.Service;
+
+/**
+ * Implementation of MessagePayloadManagementService.
+ * Provides unified logic for managing payloads and triggering message scheduling.
+ * 
+ * @author Ion Perpegel
+ * @since 5.2
+ */
+@Service
+public class MessagePayloadManagementServiceImpl implements MessagePayloadManagementService {
+    
+    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(MessagePayloadManagementServiceImpl.class);
+    
+    private final PartInfoService partInfoService;
+    private final MessageSchedulingService messageSchedulingService;
+    private final UserMessageDao userMessageDao;
+    
+    public MessagePayloadManagementServiceImpl(PartInfoService partInfoService,
+                                               MessageSchedulingService messageSchedulingService,
+                                               UserMessageDao userMessageDao) {
+        this.partInfoService = partInfoService;
+        this.messageSchedulingService = messageSchedulingService;
+        this.userMessageDao = userMessageDao;
+    }
+    
+    @Override
+    public void storeAndScheduleIfReady(Long messageEntityId, String contentId, 
+                                        byte[] content, String mimeType, String source) {
+        // Step 1: Store payload content through PartInfoService
+        // This uses native Domibus flow which handles:
+        // - Storage through SPI
+        // - Compression (if enabled)
+        // - Encryption (if enabled)
+        // - Size validation
+        // - Backend notifications (PayloadProcessedEvent sent to plugins)
+        partInfoService.storePayloadContent(messageEntityId, contentId, content, mimeType);
+        
+        LOG.info("Successfully stored payload from {}: messageEntityId=[{}], contentId=[{}], bytes=[{}]",
+                source, messageEntityId, contentId, content.length);
+        
+        // NOTE: PayloadProcessedEvent was already sent automatically by storePayloadContent()
+        // No need to send it manually for SUCCESS case
+        
+        // Step 2: Policy check - verify if autoSend is enabled before scheduling
+        // This is the supervisor's responsibility: decide whether to trigger the scheduler
+        UserMessage userMessage = userMessageDao.findByEntityId(messageEntityId);
+        if (isAutoSendEnabled(userMessage)) {
+            LOG.info("Supervisor: Auto-send is enabled. Triggering schedule for message [{}]", messageEntityId);
+            try {
+                boolean scheduled = messageSchedulingService.scheduleIfAllPayloadsReady(messageEntityId);
+                if (scheduled) {
+                    LOG.info("Message auto-scheduled for sending after {} completion: messageEntityId=[{}]", 
+                            source, messageEntityId);
+                } else {
+                    LOG.debug("Message not scheduled yet (some payloads still missing): messageEntityId=[{}]", 
+                            messageEntityId);
+                }
+            } catch (Exception e) {
+                LOG.warn("Failed to schedule message after {}: messageEntityId=[{}], error=[{}]",
+                        source, messageEntityId, e.getMessage(), e);
+                // Don't throw - payload storage succeeded, scheduling failure is non-critical
+            }
+        } else {
+            LOG.info("Supervisor: Message [{}] is complete, but auto-send is disabled. Waiting for manual trigger.", 
+                    messageEntityId);
+        }
+    }
+    
+    /**
+     * Checks if autoSendIfComplete is enabled for the message by reading the message property.
+     * If the property is not set or set to false, automatic sending is disabled.
+     * 
+     * This is the policy decision: should the supervisor trigger automatic sending?
+     *
+     * @param userMessage the message to check
+     * @return true if autoSendIfComplete property is set to "true", false otherwise
+     */
+    private boolean isAutoSendEnabled(UserMessage userMessage) {
+        if (userMessage == null || userMessage.getMessageProperties() == null) {
+            return false;
+        }
+        return userMessage.getMessageProperties().stream()
+                .anyMatch(p -> "autoSendIfComplete".equalsIgnoreCase(p.getName()) && "true".equalsIgnoreCase(p.getValue()));
+    }
+}

@@ -15,6 +15,9 @@ public interface MessageSchedulingService {
      * the message to SEND_ENQUEUED (for push) or READY_TO_PULL (for pull) and schedules
      * the message for sending.
      *
+     * This is a pure executor - it doesn't check autoSend policy. The caller (supervisor or API)
+     * is responsible for deciding whether to invoke this method.
+     *
      * @param messageEntityId The internal Domibus message entity ID
      * @return true if the message was scheduled for sending, false if payloads are still missing
      */

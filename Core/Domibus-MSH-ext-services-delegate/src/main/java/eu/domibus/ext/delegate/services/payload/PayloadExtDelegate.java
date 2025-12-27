@@ -2,6 +2,7 @@ package eu.domibus.ext.delegate.services.payload;
 
 import eu.domibus.api.message.UserMessageSecurityService;
 import eu.domibus.api.message.MessageSchedulingService;
+import eu.domibus.api.payload.MessagePayloadManagementService;
 import eu.domibus.api.messaging.MessageNotFoundException;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.PartInfo;
@@ -33,6 +34,7 @@ public class PayloadExtDelegate implements PayloadExtService {
     protected PartInfoService partInfoService;
     protected DomibusExtMapper domibusExtMapper;
     protected UserMessageService userMessageService;
+    protected MessagePayloadManagementService messagePayloadManagementService;
     protected MessageSchedulingService messageSchedulingService;
     protected UserMessageLogService userMessageLogService;
     protected UserMessageSecurityService userMessageSecurityService;
@@ -41,6 +43,7 @@ public class PayloadExtDelegate implements PayloadExtService {
                               PartInfoService partInfoService,
                               DomibusExtMapper domibusExtMapper,
                               UserMessageService userMessageService,
+                              MessagePayloadManagementService messagePayloadManagementService,
                               MessageSchedulingService messageSchedulingService,
                               UserMessageLogService userMessageLogService,
                               UserMessageSecurityService userMessageSecurityService) {
@@ -48,6 +51,7 @@ public class PayloadExtDelegate implements PayloadExtService {
         this.partInfoService = partInfoService;
         this.domibusExtMapper = domibusExtMapper;
         this.userMessageService = userMessageService;
+        this.messagePayloadManagementService = messagePayloadManagementService;
         this.messageSchedulingService = messageSchedulingService;
         this.userMessageLogService = userMessageLogService;
         this.userMessageSecurityService = userMessageSecurityService;
@@ -119,22 +123,13 @@ public class PayloadExtDelegate implements PayloadExtService {
         }
 
         try {
-            // Delegate to PartInfoService which handles the storage
-            partInfoService.storePayloadContent(messageEntityId, cid, content, mimeType);
-            LOG.info("Successfully stored payload content for messageEntityId=[{}], cid=[{}]", messageEntityId, cid);
-
-            // Check if all payloads are ready and schedule sending if so
-            // Note: scheduleIfAllPayloadsReady() only schedules if message status is CREATED
-            // Messages in draft/manual mode remain in CREATED until explicitly triggered
-            try {
-                boolean scheduled = messageSchedulingService.scheduleIfAllPayloadsReady(messageEntityId);
-                if (scheduled) {
-                    LOG.info("Message auto-scheduled for sending after payload upload: messageEntityId=[{}]", messageEntityId);
-                }
-            } catch (Exception scheduleEx) {
-                LOG.warn("Failed to schedule message after payload upload: messageEntityId=[{}], error=[{}]",
-                        messageEntityId, scheduleEx.getMessage(), scheduleEx);
-            }
+            // Use unified payload management service for storage + scheduling
+            messagePayloadManagementService.storeAndScheduleIfReady(
+                    messageEntityId, 
+                    cid, 
+                    content, 
+                    mimeType, 
+                    String.format("manual upload via API for messageEntityId=[%s]", messageEntityId));
         } catch (Exception e) {
             LOG.error("Failed to store payload content for messageEntityId=[{}], cid=[{}]: {}", messageEntityId, cid, e.getMessage(), e);
             throw new PayloadExtException(DomibusErrorCode.DOM_005,

@@ -88,6 +88,9 @@ public class MessageSchedulingServiceImpl implements MessageSchedulingService {
             return false;
         }
 
+        // Pure executor: if this method is called, the caller has already decided to send
+        // Policy checks (autoSend) are done by MessagePayloadManagementService
+
         ProcessingType processingType = userMessageLog.getProcessingType();
 
         try {
@@ -120,7 +123,6 @@ public class MessageSchedulingServiceImpl implements MessageSchedulingService {
             throw new RuntimeException("Failed to schedule message: " + e.getMessage(), e);
         }
     }
-
     protected void sendToDispatchQueue(final UserMessage userMessage, final UserMessageLog userMessageLog) {
         final JmsMessage jmsMessage = new DispatchMessageCreator(userMessage.getMessageId(), userMessage.getEntityId()).createMessage();
         if (userMessage.isSplitAndJoin()) {

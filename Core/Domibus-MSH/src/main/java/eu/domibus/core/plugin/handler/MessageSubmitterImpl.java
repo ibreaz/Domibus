@@ -81,49 +81,27 @@ public class MessageSubmitterImpl implements MessageSubmitter {
     private static final String TO_STR = "] to [";
 
     protected AuthUtils authUtils;
-
     protected SplitAndJoinConfigurationService splitAndJoinConfigurationService;
-
     protected PModeDefaultService pModeDefaultService;
-
     protected SubmissionAS4Transformer transformer;
-
     protected MessagingService messagingService;
-
     protected UserMessageLogDefaultService userMessageLogService;
-
     protected DomibusPayloadManagerSpiProviderImpl domibusPayloadManagerSpiProvider;
-
     protected ErrorLogService errorLogService;
-
     protected PModeProvider pModeProvider;
-
     protected MessageIdGenerator messageIdGenerator;
-
     protected BackendMessageValidator backendMessageValidator;
-
     protected MessageExchangeService messageExchangeService;
-
     protected MessageFragmentDao messageFragmentDao;
-
     protected MpcDictionaryService mpcDictionaryService;
-
     protected UserMessageValidatorSpiService userMessageValidatorSpiService;
-
     protected UserMessageSecurityService userMessageSecurityService;
-
     protected PartInfoService partInfoService;
-
     protected MessageSubmitterHelper messageSubmitterHelper;
-
     protected TestMessageValidator testMessageValidator;
-
     protected BackendConnectorService backendConnectorService;
-
     protected DomibusPropertyProvider domibusPropertyProvider;
-
     private MpcService mpcService;
-
     protected AsyncPayloadDownloadService asyncPayloadDownloadService;
 
     public MessageSubmitterImpl() {
@@ -228,7 +206,6 @@ public class MessageSubmitterImpl implements MessageSubmitter {
 
             final DynamicDiscoveryValueSource dynamicDiscoveryValueSource = getDynamicDiscoveryValueSource(submission.getDynamicDiscoveryValueSource());
 
-            // this call has the side effect of setting the partTo field in the userMessage, when dynamic discovery is used
             final MessageExchangeConfiguration exchangeConfig =
                     pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, processingType, null, dynamicDiscoveryValueSource);
 
@@ -249,52 +226,18 @@ public class MessageSubmitterImpl implements MessageSubmitter {
             final Boolean testMessage = testMessageValidator.checkTestMessage(userMessage.getServiceValue(), userMessage.getActionValue());
             userMessage.setTestMessage(testMessage);
 
-            MessageStatus messageStatus = messageExchangeService.getMessageStatusForProcessingType(processingType).getMessageStatus();
-            
-            // Check if processing should be deferred (draft mode)
-            if (submission.isDeferProcessing()) {
-                LOG.info("Message [{}] has deferProcessing=true - setting status to CREATED (draft mode)", messageId);
-                messageStatus = MessageStatus.CREATED;
-            } 
-            // Check if any payload has missing content (length == 0) - if so, set status to CREATED
-            else if (hasPayloadsWithMissingContent(partInfos)) {
-                LOG.info("Message [{}] has payloads with missing content - setting status to CREATED", messageId);
-                messageStatus = MessageStatus.CREATED;
-            }
-            
-            // Validate payload and property profiles at creation time ONLY for payloads with content
-            // Payloads without content (MISSING or with external REF) will be validated later when content arrives:
-            // - At send time for MISSING payloads that were uploaded manually
-            // - After download for REF payloads
-            // - This ensures validation happens BEFORE compression, which modifies MIME type
-            if (messageStatus != MessageStatus.CREATED) {
-                // Filter partInfos to include only those with content (length != -1)
-                List<PartInfo> partInfosWithContent = partInfos.stream()
-                        .filter(partInfo -> partInfo.getLength() != -1)
-                        .collect(java.util.stream.Collectors.toList());
-                
-                if (!partInfosWithContent.isEmpty()) {
-                    LOG.debug("Validating payload and property profiles for message [{}] - {} payloads with content out of {} total",
-                            messageId, partInfosWithContent.size(), partInfos.size());
-                    backendMessageValidator.validatePayloadProfile(userMessage, partInfosWithContent, legConfiguration);
-                } else {
-                    LOG.debug("Skipping payload profile validation for message [{}] - no payloads with content yet", messageId);
-                }
-                
-                backendMessageValidator.validatePropertyProfile(userMessage, legConfiguration);
-            } else {
-                LOG.debug("Skipping payload/property profile validation for draft message [{}] with status CREATED", messageId);
-            }
-            
+            MessageStatus messageStatus = determineInitialStatus(submission, partInfos, processingType);
+
+            validateProfilesForNonDraft(messageId, userMessage, partInfos, legConfiguration, messageStatus);
+
             if (splitAndJoin) {
                 saveSplitAndJoinMessage(backendName, messageId, userMessage, partInfos, messageStatus, processingType, legConfiguration);
             } else {
                 saveMessage(backendName, messageId, userMessage, partInfos, messageStatus, processingType, legConfiguration, dynamicDiscoveryValueSource);
             }
-            
-            // Schedule async downloads for payloads with external references (file://, http://, https://)
+
             schedulePayloadDownloads(messageId, userMessage.getEntityId(), partInfos);
-            
+
             LOG.info("Message with id: [{}] submitted", messageId);
 
             return createMessageSubmitResult(messageStatus, messageId, userMessage.getEntityId(), partInfos);
@@ -311,6 +254,29 @@ public class MessageSubmitterImpl implements MessageSubmitter {
         }
     }
 
+    private MessageStatus determineInitialStatus(Submission submission, List<PartInfo> partInfos, eu.domibus.api.model.ProcessingType processingType) {
+        if (submission.isDeferProcessing() || hasPayloadsWithMissingContent(partInfos)) {
+            return MessageStatus.CREATED;
+        }
+        return messageExchangeService.getMessageStatusForProcessingType(processingType).getMessageStatus();
+    }
+
+    private void validateProfilesForNonDraft(String messageId, UserMessage userMessage, List<PartInfo> partInfos, LegConfiguration legConfiguration, MessageStatus messageStatus) throws EbMS3Exception, MessagingProcessingException {
+        if (messageStatus == MessageStatus.CREATED) {
+            LOG.debug("Skipping payload/property profile validation for draft message [{}]", messageId);
+            return;
+        }
+
+        List<PartInfo> partInfosWithContent = partInfos.stream()
+                .filter(partInfo -> partInfo.getLength() != -1)
+                .collect(java.util.stream.Collectors.toList());
+
+        if (!partInfosWithContent.isEmpty()) {
+            backendMessageValidator.validatePayloadProfile(userMessage, partInfosWithContent, legConfiguration);
+        }
+        backendMessageValidator.validatePropertyProfile(userMessage, legConfiguration);
+    }
+
     private DynamicDiscoveryValueSource getDynamicDiscoveryValueSource(eu.domibus.common.DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
         if (dynamicDiscoveryValueSource == null || StringUtils.isBlank(dynamicDiscoveryValueSource.name())) {
             return null;
@@ -320,7 +286,6 @@ public class MessageSubmitterImpl implements MessageSubmitter {
 
     private void validateSplitAndJoinSubmission(UserMessage userMessage, eu.domibus.api.model.ProcessingType processingType) throws EbMS3Exception {
         if (processingType == eu.domibus.api.model.ProcessingType.PULL) {
-            // TODO: remove this validation when implementing split&join for PULL messages - EDELIVERY-4092
             LOG.error("SplitAndJoin feature does not work with PULL processing type");
             throw EbMS3ExceptionBuilder.getInstance()
                     .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0002)
@@ -398,10 +363,9 @@ public class MessageSubmitterImpl implements MessageSubmitter {
         LOG.putMDC(DomibusLogger.MDC_MESSAGE_ROLE, MSHRole.SENDING.name());
 
         try {
-            // handle if the messageId is unique.
             backendMessageValidator.validateMessageIsUnique(messageId, userMessage.getMshRole().getRole());
 
-            eu.domibus.api.model.ProcessingType processingType = eu.domibus.api.model.ProcessingType.PUSH; // FIXME: split and join with pull - EDELIVERY-4092
+            eu.domibus.api.model.ProcessingType processingType = eu.domibus.api.model.ProcessingType.PUSH;
 
             MessageExchangeConfiguration exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, processingType);
 
@@ -425,7 +389,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
                     processingType,
                     messageSubmitterHelper.getMaxAttempts(legConfiguration),
                     backendName,
-                    null);// DynamicDiscoveryValueSource is null for message fragments
+                    null);
             messageSubmitterHelper.prepareForPushOrPull(userMessage, userMessageLog, legConfiguration, messageStatus.getMessageStatus());
 
             LOG.info("Message fragment submitted");
@@ -468,8 +432,6 @@ public class MessageSubmitterImpl implements MessageSubmitter {
                                          eu.domibus.api.model.ProcessingType processingType,
                                          LegConfiguration legConfiguration) throws EbMS3Exception {
         try {
-            //we save first the UserMessage and the payloads; the payloads are saved on disk asynchronously in a different thread
-            //we update the PartInfo size and encryption fields after the payloads are saved on disk
             messageSubmitterHelper.persistSentMessage(userMessage, messageStatus, partInfos, processingType, legConfiguration, backendName, null);
             messagingService.storeMessagePayloads(userMessage, partInfos, MSHRole.SENDING, legConfiguration, backendName);
         } catch (CompressionException exc) {
@@ -485,8 +447,6 @@ public class MessageSubmitterImpl implements MessageSubmitter {
             final DomibusPayloadManagerSpi domibusPayloadManagerSpiForCurrentDomain = domibusPayloadManagerSpiProvider.getDomibusPayloadManagerSpiForCurrentDomain();
 
             if (!domibusPayloadManagerSpiForCurrentDomain.arePayloadsStoredInDomibusDatabase() && !e.isPayloadSavedAsync()) {
-                //in case of Split&Join async payloads saving - PartInfo.getFileName will not point
-                //to internal storage folder so we will not delete them
                 partInfoService.clearFileSystemPayloadsPartInfo(partInfos);
             }
             LOG.businessError(DomibusMessageCode.BUS_PAYLOAD_INVALID_SIZE, legConfiguration.getPayloadProfile().getMaxSize(), legConfiguration.getPayloadProfile().getName());
@@ -509,7 +469,6 @@ public class MessageSubmitterImpl implements MessageSubmitter {
                              LegConfiguration legConfiguration,
                              DynamicDiscoveryValueSource dynamicDiscoveryValueSource) throws EbMS3Exception {
         try {
-            //we save first the payloads so that the payload size and the encryption fields are set before saving
             messagingService.storeMessagePayloads(userMessage, partInfos, MSHRole.SENDING, legConfiguration, backendName);
             messageSubmitterHelper.persistSentMessage(userMessage, messageStatus, partInfos, processingType, legConfiguration, backendName, dynamicDiscoveryValueSource);
         } catch (CompressionException exc) {
@@ -525,8 +484,6 @@ public class MessageSubmitterImpl implements MessageSubmitter {
             final DomibusPayloadManagerSpi domibusPayloadManagerSpiForCurrentDomain = domibusPayloadManagerSpiProvider.getDomibusPayloadManagerSpiForCurrentDomain();
 
             if (!domibusPayloadManagerSpiForCurrentDomain.arePayloadsStoredInDomibusDatabase() && !e.isPayloadSavedAsync()) {
-                //in case of Split&Join async payloads saving - PartInfo.getFileName will not point
-                //to internal storage folder so we will not delete them
                 partInfoService.clearFileSystemPayloadsPartInfo(partInfos);
             }
             LOG.businessError(DomibusMessageCode.BUS_PAYLOAD_INVALID_SIZE, legConfiguration.getPayloadProfile().getMaxSize(), legConfiguration.getPayloadProfile().getName());
@@ -577,7 +534,6 @@ public class MessageSubmitterImpl implements MessageSubmitter {
             LOG.debug("MPC [{}] does not contain initiator party, no special handling required", userMessage.getMpcValue());
             return;
         }
-        // TAXUD PULL scenario, with mpc concatenated wth partyId
         String mpcToPartyId = mpcService.extractInitiator(userMessage.getMpcValue());
         String umToPartyId = userMessage.getPartyInfo().getToParty();
         if (!StringUtils.equals(mpcToPartyId, umToPartyId)) {
@@ -587,9 +543,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
     }
 
     private void fillDefaultMpcIfApplicable(UserMessage userMessage) {
-        // we need to call this before calling findUserMessageExchangeContext because the mpc is used there
         boolean defaultMpcFromLegEnabled = domibusPropertyProvider.getBooleanProperty(DOMIBUS_PMODE_LEGCONFIGURATION_MPC_ENABLED);
-        // when the mpc is missing, use Ebms3Constants.DEFAULT_MPC unless Domibus is configured to extract the mpc value from the matching leg configuration
         if (userMessage.getMpc() == null && !defaultMpcFromLegEnabled) {
             userMessage.setMpc(mpcDictionaryService.findOrCreateMpc(Ebms3Constants.DEFAULT_MPC));
         }
@@ -601,8 +555,6 @@ public class MessageSubmitterImpl implements MessageSubmitter {
             return;
         }
 
-        // use mpc from leg, if possible; use default mpc in other cases
-        // we do not read the property DOMIBUS_PMODE_LEGCONFIGURATION_MPC_ENABLED here because it is read in fillDefaultMpcIfApplicable
         Mpc legMpc = legConfiguration.getDefaultMpc();
         String mpc = legMpc != null ? legMpc.getQualifiedName() : Ebms3Constants.DEFAULT_MPC;
         MpcEntity mpcEntity = mpcDictionaryService.findOrCreateMpc(mpc);
@@ -610,13 +562,6 @@ public class MessageSubmitterImpl implements MessageSubmitter {
         userMessage.setMpc(mpcEntity);
     }
 
-    /**
-     * Check if any payload has missing content (length == -1).
-     * This indicates the content will be uploaded separately via REST API.
-     *
-     * @param partInfos list of payloads
-     * @return true if any payload has length == -1 (awaiting content upload)
-     */
     private boolean hasPayloadsWithMissingContent(List<PartInfo> partInfos) {
         if (partInfos == null || partInfos.isEmpty()) {
             return false;
@@ -624,24 +569,12 @@ public class MessageSubmitterImpl implements MessageSubmitter {
         return partInfos.stream().anyMatch(partInfo -> partInfo.getLength() == -1);
     }
 
-    /**
-     * Schedule async downloads for payloads with external references (file://, http://, https://).
-     * These are payloads where length == -1 AND fileName contains a URL.
-     * Distinguishes from MISSING payloads (length == -1 AND fileName == null).
-     *
-     * @param messageId user message ID for tracking
-     * @param messageEntityId user message entity ID
-     * @param partInfos list of payloads to check
-     */
     private void schedulePayloadDownloads(String messageId, Long messageEntityId, List<PartInfo> partInfos) {
         if (partInfos == null || partInfos.isEmpty()) {
             return;
         }
 
         for (PartInfo partInfo : partInfos) {
-            LOG.warn("DEBUG-FILEPATH: Checking partInfo - contentId=[{}], length=[{}], fileName=[{}]",
-                    partInfo.getHref(), partInfo.getLength(), partInfo.getFileName());
-            // Check if this is a REFERENCE payload (external URL)
             if (partInfo.getLength() == -1 && isExternalReference(partInfo.getFileName())) {
                 String sourceUrl = partInfo.getFileName();
                 String contentId = partInfo.getHref();
@@ -663,26 +596,19 @@ public class MessageSubmitterImpl implements MessageSubmitter {
                 } catch (Exception e) {
                     LOG.error("Failed to schedule payload download for messageId=[{}], contentId=[{}], sourceUrl=[{}]",
                             messageId, contentId, sourceUrl, e);
-                    // Don't fail the message submission - the download will be retried or handled separately
                 }
             }
         }
     }
 
-    /**
-     * Check if the fileName represents an external reference (file://, http://, https://).
-     *
-     * @param fileName the fileName from PartInfo
-     * @return true if fileName is a URL to download from
-     */
     private boolean isExternalReference(String fileName) {
         if (StringUtils.isBlank(fileName)) {
             return false;
         }
         String lowerFileName = fileName.toLowerCase();
         return lowerFileName.startsWith("file://") ||
-               lowerFileName.startsWith("http://") ||
-               lowerFileName.startsWith("https://");
+                lowerFileName.startsWith("http://") ||
+                lowerFileName.startsWith("https://");
     }
 
     private void fillMDC(Submission submission) {

@@ -47,8 +47,12 @@ public class PartInfoNotificationHelper {
             PartInfo partInfo = new PartInfo();
             partInfo.setHref(contentId);
 
-            // Send event with error message (isDownload=false for upload)
-            backendNotificationService.notifyPayloadProcessed(userMessage, errorMessage, partInfo, backendName, false);
+            // Send event with error message in custom properties (not as originalFilename!)
+            java.util.Map<String, String> errorProperties = new java.util.HashMap<>();
+            errorProperties.put("errorMessage", errorMessage);
+            
+            backendNotificationService.notifyPayloadProcessedWithProperties(
+                userMessage, null, partInfo, backendName, false, errorProperties);
 
             LOG.info("PayloadProcessedEvent sent successfully for upload failure: messageId=[{}], contentId=[{}]",
                     userMessage.getMessageId(), contentId);

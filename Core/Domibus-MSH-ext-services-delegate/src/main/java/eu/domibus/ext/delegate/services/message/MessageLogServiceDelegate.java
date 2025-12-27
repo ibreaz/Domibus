@@ -86,23 +86,24 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
             Long cursorBeforeEntityId = filter.getCursorBeforeEntityId();
             int limit = filter.getLimit();
             List<String> fields = filter.getFields() != null ? filter.getFields() : new ArrayList<>();
-            boolean ascending = filter.getAsc() != null ? filter.getAsc() : true;
+            String orderBy = filter.getOrderBy();
+            Boolean ascending = filter.getAsc();
 
             List<MessageLogInfo> messageLogInfos;
             if (cursorBeforeEntityId != null) {
                 // Backward pagination: entityId < cursorBefore
                 messageLogInfos = messagesLogService.findMessagesBefore(
-                        messageType, cursorBeforeEntityId, limit, filters, fields
+                        messageType, cursorBeforeEntityId, limit, filters, fields, orderBy, ascending
                 );
             } else if (cursorEntityId != null) {
                 // Forward pagination: entityId > cursor
                 messageLogInfos = messagesLogService.findMessages(
-                        messageType, cursorEntityId, limit, filters, fields
+                        messageType, cursorEntityId, limit, filters, fields, orderBy, ascending
                 );
             } else {
                 // No cursor - first page
                 messageLogInfos = messagesLogService.findMessages(
-                        messageType, (Long) null, limit, filters, fields
+                        messageType, (Long) null, limit, filters, fields, orderBy, ascending
                 );
             }
 

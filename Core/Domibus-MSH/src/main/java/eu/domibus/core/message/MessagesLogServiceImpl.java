@@ -100,8 +100,9 @@ public class MessagesLogServiceImpl implements MessagesLogService, MessagesLogIn
      */
     @Override
     @Transactional(readOnly = true)
-    public List<MessageLogInfo> findMessages(MessageType messageType, Long cursorEntityId, int pageSize, Map<String, Object> filters, List<String> fields) {
-        LOG.debug("Finding messages for API - messageType: {}, cursorEntityId: {}, pageSize: {}", messageType, cursorEntityId, pageSize);
+    public List<MessageLogInfo> findMessages(MessageType messageType, Long cursorEntityId, int pageSize, Map<String, Object> filters, List<String> fields, String orderBy, Boolean ascending) {
+        LOG.debug("Finding messages for API - messageType: {}, cursorEntityId: {}, pageSize: {}, orderBy: {}, ascending: {}", 
+                messageType, cursorEntityId, pageSize, orderBy, ascending);
         
         // Add cursor to filters for pagination using cursorEntityId (strict > operator)
         Map<String, Object> apiFilters = new HashMap<>(filters != null ? filters : Collections.emptyMap());
@@ -109,9 +110,13 @@ public class MessagesLogServiceImpl implements MessagesLogService, MessagesLogIn
             apiFilters.put(MessageLogInfoFilter.CURSOR_ENTITY_ID, cursorEntityId);
         }
         
-        // Get appropriate DAO and query messages ordered by entityId
+        // Use provided orderBy and ascending, or default to entityId ascending
+        String sortColumn = (orderBy != null && !orderBy.isEmpty()) ? orderBy : "entityId";
+        boolean sortAsc = (ascending != null) ? ascending : true;
+        
+        // Get appropriate DAO and query messages
         MessageLogDao dao = getMessageLogDao(messageType);
-        List<MessageLogInfo> resultList = dao.findAllInfoPaged(0, pageSize, "entityId", true, apiFilters, fields);
+        List<MessageLogInfo> resultList = dao.findAllInfoPaged(0, pageSize, sortColumn, sortAsc, apiFilters, fields);
         
         // Add dictionary data for each message
         resultList.forEach(msgInfo -> {
@@ -127,8 +132,9 @@ public class MessagesLogServiceImpl implements MessagesLogService, MessagesLogIn
      */
     @Override
     @Transactional(readOnly = true)
-    public List<MessageLogInfo> findMessagesBefore(MessageType messageType, Long cursorBeforeEntityId, int pageSize, Map<String, Object> filters, List<String> fields) {
-        LOG.debug("Finding messages before for API - messageType: {}, cursorBeforeEntityId: {}, pageSize: {}", messageType, cursorBeforeEntityId, pageSize);
+    public List<MessageLogInfo> findMessagesBefore(MessageType messageType, Long cursorBeforeEntityId, int pageSize, Map<String, Object> filters, List<String> fields, String orderBy, Boolean ascending) {
+        LOG.debug("Finding messages before for API - messageType: {}, cursorBeforeEntityId: {}, pageSize: {}, orderBy: {}, ascending: {}", 
+                messageType, cursorBeforeEntityId, pageSize, orderBy, ascending);
         
         // Add cursor to filters for backward pagination using maxEntityId (strict < operator via MAX_ENTITY_ID)
         Map<String, Object> apiFilters = new HashMap<>(filters != null ? filters : Collections.emptyMap());
@@ -137,9 +143,13 @@ public class MessagesLogServiceImpl implements MessagesLogService, MessagesLogIn
             apiFilters.put("cursorBeforeEntityId", cursorBeforeEntityId);
         }
         
-        // Get appropriate DAO and query messages ordered by entityId descending (for backward pagination)
+        // Use provided orderBy and ascending, or default to entityId descending for backward pagination
+        String sortColumn = (orderBy != null && !orderBy.isEmpty()) ? orderBy : "entityId";
+        boolean sortAsc = (ascending != null) ? ascending : false;
+        
+        // Get appropriate DAO and query messages
         MessageLogDao dao = getMessageLogDao(messageType);
-        List<MessageLogInfo> resultList = dao.findAllInfoPaged(0, pageSize, "entityId", false, apiFilters, fields);
+        List<MessageLogInfo> resultList = dao.findAllInfoPaged(0, pageSize, sortColumn, sortAsc, apiFilters, fields);
         
         // Add dictionary data for each message
         resultList.forEach(msgInfo -> {

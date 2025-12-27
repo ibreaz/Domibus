@@ -68,10 +68,7 @@ public class PayloadExtDelegate implements PayloadExtService {
 
     @Override
     public PartInfoDTO getPayload(Long messageEntityId, String cid) throws PayloadExtException {
-        final UserMessage userMessage = userMessageService.getMessageEntity(messageEntityId);
-        if (userMessage == null) {
-            throw new MessageNotFoundException(messageEntityId);
-        }
+        UserMessage userMessage = validateAndGetUserMessage(messageEntityId);
         return getPartInfoDTO(userMessage, cid);
     }
 
@@ -102,18 +99,36 @@ public class PayloadExtDelegate implements PayloadExtService {
         return userMessageValidatorSpi != null;
     }
 
-    @Override
-    public void storePayloadContent(Long messageEntityId, String cid, byte[] content, String mimeType) throws PayloadExtException {
-        LOG.info("Storing payload content for messageEntityId=[{}], cid=[{}], size=[{}] bytes", messageEntityId, cid, content.length);
-
-        // Find the user message
+    /**
+     * Validates and retrieves a UserMessage by its entity ID.
+     * 
+     * Performs two critical checks:
+     * 1. Message existence validation
+     * 2. Security authorization check
+     * 
+     * This method centralizes the common validation pattern used across multiple operations,
+     * eliminating code duplication and ensuring consistent security enforcement.
+     * 
+     * @param messageEntityId The entity ID of the message to retrieve
+     * @return The validated UserMessage
+     * @throws MessageNotFoundException if message doesn't exist
+     * @throws PayloadExtException if authorization check fails
+     */
+    private UserMessage validateAndGetUserMessage(Long messageEntityId) {
         final UserMessage userMessage = userMessageService.getMessageEntity(messageEntityId);
         if (userMessage == null) {
             throw new MessageNotFoundException(messageEntityId);
         }
-
-        // Check authorization
         userMessageSecurityService.checkMessageAuthorization(userMessage);
+        return userMessage;
+    }
+
+    @Override
+    public void storePayloadContent(Long messageEntityId, String cid, byte[] content, String mimeType) throws PayloadExtException {
+        LOG.info("Storing payload content for messageEntityId=[{}], cid=[{}], size=[{}] bytes", messageEntityId, cid, content.length);
+
+        // Validate message existence and authorization
+        UserMessage userMessage = validateAndGetUserMessage(messageEntityId);
 
         // Check message status - only allow for CREATED status (draft messages)
         MessageStatus messageStatus = userMessageLogService.getMessageStatus(messageEntityId);
@@ -142,14 +157,8 @@ public class PayloadExtDelegate implements PayloadExtService {
     public boolean scheduleIfAllPayloadsReady(Long messageEntityId) throws PayloadExtException {
         LOG.info("Checking if all payloads ready and scheduling if so for messageEntityId=[{}]", messageEntityId);
         
-        // Find the user message
-        final UserMessage userMessage = userMessageService.getMessageEntity(messageEntityId);
-        if (userMessage == null) {
-            throw new MessageNotFoundException(messageEntityId);
-        }
-
-        // Check authorization
-        userMessageSecurityService.checkMessageAuthorization(userMessage);
+        // Validate message existence and authorization
+        validateAndGetUserMessage(messageEntityId);
 
         try {
             // Delegate directly to MessageSchedulingService to avoid cycles through UserMessageService

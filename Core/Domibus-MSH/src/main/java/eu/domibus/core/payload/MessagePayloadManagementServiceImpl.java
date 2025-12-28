@@ -9,6 +9,8 @@ import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import static eu.domibus.plugin.Submission.PROPERTY_AUTO_SEND_IF_COMPLETE;
 import static eu.domibus.plugin.Submission.VALUE_TRUE;
@@ -37,7 +39,28 @@ public class MessagePayloadManagementServiceImpl implements MessagePayloadManage
         this.userMessageDao = userMessageDao;
     }
     
+    /**
+     * Stores payload content and schedules the message for transmission if all payloads are ready
+     * and auto-send is enabled.
+     * 
+     * CRITICAL TRANSACTIONAL BOUNDARY:
+     * This method MUST run within the same transaction as the caller (typically PayloadExtDelegate)
+     * to ensure atomicity:
+     * - If payload storage succeeds but scheduling fails, the entire transaction rolls back
+     * - No orphaned payloads are left in storage without corresponding message state
+     * 
+     * Propagation.REQUIRED ensures:
+     * - If caller has transaction → join it (same transaction context)
+     * - If caller has no transaction → create new one
+     * 
+     * @param messageEntityId the message entity ID
+     * @param contentId the content ID of the payload
+     * @param content the payload content bytes
+     * @param mimeType the MIME type of the payload
+     * @param source the source of the upload (API, HTTP_REF, FILE_REF)
+     */
     @Override
+    @Transactional(propagation = Propagation.REQUIRED)
     public void storeAndScheduleIfReady(Long messageEntityId, String contentId, 
                                         byte[] content, String mimeType, PayloadUploadSource source) {
         // Step 1: Store payload content through PartInfoService

@@ -381,6 +381,26 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
             return getMessagesOlderThanWithStatus(date, mpcDao.findMpc(mpc), expiredSentMessagesLimit, "UserMessageLog.findSentFailureUserMessagesOlderThan", eArchiveIsActive, msgStatus);
     }
 
+    /**
+     * Get CREATED messages older than the specified date.
+     * Used by retention job to clean up orphaned draft messages that were never sent.
+     * CREATED messages are not filtered by MPC or eArchive status (they are drafts that haven't been sent).
+     * 
+     * @param date the threshold date - messages created before this will be returned
+     * @param expiredMessagesLimit maximum number of messages to return
+     * @return list of CREATED messages older than the specified date
+     */
+    public List<UserMessageLogDto> getCreatedUserMessagesOlderThan(Date date, Integer expiredMessagesLimit) {
+        MessageStatusEntity msgStatus = messageStatusDao.getEntity(MessageStatus.CREATED);
+        
+        // CREATED messages use a simplified query without MPC/eArchive filters
+        Query query = em.createNamedQuery("UserMessageLog.findCreatedUserMessagesOlderThan");
+        query.setParameter("DATE", date);
+        query.setParameter("MSG_STATUS", msgStatus);
+        query.setMaxResults(expiredMessagesLimit);
+        return query.getResultList();
+    }
+
     public List<UserMessageLogDto> getAllMessages() {
         Query query = em.createNamedQuery("UserMessageLog.findAllMessages");
         query.unwrap(org.hibernate.query.Query.class).setResultTransformer(new UserMessageLogDtoResultTransformer());

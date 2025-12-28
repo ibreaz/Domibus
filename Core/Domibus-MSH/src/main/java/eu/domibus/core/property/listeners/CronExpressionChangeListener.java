@@ -43,6 +43,7 @@ public class CronExpressionChangeListener implements DomibusPropertyChangeListen
     @Autowired
     DomibusScheduler domibusScheduler;
 
+    // Map of cron expression properties to their corresponding jobs
     Map<String, String> propertyToJobMap = Stream.of(new String[][]{
             {DOMIBUS_CERTIFICATE_CHECK_CRON, "saveCertificateAndLogRevocationJob"},
             {DOMIBUS_PLUGIN_ACCOUNT_UNLOCK_CRON, "activateSuspendedPluginUsersJob"},

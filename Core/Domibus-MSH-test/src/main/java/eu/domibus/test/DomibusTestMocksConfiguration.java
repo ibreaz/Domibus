@@ -5,7 +5,6 @@ import eu.domibus.core.ebms3.sender.client.MSHDispatcher;
 import eu.domibus.core.message.reliability.ReliabilityChecker;
 import eu.domibus.core.plugin.BackendConnectorProvider;
 import eu.domibus.ext.services.DomibusSchedulerExtService;
-import eu.domibus.ext.web.interceptor.AuthenticationInterceptor;
 import eu.domibus.ext.web.interceptor.CleanMDCKeysInterceptor;
 import eu.domibus.plugin.notification.PluginAsyncNotificationConfiguration;
 import eu.domibus.web.converter.CustomMappingJackson2HttpMessageConverter;
@@ -66,22 +65,6 @@ public class DomibusTestMocksConfiguration {
                 //do nothing
             }
         };
-    }
-
-    /**
-     * Mock AuthenticationInterceptor for tests - allows requests to pass without authentication
-     */
-    @Primary
-    @Bean
-    public AuthenticationInterceptor authenticationInterceptor() {
-        AuthenticationInterceptor mock = Mockito.mock(AuthenticationInterceptor.class);
-        // Make preHandle return true to allow all requests
-        try {
-            Mockito.when(mock.preHandle(Mockito.any(), Mockito.any(), Mockito.any())).thenReturn(true);
-        } catch (Exception e) {
-            // Should not happen with mock
-        }
-        return mock;
     }
 
     @Primary

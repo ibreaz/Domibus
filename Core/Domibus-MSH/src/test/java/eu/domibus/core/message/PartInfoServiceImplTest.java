@@ -86,9 +86,6 @@ public class PartInfoServiceImplTest {
     void getPayloadFolder() {
         long databasePartitionHighValue = 717316581557796723L;
         new Expectations() {{
-            tsidUtil.getZonedDateTimeFromTsid(databasePartitionHighValue);
-            result = new TsidUtilImpl().getZonedDateTimeFromTsid(databasePartitionHighValue);
-
             payloadPersistenceHelper.getPayloadFolder(databasePartitionHighValue);
             result = "2025/06/02/09/payload";
         }};
@@ -141,9 +138,6 @@ public class PartInfoServiceImplTest {
 
             fileSystemPayloadManagerSpi.arePayloadsStoredInDomibusDatabase();
             result = false;
-
-            tsidUtil.getZonedDateTimeFromTsid(p123.getHighValue());
-            result = new TsidUtilImpl().getZonedDateTimeFromTsid(p123.getHighValue());
 
             payloadPersistenceHelper.getPayloadFolder(p123.getHighValue());
             result = "2025/03/18/14/";

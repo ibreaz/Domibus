@@ -89,6 +89,8 @@ public class PartInfoServiceImplTest {
             tsidUtil.getZonedDateTimeFromTsid(databasePartitionHighValue);
             result = new TsidUtilImpl().getZonedDateTimeFromTsid(databasePartitionHighValue);
 
+            payloadPersistenceHelper.getPayloadFolder(databasePartitionHighValue);
+            result = "2025/06/02/09/payload";
         }};
         assertThat(partInfoService.getPayloadFolder(databasePartitionHighValue), CoreMatchers.containsString("2025/06/02/09/"));
     }
@@ -142,6 +144,9 @@ public class PartInfoServiceImplTest {
 
             tsidUtil.getZonedDateTimeFromTsid(p123.getHighValue());
             result = new TsidUtilImpl().getZonedDateTimeFromTsid(p123.getHighValue());
+
+            payloadPersistenceHelper.getPayloadFolder(p123.getHighValue());
+            result = "2025/03/18/14/";
 
             domainContextProvider.getCurrentDomain();
             result = DEFAULT_DOMAIN;

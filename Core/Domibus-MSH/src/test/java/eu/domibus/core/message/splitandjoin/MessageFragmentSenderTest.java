@@ -98,6 +98,9 @@ public class MessageFragmentSenderTest {
     protected MessageFragmentDao messageFragmentDao;
 
     @Injectable
+    protected eu.domibus.api.payload.PartInfoService partInfoService;
+
+    @Injectable
     protected PartInfoDao partInfoDao;
 
     @Injectable

@@ -55,6 +55,9 @@ public class PartInfoServiceImplTest {
     @Injectable
     private TsidUtil tsidUtil;
 
+    @Injectable
+    private UserMessageDao userMessageDao;
+
     @Test
     void getPayloadFolder() {
         long databasePartitionHighValue = 717316581557796723L;

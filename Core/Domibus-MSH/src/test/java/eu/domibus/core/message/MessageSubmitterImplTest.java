@@ -118,6 +118,9 @@ class MessageSubmitterImplTest {
     private MpcDictionaryService mpcDictionaryService;
 
     @Injectable
+    private eu.domibus.api.payload.AsyncPayloadDownloadService asyncPayloadDownloadService;
+
+    @Injectable
     private PartInfoService partInfoService;
 
     @Injectable

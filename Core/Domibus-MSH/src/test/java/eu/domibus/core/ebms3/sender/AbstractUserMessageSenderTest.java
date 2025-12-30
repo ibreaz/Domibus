@@ -98,6 +98,9 @@ public class AbstractUserMessageSenderTest {
     MessageSenderService messageSenderService;
 
     @Injectable
+    eu.domibus.api.payload.PartInfoService partInfoService;
+
+    @Injectable
     protected SignalMessageSoapEnvelopeSpiDelegate signalMessageSoapEnvelopeSpiDelegate;
 
     private final String messageId = UUID.randomUUID().toString();

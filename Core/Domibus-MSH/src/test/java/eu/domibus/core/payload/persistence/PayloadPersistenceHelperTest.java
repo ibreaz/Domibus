@@ -34,6 +34,9 @@ class PayloadPersistenceHelperTest {
     @Injectable
     protected PayloadEncryptionService payloadEncryptionService;
 
+    @Injectable
+    protected eu.domibus.api.util.TsidUtil tsidUtil;
+
     @Test
     void testValidatePayloadSize_PayloadSizeGreater_noMaxSize(
             final @Injectable LegConfiguration legConfiguration) {

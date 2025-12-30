@@ -103,4 +103,11 @@ public class DefaultBackendConnectorDelegate implements BackendConnectorDelegate
         backendConnector.payloadProcessedEvent(event);
     }
 
+    @Override
+    public void payloadProcessingFailed(BackendConnector backendConnector, PayloadProcessingFailedEvent event) {
+        LOG.debug("Calling payloadProcessingFailed method for messageId=[{}], cid=[{}]", 
+                event.getMessageId(), event.getCid());
+        backendConnector.payloadProcessingFailed(event);
+    }
+
 }

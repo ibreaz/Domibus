@@ -27,7 +27,12 @@ public enum NotificationType {
     MESSAGE_DELETED,
     MESSAGE_DELETE_BATCH,
     PAYLOAD_SUBMITTED,
-    PAYLOAD_PROCESSED;
+    PAYLOAD_PROCESSED,
+    /**
+     * Notification sent when payload processing (upload/download) fails.
+     * @since 5.2
+     */
+    PAYLOAD_PROCESSING_FAILED;
 
     public static final List<NotificationType> DEFAULT_PUSH_NOTIFICATIONS = unmodifiableList(asList(
             MESSAGE_RECEIVED,
@@ -38,5 +43,6 @@ public enum NotificationType {
             MESSAGE_DELETED,
             MESSAGE_DELETE_BATCH,
             PAYLOAD_SUBMITTED,
-            PAYLOAD_PROCESSED));
+            PAYLOAD_PROCESSED,
+            PAYLOAD_PROCESSING_FAILED));
 }

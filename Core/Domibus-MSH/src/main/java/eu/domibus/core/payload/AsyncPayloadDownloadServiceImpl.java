@@ -29,8 +29,6 @@ import java.io.File;
 import java.io.IOException;
 import java.net.URL;
 import java.nio.file.Files;
-import java.util.HashMap;
-import java.util.Map;
 
 /**
  * Implementation of asynchronous payload download service.
@@ -44,11 +42,6 @@ import java.util.Map;
 public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadService {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(AsyncPayloadDownloadServiceImpl.class);
-
-    // Property keys for error information in PayloadProcessedEvent
-    private static final String ERROR_MESSAGE_KEY = "errorMessage";
-    private static final String OPERATION_TYPE_KEY = "operationType";
-    private static final String OPERATION_TYPE_DOWNLOAD = "DOWNLOAD";
 
     private final PartInfoService partInfoService;
     private final HttpUtil httpUtil;
@@ -270,40 +263,30 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
         try {
             UserMessage userMessage = userMessageService.getByMessageEntityId(messageEntityId);
             if (userMessage == null) {
-                LOG.warn("Cannot send PayloadProcessedEvent for download failure - userMessage not found: messageEntityId=[{}]", messageEntityId);
-                return;
-            }
-
-            // Get PartInfo to have all payload metadata
-            PartInfo partInfo = partInfoService.findPartInfo(messageEntityId, contentId);
-            if (partInfo == null) {
-                LOG.warn("Cannot send PayloadProcessedEvent for download failure - partInfo not found: contentId=[{}]", contentId);
+                LOG.warn("Cannot send PayloadProcessingFailedEvent for download failure - userMessage not found: messageEntityId=[{}]", messageEntityId);
                 return;
             }
 
             // Get backend name from user message log
             final UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(messageEntityId);
             if (userMessageLog == null) {
-                LOG.warn("Cannot send PayloadProcessedEvent for download failure - userMessageLog not found: messageEntityId=[{}]", messageEntityId);
+                LOG.warn("Cannot send PayloadProcessingFailedEvent for download failure - userMessageLog not found: messageEntityId=[{}]", messageEntityId);
                 return;
             }
             String backendName = userMessageLog.getBackend();
 
-            LOG.debug("Sending PayloadProcessedEvent with errorMessage for failed download: messageId=[{}], contentId=[{}]",
+            LOG.debug("Sending PayloadProcessingFailedEvent for failed download: messageId=[{}], contentId=[{}], error=[{}]",
+                    messageId, contentId, errorMessage);
+
+            // Send new PayloadProcessingFailedEvent (upload=false for download failure)
+            backendNotificationService.notifyPayloadProcessingFailed(
+                userMessage, contentId, errorMessage, false, backendName, false);
+
+            LOG.info("PayloadProcessingFailedEvent sent successfully for download failure: messageId=[{}], contentId=[{}]",
                     messageId, contentId);
 
-            // Create custom properties with error message and operation type
-            Map<String, String> customProperties = new HashMap<>();
-            if (errorMessage != null) {
-                customProperties.put(ERROR_MESSAGE_KEY, errorMessage);
-                customProperties.put(OPERATION_TYPE_KEY, OPERATION_TYPE_DOWNLOAD);
-            }
-
-            // Send event through BackendNotificationService with custom properties
-            backendNotificationService.notifyPayloadProcessedWithProperties(userMessage, sourceUrl, partInfo, backendName, false, customProperties);
-
         } catch (Exception e) {
-            LOG.warn("Failed to send PayloadProcessedEvent for download failure: messageId=[{}], contentId=[{}]",
+            LOG.warn("Failed to send PayloadProcessingFailedEvent for download failure: messageId=[{}], contentId=[{}]",
                     messageId, contentId, e);
         }
     }

@@ -1,6 +1,5 @@
 package eu.domibus.core.message;
 
-import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.logging.DomibusLogger;
@@ -39,25 +38,18 @@ public class PartInfoNotificationHelper {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void sendPayloadUploadFailedEvent(UserMessage userMessage, String contentId, 
                                             String backendName, String errorMessage) {
-        LOG.debug("Sending PayloadProcessedEvent for upload failure: messageId=[{}], contentId=[{}], error=[{}]",
+        LOG.debug("Sending PayloadProcessingFailedEvent for upload failure: messageId=[{}], contentId=[{}], error=[{}]",
                 userMessage.getMessageId(), contentId, errorMessage);
 
         try {
-            // Create a temporary PartInfo with just the contentId for the event
-            PartInfo partInfo = new PartInfo();
-            partInfo.setHref(contentId);
+            // Send new PayloadProcessingFailedEvent (upload=true)
+            backendNotificationService.notifyPayloadProcessingFailed(
+                userMessage, contentId, errorMessage, true, backendName, false);
 
-            // Send event with error message in custom properties (not as originalFilename!)
-            java.util.Map<String, String> errorProperties = new java.util.HashMap<>();
-            errorProperties.put("errorMessage", errorMessage);
-            
-            backendNotificationService.notifyPayloadProcessedWithProperties(
-                userMessage, null, partInfo, backendName, false, errorProperties);
-
-            LOG.info("PayloadProcessedEvent sent successfully for upload failure: messageId=[{}], contentId=[{}]",
+            LOG.info("PayloadProcessingFailedEvent sent successfully for upload failure: messageId=[{}], contentId=[{}]",
                     userMessage.getMessageId(), contentId);
         } catch (Exception e) {
-            LOG.error("Failed to send PayloadProcessedEvent for upload failure: messageId=[{}], contentId=[{}]",
+            LOG.error("Failed to send PayloadProcessingFailedEvent for upload failure: messageId=[{}], contentId=[{}]",
                     userMessage.getMessageId(), contentId, e);
             // Don't re-throw - this is a best-effort notification
         }

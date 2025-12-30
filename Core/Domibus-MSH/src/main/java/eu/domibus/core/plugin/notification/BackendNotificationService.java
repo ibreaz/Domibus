@@ -304,6 +304,31 @@ public class BackendNotificationService {
         notify(payloadProcessedEvent, backendName, NotificationType.PAYLOAD_PROCESSED, asyncNotification);
     }
 
+    /**
+     * Notify plugins that payload processing has failed.
+     * Sends PayloadProcessingFailedEvent with error details.
+     *
+     * @param userMessage the user message
+     * @param contentId the content ID (cid/href) of the failed payload
+     * @param errorMessage the error message describing the failure
+     * @param upload true if upload failed, false if download failed
+     * @param backendName the backend name
+     * @param asyncNotificationForLeg async notification configuration from leg
+     * @since 5.2
+     */
+    public void notifyPayloadProcessingFailed(final UserMessage userMessage, String contentId, String errorMessage,
+                                             boolean upload, String backendName, Boolean asyncNotificationForLeg) {
+        if (!shouldNotify(userMessage, backendName)) {
+            return;
+        }
+
+        PayloadProcessingFailedEvent event = new PayloadProcessingFailedEvent(
+            userMessage.getMessageId(), contentId, errorMessage, upload);
+
+        Boolean asyncNotification = isAsyncNotification(asyncNotificationForLeg);
+        notify(event, backendName, NotificationType.PAYLOAD_PROCESSING_FAILED, asyncNotification);
+    }
+
     private Boolean isAsyncNotification(Boolean legConfigurationAsyncNotification) {
         final boolean result = BooleanUtils.toBoolean(legConfigurationAsyncNotification);
         LOG.debug("The asyncNotification configuration from the leg has  [{}]", legConfigurationAsyncNotification == null ? "not set to any value" : legConfigurationAsyncNotification);

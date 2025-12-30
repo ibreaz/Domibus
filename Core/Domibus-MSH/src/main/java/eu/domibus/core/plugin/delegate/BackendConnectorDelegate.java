@@ -29,4 +29,6 @@ public interface BackendConnectorDelegate {
 
     void payloadProcessed(BackendConnector backendConnector, PayloadProcessedEvent event);
 
+    void payloadProcessingFailed(BackendConnector backendConnector, PayloadProcessingFailedEvent event);
+
 }

@@ -134,6 +134,26 @@ public class MessageLogInfo {
         this.modificationTime = modificationTime;
     }
 
+    //constructor for signal messages with entityId
+    public MessageLogInfo(final Long entityId,
+                          final String messageId,
+                          final Long messageStatusId,
+                          final Long mshRoleId,
+                          final Date deleted,
+                          final Date received,
+                          final String conversationId,
+                          final Long fromPartyIdPk,
+                          final Long toPartyIdPk,
+                          final String originalSender,
+                          final String finalRecipient,
+                          final String refToMessageId,
+                          final Boolean testMessage,
+                          final Date modificationTime) {
+        this(messageId, messageStatusId, mshRoleId, deleted, received, conversationId, fromPartyIdPk, toPartyIdPk,
+                originalSender, finalRecipient, refToMessageId, testMessage, modificationTime);
+        this.entityId = entityId;
+    }
+
     //constructor for user messages
     public MessageLogInfo(final Long entityId,
                           final String messageId,

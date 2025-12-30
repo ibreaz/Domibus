@@ -58,6 +58,30 @@ public class PartInfoServiceImplTest {
     @Injectable
     private UserMessageDao userMessageDao;
 
+    @Injectable
+    protected eu.domibus.core.pmode.provider.PModeProvider pModeProvider;
+
+    @Injectable
+    protected eu.domibus.core.plugin.handler.BackendMessageValidator backendMessageValidator;
+
+    @Injectable
+    protected eu.domibus.core.plugin.notification.BackendNotificationService backendNotificationService;
+
+    @Injectable
+    protected eu.domibus.core.message.UserMessageLogDao userMessageLogDao;
+
+    @Injectable
+    protected eu.domibus.core.payload.persistence.PayloadPersistence payloadPersistence;
+
+    @Injectable
+    protected eu.domibus.core.message.UserMessageLogDefaultService userMessageLogDefaultService;
+
+    @Injectable
+    protected eu.domibus.core.error.ErrorLogService errorLogService;
+
+    @Injectable
+    protected eu.domibus.core.message.PartInfoNotificationHelper partInfoNotificationHelper;
+
     @Test
     void getPayloadFolder() {
         long databasePartitionHighValue = 717316581557796723L;

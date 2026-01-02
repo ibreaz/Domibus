@@ -339,8 +339,12 @@ public class PartInfoServiceImpl implements PartInfoService {
             /* Create payload data handler from binaryData (byte[]) */
             byte[] binaryData = partInfo.getBinaryData();
             if (binaryData == null) {
-                LOG.debug("Payload is empty!");
-                partInfo.setPayloadDatahandler(null);
+                LOG.debug("Payload binaryData is null for href=[{}]", partInfo.getHref());
+                // Don't overwrite existing dataHandler - it may have been set by the plugin
+                if (partInfo.getPayloadDatahandler() == null) {
+                    LOG.debug("Payload dataHandler is also null - setting to null");
+                    partInfo.setPayloadDatahandler(null);
+                }
             } else {
                 DataSource dataSource = new ByteArrayDataSource(binaryData, partInfo.getMime());
                 createPayloadDataHandler(partInfo, dataSource);

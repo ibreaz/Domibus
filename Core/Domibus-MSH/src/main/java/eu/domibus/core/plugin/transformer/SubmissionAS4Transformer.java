@@ -172,26 +172,25 @@ public class SubmissionAS4Transformer implements MessageTransformer<Submission> 
             final PartInfo partInfo = new PartInfo();
             partInfo.setInBody(payload.isInBody());
             
+            // Get the DataHandler - either from payload directly or auto-create from filepath
+            DataHandler dataHandler = payload.getPayloadDatahandler();
+            
             // Auto-create URLDataSource if filepath is provided but no dataHandler
             // This allows plugins to simply set filepath without creating URLDataSource themselves
-            DataHandler dataHandler = payload.getPayloadDatahandler();
             if (dataHandler == null && payload.getFilepath() != null && !payload.getFilepath().isEmpty()) {
                 try {
                     LOG.debug("Creating URLDataSource for filepath: {}", payload.getFilepath());
                     dataHandler = new DataHandler(new URLDataSource(new URL(payload.getFilepath())));
                 } catch (MalformedURLException e) {
                     LOG.warn("Invalid URL in filepath: {}", payload.getFilepath(), e);
-                    // Continue without dataHandler - will be treated as missing payload
+                    // dataHandler remains null - will be treated as missing payload
                 }
             }
             
             partInfo.setPayloadDatahandler(dataHandler);
             partInfo.setHref(payload.getContentId());
             partInfo.setLength(payload.getPayloadSize());
-            String filepath = payload.getFilepath();
-            LOG.warn("DEBUG-FILEPATH: SubmissionAS4Transformer - payload.getFilepath()=[{}] for contentId=[{}]",
-                    filepath, payload.getContentId());
-            partInfo.setFileName(filepath);
+            partInfo.setFileName(payload.getFilepath());
 
             Set<PartProperty> properties = new HashSet<>();
             for (final Submission.TypedProperty entry : payload.getPayloadProperties()) {

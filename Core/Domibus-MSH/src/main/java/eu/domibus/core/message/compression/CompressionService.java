@@ -97,10 +97,10 @@ public class CompressionService {
         }
 
         // DEBUG: Log all properties to diagnose missing MimeType
-        LOG.warn("DEBUG-COMPRESSION: href=[{}], messageId=[{}], partProperties.size=[{}]", 
+        LOG.info("DEBUG-COMPRESSION: href=[{}], messageId=[{}], partProperties.size=[{}]",
                 partInfo.getHref(), messageId, partInfo.getPartProperties().size());
         for (final Property property : partInfo.getPartProperties()) {
-            LOG.warn("DEBUG-COMPRESSION: Property: name=[{}], value=[{}]", property.getName(), property.getValue());
+            LOG.info("DEBUG-COMPRESSION: Property: name=[{}], value=[{}]", property.getName(), property.getValue());
         }
 
         String mimeType = null;

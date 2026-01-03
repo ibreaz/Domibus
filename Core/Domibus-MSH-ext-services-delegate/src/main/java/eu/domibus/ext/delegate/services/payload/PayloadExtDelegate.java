@@ -93,6 +93,10 @@ public class PayloadExtDelegate implements PayloadExtService {
         }
 
         final PartInfo partInfo = partInfoService.findPartInfo(userMessage.getEntityId(), cid);
+        // Load binary content into DataHandler before returning
+        if (partInfo != null) {
+            partInfoService.loadBinaryData(partInfo);
+        }
         return domibusExtMapper.partInfoToDto(partInfo);
     }
 

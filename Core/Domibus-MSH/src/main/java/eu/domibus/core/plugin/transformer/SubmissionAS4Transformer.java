@@ -190,6 +190,19 @@ public class SubmissionAS4Transformer implements MessageTransformer<Submission> 
             partInfo.setPayloadDatahandler(dataHandler);
             partInfo.setHref(payload.getContentId());
             partInfo.setLength(payload.getPayloadSize());
+
+            // If payload size is unknown (-1), try to get it from DataHandler
+            if (partInfo.getLength() <= 0 && dataHandler != null) {
+                try {
+                    long sizeFromDataHandler = dataHandler.getDataSource().getInputStream().available();
+                    if (sizeFromDataHandler > 0) {
+                        partInfo.setLength(sizeFromDataHandler);
+                        LOG.debug("Set partInfo length from DataHandler: {}", sizeFromDataHandler);
+                    }
+                } catch (Exception e) {
+                    LOG.warn("Could not determine payload size from DataHandler for {}: {}", payload.getContentId(), e.getMessage());
+                }
+            }
             partInfo.setFileName(payload.getFilepath());
 
             Set<PartProperty> properties = new HashSet<>();
@@ -266,6 +279,7 @@ public class SubmissionAS4Transformer implements MessageTransformer<Submission> 
             payload.setFilepath(partInfo.getFileName());
         }
         payload.setPayloadEntityId(partInfo.getEntityId());
+        payload.setPayloadSize(partInfo.getLength());
         result.addPayload(payload);
     }
 

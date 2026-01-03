@@ -130,18 +130,18 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
                 partInfo.setInBody(false);
                 
                 // Set payload size from attachment - required for payload storage!
-                // Without this, length=-1 and payload will be skipped in storePayloads()
-//                try {
-//                    int size = attachmentPart.getSize();
-//                    if (size > 0) {
-//                        partInfo.setLength(size);
-//                        LOG.debug("Set payload length from SOAP attachment: {} bytes for cid: {}", size, cid);
-//                    } else {
-//                        LOG.warn("SOAP attachment size is {} for cid: {} - payload will be skipped!", size, cid);
-//                    }
-//                } catch (Exception e) {
-//                    LOG.warn("Could not get size from SOAP attachment for cid: {} - {}", cid, e.getMessage());
-//                }
+                // Without this, length=-1, and payload will be skipped in storePayloads()
+                try {
+                    int size = attachmentPart.getSize();
+                    if (size > 0) {
+                        partInfo.setLength(size);
+                        LOG.debug("Set payload length from SOAP attachment: {} bytes for cid: {}", size, cid);
+                    } else {
+                        LOG.warn("SOAP attachment size is {} for cid: {} - payload will be skipped!", size, cid);
+                    }
+                } catch (Exception e) {
+                    LOG.warn("Could not get size from SOAP attachment for cid: {} - {}", cid, e.getMessage());
+                }
                 
                 return true;
             }

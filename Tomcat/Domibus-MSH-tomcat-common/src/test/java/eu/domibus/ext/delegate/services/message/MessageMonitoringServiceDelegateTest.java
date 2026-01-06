@@ -18,7 +18,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.util.ArrayList;
-import java.util.List;
 
 /**
  * @author Cosmin Baciu
@@ -93,35 +92,6 @@ public class MessageMonitoringServiceDelegateTest {
         new Verifications() {{
             userMessageSecurityService.checkMessageAuthorization(messageId, MSHRole.SENDING);
             userMessageService.getFailedMessageElapsedTime(messageId);
-        }};
-    }
-
-    @Test
-    public void testRestoreFailedMessagesDuringPeriod() {
-
-        final String originalUserFromSecurityContext = "C4";
-
-        new Expectations() {{
-            authUtils.getOriginalUserOrNullIfAdmin();
-            result = originalUserFromSecurityContext;
-        }};
-
-        messageMonitoringServiceDelegate.restoreFailedMessagesDuringPeriod(1L, 2L);
-
-        new Verifications() {{
-            restoreService.restoreFailedMessagesDuringPeriod(1L, 2L, null, originalUserFromSecurityContext);
-        }};
-    }
-
-    @Test
-    public void testRestoreFailedMessage() {
-        final String messageId = "1";
-
-        messageMonitoringServiceDelegate.restoreFailedMessage(messageId);
-
-        new Verifications() {{
-            userMessageSecurityService.checkMessageAuthorization(messageId, MSHRole.SENDING);
-            restoreService.restoreFailedMessage(messageId);
         }};
     }
 

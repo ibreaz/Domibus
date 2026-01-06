@@ -85,6 +85,14 @@ public class MessagesLogServiceImpl implements MessagesLogService, MessagesLogIn
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<Long> findMessageEntityIds(MessageType messageType, Map<String, Object> filters, int max) {
+        MessageLogDao dao = getMessageLogDao(messageType);
+        return dao.findMessageEntityIdsPaged(filters, max);
+    }
+
+
+    @Override
     @Transactional
     public List<MessageLogInfo> findAllInfoCSV(MessageType messageType, int max, String orderByColumn, boolean asc, Map<String, Object> filters, List<String> fields) {
         MessageLogDao dao = getMessageLogDao(messageType);

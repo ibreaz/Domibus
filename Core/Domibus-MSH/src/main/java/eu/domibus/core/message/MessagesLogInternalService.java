@@ -27,4 +27,6 @@ public interface MessagesLogInternalService {
      */
     MessageLogResultRO countAndFindPaged(MessageType messageType, int from, int max, String orderByColumn, boolean asc,
                                          Map<String, Object> filters, List<String> fields);
+
+    List<Long> findMessageEntityIds(MessageType messageType, Map<String, Object> filters, int max);
 }

@@ -1,0 +1,14 @@
+{
+	"folders": [
+		{
+			"path": "../domibus-rest-plugin"
+		},
+		{
+			"path": "../domibus_testing"
+		},
+		{
+			"path": "."
+		}
+	],
+	"settings": {}
+}

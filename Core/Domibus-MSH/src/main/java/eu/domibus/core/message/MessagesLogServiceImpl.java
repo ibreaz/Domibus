@@ -109,30 +109,7 @@ public class MessagesLogServiceImpl implements MessagesLogService, MessagesLogIn
     @Override
     @Transactional(readOnly = true)
     public List<MessageLogInfo> findMessages(MessageType messageType, Long cursorEntityId, int pageSize, Map<String, Object> filters, List<String> fields, String orderBy, Boolean ascending) {
-        LOG.debug("Finding messages for API - messageType: {}, cursorEntityId: {}, pageSize: {}, orderBy: {}, ascending: {}", 
-                messageType, cursorEntityId, pageSize, orderBy, ascending);
-        
-        // Add cursor to filters for pagination using cursorEntityId (strict > operator)
-        Map<String, Object> apiFilters = new HashMap<>(filters != null ? filters : Collections.emptyMap());
-        if (cursorEntityId != null) {
-            apiFilters.put(MessageLogInfoFilter.CURSOR_ENTITY_ID, cursorEntityId);
-        }
-        
-        // Use provided orderBy and ascending, or default to entityId ascending
-        String sortColumn = (orderBy != null && !orderBy.isEmpty()) ? orderBy : "entityId";
-        boolean sortAsc = (ascending != null) ? ascending : true;
-        
-        // Get appropriate DAO and query messages
-        MessageLogDao dao = getMessageLogDao(messageType);
-        List<MessageLogInfo> resultList = dao.findAllInfoPaged(0, pageSize, sortColumn, sortAsc, apiFilters, fields);
-        
-        // Add dictionary data for each message
-        resultList.forEach(msgInfo -> {
-            messageLogDictionaryDataService.addDictionaryData(fields, msgInfo);
-        });
-        
-        LOG.debug("Found {} messages for API", resultList.size());
-        return resultList;
+        return findMessagesWithCursor(messageType, cursorEntityId, true, pageSize, filters, fields, orderBy, ascending);
     }
 
     /**
@@ -141,19 +118,45 @@ public class MessagesLogServiceImpl implements MessagesLogService, MessagesLogIn
     @Override
     @Transactional(readOnly = true)
     public List<MessageLogInfo> findMessagesBefore(MessageType messageType, Long cursorBeforeEntityId, int pageSize, Map<String, Object> filters, List<String> fields, String orderBy, Boolean ascending) {
-        LOG.debug("Finding messages before for API - messageType: {}, cursorBeforeEntityId: {}, pageSize: {}, orderBy: {}, ascending: {}", 
-                messageType, cursorBeforeEntityId, pageSize, orderBy, ascending);
+        return findMessagesWithCursor(messageType, cursorBeforeEntityId, false, pageSize, filters, fields, orderBy, ascending);
+    }
+
+    /**
+     * Common method for cursor-based pagination in both forward and backward directions.
+     * 
+     * @param messageType The type of message (USER_MESSAGE or SIGNAL_MESSAGE)
+     * @param cursorEntityId The cursor entityId for pagination (null for first page)
+     * @param isForward true for forward pagination (>), false for backward pagination (<)
+     * @param pageSize Maximum number of messages to return
+     * @param filters Additional filters to apply
+     * @param fields Fields to include in the result
+     * @param orderBy Column to order by (default: entityId)
+     * @param ascending Sort order (default: true for forward, false for backward)
+     * @return List of MessageLogInfo matching the criteria
+     */
+    private List<MessageLogInfo> findMessagesWithCursor(
+            MessageType messageType,
+            Long cursorEntityId,
+            boolean isForward,
+            int pageSize,
+            Map<String, Object> filters,
+            List<String> fields,
+            String orderBy,
+            Boolean ascending) {
         
-        // Add cursor to filters for backward pagination using maxEntityId (strict < operator via MAX_ENTITY_ID)
+        LOG.debug("Finding messages {} cursor - messageType: {}, cursor: {}, pageSize: {}, orderBy: {}, ascending: {}",
+                isForward ? "after" : "before", messageType, cursorEntityId, pageSize, orderBy, ascending);
+        
+        // Add cursor to filters for pagination
         Map<String, Object> apiFilters = new HashMap<>(filters != null ? filters : Collections.emptyMap());
-        if (cursorBeforeEntityId != null) {
-            // Use a custom filter key for strict less than
-            apiFilters.put("cursorBeforeEntityId", cursorBeforeEntityId);
+        if (cursorEntityId != null) {
+            String cursorKey = isForward ? MessageLogInfoFilter.CURSOR_ENTITY_ID : MessageLogInfoFilter.CURSOR_BEFORE_ENTITY_ID;
+            apiFilters.put(cursorKey, cursorEntityId);
         }
         
-        // Use provided orderBy and ascending, or default to entityId descending for backward pagination
+        // Use provided orderBy and ascending, or default based on direction
         String sortColumn = (orderBy != null && !orderBy.isEmpty()) ? orderBy : "entityId";
-        boolean sortAsc = (ascending != null) ? ascending : false;
+        boolean sortAsc = (ascending != null) ? ascending : isForward; // forward=asc, backward=desc
         
         // Get appropriate DAO and query messages
         MessageLogDao dao = getMessageLogDao(messageType);
@@ -164,7 +167,7 @@ public class MessagesLogServiceImpl implements MessagesLogService, MessagesLogIn
             messageLogDictionaryDataService.addDictionaryData(fields, msgInfo);
         });
         
-        LOG.debug("Found {} messages before for API", resultList.size());
+        LOG.debug("Found {} messages", resultList.size());
         return resultList;
     }
 

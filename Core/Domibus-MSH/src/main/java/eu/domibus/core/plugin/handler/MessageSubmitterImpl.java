@@ -271,9 +271,8 @@ public class MessageSubmitterImpl implements MessageSubmitter {
                 .filter(partInfo -> partInfo.getLength() != -1)
                 .collect(java.util.stream.Collectors.toList());
 
-        if (!partInfosWithContent.isEmpty()) {
-            backendMessageValidator.validatePayloadProfile(userMessage, partInfosWithContent, legConfiguration);
-        }
+        // Always validate payload profile - validator also checks for missing required payloads
+        backendMessageValidator.validatePayloadProfile(userMessage, partInfosWithContent, legConfiguration);
         backendMessageValidator.validatePropertyProfile(userMessage, legConfiguration);
     }
 

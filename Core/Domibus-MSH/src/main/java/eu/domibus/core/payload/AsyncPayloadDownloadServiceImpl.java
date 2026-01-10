@@ -20,6 +20,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpGet;
+import org.apache.http.client.config.RequestConfig;
 import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.http.impl.client.HttpClients;
 import org.apache.http.util.EntityUtils;
@@ -187,12 +188,26 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
     }
 
     /**
-     * Download content from http:// or https:// URL
+     * Download content from http:// or https:// URL with timeout configuration.
+     * Timeouts prevent indefinite hanging on unreachable or slow servers.
      */
     private byte[] downloadFromHttp(String url) throws IOException {
         LOG.debug("Downloading from HTTP URL=[{}]", url);
 
-        try (CloseableHttpClient httpClient = HttpClients.createDefault()) {
+        // Configure timeouts to prevent indefinite hanging
+        // - connectTimeout: time to establish TCP connection (30s)
+        // - socketTimeout: time to read data from socket (60s) 
+        // - connectionRequestTimeout: time to get connection from pool (10s)
+        RequestConfig requestConfig = RequestConfig.custom()
+                .setConnectTimeout(30000)           // 30 seconds to establish connection
+                .setSocketTimeout(60000)            // 60 seconds to read data
+                .setConnectionRequestTimeout(10000) // 10 seconds to get connection from pool
+                .build();
+
+        try (CloseableHttpClient httpClient = HttpClients.custom()
+                .setDefaultRequestConfig(requestConfig)
+                .build()) {
+            
             HttpGet httpGet = new HttpGet(url);
 
             try (CloseableHttpResponse response = httpClient.execute(httpGet)) {
@@ -207,6 +222,12 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
                     throw new IOException("HTTP error " + statusCode + ": " + reasonPhrase + " for URL: " + url);
                 }
             }
+        } catch (java.net.SocketTimeoutException e) {
+            // Explicit timeout exception for better error messages
+            throw new IOException("Timeout downloading from URL: " + url + " (read timeout after 60s)", e);
+        } catch (org.apache.http.conn.ConnectTimeoutException e) {
+            // Connection timeout
+            throw new IOException("Timeout connecting to URL: " + url + " (connection timeout after 30s)", e);
         } catch (IOException e) {
             throw e;
         } catch (Exception e) {

@@ -17,7 +17,7 @@ public interface MessagingService {
 
     void storeMessagePayloads(UserMessage userMessage, List<PartInfo> partInfoList, MSHRole mshRole, final LegConfiguration legConfiguration, String backendName) throws CompressionException;
 
-    void saveUserMessageAndPayloads(UserMessage userMessage, List<PartInfo> partInfoList);
+    void saveUserMessageAndPayloads(UserMessage userMessage, List<PartInfo> partInfoList, MSHRole mshRole);
 
     void storePayloads(UserMessage userMessage, List<PartInfo> partInfoList, MSHRole mshRole, LegConfiguration legConfiguration, String backendName, boolean async);
 

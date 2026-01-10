@@ -63,7 +63,7 @@ public class MessageSubmitterHelper {
                                    LegConfiguration legConfiguration,
                                    final String backendName,
                                    DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
-        messagingService.saveUserMessageAndPayloads(userMessage, partInfos);
+        messagingService.saveUserMessageAndPayloads(userMessage, partInfos, MSHRole.SENDING);
 
         final boolean sourceMessage = userMessage.isSourceMessage();
         final UserMessageLog userMessageLog = userMessageLogService.save(

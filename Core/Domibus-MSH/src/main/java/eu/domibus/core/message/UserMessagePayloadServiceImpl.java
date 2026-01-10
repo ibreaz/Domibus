@@ -112,7 +112,14 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
             }
         }
 
-        LOG.debug("Finished handling payloads");
+        LOG.warn(">>> [RECEIVER PAYLOAD] Finished handling payloads, returning {} partInfos", partInfoList.size());
+        for (PartInfo pi : partInfoList) {
+            LOG.warn(">>>   PartInfo: href=[{}], hasDataHandler=[{}], compressed=[{}], length=[{}]",
+                pi.getHref(),
+                pi.getPayloadDatahandler() != null,
+                pi.getCompressed(),
+                pi.getLength());
+        }
 
         return partInfoList;
     }
@@ -126,7 +133,10 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
             attachmentPart.setContentId(AttachmentUtil.cleanContentId(attachmentPart.getContentId()));
             LOG.debug("comparing with: [{}]", attachmentPart.getContentId());
             if (attachmentPart.getContentId().equals(AttachmentUtil.cleanContentId(cid))) {
-                partInfo.setPayloadDatahandler(attachmentPart.getDataHandler());
+                DataHandler dh = attachmentPart.getDataHandler();
+                LOG.warn(">>> [RECEIVER PAYLOAD] Found attachment match for cid=[{}], setting DataHandler=[{}], contentType=[{}]",
+                    cid, dh != null, dh != null ? dh.getContentType() : "null");
+                partInfo.setPayloadDatahandler(dh);
                 partInfo.setInBody(false);
                 return true;
             }

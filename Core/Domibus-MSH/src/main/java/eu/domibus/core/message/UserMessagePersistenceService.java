@@ -55,7 +55,7 @@ public class UserMessagePersistenceService {
     public void saveIncomingMessage(LegConfiguration legConfiguration, UserMessage userMessage, ProcessingType processingType,
                                     List<PartInfo> partInfoList, NotificationStatus notificationStatus, String backendName,
                                     UserMessageRaw userMessageRaw, SignalMessageResult signalMessageResult, Runnable notifyBackend) {
-        messagingService.saveUserMessageAndPayloads(userMessage, partInfoList);
+        messagingService.saveUserMessageAndPayloads(userMessage, partInfoList, MSHRole.RECEIVING);
         LOG.putMDC(DomibusLogger.MDC_MESSAGE_ENTITY_ID, String.valueOf(userMessage.getEntityId()));
 
         userMessageLogService.save(

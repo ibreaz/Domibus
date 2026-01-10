@@ -409,7 +409,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
     private void saveMessageFragment(UserMessage userMessage, MessageFragmentEntity messageFragmentEntity, String backendName, String messageId, List<PartInfo> partInfos, LegConfiguration legConfiguration) throws EbMS3Exception {
         try {
             messagingService.storeMessagePayloads(userMessage, partInfos, MSHRole.SENDING, legConfiguration, backendName);
-            messagingService.saveUserMessageAndPayloads(userMessage, partInfos);
+            messagingService.saveUserMessageAndPayloads(userMessage, partInfos, MSHRole.SENDING);
             messageFragmentEntity.setUserMessage(userMessage);
             messageFragmentDao.create(messageFragmentEntity);
         } catch (CompressionException exc) {

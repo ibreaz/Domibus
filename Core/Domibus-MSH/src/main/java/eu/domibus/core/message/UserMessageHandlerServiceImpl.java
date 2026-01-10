@@ -381,6 +381,8 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
     protected String saveReceivedMessage(SOAPMessage request, LegConfiguration legConfiguration, MessageExchangeConfiguration exchangeConfig, ProcessingType processingType, Ebms3MessageFragmentType ebms3MessageFragmentType, String backendName, UserMessage userMessage, List<PartInfo> partInfoList, SignalMessageResult signalMessageResult, Runnable notifyBackend) throws EbMS3Exception {
         //skip payload and property profile validations for message fragments
         if (ebms3MessageFragmentType == null) {
+            LOG.warn(">>> [SAVE RECEIVED] About to validate: messageId=[{}], partInfoList.size=[{}], backend=[{}]",
+                userMessage.getMessageId(), partInfoList != null ? partInfoList.size() : 0, backendName);
             try {
                 payloadProfileValidator.validate(userMessage, partInfoList, legConfiguration);
                 propertyProfileValidator.validate(userMessage, legConfiguration);

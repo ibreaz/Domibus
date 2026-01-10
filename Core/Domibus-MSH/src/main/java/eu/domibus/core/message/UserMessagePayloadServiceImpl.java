@@ -67,6 +67,17 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
         LOG.debug("Start handling payloads");
 
         final String messageId = ebms3Messaging.getUserMessage().getMessageInfo().getMessageId();
+        
+        // Count SOAP attachments
+        int soapAttachmentCount = 0;
+        Iterator<AttachmentPart> attachmentIterator = request.getAttachments();
+        while (attachmentIterator.hasNext()) {
+            attachmentIterator.next();
+            soapAttachmentCount++;
+        }
+        
+        LOG.warn(">>> [HANDLE PAYLOADS START] messageId=[{}], SOAP attachments count=[{}], hasPayloadInfo=[{}]",
+            messageId, soapAttachmentCount, ebms3Messaging.getUserMessage().getPayloadInfo() != null);
 
         List<PartInfo> partInfoList = getPartInfoList(ebms3Messaging);
         if (ebms3MessageFragmentType != null) {
@@ -148,13 +159,16 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
         List<PartInfo> result = new ArrayList<>();
 
         if (ebms3Messaging.getUserMessage().getPayloadInfo() == null) {
-            LOG.trace("UserMessage has no payload info");
+            LOG.warn(">>> [GET PARTINFO LIST] UserMessage has NO PayloadInfo - returning empty list");
             return result;
         }
         final List<Ebms3PartInfo> ebms3PartInfos = ebms3Messaging.getUserMessage().getPayloadInfo().getPartInfo();
         if (CollectionUtils.isEmpty(ebms3PartInfos)) {
+            LOG.warn(">>> [GET PARTINFO LIST] PayloadInfo exists but PartInfo list is EMPTY - returning empty list");
             return result;
         }
+        
+        LOG.warn(">>> [GET PARTINFO LIST] Found {} ebMS3 PartInfo entries", ebms3PartInfos.size());
 
         for (final Ebms3PartInfo ebms3PartInfo : ebms3PartInfos) {
             PartInfo partInfo = convert(ebms3PartInfo);

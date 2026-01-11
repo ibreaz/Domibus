@@ -55,6 +55,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -245,7 +247,18 @@ public class MessageSubmitterImpl implements MessageSubmitter {
                 saveMessage(backendName, messageId, userMessage, partInfos, messageStatus, processingType, legConfiguration, dynamicDiscoveryValueSource);
             }
 
-            schedulePayloadDownloads(messageId, userMessage.getEntityId(), partInfos);
+            // Schedule payload downloads AFTER transaction commit to ensure UserMessage exists in DB
+            // This prevents race condition where async download executes before UserMessage is committed
+            final String messageIdFinal = messageId;
+            final Long messageEntityIdFinal = userMessage.getEntityId();
+            final List<PartInfo> partInfosFinal = partInfos;
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    LOG.debug("Transaction committed, scheduling payload downloads for messageId=[{}]", messageIdFinal);
+                    schedulePayloadDownloads(messageIdFinal, messageEntityIdFinal, partInfosFinal);
+                }
+            });
 
             LOG.info("Message with id: [{}] submitted", messageId);
 

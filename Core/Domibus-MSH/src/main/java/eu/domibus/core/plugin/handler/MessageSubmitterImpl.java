@@ -186,8 +186,6 @@ public class MessageSubmitterImpl implements MessageSubmitter {
 
             List<PartInfo> partInfos = transformer.generatePartInfoList(submission);
 
-            userMessageValidatorSpiService.validate(userMessage, partInfos);
-
             populateMessageIdIfNotPresent(userMessage);
             messageId = userMessage.getMessageId();
 
@@ -204,6 +202,18 @@ public class MessageSubmitterImpl implements MessageSubmitter {
                 processingType = eu.domibus.api.model.ProcessingType.valueOf(submission.getProcessingType().name());
             }
 
+            // Determine initial status early
+            MessageStatus messageStatus = determineInitialStatus(submission, partInfos, processingType);
+
+            // Filter payloads with available content for validation
+            // Draft messages may have some payloads missing (DataHandler null) that will be uploaded later
+            List<PartInfo> partInfosForValidation = partInfos.stream()
+                    .filter(partInfo -> partInfo.getPayloadDatahandler() != null)
+                    .collect(java.util.stream.Collectors.toList());
+
+            // Validate using only payloads with content
+            userMessageValidatorSpiService.validate(userMessage, partInfosForValidation);
+
             final DynamicDiscoveryValueSource dynamicDiscoveryValueSource = getDynamicDiscoveryValueSource(submission.getDynamicDiscoveryValueSource());
 
             final MessageExchangeConfiguration exchangeConfig =
@@ -211,7 +221,8 @@ public class MessageSubmitterImpl implements MessageSubmitter {
 
             handleComplexMpc(userMessage, processingType);
 
-            messageValidations(userMessage, partInfos, exchangeConfig, backendName);
+            // Validate message using only payloads with content
+            messageValidations(userMessage, partInfosForValidation, exchangeConfig, backendName);
 
             LegConfiguration legConfiguration = pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg());
 
@@ -225,8 +236,6 @@ public class MessageSubmitterImpl implements MessageSubmitter {
 
             final Boolean testMessage = testMessageValidator.checkTestMessage(userMessage.getServiceValue(), userMessage.getActionValue());
             userMessage.setTestMessage(testMessage);
-
-            MessageStatus messageStatus = determineInitialStatus(submission, partInfos, processingType);
 
             validateProfilesForNonDraft(messageId, userMessage, partInfos, legConfiguration, messageStatus);
 

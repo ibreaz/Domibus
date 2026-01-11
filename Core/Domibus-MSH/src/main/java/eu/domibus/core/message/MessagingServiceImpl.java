@@ -181,9 +181,6 @@ public class MessagingServiceImpl implements MessagingService {
     @Timer(clazz = MessagingServiceImpl.class, value = "storePayloads")
     @Counter(clazz = MessagingServiceImpl.class, value = "storePayloads")
     public void storePayloads(UserMessage userMessage, List<PartInfo> partInfos, MSHRole mshRole, LegConfiguration legConfiguration, String backendName, boolean async) {
-        LOG.warn(">>> [STORE PAYLOADS - VERSION CHECK] Starting storePayloads: mshRole=[{}], partInfos.size=[{}], messageId=[{}]", 
-            mshRole, partInfos != null ? partInfos.size() : 0, userMessage.getMessageId());
-        
         if (CollectionUtils.isEmpty(partInfos)) {
             LOG.debug("No payloads to store");
             return;
@@ -196,13 +193,6 @@ public class MessagingServiceImpl implements MessagingService {
                 LOG.info("SKIPPING payload [{}] - length is -1 on SENDING side (missing content) ***", partInfo.getHref());
                 continue;
             }
-            
-            // Log payload state before storing
-            LOG.warn(">>> [STORE PAYLOAD] About to store: href=[{}], mshRole=[{}], length=[{}], hasDataHandler=[{}], hasBinaryData=[{}], binaryDataSize=[{}]",
-                partInfo.getHref(), mshRole, partInfo.getLength(),
-                partInfo.getPayloadDatahandler() != null,
-                partInfo.getBinaryData() != null,
-                partInfo.getBinaryData() != null ? partInfo.getBinaryData().length : 0);
             
             storePayload(userMessage, mshRole, legConfiguration, backendName, partInfo);
         }

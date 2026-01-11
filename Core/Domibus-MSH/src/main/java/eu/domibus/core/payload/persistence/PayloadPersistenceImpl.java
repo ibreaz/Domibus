@@ -104,21 +104,12 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
         final DomibusPayloadManagerSpi domibusPayloadManagerSpiForCurrentDomain = domibusPayloadManagerSpiProvider.getDomibusPayloadManagerSpiForCurrentDomain();
         final String payloadManagerSpiForCurrentDomainIdentifier = domibusPayloadManagerSpiForCurrentDomain.getIdentifier();
 
-        LOG.warn(">>> [SAVE INCOMING] href=[{}], hasDataHandler=[{}], compressed=[{}], length=[{}], persistence=[{}]",
-            partInfo.getHref(),
-            partInfo.getPayloadDatahandler() != null,
-            partInfo.getCompressed(),
-            partInfo.getLength(),
-            payloadManagerSpiForCurrentDomainIdentifier);
-
         final String payloadRelativeLocation = createPayloadRelativeLocation();
 
         final boolean storedInDatabase = domibusPayloadManagerSpiForCurrentDomain.arePayloadsStoredInDomibusDatabase();
 
         try (final InputStream inputStream = partInfo.getPayloadDatahandler().getInputStream()) {
-            LOG.warn(">>> [SAVE INCOMING] Got InputStream from DataHandler, compressed flag=[{}]", partInfo.getCompressed());
             FileWriteResult fileWriteResult = saveIncomingFile(payloadRelativeLocation, inputStream, encryptionActive, domibusPayloadManagerSpiForCurrentDomain, partInfo.getCompressed());
-            LOG.warn(">>> [SAVE INCOMING] Saved file, written bytes=[{}], setting length", fileWriteResult.getTotalWrittenBytes());
             partInfo.setLength(fileWriteResult.getTotalWrittenBytes());
             partInfo.setEncrypted(encryptionActive);
             partInfo.setPayloadManagerSPI(payloadManagerSpiForCurrentDomainIdentifier);
@@ -166,16 +157,12 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
 
         if (BooleanUtils.isTrue(compressed)) {
             // Uncompress the inputStream so IOUtils.copy returns the length of the uncompressed data
-            LOG.warn(">>> [SAVE FILE] Compressed=true, wrapping in GZIPInputStream for file=[{}]", relativeFileLocation);
             try {
                 inputStream = new GZIPInputStream(inputStream);
-                LOG.warn(">>> [SAVE FILE] GZIPInputStream created successfully");
             } catch (Exception e) {
-                LOG.error(">>> [SAVE FILE] FAILED to create GZIPInputStream: {}", e.getMessage(), e);
+                LOG.error("Failed to create GZIPInputStream: {}", e.getMessage(), e);
                 throw e;
             }
-        } else {
-            LOG.warn(">>> [SAVE FILE] Compressed=false, NOT wrapping in GZIP");
         }
 
         OutputStream originalOutputStream = null;

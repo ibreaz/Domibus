@@ -67,22 +67,22 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
         LOG.debug("Start handling payloads");
 
         final String messageId = ebms3Messaging.getUserMessage().getMessageInfo().getMessageId();
-        
-        // Count SOAP attachments
-        int soapAttachmentCount = 0;
-        Iterator<AttachmentPart> attachmentIterator = request.getAttachments();
-        while (attachmentIterator.hasNext()) {
-            attachmentIterator.next();
-            soapAttachmentCount++;
-        }
-        
-        LOG.warn(">>> [HANDLE PAYLOADS START] messageId=[{}], SOAP attachments count=[{}], hasPayloadInfo=[{}]",
-            messageId, soapAttachmentCount, ebms3Messaging.getUserMessage().getPayloadInfo() != null);
 
         List<PartInfo> partInfoList = getPartInfoList(ebms3Messaging);
         if (ebms3MessageFragmentType != null) {
             final PartInfo partInfoFromFragment = getPartInfoFromFragment(ebms3MessageFragmentType);
             partInfoList.add(partInfoFromFragment);
+        }
+
+        // Collect SOAP attachments into a list (iterator can only be consumed once)
+        // Only do this if we have partInfos to process
+        List<AttachmentPart> soapAttachments = null;
+        if (!partInfoList.isEmpty()) {
+            soapAttachments = new ArrayList<>();
+            Iterator<AttachmentPart> attachmentIterator = request.getAttachments();
+            while (attachmentIterator.hasNext()) {
+                soapAttachments.add(attachmentIterator.next());
+            }
         }
 
         boolean bodyloadFound = false;
@@ -110,7 +110,7 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
                 partInfo.setInBody(true);
             }
             if (!payloadFound) {
-                payloadFound = findPayloadInAttachment(partInfo, request.getAttachments(), cid);
+                payloadFound = findPayloadInAttachment(partInfo, soapAttachments.iterator(), cid);
             }
             if (!payloadFound) {
                 LOG.businessError(DomibusMessageCode.BUS_MESSAGE_ATTACHMENT_NOT_FOUND, cid);
@@ -121,15 +121,6 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
                         .mshRole(MSHRole.RECEIVING)
                         .build();
             }
-        }
-
-        LOG.warn(">>> [RECEIVER PAYLOAD] Finished handling payloads, returning {} partInfos", partInfoList.size());
-        for (PartInfo pi : partInfoList) {
-            LOG.warn(">>>   PartInfo: href=[{}], hasDataHandler=[{}], compressed=[{}], length=[{}]",
-                pi.getHref(),
-                pi.getPayloadDatahandler() != null,
-                pi.getCompressed(),
-                pi.getLength());
         }
 
         return partInfoList;
@@ -145,8 +136,6 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
             LOG.debug("comparing with: [{}]", attachmentPart.getContentId());
             if (attachmentPart.getContentId().equals(AttachmentUtil.cleanContentId(cid))) {
                 DataHandler dh = attachmentPart.getDataHandler();
-                LOG.warn(">>> [RECEIVER PAYLOAD] Found attachment match for cid=[{}], setting DataHandler=[{}], contentType=[{}]",
-                    cid, dh != null, dh != null ? dh.getContentType() : "null");
                 partInfo.setPayloadDatahandler(dh);
                 partInfo.setInBody(false);
                 return true;
@@ -159,16 +148,12 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
         List<PartInfo> result = new ArrayList<>();
 
         if (ebms3Messaging.getUserMessage().getPayloadInfo() == null) {
-            LOG.warn(">>> [GET PARTINFO LIST] UserMessage has NO PayloadInfo - returning empty list");
             return result;
         }
         final List<Ebms3PartInfo> ebms3PartInfos = ebms3Messaging.getUserMessage().getPayloadInfo().getPartInfo();
         if (CollectionUtils.isEmpty(ebms3PartInfos)) {
-            LOG.warn(">>> [GET PARTINFO LIST] PayloadInfo exists but PartInfo list is EMPTY - returning empty list");
             return result;
         }
-        
-        LOG.warn(">>> [GET PARTINFO LIST] Found {} ebMS3 PartInfo entries", ebms3PartInfos.size());
 
         for (final Ebms3PartInfo ebms3PartInfo : ebms3PartInfos) {
             PartInfo partInfo = convert(ebms3PartInfo);

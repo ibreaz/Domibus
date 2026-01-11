@@ -186,6 +186,15 @@ public class MessageSubmitterImpl implements MessageSubmitter {
 
             List<PartInfo> partInfos = transformer.generatePartInfoList(submission);
 
+            // Filter payloads with available content for validation
+            // Draft messages may have some payloads missing (DataHandler null) that will be uploaded later
+            List<PartInfo> partInfosForValidation = partInfos.stream()
+                    .filter(partInfo -> partInfo.getPayloadDatahandler() != null)
+                    .collect(java.util.stream.Collectors.toList());
+
+            // Validate using only payloads with content
+            userMessageValidatorSpiService.validate(userMessage, partInfosForValidation);
+
             populateMessageIdIfNotPresent(userMessage);
             messageId = userMessage.getMessageId();
 
@@ -204,15 +213,6 @@ public class MessageSubmitterImpl implements MessageSubmitter {
 
             // Determine initial status early
             MessageStatus messageStatus = determineInitialStatus(submission, partInfos, processingType);
-
-            // Filter payloads with available content for validation
-            // Draft messages may have some payloads missing (DataHandler null) that will be uploaded later
-            List<PartInfo> partInfosForValidation = partInfos.stream()
-                    .filter(partInfo -> partInfo.getPayloadDatahandler() != null)
-                    .collect(java.util.stream.Collectors.toList());
-
-            // Validate using only payloads with content
-            userMessageValidatorSpiService.validate(userMessage, partInfosForValidation);
 
             final DynamicDiscoveryValueSource dynamicDiscoveryValueSource = getDynamicDiscoveryValueSource(submission.getDynamicDiscoveryValueSource());
 

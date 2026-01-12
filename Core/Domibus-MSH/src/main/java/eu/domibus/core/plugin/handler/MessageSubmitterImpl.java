@@ -253,14 +253,23 @@ public class MessageSubmitterImpl implements MessageSubmitter {
             final String messageIdFinal = messageId;
             final Long messageEntityIdFinal = userMessage.getEntityId();
             final List<PartInfo> partInfosFinal = partInfos;
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    LOG.debug("Transaction committed, scheduling payload downloads for messageId=[{}]", messageIdFinal);
-                    schedulePayloadDownloads(messageIdFinal, messageEntityIdFinal, partInfosFinal);
-                }
-            });
-
+            
+            // Only register synchronization if transaction synchronization is active
+            // Some contexts (e.g., unit tests, internal calls) may not have active transaction synchronization
+            if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        LOG.debug("Transaction committed, scheduling payload downloads for messageId=[{}]", messageIdFinal);
+                        schedulePayloadDownloads(messageIdFinal, messageEntityIdFinal, partInfosFinal);
+                    }
+                });
+            } else {
+                // Fallback: schedule immediately if no transaction synchronization
+                // This happens in unit tests or when called without Spring proxy
+                LOG.info("No transaction synchronization active, scheduling payload downloads immediately for messageId=[{}]", messageIdFinal);
+                schedulePayloadDownloads(messageIdFinal, messageEntityIdFinal, partInfosFinal);
+            }
 
             LOG.info("Message with id: [{}] submitted", messageId);
 

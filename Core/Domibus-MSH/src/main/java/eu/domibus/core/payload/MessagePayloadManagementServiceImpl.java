@@ -63,6 +63,12 @@ public class MessagePayloadManagementServiceImpl implements MessagePayloadManage
     @Transactional(propagation = Propagation.REQUIRED)
     public void storeAndScheduleIfReady(Long messageEntityId, String contentId, 
                                         byte[] content, String mimeType, PayloadUploadSource source) {
+        // Fetch UserMessage ONCE to avoid duplicate queries downstream
+        UserMessage userMessage = userMessageDao.findByEntityId(messageEntityId);
+        if (userMessage == null) {
+            throw new IllegalArgumentException("UserMessage not found for entityId [" + messageEntityId + "]");
+        }
+
         // Step 1: Store payload content through PartInfoService
         // This uses native Domibus flow which handles:
         // - Storage through SPI
@@ -71,7 +77,7 @@ public class MessagePayloadManagementServiceImpl implements MessagePayloadManage
         // - Size validation
         // - Backend notifications (PayloadProcessedEvent sent to plugins)
         try {
-            partInfoService.storePayloadContent(messageEntityId, contentId, content, mimeType);
+            partInfoService.storePayloadContent(userMessage, contentId, content, mimeType);
             
             LOG.info("Supervisor: Successfully stored payload from {}: messageEntityId=[{}], contentId=[{}], bytes=[{}]",
                     source, messageEntityId, contentId, content.length);
@@ -95,11 +101,10 @@ public class MessagePayloadManagementServiceImpl implements MessagePayloadManage
         
         // Step 2: Policy check - verify if autoSend is enabled before scheduling
         // This is the supervisor's responsibility: decide whether to trigger the scheduler
-        UserMessage userMessage = userMessageDao.findByEntityId(messageEntityId);
         if (isAutoSendEnabled(userMessage)) {
             LOG.info("Supervisor: Auto-send is enabled. Triggering schedule for message [{}]", messageEntityId);
             try {
-                boolean scheduled = messageSchedulingService.scheduleIfAllPayloadsReady(messageEntityId);
+                boolean scheduled = messageSchedulingService.scheduleIfAllPayloadsReady(userMessage);
                 if (scheduled) {
                     LOG.info("Supervisor: Message auto-scheduled for sending after {} completion: messageEntityId=[{}]", 
                             source, messageEntityId);

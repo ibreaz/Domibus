@@ -471,19 +471,14 @@ public class PartInfoServiceImpl implements PartInfoService {
 
     @Override
     @Transactional
-    public void storePayloadContent(Long messageEntityId, String cid, byte[] content, String mimeType) {
+    public void storePayloadContent(UserMessage userMessage, String cid, byte[] content, String mimeType) {
+        Long messageEntityId = userMessage.getEntityId();
         LOG.info("Storing payload content for messageEntityId=[{}], cid=[{}], size=[{}] bytes", messageEntityId, cid, content.length);
 
         // Find the PartInfo
         final PartInfo partInfo = findPartInfo(messageEntityId, cid);
         if (partInfo == null) {
             throw new IllegalArgumentException("Payload with contentId [" + cid + "] not found for message [" + messageEntityId + "]");
-        }
-
-        // Find the UserMessage
-        final UserMessage userMessage = userMessageDao.findByEntityId(messageEntityId);
-        if (userMessage == null) {
-            throw new IllegalArgumentException("UserMessage not found for entityId [" + messageEntityId + "]");
         }
 
         try {
@@ -508,7 +503,7 @@ public class PartInfoServiceImpl implements PartInfoService {
             // Apply payload profile from PMode - sets maxSize and validates profile constraints
             // This must happen BEFORE storage so validatePayloadSize() can check the limit
             try {
-                applyPayloadProfileFromPMode(messageEntityId, cid, partInfo);
+                applyPayloadProfileFromPMode(userMessage, cid, partInfo);
             } catch (Exception e) {
                 LOG.error("Payload profile validation failed for messageEntityId=[{}], cid=[{}]: {}", messageEntityId, cid, e.getMessage(), e);
                 throw new RuntimeException("Payload profile validation failed: " + e.getMessage(), e);
@@ -607,17 +602,11 @@ public class PartInfoServiceImpl implements PartInfoService {
      * This sets maxSize on partInfo so that subsequent storage can validate the size.
      * Must be called BEFORE storing the payload.
      */
-    private void applyPayloadProfileFromPMode(Long messageEntityId, String cid, PartInfo partInfo) throws EbMS3Exception {
+    private void applyPayloadProfileFromPMode(UserMessage userMessage, String cid, PartInfo partInfo) throws EbMS3Exception {
+        Long messageEntityId = userMessage.getEntityId();
         LOG.debug("Applying payload profile from PMode: messageEntityId=[{}], cid=[{}]", messageEntityId, cid);
 
         try {
-            // Find UserMessage
-            UserMessage userMessage = userMessageDao.findByEntityId(messageEntityId);
-            if (userMessage == null) {
-                LOG.warn("Cannot validate - UserMessage not found for entityId=[{}]", messageEntityId);
-                return;
-            }
-
             // Get PMode configuration
             MessageExchangeConfiguration config =
                     pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING,

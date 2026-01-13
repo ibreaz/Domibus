@@ -28,6 +28,9 @@ public class MessageSchedulingServiceImpl implements MessageSchedulingService {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(MessageSchedulingServiceImpl.class);
 
+    private static final String PROPERTY_AUTO_SEND_IF_COMPLETE = "autoSendIfComplete";
+    private static final String VALUE_TRUE = "true";
+
     @Autowired
     private PartInfoService partInfoService;
 
@@ -61,8 +64,32 @@ public class MessageSchedulingServiceImpl implements MessageSchedulingService {
     @Autowired
     private UserMessageServiceHelper userMessageServiceHelper;
 
+    @Override
+    public void scheduleIfAutoSendEnabled(UserMessage userMessage) {
+        Long messageEntityId = userMessage.getEntityId();
+        if (isAutoSendEnabled(userMessage)) {
+            LOG.info("[Scheduling] Auto-send is enabled. Triggering schedule check for message [{}]", messageEntityId);
+            try {
+                boolean scheduled = scheduleIfAllPayloadsReady(userMessage);
+                if (scheduled) {
+                    LOG.info("[Scheduling] Message auto-scheduled for sending: messageEntityId=[{}]", messageEntityId);
+                } else {
+                    LOG.debug("[Scheduling] Message not scheduled yet (some payloads still missing): messageEntityId=[{}]", messageEntityId);
+                }
+            } catch (Exception e) {
+                LOG.warn("[Scheduling] Failed to schedule message: messageEntityId=[{}], error=[{}]",
+                        messageEntityId, e.getMessage(), e);
+                // Don't throw - payload storage succeeded, scheduling failure is non-critical
+            }
+        } else {
+            LOG.debug("[Scheduling] Auto-send is disabled for message [{}].", messageEntityId);
+        }
+    }
+
+    @Override
     @Transactional
-    public boolean scheduleIfAllPayloadsReady(Long messageEntityId) {
+    public boolean scheduleIfAllPayloadsReady(UserMessage userMessage) {
+        Long messageEntityId = userMessage.getEntityId();
         LOG.info("[Scheduling] Checking if all payloads ready for message [{}]", messageEntityId);
 
         if (!partInfoService.areAllPayloadsUploaded(messageEntityId)) {
@@ -79,12 +106,6 @@ public class MessageSchedulingServiceImpl implements MessageSchedulingService {
         MessageStatus currentStatus = userMessageLog.getMessageStatus();
         if (currentStatus != MessageStatus.CREATED) {
             LOG.debug("[Scheduling] Message [{}] not in CREATED (current: [{}]), skipping", messageEntityId, currentStatus);
-            return false;
-        }
-
-        UserMessage userMessage = userMessageDao.findByEntityId(messageEntityId);
-        if (userMessage == null) {
-            LOG.warn("[Scheduling] UserMessage not found for message [{}]", messageEntityId);
             return false;
         }
 
@@ -144,5 +165,21 @@ public class MessageSchedulingServiceImpl implements MessageSchedulingService {
         String action = userMessageServiceHelper.getAction(userMessage);
         Integer priority = userMessagePriorityService.getPriority(service, action);
         return priority == null ? 4 : priority;
+    }
+
+    /**
+     * Checks if autoSendIfComplete is enabled for the message by reading the message property.
+     * If the property is not set or set to false, automatic sending is disabled.
+     *
+     * @param userMessage the message to check
+     * @return true if autoSendIfComplete property is set to "true", false otherwise
+     */
+    private boolean isAutoSendEnabled(UserMessage userMessage) {
+        if (userMessage == null || userMessage.getMessageProperties() == null) {
+            return false;
+        }
+        return userMessage.getMessageProperties().stream()
+                .anyMatch(p -> PROPERTY_AUTO_SEND_IF_COMPLETE.equalsIgnoreCase(p.getName())
+                        && VALUE_TRUE.equalsIgnoreCase(p.getValue()));
     }
 }

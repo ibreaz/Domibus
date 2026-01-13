@@ -65,13 +65,13 @@ public interface PartInfoService {
      * Store payload content for an existing PartInfo.
      * Used for deferred payload upload when message was created with empty attachments.
      *
-     * @param messageEntityId The internal Domibus message entity ID
+     * @param userMessage     The UserMessage entity (passed to avoid duplicate database queries)
      * @param cid             The content ID (href) of the attachment
      * @param content         The payload content as byte array
      * @param mimeType        The MIME type of the payload
      * @since 5.2
      */
-    void storePayloadContent(Long messageEntityId, String cid, byte[] content, String mimeType);
+    void storePayloadContent(UserMessage userMessage, String cid, byte[] content, String mimeType);
 
     /**
      * Check if all payloads for a message have content uploaded.

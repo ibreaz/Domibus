@@ -5,11 +5,10 @@ import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.multitenancy.DomainContextProvider;
+import eu.domibus.api.message.PayloadUploadOrchestratorService;
 import eu.domibus.api.multitenancy.DomibusTaskExecutor;
 import eu.domibus.api.payload.AsyncPayloadDownloadService;
-import eu.domibus.api.payload.MessagePayloadManagementService;
 import eu.domibus.api.payload.PartInfoService;
-import eu.domibus.api.payload.PayloadUploadSource;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.api.util.HttpUtil;
 import eu.domibus.common.ErrorCode;
@@ -48,7 +47,7 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
     private final HttpUtil httpUtil;
     private final DomibusTaskExecutor domibusTaskExecutor;
     private final DomainContextProvider domainContextProvider;
-    private final MessagePayloadManagementService messagePayloadManagementService;
+    private final PayloadUploadOrchestratorService payloadUploadOrchestratorService;
     private final BackendNotificationService backendNotificationService;
     private final UserMessageService userMessageService;
     private final UserMessageLogDao userMessageLogDao;
@@ -58,7 +57,7 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
                                            HttpUtil httpUtil,
                                            DomibusTaskExecutor domibusTaskExecutor,
                                            DomainContextProvider domainContextProvider,
-                                           MessagePayloadManagementService messagePayloadManagementService,
+                                           PayloadUploadOrchestratorService payloadUploadOrchestratorService,
                                            BackendNotificationService backendNotificationService,
                                            UserMessageService userMessageService,
                                            UserMessageLogDao userMessageLogDao,
@@ -67,7 +66,7 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
         this.httpUtil = httpUtil;
         this.domibusTaskExecutor = domibusTaskExecutor;
         this.domainContextProvider = domainContextProvider;
-        this.messagePayloadManagementService = messagePayloadManagementService;
+        this.payloadUploadOrchestratorService = payloadUploadOrchestratorService;
         this.backendNotificationService = backendNotificationService;
         this.userMessageService = userMessageService;
         this.userMessageLogDao = userMessageLogDao;
@@ -109,22 +108,12 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
             // Download content based on URL scheme
             byte[] content = downloadContent(sourceUrl);
 
-            // Store content using PartInfoService (core service, not the Ext wrapper)
-            // This uses native Domibus flow which handles:
-            // - Storage through SPI
-            // - Compression (if enabled)
-            // - Encryption (if enabled)
-            // - Size validation
-            // - Backend notifications (PayloadSubmittedEvent sent to plugins)
-            // Note: PayloadSubmittedEvent does NOT trigger auto-scheduling
-
-            // Use unified payload management service for storage + scheduling
-            messagePayloadManagementService.storeAndScheduleIfReady(
+            // Store content and trigger scheduling using an orchestrator
+            payloadUploadOrchestratorService.storePayloadAndSchedeIfReady(
                     messageEntityId,
                     contentId,
                     content,
-                    contentType,
-                    PayloadUploadSource.ASYNC_DOWNLOADER);
+                    contentType);
 
         } catch (Exception e) {
             LOG.error("Failed to download payload from URL=[{}] for messageId=[{}], contentId=[{}], messageEntityId=[{}], attachmentEntityId=[{}]",

@@ -36,7 +36,7 @@ public class PayloadUploadOrchestratorServiceImpl implements PayloadUploadOrches
     }
 
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional(propagation = Propagation.REQUIRED)
     public void storePayloadAndSchedeIfReady(Long messageEntityId, String contentId, byte[] content, String mimeType) {
         LOG.debug("Orchestrating payload upload for message [{}] and contentId [{}]", messageEntityId, contentId);
 

@@ -12,6 +12,7 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.spring.SpringContextProvider;
 import eu.domibus.api.util.TsidUtil;
 import eu.domibus.common.ErrorCode;
+import eu.domibus.common.PayloadType;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
@@ -481,6 +482,11 @@ public class PartInfoServiceImpl implements PartInfoService {
             throw new IllegalArgumentException("Payload with contentId [" + cid + "] not found for message [" + messageEntityId + "]");
         }
 
+        // Declare variables before try block so they're available in catch
+        LegConfiguration legConfiguration = null;
+        String backendName = null;
+        UserMessageLog userMessageLog = null;
+
         try {
             // Reset content-related fields from any previous failed upload attempts
             // Uses centralized resetContent() to ensure complete cleanup
@@ -491,14 +497,14 @@ public class PartInfoServiceImpl implements PartInfoService {
             partInfo.setPayloadDatahandler(dataHandler);
 
             // Get LegConfiguration and backend name
-            final UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(userMessage.getEntityId());
+            userMessageLog = userMessageLogDao.findByEntityId(userMessage.getEntityId());
             if (userMessageLog == null) {
                 throw new IllegalArgumentException("UserMessageLog not found for message [" + messageEntityId + "]");
             }
             final MessageExchangeConfiguration exchangeConfig = pModeProvider.findUserMessageExchangeContext(
                     userMessage, userMessageLog.getMshRole().getRole(), userMessageLog.getProcessingType());
-            final LegConfiguration legConfiguration = pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg());
-            final String backendName = userMessageLogService.getBackendNameForMessage(userMessage);
+            legConfiguration = pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg());
+            backendName = userMessageLogService.getBackendNameForMessage(userMessage);
 
             // Apply payload profile from PMode - sets maxSize and validates profile constraints
             // This must happen BEFORE storage so validatePayloadSize() can check the limit
@@ -515,8 +521,8 @@ public class PartInfoServiceImpl implements PartInfoService {
             // - Storage through SPI (DB or FileSystem)
             // - Setting length, fileName/binaryData, encrypted, payloadManagerSPI
             // - Payload size validation (using maxSize set above)
-            // - PayloadSubmitted notification (but NOT PayloadProcessed - we send it manually after DB commit)
-            payloadPersistence.storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, true);
+            // - PayloadSubmitted notification (PayloadProcessed sent AFTER DB commit below)
+            payloadPersistence.storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, false, PayloadType.MANUAL_UPLOAD);
             
             LOG.info("Successfully stored payload content using native Domibus flow: length=[{}], encrypted=[{}]",
                     partInfo.getLength(), partInfo.getEncrypted());
@@ -525,17 +531,17 @@ public class PartInfoServiceImpl implements PartInfoService {
             partInfoDao.update(partInfo);
             LOG.debug("Updated PartInfo in database with length=[{}], fileName=[{}]",
                     partInfo.getLength(), partInfo.getFileName());
-            
-            // Send SUCCESS notification AFTER all processing completes (including DB commit)
-            // This ensures we don't send success event if DB commit fails (e.g., MySQL packet too large)
-            sendPayloadUploadSuccessEvent(userMessage, cid, backendName, partInfo);
+
+            // Send PayloadProcessedEvent AFTER DB commit to ensure consistency
+            // This prevents success notification if DB commit fails (e.g., MySQL packet too large)
+            boolean asyncNotif = legConfiguration != null && BooleanUtils.toBoolean(legConfiguration.isAsyncNotification());
+            backendNotificationService.notifyPayloadProcessed(userMessage, null, partInfo, backendName, asyncNotif, PayloadType.MANUAL_UPLOAD);
             
         } catch (Exception e) {
             LOG.error("Failed to store payload content for messageEntityId=[{}], cid=[{}]: {}", messageEntityId, cid, e.getMessage(), e);
             
             // Create error log entry and send notification event for upload failure
             try {
-                UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(userMessage.getEntityId());
                 if (userMessageLog != null) {
                     String errorDetail = String.format("Failed to upload attachment [contentId=%s]: %s", cid, e.getMessage());
                     errorLogService.createErrorLog(userMessage.getMessageId(), ErrorCode.EBMS_0004, errorDetail, 
@@ -543,7 +549,8 @@ public class PartInfoServiceImpl implements PartInfoService {
                     
                     // Send notification event with error message via helper service
                     // The helper service uses REQUIRES_NEW to commit event independently
-                    partInfoNotificationHelper.sendPayloadUploadFailedEvent(userMessage, cid, userMessageLog.getBackend(), e.getMessage());
+                    boolean asyncNotif = legConfiguration != null && BooleanUtils.toBoolean(legConfiguration.isAsyncNotification());
+                    partInfoNotificationHelper.sendPayloadUploadFailedEvent(userMessage, cid, userMessageLog.getBackend(), e.getMessage(), asyncNotif);
                 }
             } catch (Exception ex) {
                 LOG.warn("Failed to create error log entry for upload failure of messageEntityId=[{}], cid=[{}]: {}", 
@@ -551,25 +558,6 @@ public class PartInfoServiceImpl implements PartInfoService {
             }
             
             throw new RuntimeException("Failed to store payload content: " + e.getMessage(), e);
-        }
-    }
-    
-    /**
-     * Send notification event for upload success.
-     * This is called AFTER DB commit to ensure we don't send success if commit fails.
-     */
-    private void sendPayloadUploadSuccessEvent(UserMessage userMessage, String contentId,
-                                               String backendName, PartInfo partInfo) {
-        try {
-            LOG.debug("Sending PayloadProcessedEvent for successful upload: messageId=[{}], contentId=[{}]", 
-                    userMessage.getMessageId(), contentId);
-            
-            // Send event without error message (indicates success)
-            backendNotificationService.notifyPayloadProcessed(userMessage, null, partInfo, backendName, false);
-            
-        } catch (Exception e) {
-            LOG.warn("Failed to send PayloadProcessedEvent for upload success: messageId=[{}], contentId=[{}]", 
-                    userMessage.getMessageId(), contentId, e);
         }
     }
 

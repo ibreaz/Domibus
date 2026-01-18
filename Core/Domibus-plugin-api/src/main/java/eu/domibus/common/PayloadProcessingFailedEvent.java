@@ -7,8 +7,8 @@ package eu.domibus.common;
  * 
  * <p>This event is fired in the following scenarios:</p>
  * <ul>
- *   <li>Upload failure: when backend plugin fails to upload attachment content</li>
- *   <li>Download failure: when Domibus fails to download content from HTTP/file reference</li>
+ *   <li>Upload failure: when backend plugin fails to upload attachment content (payloadType=MANUAL_UPLOAD)</li>
+ *   <li>Download failure: when Domibus fails to download content from HTTP/file reference (payloadType=FILE_REFERENCE)</li>
  * </ul>
  * 
  * @author Ion Perpegel
@@ -16,8 +16,14 @@ package eu.domibus.common;
  */
 public class PayloadProcessingFailedEvent extends PayloadAbstractEvent {
 
-    private final String errorMessage;
-    private final boolean upload;
+    private String errorMessage;
+    private PayloadType payloadType;
+
+    /**
+     * Default constructor for Jackson deserialization.
+     */
+    public PayloadProcessingFailedEvent() {
+    }
 
     /**
      * Creates a payload processing failed event.
@@ -25,13 +31,13 @@ public class PayloadProcessingFailedEvent extends PayloadAbstractEvent {
      * @param messageId the AS4 message ID
      * @param cid the content ID of the failed attachment
      * @param errorMessage detailed error message describing the failure
-     * @param upload true if this was an upload failure, false for download failure
+     * @param payloadType the type of payload operation that failed (MANUAL_UPLOAD or FILE_REFERENCE)
      */
-    public PayloadProcessingFailedEvent(String messageId, String cid, String errorMessage, boolean upload) {
+    public PayloadProcessingFailedEvent(String messageId, String cid, String errorMessage, PayloadType payloadType) {
         this.messageId = messageId;
         this.cid = cid;
         this.errorMessage = errorMessage;
-        this.upload = upload;
+        this.payloadType = payloadType;
     }
 
     /**
@@ -43,19 +49,27 @@ public class PayloadProcessingFailedEvent extends PayloadAbstractEvent {
     }
 
     /**
-     * Checks if this was an upload failure.
-     * @return true if upload failed, false if download failed
+     * Sets the error message (for Jackson deserialization).
+     * @param errorMessage the error message
      */
-    public boolean isUpload() {
-        return upload;
+    public void setErrorMessage(String errorMessage) {
+        this.errorMessage = errorMessage;
     }
 
     /**
-     * Checks if this was a download failure.
-     * @return true if download failed, false if upload failed
+     * Gets the payload type that failed.
+     * @return the payload type (MANUAL_UPLOAD for upload failure, FILE_REFERENCE for download failure)
      */
-    public boolean isDownload() {
-        return !upload;
+    public PayloadType getPayloadType() {
+        return payloadType;
+    }
+
+    /**
+     * Sets the payload type (for Jackson deserialization).
+     * @param payloadType the payload type
+     */
+    public void setPayloadType(PayloadType payloadType) {
+        this.payloadType = payloadType;
     }
 
     @Override
@@ -64,7 +78,7 @@ public class PayloadProcessingFailedEvent extends PayloadAbstractEvent {
                 "messageId='" + messageId + '\'' +
                 ", cid='" + cid + '\'' +
                 ", errorMessage='" + errorMessage + '\'' +
-                ", type=" + (upload ? "UPLOAD" : "DOWNLOAD") +
+                ", payloadType=" + payloadType +
                 '}';
     }
 }

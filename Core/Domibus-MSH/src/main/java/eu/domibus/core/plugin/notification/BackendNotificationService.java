@@ -260,7 +260,7 @@ public class BackendNotificationService {
         notify(messageDeletedEvent, backend, NotificationType.MESSAGE_DELETED, asyncNotification);
     }
 
-    public void notifyPayloadSubmitted(final UserMessage userMessage, String originalFilename, PartInfo partInfo, String backendName, Boolean asyncNotificationForLeg) {
+    public void notifyPayloadSubmitted(final UserMessage userMessage, String originalFilename, PartInfo partInfo, String backendName, Boolean asyncNotificationForLeg, PayloadType payloadType) {
         if (!shouldNotify(userMessage, backendName)) {
             return;
         }
@@ -272,22 +272,17 @@ public class BackendNotificationService {
         payloadSubmittedEvent.setMessageId(userMessage.getMessageId());
         payloadSubmittedEvent.setMime(partInfo.getMime());
         addMessagePropertiesToEvent(payloadSubmittedEvent, userMessage, null);
+        
+        // Add payload type to event properties so plugins can differentiate flows
+        if (payloadType != null) {
+            payloadSubmittedEvent.addProperty("payloadType", payloadType.name());
+        }
 
         Boolean asyncNotification = isAsyncNotification(asyncNotificationForLeg);
         notify(payloadSubmittedEvent, backendName, NotificationType.PAYLOAD_SUBMITTED, asyncNotification);
     }
 
-    public void notifyPayloadProcessed(final UserMessage userMessage, String originalFilename, PartInfo partInfo, String backendName, Boolean asyncNotificationForLeg) {
-        notifyPayloadProcessedWithProperties(userMessage, originalFilename, partInfo, backendName, asyncNotificationForLeg, null);
-    }
-    
-    /**
-     * Notify plugins that payload has been processed, with optional custom properties.
-     * Used for async downloads to include error information when download fails.
-     */
-    public void notifyPayloadProcessedWithProperties(final UserMessage userMessage, String originalFilename, PartInfo partInfo, 
-                                                     String backendName, Boolean asyncNotificationForLeg, 
-                                                     Map<String, String> customProperties) {
+    public void notifyPayloadProcessed(final UserMessage userMessage, String originalFilename, PartInfo partInfo, String backendName, Boolean asyncNotificationForLeg, PayloadType payloadType) {
         if (!shouldNotify(userMessage, backendName)) {
             return;
         }
@@ -298,7 +293,12 @@ public class BackendNotificationService {
         payloadProcessedEvent.setMessageEntityId(userMessage.getEntityId());
         payloadProcessedEvent.setMessageId(userMessage.getMessageId());
         payloadProcessedEvent.setMime(partInfo.getMime());
-        addMessagePropertiesToEvent(payloadProcessedEvent, userMessage, customProperties);
+        addMessagePropertiesToEvent(payloadProcessedEvent, userMessage, null);
+        
+        // Add payload type to event properties so plugins can differentiate flows
+        if (payloadType != null) {
+            payloadProcessedEvent.addProperty("payloadType", payloadType.name());
+        }
 
         Boolean asyncNotification = isAsyncNotification(asyncNotificationForLeg);
         notify(payloadProcessedEvent, backendName, NotificationType.PAYLOAD_PROCESSED, asyncNotification);
@@ -317,13 +317,13 @@ public class BackendNotificationService {
      * @since 5.2
      */
     public void notifyPayloadProcessingFailed(final UserMessage userMessage, String contentId, String errorMessage,
-                                             boolean upload, String backendName, Boolean asyncNotificationForLeg) {
+                                             PayloadType payloadType, String backendName, Boolean asyncNotificationForLeg) {
         if (!shouldNotify(userMessage, backendName)) {
             return;
         }
 
         PayloadProcessingFailedEvent event = new PayloadProcessingFailedEvent(
-            userMessage.getMessageId(), contentId, errorMessage, upload);
+            userMessage.getMessageId(), contentId, errorMessage, payloadType);
 
         Boolean asyncNotification = isAsyncNotification(asyncNotificationForLeg);
         notify(event, backendName, NotificationType.PAYLOAD_PROCESSING_FAILED, asyncNotification);

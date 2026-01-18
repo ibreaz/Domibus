@@ -252,7 +252,8 @@ public class MessageSubmitterImpl implements MessageSubmitter {
             final String messageIdFinal = messageId;
             final Long messageEntityIdFinal = userMessage.getEntityId();
             final List<PartInfo> partInfosFinal = partInfos;
-            
+            boolean asyncNotif = legConfiguration != null && BooleanUtils.toBoolean(legConfiguration.isAsyncNotification());
+
             // Only register synchronization if transaction synchronization is active
             // Some contexts (e.g., unit tests, internal calls) may not have active transaction synchronization
             if (TransactionSynchronizationManager.isSynchronizationActive()) {
@@ -260,14 +261,14 @@ public class MessageSubmitterImpl implements MessageSubmitter {
                     @Override
                     public void afterCommit() {
                         LOG.debug("Transaction committed, scheduling payload downloads for messageId=[{}]", messageIdFinal);
-                        schedulePayloadDownloads(messageIdFinal, messageEntityIdFinal, partInfosFinal);
+                        schedulePayloadDownloads(messageIdFinal, messageEntityIdFinal, partInfosFinal, asyncNotif);
                     }
                 });
             } else {
                 // Fallback: schedule immediately if no transaction synchronization
                 // This happens in unit tests or when called without Spring proxy
                 LOG.info("No transaction synchronization active, scheduling payload downloads immediately for messageId=[{}]", messageIdFinal);
-                schedulePayloadDownloads(messageIdFinal, messageEntityIdFinal, partInfosFinal);
+                schedulePayloadDownloads(messageIdFinal, messageEntityIdFinal, partInfosFinal, asyncNotif);
             }
 
             LOG.info("Message with id: [{}] submitted", messageId);
@@ -600,7 +601,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
         return partInfos.stream().anyMatch(partInfo -> partInfo.getLength() == -1);
     }
 
-    private void schedulePayloadDownloads(String messageId, Long messageEntityId, List<PartInfo> partInfos) {
+    private void schedulePayloadDownloads(String messageId, Long messageEntityId, List<PartInfo> partInfos, boolean asyncNotif) {
         if (partInfos == null || partInfos.isEmpty()) {
             return;
         }
@@ -622,7 +623,8 @@ public class MessageSubmitterImpl implements MessageSubmitter {
                             messageEntityId,
                             attachmentEntityId,
                             sourceUrl,
-                            mimeType
+                            mimeType,
+                            asyncNotif
                     );
                 } catch (Exception e) {
                     LOG.error("Failed to schedule payload download for messageId=[{}], contentId=[{}], sourceUrl=[{}]",

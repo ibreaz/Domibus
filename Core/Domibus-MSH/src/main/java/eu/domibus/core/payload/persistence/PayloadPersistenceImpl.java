@@ -9,6 +9,7 @@ import eu.domibus.api.multitenancy.DomainsAware;
 import eu.domibus.api.payload.encryption.PayloadEncryptionService;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.api.util.TsidUtil;
+import eu.domibus.common.PayloadType;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.message.compression.CompressionService;
@@ -205,14 +206,14 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
 
     @Override
     public void storeOutgoingPayload(PartInfo partInfo, UserMessage userMessage, LegConfiguration legConfiguration, String backendName) throws IOException, EbMS3Exception {
-        storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, true);
+        storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, true, PayloadType.INLINE);
     }
     
     @Override
-    public void storeOutgoingPayload(PartInfo partInfo, UserMessage userMessage, LegConfiguration legConfiguration, String backendName, boolean sendNotifications) throws IOException, EbMS3Exception {
+    public void storeOutgoingPayload(PartInfo partInfo, UserMessage userMessage, LegConfiguration legConfiguration, String backendName, boolean sendNotifications, PayloadType payloadType) throws IOException, EbMS3Exception {
         //message fragment files are already saved on the file system
         if (!userMessage.isMessageFragment()) {
-            saveOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, sendNotifications);
+            saveOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, sendNotifications, payloadType);
         }
     }
 
@@ -220,7 +221,8 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
                                        UserMessage userMessage,
                                        LegConfiguration legConfiguration,
                                        String backendName,
-                                       boolean sendNotifications) throws IOException, EbMS3Exception {
+                                       boolean sendNotifications,
+                                       PayloadType payloadType) throws IOException, EbMS3Exception {
         final DomibusPayloadManagerSpi domibusPayloadManagerSpiForCurrentDomain = domibusPayloadManagerSpiProvider.getDomibusPayloadManagerSpiForCurrentDomain();
         final String payloadManagerSpiForCurrentDomainIdentifier = domibusPayloadManagerSpiForCurrentDomain.getIdentifier();
 
@@ -228,7 +230,7 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
         final String originalFileName = partInfo.getFileName();
         try (InputStream is = partInfo.getPayloadDatahandler().getInputStream()) {
 
-            backendNotificationService.notifyPayloadSubmitted(userMessage, originalFileName, partInfo, backendName, legConfiguration.isAsyncNotification());
+            backendNotificationService.notifyPayloadSubmitted(userMessage, originalFileName, partInfo, backendName, legConfiguration.isAsyncNotification(), payloadType);
 
             final boolean storedInDatabase = domibusPayloadManagerSpiForCurrentDomain.arePayloadsStoredInDomibusDatabase();
             final String payloadRelativeLocation = createPayloadRelativeLocation();
@@ -251,7 +253,7 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
             LOG.debug("Finished saving outgoing payload [{}] for file", partInfo.getHref());
         }
         if (sendNotifications) {
-            backendNotificationService.notifyPayloadProcessed(userMessage, originalFileName, partInfo, backendName, legConfiguration.isAsyncNotification());
+            backendNotificationService.notifyPayloadProcessed(userMessage, originalFileName, partInfo, backendName, legConfiguration.isAsyncNotification(), payloadType);
         }
     }
 

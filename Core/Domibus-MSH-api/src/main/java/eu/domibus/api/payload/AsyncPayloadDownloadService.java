@@ -22,8 +22,9 @@ public interface AsyncPayloadDownloadService {
      * @param attachmentEntityId the attachment entity ID
      * @param sourceUrl the URL to download from (file:// or http://)
      * @param contentType the expected content type
+     * @param asyncNotif whether to send async notifications (from leg configuration)
      */
     void scheduleDownload(String messageId, String contentId,
                           Long messageEntityId, Long attachmentEntityId,
-                          String sourceUrl, String contentType);
+                          String sourceUrl, String contentType, boolean asyncNotif);
 }

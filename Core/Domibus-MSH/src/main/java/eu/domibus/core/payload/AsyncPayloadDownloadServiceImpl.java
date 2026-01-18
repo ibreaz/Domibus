@@ -12,6 +12,7 @@ import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.api.util.HttpUtil;
 import eu.domibus.common.ErrorCode;
+import eu.domibus.common.PayloadType;
 import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
@@ -77,12 +78,12 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
     @Override
     public void scheduleDownload(String messageId, String contentId,
                                  Long messageEntityId, Long attachmentEntityId,
-                                 String sourceUrl, String contentType) {
+                                 String sourceUrl, String contentType, boolean asyncNotif) {
         LOG.info("Scheduling async download for messageId=[{}], contentId=[{}], messageEntityId=[{}], attachmentEntityId=[{}] from URL=[{}]",
                 messageId, contentId, messageEntityId, attachmentEntityId, sourceUrl);
 
         // Send PayloadSubmittedEvent with downloadStatus=STARTED
-        sendPayloadDownloadStartedEvent(messageId, contentId, messageEntityId, sourceUrl, contentType);
+        sendPayloadDownloadStartedEvent(messageId, contentId, messageEntityId, sourceUrl, asyncNotif);
 
         // Execute download in the background using DomibusTaskExecutor to preserve domain and security context
         domibusTaskExecutor.submitLongRunningTask(
@@ -229,7 +230,7 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
      * This allows plugins to track that a download has begun.
      */
     private void sendPayloadDownloadStartedEvent(String messageId, String contentId, Long messageEntityId,
-                                                 String sourceUrl, String contentType) {
+                                                 String sourceUrl, boolean asyncNotif) {
         try {
             UserMessage userMessage = userMessageService.getByMessageEntityId(messageEntityId);
             if (userMessage == null) {
@@ -255,8 +256,8 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
             LOG.debug("Sending PayloadSubmittedEvent for async download start: messageId=[{}], contentId=[{}]",
                     messageId, contentId);
 
-            // Send event through BackendNotificationService (no custom properties needed for START)
-            backendNotificationService.notifyPayloadSubmitted(userMessage, sourceUrl, partInfo, backendName, false);
+            // Send event through BackendNotificationService with FILE_REFERENCE type
+            backendNotificationService.notifyPayloadSubmitted(userMessage, sourceUrl, partInfo, backendName, asyncNotif, PayloadType.FILE_REFERENCE);
 
         } catch (Exception e) {
             LOG.warn("Failed to send PayloadSubmittedEvent for download start: messageId=[{}], contentId=[{}]",
@@ -288,9 +289,9 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
             LOG.debug("Sending PayloadProcessingFailedEvent for failed download: messageId=[{}], contentId=[{}], error=[{}]",
                     messageId, contentId, errorMessage);
 
-            // Send new PayloadProcessingFailedEvent (upload=false for download failure)
+            // Send new PayloadProcessingFailedEvent with FILE_REFERENCE type for download failure
             backendNotificationService.notifyPayloadProcessingFailed(
-                userMessage, contentId, errorMessage, false, backendName, false);
+                userMessage, contentId, errorMessage, PayloadType.FILE_REFERENCE, backendName, false);
 
             LOG.info("PayloadProcessingFailedEvent sent successfully for download failure: messageId=[{}], contentId=[{}]",
                     messageId, contentId);

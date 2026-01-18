@@ -11,7 +11,6 @@ import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.usermessage.UserMessageLogService;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.common.MSHRole;
-import eu.domibus.common.PayloadType;
 import eu.domibus.core.spi.validation.UserMessageValidatorSpi;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
 import eu.domibus.ext.domain.PartInfoDTO;
@@ -147,8 +146,8 @@ public class PayloadExtDelegate implements PayloadExtService {
      */
     @Override
     @Transactional
-    public void storePayloadContent(Long messageEntityId, String cid, byte[] content, String mimeType, PayloadType payloadType) throws PayloadExtException {
-        LOG.info("Storing payload content for messageEntityId=[{}], cid=[{}], size=[{}] bytes, payloadType=[{}]", messageEntityId, cid, content.length, payloadType);
+    public void storePayloadContent(Long messageEntityId, String cid, byte[] content, String mimeType) throws PayloadExtException {
+        LOG.info("Storing payload content for messageEntityId=[{}], cid=[{}], size=[{}] bytes (MANUAL_UPLOAD)", messageEntityId, cid, content.length);
 
         // Validate message existence and authorization
         UserMessage userMessage = validateAndGetUserMessage(messageEntityId);
@@ -161,9 +160,9 @@ public class PayloadExtDelegate implements PayloadExtService {
         }
 
         try {
-            // Convert PayloadType from plugin API to internal API
+            // This method is only called for manual uploads from REST API
             eu.domibus.api.model.PayloadType internalPayloadType = 
-                eu.domibus.api.model.PayloadType.valueOf(payloadType.name());
+                eu.domibus.api.model.PayloadType.MANUAL_UPLOAD;
             
             // Use orchestrator for storage + scheduling in a single transaction
             payloadUploadOrchestratorService.storePayloadAndSchedeIfReady(

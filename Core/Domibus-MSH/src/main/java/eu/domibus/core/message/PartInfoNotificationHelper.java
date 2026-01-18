@@ -45,7 +45,7 @@ public class PartInfoNotificationHelper {
 
         try {
             // Send new PayloadProcessingFailedEvent with MANUAL_UPLOAD type
-            backendNotificationService.notifyPayloadProcessingFailed(userMessage, contentId, errorMessage, PayloadType.MANUAL_UPLOAD, backendName, asyncNotif);
+            backendNotificationService.notifyPayloadProcessingFailed(userMessage, contentId, errorMessage, eu.domibus.api.model.PayloadType.MANUAL_UPLOAD, backendName, asyncNotif);
 
             LOG.info("PayloadProcessingFailedEvent sent successfully for upload failure: messageId=[{}], contentId=[{}]",
                     userMessage.getMessageId(), contentId);

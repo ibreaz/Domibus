@@ -5,6 +5,7 @@ import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.payload.MessagePayloadManagementService;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.payload.PayloadUploadSource;
+import eu.domibus.api.model.PayloadType;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -77,7 +78,7 @@ public class MessagePayloadManagementServiceImpl implements MessagePayloadManage
         // - Size validation
         // - Backend notifications (PayloadProcessedEvent sent to plugins)
         try {
-            partInfoService.storePayloadContent(userMessage, contentId, content, mimeType);
+            partInfoService.storePayloadContent(userMessage, contentId, content, mimeType, PayloadType.MANUAL_UPLOAD);
             
             LOG.info("Supervisor: Successfully stored payload from {}: messageEntityId=[{}], contentId=[{}], bytes=[{}]",
                     source, messageEntityId, contentId, content.length);

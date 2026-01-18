@@ -260,7 +260,7 @@ public class BackendNotificationService {
         notify(messageDeletedEvent, backend, NotificationType.MESSAGE_DELETED, asyncNotification);
     }
 
-    public void notifyPayloadSubmitted(final UserMessage userMessage, String originalFilename, PartInfo partInfo, String backendName, Boolean asyncNotificationForLeg, PayloadType payloadType) {
+    public void notifyPayloadSubmitted(final UserMessage userMessage, String originalFilename, PartInfo partInfo, String backendName, Boolean asyncNotificationForLeg, eu.domibus.api.model.PayloadType payloadType) {
         if (!shouldNotify(userMessage, backendName)) {
             return;
         }
@@ -282,7 +282,7 @@ public class BackendNotificationService {
         notify(payloadSubmittedEvent, backendName, NotificationType.PAYLOAD_SUBMITTED, asyncNotification);
     }
 
-    public void notifyPayloadProcessed(final UserMessage userMessage, String originalFilename, PartInfo partInfo, String backendName, Boolean asyncNotificationForLeg, PayloadType payloadType) {
+    public void notifyPayloadProcessed(final UserMessage userMessage, String originalFilename, PartInfo partInfo, String backendName, Boolean asyncNotificationForLeg, eu.domibus.api.model.PayloadType payloadType) {
         if (!shouldNotify(userMessage, backendName)) {
             return;
         }
@@ -317,13 +317,15 @@ public class BackendNotificationService {
      * @since 5.2
      */
     public void notifyPayloadProcessingFailed(final UserMessage userMessage, String contentId, String errorMessage,
-                                             PayloadType payloadType, String backendName, Boolean asyncNotificationForLeg) {
+                                             eu.domibus.api.model.PayloadType payloadType, String backendName, Boolean asyncNotificationForLeg) {
         if (!shouldNotify(userMessage, backendName)) {
             return;
         }
 
+        // Convert from internal API enum to plugin API enum
+        eu.domibus.common.PayloadType pluginPayloadType = eu.domibus.common.PayloadType.valueOf(payloadType.name());
         PayloadProcessingFailedEvent event = new PayloadProcessingFailedEvent(
-            userMessage.getMessageId(), contentId, errorMessage, payloadType);
+            userMessage.getMessageId(), contentId, errorMessage, pluginPayloadType);
 
         Boolean asyncNotification = isAsyncNotification(asyncNotificationForLeg);
         notify(event, backendName, NotificationType.PAYLOAD_PROCESSING_FAILED, asyncNotification);

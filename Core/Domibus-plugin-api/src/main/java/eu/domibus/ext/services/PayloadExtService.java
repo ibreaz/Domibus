@@ -1,6 +1,7 @@
 package eu.domibus.ext.services;
 
 import eu.domibus.common.MSHRole;
+import eu.domibus.common.PayloadType;
 import eu.domibus.ext.domain.PartInfoDTO;
 import eu.domibus.ext.exceptions.PayloadExtException;
 
@@ -34,10 +35,11 @@ public interface PayloadExtService {
      * @param cid             The content ID (href) of the attachment
      * @param content         The payload content as byte array
      * @param mimeType        The MIME type of the payload
+     * @param payloadType     The type of payload operation (MANUAL_UPLOAD or FILE_REFERENCE)
      * @throws PayloadExtException if the payload cannot be stored
      * @since 5.2
      */
-    void storePayloadContent(Long messageEntityId, String cid, byte[] content, String mimeType) throws PayloadExtException;
+    void storePayloadContent(Long messageEntityId, String cid, byte[] content, String mimeType, PayloadType payloadType) throws PayloadExtException;
 
     /**
      * Check if all payloads for a message are ready and schedule sending if so.

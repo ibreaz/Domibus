@@ -1,5 +1,7 @@
 package eu.domibus.api.message;
 
+import eu.domibus.api.model.PayloadType;
+
 /**
  * Orchestrator service for payload upload and message scheduling.
  * Coordinates between data persistence and business policy decisions.
@@ -17,6 +19,7 @@ public interface PayloadUploadOrchestratorService {
      * @param contentId the content ID (cid:xxx)
      * @param content the payload bytes
      * @param mimeType the MIME type
+     * @param payloadType the type of payload operation (MANUAL_UPLOAD or FILE_REFERENCE)
      */
-    void storePayloadAndSchedeIfReady(Long messageEntityId, String contentId, byte[] content, String mimeType);
+    void storePayloadAndSchedeIfReady(Long messageEntityId, String contentId, byte[] content, String mimeType, PayloadType payloadType);
 }

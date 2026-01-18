@@ -1026,7 +1026,7 @@ public class BackendNotificationServiceTest {
             times = 1;
         }};
 
-        backendNotificationService.notifyPayloadSubmitted(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME, false, PayloadType.INLINE);
+        backendNotificationService.notifyPayloadSubmitted(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME, false, eu.domibus.api.model.PayloadType.INLINE);
 
         new FullVerifications() {
         };
@@ -1042,7 +1042,7 @@ public class BackendNotificationServiceTest {
     public void notifyPayloadSubmitted_test(
             @Mocked PartInfo partInfo) {
 
-        backendNotificationService.notifyPayloadSubmitted(getUserMessage(), ORIGINAL_FILENAME, partInfo, BACKEND_NAME, false, PayloadType.INLINE);
+        backendNotificationService.notifyPayloadSubmitted(getUserMessage(), ORIGINAL_FILENAME, partInfo, BACKEND_NAME, false, eu.domibus.api.model.PayloadType.INLINE);
 
         new Verifications() {
         };
@@ -1079,7 +1079,7 @@ public class BackendNotificationServiceTest {
 
         }};
 
-        backendNotificationService.notifyPayloadProcessed(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME, false, PayloadType.INLINE);
+        backendNotificationService.notifyPayloadProcessed(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME, false, eu.domibus.api.model.PayloadType.INLINE);
 
         new FullVerifications() {
         };
@@ -1106,7 +1106,7 @@ public class BackendNotificationServiceTest {
 
         }};
 
-        backendNotificationService.notifyPayloadProcessed(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME, false, PayloadType.INLINE);
+        backendNotificationService.notifyPayloadProcessed(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME, false, eu.domibus.api.model.PayloadType.INLINE);
 
         new Verifications() {
         };

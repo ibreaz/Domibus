@@ -11,6 +11,7 @@ import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.usermessage.UserMessageLogService;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.common.MSHRole;
+import eu.domibus.common.PayloadType;
 import eu.domibus.core.spi.validation.UserMessageValidatorSpi;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
 import eu.domibus.ext.domain.PartInfoDTO;
@@ -146,8 +147,8 @@ public class PayloadExtDelegate implements PayloadExtService {
      */
     @Override
     @Transactional
-    public void storePayloadContent(Long messageEntityId, String cid, byte[] content, String mimeType) throws PayloadExtException {
-        LOG.info("Storing payload content for messageEntityId=[{}], cid=[{}], size=[{}] bytes", messageEntityId, cid, content.length);
+    public void storePayloadContent(Long messageEntityId, String cid, byte[] content, String mimeType, PayloadType payloadType) throws PayloadExtException {
+        LOG.info("Storing payload content for messageEntityId=[{}], cid=[{}], size=[{}] bytes, payloadType=[{}]", messageEntityId, cid, content.length, payloadType);
 
         // Validate message existence and authorization
         UserMessage userMessage = validateAndGetUserMessage(messageEntityId);
@@ -160,12 +161,17 @@ public class PayloadExtDelegate implements PayloadExtService {
         }
 
         try {
+            // Convert PayloadType from plugin API to internal API
+            eu.domibus.api.model.PayloadType internalPayloadType = 
+                eu.domibus.api.model.PayloadType.valueOf(payloadType.name());
+            
             // Use orchestrator for storage + scheduling in a single transaction
             payloadUploadOrchestratorService.storePayloadAndSchedeIfReady(
-                    messageEntityId, 
-                    cid, 
-                    content, 
-                    mimeType);
+                    messageEntityId,
+                    cid,
+                    content,
+                    mimeType,
+                    internalPayloadType);
         } catch (Exception e) {
             LOG.error("Failed to store payload content for messageEntityId=[{}], cid=[{}]: {}", messageEntityId, cid, e.getMessage(), e);
             throw new PayloadExtException(DomibusErrorCode.DOM_005,

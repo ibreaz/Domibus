@@ -110,11 +110,13 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
             byte[] content = downloadContent(sourceUrl);
 
             // Store content and trigger scheduling using an orchestrator
+            // Use FILE_REFERENCE type for async downloads
             payloadUploadOrchestratorService.storePayloadAndSchedeIfReady(
                     messageEntityId,
                     contentId,
                     content,
-                    contentType);
+                    contentType,
+                    eu.domibus.api.model.PayloadType.FILE_REFERENCE);
 
         } catch (Exception e) {
             LOG.error("Failed to download payload from URL=[{}] for messageId=[{}], contentId=[{}], messageEntityId=[{}], attachmentEntityId=[{}]",
@@ -257,7 +259,7 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
                     messageId, contentId);
 
             // Send event through BackendNotificationService with FILE_REFERENCE type
-            backendNotificationService.notifyPayloadSubmitted(userMessage, sourceUrl, partInfo, backendName, asyncNotif, PayloadType.FILE_REFERENCE);
+            backendNotificationService.notifyPayloadSubmitted(userMessage, sourceUrl, partInfo, backendName, asyncNotif, eu.domibus.api.model.PayloadType.FILE_REFERENCE);
 
         } catch (Exception e) {
             LOG.warn("Failed to send PayloadSubmittedEvent for download start: messageId=[{}], contentId=[{}]",
@@ -291,7 +293,7 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
 
             // Send new PayloadProcessingFailedEvent with FILE_REFERENCE type for download failure
             backendNotificationService.notifyPayloadProcessingFailed(
-                userMessage, contentId, errorMessage, PayloadType.FILE_REFERENCE, backendName, false);
+                userMessage, contentId, errorMessage, eu.domibus.api.model.PayloadType.FILE_REFERENCE, backendName, false);
 
             LOG.info("PayloadProcessingFailedEvent sent successfully for download failure: messageId=[{}], contentId=[{}]",
                     messageId, contentId);

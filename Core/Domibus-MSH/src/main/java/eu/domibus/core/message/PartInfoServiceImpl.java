@@ -12,7 +12,7 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.spring.SpringContextProvider;
 import eu.domibus.api.util.TsidUtil;
 import eu.domibus.common.ErrorCode;
-import eu.domibus.common.PayloadType;
+import eu.domibus.api.model.PayloadType;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
@@ -472,9 +472,9 @@ public class PartInfoServiceImpl implements PartInfoService {
 
     @Override
     @Transactional
-    public void storePayloadContent(UserMessage userMessage, String cid, byte[] content, String mimeType) {
+    public void storePayloadContent(UserMessage userMessage, String cid, byte[] content, String mimeType, PayloadType payloadType) {
         Long messageEntityId = userMessage.getEntityId();
-        LOG.info("Storing payload content for messageEntityId=[{}], cid=[{}], size=[{}] bytes", messageEntityId, cid, content.length);
+        LOG.info("Storing payload content for messageEntityId=[{}], cid=[{}], size=[{}] bytes, payloadType=[{}]", messageEntityId, cid, content.length, payloadType);
 
         // Find the PartInfo
         final PartInfo partInfo = findPartInfo(messageEntityId, cid);
@@ -522,7 +522,9 @@ public class PartInfoServiceImpl implements PartInfoService {
             // - Setting length, fileName/binaryData, encrypted, payloadManagerSPI
             // - Payload size validation (using maxSize set above)
             // - PayloadSubmitted notification (PayloadProcessed sent AFTER DB commit below)
-            payloadPersistence.storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, false, PayloadType.MANUAL_UPLOAD);
+            // Convert PayloadType from internal API to plugin API (for PayloadPersistence interface)
+            eu.domibus.common.PayloadType pluginPayloadType = eu.domibus.common.PayloadType.valueOf(payloadType.name());
+            payloadPersistence.storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, false, pluginPayloadType);
             
             LOG.info("Successfully stored payload content using native Domibus flow: length=[{}], encrypted=[{}]",
                     partInfo.getLength(), partInfo.getEncrypted());
@@ -535,7 +537,7 @@ public class PartInfoServiceImpl implements PartInfoService {
             // Send PayloadProcessedEvent AFTER DB commit to ensure consistency
             // This prevents success notification if DB commit fails (e.g., MySQL packet too large)
             boolean asyncNotif = legConfiguration != null && BooleanUtils.toBoolean(legConfiguration.isAsyncNotification());
-            backendNotificationService.notifyPayloadProcessed(userMessage, null, partInfo, backendName, asyncNotif, PayloadType.MANUAL_UPLOAD);
+            backendNotificationService.notifyPayloadProcessed(userMessage, null, partInfo, backendName, asyncNotif, payloadType);
             
         } catch (Exception e) {
             LOG.error("Failed to store payload content for messageEntityId=[{}], cid=[{}]: {}", messageEntityId, cid, e.getMessage(), e);

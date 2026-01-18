@@ -4,6 +4,7 @@ import eu.domibus.api.model.DatabasePartition;
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.PartInfoDto;
 import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.model.PayloadType;
 
 import java.time.ZonedDateTime;
 import java.util.List;
@@ -69,9 +70,10 @@ public interface PartInfoService {
      * @param cid             The content ID (href) of the attachment
      * @param content         The payload content as byte array
      * @param mimeType        The MIME type of the payload
+     * @param payloadType     The type of payload operation (MANUAL_UPLOAD or FILE_REFERENCE)
      * @since 5.2
      */
-    void storePayloadContent(UserMessage userMessage, String cid, byte[] content, String mimeType);
+    void storePayloadContent(UserMessage userMessage, String cid, byte[] content, String mimeType, PayloadType payloadType);
 
     /**
      * Check if all payloads for a message have content uploaded.

@@ -3,6 +3,7 @@ package eu.domibus.core.message;
 import eu.domibus.api.message.MessageSchedulingService;
 import eu.domibus.api.message.PayloadUploadOrchestratorService;
 import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.model.PayloadType;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -37,8 +38,8 @@ public class PayloadUploadOrchestratorServiceImpl implements PayloadUploadOrches
 
     @Override
     @Transactional(propagation = Propagation.REQUIRED)
-    public void storePayloadAndSchedeIfReady(Long messageEntityId, String contentId, byte[] content, String mimeType) {
-        LOG.debug("Orchestrating payload upload for message [{}] and contentId [{}]", messageEntityId, contentId);
+    public void storePayloadAndSchedeIfReady(Long messageEntityId, String contentId, byte[] content, String mimeType, PayloadType payloadType) {
+        LOG.debug("Orchestrating payload upload for message [{}] and contentId [{}], payloadType=[{}]", messageEntityId, contentId, payloadType);
 
         // Fetch UserMessage ONCE to avoid duplicate queries downstream
         UserMessage userMessage = userMessageDao.findByEntityId(messageEntityId);
@@ -47,7 +48,7 @@ public class PayloadUploadOrchestratorServiceImpl implements PayloadUploadOrches
         }
 
         // Step 1: Store payload (data persistence only)
-        partInfoService.storePayloadContent(userMessage, contentId, content, mimeType);
+        partInfoService.storePayloadContent(userMessage, contentId, content, mimeType, payloadType);
 
         // Step 2: Check scheduling policy and trigger if enabled
         // Now runs with full visibility of payload changes from step 1

@@ -174,35 +174,23 @@ public class SubmissionAS4Transformer implements MessageTransformer<Submission> 
             
             // Get the DataHandler - either from payload directly or auto-create from filepath
             DataHandler dataHandler = payload.getPayloadDatahandler();
-            
-            // Auto-create URLDataSource if filepath is provided but no dataHandler
-            // This allows plugins to simply set filepath without creating URLDataSource themselves
-//            if (dataHandler == null && payload.getFilepath() != null && !payload.getFilepath().isEmpty()) {
-//                try {
-//                    LOG.debug("Creating URLDataSource for filepath: {}", payload.getFilepath());
-//                    dataHandler = new DataHandler(new URLDataSource(new URL(payload.getFilepath())));
-//                } catch (MalformedURLException e) {
-//                    LOG.warn("Invalid URL in filepath: {}", payload.getFilepath(), e);
-//                    // dataHandler remains null - will be treated as missing payload
-//                }
-//            }
-            
+
             partInfo.setPayloadDatahandler(dataHandler);
             partInfo.setHref(payload.getContentId());
             partInfo.setLength(payload.getPayloadSize());
 
             // If payload size is unknown (-1), try to get it from DataHandler
-            if (partInfo.getLength() <= 0 && dataHandler != null) {
-                try {
-                    long sizeFromDataHandler = dataHandler.getDataSource().getInputStream().available();
-                    if (sizeFromDataHandler > 0) {
-                        partInfo.setLength(sizeFromDataHandler);
-                        LOG.debug("Set partInfo length from DataHandler: {}", sizeFromDataHandler);
-                    }
-                } catch (Exception e) {
-                    LOG.warn("Could not determine payload size from DataHandler for {}: {}", payload.getContentId(), e.getMessage());
-                }
-            }
+//            if (partInfo.getLength() <= 0 && dataHandler != null) {
+//                try {
+//                    long sizeFromDataHandler = dataHandler.getDataSource().getInputStream().available();
+//                    if (sizeFromDataHandler > 0) {
+//                        partInfo.setLength(sizeFromDataHandler);
+//                        LOG.debug("Set partInfo length from DataHandler: {}", sizeFromDataHandler);
+//                    }
+//                } catch (Exception e) {
+//                    LOG.warn("Could not determine payload size from DataHandler for {}: {}", payload.getContentId(), e.getMessage());
+//                }
+//            }
             partInfo.setFileName(payload.getFilepath());
 
             Set<PartProperty> properties = new HashSet<>();

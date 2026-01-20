@@ -232,7 +232,14 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
 
             // Convert PayloadType from plugin API to internal API for notification service
             eu.domibus.api.model.PayloadType internalPayloadType = eu.domibus.api.model.PayloadType.valueOf(payloadType.name());
-            backendNotificationService.notifyPayloadSubmitted(userMessage, originalFileName, partInfo, backendName, legConfiguration.isAsyncNotification(), internalPayloadType);
+            
+            // Skip PayloadSubmittedEvent for FILE_REFERENCE - AsyncPayloadDownloadServiceImpl handles it
+            // This prevents duplicate event notifications for file:// references
+            if (internalPayloadType != eu.domibus.api.model.PayloadType.FILE_REFERENCE) {
+                backendNotificationService.notifyPayloadSubmitted(userMessage, originalFileName, partInfo, backendName, legConfiguration.isAsyncNotification(), internalPayloadType);
+            } else {
+                LOG.debug("Skipping PayloadSubmittedEvent for FILE_REFERENCE - async download service will handle it");
+            }
 
             final boolean storedInDatabase = domibusPayloadManagerSpiForCurrentDomain.arePayloadsStoredInDomibusDatabase();
             final String payloadRelativeLocation = createPayloadRelativeLocation();

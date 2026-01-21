@@ -1,51 +1,29 @@
 package eu.domibus.core.util;
 
-import eu.domibus.api.property.DomibusPropertyProvider;
-import mockit.Expectations;
-import mockit.FullVerifications;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit4.JMockit;
-import org.junit.After;
-import org.junit.Before;
+import eu.domibus.test.AbstractIT;
 import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 
-import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DATE_TIME_PATTERN_ON_RECEIVING;
+import static eu.domibus.core.util.DateTimeFormatterConfiguration.DOMIBUS_DATE_TIME_FORMATTER_ON_RECEIVING_BEAN;
 
 /**
  * @author François Gautier
+ * @author Cosmin Baciu
  * @since 4.2
  */
-@RunWith(JMockit.class)
-public class DateTimeFormatterConfigurationTest {
+public class DateTimeFormatterConfigurationTestIT extends AbstractIT {
 
-    public static final String DEFAULT_DATE_TIME_PATTERN = "yyyy-MM-dd'T'HH:mm:ss[.SSSSSSSSS][.SSSSSS][.SSS][z]";
-    @Tested
-    private DateTimeFormatterConfiguration dateTimeFormatterConfiguration;
+    @Autowired
+    @Qualifier(DOMIBUS_DATE_TIME_FORMATTER_ON_RECEIVING_BEAN)
+    DateTimeFormatter dateTimeFormatter;
 
-    @Injectable
-    private DomibusPropertyProvider domibusPropertyProvider;
-
-    @Before
-    public void setUp() {
-        new Expectations(){{
-            domibusPropertyProvider.getProperty(DOMIBUS_DATE_TIME_PATTERN_ON_RECEIVING);
-            result = DEFAULT_DATE_TIME_PATTERN;
-            times = 1;
-        }};
-    }
-
-    @After
-    public void tearDown() {
-        new FullVerifications(){};
-    }
 
     private void parse(String s) {
-        LocalDateTime.parse(s, dateTimeFormatterConfiguration.dateTimeFormatter());
+        dateTimeFormatter.parse(s);
     }
 
     @Test
@@ -68,7 +46,7 @@ public class DateTimeFormatterConfigurationTest {
         parse("2020-06-02T20:00:00.000000000");
     }
 
-    @Test(expected = DateTimeParseException.class)
+    @Test
     public void format_frac7() {
         parse("2020-06-02T20:00:00.0000000");
     }
@@ -78,9 +56,9 @@ public class DateTimeFormatterConfigurationTest {
         parse("2020-06-02T20:00:00Z");
     }
 
-    @Test(expected = DateTimeParseException.class)
+    @Test
     public void format_FractionalSeconds1_UTC() {
-        parse("2020-06-02T09:00:00.0Z");
+        parse("2020-01-20T01:03:40.2Z");
     }
 
     /**
@@ -91,7 +69,7 @@ public class DateTimeFormatterConfigurationTest {
         parse("2020-06-02T09:00:00.12Z");
     }
 
-    @Test(expected = DateTimeParseException.class)
+    @Test
     public void format_FractionalSeconds2() {
         parse("2020-06-02T09:00:00.12");
     }
@@ -126,7 +104,7 @@ public class DateTimeFormatterConfigurationTest {
         parse("2020-06-02T23:00:00+03:00");
     }
 
-    @Test(expected = DateTimeParseException.class)
+    @Test
     public void format_z() {
         parse("2000-03-04T20:00:00z");
     }

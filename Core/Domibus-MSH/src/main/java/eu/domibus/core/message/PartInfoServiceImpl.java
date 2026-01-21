@@ -521,10 +521,11 @@ public class PartInfoServiceImpl implements PartInfoService {
             // - Storage through SPI (DB or FileSystem)
             // - Setting length, fileName/binaryData, encrypted, payloadManagerSPI
             // - Payload size validation (using maxSize set above)
-            // - PayloadSubmitted notification (PayloadProcessed sent AFTER DB commit below)
+            // - PayloadSubmitted notification (sent immediately for INLINE/ORIGINAL)
+            // - PayloadProcessed notification (deferred until after DB commit for MANUAL_UPLOAD)
             // Convert PayloadType from internal API to plugin API (for PayloadPersistence interface)
             eu.domibus.common.PayloadType pluginPayloadType = eu.domibus.common.PayloadType.valueOf(payloadType.name());
-            payloadPersistence.storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, false, pluginPayloadType);
+            payloadPersistence.storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, pluginPayloadType);
             
             LOG.info("Successfully stored payload content using native Domibus flow: length=[{}], encrypted=[{}]",
                     partInfo.getLength(), partInfo.getEncrypted());
@@ -534,10 +535,14 @@ public class PartInfoServiceImpl implements PartInfoService {
             LOG.debug("Updated PartInfo in database with length=[{}], fileName=[{}]",
                     partInfo.getLength(), partInfo.getFileName());
 
-            // Send PayloadProcessedEvent AFTER DB commit to ensure consistency
-            // This prevents success notification if DB commit fails (e.g., MySQL packet too large)
-            boolean asyncNotif = legConfiguration != null && BooleanUtils.toBoolean(legConfiguration.isAsyncNotification());
-            backendNotificationService.notifyPayloadProcessed(userMessage, null, partInfo, backendName, asyncNotif, payloadType);
+            // Send PayloadProcessedEvent AFTER DB commit for MANUAL_UPLOAD and FILE_REFERENCE
+            // For INLINE payloads, notification was already sent by PayloadPersistenceImpl
+            if (payloadType == eu.domibus.api.model.PayloadType.MANUAL_UPLOAD || 
+                payloadType == eu.domibus.api.model.PayloadType.FILE_REFERENCE) {
+                boolean asyncNotif = legConfiguration != null && BooleanUtils.toBoolean(legConfiguration.isAsyncNotification());
+                backendNotificationService.notifyPayloadProcessed(userMessage, null, partInfo, backendName, asyncNotif, payloadType);
+                LOG.debug("Sent PayloadProcessedEvent for {} after DB commit", payloadType);
+            }
             
         } catch (Exception e) {
             LOG.error("Failed to store payload content for messageEntityId=[{}], cid=[{}]: {}", messageEntityId, cid, e.getMessage(), e);

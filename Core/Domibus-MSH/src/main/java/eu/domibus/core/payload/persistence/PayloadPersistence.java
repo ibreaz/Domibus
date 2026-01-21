@@ -22,5 +22,5 @@ public interface PayloadPersistence {
 
     void storeOutgoingPayload(PartInfo partInfo, UserMessage userMessage, final LegConfiguration legConfiguration, String backendName) throws IOException, EbMS3Exception;
     
-    void storeOutgoingPayload(PartInfo partInfo, UserMessage userMessage, final LegConfiguration legConfiguration, String backendName, boolean sendNotifications, PayloadType payloadType) throws IOException, EbMS3Exception;
+    void storeOutgoingPayload(PartInfo partInfo, UserMessage userMessage, final LegConfiguration legConfiguration, String backendName, PayloadType payloadType) throws IOException, EbMS3Exception;
 }

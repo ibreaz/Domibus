@@ -206,14 +206,14 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
 
     @Override
     public void storeOutgoingPayload(PartInfo partInfo, UserMessage userMessage, LegConfiguration legConfiguration, String backendName) throws IOException, EbMS3Exception {
-        storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, true, eu.domibus.common.PayloadType.INLINE);
+        storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, eu.domibus.common.PayloadType.INLINE);
     }
     
     @Override
-    public void storeOutgoingPayload(PartInfo partInfo, UserMessage userMessage, LegConfiguration legConfiguration, String backendName, boolean sendNotifications, eu.domibus.common.PayloadType payloadType) throws IOException, EbMS3Exception {
+    public void storeOutgoingPayload(PartInfo partInfo, UserMessage userMessage, LegConfiguration legConfiguration, String backendName, eu.domibus.common.PayloadType payloadType) throws IOException, EbMS3Exception {
         //message fragment files are already saved on the file system
         if (!userMessage.isMessageFragment()) {
-            saveOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, sendNotifications, payloadType);
+            saveOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, payloadType);
         }
     }
 
@@ -221,18 +221,17 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
                                        UserMessage userMessage,
                                        LegConfiguration legConfiguration,
                                        String backendName,
-                                       boolean sendNotifications,
                                        eu.domibus.common.PayloadType payloadType) throws IOException, EbMS3Exception {
         final DomibusPayloadManagerSpi domibusPayloadManagerSpiForCurrentDomain = domibusPayloadManagerSpiProvider.getDomibusPayloadManagerSpiForCurrentDomain();
         final String payloadManagerSpiForCurrentDomainIdentifier = domibusPayloadManagerSpiForCurrentDomain.getIdentifier();
 
         LOG.debug("Saving outgoing payload [{}] for file", partInfo.getHref());
         final String originalFileName = partInfo.getFileName();
+        
+        // Convert PayloadType from plugin API to internal API for notification service
+        final eu.domibus.api.model.PayloadType internalPayloadType = eu.domibus.api.model.PayloadType.valueOf(payloadType.name());
+        
         try (InputStream is = partInfo.getPayloadDatahandler().getInputStream()) {
-
-            // Convert PayloadType from plugin API to internal API for notification service
-            eu.domibus.api.model.PayloadType internalPayloadType = eu.domibus.api.model.PayloadType.valueOf(payloadType.name());
-            
             // Skip PayloadSubmittedEvent for FILE_REFERENCE - AsyncPayloadDownloadServiceImpl handles it
             // This prevents duplicate event notifications for file:// references
             if (internalPayloadType != eu.domibus.api.model.PayloadType.FILE_REFERENCE) {
@@ -261,10 +260,14 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
             payloadPersistenceHelper.validatePayloadSize(partInfo, false);
             LOG.debug("Finished saving outgoing payload [{}] for file", partInfo.getHref());
         }
-        if (sendNotifications) {
-            // Convert PayloadType from plugin API to internal API for notification service
-            eu.domibus.api.model.PayloadType internalPayloadType = eu.domibus.api.model.PayloadType.valueOf(payloadType.name());
+        
+        // Send PayloadProcessedEvent based on payload type
+        // For INLINE payloads: always send notification here (synchronous with storage)
+        // For MANUAL_UPLOAD and FILE_REFERENCE: notification is sent later by PartInfoServiceImpl after DB commit
+        if (internalPayloadType == eu.domibus.api.model.PayloadType.INLINE) {
             backendNotificationService.notifyPayloadProcessed(userMessage, originalFileName, partInfo, backendName, legConfiguration.isAsyncNotification(), internalPayloadType);
+        } else {
+            LOG.debug("Skipping PayloadProcessedEvent for {} - will be sent by PartInfoServiceImpl after DB commit", internalPayloadType);
         }
     }
 

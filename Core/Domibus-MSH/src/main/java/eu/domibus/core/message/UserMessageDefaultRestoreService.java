@@ -5,6 +5,7 @@ import eu.domibus.api.exceptions.DomibusDateTimeException;
 import eu.domibus.api.message.UserMessageException;
 import eu.domibus.api.messaging.MessageNotFoundException;
 import eu.domibus.api.model.*;
+import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.usermessage.RestoreFailedMessagesResponse;
 import eu.domibus.api.usermessage.UserMessageRestoreService;
 import eu.domibus.api.util.DateUtil;
@@ -14,7 +15,6 @@ import eu.domibus.core.message.pull.PullMessageService;
 import eu.domibus.core.message.resend.MessageResendEntity;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.scheduler.DomibusQuartzStarter;
-import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
@@ -23,7 +23,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.ZoneOffset;
-import java.util.*;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MESSAGE_RESEND_MAX_MESSAGE_COUNT;
 import static eu.domibus.logging.DomibusMessageCode.BUS_MESSAGE_RESTORED_FAILED;
@@ -65,7 +68,6 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
     private final DateUtil dateUtil;
 
     private final DomibusPropertyProvider domibusPropertyProvider;
-
 
 
     public UserMessageDefaultRestoreService(MessageExchangeService messageExchangeService, UserMessageLogDefaultService userMessageLogDefaultService,
@@ -187,9 +189,14 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
             throw new MessageNotFoundException(messageId);
         }
         switch (userMessageLog.getMessageStatus()) {
-            case WAITING_FOR_RETRY: userMessageService.sendWaitingMessage(userMessageLog); break;
-            case SEND_ENQUEUED: userMessageService.sendEnqueuedMessage(userMessageLog); break;
-            default: restoreFailedMessage(messageId);
+            case WAITING_FOR_RETRY:
+                userMessageService.sendWaitingMessage(userMessageLog);
+                break;
+            case SEND_ENQUEUED:
+                userMessageService.sendEnqueuedMessage(userMessageLog);
+                break;
+            default:
+                restoreFailedMessage(messageId);
         }
         auditService.addMessageResentAudit(messageId);
     }

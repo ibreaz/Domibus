@@ -1,5 +1,4 @@
 package eu.domibus.core.message.signal;
-import eu.domibus.api.message.MessageLogInfo;
 
 import eu.domibus.api.model.SignalMessageLog;
 import eu.domibus.core.message.MessageLogDao;
@@ -8,9 +7,9 @@ import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import jakarta.persistence.Query;
 import org.springframework.stereotype.Repository;
 
-import jakarta.persistence.Query;
 import java.util.List;
 
 /**

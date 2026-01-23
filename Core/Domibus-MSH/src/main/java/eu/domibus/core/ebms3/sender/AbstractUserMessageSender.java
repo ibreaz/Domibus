@@ -139,8 +139,16 @@ public abstract class AbstractUserMessageSender implements MessageSender {
                 .userMessage(userMessage)
                 .userMessageLog(userMessageLog);
         try {
-            // NOTE: Payload validation is now done at message creation time (before compression)
-            // Removed validateBeforeSending() call - see MessageSubmitterImpl
+            try {
+                validateBeforeSending(userMessage);
+            } catch (DomibusCoreException e) {
+                getLog().error("Validation exception: message [{}] will not be send", messageId, e);
+                attempt.setError(e.getMessage());
+                attempt.setStatus(MessageAttemptStatus.ABORT);
+                // this flag is used in the final clause
+                reliabilityCheckResult = ReliabilityChecker.CheckResult.ABORT;
+                return;
+            }
 
             final DynamicDiscoveryValueSource dynamicDiscoveryValueSource = getDynamicDiscoveryValueSource(userMessageLog.getDynamicDiscoveryValueSource());
             messageExchangeConfiguration = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH, null, dynamicDiscoveryValueSource);

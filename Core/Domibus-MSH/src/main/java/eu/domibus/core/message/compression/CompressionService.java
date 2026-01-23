@@ -86,7 +86,6 @@ public class CompressionService {
         }
 
         if (partInfo.getPartProperties() == null) {
-            LOG.warn("DEBUG-COMPRESSION: partProperties is NULL for href=[{}], messageId=[{}]", partInfo.getHref(), messageId);
             LOG.businessError(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_COMPRESSION_FAILURE_MISSING_MIME_TYPE, partInfo.getHref(), messageId);
             throw EbMS3ExceptionBuilder.getInstance()
                     .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0303)
@@ -94,13 +93,6 @@ public class CompressionService {
                     .refToMessageId(messageId)
                     .mshRole(MSHRole.SENDING)
                     .build();
-        }
-
-        // DEBUG: Log all properties to diagnose missing MimeType
-        LOG.info("DEBUG-COMPRESSION: href=[{}], messageId=[{}], partProperties.size=[{}]",
-                partInfo.getHref(), messageId, partInfo.getPartProperties().size());
-        for (final Property property : partInfo.getPartProperties()) {
-            LOG.info("DEBUG-COMPRESSION: Property: name=[{}], value=[{}]", property.getName(), property.getValue());
         }
 
         String mimeType = null;
@@ -112,7 +104,6 @@ public class CompressionService {
         }
 
         if (mimeType == null || mimeType.isEmpty()) {
-            LOG.warn("DEBUG-COMPRESSION: MimeType NOT FOUND in partProperties! href=[{}], messageId=[{}]", partInfo.getHref(), messageId);
             LOG.businessError(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_COMPRESSION_FAILURE_MISSING_MIME_TYPE, partInfo.getHref(), messageId);
             throw EbMS3ExceptionBuilder.getInstance()
                     .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0303)
@@ -121,8 +112,6 @@ public class CompressionService {
                     .mshRole(MSHRole.SENDING)
                     .build();
         }
-        
-        LOG.debug("DEBUG-COMPRESSION: Found MimeType=[{}] for href=[{}]", mimeType, partInfo.getHref());
 
         //if mimetype of payload is not considered to be compressed, skip
         if (this.blacklist.getEntries().contains(mimeType)) {

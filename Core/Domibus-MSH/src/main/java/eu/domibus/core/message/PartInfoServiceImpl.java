@@ -10,7 +10,6 @@ import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.payload.encryption.PayloadEncryptionService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.spring.SpringContextProvider;
-import eu.domibus.api.util.TsidUtil;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.api.model.PayloadType;
 import eu.domibus.common.model.configuration.LegConfiguration;
@@ -18,7 +17,6 @@ import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
-import eu.domibus.core.payload.persistence.InvalidPayloadSizeException;
 import eu.domibus.core.payload.persistence.PayloadPersistenceHelper;
 import eu.domibus.core.spi.payload.DomibusPayloadManagerSpi;
 import eu.domibus.core.spi.util.DeleteFolderResult;
@@ -32,7 +30,6 @@ import jakarta.mail.util.ByteArrayDataSource;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,11 +55,6 @@ public class PartInfoServiceImpl implements PartInfoService {
     public static final String PROPERTY_PAYLOADS_SCHEDULE_THRESHOLD = DOMIBUS_DISPATCHER_SPLIT_AND_JOIN_PAYLOADS_SCHEDULE_THRESHOLD;
 
     protected static final Long BYTES_IN_MB = 1048576L; // 1024 * 1024
-    
-    // Property keys for error information in PayloadProcessedEvent
-    private static final String ERROR_MESSAGE_KEY = "errorMessage";
-    private static final String OPERATION_TYPE_KEY = "operationType";
-    private static final String OPERATION_TYPE_UPLOAD = "UPLOAD";
 
     private final PartInfoDao partInfoDao;
 
@@ -73,8 +65,6 @@ public class PartInfoServiceImpl implements PartInfoService {
     private final DomibusPayloadManagerSpiProviderImpl domibusPayloadManagerSpiProvider;
 
     protected final PayloadPersistenceHelper payloadPersistenceHelper;
-    private final TsidUtil tsidUtil;
-    private final UserMessageDao userMessageDao;
     private final eu.domibus.core.pmode.provider.PModeProvider pModeProvider;
     private final eu.domibus.core.plugin.handler.BackendMessageValidator backendMessageValidator;
     private final eu.domibus.core.plugin.notification.BackendNotificationService backendNotificationService;
@@ -90,8 +80,6 @@ public class PartInfoServiceImpl implements PartInfoService {
             DomibusPropertyProvider domibusPropertyProvider,
             DomibusPayloadManagerSpiProviderImpl domibusPayloadManagerSpiProvider,
             PayloadPersistenceHelper payloadPersistenceHelper,
-            TsidUtil tsidUtil,
-            UserMessageDao userMessageDao,
             eu.domibus.core.pmode.provider.PModeProvider pModeProvider,
             eu.domibus.core.plugin.handler.BackendMessageValidator backendMessageValidator,
             eu.domibus.core.plugin.notification.BackendNotificationService backendNotificationService,
@@ -105,8 +93,6 @@ public class PartInfoServiceImpl implements PartInfoService {
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.domibusPayloadManagerSpiProvider = domibusPayloadManagerSpiProvider;
         this.payloadPersistenceHelper = payloadPersistenceHelper;
-        this.tsidUtil = tsidUtil;
-        this.userMessageDao = userMessageDao;
         this.pModeProvider = pModeProvider;
         this.backendMessageValidator = backendMessageValidator;
         this.backendNotificationService = backendNotificationService;
@@ -554,7 +540,7 @@ public class PartInfoServiceImpl implements PartInfoService {
                     errorLogService.createErrorLog(userMessage.getMessageId(), ErrorCode.EBMS_0004, errorDetail, 
                             userMessageLog.getMshRole().getRole(), userMessage);
                     
-                    // Send notification event with error message via helper service
+                    // Send notification event with an error message via helper service
                     // The helper service uses REQUIRES_NEW to commit event independently
                     boolean asyncNotif = legConfiguration != null && BooleanUtils.toBoolean(legConfiguration.isAsyncNotification());
                     partInfoNotificationHelper.sendPayloadUploadFailedEvent(userMessage, cid, userMessageLog.getBackend(), e.getMessage(), asyncNotif);

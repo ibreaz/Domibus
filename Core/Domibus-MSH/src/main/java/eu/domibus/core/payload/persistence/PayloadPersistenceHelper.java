@@ -25,18 +25,11 @@ public class PayloadPersistenceHelper {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(PayloadPersistenceHelper.class);
 
     protected final DomainContextProvider domainContextProvider;
-
-    protected final DomibusConfigurationService domibusConfigurationService;
-    protected final PayloadEncryptionService payloadEncryptionService;
     protected final TsidUtil tsidUtil;
 
     public PayloadPersistenceHelper(DomainContextProvider domainContextProvider,
-                                    DomibusConfigurationService domibusConfigurationService,
-                                    PayloadEncryptionService payloadEncryptionService,
                                     TsidUtil tsidUtil) {
         this.domainContextProvider = domainContextProvider;
-        this.domibusConfigurationService = domibusConfigurationService;
-        this.payloadEncryptionService = payloadEncryptionService;
         this.tsidUtil = tsidUtil;
     }
 

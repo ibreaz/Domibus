@@ -9,7 +9,6 @@ import eu.domibus.api.multitenancy.DomainsAware;
 import eu.domibus.api.payload.encryption.PayloadEncryptionService;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.api.util.TsidUtil;
-import eu.domibus.api.model.PayloadType;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.message.compression.CompressionService;
@@ -130,7 +129,7 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
         }
 
         LOG.debug("Finished saving incoming payload [{}]", partInfo.getHref());
-        if(storedInDatabase) {
+        if (storedInDatabase) {
             LOG.businessInfo(DomibusMessageCode.BUS_PAYLOAD_PERSISTED_IN_DB, partInfo.getHref());
         } else {
             LOG.businessInfo(DomibusMessageCode.BUS_PAYLOAD_PERSISTED_ON_FILE_SYSTEM, partInfo.getHref());
@@ -142,9 +141,8 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
         Integer addedMinutes = domibusPropertyProvider.getIntegerProperty(DOMIBUS_PAYLOAD_FILE_SYSTEM_FOLDER_ADDED_MINUTES);
         ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
         String relativePath = payloadPersistenceHelper.getPayloadFolder(now.plusMinutes(addedMinutes)) + uuid;
-        if(LOG.isDebugEnabled()) {
-            LOG.debug("Created relative location [{}] with time [{}] + [{}]", relativePath, now.format(DateTimeFormatter.ISO_ZONED_DATE_TIME), addedMinutes);
-        }
+        LOG.debug("Created relative location [{}] with time [{}] + [{}]", relativePath, now.format(DateTimeFormatter.ISO_ZONED_DATE_TIME), addedMinutes);
+
         return relativePath;
     }
 
@@ -158,12 +156,7 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
 
         if (BooleanUtils.isTrue(compressed)) {
             // Uncompress the inputStream so IOUtils.copy returns the length of the uncompressed data
-            try {
-                inputStream = new GZIPInputStream(inputStream);
-            } catch (Exception e) {
-                LOG.error("Failed to create GZIPInputStream: {}", e.getMessage(), e);
-                throw e;
-            }
+            inputStream = new GZIPInputStream(inputStream);
         }
 
         OutputStream originalOutputStream = null;
@@ -208,7 +201,7 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
     public void storeOutgoingPayload(PartInfo partInfo, UserMessage userMessage, LegConfiguration legConfiguration, String backendName) throws IOException, EbMS3Exception {
         storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, eu.domibus.common.PayloadType.INLINE);
     }
-    
+
     @Override
     public void storeOutgoingPayload(PartInfo partInfo, UserMessage userMessage, LegConfiguration legConfiguration, String backendName, eu.domibus.common.PayloadType payloadType) throws IOException, EbMS3Exception {
         //message fragment files are already saved on the file system
@@ -227,10 +220,10 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
 
         LOG.debug("Saving outgoing payload [{}] for file", partInfo.getHref());
         final String originalFileName = partInfo.getFileName();
-        
+
         // Convert PayloadType from plugin API to internal API for notification service
         final eu.domibus.api.model.PayloadType internalPayloadType = eu.domibus.api.model.PayloadType.valueOf(payloadType.name());
-        
+
         try (InputStream is = partInfo.getPayloadDatahandler().getInputStream()) {
             // Skip PayloadSubmittedEvent for FILE_REFERENCE - AsyncPayloadDownloadServiceImpl handles it
             // This prevents duplicate event notifications for file:// references
@@ -260,7 +253,7 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
             payloadPersistenceHelper.validatePayloadSize(partInfo, false);
             LOG.debug("Finished saving outgoing payload [{}] for file", partInfo.getHref());
         }
-        
+
         // Send PayloadProcessedEvent based on payload type
         // For INLINE payloads: always send notification here (synchronous with storage)
         // For MANUAL_UPLOAD and FILE_REFERENCE: notification is sent later by PartInfoServiceImpl after DB commit

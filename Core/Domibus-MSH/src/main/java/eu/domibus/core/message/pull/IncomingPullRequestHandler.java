@@ -189,8 +189,6 @@ public class IncomingPullRequestHandler implements IncomingMessageHandler {
 
             final List<PartInfo> partInfoList = partInfoDao.findPartInfoByUserMessageEntityId(userMessage.getEntityId());
             
-            // NOTE: Payload validation is now done at message creation time (before compression) - see MessageSubmitterImpl
-            
             soapMessage = messageBuilder.buildSOAPMessage(userMessage, partInfoList, leg);
 
             PhaseInterceptorChain.getCurrentMessage().getExchange().put(MSHDispatcher.MESSAGE_TYPE_OUT, MessageType.USER_MESSAGE);

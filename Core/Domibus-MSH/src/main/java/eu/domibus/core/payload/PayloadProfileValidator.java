@@ -159,16 +159,15 @@ public class PayloadProfileValidator {
         return profiled;
     }
 
-    private static void validatePayloadProfiling(PartInfo partInfo, Payload profiled, UserMessage userMessage) throws EbMS3Exception {
+    private void validatePayloadProfiling(PartInfo partInfo, Payload profiled, UserMessage userMessage) throws EbMS3Exception {
         String mimeFromPartInfo = StringUtils.trimToEmpty(getMime(partInfo));
         String mimeFromProfile = profiled.getMimeType();
-        
-        LOG.debug("DEBUG validatePayloadProfiling: href=[{}], expected MimeType=[{}], actual MimeType from property=[{}], DataHandler contentType=[{}]", 
-            partInfo.getHref(), 
-            mimeFromProfile, 
-            mimeFromPartInfo,
-            partInfo.getPayloadDatahandler() != null ? partInfo.getPayloadDatahandler().getContentType() : "null");
-        
+
+        if(LOG.isDebugEnabled()) {
+            LOG.debug("DEBUG validatePayloadProfiling: href=[{}], expected MimeType=[{}], actual MimeType from property=[{}], DataHandler contentType=[{}]", partInfo.getHref(), mimeFromProfile, mimeFromPartInfo,
+                    partInfo.getPayloadDatahandler() != null ? partInfo.getPayloadDatahandler().getContentType() : "null");
+        }
+
         boolean mimeMismatch = mimeFromProfile != null && !match(mimeFromProfile, mimeFromPartInfo);
         boolean inBodyMismatch = partInfo.isInBody() != profiled.isInBody();
 
@@ -181,7 +180,7 @@ public class PayloadProfileValidator {
         }
     }
 
-    private static boolean match(String valueWithRegex, String value) {
+    private boolean match(String valueWithRegex, String value) {
         return StringUtils.equalsIgnoreCase(valueWithRegex, value) || Pattern.matches(StringUtils.removeStart(StringUtils.removeEnd(valueWithRegex, ")"), REGEX_MARKER), value);
     }
 
@@ -198,8 +197,7 @@ public class PayloadProfileValidator {
             }
         }
         if (mime == null) {
-            LOG.warn("DEBUG getMime: No MimeType property found for PartInfo href=[{}], DataHandler contentType=[{}]", 
-                partInfo.getHref(), 
+            LOG.warn("DEBUG getMime: No MimeType property found for PartInfo href=[{}], DataHandler contentType=[{}]", partInfo.getHref(),
                 partInfo.getPayloadDatahandler() != null ? partInfo.getPayloadDatahandler().getContentType() : "null");
         }
         return mime;

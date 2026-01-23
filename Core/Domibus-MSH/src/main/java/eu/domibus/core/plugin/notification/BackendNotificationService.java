@@ -273,9 +273,9 @@ public class BackendNotificationService {
         payloadSubmittedEvent.setMime(partInfo.getMime());
         addMessagePropertiesToEvent(payloadSubmittedEvent, userMessage, null);
         
-        // Add payload type to event properties so plugins can differentiate flows
+        // Add a payload type to event properties so plugins can differentiate flows
         if (payloadType != null) {
-            payloadSubmittedEvent.addProperty("payloadType", payloadType.name());
+            payloadSubmittedEvent.addProperty(payloadType.getClass().getSimpleName(), payloadType.name());
         }
 
         Boolean asyncNotification = isAsyncNotification(asyncNotificationForLeg);
@@ -297,7 +297,7 @@ public class BackendNotificationService {
         
         // Add payload type to event properties so plugins can differentiate flows
         if (payloadType != null) {
-            payloadProcessedEvent.addProperty("payloadType", payloadType.name());
+            payloadProcessedEvent.addProperty(payloadType.getClass().getSimpleName(), payloadType.name());
         }
 
         Boolean asyncNotification = isAsyncNotification(asyncNotificationForLeg);
@@ -311,7 +311,6 @@ public class BackendNotificationService {
      * @param userMessage the user message
      * @param contentId the content ID (cid/href) of the failed payload
      * @param errorMessage the error message describing the failure
-     * @param upload true if upload failed, false if download failed
      * @param backendName the backend name
      * @param asyncNotificationForLeg async notification configuration from leg
      * @since 5.2

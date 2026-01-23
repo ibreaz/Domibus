@@ -63,10 +63,10 @@ public class BackendMessageValidator {
     protected static final String KEY_MESSAGEID_PATTERN = DOMIBUS_SEND_MESSAGE_MESSAGE_ID_PATTERN;
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(BackendMessageValidator.class);
     public static final String ALREADY_EXISTS_MESSAGE_IDENTIFIERS_MUST_BE_UNIQUE = "] already exists. Message identifiers must be unique";
-    public static final String SERVICE = "Service";
-    public static final String SERVICE_TYPE = "ServiceType";
-    public static final String ACTION = "Action";
-    public static final String PART_PROPERTY = "PartProperty";
+    private static final String SERVICE = "Service";
+    private static final String SERVICE_TYPE = "ServiceType";
+    private static final String ACTION = "Action";
+    private static final String PART_PROPERTY = "PartProperty";
 
     @Autowired
     protected DomibusPropertyProvider domibusPropertyProvider;
@@ -532,28 +532,28 @@ public class BackendMessageValidator {
         propertyProfileValidator.validate(userMessage, legConfiguration);
     }
 
-    /**
-     * Validates payload profile for draft messages (status = CREATED) before sending.
-     * This is called ONLY when a draft message transitions to SEND_ENQUEUED status.
-     * Regular messages (created with content) are validated at creation time before compression.
-     *
-     * @param userMessage the user message to validate
-     * @param partInfos the list of part infos (payloads) - should all have content by now
-     * @param legConfiguration the leg configuration to validate against
-     * @throws EbMS3Exception if validation fails
-     */
-    public void validateDraftMessageBeforeSending(UserMessage userMessage, List<PartInfo> partInfos, LegConfiguration legConfiguration) throws EbMS3Exception {
-        String messageId = userMessage.getMessageId();
-        LOG.debug("Validating draft message [{}] payload profile before sending", messageId);
-        
-        try {
-            validatePayloadProfile(userMessage, partInfos, legConfiguration);
-            validatePropertyProfile(userMessage, legConfiguration);
-        } catch (EbMS3Exception e) {
-            LOG.error("Payload profile validation failed for draft message [{}]", messageId, e);
-            throw e;
-        }
-    }
+//    /**
+//     * Validates payload profile for draft messages (status = CREATED) before sending.
+//     * This is called ONLY when a draft message transitions to SEND_ENQUEUED status.
+//     * Regular messages (created with content) are validated at creation time before compression.
+//     *
+//     * @param userMessage the user message to validate
+//     * @param partInfos the list of part infos (payloads) - should all have content by now
+//     * @param legConfiguration the leg configuration to validate against
+//     * @throws EbMS3Exception if validation fails
+//     */
+//    public void validateDraftMessageBeforeSending(UserMessage userMessage, List<PartInfo> partInfos, LegConfiguration legConfiguration) throws EbMS3Exception {
+//        String messageId = userMessage.getMessageId();
+//        LOG.debug("Validating draft message [{}] payload profile before sending", messageId);
+//
+//        try {
+//            validatePayloadProfile(userMessage, partInfos, legConfiguration);
+//            validatePropertyProfile(userMessage, legConfiguration);
+//        } catch (EbMS3Exception e) {
+//            LOG.error("Payload profile validation failed for draft message [{}]", messageId, e);
+//            throw e;
+//        }
+//    }
 
     public void validateMessageIsUnique(String messageId, MSHRole mshRole) throws DuplicateMessageException {
         MessageStatus messageStatus = userMessageLogDao.getMessageStatus(messageId, mshRole);

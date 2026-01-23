@@ -38,19 +38,15 @@ public class MessageSubmitterHelper {
 
     private final PullMessageService pullMessageService;
 
-    private final PModeProvider pModeProvider;
-
     public MessageSubmitterHelper(UserMessageDefaultService userMessageService,
                                   PModeDefaultService pModeDefaultService, MessagingService messagingService,
                                   UserMessageLogDefaultService userMessageLogService,
-                                  PullMessageService pullMessageService,
-                                  PModeProvider pModeProvider) {
+                                  PullMessageService pullMessageService) {
         this.userMessageService = userMessageService;
         this.pModeDefaultService = pModeDefaultService;
         this.messagingService = messagingService;
         this.userMessageLogService = userMessageLogService;
         this.pullMessageService = pullMessageService;
-        this.pModeProvider = pModeProvider;
     }
 
     @Transactional
@@ -84,7 +80,7 @@ public class MessageSubmitterHelper {
     public void prepareForPushOrPull(UserMessage userMessage, UserMessageLog userMessageLog,
                                      LegConfiguration legConfiguration, MessageStatus messageStatus) {
         if (MessageStatus.CREATED == messageStatus) {
-            // Message has missing payload content - do not send yet, wait for content upload
+            // Message has missing payload content - do not send it yet, wait for content upload
             LOG.info("[submit]:Message:[{}] has status CREATED - waiting for payload content upload before sending", userMessage.getMessageId());
             return;
         }
@@ -113,14 +109,6 @@ public class MessageSubmitterHelper {
 
     public int getMaxAttempts(LegConfiguration legConfiguration) {
         return (legConfiguration.getReceptionAwareness() == null ? 1 : legConfiguration.getReceptionAwareness().getRetryCount()) + 1; // counting retries after the first send attempt
-    }
-
-    /**
-     * Get backend name for a user message.
-     * Delegates to UserMessageLogDefaultService.
-     */
-    public String getBackendNameForMessage(UserMessage userMessage) {
-        return userMessageLogService.getBackendNameForMessage(userMessage);
     }
 
 }

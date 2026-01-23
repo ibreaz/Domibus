@@ -32,7 +32,7 @@ import java.net.URL;
 import java.nio.file.Files;
 
 /**
- * Implementation of asynchronous payload download service.
+ * Implementation of an asynchronous payload download service.
  * Downloads payloads from external URLs (file:// or http://) in background threads
  * and stores them using PartInfoService.
  *
@@ -45,7 +45,6 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(AsyncPayloadDownloadServiceImpl.class);
 
     private final PartInfoService partInfoService;
-    private final HttpUtil httpUtil;
     private final DomibusTaskExecutor domibusTaskExecutor;
     private final DomainContextProvider domainContextProvider;
     private final PayloadUploadOrchestratorService payloadUploadOrchestratorService;
@@ -55,7 +54,6 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
     private final ErrorLogService errorLogService;
 
     public AsyncPayloadDownloadServiceImpl(PartInfoService partInfoService,
-                                           HttpUtil httpUtil,
                                            DomibusTaskExecutor domibusTaskExecutor,
                                            DomainContextProvider domainContextProvider,
                                            PayloadUploadOrchestratorService payloadUploadOrchestratorService,
@@ -64,7 +62,6 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
                                            UserMessageLogDao userMessageLogDao,
                                            ErrorLogService errorLogService) {
         this.partInfoService = partInfoService;
-        this.httpUtil = httpUtil;
         this.domibusTaskExecutor = domibusTaskExecutor;
         this.domainContextProvider = domainContextProvider;
         this.payloadUploadOrchestratorService = payloadUploadOrchestratorService;
@@ -72,7 +69,6 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
         this.userMessageService = userMessageService;
         this.userMessageLogDao = userMessageLogDao;
         this.errorLogService = errorLogService;
-        LOG.info("AsyncPayloadDownloadService initialized");
     }
 
     @Override
@@ -122,7 +118,7 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
             LOG.error("Failed to download payload from URL=[{}] for messageId=[{}], contentId=[{}], messageEntityId=[{}], attachmentEntityId=[{}]",
                     sourceUrl, messageId, contentId, messageEntityId, attachmentEntityId, e);
 
-            // Create error log entry where the problem occurred
+            // Create an error log entry where the problem occurred
             try {
                 UserMessage userMessage = userMessageService.getByMessageEntityId(messageEntityId);
                 if (userMessage != null) {

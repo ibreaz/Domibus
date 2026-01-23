@@ -7,6 +7,7 @@ import eu.domibus.api.message.UserMessageSecurityService;
 import eu.domibus.api.message.validation.UserMessageValidatorSpiService;
 import eu.domibus.api.model.*;
 import eu.domibus.api.model.splitandjoin.MessageFragmentEntity;
+import eu.domibus.api.payload.AsyncPayloadDownloadService;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.plugin.BackendConnectorService;
 import eu.domibus.api.pmode.PModeException;
@@ -28,7 +29,6 @@ import eu.domibus.core.message.pull.MpcService;
 import eu.domibus.core.message.splitandjoin.SplitAndJoinConfigurationService;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
-import eu.domibus.api.payload.AsyncPayloadDownloadService;
 import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
 import eu.domibus.core.payload.persistence.InvalidPayloadSizeException;
 import eu.domibus.core.plugin.transformer.SubmissionAS4Transformer;
@@ -191,8 +191,8 @@ public class MessageSubmitterImpl implements MessageSubmitter {
             // Filter payloads with available content for validation
             // Draft messages may have some payloads missing (DataHandler null) that will be uploaded later
             List<PartInfo> partInfosForValidation = partInfos.stream()
-                    .filter(partInfo -> partInfo.getPayloadDatahandler() != null)
-                    .collect(java.util.stream.Collectors.toList());
+                    .filter(MessageSubmitterImpl::hasContent)
+                    .toList();
 
             // Validate using only payloads with content
             userMessageValidatorSpiService.validate(userMessage, partInfosForValidation);
@@ -218,6 +218,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
 
             final DynamicDiscoveryValueSource dynamicDiscoveryValueSource = getDynamicDiscoveryValueSource(submission.getDynamicDiscoveryValueSource());
 
+            // this call has the side effect of setting the partTo field in the userMessage, when dynamic discovery is used
             final MessageExchangeConfiguration exchangeConfig =
                     pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, processingType, null, dynamicDiscoveryValueSource);
 
@@ -230,6 +231,8 @@ public class MessageSubmitterImpl implements MessageSubmitter {
 
             fillMpcIfNull(userMessage, legConfiguration);
 
+            validateProfilesForNonDraft(userMessage, partInfosForValidation, legConfiguration);
+
             final boolean splitAndJoin = splitAndJoinConfigurationService.useSplitAndJoin(legConfiguration);
             if (splitAndJoin) {
                 validateSplitAndJoinSubmission(userMessage, processingType);
@@ -239,8 +242,6 @@ public class MessageSubmitterImpl implements MessageSubmitter {
             final Boolean testMessage = testMessageValidator.checkTestMessage(userMessage.getServiceValue(), userMessage.getActionValue());
             userMessage.setTestMessage(testMessage);
 
-            validateProfilesForNonDraft(messageId, userMessage, partInfos, legConfiguration, messageStatus);
-
             if (splitAndJoin) {
                 saveSplitAndJoinMessage(backendName, messageId, userMessage, partInfos, messageStatus, processingType, legConfiguration);
             } else {
@@ -248,28 +249,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
             }
 
             // Schedule payload downloads AFTER transaction commit to ensure UserMessage exists in DB
-            // This prevents race condition where async download executes before UserMessage is committed
-            final String messageIdFinal = messageId;
-            final Long messageEntityIdFinal = userMessage.getEntityId();
-            final List<PartInfo> partInfosFinal = partInfos;
-            boolean asyncNotif = legConfiguration != null && BooleanUtils.toBoolean(legConfiguration.isAsyncNotification());
-
-            // Only register synchronization if transaction synchronization is active
-            // Some contexts (e.g., unit tests, internal calls) may not have active transaction synchronization
-            if (TransactionSynchronizationManager.isSynchronizationActive()) {
-                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                    @Override
-                    public void afterCommit() {
-                        LOG.debug("Transaction committed, scheduling payload downloads for messageId=[{}]", messageIdFinal);
-                        schedulePayloadDownloads(messageIdFinal, messageEntityIdFinal, partInfosFinal, asyncNotif);
-                    }
-                });
-            } else {
-                // Fallback: schedule immediately if no transaction synchronization
-                // This happens in unit tests or when called without Spring proxy
-                LOG.info("No transaction synchronization active, scheduling payload downloads immediately for messageId=[{}]", messageIdFinal);
-                schedulePayloadDownloads(messageIdFinal, messageEntityIdFinal, partInfosFinal, asyncNotif);
-            }
+            scheduleReferencedPayloadDownload(messageId, userMessage, partInfos, legConfiguration);
 
             LOG.info("Message with id: [{}] submitted", messageId);
 
@@ -287,6 +267,35 @@ public class MessageSubmitterImpl implements MessageSubmitter {
         }
     }
 
+    private void scheduleReferencedPayloadDownload(String messageId, UserMessage userMessage, List<PartInfo> partInfos, LegConfiguration legConfiguration) {
+        // This prevents a race condition where async download executes before UserMessage is committed
+        final String messageIdFinal = messageId;
+        final Long messageEntityIdFinal = userMessage.getEntityId();
+        final List<PartInfo> partInfosFinal = partInfos;
+        boolean asyncNotif = legConfiguration != null && BooleanUtils.toBoolean(legConfiguration.isAsyncNotification());
+
+        // Only register synchronization if transaction synchronization is active
+        // Some contexts (e.g., unit tests, internal calls) may not have active transaction synchronization
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    LOG.debug("Transaction committed, scheduling payload downloads for messageId=[{}]", messageIdFinal);
+                    schedulePayloadDownloads(messageIdFinal, messageEntityIdFinal, partInfosFinal, asyncNotif);
+                }
+            });
+        } else {
+            // Fallback: schedule immediately if no transaction synchronization
+            // This happens in unit tests or when called without Spring proxy
+            LOG.info("No transaction synchronization active, scheduling payload downloads immediately for messageId=[{}]", messageIdFinal);
+            schedulePayloadDownloads(messageIdFinal, messageEntityIdFinal, partInfosFinal, asyncNotif);
+        }
+    }
+
+    private static boolean hasContent(PartInfo partInfo) {
+        return partInfo.getPayloadDatahandler() != null && partInfo.getLength() != -1;
+    }
+
     private MessageStatus determineInitialStatus(Submission submission, List<PartInfo> partInfos, eu.domibus.api.model.ProcessingType processingType) {
         if (submission.isDeferProcessing() || hasPayloadsWithMissingContent(partInfos)) {
             return MessageStatus.CREATED;
@@ -294,15 +303,15 @@ public class MessageSubmitterImpl implements MessageSubmitter {
         return messageExchangeService.getMessageStatusForProcessingType(processingType).getMessageStatus();
     }
 
-    private void validateProfilesForNonDraft(String messageId, UserMessage userMessage, List<PartInfo> partInfos, LegConfiguration legConfiguration, MessageStatus messageStatus) throws EbMS3Exception, MessagingProcessingException {
-        if (messageStatus == MessageStatus.CREATED) {
-            LOG.debug("Skipping payload/property profile validation for draft message [{}]", messageId);
-            return;
-        }
+    private void validateProfilesForNonDraft(UserMessage userMessage, List<PartInfo> partInfosWithContent, LegConfiguration legConfiguration) throws EbMS3Exception, MessagingProcessingException {
+//        if (messageStatus == MessageStatus.CREATED) {
+//            LOG.debug("Skipping payload/property profile validation for draft message [{}]", messageId);
+//            return;
+//        }
 
-        List<PartInfo> partInfosWithContent = partInfos.stream()
-                .filter(partInfo -> partInfo.getLength() != -1)
-                .collect(java.util.stream.Collectors.toList());
+//        List<PartInfo> partInfosWithContent = partInfos.stream()
+//                .filter(partInfo -> partInfo.getLength() != -1)
+//                .collect(java.util.stream.Collectors.toList());
 
         // Always validate payload profile - validator also checks for missing required payloads
         backendMessageValidator.validatePayloadProfile(userMessage, partInfosWithContent, legConfiguration);
@@ -318,6 +327,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
 
     private void validateSplitAndJoinSubmission(UserMessage userMessage, eu.domibus.api.model.ProcessingType processingType) throws EbMS3Exception {
         if (processingType == eu.domibus.api.model.ProcessingType.PULL) {
+            // TODO: remove this validation when implementing split&join for PULL messages - EDELIVERY-4092
             LOG.error("SplitAndJoin feature does not work with PULL processing type");
             throw EbMS3ExceptionBuilder.getInstance()
                     .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0002)
@@ -397,6 +407,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
         try {
             backendMessageValidator.validateMessageIsUnique(messageId, userMessage.getMshRole().getRole());
 
+            // FIXME: split and join with pull - EDELIVERY-4092
             eu.domibus.api.model.ProcessingType processingType = eu.domibus.api.model.ProcessingType.PUSH;
 
             MessageExchangeConfiguration exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, processingType);
@@ -421,7 +432,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
                     processingType,
                     messageSubmitterHelper.getMaxAttempts(legConfiguration),
                     backendName,
-                    null);
+                    null);// DynamicDiscoveryValueSource is null for message fragments
             messageSubmitterHelper.prepareForPushOrPull(userMessage, userMessageLog, legConfiguration, messageStatus.getMessageStatus());
 
             LOG.info("Message fragment submitted");
@@ -501,6 +512,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
                              LegConfiguration legConfiguration,
                              DynamicDiscoveryValueSource dynamicDiscoveryValueSource) throws EbMS3Exception {
         try {
+            //we save first the payloads so that the payload size and the encryption fields are set before saving
             messagingService.storeMessagePayloads(userMessage, partInfos, MSHRole.SENDING, legConfiguration, backendName);
             messageSubmitterHelper.persistSentMessage(userMessage, messageStatus, partInfos, processingType, legConfiguration, backendName, dynamicDiscoveryValueSource);
         } catch (CompressionException exc) {
@@ -516,6 +528,8 @@ public class MessageSubmitterImpl implements MessageSubmitter {
             final DomibusPayloadManagerSpi domibusPayloadManagerSpiForCurrentDomain = domibusPayloadManagerSpiProvider.getDomibusPayloadManagerSpiForCurrentDomain();
 
             if (!domibusPayloadManagerSpiForCurrentDomain.arePayloadsStoredInDomibusDatabase() && !e.isPayloadSavedAsync()) {
+                //in case of Split&Join async payloads saving - PartInfo.getFileName will not point
+                //to internal storage folder so we will not delete them
                 partInfoService.clearFileSystemPayloadsPartInfo(partInfos);
             }
             LOG.businessError(DomibusMessageCode.BUS_PAYLOAD_INVALID_SIZE, legConfiguration.getPayloadProfile().getMaxSize(), legConfiguration.getPayloadProfile().getName());
@@ -566,6 +580,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
             LOG.debug("MPC [{}] does not contain initiator party, no special handling required", userMessage.getMpcValue());
             return;
         }
+        // TAXUD PULL scenario, with mpc concatenated wth partyId
         String mpcToPartyId = mpcService.extractInitiator(userMessage.getMpcValue());
         String umToPartyId = userMessage.getPartyInfo().getToParty();
         if (!StringUtils.equals(mpcToPartyId, umToPartyId)) {
@@ -575,7 +590,9 @@ public class MessageSubmitterImpl implements MessageSubmitter {
     }
 
     private void fillDefaultMpcIfApplicable(UserMessage userMessage) {
+        // we need to call this before calling findUserMessageExchangeContext because the mpc is used there
         boolean defaultMpcFromLegEnabled = domibusPropertyProvider.getBooleanProperty(DOMIBUS_PMODE_LEGCONFIGURATION_MPC_ENABLED);
+        // when the mpc is missing, use Ebms3Constants.DEFAULT_MPC unless Domibus is configured to extract the mpc value from the matching leg configuration
         if (userMessage.getMpc() == null && !defaultMpcFromLegEnabled) {
             userMessage.setMpc(mpcDictionaryService.findOrCreateMpc(Ebms3Constants.DEFAULT_MPC));
         }
@@ -587,6 +604,8 @@ public class MessageSubmitterImpl implements MessageSubmitter {
             return;
         }
 
+        // use mpc from leg, if possible; use default mpc in other cases
+        // we do not read the property DOMIBUS_PMODE_LEGCONFIGURATION_MPC_ENABLED here because it is read in fillDefaultMpcIfApplicable
         Mpc legMpc = legConfiguration.getDefaultMpc();
         String mpc = legMpc != null ? legMpc.getQualifiedName() : Ebms3Constants.DEFAULT_MPC;
         MpcEntity mpcEntity = mpcDictionaryService.findOrCreateMpc(mpc);
@@ -606,35 +625,40 @@ public class MessageSubmitterImpl implements MessageSubmitter {
             return;
         }
 
-        for (PartInfo partInfo : partInfos) {
-            if (partInfo.getLength() == -1 && isExternalReference(partInfo.getFileName())) {
-                String sourceUrl = partInfo.getFileName();
-                String contentId = partInfo.getHref();
-                String mimeType = partInfo.getMime();
-                Long attachmentEntityId = partInfo.getEntityId();
+        List<PartInfo> externalPartInfos = partInfos.stream().filter(this::isExternalReference).toList();
+        externalPartInfos.forEach(partInfo -> scheduleDownload(messageId, messageEntityId, asyncNotif, partInfo));
+    }
 
-                LOG.info("Scheduling async download for payload: messageId=[{}], contentId=[{}], sourceUrl=[{}]",
-                        messageId, contentId, sourceUrl);
+    private void scheduleDownload(String messageId, Long messageEntityId, boolean asyncNotif, PartInfo partInfo) {
+        String sourceUrl = partInfo.getFileName();
+        String contentId = partInfo.getHref();
+        String mimeType = partInfo.getMime();
+        Long attachmentEntityId = partInfo.getEntityId();
 
-                try {
-                    asyncPayloadDownloadService.scheduleDownload(
-                            messageId,
-                            contentId,
-                            messageEntityId,
-                            attachmentEntityId,
-                            sourceUrl,
-                            mimeType,
-                            asyncNotif
-                    );
-                } catch (Exception e) {
-                    LOG.error("Failed to schedule payload download for messageId=[{}], contentId=[{}], sourceUrl=[{}]",
-                            messageId, contentId, sourceUrl, e);
-                }
-            }
+        LOG.info("Scheduling async download for payload: messageId=[{}], contentId=[{}], sourceUrl=[{}]",
+                messageId, contentId, sourceUrl);
+
+        try {
+            asyncPayloadDownloadService.scheduleDownload(
+                    messageId,
+                    contentId,
+                    messageEntityId,
+                    attachmentEntityId,
+                    sourceUrl,
+                    mimeType,
+                    asyncNotif
+            );
+        } catch (Exception e) {
+            LOG.error("Failed to schedule payload download for messageId=[{}], contentId=[{}], sourceUrl=[{}]",
+                    messageId, contentId, sourceUrl, e);
         }
     }
 
-    private boolean isExternalReference(String fileName) {
+    private boolean isExternalReference(PartInfo partInfo) {
+        if (partInfo.getLength() != -1) {
+            return false;
+        }
+        String fileName = partInfo.getFileName();
         if (StringUtils.isBlank(fileName)) {
             return false;
         }

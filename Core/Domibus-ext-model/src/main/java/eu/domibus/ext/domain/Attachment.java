@@ -16,6 +16,7 @@ public class Attachment implements Serializable {
     private String mimeType;
     private String description;
     private boolean inBody;
+    private Long size; // Size in bytes, null if unknown
     private String contentStatus; // AVAILABLE, MISSING, or plugin-specific values like EXCLUDED
     
     public String getContentId() {
@@ -48,6 +49,14 @@ public class Attachment implements Serializable {
     
     public void setInBody(boolean inBody) {
         this.inBody = inBody;
+    }
+    
+    public Long getSize() {
+        return size;
+    }
+    
+    public void setSize(Long size) {
+        this.size = size;
     }
     
     public String getContentStatus() {

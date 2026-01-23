@@ -13,7 +13,6 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -40,13 +39,7 @@ public class ErrorLogServiceDelegate implements ErrorLogExtService {
     }
 
     @Override
-    public List<ErrorResultDTO> getErrors(String messageId)
-            throws AuthenticationExtException, ErrorLogExtException {
-        throw new ErrorLogExtException("Method not supported - use getErrorsForMessage(Long entityId) instead");
-    }
-
-    @Override
-    public List<ErrorResultDTO> getErrorsForMessage(Long messageEntityId)
+    public List<ErrorResultDTO> getErrorsOfMessage(Long messageEntityId)
             throws AuthenticationExtException, ErrorLogExtException {
         try {
             LOG.debug("Getting errors for messageEntityId [{}]", messageEntityId);
@@ -55,7 +48,7 @@ public class ErrorLogServiceDelegate implements ErrorLogExtService {
             authUtils.checkHasAdminRoleOrUserRoleWithOriginalUser();
 
             // Get errors from core service - returns ErrorLogInfo
-            List<ErrorLogInfo> errors = errorLogInfoService.getErrorInfo(messageEntityId);
+            List<ErrorLogInfo> errors = errorLogInfoService.getErrorsOfMessage(messageEntityId);
 
             // Convert to DTOs
             return errors.stream()
@@ -67,33 +60,4 @@ public class ErrorLogServiceDelegate implements ErrorLogExtService {
         }
     }
 
-    @Override
-    public Map<Long, List<ErrorResultDTO>> getErrorsForMessages(List<Long> messageEntityIds)
-            throws AuthenticationExtException, ErrorLogExtException {
-        try {
-            LOG.debug("Getting errors for [{}] messages", messageEntityIds != null ? messageEntityIds.size() : 0);
-
-            // Check authentication
-            authUtils.checkHasAdminRoleOrUserRoleWithOriginalUser();
-
-            if (messageEntityIds == null || messageEntityIds.isEmpty()) {
-                return Map.of();
-            }
-
-            // Get errors from core service - returns Map<Long, List<ErrorLogInfo>>
-            Map<Long, List<ErrorLogInfo>> errorsMap = errorLogInfoService.getErrorInfoForMessages(messageEntityIds);
-
-            // Convert to DTOs
-            return errorsMap.entrySet().stream()
-                    .collect(Collectors.toMap(
-                            Map.Entry::getKey,
-                            entry -> entry.getValue().stream()
-                                    .map(errorLogExtMapper::errorLogInfoToErrorResultDTO)
-                                    .collect(Collectors.toList())
-                    ));
-        } catch (RuntimeException e) {
-            LOG.error("Error getting errors for messages", e);
-            throw new ErrorLogExtException("Error getting errors for messages", e);
-        }
-    }
 }

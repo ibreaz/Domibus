@@ -111,8 +111,6 @@
     </changeSet>
     <!-- End WS Plugin specific tables -->
 
-    <!-- REST Plugin tables are defined and applied from the REST plugin module changelog -->
-
     <!-- Start Dictionary Tables -->
     <changeSet author="Cosmin Baciu" id="EDELIVERY-7803-Dictionary Tables">
         <createTable tableName="TB_D_MSH_ROLE">

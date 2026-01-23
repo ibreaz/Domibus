@@ -171,11 +171,7 @@ public class SubmissionAS4Transformer implements MessageTransformer<Submission> 
         for (final Submission.Payload payload : submission.getPayloads()) {
             final PartInfo partInfo = new PartInfo();
             partInfo.setInBody(payload.isInBody());
-            
-            // Get the DataHandler - either from payload directly or auto-create from filepath
-            DataHandler dataHandler = payload.getPayloadDatahandler();
-
-            partInfo.setPayloadDatahandler(dataHandler);
+            partInfo.setPayloadDatahandler(payload.getPayloadDatahandler());
             partInfo.setHref(payload.getContentId());
             partInfo.setLength(payload.getPayloadSize());
             partInfo.setFileName(payload.getFilepath());

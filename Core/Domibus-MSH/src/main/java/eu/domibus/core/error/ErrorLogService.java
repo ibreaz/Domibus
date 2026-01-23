@@ -43,14 +43,5 @@ public interface ErrorLogService {
 
     List<? extends ErrorResult> getErrorsForMessage(Long messageEntityId);
 
-    /**
-     * Get errors for multiple messages in a single batch query.
-     * Returns a map of message entity ID to list of errors for that message.
-     * 
-     * @param messageEntityIds list of message entity IDs
-     * @return map of message entity ID to list of error results
-     */
-    Map<Long, List<ErrorResult>> getErrorsForMessages(List<Long> messageEntityIds);
-
     ErrorResultImpl convert(ErrorLogEntry errorLogEntry);
 }

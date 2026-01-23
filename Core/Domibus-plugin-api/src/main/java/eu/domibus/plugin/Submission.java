@@ -37,12 +37,7 @@ public class Submission {
      * String value representing boolean true for message properties.
      */
     public static final String VALUE_TRUE = "true";
-    
-    /**
-     * Operation type for upload operations (used in PayloadProcessedEvent).
-     */
-    public static final String OPERATION_UPLOAD = "UPLOAD";
-    
+
     /**
      * Field name for metadata in query results.
      */

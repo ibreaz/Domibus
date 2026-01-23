@@ -20,7 +20,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -137,27 +136,6 @@ public class ErrorLogServiceImpl implements ErrorLogService, ErrorLogInfoService
     }
 
     @Override
-    public Map<Long, List<ErrorResult>> getErrorsForMessages(List<Long> messageEntityIds) {
-        if (messageEntityIds == null || messageEntityIds.isEmpty()) {
-            return Collections.emptyMap();
-        }
-        
-        // Batch load all error log entries
-        final List<ErrorLogEntry> allErrors = errorLogDao.getErrorsForMessages(messageEntityIds);
-        
-        // Group by message entity ID and convert to ErrorResult
-        Map<Long, List<ErrorResult>> result = allErrors.stream()
-                .collect(Collectors.groupingBy(
-                        errorLogEntry -> errorLogEntry.getUserMessage().getEntityId(),
-                        Collectors.mapping(
-                                errorLogEntry -> (ErrorResult) this.convert(errorLogEntry),
-                                Collectors.toList()
-                        )
-                ));
-        return result;
-    }
-
-    @Override
     public ErrorResultImpl convert(ErrorLogEntry errorLogEntry) {
         ErrorResultImpl result = new ErrorResultImpl();
         final String errorCodeString = errorLogEntry.getErrorCode();
@@ -180,29 +158,11 @@ public class ErrorLogServiceImpl implements ErrorLogService, ErrorLogInfoService
 
     // Implementation of ErrorLogInfoService (API interface for plugins)
     @Override
-    public List<ErrorLogInfo> getErrorInfo(Long messageEntityId) {
+    public List<ErrorLogInfo> getErrorsOfMessage(Long messageEntityId) {
         final List<ErrorLogEntry> errorsForMessage = errorLogDao.getErrorsForMessage(messageEntityId);
         return errorsForMessage.stream()
                 .map(this::convertToErrorLogInfo)
                 .collect(Collectors.toList());
-    }
-
-    @Override
-    public Map<Long, List<ErrorLogInfo>> getErrorInfoForMessages(List<Long> messageEntityIds) {
-        if (messageEntityIds == null || messageEntityIds.isEmpty()) {
-            return Collections.emptyMap();
-        }
-        
-        final List<ErrorLogEntry> allErrors = errorLogDao.getErrorsForMessages(messageEntityIds);
-        
-        return allErrors.stream()
-                .collect(Collectors.groupingBy(
-                        errorLogEntry -> errorLogEntry.getUserMessage().getEntityId(),
-                        Collectors.mapping(
-                                this::convertToErrorLogInfo,
-                                Collectors.toList()
-                        )
-                ));
     }
 
     private ErrorLogInfo convertToErrorLogInfo(ErrorLogEntry entry) {

@@ -477,6 +477,9 @@ public class PartInfoServiceImpl implements PartInfoService {
             // Create DataHandler with content
             final DataHandler dataHandler = new DataHandler(new ByteArrayDataSource(content, mimeType));
             partInfo.setPayloadDatahandler(dataHandler);
+            if (StringUtils.isNotBlank(mimeType)) {
+                partInfo.setMime(mimeType);
+            }
 
             // Get LegConfiguration and backend name
             userMessageLog = userMessageLogDao.findByEntityId(userMessage.getEntityId());
@@ -504,8 +507,8 @@ public class PartInfoServiceImpl implements PartInfoService {
             LOG.debug("Successfully stored payload content using native Domibus flow: length=[{}], encrypted=[{}]",
                     partInfo.getLength(), partInfo.getEncrypted());
 
-            // Persist PartInfo changes to database AFTER validation passes
-            partInfoDao.update(partInfo);
+            // Persist PartInfo changes to the database AFTER validation passes
+            // partInfoDao.update(partInfo);
             LOG.debug("Updated PartInfo in database with length=[{}], fileName=[{}]",
                     partInfo.getLength(), partInfo.getFileName());
 

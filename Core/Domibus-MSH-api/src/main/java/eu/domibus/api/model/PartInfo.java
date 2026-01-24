@@ -298,25 +298,23 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
     public boolean equals(Object o) {
         if (this == o) return true;
 
-        if (o == null || getClass() != o.getClass()) return false;
+        if (o == null || !(o instanceof PartInfo)) return false;
 
         PartInfo partInfo = (PartInfo) o;
 
         return new EqualsBuilder()
-                .appendSuper(super.equals(o))
-                .append(description, partInfo.description)
-                //.append(partProperties, partInfo.partProperties)
-                .append(href, partInfo.href)
+                .append(description, partInfo.getDescription())
+                //.append(partProperties, partInfo.getPartProperties())
+                .append(href, partInfo.getHref())
                 .isEquals();
     }
 
     @Override
     public int hashCode() {
         return new HashCodeBuilder(17, 37)
-                .appendSuper(super.hashCode())
-                .append(description)
-                // .append(partProperties)
-                .append(href)
+                .append(getDescription())
+                // .append(getPartProperties())
+                .append(getHref())
                 .toHashCode();
     }
 

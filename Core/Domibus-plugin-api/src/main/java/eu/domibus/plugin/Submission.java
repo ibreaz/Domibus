@@ -68,7 +68,6 @@ public class Submission {
     private String mpc;
     private ProcessingType processingType;
     private DynamicDiscoveryValueSource dynamicDiscoveryValueSource;
-    private boolean deferProcessing = false;
 
 
     public String format() {
@@ -585,28 +584,6 @@ public class Submission {
      */
     public void setDynamicDiscoveryValueSource(DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
         this.dynamicDiscoveryValueSource = dynamicDiscoveryValueSource;
-    }
-
-    /**
-     * Returns whether processing should be deferred (draft mode).
-     * When true, the message status is set to CREATED and the message is not automatically processed.
-     * This allows messages to be created without immediate sending, useful for draft/upload scenarios.
-     * 
-     * @return true if processing should be deferred, false otherwise (default)
-     */
-    public boolean isDeferProcessing() {
-        return deferProcessing;
-    }
-
-    /**
-     * Sets whether processing should be deferred (draft mode).
-     * When set to true, the message status will be CREATED and automatic processing is disabled.
-     * This allows messages to be created as drafts without immediate sending.
-     * 
-     * @param deferProcessing true to defer processing (draft mode), false for normal processing
-     */
-    public void setDeferProcessing(boolean deferProcessing) {
-        this.deferProcessing = deferProcessing;
     }
 
     /**

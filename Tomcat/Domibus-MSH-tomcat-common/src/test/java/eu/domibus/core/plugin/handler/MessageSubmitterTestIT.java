@@ -577,7 +577,7 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
         uploadPMode();
 
         Submission submission = submissionUtil.createSubmission();
-        submission.setDeferProcessing(true);
+        submission.addMessageProperty(Submission.PROPERTY_AUTO_SEND_IF_COMPLETE, "false");
         submission.setProcessingType(ProcessingType.PUSH);
 
         final MessageSubmitResult messageSubmitResult = messageSubmitter.submitMessage(submission, BackendConnectorMock.BACKEND_CONNECTOR_NAME);
@@ -765,7 +765,7 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
         try {
             Submission submission = submissionUtil.createSubmission();
             submission.setProcessingType(ProcessingType.PUSH);
-            submission.setDeferProcessing(false);
+            submission.addMessageProperty(Submission.PROPERTY_AUTO_SEND_IF_COMPLETE, "true");
 
             final MessageSubmitResult messageSubmitResult = messageSubmitter.submitMessage(submission, BackendConnectorMock.BACKEND_CONNECTOR_NAME);
             final String messageId = messageSubmitResult.getAs4MessageId();

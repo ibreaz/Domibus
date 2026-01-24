@@ -297,10 +297,19 @@ public class MessageSubmitterImpl implements MessageSubmitter {
     }
 
     private MessageStatus determineInitialStatus(Submission submission, List<PartInfo> partInfos, eu.domibus.api.model.ProcessingType processingType) {
-        if (submission.isDeferProcessing() || hasPayloadsWithMissingContent(partInfos)) {
+        if (isAutoSendExplicitlyFalse(submission) || hasPayloadsWithMissingContent(partInfos)) {
             return MessageStatus.CREATED;
         }
         return messageExchangeService.getMessageStatusForProcessingType(processingType).getMessageStatus();
+    }
+
+    private boolean isAutoSendExplicitlyFalse(Submission submission) {
+       if (submission.getMessageProperties() == null) {
+           return false;
+       }
+       return submission.getMessageProperties().stream()
+               .anyMatch(p -> Submission.PROPERTY_AUTO_SEND_IF_COMPLETE.equals(p.getKey()) 
+                           && "false".equalsIgnoreCase(p.getValue()));
     }
 
     private void validateProfilesForNonDraft(UserMessage userMessage, List<PartInfo> partInfosWithContent, LegConfiguration legConfiguration) throws EbMS3Exception, MessagingProcessingException {

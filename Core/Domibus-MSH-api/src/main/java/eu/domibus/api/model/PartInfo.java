@@ -408,39 +408,4 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
         this.maxSize = maxSize;
     }
 
-    /**
-     * Resets all content-related fields to prepare for new payload upload.
-     * This method ensures complete cleanup of previous upload attempts while keeping
-     * metadata fields (href, mimeType, inBody, partOrder, etc.) intact.
-     * 
-     * Centralizes reset logic to prevent incomplete cleanup when new fields are added.
-     * 
-     * Fields reset:
-     * - length: Set to 0 (no content)
-     * - fileName: Cleared (will be set by storage)
-     * - binaryData: Cleared (will be set by storage if DB mode)
-     * - encrypted: Cleared (will be set by encryption process)
-     * - payloadDatahandler: Cleared (transient, will be recreated)
-     * - payloadManagerSPI: Cleared (will be set by storage SPI)
-     * 
-     * Fields preserved:
-     * - href (contentId): Keeps attachment identity
-     * - mime: Keeps MIME type
-     * - inBody: Keeps body flag
-     * - partOrder: Keeps ordering
-     * - maxSize: Will be set by payload profile validation
-     * - compressed: Metadata about compression
-     * 
-     * @since 5.2
-     */
-    public void resetContent() {
-        this.length = 0;
-        this.fileName = null;
-        this.binaryData = null;
-        this.encrypted = null;
-        this.payloadDatahandler = null;
-        this.payloadManagerSPI = null;
-        
-        LOG.debug("Content reset for PartInfo [href={}]: length=0, fileName=null, binaryData=null, encrypted=null", this.href);
-    }
 }

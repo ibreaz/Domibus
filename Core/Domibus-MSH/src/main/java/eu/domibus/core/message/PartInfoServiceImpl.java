@@ -474,10 +474,6 @@ public class PartInfoServiceImpl implements PartInfoService {
         UserMessageLog userMessageLog = null;
 
         try {
-            // Reset content-related fields from any previous failed upload attempts
-            // Uses centralized resetContent() to ensure complete cleanup
-            partInfo.resetContent();
-            
             // Create DataHandler with content
             final DataHandler dataHandler = new DataHandler(new ByteArrayDataSource(content, mimeType));
             partInfo.setPayloadDatahandler(dataHandler);
@@ -501,19 +497,11 @@ public class PartInfoServiceImpl implements PartInfoService {
                 throw new RuntimeException("Payload profile validation failed: " + e.getMessage(), e);
             }
 
-            // Call native Domibus flow - this handles:
-            // - Compression (if enabled in PMode)
-            // - Encryption (if enabled)
-            // - Storage through SPI (DB or FileSystem)
-            // - Setting length, fileName/binaryData, encrypted, payloadManagerSPI
-            // - Payload size validation (using maxSize set above)
-            // - PayloadSubmitted notification (sent immediately for INLINE/ORIGINAL)
-            // - PayloadProcessed notification (deferred until after DB commit for MANUAL_UPLOAD)
-            // Convert PayloadType from internal API to plugin API (for PayloadPersistence interface)
+            // Call native Domibus flow
             eu.domibus.common.PayloadType pluginPayloadType = eu.domibus.common.PayloadType.valueOf(payloadType.name());
             payloadPersistence.storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, pluginPayloadType);
             
-            LOG.info("Successfully stored payload content using native Domibus flow: length=[{}], encrypted=[{}]",
+            LOG.debug("Successfully stored payload content using native Domibus flow: length=[{}], encrypted=[{}]",
                     partInfo.getLength(), partInfo.getEncrypted());
 
             // Persist PartInfo changes to database AFTER validation passes

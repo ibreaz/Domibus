@@ -5,6 +5,7 @@ import eu.domibus.ext.exceptions.AuthenticationExtException;
 import eu.domibus.ext.exceptions.ErrorLogExtException;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Service for querying error log information - plugin interface.
@@ -23,6 +24,17 @@ public interface ErrorLogExtService {
      * @throws ErrorLogExtException if error occurs
      */
     List<ErrorResultDTO> getErrorsOfMessage(Long messageEntityId)
+            throws AuthenticationExtException, ErrorLogExtException;
+
+    /**
+     * Get errors for multiple messages in a single batch query.
+     *
+     * @param messageEntityIds list of message entity IDs
+     * @return map of message entity ID to list of error results
+     * @throws AuthenticationExtException if authentication fails
+     * @throws ErrorLogExtException if error occurs
+     */
+    Map<Long, List<ErrorResultDTO>> getErrorsForMessages(List<Long> messageEntityIds)
             throws AuthenticationExtException, ErrorLogExtException;
 
 }

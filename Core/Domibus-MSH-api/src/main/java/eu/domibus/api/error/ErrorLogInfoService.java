@@ -1,6 +1,7 @@
 package eu.domibus.api.error;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Service for querying error log information.
@@ -18,5 +19,13 @@ public interface ErrorLogInfoService {
      * @return list of error information for the message
      */
     List<ErrorLogInfo> getErrorsOfMessage(Long messageEntityId);
+
+    /**
+     * Get error information for multiple messages in a single batch query.
+     *
+     * @param messageEntityIds list of message entity IDs
+     * @return map of message entity ID to list of error information
+     */
+    Map<Long, List<ErrorLogInfo>> getErrorInfoForMessages(List<Long> messageEntityIds);
 
 }

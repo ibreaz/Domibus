@@ -102,17 +102,17 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
             LOG.debug("Starting download execution for messageId=[{}], contentId=[{}], messageEntityId=[{}], attachmentEntityId=[{}]",
                     messageId, contentId, messageEntityId, attachmentEntityId);
 
-            // Download content based on URL scheme
-            byte[] content = downloadContent(sourceUrl);
-
-            // Store content and trigger scheduling using an orchestrator
-            // Use FILE_REFERENCE type for async downloads
-            payloadUploadOrchestratorService.storePayloadAndSchedeIfReady(
-                    messageEntityId,
-                    contentId,
-                    content,
-                    contentType,
-                    eu.domibus.api.model.PayloadType.FILE_REFERENCE);
+            // Use InputStream to avoid loading full content into memory (streaming)
+            try (java.io.InputStream inputStream = getDownloadInputStream(sourceUrl)) {
+                // Store content and trigger scheduling using an orchestrator
+                // Use FILE_REFERENCE type for async downloads
+                payloadUploadOrchestratorService.storePayloadAndSchedeIfReady(
+                        messageEntityId,
+                        contentId,
+                        inputStream,
+                        contentType,
+                        eu.domibus.api.model.PayloadType.FILE_REFERENCE);
+            }
 
         } catch (Exception e) {
             LOG.error("Failed to download payload from URL=[{}] for messageId=[{}], contentId=[{}], messageEntityId=[{}], attachmentEntityId=[{}]",
@@ -140,28 +140,28 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
     }
 
     /**
-     * Download content from URL - supports file:// and http:// schemes
+     * Get InputStream from URL - supports file:// and http:// schemes
      */
-    private byte[] downloadContent(String sourceUrl) throws IOException {
-        LOG.debug("Downloading content from URL=[{}]", sourceUrl);
+    private java.io.InputStream getDownloadInputStream(String sourceUrl) throws IOException {
+        LOG.debug("Getting input stream from URL=[{}]", sourceUrl);
 
         URL url = new URL(sourceUrl);
         String protocol = url.getProtocol().toLowerCase();
 
         if ("file".equals(protocol)) {
-            return downloadFromFile(url);
+            return getFileStream(url);
         } else if ("http".equals(protocol) || "https".equals(protocol)) {
-            return downloadFromHttp(sourceUrl);
+            return getHttpStream(sourceUrl);
         } else {
             throw new IllegalArgumentException("Unsupported URL protocol: " + protocol + ". Only file://, http://, and https:// are supported.");
         }
     }
 
     /**
-     * Download content from file:// URL
+     * Get InputStream from file:// URL
      */
-    private byte[] downloadFromFile(URL url) throws IOException {
-        LOG.debug("Downloading from file URL=[{}]", url);
+    private java.io.InputStream getFileStream(URL url) throws IOException {
+        LOG.debug("Opening file stream from URL=[{}]", url);
         File file = new File(url.getPath());
 
         if (!file.exists()) {
@@ -172,54 +172,89 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
             throw new IOException("File not readable: " + file.getAbsolutePath());
         }
 
-        return Files.readAllBytes(file.toPath());
+        return Files.newInputStream(file.toPath());
     }
 
     /**
-     * Download content from http:// or https:// URL with timeout configuration.
-     * Timeouts prevent indefinite hanging on unreachable or slow servers.
+     * Get InputStream from http:// or https:// URL with timeout configuration.
+     * Caller is responsible for closing the stream.
      */
-    private byte[] downloadFromHttp(String url) throws IOException {
-        LOG.debug("Downloading from HTTP URL=[{}]", url);
+    private java.io.InputStream getHttpStream(String url) throws IOException {
+        LOG.debug("Opening HTTP stream from URL=[{}]", url);
 
-        // Configure timeouts to prevent indefinite hanging
-        // - connectTimeout: time to establish TCP connection (30s)
-        // - socketTimeout: time to read data from socket (60s) 
-        // - connectionRequestTimeout: time to get connection from pool (10s)
+        // Configure timeouts
         RequestConfig requestConfig = RequestConfig.custom()
-                .setConnectTimeout(30000)           // 30 seconds to establish connection
-                .setSocketTimeout(60000)            // 60 seconds to read data
-                .setConnectionRequestTimeout(10000) // 10 seconds to get connection from pool
+                .setConnectTimeout(30000)
+                .setSocketTimeout(60000)
+                .setConnectionRequestTimeout(10000)
                 .build();
 
-        try (CloseableHttpClient httpClient = HttpClients.custom()
+        // We cannot use try-with-resources here for the client because we need to return the stream
+        // The HttpClient must be kept open generally, but HttpClients.custom().build() creates a CloseableHttpClient
+        // Ideally we should use a shared HttpClient bean. For now, creating one per request.
+        // WARNING: CloseableHttpClient usually closes the stream when the client is closed.
+        // We will return the content stream directly from the response.
+        
+        // REFACTOR: To strictly close resources, we should copy to a temporary buffer or use a shared client.
+        // For 'streaming', we rely on the caller to close the InputStream.
+        // But if we close the HttpClient, the stream might break depending on implementation.
+        // Apache HttpClient 4.5: Closing the client closes connection manager.
+        
+        // Solution: Use URL.openStream() for simple cases OR use a shared HttpClient service.
+        // Given dependencies, let's use standard URL connection for simplicity and stream support if requirements allow,
+        // BUT we need timeouts.
+        
+        // Apache implementation adapted for streaming:
+        CloseableHttpClient httpClient = HttpClients.custom()
                 .setDefaultRequestConfig(requestConfig)
-                .build()) {
-            
-            HttpGet httpGet = new HttpGet(url);
+                .build();
+        
+        HttpGet httpGet = new HttpGet(url);
+        CloseableHttpResponse response = httpClient.execute(httpGet);
+        
+        int statusCode = response.getStatusLine().getStatusCode();
+        if (statusCode >= 200 && statusCode < 300) {
+            // Wrap the entity content stream to ensure response/client are closed when stream is closed
+            // This is a custom wrapper to bridge the lifecycle
+            return new AutoCloseableHttpInputStream(response.getEntity().getContent(), response, httpClient);
+        } else {
+            // Close immediately on error
+            try {
+                response.close();
+                httpClient.close();
+            } catch (Exception e) {
+                LOG.warn("Error closing HTTP resources after error status", e);
+            }
+            throw new IOException("HTTP error " + statusCode + ": " + response.getStatusLine().getReasonPhrase() + " for URL: " + url);
+        }
+    }
+    
+    /**
+     * Wrapper to close HTTP resources when the stream is closed
+     */
+    private static class AutoCloseableHttpInputStream extends java.io.FilterInputStream {
+        private final CloseableHttpResponse response;
+        private final CloseableHttpClient httpClient;
 
-            try (CloseableHttpResponse response = httpClient.execute(httpGet)) {
-                int statusCode = response.getStatusLine().getStatusCode();
+        protected AutoCloseableHttpInputStream(java.io.InputStream in, CloseableHttpResponse response, CloseableHttpClient httpClient) {
+            super(in);
+            this.response = response;
+            this.httpClient = httpClient;
+        }
 
-                if (statusCode >= 200 && statusCode < 300) {
-                    // Success - return content
-                    return EntityUtils.toByteArray(response.getEntity());
-                } else {
-                    // Error - throw exception with status code
-                    String reasonPhrase = response.getStatusLine().getReasonPhrase();
-                    throw new IOException("HTTP error " + statusCode + ": " + reasonPhrase + " for URL: " + url);
+        @Override
+        public void close() throws IOException {
+            try {
+                super.close(); // Close the entity stream
+            } finally {
+                // Ensure parent resources are closed
+                if (response != null) {
+                    try { response.close(); } catch (Exception e) { /* ignore */ }
+                }
+                if (httpClient != null) {
+                    try { httpClient.close(); } catch (Exception e) { /* ignore */ }
                 }
             }
-        } catch (java.net.SocketTimeoutException e) {
-            // Explicit timeout exception for better error messages
-            throw new IOException("Timeout downloading from URL: " + url + " (read timeout after 60s)", e);
-        } catch (org.apache.http.conn.ConnectTimeoutException e) {
-            // Connection timeout
-            throw new IOException("Timeout connecting to URL: " + url + " (connection timeout after 30s)", e);
-        } catch (IOException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new IOException("Failed to download from HTTP URL: " + url, e);
         }
     }
 

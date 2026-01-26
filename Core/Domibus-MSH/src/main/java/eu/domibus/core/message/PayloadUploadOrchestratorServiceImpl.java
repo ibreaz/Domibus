@@ -38,7 +38,7 @@ public class PayloadUploadOrchestratorServiceImpl implements PayloadUploadOrches
 
     @Override
     @Transactional(propagation = Propagation.REQUIRED)
-    public void storePayloadAndSchedeIfReady(Long messageEntityId, String contentId, byte[] content, String mimeType, PayloadType payloadType) {
+    public void storePayloadAndSchedeIfReady(Long messageEntityId, String contentId, java.io.InputStream content, String mimeType, PayloadType payloadType) {
         LOG.debug("Orchestrating payload upload for message [{}] and contentId [{}], payloadType=[{}]", messageEntityId, contentId, payloadType);
 
         // Fetch UserMessage ONCE to avoid duplicate queries downstream

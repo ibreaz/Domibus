@@ -127,28 +127,9 @@ public class PayloadExtDelegate implements PayloadExtService {
         return userMessage;
     }
 
-    /**
-     * Stores payload content for a message attachment.
-     * 
-     * CRITICAL TRANSACTIONAL BOUNDARY:
-     * This method creates a transaction that encompasses:
-     * - Payload storage (PartInfoService.storePayloadContent)
-     * - Message scheduling (MessageSchedulingService.scheduleIfAllPayloadsReady)
-     * 
-     * If scheduling fails, the payload storage is rolled back to prevent orphaned payloads.
-     * Propagation.REQUIRED ensures the transaction is propagated to called services.
-     * 
-     * @param messageEntityId the message entity ID
-     * @param cid the content ID of the payload
-     * @param content the payload content bytes
-     * @param mimeType the MIME type of the payload
-     * @throws PayloadExtException if storage or scheduling fails
-     */
     @Override
     @Transactional
-    public void storePayloadContent(Long messageEntityId, String cid, byte[] content, String mimeType) throws PayloadExtException {
-        LOG.info("Storing payload content for messageEntityId=[{}], cid=[{}], size=[{}] bytes (MANUAL_UPLOAD)", messageEntityId, cid, content.length);
-
+    public void storePayloadContent(Long messageEntityId, String cid, InputStream content, String mimeType) throws PayloadExtException {
         // Validate message existence and authorization
         UserMessage userMessage = validateAndGetUserMessage(messageEntityId);
 
@@ -161,9 +142,9 @@ public class PayloadExtDelegate implements PayloadExtService {
 
         try {
             // This method is only called for manual uploads from REST API
-            eu.domibus.api.model.PayloadType internalPayloadType = 
+            eu.domibus.api.model.PayloadType internalPayloadType =
                 eu.domibus.api.model.PayloadType.MANUAL_UPLOAD;
-            
+
             // Use orchestrator for storage + scheduling in a single transaction
             payloadUploadOrchestratorService.storePayloadAndSchedeIfReady(
                     messageEntityId,

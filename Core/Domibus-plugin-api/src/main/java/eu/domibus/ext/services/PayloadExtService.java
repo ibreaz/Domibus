@@ -27,18 +27,17 @@ public interface PayloadExtService {
     PartInfoDTO getPayload(String messageId, MSHRole role, String cid) throws PayloadExtException;
 
     /**
-     * Store payload content for an existing PartInfo.
-     * Used for deferred payload upload when message was created with empty attachments.
-     * This method is exclusively for manual upload scenarios (REST API).
+     * Store payload content for an existing PartInfo using an InputStream.
+     * Preferred method for handling large files to avoid memory issues.
      *
      * @param messageEntityId The internal Domibus message entity ID
      * @param cid             The content ID (href) of the attachment
-     * @param content         The payload content as byte array
+     * @param content         The payload content as InputStream
      * @param mimeType        The MIME type of the payload
      * @throws PayloadExtException if the payload cannot be stored
-     * @since 5.2
+     * @since 5.3
      */
-    void storePayloadContent(Long messageEntityId, String cid, byte[] content, String mimeType) throws PayloadExtException;
+    void storePayloadContent(Long messageEntityId, String cid, InputStream content, String mimeType) throws PayloadExtException;
 
     /**
      * Check if all payloads for a message are ready and schedule sending if so.

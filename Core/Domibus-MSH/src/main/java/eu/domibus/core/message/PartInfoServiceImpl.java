@@ -458,9 +458,33 @@ public class PartInfoServiceImpl implements PartInfoService {
 
     @Override
     @Transactional
-    public void storePayloadContent(UserMessage userMessage, String cid, byte[] content, String mimeType, PayloadType payloadType) {
+    public void storePayloadContent(UserMessage userMessage, String cid, java.io.InputStream content, String mimeType, PayloadType payloadType) {
+        storePayloadContent(userMessage, cid, new DataSource() {
+            @Override
+            public java.io.InputStream getInputStream() throws java.io.IOException {
+                return content;
+            }
+
+            @Override
+            public java.io.OutputStream getOutputStream() throws java.io.IOException {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public String getContentType() {
+                return mimeType;
+            }
+
+            @Override
+            public String getName() {
+                return "payload";
+            }
+        }, mimeType, payloadType);
+    }
+
+    private void storePayloadContent(UserMessage userMessage, String cid, DataSource dataSource, String mimeType, PayloadType payloadType) {
         Long messageEntityId = userMessage.getEntityId();
-        LOG.info("Storing payload content for messageEntityId=[{}], cid=[{}], size=[{}] bytes, payloadType=[{}]", messageEntityId, cid, content.length, payloadType);
+        LOG.info("Storing payload content for messageEntityId=[{}], cid=[{}], payloadType=[{}]", messageEntityId, cid, payloadType);
 
         // Find the PartInfo
         final PartInfo partInfo = findPartInfo(messageEntityId, cid);
@@ -475,7 +499,7 @@ public class PartInfoServiceImpl implements PartInfoService {
 
         try {
             // Create DataHandler with content
-            final DataHandler dataHandler = new DataHandler(new ByteArrayDataSource(content, mimeType));
+            final DataHandler dataHandler = new DataHandler(dataSource);
             partInfo.setPayloadDatahandler(dataHandler);
             if (StringUtils.isNotBlank(mimeType)) {
                 partInfo.setMime(mimeType);

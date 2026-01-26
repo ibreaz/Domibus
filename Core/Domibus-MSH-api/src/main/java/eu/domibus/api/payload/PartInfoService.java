@@ -68,12 +68,13 @@ public interface PartInfoService {
      *
      * @param userMessage     The UserMessage entity (passed to avoid duplicate database queries)
      * @param cid             The content ID (href) of the attachment
-     * @param content         The payload content as byte array
+     * @param content         The payload content as input stream
      * @param mimeType        The MIME type of the payload
      * @param payloadType     The type of payload operation (MANUAL_UPLOAD or FILE_REFERENCE)
      * @since 5.2
      */
-    void storePayloadContent(UserMessage userMessage, String cid, byte[] content, String mimeType, PayloadType payloadType);
+    void storePayloadContent(UserMessage userMessage, String cid, java.io.InputStream content, String mimeType, PayloadType payloadType);
+
 
     /**
      * Check if all payloads for a message have content uploaded.

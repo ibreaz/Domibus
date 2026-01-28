@@ -1584,4 +1584,21 @@
         <!-- Used in testing environment only -->
         <cve>CVE-2025-68161</cve>
     </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: lodash:4.17.21
+   ]]></notes>
+        <packageUrl regex="true">^pkg:npm/lodash@.*$</packageUrl>
+        <!-- Vulnerabilities are server-side related when running on a nodejs server, but Domibus uses a Java server -->
+        <vulnerabilityName>GHSA-xxjr-mmjv-4gpg</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: tar:6.2.1
+   ]]></notes>
+        <packageUrl regex="true">^pkg:npm/tar@.*$</packageUrl>
+        <!-- Vulnerabilities are server-side related when running on a nodejs server, but Domibus uses a Java server -->
+        <vulnerabilityName>GHSA-r6q2-hw4h-h46w</vulnerabilityName>
+        <vulnerabilityName>GHSA-8qq5-rm4j-mr97</vulnerabilityName>
+    </suppress>
 </suppressions>

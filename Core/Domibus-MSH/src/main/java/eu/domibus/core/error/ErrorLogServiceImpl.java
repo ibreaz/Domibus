@@ -96,7 +96,7 @@ public class ErrorLogServiceImpl implements ErrorLogService, ErrorLogInfoService
         int days = domibusPropertyProvider.getIntegerProperty(DOMIBUS_ERRORLOG_CLEANER_OLDER_DAYS);
         int batchSize = domibusPropertyProvider.getIntegerProperty(DOMIBUS_ERRORLOG_CLEANER_BATCH_SIZE);
 
-        errorLogDao.deleteErrorLogsWithoutMessageIdOlderThan(days, batchSize);
+        errorLogDao.deleteErrorLogsWithoutUserMessageOlderThan(days, batchSize);
     }
 
     @Timer(clazz = ErrorLogServiceImpl.class, value = "deleteMessages.deleteErrorLogsByMessageIdInError")

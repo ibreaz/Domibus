@@ -168,6 +168,8 @@ public class JMSPluginImpl extends AbstractBackendConnector<MapMessage, MapMessa
         final JmsMessageDTO jmsMessageDTO = new ErrorMessageCreator(errorResult, null, NotificationType.MESSAGE_SEND_FAILURE).createMessage();
         if (errorResult == null) {
             jmsMessageDTO.setProperty(MESSAGE_ID, event.getMessageId());
+            jmsMessageDTO.setProperty(ERROR_CODE, ErrorCode.EBMS_0202);
+            jmsMessageDTO.setProperty(ERROR_DETAIL, "Message Send Failure");
         }
         QueueContext queueContext = createQueueContext(event);
         sendJmsMessage(jmsMessageDTO, queueContext, JMSPLUGIN_QUEUE_PRODUCER_NOTIFICATION_ERROR, JMSPLUGIN_QUEUE_PRODUCER_NOTIFICATION_ERROR_ROUTING);

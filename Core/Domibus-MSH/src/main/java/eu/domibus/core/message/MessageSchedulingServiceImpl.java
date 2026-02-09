@@ -38,9 +38,6 @@ public class MessageSchedulingServiceImpl implements MessageSchedulingService {
     private UserMessageLogDefaultService userMessageLogService;
 
     @Autowired
-    private UserMessageDao userMessageDao;
-
-    @Autowired
     @Lazy
     private PModeProvider pModeProvider;
 

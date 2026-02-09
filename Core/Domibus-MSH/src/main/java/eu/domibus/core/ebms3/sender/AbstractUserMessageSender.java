@@ -7,7 +7,6 @@ import eu.domibus.api.message.attempt.MessageAttempt;
 import eu.domibus.api.message.attempt.MessageAttemptStatus;
 import eu.domibus.api.model.*;
 import eu.domibus.api.party.PartyNotReachableException;
-import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.pmode.PModeService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.ChainCertificateInvalidException;
@@ -20,6 +19,7 @@ import eu.domibus.core.crypto.SecurityProfileProviderImpl;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.ebms3.sender.client.MSHDispatcher;
+import eu.domibus.core.ebms3.sender.retry.SmartRetryService;
 import eu.domibus.core.ebms3.ws.policy.PolicyService;
 import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.core.message.MessageExchangeConfiguration;
@@ -28,14 +28,14 @@ import eu.domibus.core.message.UserMessageServiceHelper;
 import eu.domibus.core.message.reliability.ReliabilityChecker;
 import eu.domibus.core.message.reliability.ReliabilityDTOBuilder;
 import eu.domibus.core.message.reliability.ReliabilityService;
-import eu.domibus.core.ebms3.sender.retry.SmartRetryService;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
-import eu.domibus.core.plugin.handler.BackendMessageValidator;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.util.SoapUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusMessageCode;
+import jakarta.xml.soap.SOAPMessage;
+import jakarta.xml.ws.soap.SOAPFaultException;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Validate;
@@ -43,10 +43,7 @@ import org.apache.cxf.interceptor.Fault;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 
-import jakarta.xml.soap.SOAPMessage;
-import jakarta.xml.ws.soap.SOAPFaultException;
 import java.sql.Timestamp;
-import java.util.List;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_LOOKUP_SOURCE;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY;
@@ -112,9 +109,6 @@ public abstract class AbstractUserMessageSender implements MessageSender {
 
     @Autowired
     SecurityProfileProviderImpl securityProfileProvider;
-
-    @Autowired
-    protected PartInfoService partInfoService;
 
     @Override
     @Timer(clazz = AbstractUserMessageSender.class, value = "outgoing_user_message")

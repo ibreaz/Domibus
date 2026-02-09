@@ -12,11 +12,23 @@ import java.util.Date;
 public class MessageError implements Serializable {
     
     private static final long serialVersionUID = 1L;
-    
+
+    private Long id;
     private String errorCode;
     private String errorDetail;
     private Date timestamp;
     private Date notified;
+    private String errorSignalMessageId;
+    private String messageInErrorId;
+    private String mshRole;
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
     
     public String getErrorCode() {
         return errorCode;
@@ -48,5 +60,29 @@ public class MessageError implements Serializable {
     
     public void setNotified(Date notified) {
         this.notified = notified;
+    }
+
+    public String getErrorSignalMessageId() {
+        return errorSignalMessageId;
+    }
+
+    public void setErrorSignalMessageId(String errorSignalMessageId) {
+        this.errorSignalMessageId = errorSignalMessageId;
+    }
+
+    public String getMessageInErrorId() {
+        return messageInErrorId;
+    }
+
+    public void setMessageInErrorId(String messageInErrorId) {
+        this.messageInErrorId = messageInErrorId;
+    }
+
+    public String getMshRole() {
+        return mshRole;
+    }
+
+    public void setMshRole(String mshRole) {
+        this.mshRole = mshRole;
     }
 }

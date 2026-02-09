@@ -182,6 +182,7 @@ public class PartInfoDTO implements Serializable {
                 .append("href", href)
                 .append("inBody", inBody)
                 .append("mime", mime)
+                .append("length", length)
                 .toString();
     }
 }

@@ -6,8 +6,6 @@ import java.util.List;
 
 /**
  * DTO for filtering message logs from plugins.
- * Uses String values for enums to avoid circular dependencies (ext-model cannot depend on plugin-api).
- * Delegate will convert strings to appropriate enum types.
  *
  * @author Ion Perpegel
  * @since 5.2
@@ -41,12 +39,6 @@ public class MessageLogFilterDTO implements Serializable {
     private String serviceValue;
 
     private List<String> fields;
-    /**
-     * String-based cursor (typically messageId) for backward compatibility.
-     * @deprecated Use cursorEntityId for more reliable cursor-based pagination.
-     */
-    @Deprecated
-    private String cursor;
     /**
      * Entity ID-based cursor for forward pagination.
      * Messages with entityId > cursorEntityId will be returned.
@@ -234,14 +226,6 @@ public class MessageLogFilterDTO implements Serializable {
 
     public void setFields(List<String> fields) {
         this.fields = fields;
-    }
-
-    public String getCursor() {
-        return cursor;
-    }
-
-    public void setCursor(String cursor) {
-        this.cursor = cursor;
     }
 
     public Long getCursorEntityId() {

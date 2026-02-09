@@ -15,6 +15,7 @@ public class ErrorResultDTO implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
+    private Long entityId;
     private String errorSignalMessageId;
     private String messageInErrorId;
     private MSHRole mshRole;
@@ -22,6 +23,14 @@ public class ErrorResultDTO implements Serializable {
     private String errorDetail;
     private Date timestamp;
     private Date notified;
+
+    public Long getEntityId() {
+        return entityId;
+    }
+
+    public void setEntityId(Long entityId) {
+        this.entityId = entityId;
+    }
 
     public String getErrorSignalMessageId() {
         return errorSignalMessageId;

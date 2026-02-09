@@ -285,11 +285,17 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
                 List<MessageError> errors = errorResults.stream()
                         .map(errorResult -> {
                             MessageError error = new MessageError();
+                            error.setId(errorResult.getEntityId());
                             error.setErrorCode(errorResult.getErrorCode() != null ? 
                                     errorResult.getErrorCode().getErrorCodeName() : null);
                             error.setErrorDetail(errorResult.getErrorDetail());
                             error.setTimestamp(errorResult.getTimestamp());
                             error.setNotified(errorResult.getNotified());
+                            error.setMessageInErrorId(errorResult.getMessageInErrorId());
+                            error.setErrorSignalMessageId(errorResult.getErrorSignalMessageId());
+                            if(errorResult.getMshRole() != null) {
+                                error.setMshRole(errorResult.getMshRole().name());
+                            }
                             return error;
                         })
                         .collect(Collectors.toList());

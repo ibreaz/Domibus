@@ -153,6 +153,8 @@ public class ErrorLogServiceImpl implements ErrorLogService, ErrorLogInfoService
         result.setMshRole(eu.domibus.common.MSHRole.valueOf(errorLogEntry.getMshRole().name()));
         result.setNotified(errorLogEntry.getNotified());
         result.setTimestamp(errorLogEntry.getTimestamp());
+        result.setEntityId(errorLogEntry.getEntityId());
+        result.setErrorSignalMessageId(errorLogEntry.getErrorSignalMessageId());
 
         return result;
     }
@@ -167,7 +169,7 @@ public class ErrorLogServiceImpl implements ErrorLogService, ErrorLogInfoService
     }
 
     @Override
-    public Map<Long, List<ErrorLogInfo>> getErrorInfoForMessages(List<Long> messageEntityIds) {
+    public Map<Long, List<ErrorLogInfo>> getErrorsForMessages(List<Long> messageEntityIds) {
         if (messageEntityIds == null || messageEntityIds.isEmpty()) {
             return Collections.emptyMap();
         }
@@ -186,9 +188,12 @@ public class ErrorLogServiceImpl implements ErrorLogService, ErrorLogInfoService
 
     private ErrorLogInfo convertToErrorLogInfo(ErrorLogEntry entry) {
         ErrorLogInfo info = new ErrorLogInfo();
+        info.setEntityId(entry.getEntityId());
         info.setErrorSignalMessageId(entry.getErrorSignalMessageId());
         info.setMessageInErrorId(entry.getMessageInErrorId());
-        info.setMshRole(entry.getMshRole());
+        if (entry.getMshRole() != null) {
+            info.setMshRole(entry.getMshRole());
+        }
         info.setErrorCode(entry.getErrorCode());
         info.setErrorDetail(entry.getErrorDetail());
         info.setTimestamp(entry.getTimestamp());

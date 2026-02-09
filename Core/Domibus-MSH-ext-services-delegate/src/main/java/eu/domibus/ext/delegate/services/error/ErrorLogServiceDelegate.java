@@ -75,7 +75,7 @@ public class ErrorLogServiceDelegate implements ErrorLogExtService {
             }
 
             // Get errors from core service - returns Map<Long, List<ErrorLogInfo>>
-            Map<Long, List<ErrorLogInfo>> errorsMap = errorLogInfoService.getErrorInfoForMessages(messageEntityIds);
+            Map<Long, List<ErrorLogInfo>> errorsMap = errorLogInfoService.getErrorsForMessages(messageEntityIds);
 
             // Convert to DTOs
             return errorsMap.entrySet().stream()

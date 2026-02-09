@@ -17,7 +17,7 @@ public class Attachment implements Serializable {
     private String description;
     private boolean inBody;
     private Long size; // Size in bytes, null if unknown
-    private String contentStatus; // AVAILABLE, MISSING, or plugin-specific values like EXCLUDED
+    private String contentStatus; // AVAILABLE, MISSING,
     
     public String getContentId() {
         return contentId;

@@ -1,10 +1,9 @@
 package eu.domibus.core.message.resend;
 
 import eu.domibus.api.model.AbstractBaseEntity;
+import jakarta.persistence.*;
 import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
-
-import jakarta.persistence.*;
 
 @Entity
 @Table(name = "TB_MESSAGES_TO_RESEND")

@@ -26,6 +26,6 @@ public interface ErrorLogInfoService {
      * @param messageEntityIds list of message entity IDs
      * @return map of message entity ID to list of error information
      */
-    Map<Long, List<ErrorLogInfo>> getErrorInfoForMessages(List<Long> messageEntityIds);
+    Map<Long, List<ErrorLogInfo>> getErrorsForMessages(List<Long> messageEntityIds);
 
 }

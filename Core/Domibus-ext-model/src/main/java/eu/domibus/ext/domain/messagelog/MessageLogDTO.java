@@ -9,8 +9,6 @@ import java.util.List;
 
 /**
  * DTO representing a message log entry for plugins.
- * Uses String values for enums to avoid circular dependencies (ext-model cannot depend on plugin-api).
- * Delegate converts from internal enum types to strings.
  *
  * @author Ion Perpegel
  * @since 5.2

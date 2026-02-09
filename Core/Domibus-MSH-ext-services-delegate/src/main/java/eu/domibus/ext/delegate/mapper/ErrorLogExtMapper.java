@@ -23,6 +23,7 @@ public class ErrorLogExtMapper {
         }
 
         ErrorResultDTO dto = new ErrorResultDTO();
+        dto.setEntityId(errorLogInfo.getEntityId());
         dto.setErrorSignalMessageId(errorLogInfo.getErrorSignalMessageId());
         dto.setMessageInErrorId(errorLogInfo.getMessageInErrorId());
         

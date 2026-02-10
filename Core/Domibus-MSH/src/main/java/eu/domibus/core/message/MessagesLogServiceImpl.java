@@ -154,7 +154,7 @@ public class MessagesLogServiceImpl implements MessagesLogService, MessagesLogIn
             apiFilters.put(cursorKey, cursorEntityId);
         }
         
-        // Use provided orderBy and ascending, or default based on direction
+        // Use provided orderBy and ascending, or default based on a direction
         String sortColumn = (orderBy != null && !orderBy.isEmpty()) ? orderBy : "entityId";
         boolean sortAsc = (ascending != null) ? ascending : isForward; // forward=asc, backward=desc
         

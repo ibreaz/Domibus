@@ -186,11 +186,12 @@ public class MessagingServiceImpl implements MessagingService {
             return;
         }
 
+        LOG.debug("Storing payloads");
         for (PartInfo partInfo : partInfos) {
-            // Skip payloads with missing content (length == -1) - ONLY on SENDING side
+            // Skip payloads with missing content (length == -1) - ONLY on the SENDING side
             // On RECEIVING side, length is -1 by default but payload data comes from SOAP attachments
             if (mshRole == MSHRole.SENDING && partInfo.getLength() == -1) {
-                LOG.debug("SKIPPING payload [{}] - length is -1 on SENDING side (missing content) ***", partInfo.getHref());
+                LOG.debug("Skipping payload [{}] - length is -1 on SENDING side (missing content)", partInfo.getHref());
                 continue;
             }
             

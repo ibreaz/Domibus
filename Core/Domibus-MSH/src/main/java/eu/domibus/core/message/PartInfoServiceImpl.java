@@ -11,13 +11,16 @@ import eu.domibus.api.payload.encryption.PayloadEncryptionService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.spring.SpringContextProvider;
 import eu.domibus.common.ErrorCode;
-import eu.domibus.api.model.PayloadType;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
+import eu.domibus.core.payload.persistence.PayloadPersistence;
 import eu.domibus.core.payload.persistence.PayloadPersistenceHelper;
+import eu.domibus.core.plugin.handler.BackendMessageValidator;
+import eu.domibus.core.plugin.notification.BackendNotificationService;
+import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.spi.payload.DomibusPayloadManagerSpi;
 import eu.domibus.core.spi.util.DeleteFolderResult;
 import eu.domibus.logging.DomibusLogger;
@@ -65,11 +68,11 @@ public class PartInfoServiceImpl implements PartInfoService {
     private final DomibusPayloadManagerSpiProviderImpl domibusPayloadManagerSpiProvider;
 
     protected final PayloadPersistenceHelper payloadPersistenceHelper;
-    private final eu.domibus.core.pmode.provider.PModeProvider pModeProvider;
-    private final eu.domibus.core.plugin.handler.BackendMessageValidator backendMessageValidator;
-    private final eu.domibus.core.plugin.notification.BackendNotificationService backendNotificationService;
+    private final PModeProvider pModeProvider;
+    private final BackendMessageValidator backendMessageValidator;
+    private final BackendNotificationService backendNotificationService;
     private final UserMessageLogDao userMessageLogDao;
-    private final eu.domibus.core.payload.persistence.PayloadPersistence payloadPersistence;
+    private final PayloadPersistence payloadPersistence;
     private final UserMessageLogDefaultService userMessageLogService;
     private final ErrorLogService errorLogService;
     private final PartInfoNotificationHelper partInfoNotificationHelper;
@@ -80,11 +83,11 @@ public class PartInfoServiceImpl implements PartInfoService {
             DomibusPropertyProvider domibusPropertyProvider,
             DomibusPayloadManagerSpiProviderImpl domibusPayloadManagerSpiProvider,
             PayloadPersistenceHelper payloadPersistenceHelper,
-            eu.domibus.core.pmode.provider.PModeProvider pModeProvider,
-            eu.domibus.core.plugin.handler.BackendMessageValidator backendMessageValidator,
-            eu.domibus.core.plugin.notification.BackendNotificationService backendNotificationService,
+            PModeProvider pModeProvider,
+            BackendMessageValidator backendMessageValidator,
+            BackendNotificationService backendNotificationService,
             UserMessageLogDao userMessageLogDao,
-            eu.domibus.core.payload.persistence.PayloadPersistence payloadPersistence,
+            PayloadPersistence payloadPersistence,
             UserMessageLogDefaultService userMessageLogService,
             ErrorLogService errorLogService,
             PartInfoNotificationHelper partInfoNotificationHelper) {
@@ -461,7 +464,7 @@ public class PartInfoServiceImpl implements PartInfoService {
     public void storePayloadContent(UserMessage userMessage, String cid, java.io.InputStream content, String mimeType, PayloadType payloadType) {
         storePayloadContent(userMessage, cid, new DataSource() {
             @Override
-            public java.io.InputStream getInputStream() throws java.io.IOException {
+            public java.io.InputStream getInputStream() {
                 return content;
             }
 
@@ -527,44 +530,37 @@ public class PartInfoServiceImpl implements PartInfoService {
             // Call native Domibus flow
             eu.domibus.common.PayloadType pluginPayloadType = eu.domibus.common.PayloadType.valueOf(payloadType.name());
             payloadPersistence.storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, pluginPayloadType);
-            
+
             LOG.debug("Successfully stored payload content using native Domibus flow: length=[{}], encrypted=[{}]",
                     partInfo.getLength(), partInfo.getEncrypted());
 
-            // Persist PartInfo changes to the database AFTER validation passes
-            // partInfoDao.update(partInfo);
-            LOG.debug("Updated PartInfo in database with length=[{}], fileName=[{}]",
-                    partInfo.getLength(), partInfo.getFileName());
-
-            // Send PayloadProcessedEvent AFTER DB commit for MANUAL_UPLOAD and FILE_REFERENCE
+            // Send PayloadProcessedEvent for MANUAL_UPLOAD and FILE_REFERENCE
             // For INLINE payloads, notification was already sent by PayloadPersistenceImpl
-            if (payloadType == eu.domibus.api.model.PayloadType.MANUAL_UPLOAD || 
-                payloadType == eu.domibus.api.model.PayloadType.FILE_REFERENCE) {
+            if (payloadType == PayloadType.MANUAL_UPLOAD || payloadType == PayloadType.FILE_REFERENCE) {
                 boolean asyncNotif = legConfiguration != null && BooleanUtils.toBoolean(legConfiguration.isAsyncNotification());
                 backendNotificationService.notifyPayloadProcessed(userMessage, null, partInfo, backendName, asyncNotif, payloadType);
                 LOG.debug("Sent PayloadProcessedEvent for {} after DB commit", payloadType);
             }
-            
+
         } catch (Exception e) {
             LOG.error("Failed to store payload content for messageEntityId=[{}], cid=[{}]: {}", messageEntityId, cid, e.getMessage(), e);
-            
-            // Create error log entry and send notification event for upload failure
+
+            // Create an error log entry and send a notification event for upload failure
             try {
                 if (userMessageLog != null) {
                     String errorDetail = String.format("Failed to upload attachment [contentId=%s]: %s", cid, e.getMessage());
-                    errorLogService.createErrorLog(userMessage.getMessageId(), ErrorCode.EBMS_0004, errorDetail, 
+                    errorLogService.createErrorLog(userMessage.getMessageId(), ErrorCode.EBMS_0004, errorDetail,
                             userMessageLog.getMshRole().getRole(), userMessage);
-                    
-                    // Send notification event with an error message via helper service
-                    // The helper service uses REQUIRES_NEW to commit event independently
+
+                    // Send a notification event with an error message via helper service
                     boolean asyncNotif = legConfiguration != null && BooleanUtils.toBoolean(legConfiguration.isAsyncNotification());
                     partInfoNotificationHelper.sendPayloadUploadFailedEvent(userMessage, cid, userMessageLog.getBackend(), e.getMessage(), asyncNotif);
                 }
             } catch (Exception ex) {
-                LOG.warn("Failed to create error log entry for upload failure of messageEntityId=[{}], cid=[{}]: {}", 
+                LOG.warn("Failed to create error log entry for upload failure of messageEntityId=[{}], cid=[{}]: {}",
                         messageEntityId, cid, ex.getMessage());
             }
-            
+
             throw new RuntimeException("Failed to store payload content: " + e.getMessage(), e);
         }
     }
@@ -575,7 +571,7 @@ public class PartInfoServiceImpl implements PartInfoService {
         List<PartInfo> partInfos = findPartInfo(messageEntityId);
         if (CollectionUtils.isEmpty(partInfos)) {
             LOG.debug("No payloads found for message [{}]", messageEntityId);
-            return true; // No payloads means nothing to upload
+            return true; // No payloads mean nothing to upload
         }
 
         for (PartInfo partInfo : partInfos) {
@@ -604,22 +600,20 @@ public class PartInfoServiceImpl implements PartInfoService {
 
         try {
             // Get PMode configuration
-            MessageExchangeConfiguration config =
-                    pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING,
-                            eu.domibus.api.model.ProcessingType.PUSH, null, null);
+            MessageExchangeConfiguration config = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING,
+                    ProcessingType.PUSH, null, null);
             LegConfiguration legConfig = pModeProvider.getLegConfigurationByName(config.getLeg());
 
             // Validate payload profile and set maxSize from PMode
             List<PartInfo> singlePartInfo = java.util.Collections.singletonList(partInfo);
             backendMessageValidator.validatePayloadProfile(userMessage, singlePartInfo, legConfig);
 
-            LOG.debug("Payload profile applied: cid=[{}], maxSize set to [{}]", 
+            LOG.debug("Payload profile applied: cid=[{}], maxSize set to [{}]",
                     cid, partInfo.getMaxSize());
         } catch (EbMS3Exception e) {
             LOG.error("Payload profile validation failed: cid=[{}]", cid, e);
             throw e;
         } catch (Exception e) {
-            LOG.error("Unexpected error applying payload profile: cid=[{}]", cid, e);
             throw new RuntimeException("Validation failed: " + e.getMessage(), e);
         }
     }

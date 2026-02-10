@@ -9,6 +9,8 @@ import java.util.Map;
 
 /**
  * Internal-facing service for web/UI message log queries.
+ * @author Federico Martini
+ * @since 3.2
  */
 public interface MessagesLogInternalService {
 

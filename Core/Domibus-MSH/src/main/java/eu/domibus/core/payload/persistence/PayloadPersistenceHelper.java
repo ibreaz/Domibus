@@ -2,17 +2,15 @@ package eu.domibus.core.payload.persistence;
 
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.multitenancy.DomainContextProvider;
-import eu.domibus.api.payload.encryption.PayloadEncryptionService;
-import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.api.util.TsidUtil;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.PayloadProfile;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import jakarta.validation.constraints.NotNull;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
-import jakarta.validation.constraints.NotNull;
 import java.time.ZonedDateTime;
 
 /**
@@ -24,12 +22,9 @@ public class PayloadPersistenceHelper {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(PayloadPersistenceHelper.class);
 
-    protected final DomainContextProvider domainContextProvider;
     protected final TsidUtil tsidUtil;
 
-    public PayloadPersistenceHelper(DomainContextProvider domainContextProvider,
-                                    TsidUtil tsidUtil) {
-        this.domainContextProvider = domainContextProvider;
+    public PayloadPersistenceHelper(TsidUtil tsidUtil) {
         this.tsidUtil = tsidUtil;
     }
 
@@ -37,8 +32,8 @@ public class PayloadPersistenceHelper {
      * Validates the payload (partInfo) size
      * Disabled if maxSize not defined in {@link PayloadProfile}
      *
-     * @param legConfiguration holding the {@link PayloadProfile}
-     * @param totalLength sum of all the {@link eu.domibus.api.model.PartInfo}
+     * @param legConfiguration    holding the {@link PayloadProfile}
+     * @param totalLength         sum of all the {@link eu.domibus.api.model.PartInfo}
      * @param isPayloadSavedAsync true is the payload was saved asynchronously, false by default
      * @throws InvalidPayloadSizeException Exception thrown if payload size is greater than the maxSize defined in PMode
      */
@@ -67,7 +62,7 @@ public class PayloadPersistenceHelper {
      * Validates the payload (partInfo) size
      * Disabled if maxSize not defined in {@link eu.domibus.common.model.configuration.Payload}
      *
-     * @param partInfo payload of the userMessage
+     * @param partInfo            payload of the userMessage
      * @param isPayloadSavedAsync true is the payload was saved asynchronously, false by default
      * @throws InvalidPayloadSizeException Exception thrown if payload size is greater than the maxSize defined in PMode
      */

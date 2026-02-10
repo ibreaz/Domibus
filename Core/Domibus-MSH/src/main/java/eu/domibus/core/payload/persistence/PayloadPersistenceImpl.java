@@ -7,8 +7,6 @@ import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.multitenancy.DomainsAware;
 import eu.domibus.api.payload.encryption.PayloadEncryptionService;
-import eu.domibus.api.util.DateUtil;
-import eu.domibus.api.util.TsidUtil;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.message.compression.CompressionService;
@@ -57,9 +55,6 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
     protected CompressionService compressionService;
 
     @Autowired
-    protected DateUtil dateUtil;
-
-    @Autowired
     protected PayloadPersistenceHelper payloadPersistenceHelper;
 
     @Autowired
@@ -74,8 +69,6 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
     @Autowired
     protected DomainContextProvider domainContextProvider;
 
-    @Autowired
-    protected TsidUtil tsidUtil;
     @Autowired
     private DomibusPropertyProviderImpl domibusPropertyProvider;
 
@@ -103,7 +96,7 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
     protected void saveIncomingPayload(PartInfo partInfo, final boolean encryptionActive) throws IOException {
         final DomibusPayloadManagerSpi domibusPayloadManagerSpiForCurrentDomain = domibusPayloadManagerSpiProvider.getDomibusPayloadManagerSpiForCurrentDomain();
         final String payloadManagerSpiForCurrentDomainIdentifier = domibusPayloadManagerSpiForCurrentDomain.getIdentifier();
-
+        LOG.debug("Saving incoming payload [{}] using persistence [{}]", partInfo.getHref(), payloadManagerSpiForCurrentDomainIdentifier);
         final String payloadRelativeLocation = createPayloadRelativeLocation();
 
         final boolean storedInDatabase = domibusPayloadManagerSpiForCurrentDomain.arePayloadsStoredInDomibusDatabase();
@@ -226,7 +219,7 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
 
         try (InputStream is = partInfo.getPayloadDatahandler().getInputStream()) {
             // Skip PayloadSubmittedEvent for FILE_REFERENCE - AsyncPayloadDownloadServiceImpl handles it
-            // This prevents duplicate event notifications for file:// references
+            // This prevents duplicate event notifications for file references
             if (internalPayloadType != eu.domibus.api.model.PayloadType.FILE_REFERENCE) {
                 backendNotificationService.notifyPayloadSubmitted(userMessage, originalFileName, partInfo, backendName, legConfiguration.isAsyncNotification(), internalPayloadType);
             } else {

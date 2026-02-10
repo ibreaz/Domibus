@@ -1,7 +1,6 @@
 package eu.domibus.core.message;
 
 import eu.domibus.api.model.UserMessage;
-import eu.domibus.common.PayloadType;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -13,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Helper service for sending payload notifications with independent transactions.
  * Extracted from PartInfoServiceImpl to avoid AopContext.currentProxy() usage.
  *
- * @author GitHub Copilot
+ * @author Ion Perpegel
  * @since 5.2
  */
 @Service
@@ -28,7 +27,7 @@ public class PartInfoNotificationHelper {
     }
 
     /**
-     * Send notification event for upload failure using independent transaction.
+     * Send a notification event for upload failure using independent transaction.
      * This method uses REQUIRES_NEW to ensure the event is committed even if parent transaction rolls back.
      *
      * @param userMessage  The user message

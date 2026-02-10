@@ -23,6 +23,20 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Date;
 
+/**
+ * Service implementation for scheduling messages.
+ * <p>
+ * This class is responsible for checking if a message is ready to be scheduled and performing the transition
+ * to the sending queue (for push) or ready status (for pull).
+ * <p>
+ * It was introduced to handle scenarios where message scheduling must be deferred until specific conditions are met,
+ * such as ensuring all payloads are fully uploaded when the "autoSendIfComplete" feature is used.
+ * This separation allows for asynchronous payload uploads and ensures that messages are only dispatched
+ * when all their parts are available and validated.
+ *
+ * @author Ion Perpegel
+ * @since 5.2
+ */
 @Service
 public class MessageSchedulingServiceImpl implements MessageSchedulingService {
 
@@ -31,35 +45,43 @@ public class MessageSchedulingServiceImpl implements MessageSchedulingService {
     private static final String PROPERTY_AUTO_SEND_IF_COMPLETE = "autoSendIfComplete";
     private static final String VALUE_TRUE = "true";
 
-    @Autowired
-    private PartInfoService partInfoService;
+    private final PartInfoService partInfoService;
 
-    @Autowired
-    private UserMessageLogDefaultService userMessageLogService;
+    private final UserMessageLogDefaultService userMessageLogService;
 
-    @Autowired
-    @Lazy
-    private PModeProvider pModeProvider;
+    private final PModeProvider pModeProvider;
 
-    @Autowired
-    private PullMessageService pullMessageService;
+    private final PullMessageService pullMessageService;
 
-    @Autowired
-    private JMSManager jmsManager;
+    private final JMSManager jmsManager;
 
-    @Autowired
-    @Qualifier(InternalJMSConstants.SEND_MESSAGE_QUEUE)
-    private Queue sendMessageQueue;
+    private final Queue sendMessageQueue;
 
-    @Autowired
-    @Qualifier(InternalJMSConstants.SEND_LARGE_MESSAGE_QUEUE)
-    private Queue sendLargeMessageQueue;
+    private final Queue sendLargeMessageQueue;
 
-    @Autowired
-    protected UserMessagePriorityService userMessagePriorityService;
+    protected final UserMessagePriorityService userMessagePriorityService;
 
-    @Autowired
-    private UserMessageServiceHelper userMessageServiceHelper;
+    private final UserMessageServiceHelper userMessageServiceHelper;
+
+    public MessageSchedulingServiceImpl(PartInfoService partInfoService,
+                                        UserMessageLogDefaultService userMessageLogService,
+                                        @Lazy PModeProvider pModeProvider,
+                                        PullMessageService pullMessageService,
+                                        JMSManager jmsManager,
+                                        @Qualifier(InternalJMSConstants.SEND_MESSAGE_QUEUE) Queue sendMessageQueue,
+                                        @Qualifier(InternalJMSConstants.SEND_LARGE_MESSAGE_QUEUE) Queue sendLargeMessageQueue,
+                                        UserMessagePriorityService userMessagePriorityService,
+                                        UserMessageServiceHelper userMessageServiceHelper) {
+        this.partInfoService = partInfoService;
+        this.userMessageLogService = userMessageLogService;
+        this.pModeProvider = pModeProvider;
+        this.pullMessageService = pullMessageService;
+        this.jmsManager = jmsManager;
+        this.sendMessageQueue = sendMessageQueue;
+        this.sendLargeMessageQueue = sendLargeMessageQueue;
+        this.userMessagePriorityService = userMessagePriorityService;
+        this.userMessageServiceHelper = userMessageServiceHelper;
+    }
 
     @Override
     public void scheduleIfAutoSendEnabled(UserMessage userMessage) {

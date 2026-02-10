@@ -10,7 +10,7 @@ import org.springframework.stereotype.Service;
  * Notifier for payload processing failure events.
  * Routes PayloadProcessingFailedEvent to plugins via BackendConnectorDelegate.
  * 
- * @author GitHub Copilot
+ * @author Ion Perpegel
  * @since 5.2
  */
 @Service

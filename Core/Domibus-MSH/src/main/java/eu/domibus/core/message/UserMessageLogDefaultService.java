@@ -150,7 +150,7 @@ public class UserMessageLogDefaultService implements UserMessageLogService {
         LOG.debug("Updating message status to [{}]", newStatus);
 
         if (!userMessage.isTestMessage()) {
-            boolean asyncNotificationOverride = BooleanUtils.isTrue(messageLog.getAsyncNotificationOverride()) ||  BooleanUtils.isTrue(asyncNotification);
+            boolean asyncNotificationOverride = BooleanUtils.isTrue(messageLog.getAsyncNotificationOverride()) || BooleanUtils.isTrue(asyncNotification);
             backendNotificationService.notifyOfMessageStatusChange(userMessage, messageLog, newStatus, new Timestamp(System.currentTimeMillis()), asyncNotificationOverride);
         } else {
             eventService.enqueueMonitoringEvent(userMessage.getMessageId(), messageLog.getMshRole().getRole(), messageLog.getMessageStatus(),
@@ -277,14 +277,9 @@ public class UserMessageLogDefaultService implements UserMessageLogService {
     }
 
     /**
-     * Get backend name for a user message.
+     * Get the backend name for a user message.
      */
     public String getBackendNameForMessage(UserMessage userMessage) {
-        final String backendName = userMessageLogDao.findBackendForMessageEntityId(userMessage.getEntityId());
-        if (backendName != null) {
-            return backendName;
-        }
-        LOG.debug("No backend found for message [{}], using default", userMessage.getMessageId());
-        return "default";
+        return userMessageLogDao.findBackendForMessageEntityId(userMessage.getEntityId());
     }
 }

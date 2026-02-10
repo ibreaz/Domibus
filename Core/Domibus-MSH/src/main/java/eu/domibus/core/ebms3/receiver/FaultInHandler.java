@@ -213,7 +213,7 @@ public class FaultInHandler extends AbstractFaultHandler {
 
                         ebMS3Exception = EbMS3ExceptionBuilder.getInstance()
                                 .origin(ebmsError.getOrigin())
-                                .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0004)
+                                .errorCode(ebmsError.getErrorCode())
                                 .message(ebmsError.getErrorDetail())
                                 .severity(ebmsError.getSeverity())
                                 .category(ebmsError.getCategory())

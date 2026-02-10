@@ -138,10 +138,7 @@ public class RetryDefaultServiceTest {
             userMessageLog.getProcessingType();
             result = processingType;
 
-            pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, processingType);
-            result = new MessageExchangeConfiguration("OAE", "blue_gw", "red_gw", "service", "action", "leg");
-
-            pModeProvider.getLegConfigurationByName("leg");
+            pModeProvider.getLegConfiguration(userMessage, MSHRole.SENDING, processingType);
             result = legConfiguration;
 
             userMessageLog.getScheduled();
@@ -184,10 +181,7 @@ public class RetryDefaultServiceTest {
             userMessageLog.getProcessingType();
             result = ProcessingType.PUSH;
 
-            pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH);
-            result = new MessageExchangeConfiguration("OAE", "blue_gw", "red_gw", "service", "action", "leg");
-
-            pModeProvider.getLegConfigurationByName("leg");
+            pModeProvider.getLegConfiguration(userMessage, MSHRole.SENDING, ProcessingType.PUSH);
             result = legConfiguration;
 
             userMessageLog.getScheduled();

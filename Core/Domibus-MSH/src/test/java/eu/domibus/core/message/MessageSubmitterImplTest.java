@@ -161,9 +161,6 @@ class MessageSubmitterImplTest {
             backendConnectorService.isBackendConnectorEnabled(BACKEND);
             result = true;
 
-            submission.getMessageId();
-            result = "messageId";
-
             backendMessageValidator.validateSubmissionSending(submission);
             result = EbMS3ExceptionBuilder.getInstance()
                     .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0008)
@@ -344,9 +341,6 @@ class MessageSubmitterImplTest {
         new Expectations() {{
             backendConnectorService.isBackendConnectorEnabled(BACKEND);
             result = true;
-
-            submission.getMessageId();
-            result = messageId;
 
             backendMessageValidator.validateSubmissionSending(submission);
             result = EbMS3ExceptionBuilder.getInstance()

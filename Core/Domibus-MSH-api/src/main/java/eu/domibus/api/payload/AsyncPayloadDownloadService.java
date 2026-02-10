@@ -27,4 +27,14 @@ public interface AsyncPayloadDownloadService {
     void scheduleDownload(String messageId, String contentId,
                           Long messageEntityId, Long attachmentEntityId,
                           String sourceUrl, String contentType, boolean asyncNotif);
+
+    /**
+     * Schedules asynchronous downloads for all external payloads referenced in the list.
+     * This method handles the transaction synchronization (scheduling after commit).
+     *
+     * @param userMessage the UserMessage containing the payloads
+     * @param partInfos the list of PartInfo objects to check for external references
+     * @param asyncNotif whether to send async notifications
+     */
+    void schedulePayloadsDownload(final eu.domibus.api.model.UserMessage userMessage, java.util.List<eu.domibus.api.model.PartInfo> partInfos, boolean asyncNotif);
 }

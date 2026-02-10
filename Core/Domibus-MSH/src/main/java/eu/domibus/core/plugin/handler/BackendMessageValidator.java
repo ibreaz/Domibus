@@ -10,14 +10,17 @@ import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.payload.PayloadProfileValidator;
+import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.pmode.validation.validators.MessagePropertyValidator;
 import eu.domibus.core.pmode.validation.validators.PropertyProfileValidator;
+import eu.domibus.core.spi.payload.DomibusPayloadManagerSpi;
 import eu.domibus.core.util.DomibusStringUtilImpl;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.DuplicateMessageException;
 import eu.domibus.messaging.MessageConstants;
+import eu.domibus.messaging.MessagingProcessingException;
 import eu.domibus.plugin.Submission;
 import eu.domibus.plugin.validation.SubmissionValidationException;
 import org.apache.commons.collections4.CollectionUtils;
@@ -88,6 +91,9 @@ public class BackendMessageValidator {
 
     @Autowired
     private PModeProvider pModeProvider;
+
+    @Autowired
+    protected DomibusPayloadManagerSpiProviderImpl domibusPayloadManagerSpiProvider;
 
     /**
      * Validations pertaining to the field - UserMessage/MessageInfo/MessageId<br><br>
@@ -532,29 +538,6 @@ public class BackendMessageValidator {
         propertyProfileValidator.validate(userMessage, legConfiguration);
     }
 
-//    /**
-//     * Validates payload profile for draft messages (status = CREATED) before sending.
-//     * This is called ONLY when a draft message transitions to SEND_ENQUEUED status.
-//     * Regular messages (created with content) are validated at creation time before compression.
-//     *
-//     * @param userMessage the user message to validate
-//     * @param partInfos the list of part infos (payloads) - should all have content by now
-//     * @param legConfiguration the leg configuration to validate against
-//     * @throws EbMS3Exception if validation fails
-//     */
-//    public void validateDraftMessageBeforeSending(UserMessage userMessage, List<PartInfo> partInfos, LegConfiguration legConfiguration) throws EbMS3Exception {
-//        String messageId = userMessage.getMessageId();
-//        LOG.debug("Validating draft message [{}] payload profile before sending", messageId);
-//
-//        try {
-//            validatePayloadProfile(userMessage, partInfos, legConfiguration);
-//            validatePropertyProfile(userMessage, legConfiguration);
-//        } catch (EbMS3Exception e) {
-//            LOG.error("Payload profile validation failed for draft message [{}]", messageId, e);
-//            throw e;
-//        }
-//    }
-
     public void validateMessageIsUnique(String messageId, MSHRole mshRole) throws DuplicateMessageException {
         MessageStatus messageStatus = userMessageLogDao.getMessageStatus(messageId, mshRole);
         if (!MessageStatus.NOT_FOUND.equals(messageStatus)) {
@@ -605,6 +588,36 @@ public class BackendMessageValidator {
                     .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0003)
                     .message(PART_PROPERTY + DomibusStringUtilImpl.ERROR_MSG_STRING_LONGER_THAN_STRING_LENGTH_1024)
                     .mshRole(mshRole)
+                    .build();
+        }
+    }
+
+    public void validateProfilesForNonDraft(UserMessage userMessage, List<PartInfo> partInfosWithContent, LegConfiguration legConfiguration) throws EbMS3Exception, MessagingProcessingException {
+        // Always validate payload profile - validator also checks for missing required payloads
+        validatePayloadProfile(userMessage, partInfosWithContent, legConfiguration);
+        validatePropertyProfile(userMessage, legConfiguration);
+    }
+
+    public void validateSplitAndJoinSubmission(UserMessage userMessage, eu.domibus.api.model.ProcessingType processingType) throws EbMS3Exception {
+        if (processingType == eu.domibus.api.model.ProcessingType.PULL) {
+            // TODO: remove this validation when implementing split&join for PULL messages - EDELIVERY-4092
+            LOG.error("SplitAndJoin feature does not work with PULL processing type");
+            throw EbMS3ExceptionBuilder.getInstance()
+                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0002)
+                    .message("SplitAndJoin feature supports only PUSH processing type")
+                    .refToMessageId(userMessage.getMessageId())
+                    .mshRole(MSHRole.SENDING)
+                    .build();
+        }
+
+        final DomibusPayloadManagerSpi domibusPayloadManagerSpiForCurrentDomain = domibusPayloadManagerSpiProvider.getDomibusPayloadManagerSpiForCurrentDomain();
+        if (domibusPayloadManagerSpiForCurrentDomain.arePayloadsStoredInDomibusDatabase()) {
+            LOG.error("SplitAndJoin feature needs payload storage on the file system");
+            throw EbMS3ExceptionBuilder.getInstance()
+                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0002)
+                    .message("SplitAndJoin feature needs payload storage on the file system")
+                    .refToMessageId(userMessage.getMessageId())
+                    .mshRole(MSHRole.SENDING)
                     .build();
         }
     }

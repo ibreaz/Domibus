@@ -1,33 +1,31 @@
 package eu.domibus.core.payload;
 
-import eu.domibus.api.model.MSHRole;
-import eu.domibus.api.model.PartInfo;
-import eu.domibus.api.model.UserMessage;
-import eu.domibus.api.model.UserMessageLog;
-import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.message.PayloadUploadOrchestratorService;
+import eu.domibus.api.model.*;
+import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomibusTaskExecutor;
 import eu.domibus.api.payload.AsyncPayloadDownloadService;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.usermessage.UserMessageService;
-import eu.domibus.api.util.HttpUtil;
 import eu.domibus.common.ErrorCode;
-import eu.domibus.common.PayloadType;
 import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import org.apache.http.client.config.RequestConfig;
 import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpGet;
-import org.apache.http.client.config.RequestConfig;
 import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.http.impl.client.HttpClients;
-import org.apache.http.util.EntityUtils;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.apache.commons.lang3.StringUtils;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URL;
 import java.nio.file.Files;
 
@@ -41,8 +39,12 @@ import java.nio.file.Files;
  */
 @Service
 public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadService {
-
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(AsyncPayloadDownloadServiceImpl.class);
+
+    private static final String PROTOCOL_FILE = "file";
+    private static final String PROTOCOL_HTTP = "http";
+    private static final String PROTOCOL_HTTPS = "https";
+    private static final String PROTOCOL_FTP = "ftp";
 
     private final PartInfoService partInfoService;
     private final DomibusTaskExecutor domibusTaskExecutor;
@@ -91,6 +93,76 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
                 });
     }
 
+    @Override
+    public void schedulePayloadsDownload(final UserMessage userMessage, java.util.List<PartInfo> partInfos, boolean asyncNotif) {
+        // This prevents a race condition where async download executes before UserMessage is committed
+        final String messageId = userMessage.getMessageId();
+        final Long messageEntityId = userMessage.getEntityId();
+
+        // Only register synchronization if transaction synchronization is active
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    LOG.debug("Transaction committed, scheduling payload downloads for messageId=[{}]", messageId);
+                    scheduleExternalPayloads(messageId, messageEntityId, partInfos, asyncNotif);
+                }
+            });
+        } else {
+            LOG.info("No transaction synchronization active, scheduling payload downloads immediately for messageId=[{}]", messageId);
+            scheduleExternalPayloads(messageId, messageEntityId, partInfos, asyncNotif);
+        }
+    }
+
+    private void scheduleExternalPayloads(String messageId, Long messageEntityId, java.util.List<PartInfo> partInfos, boolean asyncNotif) {
+        if (partInfos == null || partInfos.isEmpty()) {
+            return;
+        }
+
+        java.util.List<PartInfo> externalPartInfos = partInfos.stream().filter(this::isExternalReference).toList();
+        externalPartInfos.forEach(partInfo -> scheduleDownload(messageId, messageEntityId, asyncNotif, partInfo));
+    }
+
+    private void scheduleDownload(String messageId, Long messageEntityId, boolean asyncNotif, PartInfo partInfo) {
+        String sourceUrl = partInfo.getFileName();
+        String contentId = partInfo.getHref();
+        String mimeType = partInfo.getMime();
+        Long attachmentEntityId = partInfo.getEntityId();
+
+        LOG.info("Scheduling async download for payload: messageId=[{}], contentId=[{}], sourceUrl=[{}]",
+                messageId, contentId, sourceUrl);
+
+        try {
+            scheduleDownload(
+                    messageId,
+                    contentId,
+                    messageEntityId,
+                    attachmentEntityId,
+                    sourceUrl,
+                    mimeType,
+                    asyncNotif
+            );
+        } catch (Exception e) {
+            LOG.error("Failed to schedule payload download for messageId=[{}], contentId=[{}], sourceUrl=[{}]",
+                    messageId, contentId, sourceUrl, e);
+        }
+    }
+
+    private boolean isExternalReference(PartInfo partInfo) {
+        if (partInfo.getLength() != -1) {
+            return false;
+        }
+        String fileName = partInfo.getFileName();
+        if (StringUtils.isBlank(fileName)) {
+            return false;
+        }
+        String lowerFileName = fileName.toLowerCase();
+        return lowerFileName.startsWith(PROTOCOL_FILE + "://") ||
+                lowerFileName.startsWith(PROTOCOL_HTTP + "://") ||
+                lowerFileName.startsWith(PROTOCOL_HTTPS + "://") ||
+                lowerFileName.startsWith(PROTOCOL_FTP + "://");
+    }
+
     /**
      * /**
      * Execute the actual download operation
@@ -103,15 +175,14 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
                     messageId, contentId, messageEntityId, attachmentEntityId);
 
             // Use InputStream to avoid loading full content into memory (streaming)
-            try (java.io.InputStream inputStream = getDownloadInputStream(sourceUrl)) {
+            try (InputStream inputStream = getDownloadInputStream(sourceUrl)) {
                 // Store content and trigger scheduling using an orchestrator
-                // Use FILE_REFERENCE type for async downloads
                 payloadUploadOrchestratorService.storePayloadAndSchedeIfReady(
                         messageEntityId,
                         contentId,
                         inputStream,
                         contentType,
-                        eu.domibus.api.model.PayloadType.FILE_REFERENCE);
+                        PayloadType.FILE_REFERENCE);
             }
 
         } catch (Exception e) {
@@ -122,10 +193,8 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
             try {
                 UserMessage userMessage = userMessageService.getByMessageEntityId(messageEntityId);
                 if (userMessage != null) {
-                    String errorDetail = String.format("Failed to download attachment from URL [%s]: %s",
-                            sourceUrl, e.getMessage());
-                    errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0004, errorDetail,
-                            MSHRole.SENDING, userMessage);
+                    String errorDetail = String.format("Failed to download attachment from URL [%s]: %s", sourceUrl, e.getMessage());
+                    errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0004, errorDetail, MSHRole.SENDING, userMessage);
                     LOG.debug("Created error log entry for download failure: messageId=[{}]", messageId);
                 } else {
                     LOG.warn("Cannot create error log - UserMessage not found for messageEntityId=[{}]", messageEntityId);
@@ -142,25 +211,30 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
     /**
      * Get InputStream from URL - supports file:// and http:// schemes
      */
-    private java.io.InputStream getDownloadInputStream(String sourceUrl) throws IOException {
+    private InputStream getDownloadInputStream(String sourceUrl) throws IOException {
         LOG.debug("Getting input stream from URL=[{}]", sourceUrl);
 
         URL url = new URL(sourceUrl);
         String protocol = url.getProtocol().toLowerCase();
 
-        if ("file".equals(protocol)) {
-            return getFileStream(url);
-        } else if ("http".equals(protocol) || "https".equals(protocol)) {
-            return getHttpStream(sourceUrl);
-        } else {
-            throw new IllegalArgumentException("Unsupported URL protocol: " + protocol + ". Only file://, http://, and https:// are supported.");
+        switch (protocol) {
+            case PROTOCOL_FILE:
+                return getFileStream(url);
+            case PROTOCOL_HTTP:
+            case PROTOCOL_HTTPS:
+                return getHttpStream(sourceUrl);
+            case PROTOCOL_FTP:
+                return getFtpStream(url);
+            default:
+                throw new IllegalArgumentException("Unsupported URL protocol: " + protocol + ". Only " +
+                        PROTOCOL_FILE + "://, " + PROTOCOL_HTTP + "://, " + PROTOCOL_HTTPS + ":// and " + PROTOCOL_FTP + ":// are supported.");
         }
     }
 
     /**
      * Get InputStream from file:// URL
      */
-    private java.io.InputStream getFileStream(URL url) throws IOException {
+    private InputStream getFileStream(URL url) throws IOException {
         LOG.debug("Opening file stream from URL=[{}]", url);
         File file = new File(url.getPath());
 
@@ -176,10 +250,23 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
     }
 
     /**
+     * Get InputStream from ftp:// URL
+     */
+    private InputStream getFtpStream(URL url) throws IOException {
+        LOG.debug("Opening FTP stream from URL=[{}]", url);
+
+        java.net.URLConnection urlConnection = url.openConnection();
+        urlConnection.setConnectTimeout(30000);
+        urlConnection.setReadTimeout(60000);
+
+        return urlConnection.getInputStream();
+    }
+
+    /**
      * Get InputStream from http:// or https:// URL with timeout configuration.
      * Caller is responsible for closing the stream.
      */
-    private java.io.InputStream getHttpStream(String url) throws IOException {
+    private InputStream getHttpStream(String url) throws IOException {
         LOG.debug("Opening HTTP stream from URL=[{}]", url);
 
         // Configure timeouts
@@ -189,29 +276,15 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
                 .setConnectionRequestTimeout(10000)
                 .build();
 
-        // We cannot use try-with-resources here for the client because we need to return the stream
-        // The HttpClient must be kept open generally, but HttpClients.custom().build() creates a CloseableHttpClient
-        // Ideally we should use a shared HttpClient bean. For now, creating one per request.
-        // WARNING: CloseableHttpClient usually closes the stream when the client is closed.
-        // We will return the content stream directly from the response.
-        
-        // REFACTOR: To strictly close resources, we should copy to a temporary buffer or use a shared client.
-        // For 'streaming', we rely on the caller to close the InputStream.
-        // But if we close the HttpClient, the stream might break depending on implementation.
-        // Apache HttpClient 4.5: Closing the client closes connection manager.
-        
-        // Solution: Use URL.openStream() for simple cases OR use a shared HttpClient service.
-        // Given dependencies, let's use standard URL connection for simplicity and stream support if requirements allow,
-        // BUT we need timeouts.
-        
-        // Apache implementation adapted for streaming:
+        // We create a new HttpClient for each request and wrap the response stream.
+        // The wrapper ensures that the HttpClient and HttpResponse are closed when the InputStream is closed by the caller.
         CloseableHttpClient httpClient = HttpClients.custom()
                 .setDefaultRequestConfig(requestConfig)
                 .build();
-        
+
         HttpGet httpGet = new HttpGet(url);
         CloseableHttpResponse response = httpClient.execute(httpGet);
-        
+
         int statusCode = response.getStatusLine().getStatusCode();
         if (statusCode >= 200 && statusCode < 300) {
             // Wrap the entity content stream to ensure response/client are closed when stream is closed
@@ -228,7 +301,7 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
             throw new IOException("HTTP error " + statusCode + ": " + response.getStatusLine().getReasonPhrase() + " for URL: " + url);
         }
     }
-    
+
     /**
      * Wrapper to close HTTP resources when the stream is closed
      */
@@ -236,7 +309,7 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
         private final CloseableHttpResponse response;
         private final CloseableHttpClient httpClient;
 
-        protected AutoCloseableHttpInputStream(java.io.InputStream in, CloseableHttpResponse response, CloseableHttpClient httpClient) {
+        protected AutoCloseableHttpInputStream(InputStream in, CloseableHttpResponse response, CloseableHttpClient httpClient) {
             super(in);
             this.response = response;
             this.httpClient = httpClient;
@@ -249,10 +322,14 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
             } finally {
                 // Ensure parent resources are closed
                 if (response != null) {
-                    try { response.close(); } catch (Exception e) { /* ignore */ }
+                    try {
+                        response.close();
+                    } catch (Exception e) { /* ignore */ }
                 }
                 if (httpClient != null) {
-                    try { httpClient.close(); } catch (Exception e) { /* ignore */ }
+                    try {
+                        httpClient.close();
+                    } catch (Exception e) { /* ignore */ }
                 }
             }
         }
@@ -290,7 +367,7 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
                     messageId, contentId);
 
             // Send event through BackendNotificationService with FILE_REFERENCE type
-            backendNotificationService.notifyPayloadSubmitted(userMessage, sourceUrl, partInfo, backendName, asyncNotif, eu.domibus.api.model.PayloadType.FILE_REFERENCE);
+            backendNotificationService.notifyPayloadSubmitted(userMessage, sourceUrl, partInfo, backendName, asyncNotif, PayloadType.FILE_REFERENCE);
 
         } catch (Exception e) {
             LOG.warn("Failed to send PayloadSubmittedEvent for download start: messageId=[{}], contentId=[{}]",
@@ -324,7 +401,7 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
 
             // Send new PayloadProcessingFailedEvent with FILE_REFERENCE type for download failure
             backendNotificationService.notifyPayloadProcessingFailed(
-                userMessage, contentId, errorMessage, eu.domibus.api.model.PayloadType.FILE_REFERENCE, backendName, false);
+                    userMessage, contentId, errorMessage, PayloadType.FILE_REFERENCE, backendName, false);
 
             LOG.info("PayloadProcessingFailedEvent sent successfully for download failure: messageId=[{}], contentId=[{}]",
                     messageId, contentId);

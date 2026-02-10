@@ -1,21 +1,41 @@
 package eu.domibus.core.plugin.handler;
 
 import eu.domibus.api.model.*;
+import eu.domibus.api.ebms3.Ebms3Constants;
+import eu.domibus.api.payload.PartInfoService;
+import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.LegConfiguration;
+import eu.domibus.common.model.configuration.Mpc;
+import eu.domibus.core.ebms3.EbMS3Exception;
+import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
+import eu.domibus.core.message.MessageExchangeService;
 import eu.domibus.core.message.MessagingService;
 import eu.domibus.core.message.UserMessageDefaultService;
 import eu.domibus.core.message.UserMessageLogDefaultService;
+import eu.domibus.core.message.compression.CompressionException;
+import eu.domibus.core.message.dictionary.MpcDictionaryService;
+import eu.domibus.core.message.pull.MpcService;
 import eu.domibus.core.message.pull.PullMessageService;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
+import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
+import eu.domibus.core.payload.persistence.InvalidPayloadSizeException;
 import eu.domibus.core.pmode.PModeDefaultService;
 import eu.domibus.core.pmode.provider.PModeProvider;
+import eu.domibus.core.spi.payload.DomibusPayloadManagerSpi;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import eu.domibus.logging.DomibusMessageCode;
+import eu.domibus.plugin.Submission;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PMODE_LEGCONFIGURATION_MPC_ENABLED;
 
 /**
  * Service used for submitting messages (split from MessageSubmitterImpl)
@@ -38,15 +58,39 @@ public class MessageSubmitterHelper {
 
     private final PullMessageService pullMessageService;
 
+    private final MpcDictionaryService mpcDictionaryService;
+
+    private final MpcService mpcService;
+
+    private final DomibusPropertyProvider domibusPropertyProvider;
+
+    private final MessageExchangeService messageExchangeService;
+
+    private final PartInfoService partInfoService;
+
+    private final DomibusPayloadManagerSpiProviderImpl domibusPayloadManagerSpiProvider;
+
     public MessageSubmitterHelper(UserMessageDefaultService userMessageService,
                                   PModeDefaultService pModeDefaultService, MessagingService messagingService,
                                   UserMessageLogDefaultService userMessageLogService,
-                                  PullMessageService pullMessageService) {
+                                  PullMessageService pullMessageService,
+                                  MpcDictionaryService mpcDictionaryService,
+                                  MpcService mpcService,
+                                  DomibusPropertyProvider domibusPropertyProvider,
+                                  MessageExchangeService messageExchangeService,
+                                  PartInfoService partInfoService,
+                                  DomibusPayloadManagerSpiProviderImpl domibusPayloadManagerSpiProvider) {
         this.userMessageService = userMessageService;
         this.pModeDefaultService = pModeDefaultService;
         this.messagingService = messagingService;
         this.userMessageLogService = userMessageLogService;
         this.pullMessageService = pullMessageService;
+        this.mpcDictionaryService = mpcDictionaryService;
+        this.mpcService = mpcService;
+        this.domibusPropertyProvider = domibusPropertyProvider;
+        this.messageExchangeService = messageExchangeService;
+        this.partInfoService = partInfoService;
+        this.domibusPayloadManagerSpiProvider = domibusPayloadManagerSpiProvider;
     }
 
     @Transactional
@@ -111,4 +155,122 @@ public class MessageSubmitterHelper {
         return (legConfiguration.getReceptionAwareness() == null ? 1 : legConfiguration.getReceptionAwareness().getRetryCount()) + 1; // counting retries after the first send attempt
     }
 
+    public void handleComplexMpc(UserMessage userMessage, eu.domibus.api.model.ProcessingType processingType) {
+        if (processingType != eu.domibus.api.model.ProcessingType.PULL) {
+            LOG.debug("Not a PULL message, no special handling required for MPC [{}]", userMessage.getMpcValue());
+            return;
+        }
+        if (!mpcService.containsInitiatorParty(userMessage.getMpcValue())) {
+            LOG.debug("MPC [{}] does not contain initiator party, no special handling required", userMessage.getMpcValue());
+            return;
+        }
+        // TAXUD PULL scenario, with mpc concatenated wth partyId
+        String mpcToPartyId = mpcService.extractInitiator(userMessage.getMpcValue());
+        String umToPartyId = userMessage.getPartyInfo().getToParty();
+        if (!StringUtils.equals(mpcToPartyId, umToPartyId)) {
+            LOG.warn("The To party [{}] is different than the initiator party extracted from the mpc [{}]",
+                    umToPartyId, userMessage.getMpcValue());
+        }
+    }
+
+    public void fillDefaultMpcIfApplicable(UserMessage userMessage) {
+        // we need to call this before calling findUserMessageExchangeContext because the mpc is used there
+        boolean defaultMpcFromLegEnabled = domibusPropertyProvider.getBooleanProperty(DOMIBUS_PMODE_LEGCONFIGURATION_MPC_ENABLED);
+        // when the mpc is missing, use Ebms3Constants.DEFAULT_MPC unless Domibus is configured to extract the mpc value from the matching leg configuration
+        if (userMessage.getMpc() == null && !defaultMpcFromLegEnabled) {
+            userMessage.setMpc(mpcDictionaryService.findOrCreateMpc(Ebms3Constants.DEFAULT_MPC));
+        }
+    }
+
+    public void fillMpcIfNull(UserMessage userMessage, LegConfiguration legConfiguration) {
+        if (userMessage.getMpc() != null) {
+            LOG.debug("MPC already set on UserMessage, not overwriting it");
+            return;
+        }
+
+        // use mpc from leg, if possible; use default mpc in other cases
+        // we do not read the property DOMIBUS_PMODE_LEGCONFIGURATION_MPC_ENABLED here because it is read in fillDefaultMpcIfApplicable
+        Mpc legMpc = legConfiguration.getDefaultMpc();
+        String mpc = legMpc != null ? legMpc.getQualifiedName() : Ebms3Constants.DEFAULT_MPC;
+        MpcEntity mpcEntity = mpcDictionaryService.findOrCreateMpc(mpc);
+
+        userMessage.setMpc(mpcEntity);
+    }
+
+    public MessageStatus determineInitialStatus(Submission submission, List<PartInfo> partInfos, eu.domibus.api.model.ProcessingType processingType) {
+        if (isAutoSendExplicitlyFalse(submission) || hasPayloadsWithMissingContent(partInfos)) {
+            return MessageStatus.CREATED;
+        }
+        return messageExchangeService.getMessageStatusForProcessingType(processingType).getMessageStatus();
+    }
+
+    public boolean isAutoSendExplicitlyFalse(Submission submission) {
+        if (submission.getMessageProperties() == null) {
+            return false;
+        }
+        return submission.getMessageProperties().stream()
+                .anyMatch(p -> Submission.PROPERTY_AUTO_SEND_IF_COMPLETE.equals(p.getKey())
+                        && "false".equalsIgnoreCase(p.getValue()));
+    }
+
+    public boolean hasPayloadsWithMissingContent(List<PartInfo> partInfos) {
+        if (partInfos == null || partInfos.isEmpty()) {
+            return false;
+        }
+        return partInfos.stream().anyMatch(partInfo -> partInfo.getLength() == -1);
+    }
+
+    public static boolean hasContent(PartInfo partInfo) {
+        return partInfo.getPayloadDatahandler() != null && partInfo.getLength() != -1;
+    }
+
+    public void fillMDC(Submission submission) {
+        if (StringUtils.isNotEmpty(submission.getMessageId())) {
+            LOG.putMDC(DomibusLogger.MDC_MESSAGE_ID, submission.getMessageId());
+            LOG.debug("Add message ID to LOG MDC [{}]", submission.getMessageId());
+            LOG.putMDC(DomibusLogger.MDC_MESSAGE_ROLE, MSHRole.SENDING.name());
+        }
+    }
+
+    public void executeSaveMessage(Runnable saveOperation, String backendName, String messageId, LegConfiguration legConfiguration, List<PartInfo> partInfos) throws EbMS3Exception {
+        try {
+            saveOperation.run();
+        } catch (CompressionException exc) {
+            LOG.businessError(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_COMPRESSION_FAILURE, messageId);
+            throw EbMS3ExceptionBuilder.getInstance()
+                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0303)
+                    .message(exc.getMessage())
+                    .refToMessageId(messageId)
+                    .cause(exc)
+                    .mshRole(MSHRole.SENDING)
+                    .build();
+        } catch (InvalidPayloadSizeException e) {
+            final DomibusPayloadManagerSpi domibusPayloadManagerSpiForCurrentDomain = domibusPayloadManagerSpiProvider.getDomibusPayloadManagerSpiForCurrentDomain();
+
+            if (!domibusPayloadManagerSpiForCurrentDomain.arePayloadsStoredInDomibusDatabase() && !e.isPayloadSavedAsync()) {
+                //in case of Split&Join async payloads saving - PartInfo.getFileName will not point
+                //to internal storage folder so we will not delete them
+                partInfoService.clearFileSystemPayloadsPartInfo(partInfos);
+            }
+            LOG.businessError(DomibusMessageCode.BUS_PAYLOAD_INVALID_SIZE, legConfiguration.getPayloadProfile().getMaxSize(), legConfiguration.getPayloadProfile().getName());
+            throw EbMS3ExceptionBuilder.getInstance()
+                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0010)
+                    .message(e.getMessage())
+                    .refToMessageId(messageId)
+                    .cause(e)
+                    .mshRole(MSHRole.SENDING)
+                    .build();
+        } catch (DataIntegrityViolationException e) {
+            LOG.error("Could not persist message [{}]", messageId, e);
+            throw EbMS3ExceptionBuilder.getInstance()
+                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0004)
+                    .message("Could not persist message [" + messageId + "]. It could be that you are submitting a message with an id which already exists.")
+                    .refToMessageId(messageId)
+                    .cause(e)
+                    .mshRole(MSHRole.SENDING)
+                    .build();
+        }
+    }
+
 }
+

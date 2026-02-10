@@ -90,7 +90,7 @@ public class MessageExchangeServiceImplIT extends AbstractTomcatTestIT {
                 } catch (JMSException e) {
                     throw new RuntimeException(e);
                 }
-                sender.processPullRequest(mqMessage);
+                sender.processOutgoingPullRequest(mqMessage);
             }
         });
 

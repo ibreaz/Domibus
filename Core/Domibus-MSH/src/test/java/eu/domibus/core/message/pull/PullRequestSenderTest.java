@@ -115,7 +115,7 @@ class PullRequestSenderTest {
             result = messageExchangeConfiguration.getPmodeKey();
         }};
 
-        pullRequestSender.processPullRequest(map);
+        pullRequestSender.processOutgoingPullRequest(map);
 
         assertNull(MDC.get(domibusKey));
         assertNotNull(MDC.get(otherKey));
@@ -156,7 +156,7 @@ class PullRequestSenderTest {
             result = receiverParty;
         }};
 
-        pullRequestSender.processPullRequest(map);
+        pullRequestSender.processOutgoingPullRequest(map);
 
         new Verifications(){{
             Ebms3SignalMessage signalMessage;

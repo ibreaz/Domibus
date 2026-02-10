@@ -1,12 +1,12 @@
 package eu.domibus.ext.delegate.services.message;
 
+import eu.domibus.api.message.MessageLogInfo;
+import eu.domibus.api.message.MessagesLogService;
 import eu.domibus.api.model.MessageType;
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.security.AuthUtils;
 import eu.domibus.api.util.DateUtil;
-import eu.domibus.api.message.MessageLogInfo;
-import eu.domibus.api.message.MessagesLogService;
 import eu.domibus.common.ErrorResult;
 import eu.domibus.common.MSHRole;
 import eu.domibus.ext.delegate.mapper.MessageLogExtMapper;
@@ -45,15 +45,15 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
     private final AuthUtils authUtils;
     private final MessageRetrieverExtService messageRetrieverExtService;
     private final PartInfoService partInfoService;
-    
+
     private static final int DEFAULT_MESSAGES_SEARCH_INTERVAL_IN_MINUTES = 60;
 
     public MessageLogServiceDelegate(MessagesLogService messagesLogService,
-                                      MessageLogExtMapper messageLogExtMapper,
-                                      DateUtil dateUtil,
-                                      AuthUtils authUtils,
-                                      MessageRetrieverExtService messageRetrieverExtService,
-                                      PartInfoService partInfoService) {
+                                     MessageLogExtMapper messageLogExtMapper,
+                                     DateUtil dateUtil,
+                                     AuthUtils authUtils,
+                                     MessageRetrieverExtService messageRetrieverExtService,
+                                     PartInfoService partInfoService) {
         this.messagesLogService = messagesLogService;
         this.messageLogExtMapper = messageLogExtMapper;
         this.dateUtil = dateUtil;
@@ -73,12 +73,6 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
 
             // Create filters
             HashMap<String, Object> filters = messageLogExtMapper.createFilterMap(filter, dateUtil);
-
-            // Apply default time filters if requested and no time range specified
-//            if (Boolean.TRUE.equals(filter.getApplyDefaultFilters()) &&
-//                filter.getReceivedFrom() == null && filter.getReceivedTo() == null) {
-//                applyDefaultTimeFilter(filters);
-//            }
 
             // Query messages using cursor-based pagination
             MessageType messageType = parseMessageType(filter.getMessageType());
@@ -114,9 +108,9 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
 
             // Batch load attachments and errors if requested in fields
             if (!fields.isEmpty() && !messageLogs.isEmpty()) {
-                boolean loadAttachments = fields.contains("payload_info");
-                boolean loadErrors = fields.contains("errors") || fields.contains("failed") || fields.contains("restored");
-                
+                boolean loadAttachments = fields.contains(MessageLogExtService.FIELD_PAYLOAD_INFO);
+                boolean loadErrors = fields.contains(MessageLogExtService.FIELD_ERRORS) || fields.contains(MessageLogExtService.FIELD_FAILED) || fields.contains(MessageLogExtService.FIELD_RESTORED);
+
                 if (loadAttachments) {
                     enrichWithAttachmentsBatch(messageLogs);
                 }
@@ -127,7 +121,6 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
 
             MessageLogResultDTO result = new MessageLogResultDTO();
             result.setMessageLogEntries(messageLogs);
-//            result.setPage(filter.getPage());
             result.setPageSize(filter.getLimit());
 
             LOG.debug("Found [{}] messages matching filter", messageLogs.size());
@@ -160,8 +153,8 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
 
             // Lazy load attachments and errors if requested in fields
             if (fields != null && !fields.isEmpty()) {
-                boolean loadAttachments = fields.contains("payload_info");
-                boolean loadErrors = fields.contains("errors") || fields.contains("failed") || fields.contains("restored");
+                boolean loadAttachments = fields.contains(MessageLogExtService.FIELD_PAYLOAD_INFO);
+                boolean loadErrors = fields.contains(MessageLogExtService.FIELD_ERRORS) || fields.contains(MessageLogExtService.FIELD_FAILED) || fields.contains(MessageLogExtService.FIELD_RESTORED);
 
                 LOG.info("getMessage() entityId={} - fields={}, loadErrors={}", messageEntityId, fields, loadErrors);
 
@@ -198,57 +191,30 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
     }
 
     /**
-     * Apply default time filter (last 60 minutes)
-     */
-//    private void applyDefaultTimeFilter(HashMap<String, Object> filters) {
-//        java.util.Date now = new java.util.Date();
-//        java.util.Date fromDate = dateUtil.getDateMinutesAgo(DEFAULT_MESSAGES_SEARCH_INTERVAL_IN_MINUTES);
-//        filters.put("receivedFrom", fromDate);
-//        filters.put("receivedTo", now);
-//        LOG.debug("Applied default time filter: from [{}] to [{}]", fromDate, now);
-//    }
-
-    /**
      * Enrich MessageLogDTO with attachments (payload info) by lazy loading from message retriever.
      */
     private void enrichWithAttachments(MessageLogDTO log) {
         try {
             String messageId = log.getMessageId();
             String mshRole = log.getMshRole();
-            
+
             if (messageId == null) {
                 LOG.warn("Cannot load attachments: messageId is null");
                 return;
             }
-            
+
             MSHRole role = parseMSHRole(mshRole);
             if (role == null) {
                 LOG.warn("Cannot load attachments: invalid mshRole [{}]", mshRole);
                 return;
             }
-            
+
             // Browse message to get Submission with payloads
             Submission submission = messageRetrieverExtService.browseMessage(messageId, role);
-            
+
             if (submission != null && submission.getPayloads() != null) {
                 List<Attachment> attachments = submission.getPayloads().stream()
-                        .map(payload -> {
-                            Attachment attachment = new Attachment();
-                            attachment.setContentId(payload.getContentId());
-                            attachment.setMimeType(payload.getPayloadDatahandler() != null ? 
-                                    payload.getPayloadDatahandler().getContentType() : null);
-                            attachment.setDescription(payload.getDescription() != null ? 
-                                    payload.getDescription().getValue() : null);
-                            attachment.setInBody(payload.isInBody());
-                            
-                            // Calculate content status based on payload availability
-                            // Simplified logic: check if DataHandler has content
-                            // Future enhancement: check PartInfo.binaryData, fileName, file existence
-                            String status = determineContentStatus(payload);
-                            attachment.setContentStatus(status);
-                            
-                            return attachment;
-                        })
+                        .map(this::getAttachment)
                         .collect(Collectors.toList());
                 log.setAttachments(attachments);
                 LOG.debug("Loaded [{}] attachments for message [{}]", attachments.size(), messageId);
@@ -260,6 +226,24 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
         }
     }
 
+    private Attachment getAttachment(Submission.Payload payload) {
+        Attachment attachment = new Attachment();
+        attachment.setContentId(payload.getContentId());
+        attachment.setMimeType(payload.getPayloadDatahandler() != null ?
+                payload.getPayloadDatahandler().getContentType() : null);
+        attachment.setDescription(payload.getDescription() != null ?
+                payload.getDescription().getValue() : null);
+        attachment.setInBody(payload.isInBody());
+
+        // Calculate content status based on payload availability
+        // Simplified logic: check if DataHandler has content
+        // Future enhancement: check PartInfo.binaryData, fileName, file existence
+        String status = determineContentStatus(payload);
+        attachment.setContentStatus(status);
+
+        return attachment;
+    }
+
     /**
      * Enrich MessageLogDTO with error logs by lazy loading from message retriever.
      */
@@ -267,37 +251,23 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
         try {
             String messageId = log.getMessageId();
             String mshRole = log.getMshRole();
-            
+
             if (messageId == null) {
                 LOG.warn("Cannot load errors: messageId is null");
                 return;
             }
-            
+
             MSHRole role = parseMSHRole(mshRole);
             if (role == null) {
                 LOG.warn("Cannot load errors: invalid mshRole [{}]", mshRole);
                 return;
             }
-            
+
             List<? extends ErrorResult> errorResults = messageRetrieverExtService.getErrorsForMessage(messageId, role);
-            
+
             if (errorResults != null && !errorResults.isEmpty()) {
                 List<MessageError> errors = errorResults.stream()
-                        .map(errorResult -> {
-                            MessageError error = new MessageError();
-                            error.setId(errorResult.getEntityId());
-                            error.setErrorCode(errorResult.getErrorCode() != null ? 
-                                    errorResult.getErrorCode().getErrorCodeName() : null);
-                            error.setErrorDetail(errorResult.getErrorDetail());
-                            error.setTimestamp(errorResult.getTimestamp());
-                            error.setNotified(errorResult.getNotified());
-                            error.setMessageInErrorId(errorResult.getMessageInErrorId());
-                            error.setErrorSignalMessageId(errorResult.getErrorSignalMessageId());
-                            if(errorResult.getMshRole() != null) {
-                                error.setMshRole(errorResult.getMshRole().name());
-                            }
-                            return error;
-                        })
+                        .map(MessageLogServiceDelegate::getMessageError)
                         .collect(Collectors.toList());
                 log.setErrors(errors);
                 LOG.debug("Loaded [{}] errors for message [{}]", errors.size(), messageId);
@@ -307,6 +277,22 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
         } catch (Exception e) {
             LOG.error("Error loading errors for messageId [{}]: {}", log.getMessageId(), e.getMessage(), e);
         }
+    }
+
+    private static MessageError getMessageError(ErrorResult errorResult) {
+        MessageError error = new MessageError();
+        error.setId(errorResult.getEntityId());
+        error.setErrorCode(errorResult.getErrorCode() != null ?
+                errorResult.getErrorCode().getErrorCodeName() : null);
+        error.setErrorDetail(errorResult.getErrorDetail());
+        error.setTimestamp(errorResult.getTimestamp());
+        error.setNotified(errorResult.getNotified());
+        error.setMessageInErrorId(errorResult.getMessageInErrorId());
+        error.setErrorSignalMessageId(errorResult.getErrorSignalMessageId());
+        if (errorResult.getMshRole() != null) {
+            error.setMshRole(errorResult.getMshRole().name());
+        }
+        return error;
     }
 
     /**
@@ -321,11 +307,11 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
             return null;
         }
     }
-    
+
     /**
      * Determine content status for an attachment payload.
      * Returns "AVAILABLE" if content is present, "MISSING" otherwise.
-     * 
+     * <p>
      * Note: This is a simplified implementation for now.
      * Future enhancement: access PartInfo entity to check:
      * - binaryData != null → AVAILABLE (DATABASE mode)
@@ -343,7 +329,7 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
             // No DataHandler means content is missing
             return "MISSING";
         } catch (Exception e) {
-            LOG.warn("Error checking content status for payload [{}]: {}", 
+            LOG.warn("Error checking content status for payload [{}]: {}",
                     payload.getContentId(), e.getMessage());
             return "MISSING";
         }
@@ -360,17 +346,17 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
                     .map(MessageLogDTO::getEntityId)
                     .filter(Objects::nonNull)
                     .collect(Collectors.toList());
-            
+
             if (entityIds.isEmpty()) {
                 LOG.debug("No entity IDs to load attachments for");
                 return;
             }
-            
+
             // Batch load all PartInfos in a single query
             Map<Long, List<PartInfo>> partInfosByMessageId = partInfoService.findPartInfoForMessages(entityIds);
-            
+
             LOG.debug("Batch loaded attachments for [{}] messages", entityIds.size());
-            
+
             // Enrich each message log with its attachments
             messageLogs.forEach(log -> {
                 Long entityId = log.getEntityId();
@@ -382,7 +368,7 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
                     log.setAttachments(attachments);
                 }
             });
-            
+
         } catch (Exception e) {
             LOG.error("Error batch loading attachments: {}", e.getMessage(), e);
         }
@@ -396,11 +382,11 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
         attachment.setContentId(partInfo.getHref());
         attachment.setMimeType(partInfo.getMime());
         attachment.setInBody(partInfo.isInBody());
-        
+
         // Determine content status based on PartInfo
         String status = determineContentStatus(partInfo);
         attachment.setContentStatus(status);
-        
+
         return attachment;
     }
 
@@ -414,18 +400,17 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
             if (partInfo.getBinaryData() != null && partInfo.getBinaryData().length > 0) {
                 return "AVAILABLE";
             }
-            
+
             // Check if file exists (FILE_SYSTEM mode)
             if (partInfo.getFileName() != null && !partInfo.getFileName().isEmpty()) {
-                // File exists in file system
-                // TODO: Could add actual file existence check here
+                // File exists in a file system
                 return "AVAILABLE";
             }
-            
+
             // No content available
             return "MISSING";
         } catch (Exception e) {
-            LOG.warn("Error checking content status for PartInfo [{}]: {}", 
+            LOG.warn("Error checking content status for PartInfo [{}]: {}",
                     partInfo.getHref(), e.getMessage());
             return "MISSING";
         }

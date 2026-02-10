@@ -10,8 +10,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.HashMap;
 
-// Removed import: Constants are duplicated here since they're package-private in MessageLogResource
-
 /**
  * Mapper for message log entities and DTOs for plugin API.
  *

@@ -7,6 +7,7 @@ import eu.domibus.api.model.ServiceEntity;
 import eu.domibus.api.util.TsidUtil;
 import eu.domibus.core.dao.SingleValueDictionaryDao;
 import eu.domibus.core.message.dictionary.*;
+import eu.domibus.ext.services.MessageLogExtService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
@@ -154,9 +155,9 @@ public abstract class MessageLogInfoFilter {
                 return PROPS_TO_VALUE;
             case "conversationId":
                 return MESSAGE_COLLABORATION_INFO_CONVERSATION_ID;
-            case "failed":
+            case MessageLogExtService.FIELD_FAILED:
                 return LOG_FAILED;
-            case "restored":
+            case MessageLogExtService.FIELD_RESTORED:
                 return LOG_RESTORED;
             case "testMessage":
                 return MESSAGE_TEST_MESSAGE;

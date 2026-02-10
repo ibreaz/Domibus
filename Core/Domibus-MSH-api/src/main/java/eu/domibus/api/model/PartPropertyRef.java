@@ -20,7 +20,7 @@ public class PartPropertyRef implements Serializable {
     protected Long propertyId;
 
     @Id
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.LAZY, cascade = CascadeType.REMOVE)
     @JoinColumn(name = "PART_INFO_ID_FK")
     private PartInfo partInfo;
 

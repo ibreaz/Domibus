@@ -17,6 +17,26 @@ import java.util.List;
 public interface MessageLogExtService {
 
     /**
+     * Field name for retrieving payload information (attachments).
+     */
+    String FIELD_PAYLOAD_INFO = "payload_info";
+
+    /**
+     * Field name for retrieving error details.
+     */
+    String FIELD_ERRORS = "errors";
+
+    /**
+     * Field name for retrieving failed property.
+     */
+    String FIELD_FAILED = "failed";
+
+    /**
+     * Field name for retrieving restored property.
+     */
+    String FIELD_RESTORED = "restored";
+
+    /**
      * Finds and retrieves message logs based on the provided filter criteria.
      * The results are paginated using cursor-based pagination and include message count.
      * User permissions are taken into account when filtering messages.

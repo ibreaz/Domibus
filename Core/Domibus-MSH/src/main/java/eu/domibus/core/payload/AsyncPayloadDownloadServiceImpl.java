@@ -177,7 +177,7 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
             // Use InputStream to avoid loading full content into memory (streaming)
             try (InputStream inputStream = getDownloadInputStream(sourceUrl)) {
                 // Store content and trigger scheduling using an orchestrator
-                payloadUploadOrchestratorService.storePayloadAndSchedeIfReady(
+                payloadUploadOrchestratorService.storePayloadAndScheduleIfReady(
                         messageEntityId,
                         contentId,
                         inputStream,

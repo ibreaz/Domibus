@@ -7,6 +7,9 @@ import java.util.Map;
 
 /**
  * Service for querying message log information.
+ * <p>
+ * This interface is intended to be used by Plugins to retrieve message log details.
+ * It is distinct from the internal services used by the Domibus Admin Console.
  *
  * @author Ion Perpegel
  * @since 5.2

@@ -2,21 +2,14 @@ package eu.domibus.core.message;
 
 import eu.domibus.api.message.MessageSchedulingService;
 
-import eu.domibus.api.jms.JMSManager;
-import eu.domibus.api.jms.JmsMessage;
 import eu.domibus.api.model.*;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
-import eu.domibus.core.jms.DispatchMessageCreator;
-import eu.domibus.core.message.pull.PullMessageService;
+import eu.domibus.core.plugin.handler.MessageSubmitterHelper;
 import eu.domibus.core.pmode.provider.PModeProvider;
-import eu.domibus.jms.spi.InternalJMSConstants;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import jakarta.jms.Queue;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,38 +42,14 @@ public class MessageSchedulingServiceImpl implements MessageSchedulingService {
 
     private final UserMessageLogDefaultService userMessageLogService;
 
-    private final PModeProvider pModeProvider;
-
-    private final PullMessageService pullMessageService;
-
-    private final JMSManager jmsManager;
-
-    private final Queue sendMessageQueue;
-
-    private final Queue sendLargeMessageQueue;
-
-    protected final UserMessagePriorityService userMessagePriorityService;
-
-    private final UserMessageServiceHelper userMessageServiceHelper;
+    private final MessageSubmitterHelper messageSubmitterHelper;
 
     public MessageSchedulingServiceImpl(PartInfoService partInfoService,
                                         UserMessageLogDefaultService userMessageLogService,
-                                        @Lazy PModeProvider pModeProvider,
-                                        PullMessageService pullMessageService,
-                                        JMSManager jmsManager,
-                                        @Qualifier(InternalJMSConstants.SEND_MESSAGE_QUEUE) Queue sendMessageQueue,
-                                        @Qualifier(InternalJMSConstants.SEND_LARGE_MESSAGE_QUEUE) Queue sendLargeMessageQueue,
-                                        UserMessagePriorityService userMessagePriorityService,
-                                        UserMessageServiceHelper userMessageServiceHelper) {
+                                        MessageSubmitterHelper messageSubmitterHelper) {
         this.partInfoService = partInfoService;
         this.userMessageLogService = userMessageLogService;
-        this.pModeProvider = pModeProvider;
-        this.pullMessageService = pullMessageService;
-        this.jmsManager = jmsManager;
-        this.sendMessageQueue = sendMessageQueue;
-        this.sendLargeMessageQueue = sendLargeMessageQueue;
-        this.userMessagePriorityService = userMessagePriorityService;
-        this.userMessageServiceHelper = userMessageServiceHelper;
+        this.messageSubmitterHelper = messageSubmitterHelper;
     }
 
     @Override
@@ -131,29 +100,10 @@ public class MessageSchedulingServiceImpl implements MessageSchedulingService {
         // Pure executor: if this method is called, the caller has already decided to send
         // Policy checks (autoSend) are done by MessagePayloadManagementService
 
-        ProcessingType processingType = userMessageLog.getProcessingType();
-
         try {
-            MessageStatus targetStatus = (processingType == ProcessingType.PULL)
-                    ? MessageStatus.READY_TO_PULL
-                    : MessageStatus.SEND_ENQUEUED;
+            messageSubmitterHelper.submitScheduledMessage(userMessage, userMessageLog);
 
-            LOG.info("[Scheduling] Transitioning message [{}] from CREATED to [{}]", userMessage.getMessageId(), targetStatus);
-
-            userMessageLogService.updateUserMessageStatus(userMessage, userMessageLog, targetStatus);
-
-            MessageExchangeConfiguration exchangeConfig = pModeProvider.findUserMessageExchangeContext(
-                    userMessage, MSHRole.SENDING, processingType);
-            LegConfiguration legConfiguration = pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg());
-
-            if (MessageStatus.READY_TO_PULL != targetStatus) {
-                sendToDispatchQueue(userMessage, userMessageLog);
-            } else {
-                LOG.debug("[Scheduling] Message:[{}] add pull message lock", userMessage.getMessageId());
-                pullMessageService.addPullMessageLock(userMessage, userMessage.getPartyInfo().getToParty(), legConfiguration, userMessageLog);
-            }
-
-            LOG.info("[Scheduling] Scheduled message [{}] (status: [{}])", userMessage.getMessageId(), targetStatus);
+            LOG.info("[Scheduling] Scheduled message [{}]", userMessage.getMessageId());
             return true;
         } catch (EbMS3Exception e) {
             LOG.error("[Scheduling] Failed to schedule message [{}]: PMode configuration error", userMessage.getMessageId(), e);
@@ -162,28 +112,6 @@ public class MessageSchedulingServiceImpl implements MessageSchedulingService {
             LOG.error("[Scheduling] Failed to schedule message [{}]", userMessage.getMessageId(), e);
             throw new RuntimeException("Failed to schedule message: " + e.getMessage(), e);
         }
-    }
-    protected void sendToDispatchQueue(final UserMessage userMessage, final UserMessageLog userMessageLog) {
-        final JmsMessage jmsMessage = new DispatchMessageCreator(userMessage.getMessageId(), userMessage.getEntityId()).createMessage();
-        if (userMessage.isSplitAndJoin()) {
-            LOG.debug("[Scheduling] Sending message to sendLargeMessageQueue");
-            jmsMessage.setPriority(getPriority(userMessage));
-            jmsManager.sendMessageToQueue(jmsMessage, sendLargeMessageQueue);
-        } else {
-            jmsMessage.setPriority(getPriority(userMessage));
-            LOG.debug("[Scheduling] Sending message to sendMessageQueue");
-            jmsManager.sendMessageToQueue(jmsMessage, sendMessageQueue);
-        }
-
-        userMessageLog.setScheduled(new Date());
-        userMessageLogService.update(userMessageLog);
-    }
-
-    protected int getPriority(UserMessage userMessage) {
-        String service = userMessageServiceHelper.getService(userMessage);
-        String action = userMessageServiceHelper.getAction(userMessage);
-        Integer priority = userMessagePriorityService.getPriority(service, action);
-        return priority == null ? 4 : priority;
     }
 
     /**

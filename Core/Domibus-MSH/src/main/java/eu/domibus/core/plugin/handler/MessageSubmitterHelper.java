@@ -9,6 +9,7 @@ import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.Mpc;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
+import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.MessageExchangeService;
 import eu.domibus.core.message.MessagingService;
 import eu.domibus.core.message.UserMessageDefaultService;
@@ -70,6 +71,8 @@ public class MessageSubmitterHelper {
 
     private final DomibusPayloadManagerSpiProviderImpl domibusPayloadManagerSpiProvider;
 
+    private final PModeProvider pModeProvider;
+
     public MessageSubmitterHelper(UserMessageDefaultService userMessageService,
                                   PModeDefaultService pModeDefaultService, MessagingService messagingService,
                                   UserMessageLogDefaultService userMessageLogService,
@@ -79,7 +82,8 @@ public class MessageSubmitterHelper {
                                   DomibusPropertyProvider domibusPropertyProvider,
                                   MessageExchangeService messageExchangeService,
                                   PartInfoService partInfoService,
-                                  DomibusPayloadManagerSpiProviderImpl domibusPayloadManagerSpiProvider) {
+                                  DomibusPayloadManagerSpiProviderImpl domibusPayloadManagerSpiProvider,
+                                  PModeProvider pModeProvider) {
         this.userMessageService = userMessageService;
         this.pModeDefaultService = pModeDefaultService;
         this.messagingService = messagingService;
@@ -91,6 +95,7 @@ public class MessageSubmitterHelper {
         this.messageExchangeService = messageExchangeService;
         this.partInfoService = partInfoService;
         this.domibusPayloadManagerSpiProvider = domibusPayloadManagerSpiProvider;
+        this.pModeProvider = pModeProvider;
     }
 
     @Transactional
@@ -272,5 +277,19 @@ public class MessageSubmitterHelper {
         }
     }
 
+    public void submitScheduledMessage(UserMessage userMessage, UserMessageLog userMessageLog) throws EbMS3Exception {
+        ProcessingType processingType = userMessageLog.getProcessingType();
+        MessageStatus targetStatus = messageExchangeService.getMessageStatusForProcessingType(processingType).getMessageStatus();
+
+        LOG.info("[submitScheduledMessage] Transitioning message [{}] from CREATED to [{}]", userMessage.getMessageId(), targetStatus);
+
+        userMessageLogService.updateUserMessageStatus(userMessage, userMessageLog, targetStatus);
+
+        LegConfiguration legConfiguration = pModeProvider.getLegConfiguration(userMessage, MSHRole.SENDING, processingType);
+
+        scheduleForPushOrPull(userMessage, userMessageLog, legConfiguration, targetStatus);
+    }
+
 }
+
 

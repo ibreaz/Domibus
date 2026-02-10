@@ -19,7 +19,6 @@ import eu.domibus.core.ebms3.sender.EbMS3MessageBuilder;
 import eu.domibus.core.ebms3.ws.handler.AbstractFaultHandler;
 import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.core.exception.ConfigurationException;
-import eu.domibus.core.message.SoapService;
 import eu.domibus.core.message.TestMessageValidator;
 import eu.domibus.core.message.UserMessageDefaultService;
 import eu.domibus.core.message.UserMessageErrorCreator;
@@ -92,9 +91,6 @@ public class FaultInHandler extends AbstractFaultHandler {
     @Autowired
     private PModeProvider pModeProvider;
 
-    @Autowired
-    protected SoapService soapService;
-
     @Override
     public Set<QName> getHeaders() {
         return Collections.emptySet();
@@ -151,7 +147,7 @@ public class FaultInHandler extends AbstractFaultHandler {
     }
 
     EbMS3Exception getEBMS3Exception(Exception exception, String messageId) {
-        EbMS3Exception ebMS3Exception = null;
+        EbMS3Exception ebMS3Exception;
 
         Throwable cause = exception.getCause();
 
@@ -202,7 +198,7 @@ public class FaultInHandler extends AbstractFaultHandler {
 
 
                     final UserMessageExtException userMessageExtException = messageExtException;
-                    Ebms3ErrorExt ebmsError = userMessageExtException.getEbmsError();
+                    Ebms3ErrorExt ebmsError = ((UserMessageExtException) userMessageExtException.getCause()).getEbmsError();
                     if (ebmsError == null) {
                         LOG.debug("Creating ebms3 exception with EBMS_0004 code");
                         ebMS3Exception = EbMS3ExceptionBuilder.getInstance()
@@ -217,7 +213,7 @@ public class FaultInHandler extends AbstractFaultHandler {
 
                         ebMS3Exception = EbMS3ExceptionBuilder.getInstance()
                                 .origin(ebmsError.getOrigin())
-                                .errorCode(ebmsError.getErrorCode())
+                                .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0004)
                                 .message(ebmsError.getErrorDetail())
                                 .severity(ebmsError.getSeverity())
                                 .category(ebmsError.getCategory())

@@ -189,6 +189,8 @@ class MessageSubmitterImplTest {
             times = 1;
             domibusPropertyProvider.getBooleanProperty(anyString);
             times = 1;
+            messageSubmitterHelper.fillMDC(submission);
+            times = 1;
         }};
 
     }
@@ -280,9 +282,6 @@ class MessageSubmitterImplTest {
             backendConnectorService.isBackendConnectorEnabled(BACKEND);
             result = true;
 
-            submission.getMessageId();
-            result = "messageId";
-
             submission.getProcessingType();
             result = eu.domibus.plugin.ProcessingType.PUSH;
 
@@ -324,6 +323,8 @@ class MessageSubmitterImplTest {
             backendMessageValidator.validateSubmissionSending(submission);
             times = 1;
             errorLogService.createErrorLog((EbMS3Exception) any, MSHRole.SENDING, null);
+            times = 1;
+            messageSubmitterHelper.fillMDC(submission);
             times = 1;
 
         }};
@@ -373,6 +374,9 @@ class MessageSubmitterImplTest {
             times = 1;
 
             domibusPropertyProvider.getBooleanProperty(anyString);
+            times = 1;
+
+            messageSubmitterHelper.fillMDC(submission);
             times = 1;
         }};
 

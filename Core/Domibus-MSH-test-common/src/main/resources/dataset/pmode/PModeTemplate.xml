@@ -60,14 +60,18 @@
 			<property name="finalRecipientProperty"
 					key="finalRecipient"
 					datatype="string"
-					required="true"/>
-			<propertySet name="ecodexPropertySet">
+					required="true"/>		<property name="autoSendIfComplete"
+				key="autoSendIfComplete"
+				datatype="boolean"
+				required="false"/>			<propertySet name="ecodexPropertySet">
 				<propertyRef property="finalRecipientProperty"/>
 				<propertyRef property="originalSenderProperty"/>
+				<propertyRef property="autoSendIfComplete"/>
 			</propertySet>
 			<propertySet name="eDeliveryPropertySet">
 				<propertyRef property="finalRecipientProperty"/>
 				<propertyRef property="originalSenderProperty"/>
+				<propertyRef property="autoSendIfComplete"/>
 			</propertySet>
 		</properties>
 		<payloadProfiles>

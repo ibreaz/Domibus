@@ -1,6 +1,8 @@
 package eu.domibus.core.message.signal;
+import eu.domibus.api.message.MessageLogInfo;
 
 import eu.domibus.core.message.MessageLogInfoFilter;
+import eu.domibus.ext.services.MessageLogExtService;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
@@ -24,8 +26,8 @@ public class SignalMessageLogInfoFilter extends MessageLogInfoFilter {
         switch (originalColumn) {
             case "conversationId":
             case "notificationStatus":
-            case "failed":
-            case "restored":
+            case MessageLogExtService.FIELD_FAILED:
+            case MessageLogExtService.FIELD_RESTORED:
             case "sendAttempts":
             case "sendAttemptsMax":
             case "nextAttempt":
@@ -53,7 +55,8 @@ public class SignalMessageLogInfoFilter extends MessageLogInfoFilter {
 
     @Override
     public String getFilterMessageLogQuery(String column, boolean asc, Map<String, Object> filters, List<String> fields) {
-        String query = "select new eu.domibus.core.message.MessageLogInfo(" +
+        String query = "select new eu.domibus.api.message.MessageLogInfo(" +
+                "log.entityId," +
                 "signal.signalMessageId," +
                 LOG_MESSAGE_STATUS + ".entityId," +
                 LOG_MSH_ROLE + ".entityId," +

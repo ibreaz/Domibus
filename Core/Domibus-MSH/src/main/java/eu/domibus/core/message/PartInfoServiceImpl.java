@@ -10,15 +10,19 @@ import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.payload.encryption.PayloadEncryptionService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.spring.SpringContextProvider;
-import eu.domibus.api.util.TsidUtil;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
+import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
+import eu.domibus.core.payload.persistence.PayloadPersistence;
 import eu.domibus.core.payload.persistence.PayloadPersistenceHelper;
-import eu.domibus.core.spi.util.DeleteFolderResult;
+import eu.domibus.core.plugin.handler.BackendMessageValidator;
+import eu.domibus.core.plugin.notification.BackendNotificationService;
+import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.spi.payload.DomibusPayloadManagerSpi;
+import eu.domibus.core.spi.util.DeleteFolderResult;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
@@ -64,7 +68,14 @@ public class PartInfoServiceImpl implements PartInfoService {
     private final DomibusPayloadManagerSpiProviderImpl domibusPayloadManagerSpiProvider;
 
     protected final PayloadPersistenceHelper payloadPersistenceHelper;
-    private final TsidUtil tsidUtil;
+    private final PModeProvider pModeProvider;
+    private final BackendMessageValidator backendMessageValidator;
+    private final BackendNotificationService backendNotificationService;
+    private final UserMessageLogDao userMessageLogDao;
+    private final PayloadPersistence payloadPersistence;
+    private final UserMessageLogDefaultService userMessageLogService;
+    private final ErrorLogService errorLogService;
+    private final PartInfoNotificationHelper partInfoNotificationHelper;
 
     public PartInfoServiceImpl(
             PartInfoDao partInfoDao,
@@ -72,13 +83,27 @@ public class PartInfoServiceImpl implements PartInfoService {
             DomibusPropertyProvider domibusPropertyProvider,
             DomibusPayloadManagerSpiProviderImpl domibusPayloadManagerSpiProvider,
             PayloadPersistenceHelper payloadPersistenceHelper,
-            TsidUtil tsidUtil) {
+            PModeProvider pModeProvider,
+            BackendMessageValidator backendMessageValidator,
+            BackendNotificationService backendNotificationService,
+            UserMessageLogDao userMessageLogDao,
+            PayloadPersistence payloadPersistence,
+            UserMessageLogDefaultService userMessageLogService,
+            ErrorLogService errorLogService,
+            PartInfoNotificationHelper partInfoNotificationHelper) {
         this.partInfoDao = partInfoDao;
         this.domainContextProvider = domainContextProvider;
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.domibusPayloadManagerSpiProvider = domibusPayloadManagerSpiProvider;
         this.payloadPersistenceHelper = payloadPersistenceHelper;
-        this.tsidUtil = tsidUtil;
+        this.pModeProvider = pModeProvider;
+        this.backendMessageValidator = backendMessageValidator;
+        this.backendNotificationService = backendNotificationService;
+        this.userMessageLogDao = userMessageLogDao;
+        this.payloadPersistence = payloadPersistence;
+        this.userMessageLogService = userMessageLogService;
+        this.errorLogService = errorLogService;
+        this.partInfoNotificationHelper = partInfoNotificationHelper;
     }
 
     @Override
@@ -110,6 +135,23 @@ public class PartInfoServiceImpl implements PartInfoService {
     @Transactional
     public List<PartInfo> findPartInfo(long entityId) {
         return partInfoDao.findPartInfoByUserMessageEntityId(entityId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.Map<Long, List<PartInfo>> findPartInfoForMessages(List<Long> messageEntityIds) {
+        if (messageEntityIds == null || messageEntityIds.isEmpty()) {
+            return java.util.Collections.emptyMap();
+        }
+
+        // Fetch all PartInfos in a single query
+        List<PartInfo> allPartInfos = partInfoDao.findPartInfoByUserMessageEntityIds(messageEntityIds);
+
+        // Group by message entity ID
+        return allPartInfos.stream()
+                .collect(java.util.stream.Collectors.groupingBy(
+                        partInfo -> partInfo.getUserMessage().getEntityId()
+                ));
     }
 
     @Override
@@ -287,8 +329,12 @@ public class PartInfoServiceImpl implements PartInfoService {
             /* Create payload data handler from binaryData (byte[]) */
             byte[] binaryData = partInfo.getBinaryData();
             if (binaryData == null) {
-                LOG.debug("Payload is empty!");
-                partInfo.setPayloadDatahandler(null);
+                LOG.debug("Payload binaryData is null for href=[{}]", partInfo.getHref());
+                // Don't overwrite existing dataHandler - it may have been set by the plugin
+                if (partInfo.getPayloadDatahandler() == null) {
+                    LOG.debug("Payload dataHandler is also null - setting to null");
+                    partInfo.setPayloadDatahandler(null);
+                }
             } else {
                 DataSource dataSource = new ByteArrayDataSource(binaryData, partInfo.getMime());
                 createPayloadDataHandler(partInfo, dataSource);
@@ -315,7 +361,7 @@ public class PartInfoServiceImpl implements PartInfoService {
         }
         Domain currentDomain = domainContextProvider.getCurrentDomain();
         for (DatabasePartition databasePartition : toDeletePartition) {
-            String payloadFolder = getPayloadFolder(databasePartition.getHighValue());
+            String payloadFolder = payloadPersistenceHelper.getPayloadFolder(databasePartition.getHighValue());
             //All payload are saved in a unique folder per hour similar to the partition segregation.
             DeleteFolderResult deleteFolderResult = domibusPayloadManagerSpiForCurrentDomain.deleteFolder(currentDomain.getCode(), payloadFolder);
             if (deleteFolderResult.getResult() == null || deleteFolderResult.getResult() != DeleteFolderResult.Result.OK) {
@@ -335,32 +381,18 @@ public class PartInfoServiceImpl implements PartInfoService {
     /**
      * For a partition holding messages between 13h and 13h59, the databasePartitionHighValue will be 14h
      * We subtract one, to find the name of the folder: 13.
+     *
      * @param databasePartitionHighValue TSID
      * @return folder name associated with the partition (YYYY/MM/dd/HH/)
      */
     @Override
     public String getPayloadFolder(long databasePartitionHighValue) {
-        ZonedDateTime currentDate = tsidUtil.getZonedDateTimeFromTsid(databasePartitionHighValue).minusHours(1L);
-        return getPayloadFolder(currentDate);
+        return payloadPersistenceHelper.getPayloadFolder(databasePartitionHighValue);
     }
 
     @Override
     public String getPayloadFolder(ZonedDateTime currentDate) {
-        return currentDate.getYear() + "/" +
-                padLeft(currentDate.getMonthValue()) + "/" +
-                padLeft(currentDate.getDayOfMonth()) + "/" +
-                padLeft(currentDate.getHour()) + "/";
-    }
-
-    /**
-     * 1  -> 01
-     * 12 -> 12
-     *
-     * @param i could be a month, day or hour
-     * @return {@param i} left padded with '0'
-     */
-    protected String padLeft(int i) {
-        return StringUtils.leftPad(i + "", 2, "0");
+        return payloadPersistenceHelper.getPayloadFolder(currentDate);
     }
 
     private void createPayloadDataHandler(PartInfo partInfo, DataSource fsDataSource) {
@@ -426,4 +458,164 @@ public class PartInfoServiceImpl implements PartInfoService {
             payloadPersistenceHelper.validatePayloadSize(partInfo, false);
         }
     }
+
+    @Override
+    @Transactional
+    public void storePayloadContent(UserMessage userMessage, String cid, java.io.InputStream content, String mimeType, PayloadType payloadType) {
+        storePayloadContent(userMessage, cid, new DataSource() {
+            @Override
+            public java.io.InputStream getInputStream() {
+                return content;
+            }
+
+            @Override
+            public java.io.OutputStream getOutputStream() throws java.io.IOException {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public String getContentType() {
+                return mimeType;
+            }
+
+            @Override
+            public String getName() {
+                return "payload";
+            }
+        }, mimeType, payloadType);
+    }
+
+    private void storePayloadContent(UserMessage userMessage, String cid, DataSource dataSource, String mimeType, PayloadType payloadType) {
+        Long messageEntityId = userMessage.getEntityId();
+        LOG.info("Storing payload content for messageEntityId=[{}], cid=[{}], payloadType=[{}]", messageEntityId, cid, payloadType);
+
+        // Find the PartInfo
+        final PartInfo partInfo = findPartInfo(messageEntityId, cid);
+        if (partInfo == null) {
+            throw new IllegalArgumentException("Payload with contentId [" + cid + "] not found for message [" + messageEntityId + "]");
+        }
+
+        // Declare variables before try block so they're available in catch
+        LegConfiguration legConfiguration = null;
+        String backendName = null;
+        UserMessageLog userMessageLog = null;
+
+        try {
+            // Create DataHandler with content
+            final DataHandler dataHandler = new DataHandler(dataSource);
+            partInfo.setPayloadDatahandler(dataHandler);
+            if (StringUtils.isNotBlank(mimeType)) {
+                partInfo.setMime(mimeType);
+            }
+
+            // Get LegConfiguration and backend name
+            userMessageLog = userMessageLogDao.findByEntityId(userMessage.getEntityId());
+            if (userMessageLog == null) {
+                throw new IllegalArgumentException("UserMessageLog not found for message [" + messageEntityId + "]");
+            }
+            final MessageExchangeConfiguration exchangeConfig = pModeProvider.findUserMessageExchangeContext(
+                    userMessage, userMessageLog.getMshRole().getRole(), userMessageLog.getProcessingType());
+            legConfiguration = pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg());
+            backendName = userMessageLogService.getBackendNameForMessage(userMessage);
+
+            // Apply payload profile from PMode - sets maxSize and validates profile constraints
+            // This must happen BEFORE storage so validatePayloadSize() can check the limit
+            try {
+                applyPayloadProfileFromPMode(userMessage, cid, partInfo);
+            } catch (Exception e) {
+                LOG.error("Payload profile validation failed for messageEntityId=[{}], cid=[{}]: {}", messageEntityId, cid, e.getMessage(), e);
+                throw new RuntimeException("Payload profile validation failed: " + e.getMessage(), e);
+            }
+
+            // Call native Domibus flow
+            eu.domibus.common.PayloadType pluginPayloadType = eu.domibus.common.PayloadType.valueOf(payloadType.name());
+            payloadPersistence.storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, pluginPayloadType);
+
+            LOG.debug("Successfully stored payload content using native Domibus flow: length=[{}], encrypted=[{}]",
+                    partInfo.getLength(), partInfo.getEncrypted());
+
+            // Send PayloadProcessedEvent for MANUAL_UPLOAD and FILE_REFERENCE
+            // For INLINE payloads, notification was already sent by PayloadPersistenceImpl
+            if (payloadType == PayloadType.MANUAL_UPLOAD || payloadType == PayloadType.FILE_REFERENCE) {
+                boolean asyncNotif = legConfiguration != null && BooleanUtils.toBoolean(legConfiguration.isAsyncNotification());
+                backendNotificationService.notifyPayloadProcessed(userMessage, null, partInfo, backendName, asyncNotif, payloadType);
+                LOG.debug("Sent PayloadProcessedEvent for {} after DB commit", payloadType);
+            }
+
+        } catch (Exception e) {
+            LOG.error("Failed to store payload content for messageEntityId=[{}], cid=[{}]: {}", messageEntityId, cid, e.getMessage(), e);
+
+            // Create an error log entry and send a notification event for upload failure
+            try {
+                if (userMessageLog != null) {
+                    String errorDetail = String.format("Failed to upload attachment [contentId=%s]: %s", cid, e.getMessage());
+                    errorLogService.createErrorLog(userMessage.getMessageId(), ErrorCode.EBMS_0004, errorDetail,
+                            userMessageLog.getMshRole().getRole(), userMessage);
+
+                    // Send a notification event with an error message via helper service
+                    boolean asyncNotif = legConfiguration != null && BooleanUtils.toBoolean(legConfiguration.isAsyncNotification());
+                    partInfoNotificationHelper.sendPayloadUploadFailedEvent(userMessage, cid, userMessageLog.getBackend(), e.getMessage(), asyncNotif);
+                }
+            } catch (Exception ex) {
+                LOG.warn("Failed to create error log entry for upload failure of messageEntityId=[{}], cid=[{}]: {}",
+                        messageEntityId, cid, ex.getMessage());
+            }
+
+            throw new RuntimeException("Failed to store payload content: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean areAllPayloadsUploaded(Long messageEntityId) {
+        List<PartInfo> partInfos = findPartInfo(messageEntityId);
+        if (CollectionUtils.isEmpty(partInfos)) {
+            LOG.debug("No payloads found for message [{}]", messageEntityId);
+            return true; // No payloads mean nothing to upload
+        }
+
+        for (PartInfo partInfo : partInfos) {
+            // Check if payload has content (either binary data or file reference)
+            // length is primitive long, 0 means no content
+            boolean hasContent = partInfo.getLength() > 0
+                    || partInfo.getBinaryData() != null
+                    || StringUtils.isNotBlank(partInfo.getFileName());
+            if (!hasContent) {
+                LOG.debug("Payload [{}] for message [{}] has no content yet", partInfo.getHref(), messageEntityId);
+                return false;
+            }
+        }
+        LOG.debug("All [{}] payloads for message [{}] have content", partInfos.size(), messageEntityId);
+        return true;
+    }
+
+    /**
+     * Apply payload profile constraints from PMode configuration to partInfo.
+     * This sets maxSize on partInfo so that subsequent storage can validate the size.
+     * Must be called BEFORE storing the payload.
+     */
+    private void applyPayloadProfileFromPMode(UserMessage userMessage, String cid, PartInfo partInfo) throws EbMS3Exception {
+        Long messageEntityId = userMessage.getEntityId();
+        LOG.debug("Applying payload profile from PMode: messageEntityId=[{}], cid=[{}]", messageEntityId, cid);
+
+        try {
+            // Get PMode configuration
+            MessageExchangeConfiguration config = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING,
+                    ProcessingType.PUSH, null, null);
+            LegConfiguration legConfig = pModeProvider.getLegConfigurationByName(config.getLeg());
+
+            // Validate payload profile and set maxSize from PMode
+            List<PartInfo> singlePartInfo = java.util.Collections.singletonList(partInfo);
+            backendMessageValidator.validatePayloadProfile(userMessage, singlePartInfo, legConfig);
+
+            LOG.debug("Payload profile applied: cid=[{}], maxSize set to [{}]",
+                    cid, partInfo.getMaxSize());
+        } catch (EbMS3Exception e) {
+            LOG.error("Payload profile validation failed: cid=[{}]", cid, e);
+            throw e;
+        } catch (Exception e) {
+            throw new RuntimeException("Validation failed: " + e.getMessage(), e);
+        }
+    }
+
 }

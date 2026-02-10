@@ -42,6 +42,24 @@ public class PartInfoDao extends BasicDao<PartInfo> {
         return partInfos;
     }
 
+    /**
+     * Find PartInfo for multiple messages in a single batch query.
+     * 
+     * @param userMessageEntityIds list of message entity IDs
+     * @return list of all PartInfos for the given messages
+     */
+    public List<PartInfo> findPartInfoByUserMessageEntityIds(final List<Long> userMessageEntityIds) {
+        if (userMessageEntityIds == null || userMessageEntityIds.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        
+        final TypedQuery<PartInfo> query = this.em.createNamedQuery("PartInfo.findPartInfosByUserMessageEntityIds", PartInfo.class);
+        query.setParameter("ENTITY_IDS", userMessageEntityIds);
+        List<PartInfo> partInfos = query.getResultList();
+        partInfos.forEach(this::setPartProperties);
+        return partInfos;
+    }
+
     public PartInfo findPartInfoByUserMessageEntityIdAndCid(final Long userMessageEntityId, String cid) {
         final TypedQuery<PartInfo> query = this.em.createNamedQuery("PartInfo.findPartInfoByUserMessageEntityIdAndCid", PartInfo.class);
         query.setParameter("ENTITY_ID", userMessageEntityId);

@@ -3077,7 +3077,6 @@
         </createTable>
         <addUniqueConstraint columnNames="MESSAGE_ENTITY_ID" constraintName="UK_MESSAGES_TO_RESEND_ENTITY_ID" tableName="TB_MESSAGES_TO_RESEND"/>
     </changeSet>
-
     <changeSet dbms="oracle" author="idragusa" id="EDELIVERY-10924">
         <sql>
             DROP INDEX IDX_USER_LOG_RECEIVED;

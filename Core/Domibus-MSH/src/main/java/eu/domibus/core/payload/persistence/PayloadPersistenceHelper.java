@@ -2,15 +2,16 @@ package eu.domibus.core.payload.persistence;
 
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.multitenancy.DomainContextProvider;
-import eu.domibus.api.payload.encryption.PayloadEncryptionService;
-import eu.domibus.api.property.DomibusConfigurationService;
+import eu.domibus.api.util.TsidUtil;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.PayloadProfile;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import jakarta.validation.constraints.NotNull;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
-import jakarta.validation.constraints.NotNull;
+import java.time.ZonedDateTime;
 
 /**
  * @author Cosmin Baciu
@@ -21,25 +22,18 @@ public class PayloadPersistenceHelper {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(PayloadPersistenceHelper.class);
 
-    protected final DomainContextProvider domainContextProvider;
+    protected final TsidUtil tsidUtil;
 
-    protected final DomibusConfigurationService domibusConfigurationService;
-    protected final PayloadEncryptionService payloadEncryptionService;
-
-    public PayloadPersistenceHelper(DomainContextProvider domainContextProvider,
-                                    DomibusConfigurationService domibusConfigurationService,
-                                    PayloadEncryptionService payloadEncryptionService) {
-        this.domainContextProvider = domainContextProvider;
-        this.domibusConfigurationService = domibusConfigurationService;
-        this.payloadEncryptionService = payloadEncryptionService;
+    public PayloadPersistenceHelper(TsidUtil tsidUtil) {
+        this.tsidUtil = tsidUtil;
     }
 
     /**
      * Validates the payload (partInfo) size
      * Disabled if maxSize not defined in {@link PayloadProfile}
      *
-     * @param legConfiguration holding the {@link PayloadProfile}
-     * @param totalLength sum of all the {@link eu.domibus.api.model.PartInfo}
+     * @param legConfiguration    holding the {@link PayloadProfile}
+     * @param totalLength         sum of all the {@link eu.domibus.api.model.PartInfo}
      * @param isPayloadSavedAsync true is the payload was saved asynchronously, false by default
      * @throws InvalidPayloadSizeException Exception thrown if payload size is greater than the maxSize defined in PMode
      */
@@ -68,7 +62,7 @@ public class PayloadPersistenceHelper {
      * Validates the payload (partInfo) size
      * Disabled if maxSize not defined in {@link eu.domibus.common.model.configuration.Payload}
      *
-     * @param partInfo payload of the userMessage
+     * @param partInfo            payload of the userMessage
      * @param isPayloadSavedAsync true is the payload was saved asynchronously, false by default
      * @throws InvalidPayloadSizeException Exception thrown if payload size is greater than the maxSize defined in PMode
      */
@@ -85,5 +79,28 @@ public class PayloadPersistenceHelper {
             throw new InvalidPayloadSizeException("Payload size [" + length + " b] is greater than the maximum value " +
                     "defined [" + maxSize + " kb] for payload [" + partInfo.getHref() + "]", isPayloadSavedAsync);
         }
+    }
+
+    public String getPayloadFolder(long databasePartitionHighValue) {
+        ZonedDateTime currentDate = tsidUtil.getZonedDateTimeFromTsid(databasePartitionHighValue).minusHours(1L);
+        return getPayloadFolder(currentDate);
+    }
+
+    public String getPayloadFolder(ZonedDateTime currentDate) {
+        return currentDate.getYear() + "/" +
+                padLeft(currentDate.getMonthValue()) + "/" +
+                padLeft(currentDate.getDayOfMonth()) + "/" +
+                padLeft(currentDate.getHour()) + "/";
+    }
+
+    /**
+     * 1  -> 01
+     * 12 -> 12
+     *
+     * @param i could be a month, day or hour
+     * @return {@param i} left padded with '0'
+     */
+    protected String padLeft(int i) {
+        return StringUtils.leftPad(i + "", 2, "0");
     }
 }

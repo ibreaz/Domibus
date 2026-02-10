@@ -27,6 +27,27 @@ public class Submission {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(Submission.class);
 
+    /**
+     * Message property name for auto-send control flag.
+     * When set to "true", message is automatically submitted when all payloads are ready.
+     */
+    public static final String PROPERTY_AUTO_SEND_IF_COMPLETE = "autoSendIfComplete";
+    
+    /**
+     * String value representing boolean true for message properties.
+     */
+    public static final String VALUE_TRUE = "true";
+
+    /**
+     * Field name for metadata in query results.
+     */
+    public static final String FIELD_METADATA = "metadata";
+    
+    /**
+     * Field name for attachments in query results.
+     */
+    public static final String FIELD_ATTACHMENTS = "attachments";
+
     private final Set<Submission.Party> fromParties = new HashSet<>();
     private final Set<Submission.Party> toParties = new HashSet<>();
     //TODO: MessageProperties have an optional attribute type which is not covered yet

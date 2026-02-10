@@ -140,6 +140,13 @@ import java.util.Date;
                         "and uml.modificationTime is not null                                                           " +
                         "and uml.modificationTime < :DATE                                                               " +
                         "and ((:EARCHIVE_IS_ACTIVE = true and uml.archived is not null) or :EARCHIVE_IS_ACTIVE = false)"),
+        @NamedQuery(name = "UserMessageLog.findCreatedUserMessagesOlderThan",
+                query = "SELECT new eu.domibus.api.model.UserMessageLogDto(um.entityId,um.messageId,uml.backend,um.action.value, um.service.type, um.service.value)" +
+                        "FROM UserMessageLog uml                                                                        " +
+                        "INNER JOIN uml.userMessage um                                                                  " +
+                        "where uml.messageStatus = :MSG_STATUS                                                          " +
+                        "and um.timestamp is not null                                                                   " +
+                        "and um.timestamp < :DATE                                                                       "),
         @NamedQuery(name = "UserMessageLog.findAllMessages",
                 query = "SELECT um.entityId                 as " + UserMessageLogDto.ENTITY_ID + "             ,     " +
                         "       um.messageId                as " + UserMessageLogDto.MESSAGE_ID + "            ,     " +

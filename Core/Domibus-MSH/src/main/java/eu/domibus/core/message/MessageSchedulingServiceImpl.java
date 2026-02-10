@@ -1,0 +1,132 @@
+package eu.domibus.core.message;
+
+import eu.domibus.api.message.MessageSchedulingService;
+
+import eu.domibus.api.model.*;
+import eu.domibus.api.payload.PartInfoService;
+import eu.domibus.common.model.configuration.LegConfiguration;
+import eu.domibus.core.ebms3.EbMS3Exception;
+import eu.domibus.core.plugin.handler.MessageSubmitterHelper;
+import eu.domibus.core.pmode.provider.PModeProvider;
+import eu.domibus.logging.DomibusLogger;
+import eu.domibus.logging.DomibusLoggerFactory;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Date;
+
+/**
+ * Service implementation for scheduling messages.
+ * <p>
+ * This class is responsible for checking if a message is ready to be scheduled and performing the transition
+ * to the sending queue (for push) or ready status (for pull).
+ * <p>
+ * It was introduced to handle scenarios where message scheduling must be deferred until specific conditions are met,
+ * such as ensuring all payloads are fully uploaded when the "autoSendIfComplete" feature is used.
+ * This separation allows for asynchronous payload uploads and ensures that messages are only dispatched
+ * when all their parts are available and validated.
+ *
+ * @author Ion Perpegel
+ * @since 5.2
+ */
+@Service
+public class MessageSchedulingServiceImpl implements MessageSchedulingService {
+
+    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(MessageSchedulingServiceImpl.class);
+
+    private static final String PROPERTY_AUTO_SEND_IF_COMPLETE = "autoSendIfComplete";
+    private static final String VALUE_TRUE = "true";
+
+    private final PartInfoService partInfoService;
+
+    private final UserMessageLogDefaultService userMessageLogService;
+
+    private final MessageSubmitterHelper messageSubmitterHelper;
+
+    public MessageSchedulingServiceImpl(PartInfoService partInfoService,
+                                        UserMessageLogDefaultService userMessageLogService,
+                                        MessageSubmitterHelper messageSubmitterHelper) {
+        this.partInfoService = partInfoService;
+        this.userMessageLogService = userMessageLogService;
+        this.messageSubmitterHelper = messageSubmitterHelper;
+    }
+
+    @Override
+    public void scheduleIfAutoSendEnabled(UserMessage userMessage) {
+        Long messageEntityId = userMessage.getEntityId();
+        if (isAutoSendEnabled(userMessage)) {
+            LOG.info("[Scheduling] Auto-send is enabled. Triggering schedule check for message [{}]", messageEntityId);
+            try {
+                boolean scheduled = scheduleIfAllPayloadsReady(userMessage);
+                if (scheduled) {
+                    LOG.info("[Scheduling] Message auto-scheduled for sending: messageEntityId=[{}]", messageEntityId);
+                } else {
+                    LOG.debug("[Scheduling] Message not scheduled yet (some payloads still missing): messageEntityId=[{}]", messageEntityId);
+                }
+            } catch (Exception e) {
+                LOG.warn("[Scheduling] Failed to schedule message: messageEntityId=[{}], error=[{}]",
+                        messageEntityId, e.getMessage(), e);
+                // Don't throw - payload storage succeeded, scheduling failure is non-critical
+            }
+        } else {
+            LOG.debug("[Scheduling] Auto-send is disabled for message [{}].", messageEntityId);
+        }
+    }
+
+    @Override
+    @Transactional
+    public boolean scheduleIfAllPayloadsReady(UserMessage userMessage) {
+        Long messageEntityId = userMessage.getEntityId();
+        LOG.info("[Scheduling] Checking if all payloads ready for message [{}]", messageEntityId);
+
+        if (!partInfoService.areAllPayloadsUploaded(messageEntityId)) {
+            LOG.info("[Scheduling] Not all payloads ready for message [{}], skipping", messageEntityId);
+            return false;
+        }
+
+        UserMessageLog userMessageLog = userMessageLogService.findByEntityId(messageEntityId);
+        if (userMessageLog == null) {
+            LOG.warn("[Scheduling] UserMessageLog not found for message [{}]", messageEntityId);
+            return false;
+        }
+
+        MessageStatus currentStatus = userMessageLog.getMessageStatus();
+        if (currentStatus != MessageStatus.CREATED) {
+            LOG.debug("[Scheduling] Message [{}] not in CREATED (current: [{}]), skipping", messageEntityId, currentStatus);
+            return false;
+        }
+
+        // Pure executor: if this method is called, the caller has already decided to send
+        // Policy checks (autoSend) are done by MessagePayloadManagementService
+
+        try {
+            messageSubmitterHelper.submitScheduledMessage(userMessage, userMessageLog);
+
+            LOG.info("[Scheduling] Scheduled message [{}]", userMessage.getMessageId());
+            return true;
+        } catch (EbMS3Exception e) {
+            LOG.error("[Scheduling] Failed to schedule message [{}]: PMode configuration error", userMessage.getMessageId(), e);
+            return false;
+        } catch (Exception e) {
+            LOG.error("[Scheduling] Failed to schedule message [{}]", userMessage.getMessageId(), e);
+            throw new RuntimeException("Failed to schedule message: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Checks if autoSendIfComplete is enabled for the message by reading the message property.
+     * If the property is not set or set to false, automatic sending is disabled.
+     *
+     * @param userMessage the message to check
+     * @return true if autoSendIfComplete property is set to "true", false otherwise
+     */
+    private boolean isAutoSendEnabled(UserMessage userMessage) {
+        if (userMessage == null || userMessage.getMessageProperties() == null) {
+            return false;
+        }
+        return userMessage.getMessageProperties().stream()
+                .anyMatch(p -> PROPERTY_AUTO_SEND_IF_COMPLETE.equalsIgnoreCase(p.getName())
+                        && VALUE_TRUE.equalsIgnoreCase(p.getValue()));
+    }
+}

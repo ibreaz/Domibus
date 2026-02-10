@@ -1,5 +1,6 @@
 package eu.domibus.core.message;
 
+import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.api.model.DomibusBaseEntity;
 import eu.domibus.core.dao.ListDao;
 import jakarta.persistence.TypedQuery;

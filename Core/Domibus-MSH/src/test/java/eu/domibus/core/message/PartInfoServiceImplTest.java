@@ -55,13 +55,39 @@ public class PartInfoServiceImplTest {
     @Injectable
     private TsidUtil tsidUtil;
 
+    @Injectable
+    private UserMessageDao userMessageDao;
+
+    @Injectable
+    protected eu.domibus.core.pmode.provider.PModeProvider pModeProvider;
+
+    @Injectable
+    protected eu.domibus.core.plugin.handler.BackendMessageValidator backendMessageValidator;
+
+    @Injectable
+    protected eu.domibus.core.plugin.notification.BackendNotificationService backendNotificationService;
+
+    @Injectable
+    protected eu.domibus.core.message.UserMessageLogDao userMessageLogDao;
+
+    @Injectable
+    protected eu.domibus.core.payload.persistence.PayloadPersistence payloadPersistence;
+
+    @Injectable
+    protected eu.domibus.core.message.UserMessageLogDefaultService userMessageLogDefaultService;
+
+    @Injectable
+    protected eu.domibus.core.error.ErrorLogService errorLogService;
+
+    @Injectable
+    protected eu.domibus.core.message.PartInfoNotificationHelper partInfoNotificationHelper;
+
     @Test
     void getPayloadFolder() {
         long databasePartitionHighValue = 717316581557796723L;
         new Expectations() {{
-            tsidUtil.getZonedDateTimeFromTsid(databasePartitionHighValue);
-            result = new TsidUtilImpl().getZonedDateTimeFromTsid(databasePartitionHighValue);
-
+            payloadPersistenceHelper.getPayloadFolder(databasePartitionHighValue);
+            result = "2025/06/02/09/payload";
         }};
         assertThat(partInfoService.getPayloadFolder(databasePartitionHighValue), CoreMatchers.containsString("2025/06/02/09/"));
     }
@@ -113,8 +139,8 @@ public class PartInfoServiceImplTest {
             fileSystemPayloadManagerSpi.arePayloadsStoredInDomibusDatabase();
             result = false;
 
-            tsidUtil.getZonedDateTimeFromTsid(p123.getHighValue());
-            result = new TsidUtilImpl().getZonedDateTimeFromTsid(p123.getHighValue());
+            payloadPersistenceHelper.getPayloadFolder(p123.getHighValue());
+            result = "2025/03/18/14/";
 
             domainContextProvider.getCurrentDomain();
             result = DEFAULT_DOMAIN;

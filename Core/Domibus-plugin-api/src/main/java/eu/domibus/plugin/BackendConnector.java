@@ -264,6 +264,23 @@ public interface BackendConnector<U, T> {
     void payloadProcessedEvent(PayloadProcessedEvent event);
 
     /**
+     * Notifies the plugins when payload processing (upload or download) fails.
+     * This event provides explicit error information with strong typing.
+     * 
+     * <p>Default implementation does nothing, allowing existing plugins to continue
+     * working without modification. New plugins should implement this method to
+     * handle processing failures explicitly.</p>
+     * 
+     * @param event The event containing failure details (messageId, contentId, error, type)
+     * @since 5.2
+     */
+    default void payloadProcessingFailed(PayloadProcessingFailedEvent event) {
+        // Default implementation: do nothing
+        // Existing plugins (WS, FS) don't need to handle this
+        // New plugins (REST) should override this method
+    }
+
+    /**
      * This method gets called when an outgoing message associated with an associated
      * PMode[1].errorHandling.Report.ProcessErrorNotifyProducer=true has finally failed to be delivered. The error details
      * are provided by #getErrorsForMessage. This is only called for messages that have no retry attempts left.

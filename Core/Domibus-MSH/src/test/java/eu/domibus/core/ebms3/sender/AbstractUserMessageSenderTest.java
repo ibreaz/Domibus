@@ -99,6 +99,9 @@ public class AbstractUserMessageSenderTest {
     MessageSenderService messageSenderService;
 
     @Injectable
+    eu.domibus.api.payload.PartInfoService partInfoService;
+
+    @Injectable
     SmartRetryService smartRetryService;
 
     @Injectable

@@ -1,7 +1,7 @@
 package eu.domibus.ext.delegate.services.message;
 
+
 import eu.domibus.api.exceptions.DomibusDateTimeException;
-import eu.domibus.api.message.UserMessageException;
 import eu.domibus.api.message.UserMessageSecurityService;
 import eu.domibus.api.message.attempt.MessageAttempt;
 import eu.domibus.api.message.attempt.MessageAttemptService;
@@ -102,6 +102,11 @@ public class MessageMonitoringServiceDelegate implements MessageMonitorExtServic
     }
 
     @Override
+    public void resendMessage(String messageId) throws AuthenticationExtException, MessageMonitorExtException {
+        userMessageSecurityService.checkMessageAuthorization(messageId, MSHRole.SENDING);
+        restoreService.resendEnqueuedFailedOrWaitingMessage(messageId);
+    }
+
     public RestoreFailedMessagesResponseDTO restoreFailedMessagesDuringPeriod(String failedStartDate, String failedEndDate,
                                                                               String fromPartyId, String toPartyId, String processingType) {
         String originalUser = getOriginalUserOrNullIfAdmin();

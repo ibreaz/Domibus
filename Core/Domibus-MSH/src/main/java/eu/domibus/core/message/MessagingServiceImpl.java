@@ -123,10 +123,10 @@ public class MessagingServiceImpl implements MessagingService {
 
     @Transactional
     @Override
-    public void saveUserMessageAndPayloads(UserMessage userMessage, List<PartInfo> partInfoList) {
+    public void saveUserMessageAndPayloads(UserMessage userMessage, List<PartInfo> partInfoList, MSHRole mshRole) {
         userMessageDao.create(userMessage);
 
-        setPayloadsContentType(partInfoList);
+        setPayloadsContentType(partInfoList, mshRole);
         partInfoList.forEach(partInfo -> partInfoService.create(partInfo, userMessage));
     }
 
@@ -141,15 +141,42 @@ public class MessagingServiceImpl implements MessagingService {
         userMessageService.scheduleSourceMessageSending(messageId, userMessage.getEntityId());
     }
 
-    protected void setPayloadsContentType(List<PartInfo> partInfoList) {
+    protected void setPayloadsContentType(List<PartInfo> partInfoList, MSHRole mshRole) {
         if (CollectionUtils.isEmpty(partInfoList)) {
             return;
         }
         for (PartInfo partInfo : partInfoList) {
-            setContentType(partInfo);
+            if (isMissingAttachment(partInfo, mshRole)) {
+                setMimeForMissingAttachment(partInfo);
+            } else {
+                setContentType(partInfo);
+            }
         }
     }
 
+    /**
+     * Check if this is a MISSING attachment (will be uploaded later).
+     * Only applies on SENDING side - receiver always has DataHandler set.
+     */
+    private boolean isMissingAttachment(PartInfo partInfo, MSHRole mshRole) {
+        return mshRole == MSHRole.SENDING 
+            && partInfo.getLength() == -1 
+            && partInfo.getPayloadDatahandler() == null;
+    }
+
+    /**
+     * Set MIME type for MISSING attachments from properties or use default.
+     */
+    private void setMimeForMissingAttachment(PartInfo partInfo) {
+        String mimeFromProperty = partInfo.getMimeProperty();
+        if (mimeFromProperty != null) {
+            partInfo.setMime(mimeFromProperty);
+            LOG.debug("Set mime [{}] from properties for missing attachment [{}]", mimeFromProperty, partInfo.getHref());
+        } else {
+            partInfo.setMime("application/octet-stream");
+            LOG.debug("Set default mime for missing attachment [{}]", partInfo.getHref());
+        }
+    }
     @Override
     @Timer(clazz = MessagingServiceImpl.class, value = "storePayloads")
     @Counter(clazz = MessagingServiceImpl.class, value = "storePayloads")
@@ -160,8 +187,14 @@ public class MessagingServiceImpl implements MessagingService {
         }
 
         LOG.debug("Storing payloads");
-
         for (PartInfo partInfo : partInfos) {
+            // Skip payloads with missing content (length == -1) - ONLY on the SENDING side
+            // On RECEIVING side, length is -1 by default but payload data comes from SOAP attachments
+            if (mshRole == MSHRole.SENDING && partInfo.getLength() == -1) {
+                LOG.debug("Skipping payload [{}] - length is -1 on SENDING side (missing content)", partInfo.getHref());
+                continue;
+            }
+            
             storePayload(userMessage, mshRole, legConfiguration, backendName, partInfo);
         }
         partInfoService.validatePayloadSize(legConfiguration, partInfos, async);
@@ -210,23 +243,50 @@ public class MessagingServiceImpl implements MessagingService {
 
 
     /**
-     * In the case of sent message, the Datahandler ContentType is "application/gzip" if the compression is activated in PMode
+     * Set content type from DataHandler or fallback to properties/default.
+     * In the case of sent message, the Datahandler ContentType is "application/gzip" if compression is activated in PMode.
      */
     protected void setContentType(PartInfo partInfo) {
-        String mimeType = partInfo.getPayloadDatahandler().getContentType();
+        if (partInfo.getPayloadDatahandler() == null) {
+            LOG.debug("DataHandler is null for payload [{}], skipping setContentType", partInfo.getHref());
+            return;
+        }
+        
+        String mimeType = tryGetContentTypeFromDataHandler(partInfo);
         if (StringUtils.isBlank(mimeType)) {
-            mimeType = MIME_TYPE_APPLICATION_UNKNOWN;
-            if (partInfo.getPartProperties() != null) {
-                for (final Property property : partInfo.getPartProperties()) {
-                    if (Property.MIME_TYPE.equalsIgnoreCase(property.getName())) {
-                        LOG.debug("Mime Type from the part property [{}] found: [{}] ", Property.MIME_TYPE, property.getValue());
-                        mimeType = property.getValue();
-                    }
+            mimeType = getMimeTypeFromPropertiesOrDefault(partInfo);
+        }
+        
+        LOG.debug("Setting the payload [{}] content type to [{}]", partInfo.getHref(), mimeType);
+        partInfo.setMime(mimeType);
+    }
+
+    /**
+     * Try to get content type from DataHandler, catching any exceptions.
+     */
+    private String tryGetContentTypeFromDataHandler(PartInfo partInfo) {
+        try {
+            return partInfo.getPayloadDatahandler().getContentType();
+        } catch (Exception e) {
+            // DataHandler.getContentType() may fail for invalid URLs (e.g., malformed HTTP references)
+            LOG.warn("Failed to get content type from DataHandler for payload [{}]: {}", partInfo.getHref(), e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Get MIME type from part properties or use default.
+     */
+    private String getMimeTypeFromPropertiesOrDefault(PartInfo partInfo) {
+        if (partInfo.getPartProperties() != null) {
+            for (final Property property : partInfo.getPartProperties()) {
+                if (Property.MIME_TYPE.equalsIgnoreCase(property.getName())) {
+                    LOG.debug("Using MIME type [{}] from properties for payload [{}]", property.getValue(), partInfo.getHref());
+                    return property.getValue();
                 }
             }
         }
-        LOG.debug("Setting the payload [{}] content type to [{}]", partInfo.getHref(), mimeType);
-        partInfo.setMime(mimeType);
+        return MIME_TYPE_APPLICATION_UNKNOWN;
     }
 
     protected boolean hasCompressionProperty(PartInfo partInfo) {

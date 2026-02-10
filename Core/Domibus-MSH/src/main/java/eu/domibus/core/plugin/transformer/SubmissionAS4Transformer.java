@@ -16,6 +16,10 @@ import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import jakarta.activation.DataHandler;
+import jakarta.activation.URLDataSource;
+import java.net.MalformedURLException;
+import java.net.URL;
 import java.util.*;
 
 /**
@@ -252,6 +256,7 @@ public class SubmissionAS4Transformer implements MessageTransformer<Submission> 
             payload.setFilepath(partInfo.getFileName());
         }
         payload.setPayloadEntityId(partInfo.getEntityId());
+        payload.setPayloadSize(partInfo.getLength());
         result.addPayload(payload);
     }
 

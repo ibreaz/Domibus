@@ -218,7 +218,6 @@ public class IncomingPullRequestHandler implements IncomingMessageHandler {
 
             final List<PartInfo> partInfoList = partInfoDao.findPartInfoByUserMessageEntityId(userMessage.getEntityId());
             PhaseInterceptorChain.getCurrentMessage().getExchange().put(MSHDispatcher.MESSAGE_HAS_ATTACHMENTS, CollectionUtils.isNotEmpty(partInfoList));
-
             validateBodyPayloads(messageId, partInfoList, securityProfileConfiguration);
             soapMessage = messageBuilder.buildSOAPMessage(userMessage, partInfoList, leg);
 

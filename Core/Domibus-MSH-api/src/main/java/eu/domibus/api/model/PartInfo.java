@@ -23,6 +23,7 @@ import java.util.stream.Collectors;
  */
 @NamedQueries({
         @NamedQuery(name = "PartInfo.findPartInfos", query = "select distinct pi from PartInfo pi left join fetch pi.partPropertyRefs where pi.userMessage.entityId=:ENTITY_ID order by pi.partOrder"),
+        @NamedQuery(name = "PartInfo.findPartInfosByUserMessageEntityIds", query = "select distinct pi from PartInfo pi left join fetch pi.partPropertyRefs where pi.userMessage.entityId IN :ENTITY_IDS order by pi.userMessage.entityId, pi.partOrder"),
         @NamedQuery(name = "PartInfo.findPartInfoByUserMessageEntityIdAndCid", query = "select distinct pi from PartInfo pi left join fetch pi.partPropertyRefs where pi.userMessage.entityId=:ENTITY_ID and pi.href=:CID"),
         @NamedQuery(name = "PartInfo.findPartInfoByUserMessageIdAndCid", query = "select distinct pi from PartInfo pi left join fetch pi.partPropertyRefs where pi.userMessage.messageId=:MESSAGE_ID and pi.href=:CID"),
         @NamedQuery(name = "PartInfo.findFilenames", query = "select new eu.domibus.api.model.PartInfoDto(pi.entityId, pi.fileName, pi.payloadManagerSPI) from PartInfo pi where pi.userMessage.entityId IN :ENTITY_IDS and pi.fileName is not null"),
@@ -297,25 +298,23 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
     public boolean equals(Object o) {
         if (this == o) return true;
 
-        if (o == null || getClass() != o.getClass()) return false;
+        if (o == null || !(o instanceof PartInfo)) return false;
 
         PartInfo partInfo = (PartInfo) o;
 
         return new EqualsBuilder()
-                .appendSuper(super.equals(o))
-                .append(description, partInfo.description)
-                //.append(partProperties, partInfo.partProperties)
-                .append(href, partInfo.href)
+                .append(description, partInfo.getDescription())
+                //.append(partProperties, partInfo.getPartProperties())
+                .append(href, partInfo.getHref())
                 .isEquals();
     }
 
     @Override
     public int hashCode() {
         return new HashCodeBuilder(17, 37)
-                .appendSuper(super.hashCode())
-                .append(description)
-                // .append(partProperties)
-                .append(href)
+                .append(getDescription())
+                // .append(getPartProperties())
+                .append(getHref())
                 .toHashCode();
     }
 
@@ -406,4 +405,5 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
     public void setMaxSize(Long maxSize) {
         this.maxSize = maxSize;
     }
+
 }

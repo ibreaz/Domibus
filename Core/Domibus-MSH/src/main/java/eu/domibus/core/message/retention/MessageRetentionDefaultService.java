@@ -147,6 +147,7 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
         deleteExpiredNotDownloadedMessages(mpc, expiredNotDownloadedMessagesLimit, eArchiveIsActive);
         deleteExpiredSentMessages(mpc, expiredSentMessagesLimit, eArchiveIsActive);
         deleteExpiredPayloadDeletedMessages(mpc, expiredPayloadDeletedMessagesLimit, eArchiveIsActive);
+        deleteExpiredCreatedMessages(mpc);
     }
 
     protected void deleteExpiredDownloadedMessages(String mpc, Integer deleteMessagesLimit, boolean eArchiveIsActive) {
@@ -301,6 +302,56 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
         final List<UserMessageLogDto> messagesToClean = userMessageLogDao.getDeletedUserMessagesOlderThan(messageRetentionDate,
                 mpc, deleteMessagesLimit, eArchiveIsActive);
         deleteMessageMetadataAndPayload(mpc, messagesToClean);
+    }
+
+    /**
+     * Delete expired CREATED (draft) messages.
+     * These are messages that remain in CREATED status because:
+     * - User uploaded invalid attachment (UPLOAD_FAILED) and abandoned message
+     * - Async download failed (DOWNLOAD_FAILED) and user didn't retry
+     * - User created message but never called send
+     * 
+     * Without this cleanup, CREATED messages accumulate indefinitely.
+     * 
+     * @param mpc the MPC URI
+     * @param eArchiveIsActive whether eArchive is active
+     */
+    protected void deleteExpiredCreatedMessages(String mpc) {
+        LOG.info("RETENTION CREATED: Starting deletion of expired CREATED messages (drafts - no MPC/eArchive filtering)");
+        
+        // Get retention hours from properties (default: 72 hours = 3 days)
+        final Integer retentionHours = domibusPropertyProvider.getIntegerProperty(DOMIBUS_RETENTION_CREATED_HOURS);
+        if (retentionHours == null || retentionHours < 0) {
+            LOG.info("RETENTION CREATED: Skipping - retention hours not configured or < 0 (value: [{}])", retentionHours);
+            return;
+        }
+
+        // Get max delete limit from properties (default: 100)
+        final Integer deleteMessagesLimit = domibusPropertyProvider.getIntegerProperty(DOMIBUS_RETENTION_CREATED_MAX_DELETE);
+        if (deleteMessagesLimit == null || deleteMessagesLimit < 0) {
+            LOG.info("RETENTION CREATED: Skipping - max delete limit not configured or < 0 (value: [{}])", deleteMessagesLimit);
+            return;
+        }
+
+        LOG.info("RETENTION CREATED: Configuration - retentionHours=[{}], deleteMessagesLimit=[{}]",
+                retentionHours, deleteMessagesLimit);
+
+        // Calculate threshold date: messages older than this will be deleted
+        Date messageRetentionDate = DateUtils.addHours(new Date(), -retentionHours);
+        LOG.info("RETENTION CREATED: Deleting CREATED messages older than [{}] (all MPCs - drafts not filtered by MPC)", messageRetentionDate);
+
+        // Query CREATED messages older than threshold (no MPC/eArchive filter - these are drafts)
+        final List<UserMessageLogDto> messagesToClean = userMessageLogDao.getCreatedUserMessagesOlderThan(
+                messageRetentionDate, deleteMessagesLimit);
+
+        LOG.info("RETENTION CREATED: Found [{}] CREATED messages to delete (limit: [{}])", 
+                messagesToClean != null ? messagesToClean.size() : 0, deleteMessagesLimit);
+
+        // Delete messages (metadata + payload) - same as other retention types
+        deleteMessageMetadataAndPayload(mpc, messagesToClean);
+        
+        LOG.info("RETENTION CREATED: Completed deletion of [{}] CREATED messages", 
+                messagesToClean != null ? messagesToClean.size() : 0);
     }
 
     private void deleteMessagePayload(List<UserMessageLogDto> messagesToClean) {

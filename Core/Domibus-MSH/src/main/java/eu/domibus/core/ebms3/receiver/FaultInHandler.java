@@ -198,7 +198,7 @@ public class FaultInHandler extends AbstractFaultHandler {
 
 
                     final UserMessageExtException userMessageExtException = messageExtException;
-                    Ebms3ErrorExt ebmsError = ((UserMessageExtException) userMessageExtException.getCause()).getEbmsError();
+                    Ebms3ErrorExt ebmsError = userMessageExtException.getEbmsError();
                     if (ebmsError == null) {
                         LOG.debug("Creating ebms3 exception with EBMS_0004 code");
                         ebMS3Exception = EbMS3ExceptionBuilder.getInstance()

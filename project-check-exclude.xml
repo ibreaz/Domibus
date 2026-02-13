@@ -1563,4 +1563,12 @@ in order to create the structure-->
         <packageUrl regex="true">^pkg:maven/no\.difi\.commons/commons-certvalidator@.*$</packageUrl>
         <cve>CVE-2025-15104</cve>
     </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: tar:7.5.4
+   ]]></notes>
+        <packageUrl regex="true">^pkg:npm/tar@.*$</packageUrl>
+        <!-- Vulnerabilities are server-side related when running on a nodejs server, but Domibus uses a Java server -->
+        <vulnerabilityName>GHSA-34x7-hfp2-rc4v</vulnerabilityName>
+    </suppress>
 </suppressions>

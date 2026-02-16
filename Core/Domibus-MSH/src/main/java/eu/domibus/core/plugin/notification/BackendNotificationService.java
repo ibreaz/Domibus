@@ -325,6 +325,7 @@ public class BackendNotificationService {
         eu.domibus.common.PayloadType pluginPayloadType = eu.domibus.common.PayloadType.valueOf(payloadType.name());
         PayloadProcessingFailedEvent event = new PayloadProcessingFailedEvent(
                 userMessage.getMessageId(), contentId, errorMessage, pluginPayloadType);
+        event.setMessageEntityId(userMessage.getEntityId());
 
         Boolean asyncNotification = isAsyncNotification(asyncNotificationForLeg);
         notify(event, backendName, NotificationType.PAYLOAD_PROCESSING_FAILED, asyncNotification);

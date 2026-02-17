@@ -19,12 +19,13 @@ import java.util.Iterator;
 
 public class DefaultDomainCryptoServiceSpiImplTest2 {
 
-    @Test
-    public void calculateDigest() throws Exception {
-        Init.init();
-        Document doc = StaxUtils.read(getClass().getClassLoader()
-                .getResourceAsStream("1_Outbound_msg_in_error_enc_removed-inline.xml"));
+    private static final String MESSAGING_ID = "id-b694343d-9ed5-41f2-b56b-c680293c98fa";
 
+    /**
+     * Computes the SHA-256 digest (Base64) of the eb:Messaging element with the known wsu:Id
+     * using Exclusive XML Canonicalization (omit comments).
+     */
+    private String computeDigest(Document doc) throws Exception {
         XPathFactory xpf = XPathFactory.newInstance();
         XPath xpath = xpf.newXPath();
 
@@ -41,7 +42,7 @@ public class DefaultDomainCryptoServiceSpiImplTest2 {
         });
 
         Element messaging = (Element) xpath.evaluate(
-                "//eb:Messaging[@wsu:Id='id-b694343d-9ed5-41f2-b56b-c680293c98fa']",
+                "//eb:Messaging[@wsu:Id='" + MESSAGING_ID + "']",
                 doc,
                 XPathConstants.NODE
         );
@@ -50,34 +51,28 @@ public class DefaultDomainCryptoServiceSpiImplTest2 {
             throw new IllegalStateException("Messaging element not found");
         }
 
-        // Compute and print digests WITH various canonicalization algorithms (Apache Santuario)
-        // Trying common Canonicalizer algorithms: Inclusive/Exclusive, with/without comments
-        String[][] algos = new String[][]{
-//                {"C14N_1.0_OMIT_COMMENTS", Canonicalizer.ALGO_ID_C14N_OMIT_COMMENTS},
-//                {"C14N_1.0_WITH_COMMENTS", Canonicalizer.ALGO_ID_C14N_WITH_COMMENTS},
-                {"EXCL_C14N_OMIT_COMMENTS", Canonicalizer.ALGO_ID_C14N_EXCL_OMIT_COMMENTS}, // http://www.w3.org/2001/10/xml-exc-c14n#
-//                {"EXCL_C14N_WITH_COMMENTS", Canonicalizer.ALGO_ID_C14N_EXCL_WITH_COMMENTS},
-//                {"C14N_1.1_OMIT_COMMENTS", Canonicalizer.ALGO_ID_C14N11_OMIT_COMMENTS},
-//                {"C14N_1.1_WITH_COMMENTS", Canonicalizer.ALGO_ID_C14N11_WITH_COMMENTS},
-//                {"C14N_1.ALGO_ID_C14N_PHYSICAL", Canonicalizer.ALGO_ID_C14N_PHYSICAL},
-        };
+        Canonicalizer c14n = Canonicalizer.getInstance(Canonicalizer.ALGO_ID_C14N_EXCL_OMIT_COMMENTS);
+        ByteArrayOutputStream c14nOut = new ByteArrayOutputStream();
+        c14n.canonicalizeSubtree(messaging, c14nOut);
+        byte[] c14nBytes = c14nOut.toByteArray();
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(c14nBytes);
+        return Base64.getEncoder().encodeToString(digest);
+    }
 
-        System.out.println("Trying canonicalization algorithms (SHA-256 over canonicalized bytes):");
-        for (String[] entry : algos) {
-            String name = entry[0];
-            String algoId = entry[1];
-            try {
-                Canonicalizer c14n = Canonicalizer.getInstance(algoId);
-                ByteArrayOutputStream c14nOut = new ByteArrayOutputStream();
-                c14n.canonicalizeSubtree(messaging, c14nOut);
-                byte[] c14nBytes = c14nOut.toByteArray();
-                byte[] digest = MessageDigest.getInstance("SHA-256").digest(c14nBytes);
-                String b64 = Base64.getEncoder().encodeToString(digest);
-                System.out.println("  " + name + " (" + algoId + ") => " + b64);
-            } catch (Exception e) {
-                System.out.println("  " + name + " (" + algoId + ") FAILED: " + e.getMessage());
-            }
-        }
+    @Test
+    public void calculateDigest() throws Exception {
+        Init.init();
+        // Inline XML
+        Document inlineDoc = StaxUtils.read(getClass().getClassLoader()
+                .getResourceAsStream("1_Outbound_msg_in_error_enc_removed-inline.xml"));
+        String inlineDigest = computeDigest(inlineDoc);
+        System.out.println("Outbound_msg_in_error_enc_removed-inline digest:  " + inlineDigest);
+
+        // Pretty-printed XML
+        Document regularDoc = StaxUtils.read(getClass().getClassLoader()
+                .getResourceAsStream("1_Outbound_msg_in_error_enc_removed.xml"));
+        String regularDigest = computeDigest(regularDoc);
+        System.out.println("Outbound_msg_in_error_enc_removed digest: " + regularDigest);
 
         System.out.println("TIBCO digest:      WecvJMETaTfRDqfyEGxYbbJuHm8I4nkEo/2LbOyyBfY=");
         System.out.println("Domibus  digest:   u4yCDJoNP0qKjMdjdrMsABg8r1pKrLgb6jfqd6Vgm+M=");

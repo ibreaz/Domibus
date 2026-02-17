@@ -55,6 +55,8 @@ public class DefaultDomainCryptoServiceSpiImplTest2 {
             throw new IllegalStateException("Messaging element not found");
         }
 
+        // TODO
+
         // Explore both options: without canonicalization and with canonicalization
         // 1) Compute digest WITHOUT canonicalization (raw DOM serialization)
         TransformerFactory tf = TransformerFactory.newInstance();
@@ -68,14 +70,34 @@ public class DefaultDomainCryptoServiceSpiImplTest2 {
         String base64RawDigest = Base64.getEncoder().encodeToString(rawDigest);
         System.out.println("Computed digest without canonicalization => " + base64RawDigest);
 
-        // 2) Compute digest WITH exclusive canonicalization (as used by XML Signature)
-        Canonicalizer canon = Canonicalizer.getInstance(Canonicalizer.ALGO_ID_C14N_EXCL_OMIT_COMMENTS); // http://www.w3.org/2001/10/xml-exc-c14n#
-        ByteArrayOutputStream c14nOut = new ByteArrayOutputStream();
-        canon.canonicalizeSubtree(messaging, c14nOut);
-        byte[] canonicalizedBytes = c14nOut.toByteArray();
-        byte[] canonicalDigest = MessageDigest.getInstance("SHA-256").digest(canonicalizedBytes);
-        String base64CanonicalDigest = Base64.getEncoder().encodeToString(canonicalDigest);
-        System.out.println("Computed digest with canonicalization    => " + base64CanonicalDigest);
+        // 2) Compute and print digests WITH various canonicalization algorithms (Apache Santuario)
+        // Trying common Canonicalizer algorithms: Inclusive/Exclusive, with/without comments
+        String[][] algos = new String[][]{
+                {"C14N_1.0_OMIT_COMMENTS", Canonicalizer.ALGO_ID_C14N_OMIT_COMMENTS},
+                {"C14N_1.0_WITH_COMMENTS", Canonicalizer.ALGO_ID_C14N_WITH_COMMENTS},
+                {"EXCL_C14N_OMIT_COMMENTS", Canonicalizer.ALGO_ID_C14N_EXCL_OMIT_COMMENTS}, // http://www.w3.org/2001/10/xml-exc-c14n#
+                {"EXCL_C14N_WITH_COMMENTS", Canonicalizer.ALGO_ID_C14N_EXCL_WITH_COMMENTS},
+                {"C14N_1.1_OMIT_COMMENTS", Canonicalizer.ALGO_ID_C14N11_OMIT_COMMENTS},
+                {"C14N_1.1_WITH_COMMENTS", Canonicalizer.ALGO_ID_C14N11_WITH_COMMENTS},
+                {"C14N_1.ALGO_ID_C14N_PHYSICAL", Canonicalizer.ALGO_ID_C14N_PHYSICAL},
+        };
+
+        System.out.println("Trying canonicalization algorithms (SHA-256 over canonicalized bytes):");
+        for (String[] entry : algos) {
+            String name = entry[0];
+            String algoId = entry[1];
+            try {
+                Canonicalizer c14n = Canonicalizer.getInstance(algoId);
+                ByteArrayOutputStream c14nOut = new ByteArrayOutputStream();
+                c14n.canonicalizeSubtree(messaging, c14nOut);
+                byte[] c14nBytes = c14nOut.toByteArray();
+                byte[] digest = MessageDigest.getInstance("SHA-256").digest(c14nBytes);
+                String b64 = Base64.getEncoder().encodeToString(digest);
+                System.out.println("  " + name + " (" + algoId + ") => " + b64);
+            } catch (Exception e) {
+                System.out.println("  " + name + " (" + algoId + ") FAILED: " + e.getMessage());
+            }
+        }
 
         System.out.println("Expected digest:   WecvJMETaTfRDqfyEGxYbbJuHm8I4nkEo/2LbOyyBfY=");
         System.out.println("Domibus  digest:   u4yCDJoNP0qKjMdjdrMsABg8r1pKrLgb6jfqd6Vgm+M=");

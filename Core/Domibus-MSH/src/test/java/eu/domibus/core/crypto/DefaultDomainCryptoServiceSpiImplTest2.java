@@ -16,6 +16,11 @@ import java.io.ByteArrayOutputStream;
 import java.security.MessageDigest;
 import java.util.Base64;
 import java.util.Iterator;
+import javax.xml.transform.Transformer;
+import javax.xml.transform.TransformerFactory;
+import javax.xml.transform.OutputKeys;
+import javax.xml.transform.dom.DOMSource;
+import javax.xml.transform.stream.StreamResult;
 
 public class DefaultDomainCryptoServiceSpiImplTest2 {
 
@@ -50,19 +55,27 @@ public class DefaultDomainCryptoServiceSpiImplTest2 {
             throw new IllegalStateException("Messaging element not found");
         }
 
-        Canonicalizer canon = Canonicalizer.getInstance(Canonicalizer.ALGO_ID_C14N_EXCL_OMIT_COMMENTS); //http://www.w3.org/2001/10/xml-exc-c14n#
+        // Explore both options: without canonicalization and with canonicalization
+        // 1) Compute digest WITHOUT canonicalization (raw DOM serialization)
+        TransformerFactory tf = TransformerFactory.newInstance();
+        Transformer transformer = tf.newTransformer();
+        transformer.setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "yes");
+        transformer.setOutputProperty(OutputKeys.ENCODING, "UTF-8");
+        ByteArrayOutputStream rawOut = new ByteArrayOutputStream();
+        transformer.transform(new DOMSource(messaging), new StreamResult(rawOut));
+        byte[] rawBytes = rawOut.toByteArray();
+        byte[] rawDigest = MessageDigest.getInstance("SHA-256").digest(rawBytes);
+        String base64RawDigest = Base64.getEncoder().encodeToString(rawDigest);
+        System.out.println("Computed digest without canonicalization => " + base64RawDigest);
 
+        // 2) Compute digest WITH exclusive canonicalization (as used by XML Signature)
+        Canonicalizer canon = Canonicalizer.getInstance(Canonicalizer.ALGO_ID_C14N_EXCL_OMIT_COMMENTS); // http://www.w3.org/2001/10/xml-exc-c14n#
         ByteArrayOutputStream c14nOut = new ByteArrayOutputStream();
-        canon.canonicalizeSubtree( messaging, c14nOut);
-
+        canon.canonicalizeSubtree(messaging, c14nOut);
         byte[] canonicalizedBytes = c14nOut.toByteArray();
-
-        MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
-        byte[] digest = sha256.digest(canonicalizedBytes);
-
-        String base64Digest = Base64.getEncoder().encodeToString(digest);
-
-        System.out.println("Computed digest => " + base64Digest);
+        byte[] canonicalDigest = MessageDigest.getInstance("SHA-256").digest(canonicalizedBytes);
+        String base64CanonicalDigest = Base64.getEncoder().encodeToString(canonicalDigest);
+        System.out.println("Computed digest with canonicalization    => " + base64CanonicalDigest);
 
         System.out.println("Expected digest:   WecvJMETaTfRDqfyEGxYbbJuHm8I4nkEo/2LbOyyBfY=");
         System.out.println("Domibus  digest:   u4yCDJoNP0qKjMdjdrMsABg8r1pKrLgb6jfqd6Vgm+M=");

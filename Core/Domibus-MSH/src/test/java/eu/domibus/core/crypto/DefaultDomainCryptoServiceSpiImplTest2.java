@@ -13,9 +13,12 @@ import javax.xml.xpath.XPath;
 import javax.xml.xpath.XPathConstants;
 import javax.xml.xpath.XPathFactory;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.security.MessageDigest;
 import java.util.Base64;
 import java.util.Iterator;
+import java.net.URL;
 
 public class DefaultDomainCryptoServiceSpiImplTest2 {
 
@@ -62,19 +65,29 @@ public class DefaultDomainCryptoServiceSpiImplTest2 {
     @Test
     public void calculateDigest() throws Exception {
         Init.init();
-        // Inline XML
-        Document inlineDoc = StaxUtils.read(getClass().getClassLoader()
-                .getResourceAsStream("1_Outbound_msg_in_error_enc_removed-inline.xml"));
-        String inlineDigest = computeDigest(inlineDoc);
-        System.out.println("Outbound_msg_in_error_enc_removed-inline digest:  " + inlineDigest);
+        // Compute digest for all XML files under test resources folder TIBCO
+        ClassLoader cl = getClass().getClassLoader();
+        URL tibcoUrl = cl.getResource("TIBCO");
+        if (tibcoUrl == null) {
+            System.out.println("TIBCO resources folder not found on classpath");
+            return;
+        }
 
-        // Pretty-printed XML
-        Document regularDoc = StaxUtils.read(getClass().getClassLoader()
-                .getResourceAsStream("1_Outbound_msg_in_error_enc_removed.xml"));
-        String regularDigest = computeDigest(regularDoc);
-        System.out.println("Outbound_msg_in_error_enc_removed digest: " + regularDigest);
+        File tibcoDir = new File(tibcoUrl.toURI());
+        File[] xmlFiles = tibcoDir.listFiles((dir, name) -> name.toLowerCase().endsWith(".xml"));
+        if (xmlFiles == null || xmlFiles.length == 0) {
+            System.out.println("No XML files found in TIBCO folder");
+            return;
+        }
 
-        System.out.println("TIBCO digest:      WecvJMETaTfRDqfyEGxYbbJuHm8I4nkEo/2LbOyyBfY=");
-        System.out.println("Domibus  digest:   u4yCDJoNP0qKjMdjdrMsABg8r1pKrLgb6jfqd6Vgm+M=");
+        for (File xmlFile : xmlFiles) {
+            try (FileInputStream fis = new FileInputStream(xmlFile)) {
+                Document doc = StaxUtils.read(fis);
+                String digest = computeDigest(doc);
+                System.out.println(xmlFile.getName() + " digest: " + digest);
+            } catch (Exception ex) {
+                System.out.println("Failed to compute digest for " + xmlFile.getName() + ": " + ex.getMessage());
+            }
+        }
     }
 }

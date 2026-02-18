@@ -17,6 +17,8 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.security.MessageDigest;
 import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Iterator;
 import java.net.URL;
 
@@ -80,15 +82,16 @@ public class DefaultDomainCryptoServiceSpiImplTest2 {
             return;
         }
 
-        // IDs to try when computing the digest
-        String[] matchingExps = new String[] {
-                "//eb:Messaging[@wsu:Id='id-b694343d-9ed5-41f2-b56b-c680293c98fa']",
-                "//S12:Body[@wsu:Id='id-a213702f-0783-4ea2-9b1b-63f567f3ab54']",
-                "//eb:PartInfo[@href='cid:C5CC90DF-CA1B-46A7-A319-FD53502D6711-0']"
-        };
+        // XPaths to try when computing the digest, each with an expected digest placeholder
+        Map<String, String> xpaths = new LinkedHashMap<>();
+        xpaths.put("//eb:Messaging[@wsu:Id='id-b694343d-9ed5-41f2-b56b-c680293c98fa']", "WecvJMETaTfRDqfyEGxYbbJuHm8I4nkEo/2LbOyyBfY=");
+        xpaths.put("//S12:Body[@wsu:Id='id-a213702f-0783-4ea2-9b1b-63f567f3ab54']", "yR0+MeXVI9gyMQKIqFD11SrxDr8dF6V8KbJvQ/DX/gA=");
+        xpaths.put("//eb:PartInfo[@href='cid:C5CC90DF-CA1B-46A7-A319-FD53502D6711-0']", "C4M2jVRG+yAZzpzgQjgV+2ouwpa4XGBpEzwAqmpVP2g=");
 
-        for (String matchingExp : matchingExps) {
-            System.out.println("\n\nXPath [" + matchingExp + "]");
+        for (Map.Entry<String, String> entry : xpaths.entrySet()) {
+            String matchingExp = entry.getKey();
+            String expectedDigest = entry.getValue();
+            System.out.println("\n\nXPath [" + matchingExp + "] expectedDigest=[" + expectedDigest + "]");
             for (File xmlFile : xmlFiles) {
                 try (FileInputStream fis = new FileInputStream(xmlFile)) {
                     Document doc = StaxUtils.read(fis);

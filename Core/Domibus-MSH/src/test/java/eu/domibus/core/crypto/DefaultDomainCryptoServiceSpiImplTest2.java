@@ -22,13 +22,11 @@ import java.net.URL;
 
 public class DefaultDomainCryptoServiceSpiImplTest2 {
 
-    private static final String MESSAGING_ID = "id-b694343d-9ed5-41f2-b56b-c680293c98fa";
-
     /**
      * Computes the SHA-256 digest (Base64) of the eb:Messaging element with the known wsu:Id
      * using Exclusive XML Canonicalization (omit comments).
      */
-    private String computeDigest(Document doc) throws Exception {
+    private String computeDigest(Document doc, String matchingExp) throws Exception {
         XPathFactory xpf = XPathFactory.newInstance();
         XPath xpath = xpf.newXPath();
 
@@ -38,6 +36,8 @@ public class DefaultDomainCryptoServiceSpiImplTest2 {
                     return "http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/";
                 if ("wsu".equals(prefix))
                     return "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd";
+                if ("S12".equals(prefix))
+                    return "http://www.w3.org/2003/05/soap-envelope";
                 return XMLConstants.NULL_NS_URI;
             }
             public String getPrefix(String uri) { return null; }
@@ -45,7 +45,7 @@ public class DefaultDomainCryptoServiceSpiImplTest2 {
         });
 
         Element messaging = (Element) xpath.evaluate(
-                "//eb:Messaging[@wsu:Id='" + MESSAGING_ID + "']",
+                matchingExp,
                 doc,
                 XPathConstants.NODE
         );
@@ -76,17 +76,31 @@ public class DefaultDomainCryptoServiceSpiImplTest2 {
         File tibcoDir = new File(tibcoUrl.toURI());
         File[] xmlFiles = tibcoDir.listFiles((dir, name) -> name.toLowerCase().endsWith(".xml"));
         if (xmlFiles == null || xmlFiles.length == 0) {
-            System.out.println("No XML files found in TIBCO folder");
+            System.out.println("No XML files found in TIBCO folder: [" + tibcoDir.getAbsolutePath() + "]");
             return;
         }
 
-        for (File xmlFile : xmlFiles) {
-            try (FileInputStream fis = new FileInputStream(xmlFile)) {
-                Document doc = StaxUtils.read(fis);
-                String digest = computeDigest(doc);
-                System.out.println(xmlFile.getName() + " digest: " + digest);
-            } catch (Exception ex) {
-                System.out.println("Failed to compute digest for " + xmlFile.getName() + ": " + ex.getMessage());
+        // IDs to try when computing the digest
+        String[] matchingExps = new String[] {
+                "//eb:Messaging[@wsu:Id='id-b694343d-9ed5-41f2-b56b-c680293c98fa']",
+                "//S12:Body[@wsu:Id='id-a213702f-0783-4ea2-9b1b-63f567f3ab54']",
+                "//eb:PartInfo[@href='cid:C5CC90DF-CA1B-46A7-A319-FD53502D6711-0']"
+        };
+
+        for (String matchingExp : matchingExps) {
+            System.out.println("\n\nXPath [" + matchingExp + "]");
+            for (File xmlFile : xmlFiles) {
+                try (FileInputStream fis = new FileInputStream(xmlFile)) {
+                    Document doc = StaxUtils.read(fis);
+                    try {
+                        String digest = computeDigest(doc, matchingExp);
+                        System.out.println("Digest=" + digest + " for file [" + xmlFile.getName() + "]");
+                    } catch (IllegalStateException notFound) {
+                        System.out.println("No matching element for XPath [" + matchingExp + "] in file [" + xmlFile.getName() + "]: " + notFound.getMessage());
+                    }
+                } catch (Exception ex) {
+                    System.out.println("Failed to process file [" + xmlFile.getName() + "] while computing digest for XPath [" + matchingExp + "]");
+                }
             }
         }
     }

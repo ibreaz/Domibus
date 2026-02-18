@@ -49,6 +49,7 @@ import java.io.InputStream;
 import java.util.Map;
 
 import static eu.domibus.api.exceptions.DomibusCoreErrorCode.DOM_006;
+import static eu.domibus.messaging.MessageConstants.MESSAGE_ID;
 import static eu.domibus.messaging.MessageConstants.RAW_MESSAGE_XML;
 
 
@@ -110,6 +111,10 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
             Ebms3MessagingWithSecurityProfileMetadata ebms3MessagingWithSecurityProfileMetadata = soapService.getMessageWithSecurityProfileMetadata(soapEnvelopeElement);
             ebms3Messaging = ebms3MessagingWithSecurityProfileMetadata.getEbms3Messaging();
 
+            messageId = getMessageId(ebms3Messaging);
+            if (messageId != null) {
+                LOG.putMDC(DomibusLogger.MDC_MESSAGE_ID, messageId);
+            }
             //validate Soap Body
             soapEnvelopeValidator.validateIfSoapBodyIsEmpty(soapEnvelopeElement, ebms3Messaging != null ? messageId : "unknown");
 
@@ -176,6 +181,15 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
         }
     }
 
+    private String getMessageId(Ebms3Messaging ebms3Messaging) {
+        if (ebms3Messaging == null ||
+                ebms3Messaging.getUserMessage() == null ||
+                ebms3Messaging.getUserMessage().getMessageInfo() == null) {
+            return null;
+        }
+        return ebms3Messaging.getUserMessage().getMessageInfo().getMessageId();
+    }
+
     private SecurityProfile getSecurityProfile(Ebms3MessagingWithSecurityProfileMetadata ebms3MessagingWithSecurityProfileMetadata) {
         SecurityProfileMetadata securityProfileMetadata = ebms3MessagingWithSecurityProfileMetadata.getSecurityProfileMetadata();
         return securityProfileProvider.determineSecurityProfile(securityProfileMetadata);
@@ -200,7 +214,7 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
             return;
         }
         try {
-            String xml = soapService.getMessagingAsRAWXml(message);
+            String xml = soapService.getMessagingAsRAWXmlForLogging(message);
             LOG.error("EbMS3Exception [{}] caused by incoming message: [{}]", ex, xml);
         } catch (ConverterException | IOException | EbMS3Exception | TransformerException e) {
             LOG.error("Error while getting Soap Envelope", e);

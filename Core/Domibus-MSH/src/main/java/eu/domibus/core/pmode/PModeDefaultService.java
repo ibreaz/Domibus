@@ -146,7 +146,7 @@ public class PModeDefaultService implements PModeService {
     public String getReceiverPartyEndpoint(String partyName, String partyEndpoint, String finalRecipient, DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
         final boolean useDynamicDiscovery = BooleanUtils.isTrue(domibusPropertyProvider.getBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY));
         if (useDynamicDiscovery) {
-            if(DynamicDiscoveryValueSource.PARTY_TO == dynamicDiscoveryValueSource) {
+            if (DynamicDiscoveryValueSource.PARTY_TO == dynamicDiscoveryValueSource) {
                 LOG.debug("Dynamic discovery is enabled and the dynamic discovery value source is PARTY_TO, using the party endpoint [{}]", partyEndpoint);
                 return partyEndpoint;
             }

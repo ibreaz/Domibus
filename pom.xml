@@ -67,6 +67,7 @@
         <wiremock.version>3.13.2</wiremock.version>
         <handlebars.version>4.5.0</handlebars.version>
         <dropwizard.metrics.version>4.2.37</dropwizard.metrics.version>
+        <opentelemetry.ojdbc-provider.version>1.0.6</opentelemetry.ojdbc-provider.version>
         <owasp.dependency.check.version>12.1.9</owasp.dependency.check.version>
         <maven-dependency-plugin.version>3.9.0</maven-dependency-plugin.version>
         <hikaricp.version>7.0.2</hikaricp.version>
@@ -1159,6 +1160,11 @@
                 <groupId>io.dropwizard.metrics</groupId>
                 <artifactId>metrics-jmx</artifactId>
                 <version>${dropwizard.metrics.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.oracle.database.jdbc</groupId>
+                <artifactId>ojdbc-provider-opentelemetry</artifactId>
+                <version>${opentelemetry.ojdbc-provider.version}</version>
             </dependency>
             <!-- End Miscellaneous -->
 

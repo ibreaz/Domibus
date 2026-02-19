@@ -119,7 +119,7 @@ public class KeyStoreContentInfo {
 
     public KeyStore loadKeyStore() {
         try (InputStream contentStream = new ByteArrayInputStream(getContent())) {
-            KeyStore keystore = certificateHelper.getNewKeystore(type);
+            KeyStore keystore = certificateHelper.getNewKeystore(getType());
             keystore.load(contentStream, getPassword().toCharArray());
             return keystore;
         } catch (Exception ex) {

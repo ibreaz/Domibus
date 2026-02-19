@@ -31,6 +31,7 @@ import org.springframework.web.filter.DelegatingFilterProxy;
 import org.springframework.web.servlet.DispatcherServlet;
 
 import javax.servlet.*;
+import java.util.EnumSet;
 import java.io.File;
 import java.io.IOException;
 import java.net.MalformedURLException;
@@ -99,6 +100,17 @@ public class DomibusApplicationInitializer implements WebApplicationInitializer 
 
         FilterRegistration.Dynamic springSecurityFilterChain = servletContext.addFilter("springSecurityFilterChain", DelegatingFilterProxy.class);
         springSecurityFilterChain.addMappingForUrlPatterns(null, false, "/*");
+
+        // Capture raw HTTP incoming messages (including attachments) before reaching CXF
+        try {
+            Class<?> captureFilterClass = Class.forName("eu.domibus.web.filter.RawHttpCaptureFilter");
+            Filter captureFilter = (Filter) captureFilterClass.getDeclaredConstructor().newInstance();
+            FilterRegistration.Dynamic rawHttpCaptureFilter = servletContext.addFilter("rawHttpCaptureFilter", captureFilter);
+            // Ensure it runs on REQUEST dispatches and before other filters for the CXF paths
+            rawHttpCaptureFilter.addMappingForUrlPatterns(EnumSet.of(DispatcherType.REQUEST), false, "/services/*");
+        } catch (Throwable t) {
+            LOG.warn("Could not register RawHttpCaptureFilter; incoming HTTP capture will be disabled", t);
+        }
 
         ServletRegistration.Dynamic cxfServlet = servletContext.addServlet("CXF", CXFServlet.class);
         cxfServlet.setLoadOnStartup(1);

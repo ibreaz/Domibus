@@ -980,14 +980,6 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
                 .map(Process::getName)
                 .collect(Collectors.toList());
         dynamicParty.setProcessNamesWherePartyIsResponder(responderProcessNames);
-
-        // enrich identifiers with the value of the partyIdType:
-        dynamicParty.getIdentifiers().forEach(identifier -> {
-            String partyIdTypeValue = configuration.getBusinessProcesses().getPartyIdTypes().stream()
-                    .filter(partyIdType -> partyIdType.getEntityId() == identifier.getPartyIdType())
-                    .findFirst().get().getValue();
-            identifier.setPartyIdTypeValue(partyIdTypeValue);
-        });
     }
 
     private Optional<Process> getProcessByName(BusinessProcesses processes, String processName) {

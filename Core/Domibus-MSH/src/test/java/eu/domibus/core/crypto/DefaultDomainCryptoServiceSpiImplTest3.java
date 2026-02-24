@@ -20,6 +20,7 @@ import java.net.URL;
 import java.security.MessageDigest;
 import java.util.Base64;
 import java.util.Iterator;
+import java.nio.file.Files;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -55,7 +56,18 @@ public class DefaultDomainCryptoServiceSpiImplTest3 {
         Canonicalizer c14n = Canonicalizer.getInstance(Canonicalizer.ALGO_ID_C14N_EXCL_OMIT_COMMENTS);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         c14n.canonicalizeSubtree(element, out);
-        return sha256Base64(out.toByteArray());
+        
+        byte[] canonicalized = out.toByteArray();
+        // Write the canonicalized bytes to a temporary file (best-effort; ignore failures)
+        try {
+            File tmp = File.createTempFile("canonicalized-", ".xml");
+            Files.write(tmp.toPath(), canonicalized);
+            System.out.println("Canonicalized XML written to: " + tmp.getAbsolutePath());
+        } catch (Exception ex) {
+            System.out.println("Skipping write of canonicalized XML to disk: " + ex.getMessage());
+        }
+
+        return sha256Base64(canonicalized);
     }
 
     @Test

@@ -152,6 +152,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
         this.domibusPropertyProvider = domibusPropertyProvider;
     }
 
+    // TODO IB here already we lost the spaces because we transformed the XML to a Submission class
     @MDCKey(value = {DomibusLogger.MDC_MESSAGE_ID, DomibusLogger.MDC_MESSAGE_ROLE, DomibusLogger.MDC_MESSAGE_ENTITY_ID}, cleanOnStart = true)
     @Timer(clazz = MessageSubmitterImpl.class, value = "submit")
     @Counter(clazz = MessageSubmitterImpl.class, value = "submit")

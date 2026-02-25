@@ -65,7 +65,7 @@ public abstract class AbstractBackendConnector<U, T> implements BackendConnector
 
     @Override
     public String submit(final U message) throws MessagingProcessingException {
-        try {
+        try { // Here the XML is transformed into a class so the spaces are lost
             final Submission messageData = getMessageSubmissionTransformer().transformToSubmission(message);
             final String messageId = messageSubmitter.submit(messageData, this.getName());
             LOG.putMDC(DomibusLogger.MDC_MESSAGE_ID, messageId);

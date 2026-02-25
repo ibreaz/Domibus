@@ -4,8 +4,11 @@ import eu.domibus.api.ebms3.model.Ebms3Messaging;
 import eu.domibus.api.ebms3.model.Ebms3MessagingWithSecurityProfileMetadata;
 import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.model.MSHRole;
+import eu.domibus.api.model.ProcessingType;
+import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pmode.PModeConstants;
+import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.*;
 import eu.domibus.api.ebms3.model.Ebms3SignalMessage;
@@ -25,18 +28,23 @@ import eu.domibus.core.ebms3.sender.client.DispatchClientDefaultProvider;
 import eu.domibus.core.ebms3.sender.interceptor.CxfInterceptorsConfiguration;
 import eu.domibus.core.message.SoapEnvelopeValidator;
 import eu.domibus.core.message.TestMessageValidator;
+import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageErrorCreator;
+import eu.domibus.core.message.MessageExchangeConfiguration;
+import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.util.SoapUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import eu.domibus.messaging.MessageConstants;
 import org.apache.commons.io.IOUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.cxf.binding.soap.SoapMessage;
 import org.apache.cxf.interceptor.Fault;
 import org.apache.cxf.phase.PhaseInterceptorChain;
 import org.apache.cxf.ws.security.wss4j.WSS4JInInterceptor;
 import org.apache.neethi.builders.converters.ConverterException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.w3c.dom.Element;
@@ -76,6 +84,12 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
     protected final SignaturePartsValidator signaturePartsValidator;
     protected final EncryptionPartsValidator encryptionPartsValidator;
 
+    @Autowired(required = false)
+    protected PModeProvider pModeProvider;
+
+    @Autowired(required = false)
+    protected UserMessageDao userMessageDao;
+
     public SetPolicyInServerInterceptor(ServerInMessageLegConfigurationFactory serverInMessageLegConfigurationFactory,
                                         TestMessageValidator testMessageValidator, Ebms3Converter ebms3Converter,
                                         UserMessageErrorCreator userMessageErrorCreator, SecurityProfileProviderImpl securityProfileProvider,
@@ -111,6 +125,86 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
         Ebms3Messaging ebms3Messaging = null;
 
         try {
+            // Read debug properties: message id and MSH role
+            String testMessageId = null;
+            String testMSHRoleProp = null;
+            try {
+                testMessageId = domibusPropertyProvider.getProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_DEBUG_TEST_MESSAGE_ID);
+            } catch (Exception ignore) {
+                // ignore and keep null
+            }
+            try {
+                testMSHRoleProp = domibusPropertyProvider.getProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_DEBUG_TEST_MSH_ROLE);
+            } catch (Exception ignore) {
+                // ignore and keep null
+            }
+            MSHRole testMSHRole = MSHRole.RECEIVING;
+            if (StringUtils.isNotBlank(testMSHRoleProp)) {
+                try {
+                    testMSHRole = MSHRole.valueOf(testMSHRoleProp.trim().toUpperCase());
+                } catch (IllegalArgumentException iae) {
+                    LOG.debug("Invalid value [{}] for property [{}]; defaulting to RECEIVING.", testMSHRoleProp, DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_DEBUG_TEST_MSH_ROLE);
+                    testMSHRole = MSHRole.RECEIVING;
+                }
+            }
+
+            // If a test message id is configured, try to determine the security profile from its leg configuration (debug override)
+            SecurityProfile debugSecurityProfileOverride = null;
+            SecurityProfileMetadata securityProfileMetadataOverride = null;
+            if (StringUtils.isNotBlank(testMessageId)) {
+                try {
+                    if (userMessageDao != null && pModeProvider != null) {
+                        final UserMessage um = userMessageDao.findByMessageId(testMessageId, testMSHRole);
+                        if (um != null) {
+                            MessageExchangeConfiguration exchangeConfig = null;
+                            try {
+                                exchangeConfig = pModeProvider.findUserMessageExchangeContext(um, testMSHRole, ProcessingType.PUSH);
+                            } catch (Exception exPush) {
+                                LOG.debug("Could not resolve MessageExchangeConfiguration for [{}] as PUSH; trying PULL.", testMessageId);
+                                try {
+                                    exchangeConfig = pModeProvider.findUserMessageExchangeContext(um, testMSHRole, ProcessingType.PULL);
+                                } catch (Exception exPull) {
+                                    LOG.debug("Could not resolve MessageExchangeConfiguration for [{}] as PULL either.", testMessageId);
+                                }
+                            }
+                            if (exchangeConfig != null && StringUtils.isNotBlank(exchangeConfig.getLeg())) {
+                                final eu.domibus.common.model.configuration.LegConfiguration legCfg = pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg());
+                                if (legCfg != null && legCfg.getSecurity() != null && StringUtils.isNotBlank(legCfg.getSecurity().getSecurityProfile())) {
+                                    final String legProfileCode = legCfg.getSecurity().getSecurityProfile();
+                                    try {
+                                        debugSecurityProfileOverride = securityProfileProvider.getSecurityProfileWithRSAAsDefault(legProfileCode);
+                                        if (debugSecurityProfileOverride != null) {
+                                            LOG.debug("Using debug security profile override [{}] derived from leg [{}] for test message [{}] and role [{}]", legProfileCode, legCfg.getName(), testMessageId, testMSHRole);
+                                        } else {
+                                            LOG.debug("Could not map leg security profile code [{}] to a configured SecurityProfile.", legProfileCode);
+                                        }
+                                    } catch (Exception exProf) {
+                                        LOG.debug("Exception while resolving SecurityProfile for code [{}] (test message [{}]).", legProfileCode, testMessageId, exProf);
+                                    }
+                                } else {
+                                    LOG.debug("No security profile configured on leg [{}] for test message [{}].", exchangeConfig.getLeg(), testMessageId);
+                                }
+                            } else {
+                                LOG.debug("Could not resolve leg configuration name for test message [{}].", testMessageId);
+                            }
+                        } else {
+                            LOG.debug("Test message with id [{}] not found; will fall back to extractor.", testMessageId);
+                        }
+                    } else {
+                        LOG.debug("PModeProvider/UserMessageDao not available — will not use testMessageId override.");
+                    }
+                } catch (Exception ex) {
+                    LOG.debug("Exception while trying to determine debug security profile override for [{}].", testMessageId, ex);
+                }
+
+                securityProfileMetadataOverride = new SecurityProfileMetadata();
+                securityProfileMetadataOverride.setSignatureAlgorithm("http://www.w3.org/2001/04/xmldsig-more#rsa-sha256");
+                securityProfileMetadataOverride.setEncryptionKeyTransportAlgorithm("http://www.w3.org/2009/xmlenc11#rsa-oaep");
+                securityProfileMetadataOverride.setEncryptionMGFAlgorithm("http://www.w3.org/2009/xmlenc11#mgf1sha256");
+                securityProfileMetadataOverride.setEncryptionDigestAlgorithm("http://www.w3.org/2001/04/xmlenc#sha256");
+            }
+
+
             final Element soapEnvelopeElement = soapService.getSoapEnvelope(message);
 
             Ebms3MessagingWithSecurityProfileMetadata ebms3MessagingWithSecurityProfileMetadata = soapService.getMessageWithSecurityProfileMetadata(soapEnvelopeElement);
@@ -119,6 +213,10 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
             if (messageId != null) {
                 LOG.putMDC(DomibusLogger.MDC_MESSAGE_ID, messageId);
             }
+            if (securityProfileMetadataOverride != null) {
+                ebms3MessagingWithSecurityProfileMetadata.setSecurityProfileMetadata(securityProfileMetadataOverride);
+            }
+
             //validate Soap Body
             soapEnvelopeValidator.validateIfSoapBodyIsEmpty(soapEnvelopeElement, ebms3Messaging != null ? messageId : "unknown");
 
@@ -130,7 +228,8 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
                 throw new DomibusCoreException("Could not determine leg for the incoming message");
             }
 
-            securityProfile = getSecurityProfile(ebms3MessagingWithSecurityProfileMetadata);
+            // Determine the security profile: prefer the debug override if available, otherwise infer from the incoming message metadata
+            securityProfile = debugSecurityProfileOverride != null ? debugSecurityProfileOverride : getSecurityProfile(ebms3MessagingWithSecurityProfileMetadata);
 
             if (securityProfile == null) {
                 throw new DomibusCoreException("Could not determine security profile for the incoming message");
@@ -138,7 +237,10 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
             LOG.debug("Incoming message [{}] matched security profile [{}]", messageId, securityProfile);
 
             //we need to call this method so that it sets the PModeConstants.PMODE_KEY_CONTEXT_PROPERTY on the message and message exchange
-            legConfigurationExtractor.extractMessageConfiguration(securityProfile);
+            // TODO IB can I do this?
+            if (securityProfileMetadataOverride == null) {
+                legConfigurationExtractor.extractMessageConfiguration(securityProfile);
+            }
 
             LOG.businessInfo(DomibusMessageCode.BUS_SECURITY_POLICY_INCOMING_USE, securityProfile);
 

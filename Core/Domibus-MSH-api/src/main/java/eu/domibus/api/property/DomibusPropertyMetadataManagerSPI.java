@@ -133,6 +133,9 @@ public interface DomibusPropertyMetadataManagerSPI {
     String DOMIBUS_MSH_MESSAGEID_PULLREQUEST_SUFFIX = "domibus.msh.messageid.pullRequest.suffix";
     String DOMIBUS_MSH_RETRY_MESSAGE_EXPIRATION_DELAY = "domibus.msh.retry.messageExpirationDelay";
     String DOMIBUS_MSH_RETRY_TIMEOUT_DELAY = "domibus.msh.retry.timeoutDelay";
+    // Debug/testing properties
+    String DOMIBUS_MSH_DEBUG_TEST_MESSAGE_ID = "domibus.msh.debug.testMessageId";
+    String DOMIBUS_MSH_DEBUG_TEST_MSH_ROLE = "domibus.msh.debug.testMSHRole";
     String DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY = "domibus.dynamicdiscovery.useDynamicDiscovery";
     String DOMIBUS_DYNAMICDISCOVERY_REDIRECTION_ENABLED = "domibus.dynamicdiscovery.redirection.enabled";
     String DOMIBUS_DYNAMICDISCOVERY_SMP_URL = "domibus.dynamicdiscovery.smp.url";

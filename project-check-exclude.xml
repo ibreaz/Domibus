@@ -1572,5 +1572,25 @@ in order to create the structure-->
         <!-- Vulnerabilities are server-side related when running on a nodejs server, but Domibus uses a Java server -->
         <vulnerabilityName>GHSA-r6q2-hw4h-h46w</vulnerabilityName>
         <vulnerabilityName>GHSA-8qq5-rm4j-mr97</vulnerabilityName>
+        <vulnerabilityName>GHSA-34x7-hfp2-rc4v</vulnerabilityName>
+        <vulnerabilityName>GHSA-83g3-92jg-28cx</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: minimatch:3.0.5
+   ]]></notes>
+        <packageUrl regex="true">^pkg:npm/minimatch@.*$</packageUrl>
+        <!-- Vulnerabilities are server-side related when running on a nodejs server, but Domibus uses a Java server -->
+        <vulnerabilityName>GHSA-3ppc-4f35-3m26</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: eu.domibus:domibus-angular-5.0.8-PATCH-5.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/eu\.domibus/domibus-msh-angular@.*$</packageUrl>
+        <!-- Domibus does not use SVG Animation, SVG URL and MathML Attributes -->
+        <cve>CVE-2025-66412</cve>
+        <!-- Domibus does not use SVG Script Attributes -->
+        <cve>CVE-2026-22610</cve>
     </suppress>
 </suppressions>

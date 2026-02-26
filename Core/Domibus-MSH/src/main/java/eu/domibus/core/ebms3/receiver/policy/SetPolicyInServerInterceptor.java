@@ -50,10 +50,12 @@ import org.springframework.stereotype.Service;
 import org.w3c.dom.Element;
 
 import javax.xml.transform.TransformerException;
+import java.lang.reflect.Method;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Map;
+import org.w3c.dom.NodeList;
 
 import static eu.domibus.api.exceptions.DomibusCoreErrorCode.DOM_006;
 import static eu.domibus.messaging.MessageConstants.RAW_MESSAGE_XML;
@@ -206,6 +208,143 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
 
 
             final Element soapEnvelopeElement = soapService.getSoapEnvelope(message);
+
+            // Diagnostic logging for XML DSig provider and transforms, to verify Exclusive C14N availability
+            // Expected correct path: Apache Santuario (org.apache.xml.security) registered and providing
+            // TransformService for Exclusive C14N; commonly either the provider name is "ApacheXMLDSig",
+            // or the default XMLDSig RI (org.apache.jcp.xml.dsig.internal.dom.XMLDSigRI) uses Santuario-registered
+            // TransformService implementations. In both cases, Exclusive C14N should resolve successfully.
+            try {
+                // Try Jakarta first, then fallback to javax for environments that still use it
+                Class<?> xmlSigFactoryClazz;
+                try {
+                    xmlSigFactoryClazz = Class.forName("jakarta.xml.crypto.dsig.XMLSignatureFactory");
+                } catch (ClassNotFoundException e) {
+                    xmlSigFactoryClazz = Class.forName("javax.xml.crypto.dsig.XMLSignatureFactory");
+                }
+                Object sigFactory = null;
+                try {
+                    // Preferred: specify Apache Santuario provider by name
+                    Method getInstanceWithProviderName = xmlSigFactoryClazz.getMethod("getInstance", String.class, String.class);
+                    sigFactory = getInstanceWithProviderName.invoke(null, "DOM", "ApacheXMLDSig");
+                } catch (NoSuchMethodException nsmeName) {
+                    try {
+                        // Alternative: specify provider instance if API does not expose provider-name overload
+                        java.security.Provider santuarioProvider = java.security.Security.getProvider("ApacheXMLDSig");
+                        if (santuarioProvider != null) {
+                            Method getInstanceWithProvider = xmlSigFactoryClazz.getMethod("getInstance", String.class, java.security.Provider.class);
+                            sigFactory = getInstanceWithProvider.invoke(null, "DOM", santuarioProvider);
+                        }
+                    } catch (NoSuchMethodException ignore) {
+                        // ignore and fallback below
+                    }
+                }
+                if (sigFactory == null) {
+                    // Fallback to default provider resolution to maintain backward compatibility
+                    Method getInstanceDefault = xmlSigFactoryClazz.getMethod("getInstance", String.class);
+                    sigFactory = getInstanceDefault.invoke(null, "DOM");
+                }
+                Method getProviderMethod = null;
+                try {
+                    getProviderMethod = xmlSigFactoryClazz.getMethod("getProvider");
+                } catch (NoSuchMethodException nsme) {
+                    // Some implementations might not expose provider; ignore
+                }
+                Object dsigProvider = null;
+                if (getProviderMethod != null) {
+                    dsigProvider = getProviderMethod.invoke(sigFactory);
+                }
+                // First get it and then print it so it is visible in both INFO and DEBUG logs
+                LOG.info("XMLSignatureFactory[DOM] provider: {}", dsigProvider);
+                LOG.debug("XMLSignatureFactory[DOM] provider (class): {}", (dsigProvider != null ? dsigProvider.getClass().getName() : "null"));
+
+                // Inspect ds:Signature/ds:Reference/ds:Transforms/ds:Transform Algorithm values and log chosen TransformService
+                final String DS_NS = "http://www.w3.org/2000/09/xmldsig#";
+                NodeList signatureNodes = soapEnvelopeElement.getElementsByTagNameNS(DS_NS, "Signature");
+                if (signatureNodes != null && signatureNodes.getLength() > 0) {
+                    Element sigEl = (Element) signatureNodes.item(0);
+                    // Log SignedInfo CanonicalizationMethod as well
+                    NodeList c14nNodes = sigEl.getElementsByTagNameNS(DS_NS, "CanonicalizationMethod");
+                    if (c14nNodes != null && c14nNodes.getLength() > 0) {
+                        Element c14nEl = (Element) c14nNodes.item(0);
+                        String c14nAlg = c14nEl.getAttribute("Algorithm");
+                        LOG.info("ds:SignedInfo CanonicalizationMethod Algorithm: {}", c14nAlg);
+                    }
+
+                    NodeList refNodes = sigEl.getElementsByTagNameNS(DS_NS, "Reference");
+                    for (int i = 0; refNodes != null && i < refNodes.getLength(); i++) {
+                        Element refEl = (Element) refNodes.item(i);
+                        String refUri = refEl.getAttribute("URI");
+                        NodeList trNodes = refEl.getElementsByTagNameNS(DS_NS, "Transform");
+                        for (int j = 0; trNodes != null && j < trNodes.getLength(); j++) {
+                            Element trEl = (Element) trNodes.item(j);
+                            String alg = trEl.getAttribute("Algorithm");
+                            try {
+                                // Resolve TransformService via reflection (jakarta or javax)
+                                Class<?> transformServiceClazz;
+                                try {
+                                    transformServiceClazz = Class.forName("jakarta.xml.crypto.dsig.TransformService");
+                                } catch (ClassNotFoundException e) {
+                                    transformServiceClazz = Class.forName("javax.xml.crypto.dsig.TransformService");
+                                }
+                                Object ts = null;
+                                try {
+                                    // Prefer provider-name specific overload
+                                    Method tsGetInstanceProvName = transformServiceClazz.getMethod("getInstance", String.class, String.class, String.class);
+                                    ts = tsGetInstanceProvName.invoke(null, alg, "DOM", "ApacheXMLDSig");
+                                } catch (NoSuchMethodException nsmeTs1) {
+                                    try {
+                                        // Try provider-instance overload
+                                        java.security.Provider santuarioProvider = java.security.Security.getProvider("ApacheXMLDSig");
+                                        if (santuarioProvider != null) {
+                                            Method tsGetInstanceProv = transformServiceClazz.getMethod("getInstance", String.class, String.class, java.security.Provider.class);
+                                            ts = tsGetInstanceProv.invoke(null, alg, "DOM", santuarioProvider);
+                                        }
+                                    } catch (NoSuchMethodException ignoreTs) {
+                                        // ignore and fallback below
+                                    }
+                                }
+                                if (ts == null) {
+                                    // Fallback to default two-arg overload
+                                    Method tsGetInstance = transformServiceClazz.getMethod("getInstance", String.class, String.class);
+                                    ts = tsGetInstance.invoke(null, alg, "DOM");
+                                }
+                                String tsClassName = (ts != null ? ts.getClass().getName() : "null");
+                                Object tsp = null;
+                                try {
+                                    Method tsGetProvider = transformServiceClazz.getMethod("getProvider");
+                                    tsp = tsGetProvider.invoke(ts);
+                                } catch (NoSuchMethodException nsme) {
+                                    // provider method might not exist; ignore
+                                }
+                                String tspName = null;
+                                String tspClass = null;
+                                if (tsp != null) {
+                                    try {
+                                        Method nameM = tsp.getClass().getMethod("getName");
+                                        Object name = nameM.invoke(tsp);
+                                        tspName = (name != null ? name.toString() : null);
+                                    } catch (Exception ignore) { /* ignore */ }
+                                    tspClass = tsp.getClass().getName();
+                                }
+                                LOG.info("Resolved TransformService for ds:Reference[URI={}] Algorithm [{}] to impl [{}] by provider [{}]",
+                                        refUri, alg, tsClassName, (tspName != null ? tspName : "null"));
+                                LOG.debug("TransformService provider class for [{}]: {}", alg, (tspClass != null ? tspClass : "null"));
+                                if ("http://www.w3.org/2001/10/xml-exc-c14n#".equals(alg) ||
+                                        "http://www.w3.org/2001/10/xml-exc-c14n#WithComments".equals(alg)) {
+                                    LOG.info("Exclusive C14N Transform is INITIALIZED and available for Algorithm [{}]", alg);
+                                }
+                            } catch (Exception tsEx) {
+                                LOG.warn("Could not resolve TransformService for ds:Reference[URI={}] Algorithm [{}]. Exclusive C14N may NOT be initialized.", refUri, alg, tsEx);
+                            }
+                        }
+                    }
+                } else {
+                    LOG.debug("No ds:Signature element found when attempting to log TransformServices.");
+                }
+            } catch (Throwable diagEx) {
+                LOG.debug("XML DSig provider/transform diagnostic logging encountered an exception (non-fatal):", diagEx);
+            }
 
             Ebms3MessagingWithSecurityProfileMetadata ebms3MessagingWithSecurityProfileMetadata = soapService.getMessageWithSecurityProfileMetadata(soapEnvelopeElement);
             ebms3Messaging = ebms3MessagingWithSecurityProfileMetadata.getEbms3Messaging();

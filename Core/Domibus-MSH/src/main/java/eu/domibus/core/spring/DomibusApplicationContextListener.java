@@ -38,6 +38,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 import jakarta.xml.ws.Endpoint;
+import org.apache.xml.security.Init;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
@@ -55,6 +56,9 @@ public class DomibusApplicationContextListener {
     private static final String INIT_LOCK = "initLock";
 
     public static final String SYNC_LOCK_KEY = "bootstrap-synchronization.lock";
+
+    // Ensure XML Security canonicalization is consistent across JDKs and libraries
+    private static final String XMLSEC_IGNORE_LINE_BREAKS_PROP = "org.apache.xml.security.ignoreLineBreaks";
 
     protected final EncryptionService encryptionService;
 
@@ -189,6 +193,24 @@ public class DomibusApplicationContextListener {
 
         if(domibusConfigurationService.isClusterDeployment()) {
             clusterNodeIdentifierService.fetchOrCreateNodeId();
+        }
+
+        // Ensure Apache XML Security (Santuario) is initialized early so that
+        // XML Signature algorithms and canonicalization methods (including Exclusive C14N)
+        // are registered for all consumers on the current classpath.
+        try {
+            // Set canonicalization compatibility to ignore line breaks for older implementations
+            System.setProperty(XMLSEC_IGNORE_LINE_BREAKS_PROP, "true");
+            if (LOG.isInfoEnabled()) {
+                LOG.info("System property {}=[{}]", XMLSEC_IGNORE_LINE_BREAKS_PROP, System.getProperty(XMLSEC_IGNORE_LINE_BREAKS_PROP));
+            }
+            LOG.info("Initializing Apache XML Security (Santuario)");
+            Init.init();
+        } catch (Throwable t) {
+            // Init.init() is idempotent and should not throw checked exceptions,
+            // but we guard here to avoid blocking startup in case of unforeseen runtime issues.
+            LOG.warn("Apache XML Security (Santuario) initialization reported an issue: {}", t.getMessage());
+            LOG.debug("Apache XML Security (Santuario) initialization stack:", t);
         }
 
         messageDictionaryService.createStaticDictionaryEntries();

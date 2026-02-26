@@ -92,6 +92,9 @@ public class MSHWebserviceConfiguration {
         properties.put("ws-security.encryption.crypto", wss4JMultiDomainCryptoProvider);
         properties.put("ws-security.signature.crypto", wss4JMultiDomainCryptoProvider);
         properties.put("ws-security.encryption.username", "useReqSigCert");
+        // Ensure WS-Security headers are processed and Nonce caching is enabled
+        properties.put("ws-security.must-understand", "true");
+        properties.put("ws-security.enable.nonce.cache", "true");
         properties.put("faultStackTraceEnabled", "false");
         properties.put("exceptionMessageCauseEnabled", "false");
 

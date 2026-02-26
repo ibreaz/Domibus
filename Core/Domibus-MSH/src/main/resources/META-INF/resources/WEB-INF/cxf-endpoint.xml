@@ -31,6 +31,9 @@
             <entry key="ws-security.callback-handler" value-ref="keystorePasswordCallback"/>
             <entry key="ws-security.encryption.crypto" value-ref="Wss4JMultiDomainCryptoProvider"/>
             <entry key="ws-security.signature.crypto" value-ref="Wss4JMultiDomainCryptoProvider"/>
+            <!-- Ensure WS-Security headers are processed and Nonce caching is enabled -->
+            <entry key="ws-security.must-understand" value="true"/>
+            <entry key="ws-security.enable.nonce.cache" value="true"/>
             <entry key="faultStackTraceEnabled" value="false"/>
             <entry key="exceptionMessageCauseEnabled" value="false"/>
         </jaxws:properties>
@@ -55,6 +58,9 @@
         <jaxws:properties>
             <entry key="faultStackTraceEnabled" value="false"/>
             <entry key="exceptionMessageCauseEnabled" value="false"/>
+            <!-- Keep consistent security processing defaults for local client as well -->
+            <entry key="ws-security.must-understand" value="true"/>
+            <entry key="ws-security.enable.nonce.cache" value="true"/>
         </jaxws:properties>
         <jaxws:features>
             <ref bean="loggingFeature"/>

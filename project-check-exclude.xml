@@ -1625,4 +1625,14 @@
         <packageUrl regex="true">^pkg:maven/no\.difi\.commons/commons-certvalidator@.*$</packageUrl>
         <cve>CVE-2025-15104</cve>
     </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: domibus-angular:5.0.11-SNAPSHOT
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/eu\.domibus/domibus-angular@.*$</packageUrl>
+        <!-- Domibus does not use SVG Animation, SVG URL and MathML Attributes -->
+        <cve>CVE-2025-66412</cve>
+        <!-- Domibus does not use SVG Script Attributes -->
+        <cve>CVE-2026-22610</cve>
+    </suppress>
 </suppressions>

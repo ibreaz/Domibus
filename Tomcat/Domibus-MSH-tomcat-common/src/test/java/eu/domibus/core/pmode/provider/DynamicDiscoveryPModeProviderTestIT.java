@@ -19,9 +19,13 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
+import javax.sql.DataSource;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -40,6 +44,9 @@ public class DynamicDiscoveryPModeProviderTestIT extends AbstractTomcatTestIT {
 
     @Autowired
     private DomibusPropertyProvider domibusPropertyProvider;
+
+    @Autowired
+    private DataSource dataSource;
 
     @Autowired
     private PModeProvider pmodeProvider;
@@ -91,12 +98,12 @@ public class DynamicDiscoveryPModeProviderTestIT extends AbstractTomcatTestIT {
     @Test
     public void testUpdatingPmodeWhenDynamicPartyExists() throws XmlProcessingException, IOException, EbMS3Exception {
         // arrange - pmode setup & receive a message from a yet unknown dynamic party (yellow_gw)
-        setupPmodeWithDynamicInitiatorProcess();
+        String pmodeXml = setupPmodeWithDynamicInitiatorProcess();
         final String dynamicPartyName = "yellow_gw";
         simulateReceivingPushMessageFromDynamicParty(dynamicPartyName);
 
         // act - update the pmode with an inconsequential change
-        uploadPMode(getCurrentPModeXml().replace("</parties>", "</parties>" + "<!-- this is an inconsequential change -->"));
+        uploadPMode(pmodeXml.replace("</parties>", "</parties>" + "<!-- this is an inconsequential change -->"));
 
         // assert - the dynamic party should still be present
         List<PartyResponseRo> allParties = partyResource.listParties(new PartyFilterRequestRO());
@@ -109,16 +116,16 @@ public class DynamicDiscoveryPModeProviderTestIT extends AbstractTomcatTestIT {
     @Test
     public void testAddingStaticPartyToPmodeWhenItExistsAsDynamic() throws XmlProcessingException, IOException, EbMS3Exception {
         // arrange - pmode setup & receive a message from a yet unknown dynamic party (yellow_gw)
-        setupPmodeWithDynamicInitiatorProcess();
+        String pmodeXml = setupPmodeWithDynamicInitiatorProcess();
         final String dynamicPartyName = "yellow_gw";
         simulateReceivingPushMessageFromDynamicParty(dynamicPartyName);
 
         // act - update the pmode with a new static party yellow_gw (with the same name and identifier as the dynamic one)
-        String staticPartyToAdd = "<party name=\"yellow_gw\" endpoint=\"http://localhost:8989/domibus/services/msh\" allowChunking=\"false\">\n" +
-                "    <identifier partyId=\"yellow_gw\" partyIdType=\"partyTypeUrn\"/>\n" +
-                "</party>";
-        String pmodeXml = getCurrentPModeXml().replace("</parties>", staticPartyToAdd + "</parties>");
-        uploadPMode(pmodeXml);
+        String staticPartyToAdd = """
+                <party name="yellow_gw" endpoint="http://localhost:8989/domibus/services/msh" allowChunking="false">
+                    <identifier partyId="yellow_gw" partyIdType="partyTypeUrn"/>
+                </party>""";
+        uploadPMode(pmodeXml.replace("</parties>", staticPartyToAdd + "</parties>"));
 
         // assert - check that the static party replaced the dynamic one
         List<PartyResponseRo> allParties = partyResource.listParties(new PartyFilterRequestRO());
@@ -131,16 +138,16 @@ public class DynamicDiscoveryPModeProviderTestIT extends AbstractTomcatTestIT {
     @Test
     public void testAddingStaticPartyToPmodeWhenSimilarPartyExistsAsDynamic() throws XmlProcessingException, IOException, EbMS3Exception {
         // arrange - pmode setup & receive a message from a yet unknown dynamic party (yellow_gw)
-        setupPmodeWithDynamicInitiatorProcess();
+        String pmodeXml = setupPmodeWithDynamicInitiatorProcess();
         final String dynamicPartyName = "yellow_gw";
         simulateReceivingPushMessageFromDynamicParty(dynamicPartyName);
 
         // act - update the pmode with a new static party yellow_gw (with the same name as the dynamic one, different identifier)
-        String staticPartyToAdd = "<party name=\"yellow_gw\" endpoint=\"http://localhost:8989/domibus/services/msh\" allowChunking=\"false\">\n" +
-                "    <identifier partyId=\"domibus-yellow\" partyIdType=\"partyTypeUrn\"/>\n" +
-                "</party>";
-        String pmodeXml = getCurrentPModeXml().replace("</parties>", staticPartyToAdd + "</parties>");
-        uploadPMode(pmodeXml);
+        String staticPartyToAdd = """
+                <party name="yellow_gw" endpoint="http://localhost:8989/domibus/services/msh" allowChunking="false">
+                    <identifier partyId="domibus-yellow" partyIdType="partyTypeUrn"/>
+                </party>""";
+        uploadPMode(pmodeXml.replace("</parties>", staticPartyToAdd + "</parties>"));
 
         // assert - check that the static party replaced the dynamic one
         List<PartyResponseRo> allParties = partyResource.listParties(new PartyFilterRequestRO());
@@ -150,9 +157,56 @@ public class DynamicDiscoveryPModeProviderTestIT extends AbstractTomcatTestIT {
         assertTrue(allParties.stream().anyMatch(p -> !p.isDynamic() && p.getName().equals("red_gw")), "red_gw static party should be present");
     }
 
+    @Test
+    public void testUpdatingPModeWhenDynamicPartyExistsInDatabaseButNotInMemory() throws XmlProcessingException, IOException, EbMS3Exception {
+        // arrange - pmode setup - default pmode with an additional process with blue_gw as responder party
+        String pmodeXml = setupPmodeWithDynamicInitiatorProcess();
+
+        // create a dynamic party in the database that is not present in the in-memory pmode parties
+        final String dynamicPartyName = "yellow_gw";
+        final String dynamicPartyTypeName = "partyType" + System.currentTimeMillis(); // use a unique party type, it must not exist in the in-memory pmode
+        final String dynamicPartyTypeValue = "urn:oasis:names:tc:ebcore:partyid-type:" + dynamicPartyTypeName;
+        insertDynamicPartyDirectlyInDatabase(dynamicPartyName, dynamicPartyTypeName, dynamicPartyTypeValue);
+
+        // act - trigger a pmode update so dynamic parties from DB are reloaded in memory
+        uploadPMode(pmodeXml.replace("</parties>", "</parties>" + "<!-- this is an inconsequential change -->"));
+
+        // assert - yellow_gw dynamic party should be present in the in-memory pmode after update
+        List<Party> allPartiesInPmode = pmodeProvider.findAllParties();
+        Party dynParty = allPartiesInPmode.stream().filter(p -> p.getName().equals(dynamicPartyName)).findFirst().orElse(null);
+        assertNotNull(dynParty, "Dynamic party " + dynamicPartyName + " should be added to pmode parties");
+        assertTrue(dynParty.isDynamic(), "Dynamic party should be marked as dynamic");
+        assertEquals(dynamicPartyName, dynParty.getIdentifiers().get(0).getPartyId(), "Dynamic party identifier should be the same as its name");
+        assertEquals(dynamicPartyTypeValue, dynParty.getIdentifiers().get(0).getPartyIdType().getValue(), "Dynamic party identifier type should be the same as the one inserted in DB");
+    }
+
     // helper methods
 
-    private void setupPmodeWithDynamicInitiatorProcess() throws IOException, EbMS3Exception {
+    private void insertDynamicPartyDirectlyInDatabase(String dynamicPartyName, String dynamicPartyTypeName, String dynamicPartyTypeValue) {
+        JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
+        TransactionTemplate transactionTemplate = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
+
+        transactionTemplate.executeWithoutResult(status -> {
+            Long businessProcessPk = jdbcTemplate.queryForObject("SELECT FK_BUSINESSPROCESSES FROM test_domain1.TB_PM_CONFIGURATION ORDER BY ID_PK DESC LIMIT 1", Long.class);
+
+            jdbcTemplate.update("INSERT INTO test_domain1.TB_PM_PARTY (NAME, ENDPOINT, FK_BUSINESSPROCESS, IS_DYNAMIC) VALUES (?, ?, ?, ?)",
+                    dynamicPartyName, "msh_endpoint", businessProcessPk, true);
+            Long partyPk = jdbcTemplate.queryForObject("SELECT MAX(ID_PK) FROM test_domain1.TB_PM_PARTY WHERE NAME = ?", Long.class, dynamicPartyName);
+
+            jdbcTemplate.update("INSERT INTO test_domain1.TB_PM_PARTY_ID_TYPE (NAME, VALUE, FK_BUSINESSPROCESS) VALUES (?, ?, ?)",
+                    dynamicPartyTypeName, dynamicPartyTypeValue, businessProcessPk);
+            Long partyIdTypePk = jdbcTemplate.queryForObject("SELECT MAX(ID_PK) FROM test_domain1.TB_PM_PARTY_ID_TYPE WHERE NAME = ?", Long.class, dynamicPartyTypeName);
+
+            if (partyPk == null || partyIdTypePk == null) {
+                throw new IllegalStateException("Could not resolve IDs for inserted dynamic party records");
+            }
+
+            jdbcTemplate.update("INSERT INTO test_domain1.TB_PM_PARTY_IDENTIFIER (PARTY_ID, FK_PARTY_ID_TYPE, FK_PARTY) VALUES (?, ?, ?)",
+                    dynamicPartyName, partyIdTypePk, partyPk);
+        });
+    }
+
+    private String setupPmodeWithDynamicInitiatorProcess() throws IOException, EbMS3Exception {
         // first remove any dynamic parties that might be present from previous test runs to start with a clean slate
         try {
             List<PartyResponseRo> allParties = partyResource.listParties(new PartyFilterRequestRO());
@@ -165,19 +219,23 @@ public class DynamicDiscoveryPModeProviderTestIT extends AbstractTomcatTestIT {
 
         // update pmode
         String defaultPmodeXml = getResourceFromClasspathAsString("dataset/pmode/PModeTemplate.xml");
-        String dynamicProcessToAdd = "<process name=\"tc1DynamicProcess\" agreement=\"\" binding=\"push\" initiatorRole=\"defaultSenderRole\" mep=\"oneway\" responderRole=\"defaultReceiverRole\">\n" +
-                "    <responderParties>\n" +
-                "        <responderParty name=\"blue_gw\"/>\n" +
-                "    </responderParties>\n" +
-                "    <legs>\n" +
-                "        <leg name=\"pushTestcase1tc1Action\"/>\n" +
-                "    </legs>\n" +
-                "</process>\n";
+        String dynamicProcessToAdd = """
+                <process name="tc1DynamicProcess" agreement="" binding="push" initiatorRole="defaultSenderRole" mep="oneway" responderRole="defaultReceiverRole">
+                    <responderParties>
+                        <responderParty name="blue_gw"/>
+                    </responderParties>
+                    <legs>
+                        <leg name="pushTestcase1tc1Action"/>
+                    </legs>
+                </process>
+                """;
         String pmodeXml = defaultPmodeXml.replace("</businessProcesses>", dynamicProcessToAdd + "</businessProcesses>");
         uploadPMode(pmodeXml);
 
         List<Party> allPModeParties = pmodeProvider.findAllParties();
         assertEquals(2, allPModeParties.size(), "Initially only 2 parties should be present in pmode"); // sanity test
+
+        return pmodeXml;
     }
 
     private void simulateReceivingPushMessageFromDynamicParty(String dynamicPartyName) throws XmlProcessingException, EbMS3Exception {

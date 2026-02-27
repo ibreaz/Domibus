@@ -1170,4 +1170,14 @@
         <cve>CVE-2025-54988</cve>
         <cve>CVE-2025-66516</cve>
     </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: eu.domibus:domibus-msh-angular:5.1.10-SNAPSHOT
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/eu\.domibus/domibus-msh-angular@.*$</packageUrl>
+        <!-- Domibus does not use SVG Animation, SVG URL and MathML Attributes -->
+        <cve>CVE-2025-66412</cve>
+        <!-- Domibus does not use SVG Script Attributes -->
+        <cve>CVE-2026-22610</cve>
+    </suppress>
 </suppressions>

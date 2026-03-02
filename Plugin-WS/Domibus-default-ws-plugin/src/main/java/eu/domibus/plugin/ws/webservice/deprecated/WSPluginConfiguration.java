@@ -1,6 +1,5 @@
 package eu.domibus.plugin.ws.webservice.deprecated;
 
-import eu.domibus.core.telemetry.DomibusTelemetryWrapper;
 import eu.domibus.ext.services.AuthenticationExtService;
 import eu.domibus.ext.services.DomainContextExtService;
 import eu.domibus.ext.services.MessageAcknowledgeExtService;

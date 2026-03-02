@@ -162,6 +162,12 @@
         </encoder>
     </appender>
 
+    <appender name="telemetry"
+              class="io.opentelemetry.instrumentation.logback.appender.v1_0.OpenTelemetryAppender">
+        <captureExperimentalAttributes>true</captureExperimentalAttributes>
+        <captureKeyValuePairAttributes>true</captureKeyValuePairAttributes>
+    </appender>
+
     <logger name="eu.domibus" level="INFO">
         <!--  Enable for security log: uncomment this -->
 <!--        <appender-ref ref="security_file"/>-->
@@ -182,5 +188,6 @@
         <!--        <appender-ref ref="DEFAULT-ASYNC-FILE" />-->
         <appender-ref ref="error_file"/>
         <appender-ref ref="stdout"/>
+        <appender-ref ref="telemetry"/>
     </root>
 </configuration>

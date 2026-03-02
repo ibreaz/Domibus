@@ -20,6 +20,13 @@ import eu.domibus.messaging.DuplicateMessageException;
 import eu.domibus.messaging.MessageConstants;
 import eu.domibus.plugin.Submission;
 import eu.domibus.plugin.validation.SubmissionValidationException;
+import io.opentelemetry.api.GlobalOpenTelemetry;
+import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.api.trace.StatusCode;
+import io.opentelemetry.api.trace.Tracer;
+import io.opentelemetry.context.Scope;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Validate;
@@ -519,9 +526,19 @@ public class BackendMessageValidator {
     }
 
     public void validateSubmissionSending(Submission submission) throws DuplicateMessageException, EbMS3Exception {
-        validateUserMessageForPmodeMatch(submission, MSHRole.SENDING);
-        messagePropertyValidator.validate(submission, MSHRole.SENDING);
-        validateSubmissionPayload(submission, MSHRole.SENDING);
+        final String scopeName = this.getClass().getPackageName();
+        OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();
+        Tracer tracer = openTelemetry.getTracer(scopeName);
+        Span exampleSpan = tracer.spanBuilder("validate.Submission").setSpanKind(SpanKind.INTERNAL).startSpan();
+
+        try (Scope scope = exampleSpan.makeCurrent()) {
+            validateUserMessageForPmodeMatch(submission, MSHRole.SENDING);
+            messagePropertyValidator.validate(submission, MSHRole.SENDING);
+            validateSubmissionPayload(submission, MSHRole.SENDING);
+            exampleSpan.setStatus(StatusCode.OK);
+        } finally {
+            exampleSpan.end();
+        }
     }
 
     public void validatePayloadProfile(UserMessage userMessage, List<PartInfo> partInfos, LegConfiguration legConfiguration) throws EbMS3Exception {

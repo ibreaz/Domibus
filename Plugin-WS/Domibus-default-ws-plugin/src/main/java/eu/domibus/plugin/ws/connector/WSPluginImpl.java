@@ -18,7 +18,6 @@ import eu.domibus.plugin.transformer.MessageSubmissionTransformer;
 import eu.domibus.plugin.ws.backend.dispatch.WSPluginBackendService;
 import eu.domibus.plugin.ws.backend.reliability.queue.WSSendMessageListenerContainer;
 import eu.domibus.plugin.ws.exception.WSMessageLogNotFoundException;
-import eu.domibus.plugin.ws.exception.WSMessageLogNotFoundException;
 import eu.domibus.plugin.ws.exception.WSPluginException;
 import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.Messaging;
 import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.UserMessage;
@@ -27,6 +26,12 @@ import eu.domibus.plugin.ws.message.WSMessageLogEntity;
 import eu.domibus.plugin.ws.message.WSMessageLogService;
 import eu.domibus.plugin.ws.property.WSPluginPropertyManager;
 import eu.domibus.plugin.ws.webservice.StubDtoTransformer;
+import io.opentelemetry.api.GlobalOpenTelemetry;
+import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.api.trace.Tracer;
+import io.opentelemetry.context.Scope;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -125,24 +130,41 @@ public class WSPluginImpl extends AbstractBackendConnector<Messaging, UserMessag
      */
     @Deprecated
     public String submitFromOldPlugin(final eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.Messaging message) throws MessagingProcessingException {
-        checkEnabled();
-        Submission messageData = new Submission(); // to be able to log party ids in case of transformation exception
+        final String scopeName = this.getClass().getPackageName();
+        OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();
+        Tracer tracer = openTelemetry.getTracer(scopeName);
 
-        try {
-            messageData = getMessageSubmissionTransformer().transformToSubmission(message);
-            messageData.setProcessingType(null);
-            final String messageId = this.messageSubmitter.submit(messageData, this.getName());
-            LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_SUBMITTED, messageData.getFirstFromPartyId(), messageData.getFirstToPartyId());
-            return messageId;
-        } catch (IllegalArgumentException iaEx) {
-            LOG.businessError(DomibusMessageCode.BUS_MESSAGE_SUBMIT_FAILED, messageData.getFirstFromPartyId(), messageData.getFirstToPartyId(), iaEx);
-            throw new TransformationException(iaEx);
-        } catch (IllegalStateException ise) {
-            LOG.businessError(DomibusMessageCode.BUS_MESSAGE_SUBMIT_FAILED, messageData.getFirstFromPartyId(), messageData.getFirstToPartyId(), ise);
-            throw new PModeMismatchException(ise);
-        } catch (MessagingProcessingException mpEx) {
-            LOG.businessError(DomibusMessageCode.BUS_MESSAGE_SUBMIT_FAILED, messageData.getFirstFromPartyId(), messageData.getFirstToPartyId(), mpEx);
-            throw mpEx;
+        Span exampleSpan = tracer.spanBuilder("process.Messaging").setSpanKind(SpanKind.INTERNAL).startSpan();
+
+        try (Scope scope = exampleSpan.makeCurrent()) {
+            checkEnabled();
+            Submission messageData = new Submission(); // to be able to log party ids in case of transformation exception
+
+            try {
+                messageData = getMessageSubmissionTransformer().transformToSubmission(message);
+                exampleSpan.setAttribute("message.id", messageData.getMessageId());
+                messageData.setProcessingType(null);
+
+                final String messageId = this.messageSubmitter.submit(messageData, this.getName());
+                exampleSpan.setAttribute("message.id.as4", messageId);
+
+                LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_SUBMITTED, messageData.getFirstFromPartyId(), messageData.getFirstToPartyId());
+                return messageId;
+            } catch (IllegalArgumentException iaEx) {
+                LOG.businessError(DomibusMessageCode.BUS_MESSAGE_SUBMIT_FAILED, messageData.getFirstFromPartyId(), messageData.getFirstToPartyId(), iaEx);
+                exampleSpan.recordException(iaEx);
+                throw new TransformationException(iaEx);
+            } catch (IllegalStateException ise) {
+                LOG.businessError(DomibusMessageCode.BUS_MESSAGE_SUBMIT_FAILED, messageData.getFirstFromPartyId(), messageData.getFirstToPartyId(), ise);
+                exampleSpan.recordException(ise);
+                throw new PModeMismatchException(ise);
+            } catch (MessagingProcessingException mpEx) {
+                LOG.businessError(DomibusMessageCode.BUS_MESSAGE_SUBMIT_FAILED, messageData.getFirstFromPartyId(), messageData.getFirstToPartyId(), mpEx);
+                exampleSpan.recordException(mpEx);
+                throw mpEx;
+            }
+        }finally {
+            exampleSpan.end();
         }
     }
 

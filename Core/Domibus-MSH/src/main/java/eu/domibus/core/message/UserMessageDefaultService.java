@@ -31,6 +31,12 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import eu.domibus.logging.MDCKey;
 import eu.domibus.messaging.MessageConstants;
+import io.opentelemetry.api.GlobalOpenTelemetry;
+import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.api.trace.Tracer;
+import io.opentelemetry.context.Scope;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -330,9 +336,18 @@ public class UserMessageDefaultService implements UserMessageService {
 
     @Override
     public void scheduleSourceMessageSending(String messageId, Long messageEntityId) {
-        LOG.debug("Sending message to sendLargeMessageQueue");
-        final JmsMessage jmsMessage = getDispatchMessageCreator(messageId, messageEntityId).createMessage();
-        jmsManager.sendMessageToQueue(jmsMessage, sendLargeMessageQueue);
+        final String scopeName = this.getClass().getPackageName();
+        OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();        //new
+
+        Tracer tracer = openTelemetry.getTracer(scopeName);
+        Span exampleSpan = tracer.spanBuilder("save.UserMessage").setSpanKind(SpanKind.INTERNAL).startSpan();
+        try (Scope scope = exampleSpan.makeCurrent()) {
+            LOG.debug("Sending message to sendLargeMessageQueue");
+            final JmsMessage jmsMessage = getDispatchMessageCreator(messageId, messageEntityId).createMessage();
+            jmsManager.sendMessageToQueue(jmsMessage, sendLargeMessageQueue);
+        } finally {
+            exampleSpan.end();
+        }
     }
 
     @Override

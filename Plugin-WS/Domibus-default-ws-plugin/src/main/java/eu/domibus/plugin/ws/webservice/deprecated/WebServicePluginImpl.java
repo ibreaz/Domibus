@@ -26,6 +26,19 @@ import eu.domibus.plugin.ws.message.WSMessageLogEntity;
 import eu.domibus.plugin.ws.property.WSPluginPropertyManager;
 import eu.domibus.plugin.ws.webservice.WebServiceImpl;
 import eu.domibus.plugin.ws.webservice.deprecated.mapper.WSPluginMessagingMapper;
+import io.opentelemetry.api.GlobalOpenTelemetry;
+import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.api.common.AttributeKey;
+import io.opentelemetry.api.common.Attributes;
+import io.opentelemetry.api.metrics.LongCounter;
+import io.opentelemetry.api.metrics.LongHistogram;
+import io.opentelemetry.api.metrics.Meter;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.api.trace.StatusCode;
+import io.opentelemetry.api.trace.Tracer;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.Scope;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.cxf.common.util.CollectionUtils;
 import org.springframework.transaction.annotation.Propagation;
@@ -119,36 +132,77 @@ public class WebServicePluginImpl implements BackendInterface {
     @SuppressWarnings("ValidExternallyBoundObject")
     @Override
     public SubmitResponse submitMessage(SubmitRequest submitRequest, Messaging ebMSHeaderInfo) throws SubmitMessageFault {
-        LOG.debug("Received message");
+        final String scopeName = this.getClass().getPackageName();
+        OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();        //new
 
-        if (ebMSHeaderInfo.getUserMessage().getMessageInfo() == null) {
-            MessageInfo messageInfo = new MessageInfo();
-            messageInfo.setTimestamp(LocalDateTime.now());
-            ebMSHeaderInfo.getUserMessage().setMessageInfo(messageInfo);
-        } else {
+        Tracer tracer = openTelemetry.getTracer(scopeName);
+        Meter meter = openTelemetry.getMeter(scopeName);
+        LongCounter counter = meter.counterBuilder("example_counter").build();
+        LongHistogram histogram = meter.histogramBuilder("super_timer").ofLongs().setUnit("ms").build();
+
+        long startTime = System.currentTimeMillis();
+        Span exampleSpan = tracer.spanBuilder("process.SubmitRequest")
+                .setSpanKind(SpanKind.SERVER)
+//                .setAttribute("transaction.type", "request")
+                .startSpan();
+        Context exampleContext = Context.current().with(exampleSpan);
+        try (Scope scope = exampleSpan.makeCurrent()) {
+
+            LOG.debug("Received message");
+
+            if (ebMSHeaderInfo.getUserMessage().getMessageInfo() == null) {
+                MessageInfo messageInfo = new MessageInfo();
+                ebMSHeaderInfo.getUserMessage().setMessageInfo(messageInfo);
+            }
+            ebMSHeaderInfo.getUserMessage().getMessageInfo().setTimestamp(LocalDateTime.now());
             final String submittedMessageId = ebMSHeaderInfo.getUserMessage().getMessageInfo().getMessageId();
+
             if (StringUtils.isNotEmpty(submittedMessageId)) {
                 //if there is a submitted messageId we trim it
                 LOG.debug("Submitted messageId=[{}]", submittedMessageId);
                 String trimmedMessageId = messageExtService.cleanMessageIdentifier(submittedMessageId);
                 ebMSHeaderInfo.getUserMessage().getMessageInfo().setMessageId(trimmedMessageId);
+                exampleSpan.setAttribute("message.id", trimmedMessageId);
             }
-        }
-        eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.Messaging message = messagingMapper.messagingToEntity(ebMSHeaderInfo);
 
-        addPartInfos(submitRequest, message);
 
-        final String messageId;
-        try {
-            messageId = wsPlugin.submitFromOldPlugin(message);
-        } catch (final MessagingProcessingException mpEx) {
-            LOG.error(MESSAGE_SUBMISSION_FAILED, mpEx);
-            throw new SubmitMessageFault(MESSAGE_SUBMISSION_FAILED, generateFaultDetail(mpEx));
+            eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.Messaging message = messagingMapper.messagingToEntity(ebMSHeaderInfo);
+            exampleSpan.setAttribute(AttributeKey.stringKey("message.from"), message.getUserMessage().getPartyInfo().getFrom().getPartyId().getValue());
+            exampleSpan.setAttribute(AttributeKey.stringKey("message.to"), message.getUserMessage().getPartyInfo().getTo().getPartyId().getValue());
+            exampleSpan.addEvent("message.converted", Attributes.of(
+                    AttributeKey.stringKey("message.from"), message.getUserMessage().getPartyInfo().getFrom().getPartyId().getValue(),
+                    AttributeKey.stringKey("message.to"), message.getUserMessage().getPartyInfo().getTo().getPartyId().getValue()
+            ));
+
+            addPartInfos(submitRequest, message);
+            exampleSpan.addEvent("message.partInfos.added");
+
+            final String messageId;
+            try {
+                messageId = wsPlugin.submitFromOldPlugin(message);
+                exampleSpan.addEvent("message.submitted", Attributes.of(
+                        AttributeKey.stringKey("messaging.message_id"), messageId
+                ));
+                exampleSpan.setAttribute("messaging.message_id", messageId);
+            } catch (final MessagingProcessingException mpEx) {
+                exampleSpan.setStatus(StatusCode.ERROR, mpEx.getMessage());
+                exampleSpan.recordException(mpEx);
+                LOG.error(MESSAGE_SUBMISSION_FAILED, mpEx);
+                throw new SubmitMessageFault(MESSAGE_SUBMISSION_FAILED, generateFaultDetail(mpEx));
+            }
+            LOG.info("Received message from backend with messageID [{}]", messageId);
+            final SubmitResponse response = WEBSERVICE_OF.createSubmitResponse();
+            response.getMessageID().add(messageId);
+            exampleSpan.setStatus(StatusCode.OK);
+            exampleSpan.setAttribute("processing.result", "success");
+            return response;
         }
-        LOG.info("Received message from backend with messageID [{}]", messageId);
-        final SubmitResponse response = WEBSERVICE_OF.createSubmitResponse();
-        response.getMessageID().add(messageId);
-        return response;
+        finally {
+            histogram.record(
+                System.currentTimeMillis() - startTime, Attributes.empty(), exampleContext
+            );
+            exampleSpan.end();
+        }
     }
 
     private void addPartInfos(SubmitRequest submitRequest, eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.Messaging ebMSHeaderInfo) throws SubmitMessageFault {

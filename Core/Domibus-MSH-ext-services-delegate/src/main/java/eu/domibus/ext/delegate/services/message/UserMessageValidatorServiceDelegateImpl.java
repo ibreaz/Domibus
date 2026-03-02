@@ -6,6 +6,13 @@ import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
 import eu.domibus.ext.domain.UserMessageDTO;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import io.opentelemetry.api.GlobalOpenTelemetry;
+import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.api.trace.StatusCode;
+import io.opentelemetry.api.trace.Tracer;
+import io.opentelemetry.context.Scope;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -42,16 +49,26 @@ public class UserMessageValidatorServiceDelegateImpl implements UserMessageValid
 
     @Override
     public void validate(eu.domibus.api.usermessage.domain.UserMessage userMessage) {
-        if (!isUserMessageValidatorActive()) {
-            LOG.debug("Validation skipped: validator SPI is not active");
-            return;
+        final String scopeName = this.getClass().getPackageName();
+        OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();
+
+        Tracer tracer = openTelemetry.getTracer(scopeName);
+        Span exampleSpan = tracer.spanBuilder("validate.UserMessage").setSpanKind(SpanKind.INTERNAL).startSpan();
+        try (Scope scope = exampleSpan.makeCurrent()) {
+            if (!isUserMessageValidatorActive()) {
+                LOG.debug("Validation skipped: validator SPI is not active");
+                return;
+            }
+            LOG.debug("Validating user message");
+
+            final UserMessageDTO userMessageDto = domibusExtMapper.userMessageToUserMessageDTO(userMessage);
+            userMessageValidatorSpi.validateUserMessage(userMessageDto);
+
+            LOG.debug("Finished validating user message");
+            exampleSpan.setStatus(StatusCode.OK);
+        } finally {
+            exampleSpan.end();
         }
-        LOG.debug("Validating user message");
-
-        final UserMessageDTO userMessageDto = domibusExtMapper.userMessageToUserMessageDTO(userMessage);
-        userMessageValidatorSpi.validateUserMessage(userMessageDto);
-
-        LOG.debug("Finished validating user message");
     }
 
     @Override

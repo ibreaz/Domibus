@@ -11,6 +11,12 @@ import eu.domibus.core.plugin.handler.BackendMessageValidator;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.plugin.Submission;
+import io.opentelemetry.api.GlobalOpenTelemetry;
+import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.api.trace.Tracer;
+import io.opentelemetry.context.Scope;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -63,19 +69,28 @@ public class SubmissionAS4Transformer implements MessageTransformer<Submission> 
     protected BackendMessageValidator backendMessageValidator;
 
     public UserMessage transformFromSubmission(final Submission submission) {
-        final UserMessage result = new UserMessage();
-        if (StringUtils.isNotBlank(submission.getMpc())) {
-            result.setMpc(mpcDictionaryService.findOrCreateMpc(submission.getMpc()));
+        final String scopeName = this.getClass().getPackageName();
+        OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();
+        Tracer tracer = openTelemetry.getTracer(scopeName);
+        Span exampleSpan = tracer.spanBuilder("transform.Submission").setSpanKind(SpanKind.INTERNAL).startSpan();
+
+        try (Scope scope = exampleSpan.makeCurrent()) {
+            final UserMessage result = new UserMessage();
+            if (StringUtils.isNotBlank(submission.getMpc())) {
+                result.setMpc(mpcDictionaryService.findOrCreateMpc(submission.getMpc()));
+            }
+            this.generateMessageInfo(submission, result);
+            this.generatePartyInfo(submission, result);
+            this.generateCollaborationInfo(submission, result);
+            this.generateMessageProperties(submission, result);
+
+            final MSHRoleEntity mshRoleEntity = mshRoleDao.findOrCreate(MSHRole.SENDING);
+            result.setMshRole(mshRoleEntity);
+
+            return result;
+        } finally {
+            exampleSpan.end();
         }
-        this.generateMessageInfo(submission, result);
-        this.generatePartyInfo(submission, result);
-        this.generateCollaborationInfo(submission, result);
-        this.generateMessageProperties(submission, result);
-
-        final MSHRoleEntity mshRoleEntity = mshRoleDao.findOrCreate(MSHRole.SENDING);
-        result.setMshRole(mshRoleEntity);
-
-        return result;
     }
 
     private void generateMessageProperties(final Submission submission, final UserMessage result) {

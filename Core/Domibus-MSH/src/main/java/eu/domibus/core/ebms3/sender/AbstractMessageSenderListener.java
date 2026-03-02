@@ -8,12 +8,20 @@ import eu.domibus.core.util.DateUtilImpl;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.MDCKey;
 import eu.domibus.messaging.MessageConstants;
+import io.opentelemetry.api.GlobalOpenTelemetry;
+import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.api.trace.StatusCode;
+import io.opentelemetry.api.trace.Tracer;
+import io.opentelemetry.context.Scope;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import javax.jms.JMSException;
 import javax.jms.Message;
 import javax.jms.MessageListener;
+import java.time.Instant;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_LOGGING_SEND_MESSAGE_ENQUEUED_MAX_MINUTES;
 
@@ -41,49 +49,73 @@ public abstract class AbstractMessageSenderListener implements MessageListener {
     @Override
     @MDCKey(cleanOnStart = true, cleanAllCustom = true)
     public void onMessage(final Message message) {
-        String messageId = null;
-        Long messageEntityId = null;
+        final String scopeName = this.getClass().getPackageName();
+        OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();
+        Tracer tracer = openTelemetry.getTracer(scopeName);
 
-        String domainCode = null;
-        try {
-            messageId = message.getStringProperty(MessageConstants.MESSAGE_ID);
-            messageEntityId = Long.valueOf(message.getStringProperty(MessageConstants.MESSAGE_ENTITY_ID));
-            domainCode = message.getStringProperty(MessageConstants.DOMAIN);
-        } catch (final NumberFormatException nfe) {
-            getLogger().trace("Error getting message properties", nfe);
-            //This is ok, no delay has been set
-        } catch (final JMSException e) {
-            getLogger().error("Error processing JMS message", e);
-        }
-        if (StringUtils.isBlank(messageId)) {
-            getLogger().error("Message ID is empty: could not send message");
-            return;
-        }
-        if (messageEntityId == null) {
-            getLogger().error("Message entity ID is empty: could not send message");
-            return;
-        }
-        if (StringUtils.isBlank(domainCode)) {
-            getLogger().error("Domain is empty: could not send message");
-            return;
-        }
+        Span exampleSpan = tracer.spanBuilder("process.jms.Message").setSpanKind(SpanKind.CLIENT).startSpan();
 
-        try {
-            domainContextProvider.setCurrentDomainWithValidation(domainCode);
-        } catch (DomibusDomainException ex) {
-            getLogger().error("Invalid domain: [{}]", domainCode, ex);
-            return;
-        }
-      
-        validateEnqueuedMessageDuration(message, messageId);
-      
-        getLogger().putMDC(DomibusLogger.MDC_MESSAGE_ID, messageId);
-        getLogger().putMDC(DomibusLogger.MDC_MESSAGE_ENTITY_ID, String.valueOf(messageEntityId));
-        getLogger().debug("Sending message ID [{}] for domain [{}]", messageId, domainCode);
-      
-        sendUserMessage(messageId, messageEntityId);
+        try (Scope scope = exampleSpan.makeCurrent()) {
+            String messageId = null;
+            Long messageEntityId = null;
 
-        getLogger().debug("Finished sending message ID [{}] for domain [{}]", messageId, domainCode);
+            String domainCode = null;
+            try {
+                messageId = message.getStringProperty(MessageConstants.MESSAGE_ID);
+                messageEntityId = Long.valueOf(message.getStringProperty(MessageConstants.MESSAGE_ENTITY_ID));
+                domainCode = message.getStringProperty(MessageConstants.DOMAIN);
+                exampleSpan.setAttribute("message.id", messageId)
+                            .setAttribute("message.entityId", messageEntityId)
+                            .setAttribute("domain.code", domainCode);
+            } catch (final NumberFormatException nfe) {
+                getLogger().trace("Error getting message properties", nfe);
+                //This is ok, no delay has been set
+            } catch (final JMSException e) {
+                getLogger().error("Error processing JMS message", e);
+            }
+            if (StringUtils.isBlank(messageId)) {
+                getLogger().error("Message ID is empty: could not send message");
+                exampleSpan.setStatus(StatusCode.ERROR, "Message ID is empty: could not send message");
+                return;
+            }
+            if (messageEntityId == null) {
+                getLogger().error("Message entity ID is empty: could not send message");
+                exampleSpan.setStatus(StatusCode.ERROR, "Message entity ID is empty: could not send message");
+                return;
+            }
+            if (StringUtils.isBlank(domainCode)) {
+                getLogger().error("Domain is empty: could not send message");
+                exampleSpan.setStatus(StatusCode.ERROR, "Domain is empty: could not send message");
+                return;
+            }
+
+            try {
+                domainContextProvider.setCurrentDomainWithValidation(domainCode);
+                exampleSpan.addEvent("domain.validated", Instant.now());
+            } catch (DomibusDomainException ex) {
+                getLogger().error("Invalid domain: [{}]", domainCode, ex);
+                exampleSpan.setStatus(StatusCode.ERROR, "Invalid domain: [%s]".formatted(domainCode));
+                return;
+            }
+
+            validateEnqueuedMessageDuration(message, messageId);
+            exampleSpan.addEvent("enqueued.message.duration.validated", Instant.now());
+
+            getLogger().putMDC(DomibusLogger.MDC_MESSAGE_ID, messageId);
+            getLogger().putMDC(DomibusLogger.MDC_MESSAGE_ENTITY_ID, String.valueOf(messageEntityId));
+            getLogger().debug("Sending message ID [{}] for domain [{}]", messageId, domainCode);
+
+            sendUserMessage(messageId, messageEntityId);
+            exampleSpan.addEvent("message.sent", Instant.now());
+
+            getLogger().debug("Finished sending message ID [{}] for domain [{}]", messageId, domainCode);
+            exampleSpan.setStatus(StatusCode.OK);
+        } catch (Throwable t) {
+            exampleSpan.recordException(t);
+            throw t;
+        } finally {
+            exampleSpan.end();
+        }
     }
 
     protected void validateEnqueuedMessageDuration(Message message, String messageId) {

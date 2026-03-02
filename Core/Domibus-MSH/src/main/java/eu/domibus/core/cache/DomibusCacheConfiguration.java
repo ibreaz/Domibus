@@ -62,7 +62,8 @@ public class DomibusCacheConfiguration {
 
     protected String defaultEhCacheFile = CONFIG_EHCACHE_EHCACHE_DEFAULT_XML;
 
-    @Primary//in a cluster deployment, we have two cache managers(EhCache and Hazelcast); EhCache is the default cache manager
+    @Primary
+//in a cluster deployment, we have two cache managers(EhCache and Hazelcast); EhCache is the default cache manager
     @Bean(name = DomibusCacheConstants.CACHE_MANAGER)
     public org.springframework.cache.CacheManager cacheManager() throws Exception {
         System.setProperty(DOMIBUS_CACHE_LOCATION, cacheLocation);
@@ -113,7 +114,7 @@ public class DomibusCacheConfiguration {
     /**
      * Adds plugins ehcache config files (both default-ehcache.xml and ehcache.xml)
      *
-     * @param cacheManager Domibus core cache Manager
+     * @param cacheManager          Domibus core cache Manager
      * @param pluginsConfigLocation plugins config location
      */
     protected void addPluginsCacheConfiguration(CachingProvider cachingProvider, CacheManager cacheManager,
@@ -159,7 +160,6 @@ public class DomibusCacheConfiguration {
     }
 
 
-
     /**
      * Retrieves the location of default-ehcache.xml and ehcache.xml files
      *
@@ -184,7 +184,7 @@ public class DomibusCacheConfiguration {
      * @param cacheManager Domibus core cacheManager
      * @param resource     new Resource file
      */
-    protected void applyPluginCacheConfig(CachingProvider cachingProvider , @NotNull CacheManager cacheManager, @NotNull Resource resource) {
+    protected void applyPluginCacheConfig(CachingProvider cachingProvider, @NotNull CacheManager cacheManager, @NotNull Resource resource) {
         final String configurationFileName = resource.getFilename();
         if (configurationFileName == null) {
             LOG.info("unable to add plugin ehcache config from [{}]", resource);
@@ -203,7 +203,7 @@ public class DomibusCacheConfiguration {
     }
 
     /**
-     * Hybrid override: preserves TTLs from Ehcache XML and logs them.
+     * Hybrid override: preserves configuration from Ehcache XML and logs them.
      */
     protected void overridesDefaultCache(@NotNull CacheManager defaultCacheManager, @NotNull CacheManager cacheManager) {
         for (String cacheName : cacheManager.getCacheNames()) {
@@ -230,15 +230,14 @@ public class DomibusCacheConfiguration {
                 Duration creationTtl = expiry.getExpiryForCreation(null, null);
                 Duration updateTtl = expiry.getExpiryForUpdate(null, null, null);
 
-                LOG.debug("Cache [{}] Expiry Policy:", cacheName);
-                LOG.debug("  TTL (creation) = {}", creationTtl.getSeconds());
-                LOG.debug("  TTL (update)   = {}", updateTtl.getSeconds());
+                LOG.debug("Cache [{}] Expiry Policy: TTL (creation) = {}, TTL (update) = {}", cacheName, creationTtl, updateTtl);
 
                 // Recreate cache in target Ehcache manager
                 org.ehcache.CacheManager nativeDefault = defaultCacheManager.unwrap(org.ehcache.CacheManager.class);
                 nativeDefault.createCache(cacheName, ehConfig);
                 LOG.debug("Created cache [{}] in default cache manager using Ehcache config", cacheName);
             } catch (UnsupportedOperationException e) {
+                LOG.warn("Cache [{}] does not support Ehcache configuration", cacheName, e);
                 // Fallback: pure JCache
                 javax.cache.configuration.Configuration<?, ?> jcacheConfig =
                         sourceCache.getConfiguration(javax.cache.configuration.Configuration.class);

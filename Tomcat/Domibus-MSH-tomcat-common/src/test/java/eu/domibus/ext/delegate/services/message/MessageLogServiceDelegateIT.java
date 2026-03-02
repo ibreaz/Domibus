@@ -214,4 +214,54 @@ public class MessageLogServiceDelegateIT extends AbstractTomcatTestIT {
         Assertions.assertNotNull(result.getMessageLogEntries());
         Assertions.assertEquals(0, result.getMessageLogEntries().size());
     }
+
+    @Test
+    public void testFindMessages_FilterByAction() throws Exception {
+        MessageLogFilterDTO filter = new MessageLogFilterDTO();
+        filter.setLimit(50);
+        filter.setAction("TC1Leg1");
+
+        MessageLogResultDTO result = messageLogServiceDelegate.findMessages(filter);
+
+        Assertions.assertNotNull(result);
+        Assertions.assertNotNull(result.getMessageLogEntries());
+        Assertions.assertTrue(result.getMessageLogEntries().size() > 0);
+        Assertions.assertTrue(result.getMessageLogEntries().stream()
+                .anyMatch(log -> userMessageLog.getEntityId() == log.getEntityId()));
+
+        MessageLogFilterDTO wrongActionFilter = new MessageLogFilterDTO();
+        wrongActionFilter.setLimit(50);
+        wrongActionFilter.setAction("NON_EXISTENT_ACTION");
+
+        MessageLogResultDTO emptyResult = messageLogServiceDelegate.findMessages(wrongActionFilter);
+        Assertions.assertNotNull(emptyResult);
+        Assertions.assertNotNull(emptyResult.getMessageLogEntries());
+        Assertions.assertEquals(0, emptyResult.getMessageLogEntries().size());
+    }
+
+    @Test
+    public void testFindMessages_FilterByServiceTypeAndServiceValue() throws Exception {
+        MessageLogFilterDTO filter = new MessageLogFilterDTO();
+        filter.setLimit(50);
+        filter.setServiceType("tc1");
+        filter.setServiceValue("bdx:noprocess");
+
+        MessageLogResultDTO result = messageLogServiceDelegate.findMessages(filter);
+
+        Assertions.assertNotNull(result);
+        Assertions.assertNotNull(result.getMessageLogEntries());
+        Assertions.assertTrue(result.getMessageLogEntries().size() > 0);
+        Assertions.assertTrue(result.getMessageLogEntries().stream()
+                .anyMatch(log -> userMessageLog.getEntityId() == log.getEntityId()));
+
+        MessageLogFilterDTO wrongServiceFilter = new MessageLogFilterDTO();
+        wrongServiceFilter.setLimit(50);
+        wrongServiceFilter.setServiceType("tc1");
+        wrongServiceFilter.setServiceValue("urn:service:does-not-exist");
+
+        MessageLogResultDTO emptyResult = messageLogServiceDelegate.findMessages(wrongServiceFilter);
+        Assertions.assertNotNull(emptyResult);
+        Assertions.assertNotNull(emptyResult.getMessageLogEntries());
+        Assertions.assertEquals(0, emptyResult.getMessageLogEntries().size());
+    }
 }

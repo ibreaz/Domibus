@@ -34,6 +34,9 @@ public abstract class MessageLogExtMapper {
     private static final String PROPERTY_TEST_MESSAGE = "testMessage";
     private static final String PROPERTY_RECEIVED_FROM = "receivedFrom";
     private static final String PROPERTY_RECEIVED_TO = "receivedTo";
+    private static final String PROPERTY_ACTION = "action";
+    private static final String PROPERTY_SERVICE_TYPE = "serviceType";
+    private static final String PROPERTY_SERVICE_VALUE = "serviceValue";
 
     @Autowired
     protected DateUtil dateUtil;
@@ -118,6 +121,15 @@ public abstract class MessageLogExtMapper {
         }
         if (filterDTO.getReceivedTo() != null) {
             filters.put(PROPERTY_RECEIVED_TO, filterDTO.getReceivedTo());
+        }
+        if (filterDTO.getAction() != null) {
+            filters.put(PROPERTY_ACTION, filterDTO.getAction());
+        }
+        if (filterDTO.getServiceType() != null) {
+            filters.put(PROPERTY_SERVICE_TYPE, filterDTO.getServiceType());
+        }
+        if (filterDTO.getServiceValue() != null) {
+            filters.put(PROPERTY_SERVICE_VALUE, filterDTO.getServiceValue());
         }
 
         return filters;

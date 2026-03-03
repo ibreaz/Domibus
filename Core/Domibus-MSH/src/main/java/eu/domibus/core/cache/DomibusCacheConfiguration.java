@@ -17,13 +17,13 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 
-import javax.cache.Cache;
 import javax.cache.CacheManager;
 import javax.cache.spi.CachingProvider;
 import javax.validation.constraints.NotNull;
 import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -31,8 +31,8 @@ import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_CACHE_LOCATION;
-import static eu.domibus.ext.services.DomibusPropertyManagerExt.PLUGINS_CONFIG_HOME;
 import static eu.domibus.ext.services.DomibusPropertyManagerExt.EXTENSIONS_CONFIG_HOME;
+import static eu.domibus.ext.services.DomibusPropertyManagerExt.PLUGINS_CONFIG_HOME;
 
 
 /**
@@ -203,22 +203,50 @@ public class DomibusCacheConfiguration {
     }
 
     /**
-     * Overrides the caches found in defaultCacheManager by the caches from cacheManager
-     *
-     * @param defaultCacheManager
-     * @param cacheManager
+     * Hybrid override: preserves TTLs from Ehcache XML and logs them.
      */
     protected void overridesDefaultCache(@NotNull CacheManager defaultCacheManager, @NotNull CacheManager cacheManager) {
         for (String cacheName : cacheManager.getCacheNames()) {
-            if (cacheExists(defaultCacheManager, cacheName)) {
-                LOG.debug("Overriding cache [{}] in default cache manager", cacheName);
+            LOG.debug("Overriding cache [{}] in default cache manager", cacheName);
+
+            // Get the source cache
+            javax.cache.Cache<?, ?> sourceCache = cacheManager.getCache(cacheName);
+            if (sourceCache == null) continue;
+
+            // Destroy existing cache if present
+            if (defaultCacheManager.getCache(cacheName) != null) {
                 defaultCacheManager.destroyCache(cacheName);
+                LOG.debug("Destroyed existing cache [{}]", cacheName);
             }
 
-            Cache cache = cacheManager.getCache(cacheName);
-            javax.cache.configuration.Configuration config = cache.getConfiguration(javax.cache.configuration.Configuration.class);
-            defaultCacheManager.createCache(cacheName, config);
-            LOG.debug("Added [{}] into the default cache manager", cacheName);
+            try {
+                // --- Hybrid: unwrap to Ehcache only for config ---
+                org.ehcache.Cache<?, ?> ehcache = sourceCache.unwrap(org.ehcache.Cache.class);
+                org.ehcache.config.CacheConfiguration<?, ?> ehConfig = ehcache.getRuntimeConfiguration();
+
+                // Log full expiry info
+                org.ehcache.expiry.ExpiryPolicy<?, ?> expiry = ehConfig.getExpiryPolicy();
+
+                Duration creationTtl = expiry.getExpiryForCreation(null, null);
+                Duration updateTtl = expiry.getExpiryForUpdate(null, null, null);
+
+                LOG.debug("Cache [{}] Expiry Policy:", cacheName);
+                LOG.debug("  TTL (creation) = {}", creationTtl.getSeconds());
+                LOG.debug("  TTL (update)   = {}", updateTtl.getSeconds());
+
+                // Recreate cache in target Ehcache manager
+                org.ehcache.CacheManager nativeDefault = defaultCacheManager.unwrap(org.ehcache.CacheManager.class);
+                nativeDefault.createCache(cacheName, ehConfig);
+                LOG.debug("Created cache [{}] in default cache manager using Ehcache config", cacheName);
+            } catch (UnsupportedOperationException e) {
+                // Fallback: pure JCache
+                javax.cache.configuration.Configuration<?, ?> jcacheConfig =
+                        sourceCache.getConfiguration(javax.cache.configuration.Configuration.class);
+
+                defaultCacheManager.createCache(cacheName, jcacheConfig);
+                LOG.debug("Created cache [{}] in default cache manager using pure JCache config", cacheName);
+                LOG.debug("TTL for cache [{}] may be eternal or default (JCache config does not expose XML TTL)", cacheName);
+            }
         }
     }
 

@@ -131,17 +131,13 @@ public interface DomibusPropertyMetadataManagerSPI {
     String DOMIBUS_MSH_MESSAGEID_SUFFIX = "domibus.msh.messageid.suffix";
     String DOMIBUS_MSH_MESSAGEID_RECEIPT_SUFFIX = "domibus.msh.messageid.receipt.suffix";
     String DOMIBUS_MSH_MESSAGEID_PULLREQUEST_SUFFIX = "domibus.msh.messageid.pullRequest.suffix";
+    String DOMIBUS_MSH_HEADER_ATTRIBUTES_STRIPPING_ENABLED = "domibus.msh.header.attributes.stripping.enabled";
     String DOMIBUS_MSH_RETRY_MESSAGE_EXPIRATION_DELAY = "domibus.msh.retry.messageExpirationDelay";
     String DOMIBUS_MSH_RETRY_TIMEOUT_DELAY = "domibus.msh.retry.timeoutDelay";
     // Debug/testing properties
     String DOMIBUS_MSH_DEBUG_TEST_MESSAGE_ID = "domibus.msh.debug.testMessageId";
     String DOMIBUS_MSH_DEBUG_TEST_MSH_ROLE = "domibus.msh.debug.testMSHRole";
-    /**
-     * Enables or disables stripping of inherited attributes from SOAP Header child elements before WSS4J processing.
-     * When true, Domibus will attempt to remove inherited attributes from CXF-parsed Header elements using the original RAW_MESSAGE_XML.
-     * Default: true
-     */
-    String DOMIBUS_MSH_HEADER_ATTRIBUTES_STRIPPING_ENABLED = "domibus.msh.header.attributes.stripping.enabled";
+
     String DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY = "domibus.dynamicdiscovery.useDynamicDiscovery";
     String DOMIBUS_DYNAMICDISCOVERY_REDIRECTION_ENABLED = "domibus.dynamicdiscovery.redirection.enabled";
     String DOMIBUS_DYNAMICDISCOVERY_SMP_URL = "domibus.dynamicdiscovery.smp.url";

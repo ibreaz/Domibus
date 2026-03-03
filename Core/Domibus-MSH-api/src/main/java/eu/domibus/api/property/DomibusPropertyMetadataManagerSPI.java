@@ -136,6 +136,12 @@ public interface DomibusPropertyMetadataManagerSPI {
     // Debug/testing properties
     String DOMIBUS_MSH_DEBUG_TEST_MESSAGE_ID = "domibus.msh.debug.testMessageId";
     String DOMIBUS_MSH_DEBUG_TEST_MSH_ROLE = "domibus.msh.debug.testMSHRole";
+    /**
+     * Enables or disables stripping of inherited attributes from SOAP Header child elements before WSS4J processing.
+     * When true, Domibus will attempt to remove inherited attributes from CXF-parsed Header elements using the original RAW_MESSAGE_XML.
+     * Default: true
+     */
+    String DOMIBUS_MSH_HEADER_ATTRIBUTES_STRIPPING_ENABLED = "domibus.msh.header.attributes.stripping.enabled";
     String DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY = "domibus.dynamicdiscovery.useDynamicDiscovery";
     String DOMIBUS_DYNAMICDISCOVERY_REDIRECTION_ENABLED = "domibus.dynamicdiscovery.redirection.enabled";
     String DOMIBUS_DYNAMICDISCOVERY_SMP_URL = "domibus.dynamicdiscovery.smp.url";

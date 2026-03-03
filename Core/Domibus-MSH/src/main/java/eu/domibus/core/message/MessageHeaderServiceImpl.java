@@ -25,9 +25,9 @@ import java.util.List;
  */
 @Service
 public class MessageHeaderServiceImpl implements MessageHeaderService {
-
+    // TODO IB version should be 5.1.8-SIGN
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(MessageHeaderServiceImpl.class);
-
+    // TODO IB verify just for Messenging in Header
     // TODO IB add IT test
     @Override
     public void removeInheritedHeaderAttributes(List<Element> cxfHeaderElements, String rawXMLMessage) {
@@ -160,13 +160,11 @@ public class MessageHeaderServiceImpl implements MessageHeaderService {
                     }
                 }
 
-                if (LOG.isDebugEnabled()) {
-                    LOG.debug("Element [localName='{}', namespace='{}']: total attributes before stripping={}, to remove={}",
-                            cxfHeaderElement.getLocalName(),
-                            cxfHeaderElement.getNamespaceURI(),
-                            cxfHeaderAttrs.getLength(),
-                            toRemove.size());
-                }
+                LOG.info("Element [localName='{}', namespace='{}']: total attributes before stripping={}, to remove={}",
+                        cxfHeaderElement.getLocalName(),
+                        cxfHeaderElement.getNamespaceURI(),
+                        cxfHeaderAttrs.getLength(),
+                        toRemove.size());
                 // Now remove the collected attributes from cxfHeaderElement
                 for (Attr attrToRemove : toRemove) {
                     String attrToRemoveNs = attrToRemove.getNamespaceURI();

@@ -1,8 +1,11 @@
 package eu.domibus.core.ebms3.receiver.interceptor;
 
 import eu.domibus.api.message.MessageHeaderService;
+import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
+import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import org.apache.commons.lang3.BooleanUtils;
 import org.apache.cxf.binding.soap.SoapMessage;
 import org.apache.cxf.binding.soap.interceptor.AbstractSoapInterceptor;
 import org.apache.cxf.headers.Header;
@@ -30,6 +33,9 @@ public class HeaderAttributesStrippingInterceptor extends AbstractSoapIntercepto
     @Autowired
     protected MessageHeaderService messageHeaderService;
 
+    @Autowired
+    protected DomibusPropertyProvider domibusPropertyProvider;
+
     public HeaderAttributesStrippingInterceptor() {
         // Run in the same phase as WSS4J...
         // TODO IB move as soon as possible
@@ -40,7 +46,6 @@ public class HeaderAttributesStrippingInterceptor extends AbstractSoapIntercepto
 
     @Override
     public void handleMessage(SoapMessage message) {
-        // TODO IB add a domibus property that enables or disables this behaviour.
         if (!isStrippingEnabled()) {
             LOG.debug("HeaderAttributesStrippingInterceptor is disabled by configuration; skipping header attributes stripping.");
             return;
@@ -80,8 +85,14 @@ public class HeaderAttributesStrippingInterceptor extends AbstractSoapIntercepto
         }
     }
 
-    // Placeholder for future property-based enable/disable
     private boolean isStrippingEnabled() {
-        return true;
+        // defaults to false in case not set or property cannot be read
+        try {
+            final Boolean enabled = domibusPropertyProvider.getBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_HEADER_ATTRIBUTES_STRIPPING_ENABLED);
+            return BooleanUtils.isTrue(enabled);
+        } catch (Throwable t) {
+            LOG.warn("Could not read property [{}]; defaulting to false.", DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_HEADER_ATTRIBUTES_STRIPPING_ENABLED, t);
+            return false;
+        }
     }
 }

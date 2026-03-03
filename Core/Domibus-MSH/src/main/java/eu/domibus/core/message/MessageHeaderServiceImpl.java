@@ -31,18 +31,33 @@ public class MessageHeaderServiceImpl implements MessageHeaderService {
     // TODO IB add IT test
     @Override
     public void removeInheritedHeaderAttributes(List<Element> cxfHeaderElements, String rawXMLMessage) {
+        if (LOG.isDebugEnabled()) {
+            LOG.debug("removeInheritedHeaderAttributes invoked; CXF header elements count={} rawXML present={}",
+                    (cxfHeaderElements == null ? null : cxfHeaderElements.size()),
+                    (rawXMLMessage != null && !rawXMLMessage.isEmpty()));
+        }
         Element rawHeadersElement = getRawHeaderElement(rawXMLMessage);
-        if (rawHeadersElement != null) {
-            for (Element cxfHeaderElement : cxfHeaderElements) {
-                Element matchingRawHeaderElement = getMatchingRawHeaderElement(rawHeadersElement, cxfHeaderElement);
-                if (matchingRawHeaderElement != null) {
-                    removeInheritedHeaderAttributes(cxfHeaderElement, matchingRawHeaderElement);
-                } else {
-                    // TODO IB add LOG.error here
+        if (rawHeadersElement == null) {
+            LOG.error("Raw SOAP Header element could not be extracted from RAW_MESSAGE_XML; header attributes stripping cannot proceed.");
+            return;
+        }
+        if (LOG.isDebugEnabled()) {
+            LOG.debug("RAW_MESSAGE_XML Header element located; header children count={}", rawHeadersElement.getChildNodes().getLength());
+        }
+        for (Element cxfHeaderElement : cxfHeaderElements) {
+            Element matchingRawHeaderElement = getMatchingRawHeaderElement(rawHeadersElement, cxfHeaderElement);
+            if (matchingRawHeaderElement != null) {
+                if (LOG.isDebugEnabled()) {
+                    LOG.debug("Matching raw header element found for CXF header [local='{}', namespace='{}']",
+                            (cxfHeaderElement == null ? null : cxfHeaderElement.getLocalName()),
+                            (cxfHeaderElement == null ? null : cxfHeaderElement.getNamespaceURI()));
                 }
+                removeInheritedHeaderAttributes(cxfHeaderElement, matchingRawHeaderElement);
+            } else {
+                String local = cxfHeaderElement == null ? null : cxfHeaderElement.getLocalName();
+                String ns = cxfHeaderElement == null ? null : cxfHeaderElement.getNamespaceURI();
+                LOG.warn("No matching raw SOAP Header element found for CXF header [localName='{}', namespace='{}'] — cannot compare attributes.", local, ns);
             }
-        } else {
-            // TODO IB add LOG.error here
         }
     }
 
@@ -71,13 +86,16 @@ public class MessageHeaderServiceImpl implements MessageHeaderService {
                             Element child = (Element) envelopeEl.getChildNodes().item(i);
                             if ("Header".equals(child.getLocalName()) &&
                                     (soapNs == null || soapNs.equals(child.getNamespaceURI()))) {
+                                if (LOG.isDebugEnabled()) {
+                                    LOG.debug("SOAP Header element found in RAW_MESSAGE_XML; namespace='{}'", child.getNamespaceURI());
+                                }
                                 return child;
                             }
                         }
                     }
                 }
             } catch (Exception ex) {
-                // TODO IB add LOG.error here
+                LOG.error("Failed to parse RAW_MESSAGE_XML to locate SOAP Header element.", ex);
             }
         }
         return null;
@@ -92,6 +110,9 @@ public class MessageHeaderServiceImpl implements MessageHeaderService {
                 if (targetLocalName != null && targetLocalName.equals(child.getLocalName())) {
                     String childNs = child.getNamespaceURI();
                     if ((targetNs == null && childNs == null) || (targetNs != null && targetNs.equals(childNs))) {
+                        if (LOG.isDebugEnabled()) {
+                            LOG.debug("getMatchingRawHeaderElement: match found for local='{}' ns='{}'", targetLocalName, targetNs);
+                        }
                         return child;
                     }
                 }
@@ -120,6 +141,9 @@ public class MessageHeaderServiceImpl implements MessageHeaderService {
                                 || "xmlns".equals(cxfHeaderAttrName)
                                 || (cxfHeaderAttrName != null && cxfHeaderAttrName.startsWith("xmlns:"));
                         if (isNamespaceDecl) {
+                            if (LOG.isDebugEnabled()) {
+                                LOG.debug("Skipping namespace declaration attribute during stripping: name='{}'", cxfHeaderAttrName);
+                            }
                             continue;
                         }
 
@@ -136,20 +160,37 @@ public class MessageHeaderServiceImpl implements MessageHeaderService {
                     }
                 }
 
+                if (LOG.isDebugEnabled()) {
+                    LOG.debug("Element [localName='{}', namespace='{}']: total attributes before stripping={}, to remove={}",
+                            cxfHeaderElement.getLocalName(),
+                            cxfHeaderElement.getNamespaceURI(),
+                            cxfHeaderAttrs.getLength(),
+                            toRemove.size());
+                }
                 // Now remove the collected attributes from cxfHeaderElement
                 for (Attr attrToRemove : toRemove) {
                     String attrToRemoveNs = attrToRemove.getNamespaceURI();
                     String attrToRemoveLocal = attrToRemove.getLocalName();
                     String attrToRemoveName = attrToRemove.getName();
                     try {
-                        // TODO IB add LOG.info whenever an attribute is about to be removed
+                        LOG.info("Removing inherited SOAP header attribute [name='{}', local='{}', namespace='{}'] from element [localName='{}', namespace='{}']",
+                                attrToRemoveName,
+                                attrToRemoveLocal,
+                                attrToRemoveNs,
+                                cxfHeaderElement.getLocalName(),
+                                cxfHeaderElement.getNamespaceURI());
                         if (attrToRemoveLocal != null) {
                             cxfHeaderElement.removeAttributeNS(attrToRemoveNs, attrToRemoveLocal);
                         } else {
                             cxfHeaderElement.removeAttribute(attrToRemoveName);
                         }
                     } catch (Throwable ex) {
-                        //TODO IB LOG.error here
+                        LOG.error("Failed to remove inherited SOAP header attribute [name='{}', local='{}', namespace='{}'] from element [localName='{}', namespace='{}']",
+                                attrToRemoveName,
+                                attrToRemoveLocal,
+                                attrToRemoveNs,
+                                cxfHeaderElement.getLocalName(),
+                                cxfHeaderElement.getNamespaceURI(), ex);
                     }
                 }
             }

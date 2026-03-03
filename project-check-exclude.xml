@@ -1260,6 +1260,7 @@
         <!-- Vulnerabilities are server-side related when running on a nodejs server, but Domibus uses a Java server -->
         <vulnerabilityName>GHSA-3ppc-4f35-3m26</vulnerabilityName>
         <vulnerabilityName>GHSA-23c5-xmqv-rm74</vulnerabilityName>
+        <vulnerabilityName>GHSA-7r86-cg39-jmmj</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[

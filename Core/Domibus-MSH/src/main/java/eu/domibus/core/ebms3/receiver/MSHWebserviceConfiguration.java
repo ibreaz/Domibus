@@ -30,7 +30,6 @@ import java.util.*;
 import java.util.concurrent.Executor;
 
 import static eu.domibus.common.TaskExecutorConstants.DOMIBUS_MSH_TASK_EXECUTOR_BEAN_NAME;
-import static eu.domibus.common.TaskExecutorConstants.DOMIBUS_TASK_EXECUTOR_BEAN_NAME;
 
 /**
  * @author Cosmin Baciu
@@ -58,7 +57,7 @@ public class MSHWebserviceConfiguration {
                         SetPolicyInServerInterceptor setPolicyInServerInterceptor,
                         PropertyValueExchangeInterceptor propertyValueExchangeInterceptor,
                         HttpHeaderInInterceptor httpHeaderInInterceptor,
-                        AttributeStrippingInterceptor attributeStrippingInterceptor,
+                        HeaderAttributesStrippingInterceptor headerAttributesStrippingInterceptor,
                         ClearMDCInterceptor clearMDCInterceptor,
                         SetPolicyOutInterceptorServer setPolicyOutInterceptorServer,
                         SaveRawEnvelopeInterceptor saveRawEnvelopeInterceptor,
@@ -78,7 +77,7 @@ public class MSHWebserviceConfiguration {
                 abortChainInterceptor,
                 trustSenderInterceptor,
                 setPolicyInServerInterceptor,
-                attributeStrippingInterceptor,
+                headerAttributesStrippingInterceptor,
                 propertyValueExchangeInterceptor,
                 httpHeaderInInterceptor));
         endpoint.setOutInterceptors(Arrays.asList(clearMDCInterceptor, setPolicyOutInterceptorServer, wss4JOutInterceptor,
@@ -151,8 +150,8 @@ public class MSHWebserviceConfiguration {
         return new SetCodeValueFaultOutInterceptor();
     }
 
-    @Bean("attributeStrippingInterceptor")
-    public AttributeStrippingInterceptor attributeStrippingInterceptor() {
-        return new AttributeStrippingInterceptor();
+    @Bean("headerAttributesStrippingInterceptor")
+    public HeaderAttributesStrippingInterceptor headerAttributesStrippingInterceptor() {
+        return new HeaderAttributesStrippingInterceptor();
     }
 }

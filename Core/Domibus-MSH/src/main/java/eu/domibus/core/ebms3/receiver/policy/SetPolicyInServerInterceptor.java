@@ -237,7 +237,6 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
             LOG.debug("Incoming message [{}] matched security profile [{}]", messageId, securityProfile);
 
             //we need to call this method so that it sets the PModeConstants.PMODE_KEY_CONTEXT_PROPERTY on the message and message exchange
-            // TODO IB can I do this?
             if (securityProfileMetadataOverride == null) {
                 legConfigurationExtractor.extractMessageConfiguration(securityProfile);
             }

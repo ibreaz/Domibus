@@ -149,9 +149,4 @@ public class MSHWebserviceConfiguration {
     public SetCodeValueFaultOutInterceptor setCodeValueFaultOutInterceptor() {
         return new SetCodeValueFaultOutInterceptor();
     }
-
-    @Bean("headerAttributesStrippingInterceptor")
-    public HeaderAttributesStrippingInterceptor headerAttributesStrippingInterceptor() {
-        return new HeaderAttributesStrippingInterceptor();
-    }
 }

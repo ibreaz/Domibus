@@ -25,10 +25,13 @@ import java.util.List;
  */
 @Service
 public class MessageHeaderServiceImpl implements MessageHeaderService {
-    // TODO IB version should be 5.1.8-SIGN
-    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(MessageHeaderServiceImpl.class);
-    // TODO IB verify just for Messenging in Header
+    // TODO IB TEST version should be 5.1.8-SIGN
+    // TODO IB TEST dar sa le zici ca e un test si nu e oficial
+    // TODO IB TEST Removing props should be with log.info
+    // TODO IB TEST Think about how they will test
     // TODO IB add IT test
+    // TODO IB TEST Set domibus.msh.header.attributes.stripping.enabled=true for the test
+    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(MessageHeaderServiceImpl.class);
     @Override
     public void removeInheritedHeaderAttributes(List<Element> cxfHeaderElements, String rawXMLMessage) {
         if (LOG.isDebugEnabled()) {

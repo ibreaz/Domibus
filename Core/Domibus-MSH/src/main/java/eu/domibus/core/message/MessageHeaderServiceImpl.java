@@ -25,10 +25,6 @@ import java.util.List;
  */
 @Service
 public class MessageHeaderServiceImpl implements MessageHeaderService {
-    // TODO IB TEST version should be 5.1.8-SIGN
-    // TODO IB TEST check if this would fix also the UserMessage
-    // TODO IB TEST dar sa le zici ca e un test si nu e oficial
-    // TODO IB TEST Think about how they will test. Tell them to have debug for Domibus
     // TODO IB add IT test
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(MessageHeaderServiceImpl.class);
     @Override

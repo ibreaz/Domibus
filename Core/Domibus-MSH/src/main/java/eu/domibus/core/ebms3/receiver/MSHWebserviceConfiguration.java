@@ -53,6 +53,7 @@ public class MSHWebserviceConfiguration {
                         SetPolicyInServerInterceptor setPolicyInServerInterceptor,
                         PropertyValueExchangeInterceptor propertyValueExchangeInterceptor,
                         HttpHeaderInInterceptor httpHeaderInInterceptor,
+                        HeaderAttributesStrippingInterceptor headerAttributesStrippingInterceptor,
                         ClearMDCInterceptor clearMDCInterceptor,
                         SetPolicyOutInterceptorServer setPolicyOutInterceptorServer,
                         SaveRawEnvelopeInterceptor saveRawEnvelopeInterceptor,
@@ -63,7 +64,9 @@ public class MSHWebserviceConfiguration {
         EndpointImpl endpoint = new EndpointImpl(domibusBus, mshWebservice);
         Map<String, Object> endpointProperties = getEndpointProperties(ehCacheTokenStore, simpleKeystorePasswordCallback, wss4JMultiDomainCryptoProvider);
         endpoint.setProperties(endpointProperties);
-        endpoint.setInInterceptors(Arrays.asList(domibusReadyInterceptor, setDomainInInterceptor, trustSenderInterceptor, setPolicyInServerInterceptor, propertyValueExchangeInterceptor, httpHeaderInInterceptor));
+        endpoint.setInInterceptors(Arrays.asList(domibusReadyInterceptor, setDomainInInterceptor, trustSenderInterceptor,
+                setPolicyInServerInterceptor, headerAttributesStrippingInterceptor,
+                propertyValueExchangeInterceptor, httpHeaderInInterceptor));
         endpoint.setOutInterceptors(Arrays.asList(clearMDCInterceptor, setPolicyOutInterceptorServer,
                 httpHeaderOutInterceptor, saveRawEnvelopeInterceptor, messageResponseSentBackendNotifierInterceptor));
         endpoint.setOutFaultInterceptors(Arrays.asList(setCodeValueFaultOutInterceptor, clearMDCInterceptor));

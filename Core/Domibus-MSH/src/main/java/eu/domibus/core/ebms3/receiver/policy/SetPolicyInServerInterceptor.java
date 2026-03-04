@@ -98,7 +98,7 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
     }
 
     @Override
-    public void handleMessage(SoapMessage message) throws Fault { // TODO IB debug this
+    public void handleMessage(SoapMessage message) throws Fault {
         final String httpMethod = (String) message.get("org.apache.cxf.request.method");
         //TODO add the below logic to a separate interceptor
         if (StringUtils.containsIgnoreCase(httpMethod, HttpMethod.GET)) {

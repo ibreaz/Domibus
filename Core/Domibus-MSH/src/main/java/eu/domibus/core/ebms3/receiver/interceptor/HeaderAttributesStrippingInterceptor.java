@@ -38,9 +38,10 @@ public class HeaderAttributesStrippingInterceptor extends AbstractSoapIntercepto
 
     public HeaderAttributesStrippingInterceptor() {
         // Run in the same phase as WSS4J...
-        // TODO IB move as soon as possible
         super(Phase.PRE_PROTOCOL);
-        // ...but explicitly guarantee it runs BEFORE WSS4J touches the message
+        // Ensure headers are already built by SAAJ before we process them
+        getAfter().add(org.apache.cxf.binding.soap.saaj.SAAJInInterceptor.class.getName());
+        // ...and explicitly guarantee it runs BEFORE WSS4J touches the message
         getBefore().add(WSS4JInInterceptor.class.getName());
     }
 

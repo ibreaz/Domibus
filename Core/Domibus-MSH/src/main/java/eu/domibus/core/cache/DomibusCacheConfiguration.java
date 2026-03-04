@@ -226,10 +226,14 @@ public class DomibusCacheConfiguration {
                 // Log full expiry info
                 org.ehcache.expiry.ExpiryPolicy<?, ?> expiry = ehConfig.getExpiryPolicy();
 
-                Duration creationTtl = expiry.getExpiryForCreation(null, null);
-                Duration updateTtl = expiry.getExpiryForUpdate(null, null, null);
+                // Do NOT log the Duration of the expiry here if it's a DomibusCacheDynamicExpiryPolicy
+                // because the context is not yet fully initialized, and it will throw a NPE.
+                if (expiry != null && !(expiry instanceof DomibusCacheDynamicExpiryPolicy)) {
+                    Duration creationTtl = expiry.getExpiryForCreation(null, null);
+                    Duration updateTtl = expiry.getExpiryForUpdate(null, null, null);
 
-                LOG.debug("Cache [{}] Expiry Policy: TTL (creation) = {}, TTL (update) = {}", cacheName, creationTtl, updateTtl);
+                    LOG.debug("Cache [{}] Expiry Policy: TTL (creation) = {}, TTL (update) = {}", cacheName, creationTtl, updateTtl);
+                }
 
                 // Recreate cache in target Ehcache manager
                 org.ehcache.CacheManager nativeDefault = defaultCacheManager.unwrap(org.ehcache.CacheManager.class);

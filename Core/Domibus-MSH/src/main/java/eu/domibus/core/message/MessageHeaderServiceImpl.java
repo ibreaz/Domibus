@@ -26,9 +26,9 @@ import java.util.List;
 @Service
 public class MessageHeaderServiceImpl implements MessageHeaderService {
     // TODO IB TEST version should be 5.1.8-SIGN
+    // TODO IB TEST check if this would fix also the UserMessage
     // TODO IB TEST dar sa le zici ca e un test si nu e oficial
-    // TODO IB TEST Removing props should be with log.info
-    // TODO IB TEST Think about how they will test
+    // TODO IB TEST Think about how they will test. Tell them to have debug for Domibus
     // TODO IB add IT test
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(MessageHeaderServiceImpl.class);
     @Override
@@ -49,11 +49,6 @@ public class MessageHeaderServiceImpl implements MessageHeaderService {
         for (Element cxfHeaderElement : cxfHeaderElements) {
             Element matchingRawHeaderElement = getMatchingRawHeaderElement(rawHeadersElement, cxfHeaderElement);
             if (matchingRawHeaderElement != null) {
-                if (LOG.isDebugEnabled()) {
-                    LOG.debug("Matching raw header element found for CXF header [local='{}', namespace='{}']",
-                            (cxfHeaderElement == null ? null : cxfHeaderElement.getLocalName()),
-                            (cxfHeaderElement == null ? null : cxfHeaderElement.getNamespaceURI()));
-                }
                 removeInheritedHeaderAttributes(cxfHeaderElement, matchingRawHeaderElement);
             } else {
                 String local = cxfHeaderElement == null ? null : cxfHeaderElement.getLocalName();

@@ -37,12 +37,11 @@ public class HeaderAttributesStrippingInterceptor extends AbstractSoapIntercepto
     protected DomibusPropertyProvider domibusPropertyProvider;
 
     public HeaderAttributesStrippingInterceptor() {
-        // Run in the same phase as WSS4J...
         super(Phase.PRE_PROTOCOL);
         // Ensure headers are already built by SAAJ before we process them
-        getAfter().add(org.apache.cxf.binding.soap.saaj.SAAJInInterceptor.class.getName());
-        // ...and explicitly guarantee it runs BEFORE WSS4J touches the message
-        getBefore().add(WSS4JInInterceptor.class.getName());
+        addAfter(org.apache.cxf.binding.soap.saaj.SAAJInInterceptor.class.getName());
+        // Explicitly guarantee it runs before WSS4JInInterceptor touches the message
+        addBefore(WSS4JInInterceptor.class.getName());
     }
 
     @Override

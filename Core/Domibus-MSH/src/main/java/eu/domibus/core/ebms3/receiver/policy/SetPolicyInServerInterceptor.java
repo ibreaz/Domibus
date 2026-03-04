@@ -2,11 +2,8 @@ package eu.domibus.core.ebms3.receiver.policy;
 
 import eu.domibus.api.ebms3.model.Ebms3Messaging;
 import eu.domibus.api.exceptions.DomibusCoreException;
-import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.common.ErrorCode;
-import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
-import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.crypto.SecurityProfileService;
 import eu.domibus.core.ebms3.EbMS3Exception;
@@ -18,10 +15,8 @@ import eu.domibus.core.ebms3.receiver.interceptor.SOAPMessageBuilderInterceptor;
 import eu.domibus.core.ebms3.receiver.leg.LegConfigurationExtractor;
 import eu.domibus.core.ebms3.receiver.leg.ServerInMessageLegConfigurationFactory;
 import eu.domibus.core.ebms3.sender.client.DispatchClientDefaultProvider;
-import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.TestMessageValidator;
 import eu.domibus.core.message.UserMessageErrorCreator;
-import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
@@ -36,7 +31,6 @@ import org.apache.cxf.ws.policy.PolicyConstants;
 import org.apache.cxf.ws.security.SecurityConstants;
 import org.apache.neethi.Policy;
 import org.apache.neethi.builders.converters.ConverterException;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import javax.servlet.http.HttpServletResponse;
@@ -74,15 +68,6 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
 
     private final SecurityProfileService securityProfileService;
 
-    @Autowired(required = false)
-    protected PModeProvider pModeProvider;
-
-    @Autowired(required = false)
-    protected UserMessageDao userMessageDao;
-
-    @Autowired
-    protected DomibusPropertyProvider domibusPropertyProvider;
-
     public SetPolicyInServerInterceptor(ServerInMessageLegConfigurationFactory serverInMessageLegConfigurationFactory,
                                         TestMessageValidator testMessageValidator,
                                         Ebms3Converter ebms3Converter,
@@ -115,18 +100,8 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
             return;
         }
 
-        // NOTE on inbound WS-Security processing and whitespace normalization:
-        //  - This interceptor is part of the Apache CXF inbound chain executed BEFORE the
-        //    JAX-WS Provider.invoke (see MSHWebservice.invoke).
-        //  - Based on the applied WS-Policy, CXF wires in WSS4J security interceptors that
-        //    verify the XML Signature/Digests of the incoming message (e.g., via
-        //    org.apache.wss4j.dom.processor.SignatureProcessor).
-        //  - During signature verification, WSS4J performs canonicalization/normalization of the
-        //    signed XML parts. Canonicalization removes or normalizes insignificant inter-element
-        //    whitespace. As a result, spacing that existed only as formatting between elements in
-        //    the original SOAP Envelope may not be preserved by the time we reach business code.
-
         String policyName = null;
+        String messageId = null;
         LegConfiguration legConfiguration = null;
         Ebms3Messaging ebms3Messaging = null;
 
@@ -135,60 +110,10 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
             message.getExchange().put(MessageConstants.EMBS3_MESSAGING_OBJECT, ebms3Messaging);
             message.put(DispatchClientDefaultProvider.MESSAGING_KEY_CONTEXT_PROPERTY, ebms3Messaging);
 
-            boolean test = true;
+            LegConfigurationExtractor legConfigurationExtractor = serverInMessageLegConfigurationFactory.extractMessageConfiguration(message, ebms3Messaging);
+            if (legConfigurationExtractor == null) return;
 
-            // Read debug properties: message id and MSH role
-            String testMessageId = null;
-            String testMSHRoleProp = null;
-            try {
-                testMessageId = domibusPropertyProvider.getProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_DEBUG_TEST_MESSAGE_ID);
-            } catch (Exception ignore) {
-                // ignore and keep null
-            }
-            try {
-                testMSHRoleProp = domibusPropertyProvider.getProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_DEBUG_TEST_MSH_ROLE);
-            } catch (Exception ignore) {
-                // ignore and keep null
-            }
-            MSHRole testMSHRole = MSHRole.RECEIVING;
-            if (StringUtils.isNotBlank(testMSHRoleProp)) {
-                try {
-                    testMSHRole = MSHRole.valueOf(testMSHRoleProp.trim().toUpperCase());
-                } catch (IllegalArgumentException iae) {
-                    LOG.debug("Invalid value [{}] for property [{}]; defaulting to RECEIVING.", testMSHRoleProp, DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_DEBUG_TEST_MSH_ROLE);
-                    testMSHRole = MSHRole.RECEIVING;
-                }
-            }
-
-            if (StringUtils.isNotBlank(testMessageId)) {
-                // Attempt to load the LegConfiguration of a specific message for debugging purposes
-                try {
-                    if (userMessageDao != null && pModeProvider != null) {
-                        final UserMessage um = userMessageDao.findByMessageId(testMessageId, testMSHRole);
-                        if (um != null) {
-                            legConfiguration = pModeProvider.getLegConfiguration(um, testMSHRole);
-                            if (legConfiguration != null) {
-                                LOG.debug("Loaded LegConfiguration [{}] for debug message [{}]", legConfiguration.getName(), testMessageId);
-                            } else {
-                                LOG.error("Could not resolve LegConfiguration for debug message [{}]; will fall back to extractor.", testMessageId);
-                            }
-                        } else {
-                            LOG.debug("Debug message with id [{}] not found; will fall back to extractor.", testMessageId);
-                        }
-                    } else {
-                        LOG.debug("PModeProvider/UserMessageDao not available — falling back to extractor for incoming message.");
-                    }
-                } catch (Exception ex) {
-                    LOG.debug("Exception while trying to load LegConfiguration for debug message [{}] — falling back to extractor.", testMessageId, ex);
-                }
-            }
-
-            if (legConfiguration == null) {
-                // Fallback to extractor if debug path not configured or failed to resolve
-                LegConfigurationExtractor legConfigurationExtractor = serverInMessageLegConfigurationFactory.extractMessageConfiguration(message, ebms3Messaging);
-                if (legConfigurationExtractor == null) return;
-                legConfiguration = legConfigurationExtractor.extractMessageConfiguration();
-            }
+            legConfiguration = legConfigurationExtractor.extractMessageConfiguration();
             policyName = legConfiguration.getSecurity().getPolicy();
             Policy policy = policyService.parsePolicy("policies" + File.separator + policyName, legConfiguration.getSecurity().getProfile());
 
@@ -221,7 +146,7 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
             throw new Fault(EbMS3ExceptionBuilder.getInstance()
                     .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0010)
                     .message("no valid security policy found")
-                    .refToMessageId("unknown")
+                    .refToMessageId(ebms3Messaging != null ? messageId : "unknown")
                     .cause(e)
                     .mshRole(MSHRole.RECEIVING)
                     .build());

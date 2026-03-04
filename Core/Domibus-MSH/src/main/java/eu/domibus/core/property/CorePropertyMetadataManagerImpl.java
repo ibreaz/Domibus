@@ -473,10 +473,6 @@ public class CorePropertyMetadataManagerImpl implements DomibusPropertyMetadataM
             new DomibusPropertyMetadata(DOMIBUS_MESSAGES_STUCK_CRON, Type.CRON, Usage.DOMAIN, true),
             new DomibusPropertyMetadata(DOMIBUS_MESSAGES_STUCK_IGNORE_RECENT_MINUTES, Type.NUMERIC, Usage.DOMAIN, true),
 
-            // Debug/testing properties
-            new DomibusPropertyMetadata(DOMIBUS_MSH_DEBUG_TEST_MESSAGE_ID, Type.STRING, Usage.DOMAIN, true),
-            new DomibusPropertyMetadata(DOMIBUS_MSH_DEBUG_TEST_MSH_ROLE, Type.STRING, Usage.DOMAIN, true),
-
             new DomibusPropertyMetadata(DOMIBUS_PARTY_ID_TYPE_VALIDATION_PATTERN, Type.REGEXP, Usage.DOMAIN, true),
             new DomibusPropertyMetadata(DOMIBUS_PARTY_ID_TYPE_VALIDATION_MESSAGE, Type.STRING, Usage.DOMAIN, true),
     }).collect(Collectors.toMap(x -> x.getName(), x -> x));

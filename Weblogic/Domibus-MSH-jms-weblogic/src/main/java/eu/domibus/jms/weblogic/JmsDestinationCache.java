@@ -13,11 +13,11 @@ import javax.naming.NamingException;
 @Component
 public class JmsDestinationCache {
 
-    private static final DomibusLogger LOGGER = DomibusLoggerFactory.getLogger(JmsDestinationCache.class);
+    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(JmsDestinationCache.class);
 
     @Cacheable(cacheManager = DomibusCacheConstants.CACHE_MANAGER, value = "jmsDestinations")
     public Destination getByJndiName(final String destinationJndi) throws NamingException {
-        LOGGER.info("Looking up destination '{}'", destinationJndi);
+        LOG.info("Looking up destination [{}]", destinationJndi);
         return InitialContext.doLookup(destinationJndi);
     }
 

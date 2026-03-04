@@ -58,9 +58,7 @@ public class HeaderAttributesStrippingInterceptor extends AbstractSoapIntercepto
                 LOG.error("CXF SOAP message headers list is null; cannot process header attribute stripping.");
                 return;
             }
-            if (LOG.isDebugEnabled()) {
-                LOG.debug("Starting header attributes stripping; CXF header count={}", cxfHeaders.size());
-            }
+            LOG.debug("Starting header attributes stripping; CXF header count={}", cxfHeaders.size());
             List<Element> cxfHeaderElements = new java.util.ArrayList<>();
             for (Header cxfHeader : cxfHeaders) {
                 if (cxfHeader != null && cxfHeader.getObject() instanceof Element) {
@@ -78,9 +76,7 @@ public class HeaderAttributesStrippingInterceptor extends AbstractSoapIntercepto
 
             String rawXMLMessage = (String) PhaseInterceptorChain.getCurrentMessage().getExchange().get(RAW_MESSAGE_XML);
             messageHeaderService.removeInheritedHeaderAttributes(cxfHeaderElements, rawXMLMessage);
-            if (LOG.isDebugEnabled()) {
-                LOG.debug("Completed header attributes stripping for {} header elements.", cxfHeaderElements.size());
-            }
+            LOG.debug("Completed header attributes stripping for {} header elements.", cxfHeaderElements.size());
         } catch (Throwable ex) {
             LOG.error("Unexpected error while stripping inherited SOAP header attributes", ex);
         }

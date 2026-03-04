@@ -1,6 +1,7 @@
 package eu.domibus.core.message;
 
 import eu.domibus.api.message.MessageHeaderService;
+import eu.domibus.api.util.xml.XMLUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.w3c.dom.Attr;
@@ -27,21 +28,24 @@ import java.util.List;
 public class MessageHeaderServiceImpl implements MessageHeaderService {
     // TODO IB add IT test
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(MessageHeaderServiceImpl.class);
+
+    private final XMLUtil xmlUtil;
+
+    public MessageHeaderServiceImpl(XMLUtil xmlUtil) {
+        this.xmlUtil = xmlUtil;
+    }
+
     @Override
     public void removeInheritedHeaderAttributes(List<Element> cxfHeaderElements, String rawXMLMessage) {
-        if (LOG.isDebugEnabled()) {
-            LOG.debug("removeInheritedHeaderAttributes invoked; CXF header elements count={} rawXML present={}",
-                    (cxfHeaderElements == null ? null : cxfHeaderElements.size()),
-                    (rawXMLMessage != null && !rawXMLMessage.isEmpty()));
-        }
+        LOG.debug("removeInheritedHeaderAttributes invoked; CXF header elements count={} rawXML present={}",
+                (cxfHeaderElements == null ? null : cxfHeaderElements.size()),
+                (rawXMLMessage != null && !rawXMLMessage.isEmpty()));
         Element rawHeadersElement = getRawHeaderElement(rawXMLMessage);
         if (rawHeadersElement == null) {
             LOG.error("Raw SOAP Header element could not be extracted from RAW_MESSAGE_XML; header attributes stripping cannot proceed.");
             return;
         }
-        if (LOG.isDebugEnabled()) {
-            LOG.debug("RAW_MESSAGE_XML Header element located; header children count={}", rawHeadersElement.getChildNodes().getLength());
-        }
+        LOG.debug("RAW_MESSAGE_XML Header element located; header children count={}", rawHeadersElement.getChildNodes().getLength());
         for (Element cxfHeaderElement : cxfHeaderElements) {
             Element matchingRawHeaderElement = getMatchingRawHeaderElement(rawHeadersElement, cxfHeaderElement);
             if (matchingRawHeaderElement != null) {
@@ -58,16 +62,7 @@ public class MessageHeaderServiceImpl implements MessageHeaderService {
         // Parse the rawXMLMessage as XML and find the Header element that is the direct child of the root Envelope
         if (rawXMLMessage != null && !rawXMLMessage.isEmpty()) {
             try {
-                DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
-                // Namespace aware since SOAP uses namespaces
-                dbf.setNamespaceAware(true);
-                // Harden against XXE
-                try { dbf.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true); } catch (Throwable ignore) {}
-                try { dbf.setFeature("http://xml.org/sax/features/external-general-entities", false); } catch (Throwable ignore) {}
-                try { dbf.setFeature("http://xml.org/sax/features/external-parameter-entities", false); } catch (Throwable ignore) {}
-                try { dbf.setXIncludeAware(false); } catch (Throwable ignore) {}
-                try { dbf.setExpandEntityReferences(false); } catch (Throwable ignore) {}
-
+                DocumentBuilderFactory dbf = xmlUtil.getDocumentBuilderFactoryNamespaceAware();
                 DocumentBuilder db = dbf.newDocumentBuilder();
                 Document doc = db.parse(new InputSource(new StringReader(rawXMLMessage)));
 
@@ -79,9 +74,7 @@ public class MessageHeaderServiceImpl implements MessageHeaderService {
                             Element child = (Element) envelopeEl.getChildNodes().item(i);
                             if ("Header".equals(child.getLocalName()) &&
                                     (soapNs == null || soapNs.equals(child.getNamespaceURI()))) {
-                                if (LOG.isDebugEnabled()) {
-                                    LOG.debug("SOAP Header element found in RAW_MESSAGE_XML; namespace='{}'", child.getNamespaceURI());
-                                }
+                                LOG.debug("SOAP Header element found in RAW_MESSAGE_XML; namespace='{}'", child.getNamespaceURI());
                                 return child;
                             }
                         }
@@ -103,9 +96,7 @@ public class MessageHeaderServiceImpl implements MessageHeaderService {
                 if (targetLocalName != null && targetLocalName.equals(child.getLocalName())) {
                     String childNs = child.getNamespaceURI();
                     if ((targetNs == null && childNs == null) || (targetNs != null && targetNs.equals(childNs))) {
-                        if (LOG.isDebugEnabled()) {
-                            LOG.debug("getMatchingRawHeaderElement: match found for local='{}' ns='{}'", targetLocalName, targetNs);
-                        }
+                        LOG.debug("getMatchingRawHeaderElement: match found for local='{}' ns='{}'", targetLocalName, targetNs);
                         return child;
                     }
                 }
@@ -134,9 +125,7 @@ public class MessageHeaderServiceImpl implements MessageHeaderService {
                                 || "xmlns".equals(cxfHeaderAttrName)
                                 || (cxfHeaderAttrName != null && cxfHeaderAttrName.startsWith("xmlns:"));
                         if (isNamespaceDecl) {
-                            if (LOG.isDebugEnabled()) {
-                                LOG.debug("Skipping namespace declaration attribute during stripping: name='{}'", cxfHeaderAttrName);
-                            }
+                            LOG.debug("Skipping namespace declaration attribute during stripping: name='{}'", cxfHeaderAttrName);
                             continue;
                         }
 
@@ -153,7 +142,7 @@ public class MessageHeaderServiceImpl implements MessageHeaderService {
                     }
                 }
 
-                LOG.info("Element [localName='{}', namespace='{}']: total attributes before stripping={}, to remove={}",
+                LOG.debug("Element [localName='{}', namespace='{}']: total attributes before stripping={}, to remove={}",
                         cxfHeaderElement.getLocalName(),
                         cxfHeaderElement.getNamespaceURI(),
                         cxfHeaderAttrs.getLength(),

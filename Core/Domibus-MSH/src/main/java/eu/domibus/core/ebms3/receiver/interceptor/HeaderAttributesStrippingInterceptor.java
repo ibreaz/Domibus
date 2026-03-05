@@ -93,6 +93,10 @@ public class HeaderAttributesStrippingInterceptor extends AbstractSoapIntercepto
             }
 
             String rawXMLMessage = (String) PhaseInterceptorChain.getCurrentMessage().getExchange().get(RAW_MESSAGE_XML);
+            if (rawXMLMessage == null || rawXMLMessage.isEmpty()) {
+                LOG.error("RAW_MESSAGE_XML is null or empty; cannot strip header attributes.");
+                return;
+            }
             messageHeaderService.removeInheritedHeaderAttributes(cxfHeaderElements, rawXMLMessage);
             LOG.debug("Completed header attributes stripping for {} header elements.", cxfHeaderElements.size());
         } catch (Throwable ex) {

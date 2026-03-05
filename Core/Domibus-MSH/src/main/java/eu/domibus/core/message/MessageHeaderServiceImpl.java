@@ -2,6 +2,7 @@ package eu.domibus.core.message;
 
 import eu.domibus.api.message.MessageHeaderService;
 import eu.domibus.api.util.xml.XMLUtil;
+import eu.domibus.core.ebms3.receiver.interceptor.HeaderAttributesStrippingInterceptor;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.w3c.dom.Attr;
@@ -20,7 +21,7 @@ import java.util.List;
  * Service that removes inherited header attributes from the AS4 messages
  * CXF adds to all children of Header attributes from the Header element
  * These break the digest in some cases. We remove these by comparing with RAW_MESSAGE_XML
- * See more details in HeaderAttributesStrippingInterceptor
+ * See more details in {@link HeaderAttributesStrippingInterceptor}
  *
  * @author Breaz Ionut
  * @since 5.1.10

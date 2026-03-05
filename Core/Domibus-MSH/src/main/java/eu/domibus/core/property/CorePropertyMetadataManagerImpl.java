@@ -248,9 +248,7 @@ public class CorePropertyMetadataManagerImpl implements DomibusPropertyMetadataM
             new DomibusPropertyMetadata(DOMIBUS_LOGGING_SEND_MESSAGE_ENQUEUED_MAX_MINUTES, Type.POSITIVE_INTEGER, Usage.DOMAIN, true),
             new DomibusPropertyMetadata(DOMIBUS_LOGGING_EBMS3_ERROR_PRINT, Type.BOOLEAN, Usage.GLOBAL_AND_DOMAIN, true),
             DomibusPropertyMetadata.getGlobalProperty(DOMIBUS_LOGGING_CXF_LIMIT, Type.NUMERIC),         //there are still usages in xml!!!! move them?
-
-            // Enable/disable stripping inherited attributes from SOAP Header child elements before WSS4J processing
-            DomibusPropertyMetadata.getGlobalProperty(DOMIBUS_MSH_HEADER_ATTRIBUTES_STRIPPING_ENABLED, Type.BOOLEAN),
+            new DomibusPropertyMetadata(DOMIBUS_MSH_HEADER_ATTRIBUTES_STRIPPING_ENABLED, Type.BOOLEAN, Usage.GLOBAL_AND_DOMAIN, true),
 
             new DomibusPropertyMetadata(DOMIBUS_PAYLOAD_TEMP_JOB_RETENTION_EXCLUDE_REGEX, Type.REGEXP, Usage.DOMAIN, true),
             new DomibusPropertyMetadata(DOMIBUS_PAYLOAD_TEMP_JOB_RETENTION_EXPIRATION, Type.NUMERIC, Usage.DOMAIN, true),

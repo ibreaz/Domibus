@@ -87,23 +87,23 @@ public abstract class MessageLogDao<F extends DomibusBaseEntity> extends ListDao
         return results.size() > 0;
     }
 
-    public List<MessageLogInfo> findAllInfoPaged(int from, int max, String column, boolean asc, Map<String, Object> filters, List<String> fields) {
+    public List<MessageLogInfo> findAllInfoPaged(int from, int maxResults, String column, boolean asc, Map<String, Object> filters, List<String> fields) {
         MessageLogInfoFilter filterService = getMessageLogInfoFilter();
         String filteredMessageLogQuery = filterService.getFilterMessageLogQuery(column, asc, filters, fields);
         TypedQuery<MessageLogInfo> typedQuery = em.createQuery(filteredMessageLogQuery, MessageLogInfo.class);
         TypedQuery<MessageLogInfo> queryParameterized = filterService.applyParameters(typedQuery, filters);
         queryParameterized.setFirstResult(from);
-        queryParameterized.setMaxResults(max);
+        queryParameterized.setMaxResults(maxResults);
         List<MessageLogInfo> result = queryParameterized.getResultList();
         return result;
     }
 
-    public List<Long> findMessageEntityIdsPaged(Map<String, Object> filters, int max) {
+    public List<Long> findMessageEntityIdsPaged(Map<String, Object> filters, int maxResults) {
         MessageLogInfoFilter filterService = getMessageLogInfoFilter();
         String queryString = filterService.getMessageLogIdQuery(filters);
         TypedQuery<Long> query = em.createQuery(queryString, Long.class);
         query = filterService.applyParameters(query, filters);
-        query.setMaxResults(max);
+        query.setMaxResults(maxResults);
         List<Long> ids = query.getResultList();
         return ids;
     }

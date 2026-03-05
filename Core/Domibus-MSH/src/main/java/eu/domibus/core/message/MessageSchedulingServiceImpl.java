@@ -62,12 +62,16 @@ public class MessageSchedulingServiceImpl implements MessageSchedulingService {
                 if (scheduled) {
                     LOG.info("[Scheduling] Message auto-scheduled for sending: messageEntityId=[{}]", messageEntityId);
                 } else {
-                    LOG.debug("[Scheduling] Message not scheduled yet (some payloads still missing): messageEntityId=[{}]", messageEntityId);
+                    LOG.debug("[Scheduling] Message not scheduled: messageEntityId=[{}] (payloads may still be missing or scheduling preconditions failed)", messageEntityId);
                 }
             } catch (Exception e) {
                 LOG.warn("[Scheduling] Failed to schedule message: messageEntityId=[{}], error=[{}]",
                         messageEntityId, e.getMessage(), e);
-                // Don't throw - payload storage succeeded, scheduling failure is non-critical
+                // Do not fail payload upload if scheduling fails.
+                // Message content is already stored; this path does not perform retries.
+                // Retrigger happens only if scheduling is invoked again (e.g. another upload attempt) or via explicit send flows.
+                // For PMODE resolution failures (EbMS3Exception), submitScheduledMessage now validates PMODE before status transition,
+                // so the message remains in CREATED.
             }
         } else {
             LOG.debug("[Scheduling] Auto-send is disabled for message [{}].", messageEntityId);

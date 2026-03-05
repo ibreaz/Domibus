@@ -98,4 +98,44 @@ public class MessagesLogServiceImplTest {
         Assertions.assertEquals(resultList.size(), res.getMessageLogEntries().size());
     }
 
+    @Test
+    public void findMessages_withForwardCursorAndDescendingSort_shouldThrow() {
+        IllegalArgumentException ex = Assertions.assertThrows(IllegalArgumentException.class,
+                () -> messagesLogServiceImpl.findMessages(
+                        MessageType.USER_MESSAGE,
+                        100L,
+                        10,
+                        Collections.emptyMap(),
+                        Collections.emptyList(),
+                        "entityId",
+                        false));
+
+        Assertions.assertTrue(ex.getMessage().contains("cursor direction [forward]"));
+
+        new Verifications() {{
+            userMessageLogDao.findAllInfoPaged(anyInt, anyInt, (String) any, anyBoolean, (java.util.Map<String, Object>) any, (java.util.List<String>) any);
+            times = 0;
+        }};
+    }
+
+    @Test
+    public void findMessagesBefore_withBackwardCursorAndAscendingSort_shouldThrow() {
+        IllegalArgumentException ex = Assertions.assertThrows(IllegalArgumentException.class,
+                () -> messagesLogServiceImpl.findMessagesBefore(
+                        MessageType.USER_MESSAGE,
+                        100L,
+                        10,
+                        Collections.emptyMap(),
+                        Collections.emptyList(),
+                        "entityId",
+                        true));
+
+        Assertions.assertTrue(ex.getMessage().contains("cursor direction [backward]"));
+
+        new Verifications() {{
+            userMessageLogDao.findAllInfoPaged(anyInt, anyInt, (String) any, anyBoolean, (java.util.Map<String, Object>) any, (java.util.List<String>) any);
+            times = 0;
+        }};
+    }
+
 }

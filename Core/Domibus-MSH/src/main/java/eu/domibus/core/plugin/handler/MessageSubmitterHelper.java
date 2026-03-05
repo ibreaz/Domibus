@@ -281,11 +281,12 @@ public class MessageSubmitterHelper {
         ProcessingType processingType = userMessageLog.getProcessingType();
         MessageStatus targetStatus = messageExchangeService.getMessageStatusForProcessingType(processingType).getMessageStatus();
 
+        // Resolve PMode leg before status transition so a missing/invalid leg does not move message out of CREATED.
+        LegConfiguration legConfiguration = pModeProvider.getLegConfiguration(userMessage, MSHRole.SENDING, processingType);
+
         LOG.info("[submitScheduledMessage] Transitioning message [{}] from CREATED to [{}]", userMessage.getMessageId(), targetStatus);
 
         userMessageLogService.updateUserMessageStatus(userMessage, userMessageLog, targetStatus);
-
-        LegConfiguration legConfiguration = pModeProvider.getLegConfiguration(userMessage, MSHRole.SENDING, processingType);
 
         scheduleForPushOrPull(userMessage, userMessageLog, legConfiguration, targetStatus);
     }

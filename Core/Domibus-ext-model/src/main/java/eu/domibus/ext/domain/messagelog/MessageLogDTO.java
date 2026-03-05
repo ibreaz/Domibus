@@ -1,7 +1,7 @@
 package eu.domibus.ext.domain.messagelog;
 
-import eu.domibus.ext.domain.Attachment;
-import eu.domibus.ext.domain.MessageError;
+import eu.domibus.ext.domain.AttachmentDTO;
+import eu.domibus.ext.domain.MessageErrorDTO;
 
 import java.io.Serializable;
 import java.util.Date;
@@ -28,8 +28,8 @@ public class MessageLogDTO implements Serializable {
     private String processingType;
     
     // Lazy-loaded collections (populated on demand)
-    private List<Attachment> attachments;
-    private List<MessageError> errors;
+    private List<AttachmentDTO> attachments;
+    private List<MessageErrorDTO> errors;
 
     private Date deleted;
     private Date received;
@@ -334,19 +334,19 @@ public class MessageLogDTO implements Serializable {
         this.securityProfile = securityProfile;
     }
 
-    public List<Attachment> getAttachments() {
+    public List<AttachmentDTO> getAttachments() {
         return attachments;
     }
 
-    public void setAttachments(List<Attachment> attachments) {
+    public void setAttachments(List<AttachmentDTO> attachments) {
         this.attachments = attachments;
     }
 
-    public List<MessageError> getErrors() {
+    public List<MessageErrorDTO> getErrors() {
         return errors;
     }
 
-    public void setErrors(List<MessageError> errors) {
+    public void setErrors(List<MessageErrorDTO> errors) {
         this.errors = errors;
     }
 

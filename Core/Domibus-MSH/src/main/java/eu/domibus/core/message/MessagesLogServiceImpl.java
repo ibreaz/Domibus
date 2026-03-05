@@ -86,9 +86,9 @@ public class MessagesLogServiceImpl implements MessagesLogService, MessagesLogIn
 
     @Override
     @Transactional(readOnly = true)
-    public List<Long> findMessageEntityIds(MessageType messageType, Map<String, Object> filters, int max) {
+    public List<Long> findMessageEntityIds(MessageType messageType, Map<String, Object> filters, int maxResults) {
         MessageLogDao dao = getMessageLogDao(messageType);
-        return dao.findMessageEntityIdsPaged(filters, max);
+        return dao.findMessageEntityIdsPaged(filters, maxResults);
     }
 
 
@@ -131,7 +131,9 @@ public class MessagesLogServiceImpl implements MessagesLogService, MessagesLogIn
      * @param filters Additional filters to apply
      * @param fields Fields to include in the result
      * @param orderBy Column to order by (default: entityId)
-     * @param ascending Sort order (default: true for forward, false for backward)
+    * @param ascending Sort order (default: true for forward, false for backward).
+    *                  When a cursor is provided, the sort direction must match the cursor direction:
+    *                  forward cursor requires ascending=true, backward cursor requires ascending=false.
      * @return List of MessageLogInfo matching the criteria
      */
     private List<MessageLogInfo> findMessagesWithCursor(
@@ -157,6 +159,15 @@ public class MessagesLogServiceImpl implements MessagesLogService, MessagesLogIn
         // Use provided orderBy and ascending, or default based on a direction
         String sortColumn = (orderBy != null && !orderBy.isEmpty()) ? orderBy : "entityId";
         boolean sortAsc = (ascending != null) ? ascending : isForward; // forward=asc, backward=desc
+
+        if (cursorEntityId != null && sortAsc != isForward) {
+            throw new IllegalArgumentException(String.format(
+                "Invalid pagination parameters: cursor direction [%s] requires ascending [%s], but received [%s]",
+                isForward ? "forward" : "backward",
+                isForward,
+                sortAsc
+            ));
+        }
         
         // Get appropriate DAO and query messages
         MessageLogDao dao = getMessageLogDao(messageType);

@@ -531,9 +531,9 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
     }
 
     @Override
-    public List<MessageLogInfo> findAllInfoPaged(int from, int max, String column, boolean asc, Map<String, Object> filters, List<String> fields) {
+    public List<MessageLogInfo> findAllInfoPaged(int from, int maxResults, String column, boolean asc, Map<String, Object> filters, List<String> fields) {
         if (LOG.isDebugEnabled()) {
-            LOG.debug("Retrieving messages for parameters from [{}] max [{}] column [{}] asc [{}]", from, max, column, asc);
+            LOG.debug("Retrieving messages for parameters from [{}] max [{}] column [{}] asc [{}]", from, maxResults, column, asc);
             for (Map.Entry<String, Object> stringObjectEntry : filters.entrySet()) {
                 if (stringObjectEntry.getValue() != null) {
                     LOG.debug("Setting parameters for query ");
@@ -547,7 +547,7 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
             startTime = System.currentTimeMillis();
         }
 
-        final List<MessageLogInfo> resultList = super.findAllInfoPaged(from, max, column, asc, filters, fields);
+        final List<MessageLogInfo> resultList = super.findAllInfoPaged(from, maxResults, column, asc, filters, fields);
 
         if (LOG.isDebugEnabled()) {
             final long endTime = System.currentTimeMillis();

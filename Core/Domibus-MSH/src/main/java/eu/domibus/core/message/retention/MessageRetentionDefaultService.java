@@ -321,15 +321,15 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
         
         // Get retention hours from properties (default: 72 hours = 3 days)
         final Integer retentionHours = domibusPropertyProvider.getIntegerProperty(DOMIBUS_RETENTION_CREATED_HOURS);
-        if (retentionHours == null || retentionHours < 0) {
-            LOG.debug("RETENTION CREATED: Skipping - retention hours not configured or < 0 (value: [{}])", retentionHours);
+        if (retentionHours == null || retentionHours <= 0) {
+            LOG.debug("RETENTION CREATED: Skipping - retention hours not configured or <= 0 (value: [{}])", retentionHours);
             return;
         }
 
         // Get max delete limit from properties (default: 100)
         final Integer deleteMessagesLimit = domibusPropertyProvider.getIntegerProperty(DOMIBUS_RETENTION_CREATED_MAX_DELETE);
-        if (deleteMessagesLimit == null || deleteMessagesLimit < 0) {
-            LOG.debug("RETENTION CREATED: Skipping - max delete limit not configured or < 0 (value: [{}])", deleteMessagesLimit);
+        if (deleteMessagesLimit == null || deleteMessagesLimit <= 0) {
+            LOG.debug("RETENTION CREATED: Skipping - max delete limit not configured or <= 0 (value: [{}])", deleteMessagesLimit);
             return;
         }
 

@@ -10,8 +10,8 @@ import eu.domibus.api.util.DateUtil;
 import eu.domibus.common.ErrorResult;
 import eu.domibus.common.MSHRole;
 import eu.domibus.ext.delegate.mapper.MessageLogExtMapper;
-import eu.domibus.ext.domain.Attachment;
-import eu.domibus.ext.domain.MessageError;
+import eu.domibus.ext.domain.AttachmentDTO;
+import eu.domibus.ext.domain.MessageErrorDTO;
 import eu.domibus.ext.domain.messagelog.MessageLogDTO;
 import eu.domibus.ext.domain.messagelog.MessageLogFilterDTO;
 import eu.domibus.ext.domain.messagelog.MessageLogResultDTO;
@@ -213,7 +213,7 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
             Submission submission = messageRetrieverExtService.browseMessage(messageId, role);
 
             if (submission != null && submission.getPayloads() != null) {
-                List<Attachment> attachments = submission.getPayloads().stream()
+                List<AttachmentDTO> attachments = submission.getPayloads().stream()
                         .map(this::getAttachment)
                         .collect(Collectors.toList());
                 log.setAttachments(attachments);
@@ -226,8 +226,8 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
         }
     }
 
-    private Attachment getAttachment(Submission.Payload payload) {
-        Attachment attachment = new Attachment();
+    private AttachmentDTO getAttachment(Submission.Payload payload) {
+        AttachmentDTO attachment = new AttachmentDTO();
         attachment.setContentId(payload.getContentId());
         attachment.setMimeType(payload.getPayloadDatahandler() != null ?
                 payload.getPayloadDatahandler().getContentType() : null);
@@ -266,7 +266,7 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
             List<? extends ErrorResult> errorResults = messageRetrieverExtService.getErrorsForMessage(messageId, role);
 
             if (errorResults != null && !errorResults.isEmpty()) {
-                List<MessageError> errors = errorResults.stream()
+                List<MessageErrorDTO> errors = errorResults.stream()
                         .map(MessageLogServiceDelegate::getMessageError)
                         .collect(Collectors.toList());
                 log.setErrors(errors);
@@ -279,8 +279,8 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
         }
     }
 
-    private static MessageError getMessageError(ErrorResult errorResult) {
-        MessageError error = new MessageError();
+    private static MessageErrorDTO getMessageError(ErrorResult errorResult) {
+        MessageErrorDTO error = new MessageErrorDTO();
         error.setId(errorResult.getEntityId());
         error.setErrorCode(errorResult.getErrorCode() != null ?
                 errorResult.getErrorCode().getErrorCodeName() : null);
@@ -362,7 +362,7 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
                 Long entityId = log.getEntityId();
                 if (entityId != null && partInfosByMessageId.containsKey(entityId)) {
                     List<PartInfo> partInfos = partInfosByMessageId.get(entityId);
-                    List<Attachment> attachments = partInfos.stream()
+                    List<AttachmentDTO> attachments = partInfos.stream()
                             .map(this::convertPartInfoToAttachment)
                             .collect(Collectors.toList());
                     log.setAttachments(attachments);
@@ -377,8 +377,8 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
     /**
      * Convert PartInfo entity to Attachment DTO.
      */
-    private Attachment convertPartInfoToAttachment(PartInfo partInfo) {
-        Attachment attachment = new Attachment();
+    private AttachmentDTO convertPartInfoToAttachment(PartInfo partInfo) {
+        AttachmentDTO attachment = new AttachmentDTO();
         attachment.setContentId(partInfo.getHref());
         attachment.setMimeType(partInfo.getMime());
         attachment.setInBody(partInfo.isInBody());

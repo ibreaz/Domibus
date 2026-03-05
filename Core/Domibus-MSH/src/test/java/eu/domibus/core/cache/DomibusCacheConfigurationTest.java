@@ -41,12 +41,6 @@ public class DomibusCacheConfigurationTest {
         new Expectations(domibusCacheConfiguration) {{
             domibusCacheConfiguration.externalCacheFileExists();
             result = true;
-
-            domibusCacheDynamicExpiryPolicy.getExpiryForCreation(null, null);
-            result = Duration.ofMinutes(10);
-
-            domibusCacheDynamicExpiryPolicy.getExpiryForUpdate(null, null, null);
-            result = Duration.ofMinutes(15);
         }};
 
         //tested method
@@ -82,12 +76,6 @@ public class DomibusCacheConfigurationTest {
         new Expectations(domibusCacheConfiguration) {{
             domibusCacheConfiguration.externalCacheFileExists();
             result = true;
-
-            domibusCacheDynamicExpiryPolicy.getExpiryForCreation(null, null);
-            result = Duration.ofMinutes(10);
-
-            domibusCacheDynamicExpiryPolicy.getExpiryForUpdate(null, null, null);
-            result = Duration.ofMinutes(15);
         }};
 
         //tested method
@@ -167,12 +155,6 @@ public class DomibusCacheConfigurationTest {
         new Expectations(domibusCacheConfiguration) {{
             domibusCacheConfiguration.externalCacheFileExists();
             result = true;
-
-            domibusCacheDynamicExpiryPolicy.getExpiryForCreation(null, null);
-            result = Duration.ofMinutes(10);
-
-            domibusCacheDynamicExpiryPolicy.getExpiryForUpdate(null, null, null);
-            result = Duration.ofMinutes(15);
         }};
 
         //tested method

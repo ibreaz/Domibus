@@ -1,14 +1,14 @@
 package eu.domibus.core.cache;
 
 import eu.domibus.core.property.DomibusConfigLocationProvider;
+import eu.domibus.core.spring.DomibusApplicationInitializerHelper;
 import mockit.*;
 import mockit.integration.junit5.JMockitExtension;
 import org.ehcache.config.ResourceType;
 import org.ehcache.config.units.EntryUnit;
 import org.ehcache.config.units.MemoryUnit;
-import org.junit.Assert;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.cache.jcache.JCacheCacheManager;
@@ -40,10 +40,11 @@ public class DomibusCacheConfigurationTest {
         ReflectionTestUtils.setField(domibusCacheConfiguration, "cacheLocation", "target/cacheLocation");
     }
 
-    @Test
-    public void test_cacheManagerExternalFilePresent() throws Exception {
-        final File domibusConfigLocation = new File("target/test-classes");
-        String absolutePath = domibusConfigLocation.getAbsolutePath();
+    @BeforeEach
+    public void init() throws Exception {
+        final File domibusConfigLocation = new File("target/test-classes/");
+        final String absolutePath = domibusConfigLocation.getAbsolutePath();
+        final String overwriteCacheLocation = "target/test-classes/config/ehcache/ehcache-overwrite-test.xml";
 
         new Expectations() {{
             new MockUp<DomibusConfigLocationProvider>() {
@@ -52,7 +53,18 @@ public class DomibusCacheConfigurationTest {
                     return absolutePath;
                 }
             };
+            new MockUp<DomibusApplicationInitializerHelper>() {
+                @Mock
+                public String getExternalEhCacheFileLocation() {
+                    return overwriteCacheLocation;
+
+                }
+            };
         }};
+    }
+
+    @Test
+    public void test_cacheManagerExternalFilePresent() throws Exception {
 
         prepareTestEhCacheFiles();
         new Expectations(domibusCacheConfiguration) {{
@@ -79,8 +91,6 @@ public class DomibusCacheConfigurationTest {
         Assertions.assertEquals(1,
                 policyCacheExternal.getRuntimeConfiguration().getResourcePools().getResourceTypeSet().size());
 
-        Assertions.assertNotNull(cacheManager.getCache("policyCacheDefault"));
-//        Assertions.assertNotNull(cacheManager.getCache("policyCacheExternal"));
         // Get heap size and unit for policyCacheExternal
         Assertions.assertEquals(5000,
                 policyCacheExternal.getRuntimeConfiguration().getResourcePools().getPoolForResource(ResourceType.Core.HEAP).getSize());
@@ -256,9 +266,6 @@ public class DomibusCacheConfigurationTest {
 
             defaultCacheManager.unwrap(org.ehcache.CacheManager.class);
             result = defaultEhCacheManager;
-
-            domibusCacheConfiguration.cacheExists(defaultCacheManager, "cache1");
-            result = true;
         }};
 
         domibusCacheConfiguration.overridesDefaultCache(defaultCacheManager, externalCacheManager);

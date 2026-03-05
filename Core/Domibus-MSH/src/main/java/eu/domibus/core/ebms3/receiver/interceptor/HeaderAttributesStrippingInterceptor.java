@@ -19,9 +19,28 @@ import org.springframework.stereotype.Service;
 
 import static eu.domibus.messaging.MessageConstants.RAW_MESSAGE_XML;
 /**
- * Interceptor that removes inherited header attributes from the AS4 messages
- * CXF adds to all children of Header attributes from header
- * These break the digest in some cases. We remove these by comparing with RAW_MESSAGE_XML
+ * Interceptor that strips attributes CXF has inherited into AS4 message header children.
+ * Background:
+ * CXF sometimes propagates attributes from a parent Header element down to its child
+ * elements. These extra attributes change the effective XML used for digest calculation,
+ * which can cause signature or digest verification to fail.
+ * What this interceptor does:
+ * - Compares the message header currently present in the CXF message with the original
+ *   raw XML representation (RAW_MESSAGE_XML).
+ * - Removes attributes that appear only because CXF copied them into child header elements,
+ *   restoring the header to the form expected by the digest/signature logic.
+ * Notes:
+ * - The comparison uses RAW_MESSAGE_XML as the canonical source of truth.
+ * - Only attributes that are not present in the raw XML are removed.
+ * - This processing could affect performance and should be avoided when the Header element of the messages does not contain attributes
+ * - This was last tested with CXF 4.1.5 in Domibus 5.2
+ * Example: If the received XML contains
+ *    <S12:Envelope ...>
+ *      <S12:Header xsi:schemaLocation="..." >
+ *          <eb:Messaging id="_ebmessaging_N65541" >
+ *   The CXF will add attribute xsi:schemaLocation to eb:Messaging
+ *   This will break the digest calculation for eb:Messaging element.
+ *   This interceptor fixes this problem by removing the added attribute xsi:schemaLocation from eb:Messaging.
  *
  * @author Breaz Ionut
  * @since 5.1.10

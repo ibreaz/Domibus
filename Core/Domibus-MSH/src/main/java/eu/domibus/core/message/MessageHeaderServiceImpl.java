@@ -18,8 +18,9 @@ import java.util.List;
 
 /**
  * Service that removes inherited header attributes from the AS4 messages
- * CXF adds to all children of Header attributes from header
+ * CXF adds to all children of Header attributes from the Header element
  * These break the digest in some cases. We remove these by comparing with RAW_MESSAGE_XML
+ * See more details in HeaderAttributesStrippingInterceptor
  *
  * @author Breaz Ionut
  * @since 5.1.10

@@ -24,6 +24,7 @@ public class MessageHeaderServiceImplTest {
     private static final String TEST_ATTR1_NAME = "attr1";
     private static final String TEST_NS_URI2 = "http://www.w3.org/test";
     private static final String TEST_QUALIFIED_NAME2 = "test:attr2";
+    private static final String TEST_LOCAL_NAME2 = "attr2";
     private static final String XMLNS_NS_URI = "http://www.w3.org/2000/xmlns/";
     private static final String KEEP_NS_PREFIX = "keep";
     private static final String KEEP_NS_URI = "urn:keep";
@@ -64,7 +65,8 @@ public class MessageHeaderServiceImplTest {
         // Then: the artificially added attributes should be removed
         for (Element el : cxfHeaderElements) {
             Assert.assertFalse("attr1 should have been removed", el.hasAttribute(TEST_ATTR1_NAME));
-            Assert.assertFalse("namespaced attr2 should have been removed", el.hasAttributeNS(TEST_NS_URI2, TEST_QUALIFIED_NAME2));
+            // DOM hasAttributeNS expects the local name, not the qualified name
+            Assert.assertFalse("namespaced attr2 should have been removed", el.hasAttributeNS(TEST_NS_URI2, TEST_LOCAL_NAME2));
             // and the namespace declaration should still be present
             Assert.assertTrue("namespace declaration should NOT be removed", el.hasAttributeNS(XMLNS_NS_URI, KEEP_NS_PREFIX));
             Assert.assertEquals("namespace declaration value should be preserved", KEEP_NS_URI, el.getAttributeNS(XMLNS_NS_URI, KEEP_NS_PREFIX));

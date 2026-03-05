@@ -197,7 +197,7 @@ public class PayloadProfileValidator {
             }
         }
         if (mime == null) {
-            LOG.warn("DEBUG getMime: No MimeType property found for PartInfo href=[{}], DataHandler contentType=[{}]", partInfo.getHref(),
+            LOG.warn("No MimeType property found for PartInfo href=[{}], DataHandler contentType=[{}]", partInfo.getHref(),
                 partInfo.getPayloadDatahandler() != null ? partInfo.getPayloadDatahandler().getContentType() : "null");
         }
         return mime;

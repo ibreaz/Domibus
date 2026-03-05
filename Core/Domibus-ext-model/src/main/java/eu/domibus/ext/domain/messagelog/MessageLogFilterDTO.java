@@ -8,7 +8,7 @@ import java.util.List;
  * DTO for filtering message logs from plugins.
  *
  * @author Ion Perpegel
- * @since 5.2
+ * @since 5.2.1
  */
 public class MessageLogFilterDTO implements Serializable {
 

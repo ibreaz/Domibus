@@ -11,7 +11,7 @@ import java.util.Map;
  * Service for querying error log information - plugin interface.
  *
  * @author Ion Perpegel
- * @since 5.2
+ * @since 5.2.1
  */
 public interface ErrorLogExtService {
 

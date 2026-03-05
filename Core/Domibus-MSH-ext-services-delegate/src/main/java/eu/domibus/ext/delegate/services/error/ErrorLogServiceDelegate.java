@@ -20,7 +20,7 @@ import java.util.stream.Collectors;
  * Delegate service for error log operations exposed to plugins.
  *
  * @author Ion Perpegel
- * @since 5.2
+ * @since 5.2.1
  */
 @Service
 public class ErrorLogServiceDelegate implements ErrorLogExtService {

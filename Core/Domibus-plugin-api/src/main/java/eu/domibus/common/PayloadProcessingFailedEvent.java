@@ -12,7 +12,7 @@ package eu.domibus.common;
  * </ul>
  * 
  * @author Ion Perpegel
- * @since 5.2
+ * @since 5.2.1
  */
 public class PayloadProcessingFailedEvent extends PayloadAbstractEvent {
 

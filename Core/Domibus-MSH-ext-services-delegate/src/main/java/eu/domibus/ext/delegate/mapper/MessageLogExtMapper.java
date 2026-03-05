@@ -14,7 +14,7 @@ import java.util.HashMap;
  * Mapper for message log entities and DTOs for plugin API.
  *
  * @author Ion Perpegel
- * @since 5.2
+ * @since 5.2.1
  */
 @Mapper(componentModel = "spring", imports = {eu.domibus.api.model.MSHRole.class, eu.domibus.api.model.MessageType.class, eu.domibus.api.model.ProcessingType.class, eu.domibus.api.model.MessageStatus.class, eu.domibus.api.model.NotificationStatus.class})
 public abstract class MessageLogExtMapper {

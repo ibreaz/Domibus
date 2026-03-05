@@ -10,7 +10,7 @@ import java.util.Date;
  * Simplified version without JPA annotations for use in API.
  *
  * @author Ion Perpegel
- * @since 5.2
+ * @since 5.2.1
  */
 public class ErrorLogInfo implements Serializable {
 

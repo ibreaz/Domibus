@@ -32,7 +32,7 @@ import java.util.stream.Collectors;
  * Delegate service for message log operations exposed to plugins.
  *
  * @author Ion Perpegel
- * @since 5.2
+ * @since 5.2.1
  */
 @Service
 public class MessageLogServiceDelegate implements MessageLogExtService {

@@ -13,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Extracted from PartInfoServiceImpl to avoid AopContext.currentProxy() usage.
  *
  * @author Ion Perpegel
- * @since 5.2
+ * @since 5.2.1
  */
 @Service
 public class PartInfoNotificationHelper {

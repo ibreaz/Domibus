@@ -9,7 +9,7 @@ import java.util.Date;
  * DTO for error log results exposed to plugins.
  *
  * @author Ion Perpegel
- * @since 5.2
+ * @since 5.2.1
  */
 public class ErrorResultDTO implements Serializable {
 

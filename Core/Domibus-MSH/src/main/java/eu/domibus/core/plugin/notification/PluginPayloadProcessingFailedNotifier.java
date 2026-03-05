@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
  * Routes PayloadProcessingFailedEvent to plugins via BackendConnectorDelegate.
  * 
  * @author Ion Perpegel
- * @since 5.2
+ * @since 5.2.1
  */
 @Service
 public class PluginPayloadProcessingFailedNotifier implements PluginEventNotifier<PayloadProcessingFailedEvent> {

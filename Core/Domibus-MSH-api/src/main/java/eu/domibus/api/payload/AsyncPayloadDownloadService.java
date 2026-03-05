@@ -6,7 +6,7 @@ package eu.domibus.api.payload;
  * Download progress and completion are reported via PayloadProcessedEvent notifications.
  *
  * @author Ion Perpegel
- * @since 5.2
+ * @since 5.2.1
  */
 public interface AsyncPayloadDownloadService {
 

@@ -22,7 +22,7 @@ import java.util.UUID;
  * Integration test for {@link MessageLogServiceDelegate}
  *
  * @author Ion Perpegel
- * @since 5.2
+ * @since 5.2.1
  */
 public class MessageLogServiceDelegateIT extends AbstractTomcatTestIT {
 

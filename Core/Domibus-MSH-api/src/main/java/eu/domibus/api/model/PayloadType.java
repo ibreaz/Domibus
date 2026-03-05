@@ -5,12 +5,13 @@ package eu.domibus.api.model;
  * Used in internal APIs to track payload processing flows.
  *
  * @author Ion Perpegel
- * @since 5.2
+ * @since 5.2.1
  */
 public enum PayloadType {
     /**
-     * Payload content provided inline (base64-encoded) in the message submission request.
-     * Content is immediately available, no async processing needed.
+    * Payload content provided together with the message submission (inline/in-band).
+    * Encoding/transport representation depends on the submitting plugin/protocol.
+    * Content is immediately available, no asynchronous acquisition step is needed.
      */
     INLINE,
 

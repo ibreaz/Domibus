@@ -12,7 +12,7 @@ import java.util.List;
  * Provides access to Domibus message log filtering functionality.
  *
  * @author Ion Perpegel
- * @since 5.2
+ * @since 5.2.1
  */
 public interface MessageLogExtService {
 

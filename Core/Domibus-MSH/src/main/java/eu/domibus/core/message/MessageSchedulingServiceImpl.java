@@ -28,7 +28,7 @@ import java.util.Date;
  * when all their parts are available and validated.
  *
  * @author Ion Perpegel
- * @since 5.2
+ * @since 5.2.1
  */
 @Service
 public class MessageSchedulingServiceImpl implements MessageSchedulingService {

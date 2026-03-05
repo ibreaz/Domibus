@@ -6,7 +6,7 @@ import java.io.Serializable;
  * Represents message attachment metadata for external services.
  * 
  * @author Ion Perpegel
- * @since 5.2
+ * @since 5.2.1
  */
 public class Attachment implements Serializable {
     

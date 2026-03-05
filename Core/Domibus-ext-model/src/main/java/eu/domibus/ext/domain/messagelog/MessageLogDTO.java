@@ -11,7 +11,7 @@ import java.util.List;
  * DTO representing a message log entry for plugins.
  *
  * @author Ion Perpegel
- * @since 5.2
+ * @since 5.2.1
  */
 public class MessageLogDTO implements Serializable {
 

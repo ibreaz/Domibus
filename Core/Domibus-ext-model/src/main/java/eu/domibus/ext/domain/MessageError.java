@@ -7,7 +7,7 @@ import java.util.Date;
  * Represents a message error log entry for external services.
  * 
  * @author Ion Perpegel
- * @since 5.2
+ * @since 5.2.1
  */
 public class MessageError implements Serializable {
     

@@ -12,7 +12,7 @@ import java.util.Map;
  * It is distinct from the internal services used by the Domibus Admin Console.
  *
  * @author Ion Perpegel
- * @since 5.2
+ * @since 5.2.1
  */
 public interface MessagesLogService {
 

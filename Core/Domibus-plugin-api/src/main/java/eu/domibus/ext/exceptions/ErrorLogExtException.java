@@ -4,7 +4,7 @@ package eu.domibus.ext.exceptions;
  * Exception for error log operations.
  *
  * @author Ion Perpegel
- * @since 5.2
+ * @since 5.2.1
  */
 public class ErrorLogExtException extends DomibusServiceExtException {
 

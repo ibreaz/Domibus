@@ -218,12 +218,15 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
         final eu.domibus.api.model.PayloadType internalPayloadType = eu.domibus.api.model.PayloadType.valueOf(payloadType.name());
 
         try (InputStream is = partInfo.getPayloadDatahandler().getInputStream()) {
-            // Skip PayloadSubmittedEvent for FILE_REFERENCE - AsyncPayloadDownloadServiceImpl handles it
-            // This prevents duplicate event notifications for file references
+            // PayloadSubmittedEvent ownership:
+            // - INLINE: emitted here (submission path)
+            // - MANUAL_UPLOAD: emitted here (upload request path)
+            // - FILE_REFERENCE: emitted by AsyncPayloadDownloadServiceImpl when async download starts
+            //   (skip here to avoid duplicate PayloadSubmittedEvent for FILE_REFERENCE)
             if (internalPayloadType != eu.domibus.api.model.PayloadType.FILE_REFERENCE) {
                 backendNotificationService.notifyPayloadSubmitted(userMessage, originalFileName, partInfo, backendName, legConfiguration.isAsyncNotification(), internalPayloadType);
             } else {
-                LOG.debug("Skipping PayloadSubmittedEvent for FILE_REFERENCE - async download service will handle it");
+                LOG.debug("Skipping PayloadSubmittedEvent for FILE_REFERENCE - async download service will emit it");
             }
 
             final boolean storedInDatabase = domibusPayloadManagerSpiForCurrentDomain.arePayloadsStoredInDomibusDatabase();
@@ -247,9 +250,13 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
             LOG.debug("Finished saving outgoing payload [{}] for file", partInfo.getHref());
         }
 
-        // Send PayloadProcessedEvent based on payload type
-        // For INLINE payloads: always send notification here (synchronous with storage)
-        // For MANUAL_UPLOAD and FILE_REFERENCE: notification is sent later by PartInfoServiceImpl after DB commit
+        // PayloadProcessedEvent ownership:
+        // - INLINE: emitted here after payload is stored
+        // - MANUAL_UPLOAD: emitted by PartInfoServiceImpl after DB commit
+        // - FILE_REFERENCE: emitted by PartInfoServiceImpl after DB commit
+        //
+        // This ensures one PayloadProcessedEvent per payload, emitted from the flow that owns
+        // final status transition for that payload type.
         if (internalPayloadType == eu.domibus.api.model.PayloadType.INLINE) {
             backendNotificationService.notifyPayloadProcessed(userMessage, originalFileName, partInfo, backendName, legConfiguration.isAsyncNotification(), internalPayloadType);
         } else {

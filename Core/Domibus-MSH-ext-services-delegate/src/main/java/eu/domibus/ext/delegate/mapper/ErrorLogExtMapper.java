@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
  * Mapper for error log entities to DTOs.
  *
  * @author Ion Perpegel
- * @since 5.2
+ * @since 5.2.1
  */
 @Component
 public class ErrorLogExtMapper {

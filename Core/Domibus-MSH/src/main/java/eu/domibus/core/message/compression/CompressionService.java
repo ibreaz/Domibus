@@ -183,7 +183,7 @@ public class CompressionService {
         compressionProperty.setValue(MessageConstants.COMPRESSION_PROPERTY_VALUE);
         partInfo.removeProperty(compressionProperty);
 
-        if (mimeType == null) {
+        if (mimeType == null || mimeType.isEmpty()) {
             LOG.businessError(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_DECOMPRESSION_FAILURE_MISSING_MIME_TYPE, partInfo.getHref(), messageId);
             throw EbMS3ExceptionBuilder.getInstance()
                     .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0303)

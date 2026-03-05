@@ -10,6 +10,7 @@ import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.payload.encryption.PayloadEncryptionService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.spring.SpringContextProvider;
+import eu.domibus.api.message.validation.UserMessageValidatorSpiService;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
@@ -76,6 +77,7 @@ public class PartInfoServiceImpl implements PartInfoService {
     private final UserMessageLogDefaultService userMessageLogService;
     private final ErrorLogService errorLogService;
     private final PartInfoNotificationHelper partInfoNotificationHelper;
+    private final UserMessageValidatorSpiService userMessageValidatorSpiService;
 
     public PartInfoServiceImpl(
             PartInfoDao partInfoDao,
@@ -90,7 +92,8 @@ public class PartInfoServiceImpl implements PartInfoService {
             PayloadPersistence payloadPersistence,
             UserMessageLogDefaultService userMessageLogService,
             ErrorLogService errorLogService,
-            PartInfoNotificationHelper partInfoNotificationHelper) {
+            PartInfoNotificationHelper partInfoNotificationHelper,
+            UserMessageValidatorSpiService userMessageValidatorSpiService) {
         this.partInfoDao = partInfoDao;
         this.domainContextProvider = domainContextProvider;
         this.domibusPropertyProvider = domibusPropertyProvider;
@@ -104,6 +107,7 @@ public class PartInfoServiceImpl implements PartInfoService {
         this.userMessageLogService = userMessageLogService;
         this.errorLogService = errorLogService;
         this.partInfoNotificationHelper = partInfoNotificationHelper;
+        this.userMessageValidatorSpiService = userMessageValidatorSpiService;
     }
 
     @Override
@@ -607,6 +611,9 @@ public class PartInfoServiceImpl implements PartInfoService {
             // Validate payload profile and set maxSize from PMode
             List<PartInfo> singlePartInfo = java.util.Collections.singletonList(partInfo);
             backendMessageValidator.validatePayloadProfile(userMessage, singlePartInfo, legConfig);
+
+                // Run SPI validation only for the newly available payload
+                userMessageValidatorSpiService.validate(userMessage, singlePartInfo);
 
             LOG.debug("Payload profile applied: cid=[{}], maxSize set to [{}]",
                     cid, partInfo.getMaxSize());

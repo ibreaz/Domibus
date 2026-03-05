@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
  * business policy decisions (MessageSchedulingService).
  *
  * @author Ion Perpegel
- * @since 5.2
+ * @since 5.2.1
  */
 @Service
 public class PayloadUploadOrchestratorServiceImpl implements PayloadUploadOrchestratorService {

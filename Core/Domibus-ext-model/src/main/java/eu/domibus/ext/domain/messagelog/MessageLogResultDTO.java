@@ -7,7 +7,7 @@ import java.util.List;
  * DTO representing the result of a message log query for plugins.
  *
  * @author Ion Perpegel
- * @since 5.2
+ * @since 5.2.1
  */
 public class MessageLogResultDTO implements Serializable {
 

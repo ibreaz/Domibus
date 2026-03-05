@@ -8,7 +8,7 @@ import java.util.Map;
  * API-level interface accessible to plugins.
  *
  * @author Ion Perpegel
- * @since 5.2
+ * @since 5.2.1
  */
 public interface ErrorLogInfoService {
 

@@ -317,40 +317,40 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
      * @param eArchiveIsActive whether eArchive is active
      */
     protected void deleteExpiredCreatedMessages(String mpc) {
-        LOG.info("RETENTION CREATED: Starting deletion of expired CREATED messages (drafts - no MPC/eArchive filtering)");
+        LOG.debug("RETENTION CREATED: Starting deletion of expired CREATED messages (drafts - no MPC/eArchive filtering)");
         
         // Get retention hours from properties (default: 72 hours = 3 days)
         final Integer retentionHours = domibusPropertyProvider.getIntegerProperty(DOMIBUS_RETENTION_CREATED_HOURS);
         if (retentionHours == null || retentionHours < 0) {
-            LOG.info("RETENTION CREATED: Skipping - retention hours not configured or < 0 (value: [{}])", retentionHours);
+            LOG.debug("RETENTION CREATED: Skipping - retention hours not configured or < 0 (value: [{}])", retentionHours);
             return;
         }
 
         // Get max delete limit from properties (default: 100)
         final Integer deleteMessagesLimit = domibusPropertyProvider.getIntegerProperty(DOMIBUS_RETENTION_CREATED_MAX_DELETE);
         if (deleteMessagesLimit == null || deleteMessagesLimit < 0) {
-            LOG.info("RETENTION CREATED: Skipping - max delete limit not configured or < 0 (value: [{}])", deleteMessagesLimit);
+            LOG.debug("RETENTION CREATED: Skipping - max delete limit not configured or < 0 (value: [{}])", deleteMessagesLimit);
             return;
         }
 
-        LOG.info("RETENTION CREATED: Configuration - retentionHours=[{}], deleteMessagesLimit=[{}]",
+        LOG.debug("RETENTION CREATED: Configuration - retentionHours=[{}], deleteMessagesLimit=[{}]",
                 retentionHours, deleteMessagesLimit);
 
         // Calculate threshold date: messages older than this will be deleted
         Date messageRetentionDate = DateUtils.addHours(new Date(), -retentionHours);
-        LOG.info("RETENTION CREATED: Deleting CREATED messages older than [{}] (all MPCs - drafts not filtered by MPC)", messageRetentionDate);
+        LOG.debug("RETENTION CREATED: Deleting CREATED messages older than [{}] (all MPCs - drafts not filtered by MPC)", messageRetentionDate);
 
         // Query CREATED messages older than threshold (no MPC/eArchive filter - these are drafts)
         final List<UserMessageLogDto> messagesToClean = userMessageLogDao.getCreatedUserMessagesOlderThan(
                 messageRetentionDate, deleteMessagesLimit);
 
-        LOG.info("RETENTION CREATED: Found [{}] CREATED messages to delete (limit: [{}])", 
+        LOG.debug("RETENTION CREATED: Found [{}] CREATED messages to delete (limit: [{}])",
                 messagesToClean != null ? messagesToClean.size() : 0, deleteMessagesLimit);
 
         // Delete messages (metadata + payload) - same as other retention types
         deleteMessageMetadataAndPayload(mpc, messagesToClean);
         
-        LOG.info("RETENTION CREATED: Completed deletion of [{}] CREATED messages", 
+        LOG.debug("RETENTION CREATED: Completed deletion of [{}] CREATED messages",
                 messagesToClean != null ? messagesToClean.size() : 0);
     }
 

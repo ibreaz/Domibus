@@ -145,7 +145,7 @@ public class MessageSubmitterHelper {
      * @param legConfiguration the leg configuration (required for PULL)
      * @param messageStatus    the target message status (READY_TO_PULL or SEND_ENQUEUED)
      */
-    public void scheduleForPushOrPull(UserMessage userMessage, UserMessageLog userMessageLog,
+    private void scheduleForPushOrPull(UserMessage userMessage, UserMessageLog userMessageLog,
                                       LegConfiguration legConfiguration, MessageStatus messageStatus) {
         if (MessageStatus.READY_TO_PULL != messageStatus) {
             // Sends message to the proper queue if not a message to be pulled.

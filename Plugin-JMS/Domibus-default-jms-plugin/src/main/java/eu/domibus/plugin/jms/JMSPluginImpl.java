@@ -222,7 +222,7 @@ public class JMSPluginImpl extends AbstractBackendConnector<MapMessage, MapMessa
 
         if (errorResult == null) {
             jmsMessageDTO.setProperty(MESSAGE_ID, event.getMessageId());
-            jmsMessageDTO.setProperty(ERROR_CODE, ErrorCode.EBMS_0202);
+            jmsMessageDTO.setProperty(ERROR_CODE, ErrorCode.EBMS_0202.getErrorCodeName());
             jmsMessageDTO.setProperty(ERROR_DETAIL, "Message Send Failure");
         }
 

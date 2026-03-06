@@ -16,6 +16,7 @@ import eu.domibus.ext.domain.messagelog.MessageLogDTO;
 import eu.domibus.ext.domain.messagelog.MessageLogFilterDTO;
 import eu.domibus.ext.domain.messagelog.MessageLogResultDTO;
 import eu.domibus.ext.exceptions.AuthenticationExtException;
+import eu.domibus.ext.exceptions.DomibusErrorCode;
 import eu.domibus.ext.exceptions.MessageMonitorExtException;
 import eu.domibus.ext.services.MessageLogExtService;
 import eu.domibus.ext.services.MessageRetrieverExtService;
@@ -70,6 +71,9 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
 
             // Check authentication
             authUtils.checkHasAdminRoleOrUserRoleWithOriginalUser();
+
+            // Enforce role-user data scoping by finalRecipient (WS-aligned behavior)
+            enforceFinalRecipientFilterForRoleUser(filter);
 
             // Create filters
             HashMap<String, Object> filters = messageLogExtMapper.createFilterMap(filter, dateUtil);
@@ -126,6 +130,8 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
             LOG.debug("Found [{}] messages matching filter", messageLogs.size());
             return result;
 
+        } catch (AuthenticationExtException e) {
+            throw e;
         } catch (Exception e) {
             LOG.error("Error retrieving message log", e);
             throw new MessageMonitorExtException("Error retrieving message log: " + e.getMessage(), e);
@@ -151,6 +157,9 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
             // Convert to DTO
             MessageLogDTO messageLogDTO = messageLogExtMapper.toMessageLogDTO(messageLogInfo);
 
+            // Enforce role-user access to message details (WS-aligned behavior)
+            enforceMessageAccessForRoleUser(messageEntityId, messageLogDTO);
+
             // Lazy load attachments and errors if requested in fields
             if (fields != null && !fields.isEmpty()) {
                 boolean loadAttachments = fields.contains(MessageLogExtService.FIELD_PAYLOAD_INFO);
@@ -169,9 +178,44 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
             LOG.debug("Found message with entityId: {}, messageId: {}", messageEntityId, messageLogDTO.getMessageId());
             return messageLogDTO;
 
+        } catch (AuthenticationExtException e) {
+            throw e;
         } catch (Exception e) {
             LOG.error("Error retrieving message by entityId: {}", messageEntityId, e);
             throw new MessageMonitorExtException("Error retrieving message: " + e.getMessage(), e);
+        }
+    }
+
+    private void enforceFinalRecipientFilterForRoleUser(MessageLogFilterDTO filter) throws AuthenticationExtException {
+        String originalUser = authUtils.getOriginalUserOrNullIfAdmin();
+        if (originalUser == null) {
+            return;
+        }
+
+        String requestedFinalRecipient = filter.getFinalRecipient();
+        if (requestedFinalRecipient != null && !Objects.equals(originalUser, requestedFinalRecipient)) {
+            throw new AuthenticationExtException(
+                    DomibusErrorCode.DOM_002,
+                    String.format("finalRecipient [%s] provided in request filter is different than the original user of the authenticated user [%s]",
+                            requestedFinalRecipient, originalUser)
+            );
+        }
+
+        filter.setFinalRecipient(originalUser);
+    }
+
+    private void enforceMessageAccessForRoleUser(Long messageEntityId, MessageLogDTO messageLogDTO) throws AuthenticationExtException {
+        String originalUser = authUtils.getOriginalUserOrNullIfAdmin();
+        if (originalUser == null) {
+            return;
+        }
+
+        if (!Objects.equals(originalUser, messageLogDTO.getFinalRecipient())) {
+            throw new AuthenticationExtException(
+                    DomibusErrorCode.DOM_002,
+                    String.format("No access to message with entityId [%s] for authenticated original user [%s]",
+                            messageEntityId, originalUser)
+            );
         }
     }
 

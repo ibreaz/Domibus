@@ -41,10 +41,10 @@ public class MessageLogFilterDTO implements Serializable {
     private List<String> fields;
     /**
      * Entity ID-based cursor for forward pagination.
-     * Messages with entityId > cursorEntityId will be returned.
+        * Messages with entityId > cursorAfterEntityId will be returned.
      * This is preferred over String cursor as entityId is monotonic (TSID).
      */
-    private Long cursorEntityId;
+        private Long cursorAfterEntityId;
     /**
      * Entity ID-based cursor for backward pagination.
      * Messages with entityId < cursorBeforeEntityId will be returned.
@@ -228,12 +228,12 @@ public class MessageLogFilterDTO implements Serializable {
         this.fields = fields;
     }
 
-    public Long getCursorEntityId() {
-        return cursorEntityId;
+    public Long getCursorAfterEntityId() {
+        return cursorAfterEntityId;
     }
 
-    public void setCursorEntityId(Long cursorEntityId) {
-        this.cursorEntityId = cursorEntityId;
+    public void setCursorAfterEntityId(Long cursorAfterEntityId) {
+        this.cursorAfterEntityId = cursorAfterEntityId;
     }
 
     public Long getCursorBeforeEntityId() {

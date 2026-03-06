@@ -1,20 +1,16 @@
 package eu.domibus.core.message;
 
 import eu.domibus.api.message.MessageSchedulingService;
-
-import eu.domibus.api.model.*;
+import eu.domibus.api.model.MessageStatus;
+import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.payload.PartInfoService;
-import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.plugin.handler.MessageSubmitterHelper;
-import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.Date;
 
 /**
  * Service implementation for scheduling messages.

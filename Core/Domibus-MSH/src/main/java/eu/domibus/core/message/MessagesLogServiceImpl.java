@@ -108,8 +108,8 @@ public class MessagesLogServiceImpl implements MessagesLogService, MessagesLogIn
      */
     @Override
     @Transactional(readOnly = true)
-    public List<MessageLogInfo> findMessages(MessageType messageType, Long cursorEntityId, int pageSize, Map<String, Object> filters, List<String> fields, String orderBy, Boolean ascending) {
-        return findMessagesWithCursor(messageType, cursorEntityId, true, pageSize, filters, fields, orderBy, ascending);
+    public List<MessageLogInfo> findMessages(MessageType messageType, Long cursorAfterEntityId, int pageSize, Map<String, Object> filters, List<String> fields, String orderBy, Boolean ascending) {
+        return findMessagesWithCursor(messageType, cursorAfterEntityId, true, pageSize, filters, fields, orderBy, ascending);
     }
 
     /**
@@ -125,7 +125,7 @@ public class MessagesLogServiceImpl implements MessagesLogService, MessagesLogIn
      * Common method for cursor-based pagination in both forward and backward directions.
      * 
      * @param messageType The type of message (USER_MESSAGE or SIGNAL_MESSAGE)
-     * @param cursorEntityId The cursor entityId for pagination (null for first page)
+     * @param cursorAfterEntityId The cursor entityId for pagination (null for first page)
      * @param isForward true for forward pagination (>), false for backward pagination (<)
      * @param pageSize Maximum number of messages to return
      * @param filters Additional filters to apply
@@ -138,7 +138,7 @@ public class MessagesLogServiceImpl implements MessagesLogService, MessagesLogIn
      */
     private List<MessageLogInfo> findMessagesWithCursor(
             MessageType messageType,
-            Long cursorEntityId,
+            Long cursorAfterEntityId,
             boolean isForward,
             int pageSize,
             Map<String, Object> filters,
@@ -147,20 +147,20 @@ public class MessagesLogServiceImpl implements MessagesLogService, MessagesLogIn
             Boolean ascending) {
         
         LOG.debug("Finding messages {} cursor - messageType: {}, cursor: {}, pageSize: {}, orderBy: {}, ascending: {}",
-                isForward ? "after" : "before", messageType, cursorEntityId, pageSize, orderBy, ascending);
+                isForward ? "after" : "before", messageType, cursorAfterEntityId, pageSize, orderBy, ascending);
         
         // Add cursor to filters for pagination
         Map<String, Object> apiFilters = new HashMap<>(filters != null ? filters : Collections.emptyMap());
-        if (cursorEntityId != null) {
-            String cursorKey = isForward ? MessageLogInfoFilter.CURSOR_ENTITY_ID : MessageLogInfoFilter.CURSOR_BEFORE_ENTITY_ID;
-            apiFilters.put(cursorKey, cursorEntityId);
+        if (cursorAfterEntityId != null) {
+            String cursorKey = isForward ? MessageLogInfoFilter.CURSOR_AFTER_ENTITY_ID : MessageLogInfoFilter.CURSOR_BEFORE_ENTITY_ID;
+            apiFilters.put(cursorKey, cursorAfterEntityId);
         }
         
         // Use provided orderBy and ascending, or default based on a direction
         String sortColumn = (orderBy != null && !orderBy.isEmpty()) ? orderBy : "entityId";
         boolean sortAsc = (ascending != null) ? ascending : isForward; // forward=asc, backward=desc
 
-        if (cursorEntityId != null && sortAsc != isForward) {
+        if (cursorAfterEntityId != null && sortAsc != isForward) {
             throw new IllegalArgumentException(String.format(
                 "Invalid pagination parameters: cursor direction [%s] requires ascending [%s], but received [%s]",
                 isForward ? "forward" : "backward",

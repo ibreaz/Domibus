@@ -7,7 +7,6 @@ import eu.domibus.api.model.ServiceEntity;
 import eu.domibus.api.util.TsidUtil;
 import eu.domibus.core.dao.SingleValueDictionaryDao;
 import eu.domibus.core.message.dictionary.*;
-import eu.domibus.ext.services.MessageLogExtService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
@@ -61,13 +60,12 @@ public abstract class MessageLogInfoFilter {
      * Cursor-based pagination filter using entityId.
      * Uses strict greater than (>) operator for proper cursor pagination.
      */
-    public static final String CURSOR_ENTITY_ID = "cursorEntityId";
+    public static final String CURSOR_AFTER_ENTITY_ID = "cursorAfterEntityId";
     /**
      * Backward cursor-based pagination filter using entityId.
      * Uses strict less than (<) operator for backward pagination.
      */
     public static final String CURSOR_BEFORE_ENTITY_ID = "cursorBeforeEntityId";
-    public static final String MIN_MESSAGE_ID = "minMessageId";
     public static final String RECEIVED_FROM = "receivedFrom";
     public static final String RECEIVED_TO = "receivedTo";
     public static final String LOG_PROCESSING_TYPE = "log.processingType";
@@ -95,7 +93,7 @@ public abstract class MessageLogInfoFilter {
     public MessageLogInfoFilter() {
         parameterExtractors.put(MIN_ENTITY_ID, (filter) -> handleMinEntityId(filter));
         parameterExtractors.put(MAX_ENTITY_ID, (filter) -> handleMaxEntityId(filter));
-        parameterExtractors.put(CURSOR_ENTITY_ID, (filter) -> handleCursorEntityId(filter));
+        parameterExtractors.put(CURSOR_AFTER_ENTITY_ID, (filter) -> handleCursorAfterEntityId(filter));
         parameterExtractors.put(CURSOR_BEFORE_ENTITY_ID, (filter) -> handleCursorBeforeEntityId(filter));
 
         parameterExtractors.put(PROPERTY_MESSAGE_STATUS, (filter) -> handleSingleValueDictionary(filter));
@@ -118,13 +116,12 @@ public abstract class MessageLogInfoFilter {
             case "entityId":
                 return "message.entityId";
             case "messageId":
-            case MIN_MESSAGE_ID:
                 return LOG_MESSAGE_ID;
             case PROPERTY_MSH_ROLE:
                 return LOG_MSH_ROLE;
             case PROPERTY_MESSAGE_STATUS:
                 return LOG_MESSAGE_STATUS;
-            case PROPERTY_NOTIFICATION_STATUS:
+            case "notificationStatus":
                 return LOG_NOTIFICATION_STATUS;
             case "deleted":
                 return LOG_DELETED;
@@ -135,7 +132,7 @@ public abstract class MessageLogInfoFilter {
             case MIN_ENTITY_ID:
             case MAX_ENTITY_ID:
             case CURSOR_BEFORE_ENTITY_ID:
-            case CURSOR_ENTITY_ID:
+            case CURSOR_AFTER_ENTITY_ID:
                 return LOG_MESSAGE_ENTITY_ID;
             case "sendAttempts":
                 return LOG_SEND_ATTEMPTS;
@@ -155,9 +152,9 @@ public abstract class MessageLogInfoFilter {
                 return PROPS_TO_VALUE;
             case "conversationId":
                 return MESSAGE_COLLABORATION_INFO_CONVERSATION_ID;
-            case MessageLogExtService.FIELD_FAILED:
+            case "failed":
                 return LOG_FAILED;
-            case MessageLogExtService.FIELD_RESTORED:
+            case "restored":
                 return LOG_RESTORED;
             case "testMessage":
                 return MESSAGE_TEST_MESSAGE;
@@ -212,7 +209,7 @@ public abstract class MessageLogInfoFilter {
             return " >= :";
         } else if (StringUtils.equalsAny(filterKey, RECEIVED_TO, MAX_ENTITY_ID)) {
             return " <= :";
-        } else if (StringUtils.equalsAny(filterKey, MIN_MESSAGE_ID, CURSOR_ENTITY_ID)) {
+        } else if (CURSOR_AFTER_ENTITY_ID.equals(filterKey)) {
             // Cursor-based pagination uses strict greater than
             return " > :";
         } else if (CURSOR_BEFORE_ENTITY_ID.equals(filterKey)) {
@@ -271,7 +268,7 @@ public abstract class MessageLogInfoFilter {
                 return messageStatusDao;
             case PROPERTY_MSH_ROLE:
                 return mshRoleDao;
-            case PROPERTY_NOTIFICATION_STATUS:
+            case "notificationStatus":
                 return notificationStatusDao;
             case MESSAGE_ACTION:
                 return actionDao;
@@ -308,9 +305,9 @@ public abstract class MessageLogInfoFilter {
      * Handle cursor entityId for cursor-based pagination.
      * The value is already a Long entityId, no conversion needed.
      */
-    private Object handleCursorEntityId(Map.Entry<String, Object> filter) {
+    private Object handleCursorAfterEntityId(Map.Entry<String, Object> filter) {
         Object value = filter.getValue();
-        LOG.debug("Using cursor entityId [{}] for pagination", value);
+        LOG.debug("Using cursor after entityId [{}] for pagination", value);
         return value;
     }
 

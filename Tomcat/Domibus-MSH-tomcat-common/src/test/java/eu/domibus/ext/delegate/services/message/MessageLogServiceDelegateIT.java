@@ -187,8 +187,8 @@ public class MessageLogServiceDelegateIT extends AbstractTomcatTestIT {
 
         // When - second page using cursor from first message of first page
         if (!firstPage.getMessageLogEntries().isEmpty()) {
-            Long cursorEntityId = firstPage.getMessageLogEntries().get(0).getEntityId();
-            filter.setCursorEntityId(cursorEntityId);
+            Long cursorAfterEntityId = firstPage.getMessageLogEntries().get(0).getEntityId();
+            filter.setCursorAfterEntityId(cursorAfterEntityId);
             
             MessageLogResultDTO secondPage = messageLogServiceDelegate.findMessages(filter);
             

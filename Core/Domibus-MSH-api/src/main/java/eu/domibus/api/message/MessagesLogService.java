@@ -21,16 +21,16 @@ public interface MessagesLogService {
     * This method is optimized for API consumption with cursor pagination support using entityId.
      * 
      * @param messageType the type of messages to query (USER_MESSAGE or SIGNAL_MESSAGE)
-     * @param cursorEntityId the cursor value (entityId) for pagination; messages with entityId > cursorEntityId will be returned
+     * @param cursorAfterEntityId the cursor value (entityId) for pagination; messages with entityId > cursorAfterEntityId will be returned
      * @param pageSize maximum number of results to return
      * @param filters filter criteria as key-value pairs (e.g., mshRole, processingType, status)
      * @param fields list of specific fields to retrieve; null to retrieve all fields
      * @param orderBy field name to order results by (e.g., "entityId", "received", "sent"); null defaults to "entityId"
     * @param ascending true for ascending order, false for descending; null defaults to true.
-    *                  When cursorEntityId is provided, ascending must be true.
+    *                  When cursorAfterEntityId is provided, ascending must be true.
      * @return list of MessageLogInfo matching the criteria
      */
-    List<MessageLogInfo> findMessages(MessageType messageType, Long cursorEntityId, int pageSize, Map<String, Object> filters, List<String> fields, String orderBy, Boolean ascending);
+    List<MessageLogInfo> findMessages(MessageType messageType, Long cursorAfterEntityId, int pageSize, Map<String, Object> filters, List<String> fields, String orderBy, Boolean ascending);
 
     /**
     * Find messages with backward cursor pagination.

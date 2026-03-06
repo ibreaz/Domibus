@@ -9,7 +9,6 @@ import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.Mpc;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
-import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.MessageExchangeService;
 import eu.domibus.core.message.MessagingService;
 import eu.domibus.core.message.UserMessageDefaultService;
@@ -222,11 +221,12 @@ public class MessageSubmitterHelper {
         if (partInfos == null || partInfos.isEmpty()) {
             return false;
         }
-        return partInfos.stream().anyMatch(partInfo -> partInfo.getLength() == -1);
+        return partInfos.stream().anyMatch(partInfoService::hasMissingContent);
     }
 
-    public static boolean hasContent(PartInfo partInfo) {
-        return partInfo.getPayloadDatahandler() != null && partInfo.getLength() != -1;
+    public boolean hasContent(PartInfo partInfo) {
+        return partInfo != null && partInfo.getPayloadDatahandler() != null
+                && !partInfoService.hasMissingContent(partInfo);
     }
 
     public void fillMDC(Submission submission) {

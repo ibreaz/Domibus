@@ -579,18 +579,21 @@ public class PartInfoServiceImpl implements PartInfoService {
         }
 
         for (PartInfo partInfo : partInfos) {
-            // Check if payload has content (either binary data or file reference)
-            // length is primitive long, 0 means no content
-            boolean hasContent = partInfo.getLength() > 0
-                    || partInfo.getBinaryData() != null
-                    || StringUtils.isNotBlank(partInfo.getFileName());
-            if (!hasContent) {
+            if (hasMissingContent(partInfo)) {
                 LOG.debug("Payload [{}] for message [{}] has no content yet", partInfo.getHref(), messageEntityId);
                 return false;
             }
         }
         LOG.debug("All [{}] payloads for message [{}] have content", partInfos.size(), messageEntityId);
         return true;
+    }
+
+    @Override
+    public boolean hasMissingContent(PartInfo partInfo) {
+        // A payload is considered missing only when length is -1 and no binary content is attached.
+        // NOTE: fileName can be just an external reference placeholder (http/file/ftp URL) and
+        // must NOT be treated as uploaded content.
+        return partInfo != null && partInfo.getLength() == -1 && partInfo.getBinaryData() == null;
     }
 
     /**

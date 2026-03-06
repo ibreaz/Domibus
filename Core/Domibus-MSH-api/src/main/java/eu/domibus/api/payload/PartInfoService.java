@@ -75,6 +75,12 @@ public interface PartInfoService {
      */
     void storePayloadContent(UserMessage userMessage, String cid, java.io.InputStream content, String mimeType, PayloadType payloadType);
 
+    /**
+     * Returns true when payload content is still missing for the given part.
+     * Missing content marker is represented by length = -1 and no persisted binary data.
+     */
+    boolean hasMissingContent(PartInfo partInfo);
+
 
     /**
      * Check if all payloads for a message have content uploaded.

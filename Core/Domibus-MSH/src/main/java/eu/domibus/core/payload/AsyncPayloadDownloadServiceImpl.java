@@ -149,7 +149,7 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
     }
 
     private boolean isExternalReference(PartInfo partInfo) {
-        if (partInfo.getLength() != -1) {
+        if (!partInfoService.hasMissingContent(partInfo)) {
             return false;
         }
         String fileName = partInfo.getFileName();
@@ -164,7 +164,6 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
     }
 
     /**
-     * /**
      * Execute the actual download operation
      */
     private void executeDownload(String messageId, String contentId,

@@ -160,7 +160,7 @@ public class MessagingServiceImpl implements MessagingService {
      */
     private boolean isMissingAttachment(PartInfo partInfo, MSHRole mshRole) {
         return mshRole == MSHRole.SENDING 
-            && partInfo.getLength() == -1 
+            && partInfoService.hasMissingContent(partInfo)
             && partInfo.getPayloadDatahandler() == null;
     }
 
@@ -190,7 +190,7 @@ public class MessagingServiceImpl implements MessagingService {
         for (PartInfo partInfo : partInfos) {
             // Skip payloads with missing content (length == -1) - ONLY on the SENDING side
             // On RECEIVING side, length is -1 by default but payload data comes from SOAP attachments
-            if (mshRole == MSHRole.SENDING && partInfo.getLength() == -1) {
+            if (mshRole == MSHRole.SENDING && partInfoService.hasMissingContent(partInfo)) {
                 LOG.debug("Skipping payload [{}] - length is -1 on SENDING side (missing content)", partInfo.getHref());
                 continue;
             }

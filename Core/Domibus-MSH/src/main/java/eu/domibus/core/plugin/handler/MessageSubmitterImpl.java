@@ -29,7 +29,6 @@ import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
 import eu.domibus.core.plugin.transformer.SubmissionAS4Transformer;
 import eu.domibus.core.pmode.PModeDefaultService;
 import eu.domibus.core.pmode.provider.PModeProvider;
-import eu.domibus.core.spi.payload.DomibusPayloadManagerSpi;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
@@ -47,7 +46,6 @@ import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -197,7 +195,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
             // Filter payloads with available content for validation
             // Draft messages may have some payloads missing (DataHandler null) that will be uploaded later
             List<PartInfo> partInfosWithContent = partInfos.stream()
-                    .filter(MessageSubmitterHelper::hasContent)
+                    .filter(partInfo -> messageSubmitterHelper.hasContent(partInfo))
                     .toList();
 
             // Validate using only payloads with content

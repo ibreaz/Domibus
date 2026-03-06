@@ -23,6 +23,17 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import eu.domibus.logging.MDCKey;
 import eu.domibus.messaging.MessageConstants;
+import eu.domibus.telemetry.SpanNames;
+import io.opentelemetry.api.GlobalOpenTelemetry;
+import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.api.metrics.LongCounter;
+import io.opentelemetry.api.metrics.LongHistogram;
+import io.opentelemetry.api.metrics.Meter;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.api.trace.Tracer;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.Scope;
 import org.apache.commons.lang3.RegExUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -210,13 +221,39 @@ public class JMSManagerImpl implements JMSManager {
     }
 
     protected void sendMessageToQueue(JmsMessage message, String destination, InternalJmsMessage.MessageType messageType) {
-        InternalJmsMessage internalJmsMessage = getInternalJmsMessage(message, destination, messageType);
-        internalJmsManager.sendMessage(internalJmsMessage, destination);
+        final String scopeName = this.getClass().getPackageName();
+        OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();        //new
+
+        Tracer tracer = openTelemetry.getTracer(scopeName);
+        Span exampleSpan = tracer.spanBuilder("sendMessageToQueue.one")
+                .setSpanKind(SpanKind.PRODUCER)
+                .setAttribute("destination", destination)
+                .startSpan();
+        Context exampleContext = Context.current().with(exampleSpan);
+        try (Scope scope = exampleSpan.makeCurrent()) {
+            InternalJmsMessage internalJmsMessage = getInternalJmsMessage(message, destination, messageType);
+            internalJmsManager.sendMessage(internalJmsMessage, destination);
+        } finally {
+            exampleSpan.end();
+        }
     }
 
     protected void sendMessageToQueue(JmsMessage message, String destination, InternalJmsMessage.MessageType messageType, JmsOperations jmsOperations) {
-        InternalJmsMessage internalJmsMessage = getInternalJmsMessage(message, destination, messageType);
-        internalJmsManager.sendMessage(internalJmsMessage, destination, jmsOperations);
+        final String scopeName = this.getClass().getPackageName();
+        OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();        //new
+
+        Tracer tracer = openTelemetry.getTracer(scopeName);
+        Span exampleSpan = tracer.spanBuilder("sendMessageToQueue.two")
+                .setSpanKind(SpanKind.PRODUCER)
+                .setAttribute("destination", destination)
+                .startSpan();
+        Context exampleContext = Context.current().with(exampleSpan);
+        try (Scope scope = exampleSpan.makeCurrent()) {
+            InternalJmsMessage internalJmsMessage = getInternalJmsMessage(message, destination, messageType);
+            internalJmsManager.sendMessage(internalJmsMessage, destination, jmsOperations);
+        } finally {
+            exampleSpan.end();
+        }
     }
 
     @Override
@@ -245,13 +282,39 @@ public class JMSManagerImpl implements JMSManager {
     }
 
     protected void sendMessageToDestination(JmsMessage message, Destination destination, InternalJmsMessage.MessageType messageType, JmsOperations jmsOperations) {
-        InternalJmsMessage internalJmsMessage = getInternalJmsMessage(message, messageType);
-        internalJmsManager.sendMessage(internalJmsMessage, destination, jmsOperations);
+        final String scopeName = this.getClass().getPackageName();
+        OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();        //new
+
+        Tracer tracer = openTelemetry.getTracer(scopeName);
+        Span exampleSpan = tracer.spanBuilder("sendMessageToQueue.three")
+                .setSpanKind(SpanKind.PRODUCER)
+                .setAttribute("destination", destination.toString())
+                .startSpan();
+        Context exampleContext = Context.current().with(exampleSpan);
+        try (Scope scope = exampleSpan.makeCurrent()) {
+            InternalJmsMessage internalJmsMessage = getInternalJmsMessage(message, messageType);
+            internalJmsManager.sendMessage(internalJmsMessage, destination, jmsOperations);
+        } finally {
+            exampleSpan.end();
+        }
     }
 
     protected void sendMessageToDestination(JmsMessage message, Destination destination, InternalJmsMessage.MessageType messageType) {
-        InternalJmsMessage internalJmsMessage = getInternalJmsMessage(message, messageType);
-        internalJmsManager.sendMessage(internalJmsMessage, destination);
+        final String scopeName = this.getClass().getPackageName();
+        OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();        //new
+
+        Tracer tracer = openTelemetry.getTracer(scopeName);
+        Span exampleSpan = tracer.spanBuilder("sendMessageToQueue.four")
+                .setSpanKind(SpanKind.PRODUCER)
+                .setAttribute("destination", destination.toString())
+                .startSpan();
+        Context exampleContext = Context.current().with(exampleSpan);
+        try (Scope scope = exampleSpan.makeCurrent()) {
+            InternalJmsMessage internalJmsMessage = getInternalJmsMessage(message, messageType);
+            internalJmsManager.sendMessage(internalJmsMessage, destination);
+        } finally {
+            exampleSpan.end();
+        }
     }
 
     protected void addOriginalQueueToMessage(JmsMessage message, Queue destination) {
@@ -304,8 +367,21 @@ public class JMSManagerImpl implements JMSManager {
 
     @Override
     public void sendMessageToTopic(JmsMessage message, Topic destination, boolean excludeOrigin) {
-        InternalJmsMessage internalJmsMessage = getInternalJmsMessage(message, null, InternalJmsMessage.MessageType.TEXT_MESSAGE);
-        internalJmsManager.sendMessageToTopic(internalJmsMessage, destination, excludeOrigin);
+        final String scopeName = this.getClass().getPackageName();
+        OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();        //new
+
+        Tracer tracer = openTelemetry.getTracer(scopeName);
+        Span exampleSpan = tracer.spanBuilder("sendMessageToQueue.five")
+                .setSpanKind(SpanKind.PRODUCER)
+                .setAttribute("destination", destination.toString())
+                .startSpan();
+        Context exampleContext = Context.current().with(exampleSpan);
+        try (Scope scope = exampleSpan.makeCurrent()) {
+            InternalJmsMessage internalJmsMessage = getInternalJmsMessage(message, null, InternalJmsMessage.MessageType.TEXT_MESSAGE);
+            internalJmsManager.sendMessageToTopic(internalJmsMessage, destination, excludeOrigin);
+        } finally {
+            exampleSpan.end();
+        }
     }
 
     @Override

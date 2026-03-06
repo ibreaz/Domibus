@@ -20,6 +20,7 @@ import eu.domibus.messaging.DuplicateMessageException;
 import eu.domibus.messaging.MessageConstants;
 import eu.domibus.plugin.Submission;
 import eu.domibus.plugin.validation.SubmissionValidationException;
+import eu.domibus.telemetry.SpanNames;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.trace.Span;
@@ -529,7 +530,9 @@ public class BackendMessageValidator {
         final String scopeName = this.getClass().getPackageName();
         OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();
         Tracer tracer = openTelemetry.getTracer(scopeName);
-        Span exampleSpan = tracer.spanBuilder("validate.Submission").setSpanKind(SpanKind.INTERNAL).startSpan();
+        Span exampleSpan = tracer.spanBuilder(SpanNames.VALIDATE_SUBMISSION)
+                .setSpanKind(SpanKind.INTERNAL)
+                .startSpan();
 
         try (Scope scope = exampleSpan.makeCurrent()) {
             validateUserMessageForPmodeMatch(submission, MSHRole.SENDING);

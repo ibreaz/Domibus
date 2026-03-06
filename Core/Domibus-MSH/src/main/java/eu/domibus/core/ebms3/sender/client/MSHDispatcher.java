@@ -10,12 +10,23 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.SecurityProfileConfiguration;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.LegConfiguration;
+import eu.domibus.telemetry.SpanNames;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import io.opentelemetry.api.GlobalOpenTelemetry;
+import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.api.metrics.LongCounter;
+import io.opentelemetry.api.metrics.LongHistogram;
+import io.opentelemetry.api.metrics.Meter;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.api.trace.Tracer;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.Scope;
 import org.apache.cxf.binding.soap.SoapFault;
 import org.apache.cxf.message.Message;
 import org.apache.wss4j.common.ext.WSSecurityException;
@@ -70,43 +81,62 @@ public class MSHDispatcher {
                                 final SecurityProfileConfiguration securityProfileConfiguration,
                                 final LegConfiguration legConfiguration,
                                 final String pModeKey) throws EbMS3Exception {
-        LOG.debug("Dispatching message to endpoint [{}]", endpoint);
+        final String scopeName = this.getClass().getPackageName();
+        OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();        //new
 
-        boolean cacheable = isDispatchClientCacheActivated();
-        Domain domain = domainContextProvider.getCurrentDomain();
-        final Dispatch<SOAPMessage> dispatch = dispatchClientProvider.getClient(
-                domain.getCode(),
-                endpoint,
-                hasAttachments,
-                securityProfileConfiguration,
-                pModeKey,
-                cacheable).get();
+        Tracer tracer = openTelemetry.getTracer(scopeName);
+        Meter meter = openTelemetry.getMeter(scopeName);
+        LongCounter counter = meter.counterBuilder("example_counter").build();
+        LongHistogram histogram = meter.histogramBuilder("super_timer").ofLongs().setUnit("ms").build();
 
-        final SOAPMessage result;
-        try {
-            result = dispatch.invoke(soapMessage);
-        } catch (final WebServiceException e) {
-            Exception exception = e;
-            if (e.getCause() instanceof ConnectException) {
-                exception = new WebServiceException("Error dispatching message to [" + endpoint + "]: possible reason is that the receiver is not available", e);
-            }
-            if (e.getCause() instanceof SoapFault &&
-                    e.getCause().getCause() instanceof WSSecurityException) {
+        long startTime = System.currentTimeMillis();
+        Span exampleSpan = tracer.spanBuilder(SpanNames.PROCESS_JMS_DISPATCH)
+                .setSpanKind(SpanKind.CLIENT)
+                .setAttribute("message.id", LOG.getMDC(DomibusLogger.MDC_MESSAGE_ID))
+                .startSpan();
+        Context exampleContext = Context.current().with(exampleSpan);
+        try (Scope scope = exampleSpan.makeCurrent()) {
+            LOG.debug("Dispatching message to endpoint [{}]", endpoint);
+
+            boolean cacheable = isDispatchClientCacheActivated();
+            Domain domain = domainContextProvider.getCurrentDomain();
+            final Dispatch<SOAPMessage> dispatch = dispatchClientProvider.getClient(
+                    domain.getCode(),
+                    endpoint,
+                    hasAttachments,
+                    securityProfileConfiguration,
+                    pModeKey,
+                    cacheable).get();
+
+            final SOAPMessage result;
+            try {
+                result = dispatch.invoke(soapMessage);
+            } catch (final WebServiceException e) {
+                exampleSpan.recordException(e);
+                Exception exception = e;
+                if (e.getCause() instanceof ConnectException) {
+                    exception = new WebServiceException("Error dispatching message to [" + endpoint + "]: possible reason is that the receiver is not available", e);
+                }
+                if (e.getCause() instanceof SoapFault &&
+                        e.getCause().getCause() instanceof WSSecurityException) {
+                    throw EbMS3ExceptionBuilder.getInstance()
+                            .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0103)
+                            .message("Security Error dispatching message to " + endpoint)
+                            .cause(exception)
+                            .mshRole(MSHRole.SENDING)
+                            .build();
+                }
                 throw EbMS3ExceptionBuilder.getInstance()
-                        .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0103)
-                        .message("Security Error dispatching message to " + endpoint)
+                        .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0005)
+                        .message("Error dispatching message to " + endpoint)
                         .cause(exception)
                         .mshRole(MSHRole.SENDING)
                         .build();
             }
-            throw EbMS3ExceptionBuilder.getInstance()
-                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0005)
-                    .message("Error dispatching message to " + endpoint)
-                    .cause(exception)
-                    .mshRole(MSHRole.SENDING)
-                    .build();
+            return result;
+        } finally {
+            exampleSpan.end();
         }
-        return result;
     }
 
     public SOAPMessage dispatchLocal(final UserMessage userMessage, final SOAPMessage soapMessage, LegConfiguration legConfiguration) throws EbMS3Exception {

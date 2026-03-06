@@ -26,6 +26,7 @@ import eu.domibus.plugin.ws.message.WSMessageLogEntity;
 import eu.domibus.plugin.ws.message.WSMessageLogService;
 import eu.domibus.plugin.ws.property.WSPluginPropertyManager;
 import eu.domibus.plugin.ws.webservice.StubDtoTransformer;
+import eu.domibus.telemetry.SpanNames;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.trace.Span;
@@ -134,7 +135,7 @@ public class WSPluginImpl extends AbstractBackendConnector<Messaging, UserMessag
         OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();
         Tracer tracer = openTelemetry.getTracer(scopeName);
 
-        Span exampleSpan = tracer.spanBuilder("process.Messaging").setSpanKind(SpanKind.INTERNAL).startSpan();
+        Span exampleSpan = tracer.spanBuilder(SpanNames.SUBMIT_FROM_OLD_PLUGIN).setSpanKind(SpanKind.INTERNAL).startSpan();
 
         try (Scope scope = exampleSpan.makeCurrent()) {
             checkEnabled();

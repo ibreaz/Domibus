@@ -26,6 +26,7 @@ import eu.domibus.plugin.ws.message.WSMessageLogEntity;
 import eu.domibus.plugin.ws.property.WSPluginPropertyManager;
 import eu.domibus.plugin.ws.webservice.WebServiceImpl;
 import eu.domibus.plugin.ws.webservice.deprecated.mapper.WSPluginMessagingMapper;
+import eu.domibus.telemetry.SpanNames;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.common.AttributeKey;
@@ -141,7 +142,7 @@ public class WebServicePluginImpl implements BackendInterface {
         LongHistogram histogram = meter.histogramBuilder("super_timer").ofLongs().setUnit("ms").build();
 
         long startTime = System.currentTimeMillis();
-        Span exampleSpan = tracer.spanBuilder("process.SubmitRequest")
+        Span exampleSpan = tracer.spanBuilder(SpanNames.PROCESS_SUBMIT_REQUEST)
                 .setSpanKind(SpanKind.SERVER)
 //                .setAttribute("transaction.type", "request")
                 .startSpan();

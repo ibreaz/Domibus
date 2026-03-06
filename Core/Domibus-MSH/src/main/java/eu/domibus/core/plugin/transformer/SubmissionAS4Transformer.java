@@ -11,6 +11,7 @@ import eu.domibus.core.plugin.handler.BackendMessageValidator;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.plugin.Submission;
+import eu.domibus.telemetry.SpanNames;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.trace.Span;
@@ -72,7 +73,7 @@ public class SubmissionAS4Transformer implements MessageTransformer<Submission> 
         final String scopeName = this.getClass().getPackageName();
         OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();
         Tracer tracer = openTelemetry.getTracer(scopeName);
-        Span exampleSpan = tracer.spanBuilder("transform.Submission").setSpanKind(SpanKind.INTERNAL).startSpan();
+        Span exampleSpan = tracer.spanBuilder(SpanNames.TRANSFORM_SUBMISSION).setSpanKind(SpanKind.INTERNAL).startSpan();
 
         try (Scope scope = exampleSpan.makeCurrent()) {
             final UserMessage result = new UserMessage();

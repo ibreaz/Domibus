@@ -11,6 +11,7 @@ import eu.domibus.api.multitenancy.DomainTaskException;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.common.ErrorCode;
+import eu.domibus.telemetry.SpanNames;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.ebms3.receiver.handler.IncomingMessageHandler;
@@ -23,6 +24,16 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.MDCKey;
 import eu.domibus.messaging.MessageConstants;
+import io.opentelemetry.api.GlobalOpenTelemetry;
+import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.api.metrics.LongCounter;
+import io.opentelemetry.api.metrics.LongHistogram;
+import io.opentelemetry.api.metrics.Meter;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.api.trace.Tracer;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.Scope;
 import org.apache.cxf.phase.PhaseInterceptorChain;
 import org.apache.cxf.transport.http.AbstractHTTPDestination;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -75,47 +86,64 @@ public class MSHWebservice implements Provider<SOAPMessage> {
     @MDCKey(cleanOnStart = true, cleanAllCustom = true)
     @Override
     public SOAPMessage invoke(final SOAPMessage request) {
-        LOG.trace("Message received");
-        setCurrentDomain(request);
+        final String scopeName = this.getClass().getPackageName();
+        OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();        //new
 
-        Ebms3MessagingWithSecurityProfileMetadata ebms3MessagingWithSecurityProfileMetadata = getMessagingWithSecurityProfileMetadata();
-        if (ebms3MessagingWithSecurityProfileMetadata == null) {
-            LOG.error("Error getting Messaging");
-            throw new WebServiceException("Error getting Messaging");
+        Tracer tracer = openTelemetry.getTracer(scopeName);
+        Meter meter = openTelemetry.getMeter(scopeName);
+        LongCounter counter = meter.counterBuilder("example_counter").build();
+        LongHistogram histogram = meter.histogramBuilder("super_timer").ofLongs().setUnit("ms").build();
+
+        long startTime = System.currentTimeMillis();
+        Span exampleSpan = tracer.spanBuilder(SpanNames.INVOKE_INCOMING_USER_MESSAGE)
+                .setSpanKind(SpanKind.SERVER)
+                .startSpan();
+        Context exampleContext = Context.current().with(exampleSpan);
+        try (Scope scope = exampleSpan.makeCurrent()) {
+            LOG.trace("Message received");
+            setCurrentDomain(request);
+
+            Ebms3MessagingWithSecurityProfileMetadata ebms3MessagingWithSecurityProfileMetadata = getMessagingWithSecurityProfileMetadata();
+            if (ebms3MessagingWithSecurityProfileMetadata == null) {
+                LOG.error("Error getting Messaging");
+                throw new WebServiceException("Error getting Messaging");
+            }
+            Ebms3Messaging ebms3Messaging = ebms3MessagingWithSecurityProfileMetadata.getEbms3Messaging();
+
+            final IncomingMessageHandler messageHandler = incomingMessageHandlerFactory.getMessageHandler(request, ebms3Messaging);
+            if (messageHandler == null) {
+                throw new WebServiceException(EbMS3ExceptionBuilder.getInstance()
+                        .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0003)
+                        .message("Unrecognized message")
+                        .refToMessageId(ebms3Messaging.getUserMessage().getMessageInfo().getMessageId())
+                        .mshRole(MSHRole.RECEIVING)
+                        .build());
+            }
+            SOAPMessage soapMessage;
+            try {
+                soapMessage = messageHandler.processMessage(request, ebms3MessagingWithSecurityProfileMetadata);
+            } catch (EbMS3Exception e) {
+                LOG.warn("Error processing message!");
+                throw new WebServiceException(e);
+            }
+            setUserMessageEntityIdOnContext();
+
+            //when running IT tests the message context is null
+            final MessageContext messageContext = context.getMessageContext();
+            HttpServletRequest httpServletRequest = null;
+            HttpServletResponse httpServletResponse = null;
+            if (messageContext != null) {
+                httpServletRequest = (HttpServletRequest) messageContext.get(AbstractHTTPDestination.HTTP_REQUEST);
+                httpServletResponse = (HttpServletResponse) messageContext.get(AbstractHTTPDestination.HTTP_RESPONSE);
+            }
+
+            final SoapMessageMetadata soapMessageMetadata = getSoapMessageMetadata(request);
+            soapMessage = signalMessageSoapEnvelopeSpiDelegate.beforeSigningAndEncryption(soapMessage, soapMessageMetadata, httpServletRequest, httpServletResponse);
+
+            return soapMessage;
+        } finally {
+            exampleSpan.end();
         }
-        Ebms3Messaging ebms3Messaging = ebms3MessagingWithSecurityProfileMetadata.getEbms3Messaging();
-
-        final IncomingMessageHandler messageHandler = incomingMessageHandlerFactory.getMessageHandler(request, ebms3Messaging);
-        if (messageHandler == null) {
-            throw new WebServiceException(EbMS3ExceptionBuilder.getInstance()
-                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0003)
-                    .message("Unrecognized message")
-                    .refToMessageId(ebms3Messaging.getUserMessage().getMessageInfo().getMessageId())
-                    .mshRole(MSHRole.RECEIVING)
-                    .build());
-        }
-        SOAPMessage soapMessage;
-        try {
-            soapMessage = messageHandler.processMessage(request, ebms3MessagingWithSecurityProfileMetadata);
-        } catch (EbMS3Exception e) {
-            LOG.warn("Error processing message!");
-            throw new WebServiceException(e);
-        }
-        setUserMessageEntityIdOnContext();
-
-        //when running IT tests the message context is null
-        final MessageContext messageContext = context.getMessageContext();
-        HttpServletRequest httpServletRequest = null;
-        HttpServletResponse httpServletResponse = null;
-        if (messageContext != null) {
-            httpServletRequest = (HttpServletRequest) messageContext.get(AbstractHTTPDestination.HTTP_REQUEST);
-            httpServletResponse = (HttpServletResponse) messageContext.get(AbstractHTTPDestination.HTTP_RESPONSE);
-        }
-
-        final SoapMessageMetadata soapMessageMetadata = getSoapMessageMetadata(request);
-        soapMessage = signalMessageSoapEnvelopeSpiDelegate.beforeSigningAndEncryption(soapMessage, soapMessageMetadata, httpServletRequest, httpServletResponse);
-
-        return soapMessage;
     }
 
     protected void setCurrentDomain(final SOAPMessage request) {

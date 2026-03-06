@@ -11,6 +11,17 @@ import eu.domibus.core.message.signal.SignalMessageLogDao;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
+import eu.domibus.telemetry.SpanNames;
+import io.opentelemetry.api.GlobalOpenTelemetry;
+import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.api.metrics.LongCounter;
+import io.opentelemetry.api.metrics.LongHistogram;
+import io.opentelemetry.api.metrics.Meter;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.api.trace.Tracer;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.Scope;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,36 +66,51 @@ public class UserMessagePersistenceService {
     public void saveIncomingMessage(LegConfiguration legConfiguration, UserMessage userMessage, ProcessingType processingType,
                                     List<PartInfo> partInfoList, NotificationStatus notificationStatus, String backendName,
                                     UserMessageRaw userMessageRaw, SignalMessageResult signalMessageResult, Runnable notifyBackend) {
-        messagingService.saveUserMessageAndPayloads(userMessage, partInfoList);
-        LOG.putMDC(DomibusLogger.MDC_MESSAGE_ENTITY_ID, String.valueOf(userMessage.getEntityId()));
+        final String scopeName = this.getClass().getPackageName();
+        OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();        //new
 
-        userMessageLogService.save(
-                legConfiguration,
-                userMessage,
-                MessageStatus.RECEIVED.toString(),
-                notificationStatus.toString(),
-                MSHRole.RECEIVING.toString(),
-                processingType,
-                0,
-                backendName,
-                null);//DynamicDiscoveryValueSource is null for incoming messages
-        userMessageRaw.setUserMessage(userMessage);
-        rawEnvelopeLogDao.create(userMessageRaw);
+        Tracer tracer = openTelemetry.getTracer(scopeName);
 
-        if(signalMessageResult != null) {
-            saveSignalMessage(signalMessageResult, userMessage);
+        Span exampleSpan = tracer.spanBuilder(SpanNames.SAVE_INCOMING_MESSAGE)
+                .setSpanKind(SpanKind.INTERNAL)
+                .setAttribute("message.entityId", userMessage.getEntityId())
+                .setAttribute("message.processingType", processingType.name())
+                .setAttribute("message.role", MSHRole.RECEIVING.name())
+                .startSpan();
+        try (Scope scope = exampleSpan.makeCurrent()) {
+            messagingService.saveUserMessageAndPayloads(userMessage, partInfoList);
+            LOG.putMDC(DomibusLogger.MDC_MESSAGE_ENTITY_ID, String.valueOf(userMessage.getEntityId()));
+
+            userMessageLogService.save(
+                    legConfiguration,
+                    userMessage,
+                    MessageStatus.RECEIVED.toString(),
+                    notificationStatus.toString(),
+                    MSHRole.RECEIVING.toString(),
+                    processingType,
+                    0,
+                    backendName,
+                    null);//DynamicDiscoveryValueSource is null for incoming messages
+            userMessageRaw.setUserMessage(userMessage);
+            rawEnvelopeLogDao.create(userMessageRaw);
+
+            if (signalMessageResult != null) {
+                saveSignalMessage(signalMessageResult, userMessage);
+            }
+
+            // The code executed when notifying the backend might alter the MDC (eg by submitting a new message)
+            // If we use the modified MDC afterwards, it can lead to issues:
+            // - The message entity ID is extracted from the MDC in MSHWebservice::setUserMessageEntityIdOnContext
+            // and stored in the CXF message exchange context, and then used to save the raw xml envelope.
+            // - Log entries may become inconsistent due to the altered MDC.
+            // To prevent these issues, we restore the original MDC context after the backend notification,
+            // ensuring that subsequent operations use the correct, unaltered MDC.
+            new RestoreMDCContextRunnable(notifyBackend).run();
+
+            LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_PERSISTED);
+        } finally {
+            exampleSpan.end();
         }
-
-        // The code executed when notifying the backend might alter the MDC (eg by submitting a new message)
-        // If we use the modified MDC afterwards, it can lead to issues:
-        // - The message entity ID is extracted from the MDC in MSHWebservice::setUserMessageEntityIdOnContext
-        // and stored in the CXF message exchange context, and then used to save the raw xml envelope.
-        // - Log entries may become inconsistent due to the altered MDC.
-        // To prevent these issues, we restore the original MDC context after the backend notification,
-        // ensuring that subsequent operations use the correct, unaltered MDC.
-        new RestoreMDCContextRunnable(notifyBackend).run();
-
-        LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_PERSISTED);
     }
 
     private void saveSignalMessage(SignalMessageResult signalMessageResult, UserMessage userMessage) {

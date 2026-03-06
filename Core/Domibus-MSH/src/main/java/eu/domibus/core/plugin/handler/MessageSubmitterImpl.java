@@ -47,6 +47,7 @@ import eu.domibus.plugin.Submission;
 import eu.domibus.plugin.handler.MessageSubmitResult;
 import eu.domibus.plugin.handler.MessageSubmitter;
 import eu.domibus.plugin.handler.PayloadSubmitResult;
+import eu.domibus.telemetry.SpanNames;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.common.AttributeKey;
@@ -187,7 +188,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
         final String scopeName = this.getClass().getPackageName();
         OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();
         Tracer tracer = openTelemetry.getTracer(scopeName);
-        Span exampleSpan = tracer.spanBuilder("process.Submission").setSpanKind(SpanKind.INTERNAL).startSpan();
+        Span exampleSpan = tracer.spanBuilder(SpanNames.PROCESS_SUBMISSION).setSpanKind(SpanKind.INTERNAL).startSpan();
 
         try (Scope scope = exampleSpan.makeCurrent()) {
 
@@ -490,7 +491,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
         OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();        //new
 
         Tracer tracer = openTelemetry.getTracer(scopeName);
-        Span exampleSpan = tracer.spanBuilder("save.UserMessage").setSpanKind(SpanKind.INTERNAL).startSpan();
+        Span exampleSpan = tracer.spanBuilder(SpanNames.SAVE_USER_MESSAGE).setSpanKind(SpanKind.INTERNAL).startSpan();
         try (Scope scope = exampleSpan.makeCurrent()) {
             try {
                 //we save first the payloads so that the payload size and the encryption fields are set before saving
@@ -577,7 +578,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
         final String scopeName = this.getClass().getPackageName();
         OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();
         Tracer tracer = openTelemetry.getTracer(scopeName);
-        Span exampleSpan = tracer.spanBuilder("find_or_create.mpc").setSpanKind(SpanKind.INTERNAL).startSpan();
+        Span exampleSpan = tracer.spanBuilder(SpanNames.FIND_OR_CREATE_MPC).setSpanKind(SpanKind.INTERNAL).startSpan();
 
         try (Scope scope = exampleSpan.makeCurrent()) {
             // we need to call this before calling findUserMessageExchangeContext because the mpc is used there

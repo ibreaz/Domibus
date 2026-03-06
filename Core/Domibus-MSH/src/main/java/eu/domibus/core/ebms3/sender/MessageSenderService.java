@@ -4,6 +4,7 @@ import eu.domibus.api.messaging.MessageNotFoundException;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.model.UserMessageLog;
+import eu.domibus.telemetry.SpanNames;
 import eu.domibus.core.message.TestMessageValidator;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageDefaultService;
@@ -14,6 +15,16 @@ import eu.domibus.core.metrics.Timer;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
+import io.opentelemetry.api.GlobalOpenTelemetry;
+import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.api.metrics.LongCounter;
+import io.opentelemetry.api.metrics.LongHistogram;
+import io.opentelemetry.api.metrics.Meter;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.api.trace.Tracer;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.Scope;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -53,29 +64,52 @@ public class MessageSenderService {
     @Timer(clazz = MessageSenderService.class, value = "sendUserMessage")
     @Counter(clazz = MessageSenderService.class, value = "sendUserMessage")
     public void sendUserMessage(final String messageId, Long messageEntityId) {
-        LOG.debug("Searching user message log with id [{}] and entity id [{}].", messageId, messageEntityId);
-        final UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(messageEntityId);
-        if (userMessageLog == null) {
-            throw new MessageNotFoundException(messageId, " when trying to send from C2 to C3");
+        final String scopeName = this.getClass().getPackageName();
+        OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();        //new
+
+        Tracer tracer = openTelemetry.getTracer(scopeName);
+        Meter meter = openTelemetry.getMeter(scopeName);
+        LongCounter counter = meter.counterBuilder("example_counter").build();
+        LongHistogram histogram = meter.histogramBuilder("super_timer").ofLongs().setUnit("ms").build();
+
+        long startTime = System.currentTimeMillis();
+        Span exampleSpan = tracer.spanBuilder(SpanNames.PROCESS_JMS_SEND_USER_MESSAGE)
+                .setSpanKind(SpanKind.INTERNAL)
+                .setAttribute("message.id", messageId)
+                .setAttribute("message.entityId", messageEntityId)
+                .startSpan();
+        Context exampleContext = Context.current().with(exampleSpan);
+        try (Scope scope = exampleSpan.makeCurrent()) {
+
+            LOG.debug("Searching user message log with id [{}] and entity id [{}].", messageId, messageEntityId);
+            final UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(messageEntityId);
+            if (userMessageLog == null) {
+                throw new MessageNotFoundException(messageId, " when trying to send from C2 to C3");
+            }
+            MessageStatus messageStatus = userMessageLog.getMessageStatus();
+            LOG.debug("Status of user message with id [{}] is [{}].", messageId, messageStatus);
+
+            if (!ALLOWED_STATUSES_FOR_SENDING.contains(messageStatus)) {
+                LOG.warn("Message [{}] has a status [{}] which is not allowed for sending. Only the statuses [{}] are allowed", messageId, messageStatus, ALLOWED_STATUSES_FOR_SENDING);
+                return;
+            }
+
+            final UserMessage userMessage = userMessageDao.findByEntityId(messageEntityId);
+            UserMessageDefaultService.setMDCContext(userMessage);
+
+            final MessageSender messageSender = messageSenderFactory.getMessageSender(userMessage);
+            final Boolean testMessage = testMessageValidator.checkTestMessage(userMessage);
+
+            LOG.businessInfo(testMessage ? DomibusMessageCode.BUS_TEST_MESSAGE_SEND_INITIATION : DomibusMessageCode.BUS_MESSAGE_SEND_INITIATION,
+                    userMessage.getPartyInfo().getFromParty(), userMessage.getPartyInfo().getToParty());
+            exampleSpan.setAttribute("toParty", userMessage.getPartyInfo().getToParty());
+            exampleSpan.setAttribute("fromParty", userMessage.getPartyInfo().getFromParty());
+            exampleSpan.setAttribute("role", userMessage.getMshRole().getRole().name());
+
+            messageSender.sendMessage(userMessage, userMessageLog);
+        } finally {
+            exampleSpan.end();
         }
-        MessageStatus messageStatus = userMessageLog.getMessageStatus();
-        LOG.debug("Status of user message with id [{}] is [{}].", messageId, messageStatus);
-
-        if (!ALLOWED_STATUSES_FOR_SENDING.contains(messageStatus)) {
-            LOG.warn("Message [{}] has a status [{}] which is not allowed for sending. Only the statuses [{}] are allowed", messageId, messageStatus, ALLOWED_STATUSES_FOR_SENDING);
-            return;
-        }
-
-        final UserMessage userMessage = userMessageDao.findByEntityId(messageEntityId);
-        UserMessageDefaultService.setMDCContext(userMessage);
-
-        final MessageSender messageSender = messageSenderFactory.getMessageSender(userMessage);
-        final Boolean testMessage = testMessageValidator.checkTestMessage(userMessage);
-
-        LOG.businessInfo(testMessage ? DomibusMessageCode.BUS_TEST_MESSAGE_SEND_INITIATION : DomibusMessageCode.BUS_MESSAGE_SEND_INITIATION,
-                userMessage.getPartyInfo().getFromParty(), userMessage.getPartyInfo().getToParty());
-
-        messageSender.sendMessage(userMessage, userMessageLog);
     }
 
     public MessageStatus getMessageStatus(final UserMessageLog userMessageLog) {

@@ -31,6 +31,7 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import eu.domibus.logging.MDCKey;
 import eu.domibus.messaging.MessageConstants;
+import eu.domibus.telemetry.SpanNames;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.trace.Span;
@@ -340,7 +341,9 @@ public class UserMessageDefaultService implements UserMessageService {
         OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();        //new
 
         Tracer tracer = openTelemetry.getTracer(scopeName);
-        Span exampleSpan = tracer.spanBuilder("save.UserMessage").setSpanKind(SpanKind.INTERNAL).startSpan();
+        Span exampleSpan = tracer.spanBuilder(SpanNames.SCHEDULE_SOURCE_MESSAGE_SENDING)
+                .setSpanKind(SpanKind.PRODUCER)
+                .startSpan();
         try (Scope scope = exampleSpan.makeCurrent()) {
             LOG.debug("Sending message to sendLargeMessageQueue");
             final JmsMessage jmsMessage = getDispatchMessageCreator(messageId, messageEntityId).createMessage();

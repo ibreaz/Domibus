@@ -6,6 +6,7 @@ import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
 import eu.domibus.ext.domain.UserMessageDTO;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import eu.domibus.telemetry.SpanNames;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.trace.Span;
@@ -53,7 +54,7 @@ public class UserMessageValidatorServiceDelegateImpl implements UserMessageValid
         OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();
 
         Tracer tracer = openTelemetry.getTracer(scopeName);
-        Span exampleSpan = tracer.spanBuilder("validate.UserMessage").setSpanKind(SpanKind.INTERNAL).startSpan();
+        Span exampleSpan = tracer.spanBuilder(SpanNames.VALIDATE_USER_MESSAGE).setSpanKind(SpanKind.INTERNAL).startSpan();
         try (Scope scope = exampleSpan.makeCurrent()) {
             if (!isUserMessageValidatorActive()) {
                 LOG.debug("Validation skipped: validator SPI is not active");

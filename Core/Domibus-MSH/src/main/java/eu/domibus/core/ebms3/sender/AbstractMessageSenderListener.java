@@ -2,6 +2,7 @@ package eu.domibus.core.ebms3.sender;
 
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.telemetry.SpanNames;
 import eu.domibus.core.message.UserMessageDefaultService;
 import eu.domibus.core.multitenancy.DomibusDomainException;
 import eu.domibus.core.util.DateUtilImpl;
@@ -53,7 +54,7 @@ public abstract class AbstractMessageSenderListener implements MessageListener {
         OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();
         Tracer tracer = openTelemetry.getTracer(scopeName);
 
-        Span exampleSpan = tracer.spanBuilder("process.jms.Message").setSpanKind(SpanKind.CLIENT).startSpan();
+        Span exampleSpan = tracer.spanBuilder(SpanNames.PROCESS_JMS_MESSAGE).setSpanKind(SpanKind.CONSUMER).startSpan();
 
         try (Scope scope = exampleSpan.makeCurrent()) {
             String messageId = null;

@@ -124,6 +124,7 @@ class PayloadProfileValidatorTest {
             result = Collections.singleton(payload);
         }};
         PartInfo partInfo = buildPartInfo();
+        partInfo.setLength(1);
 
         Assertions.assertThrows(EbMS3Exception.class,
                 () -> payloadProfileValidator.validate(userMessage, Collections.singletonList(partInfo), getLegConfiguration(payloadProfile)));

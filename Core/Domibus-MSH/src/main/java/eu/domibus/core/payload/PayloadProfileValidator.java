@@ -162,14 +162,20 @@ public class PayloadProfileValidator {
     private void validatePayloadProfiling(PartInfo partInfo, Payload profiled, UserMessage userMessage) throws EbMS3Exception {
         String mimeFromPartInfo = StringUtils.trimToEmpty(getMime(partInfo));
         String mimeFromProfile = profiled.getMimeType();
+        boolean missingPayloadContent = isMissingPayloadContent(partInfo);
 
         if(LOG.isDebugEnabled()) {
             LOG.debug("DEBUG validatePayloadProfiling: href=[{}], expected MimeType=[{}], actual MimeType from property=[{}], DataHandler contentType=[{}]", partInfo.getHref(), mimeFromProfile, mimeFromPartInfo,
                     partInfo.getPayloadDatahandler() != null ? partInfo.getPayloadDatahandler().getContentType() : "null");
         }
 
-        boolean mimeMismatch = mimeFromProfile != null && !match(mimeFromProfile, mimeFromPartInfo);
+        boolean mimeMismatch = !missingPayloadContent && mimeFromProfile != null && !match(mimeFromProfile, mimeFromPartInfo);
         boolean inBodyMismatch = partInfo.isInBody() != profiled.isInBody();
+
+        if (missingPayloadContent && LOG.isDebugEnabled()) {
+            LOG.debug("Skipping MIME payload profile validation for placeholder payload with missing content: href=[{}], expected MimeType=[{}], actual MimeType=[{}]",
+                    partInfo.getHref(), mimeFromProfile, mimeFromPartInfo);
+        }
 
         if (mimeMismatch || inBodyMismatch) {
             throw EbMS3ExceptionBuilder.getInstance()
@@ -178,6 +184,10 @@ public class PayloadProfileValidator {
                     .refToMessageId(userMessage.getMessageId())
                     .build();
         }
+    }
+
+    private boolean isMissingPayloadContent(PartInfo partInfo) {
+        return partInfo != null && partInfo.getLength() == -1 && partInfo.getBinaryData() == null;
     }
 
     private boolean match(String valueWithRegex, String value) {

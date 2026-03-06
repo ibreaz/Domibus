@@ -11,6 +11,7 @@ import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
+import eu.domibus.plugin.Submission;
 import org.apache.commons.collections.CollectionUtils;
 import org.springframework.stereotype.Service;
 
@@ -49,6 +50,12 @@ public class PropertyProfileValidator {
                         break;
                     }
                 }
+
+                if (profiled == null && Submission.PROPERTY_AUTO_SEND_IF_COMPLETE.equalsIgnoreCase(property.getName())) {
+                    LOG.debug("Skipping validation for internal message property [{}]", property.getName());
+                    continue;
+                }
+
                 modifiablePropertyList.remove(profiled);
                 if (profiled == null) {
                     LOG.businessError(DomibusMessageCode.BUS_PROPERTY_MISSING, property.getName());

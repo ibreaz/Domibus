@@ -8,6 +8,7 @@ import eu.domibus.common.model.configuration.Property;
 import eu.domibus.common.model.configuration.PropertySet;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.messaging.MessageConstants;
+import eu.domibus.plugin.Submission;
 import mockit.Expectations;
 import mockit.Injectable;
 import mockit.Tested;
@@ -97,6 +98,34 @@ public class PropertyProfileValidatorTest {
         new Expectations() {{
             legConfiguration.getPropertySet();
             result = propertySet;
+        }};
+
+        propertyProfileValidator.validate(userMessage, legConfiguration);
+    }
+
+    @Test
+    public void validateIgnoresInternalAutoSendPropertyWhenNotProfiled(@Injectable UserMessage userMessage,
+                                                                        @Injectable eu.domibus.api.model.MessageProperty autoSendProperty,
+                                                                        @Injectable LegConfiguration legConfiguration,
+                                                                        @Injectable PropertySet propertySet) throws EbMS3Exception {
+        Set<eu.domibus.api.model.MessageProperty> messageProperties = new HashSet<>();
+        messageProperties.add(autoSendProperty);
+
+        Set<eu.domibus.common.model.configuration.Property> properties = new HashSet<>();
+        properties.add(createProperty(MessageConstants.ORIGINAL_SENDER));
+
+        new Expectations() {{
+            autoSendProperty.getName();
+            result = Submission.PROPERTY_AUTO_SEND_IF_COMPLETE;
+
+            legConfiguration.getPropertySet();
+            result = propertySet;
+
+            propertySet.getProperties();
+            result = properties;
+
+            userMessage.getMessageProperties();
+            result = messageProperties;
         }};
 
         propertyProfileValidator.validate(userMessage, legConfiguration);

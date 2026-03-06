@@ -2,6 +2,7 @@ package eu.domibus.core.plugin.handler;
 
 import eu.domibus.api.model.*;
 import eu.domibus.api.ebms3.Ebms3Constants;
+import eu.domibus.api.message.validation.UserMessageValidatorSpiService;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.common.ErrorCode;
@@ -72,6 +73,10 @@ public class MessageSubmitterHelper {
 
     private final PModeProvider pModeProvider;
 
+    private final BackendMessageValidator backendMessageValidator;
+
+    private final UserMessageValidatorSpiService userMessageValidatorSpiService;
+
     public MessageSubmitterHelper(UserMessageDefaultService userMessageService,
                                   PModeDefaultService pModeDefaultService, MessagingService messagingService,
                                   UserMessageLogDefaultService userMessageLogService,
@@ -82,7 +87,9 @@ public class MessageSubmitterHelper {
                                   MessageExchangeService messageExchangeService,
                                   PartInfoService partInfoService,
                                   DomibusPayloadManagerSpiProviderImpl domibusPayloadManagerSpiProvider,
-                                  PModeProvider pModeProvider) {
+                                  PModeProvider pModeProvider,
+                                  BackendMessageValidator backendMessageValidator,
+                                  UserMessageValidatorSpiService userMessageValidatorSpiService) {
         this.userMessageService = userMessageService;
         this.pModeDefaultService = pModeDefaultService;
         this.messagingService = messagingService;
@@ -95,6 +102,8 @@ public class MessageSubmitterHelper {
         this.partInfoService = partInfoService;
         this.domibusPayloadManagerSpiProvider = domibusPayloadManagerSpiProvider;
         this.pModeProvider = pModeProvider;
+        this.backendMessageValidator = backendMessageValidator;
+        this.userMessageValidatorSpiService = userMessageValidatorSpiService;
     }
 
     @Transactional
@@ -283,6 +292,13 @@ public class MessageSubmitterHelper {
 
         // Resolve PMode leg before status transition so a missing/invalid leg does not move message out of CREATED.
         LegConfiguration legConfiguration = pModeProvider.getLegConfiguration(userMessage, MSHRole.SENDING, processingType);
+
+        // Phase 2 strict validation:
+        // When message leaves CREATED (manual send or auto-schedule), validate the FULL payload set.
+        // This ensures required payload profile rules are enforced at send time, while create-draft remains partial-friendly.
+        List<PartInfo> allPartInfos = partInfoService.findPartInfo(userMessage.getEntityId());
+        userMessageValidatorSpiService.validate(userMessage, allPartInfos);
+        backendMessageValidator.validateProfilesForNonDraft(userMessage, allPartInfos, legConfiguration);
 
         LOG.info("[submitScheduledMessage] Transitioning message [{}] from CREATED to [{}]", userMessage.getMessageId(), targetStatus);
 

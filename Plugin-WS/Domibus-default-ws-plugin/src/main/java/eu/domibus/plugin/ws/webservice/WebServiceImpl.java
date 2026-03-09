@@ -20,8 +20,8 @@ import eu.domibus.plugin.ws.exception.WSPluginException;
 import eu.domibus.plugin.ws.exception.WSSearchForInaccessibleValuesException;
 import eu.domibus.plugin.ws.generated.*;
 import eu.domibus.plugin.ws.generated.body.*;
-import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.ObjectFactory;
 import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.*;
+import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.ObjectFactory;
 import eu.domibus.plugin.ws.message.WSMessageLogEntity;
 import eu.domibus.plugin.ws.message.WSMessageLogService;
 import eu.domibus.plugin.ws.property.WSPluginPropertyManager;
@@ -768,20 +768,23 @@ public class WebServiceImpl implements WebServicePluginInterface {
     }
 
     private String getFinalRecipient(String finalRecipient) {
-        if (!authenticationExtService.isUnsecureLoginAllowed()) {
-            String originalUserFromAuthentication = authenticationExtService.getOriginalUser();
-            if (StringUtils.isBlank(originalUserFromAuthentication)) {
-                LOG.debug("Currently authenticated user is admin so filtering by finalRecipient from the request [{}]", finalRecipient);
-                return finalRecipient;
-            }
-            if (StringUtils.isNotBlank(finalRecipient) && !originalUserFromAuthentication.equals(finalRecipient)) {
-                throw new WSSearchForInaccessibleValuesException(String.format("finalRecipient [%s] provided in request filter is different than the original user of the authenticated user [%s]", finalRecipient, originalUserFromAuthentication));
-            }
-            if (StringUtils.isBlank(finalRecipient)) {
-                LOG.debug("The finalRecipient is not in the filter from the request, will use the original user of the authenticated user [{}]", originalUserFromAuthentication);
-                return originalUserFromAuthentication;
-            }
+        if (authenticationExtService.isUnsecureLoginAllowed()) {
+            return finalRecipient;
         }
+
+        String originalUserFromAuthentication = authenticationExtService.getOriginalUser();
+        if (StringUtils.isBlank(originalUserFromAuthentication)) {
+            LOG.debug("Currently authenticated user is admin so filtering by finalRecipient from the request [{}]", finalRecipient);
+            return finalRecipient;
+        }
+        if (StringUtils.isNotBlank(finalRecipient) && !originalUserFromAuthentication.equals(finalRecipient)) {
+            throw new WSSearchForInaccessibleValuesException(String.format("finalRecipient [%s] provided in request filter is different than the original user of the authenticated user [%s]", finalRecipient, originalUserFromAuthentication));
+        }
+        if (StringUtils.isBlank(finalRecipient)) {
+            LOG.debug("The finalRecipient is not in the filter from the request, will use the original user of the authenticated user [{}]", originalUserFromAuthentication);
+            return originalUserFromAuthentication;
+        }
+
         return finalRecipient;
     }
 }

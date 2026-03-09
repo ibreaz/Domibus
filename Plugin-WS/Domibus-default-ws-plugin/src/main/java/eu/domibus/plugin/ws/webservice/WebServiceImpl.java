@@ -17,6 +17,7 @@ import eu.domibus.plugin.ws.backend.WSBackendMessageLogService;
 import eu.domibus.plugin.ws.connector.WSPluginImpl;
 import eu.domibus.plugin.ws.exception.WSMessageLogNotFoundException;
 import eu.domibus.plugin.ws.exception.WSPluginException;
+import eu.domibus.plugin.ws.exception.WSSearchForInaccessibleValuesException;
 import eu.domibus.plugin.ws.generated.*;
 import eu.domibus.plugin.ws.generated.body.*;
 import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.ObjectFactory;
@@ -333,15 +334,14 @@ public class WebServiceImpl implements WebServicePluginInterface {
         final int intMaxPendingMessagesRetrieveCount = wsPluginPropertyManager.getKnownIntegerPropertyValue(WSPluginPropertyManager.PROP_LIST_PENDING_MESSAGES_MAXCOUNT);
         LOG.debug("maxPendingMessagesRetrieveCount [{}]", intMaxPendingMessagesRetrieveCount);
 
-        String finalRecipient = listPendingMessagesRequest.getFinalRecipient();
-        if (!authenticationExtService.isUnsecureLoginAllowed()) {
-            String originalUser = authenticationExtService.getOriginalUser();
-            if (StringUtils.isNotEmpty(finalRecipient)) {
-                LOG.warn("finalRecipient [{}] provided in listPendingMessagesRequest is overridden by authenticated user [{}]", finalRecipient, originalUser);
-            }
-            finalRecipient = originalUser;
+        String finalRecipient;
+        try {
+            finalRecipient = getFinalRecipient(listPendingMessagesRequest.getFinalRecipient());
+            LOG.info("Final Recipient is [{}]", finalRecipient);
+        } catch (WSSearchForInaccessibleValuesException e) {
+            LOG.warn("Returning empty response because the search is filtering for values inaccessible to the current user", e);
+            return response;
         }
-        LOG.info("Final Recipient is [{}]", finalRecipient);
 
         List<WSMessageLogEntity> pending = wsMessageLogService.findAllWithFilter(
                 listPendingMessagesRequest.getMessageId(),
@@ -371,15 +371,14 @@ public class WebServiceImpl implements WebServicePluginInterface {
         final int intMaxPendingMessagesRetrieveCount = wsPluginPropertyManager.getKnownIntegerPropertyValue(WSPluginPropertyManager.PROP_LIST_PUSH_FAILED_MESSAGES_MAXCOUNT);
         LOG.debug("maxPushFailedMessagesRetrieveCount [{}]", intMaxPendingMessagesRetrieveCount);
 
-        String finalRecipient = validListPushFailedMessagesRequest.getFinalRecipient();
-        if (!authenticationExtService.isUnsecureLoginAllowed()) {
-            String originalUser = authenticationExtService.getOriginalUser();
-            if (StringUtils.isNotEmpty(finalRecipient)) {
-                LOG.warn("finalRecipient [{}] provided in listPendingMessagesRequest is overridden by authenticated user [{}]", finalRecipient, originalUser);
-            }
-            finalRecipient = originalUser;
+        String finalRecipient;
+        try {
+            finalRecipient = getFinalRecipient(validListPushFailedMessagesRequest.getFinalRecipient());
+            LOG.info("Final Recipient is [{}]", finalRecipient);
+        } catch (WSSearchForInaccessibleValuesException e) {
+            LOG.warn("Returning empty response because the search is filtering for values inaccessible to the current user", e);
+            return response;
         }
-        LOG.info("Final Recipient is [{}]", finalRecipient);
 
         List<WSBackendMessageLogEntity> pending = wsBackendMessageLogService.findAllWithFilter(
                 validListPushFailedMessagesRequest.getMessageId(),
@@ -766,5 +765,23 @@ public class WebServiceImpl implements WebServicePluginInterface {
             errorList.getItem().add(errorResultImpl);
         }
         return errorList;
+    }
+
+    private String getFinalRecipient(String finalRecipient) {
+        if (!authenticationExtService.isUnsecureLoginAllowed()) {
+            String originalUserFromAuthentication = authenticationExtService.getOriginalUser();
+            if (StringUtils.isBlank(originalUserFromAuthentication)) {
+                LOG.debug("Currently authenticated user is admin so filtering by finalRecipient from the request [{}]", finalRecipient);
+                return finalRecipient;
+            }
+            if (StringUtils.isNotBlank(finalRecipient) && !originalUserFromAuthentication.equals(finalRecipient)) {
+                throw new WSSearchForInaccessibleValuesException(String.format("finalRecipient [%s] provided in request filter is different than the original user of the authenticated user [%s]", finalRecipient, originalUserFromAuthentication));
+            }
+            if (StringUtils.isBlank(finalRecipient)) {
+                LOG.debug("The finalRecipient is not in the filter from the request, will use the original user of the authenticated user [{}]", originalUserFromAuthentication);
+                return originalUserFromAuthentication;
+            }
+        }
+        return finalRecipient;
     }
 }

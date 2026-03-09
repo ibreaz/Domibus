@@ -525,7 +525,7 @@ public class PartInfoServiceImpl implements PartInfoService {
             // Apply payload profile from PMode - sets maxSize and validates profile constraints
             // This must happen BEFORE storage so validatePayloadSize() can check the limit
             try {
-                applyPayloadProfileFromPMode(userMessage, cid, partInfo);
+                applyPayloadProfileFromPMode(userMessage, cid, partInfo, legConfiguration);
             } catch (Exception e) {
                 LOG.error("Payload profile validation failed for messageEntityId=[{}], cid=[{}]: {}", messageEntityId, cid, e.getMessage(), e);
                 throw new RuntimeException("Payload profile validation failed: " + e.getMessage(), e);
@@ -601,22 +601,21 @@ public class PartInfoServiceImpl implements PartInfoService {
      * This sets maxSize on partInfo so that subsequent storage can validate the size.
      * Must be called BEFORE storing the payload.
      */
-    private void applyPayloadProfileFromPMode(UserMessage userMessage, String cid, PartInfo partInfo) throws EbMS3Exception {
+    private void applyPayloadProfileFromPMode(UserMessage userMessage, String cid, PartInfo partInfo, LegConfiguration legConfiguration) throws EbMS3Exception {
         Long messageEntityId = userMessage.getEntityId();
         LOG.debug("Applying payload profile from PMode: messageEntityId=[{}], cid=[{}]", messageEntityId, cid);
 
         try {
-            // Get PMode configuration
-            MessageExchangeConfiguration config = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING,
-                    ProcessingType.PUSH, null, null);
-            LegConfiguration legConfig = pModeProvider.getLegConfigurationByName(config.getLeg());
+            if (legConfiguration == null) {
+                throw new IllegalStateException("Leg configuration is missing for message [" + messageEntityId + "] and payload [" + cid + "]");
+            }
 
             // Validate payload profile and set maxSize from PMode
             List<PartInfo> singlePartInfo = java.util.Collections.singletonList(partInfo);
-            backendMessageValidator.validatePayloadProfile(userMessage, singlePartInfo, legConfig);
+            backendMessageValidator.validatePayloadProfile(userMessage, singlePartInfo, legConfiguration);
 
-                // Run SPI validation only for the newly available payload
-                userMessageValidatorSpiService.validate(userMessage, singlePartInfo);
+            // Run SPI validation only for the newly available payload
+            userMessageValidatorSpiService.validate(userMessage, singlePartInfo);
 
             LOG.debug("Payload profile applied: cid=[{}], maxSize set to [{}]",
                     cid, partInfo.getMaxSize());

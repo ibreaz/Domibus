@@ -45,6 +45,18 @@ import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.eb
 import eu.domibus.plugin.ws.message.WSMessageLogEntity;
 import eu.domibus.plugin.ws.message.WSMessageLogService;
 import eu.domibus.plugin.ws.property.WSPluginPropertyManager;
+import eu.domibus.telemetry.SpanNames;
+import io.opentelemetry.api.GlobalOpenTelemetry;
+import io.opentelemetry.api.OpenTelemetry;
+import io.opentelemetry.api.metrics.LongCounter;
+import io.opentelemetry.api.metrics.LongHistogram;
+import io.opentelemetry.api.metrics.Meter;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.api.trace.StatusCode;
+import io.opentelemetry.api.trace.Tracer;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.Scope;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.transaction.annotation.Propagation;
@@ -161,35 +173,58 @@ public class WebServiceImpl implements WebServicePluginInterface {
     @Counter(clazz = WebServiceImpl.class, value = "submitMessage")
     @MDCKey({MDC_MESSAGE_ID, MDC_MESSAGE_ROLE, MDC_MESSAGE_ENTITY_ID, MDC_FROM, MDC_TO, MDC_SERVICE, MDC_ACTION, MDC_CONVERSATION_ID})
     public SubmitResponse submitMessage(SubmitRequest submitRequest, Messaging ebMSHeaderInfo) throws SubmitMessageFault {
-        LOG.debug("Received message");
+        final String scopeName = this.getClass().getPackageName();
+        OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();        //new
 
-        addPartInfos(submitRequest, ebMSHeaderInfo);
-        if (ebMSHeaderInfo.getUserMessage().getMessageInfo() == null) {
-            MessageInfo messageInfo = new MessageInfo();
-            messageInfo.setTimestamp(LocalDateTime.now());
-            ebMSHeaderInfo.getUserMessage().setMessageInfo(messageInfo);
-        } else {
-            final String submittedMessageId = ebMSHeaderInfo.getUserMessage().getMessageInfo().getMessageId();
-            if (StringUtils.isNotEmpty(submittedMessageId)) {
-                //if there is a submitted messageId we trim it
-                LOG.debug("Submitted messageId=[{}]", submittedMessageId);
-                String trimmedMessageId = messageExtService.cleanMessageIdentifier(submittedMessageId);
-                ebMSHeaderInfo.getUserMessage().getMessageInfo().setMessageId(trimmedMessageId);
+        Tracer tracer = openTelemetry.getTracer(scopeName);
+        Meter meter = openTelemetry.getMeter(scopeName);
+        LongCounter counter = meter.counterBuilder("example_counter").build();
+        LongHistogram histogram = meter.histogramBuilder("super_timer").ofLongs().setUnit("ms").build();
+
+        long startTime = System.currentTimeMillis();
+        Span exampleSpan = tracer.spanBuilder("process.submitMessage")
+                .setSpanKind(SpanKind.SERVER)
+//                .setAttribute("transaction.type", "request")
+                .startSpan();
+        Context exampleContext = Context.current().with(exampleSpan);
+        try (Scope scope = exampleSpan.makeCurrent()) {
+            LOG.debug("Received message");
+
+            addPartInfos(submitRequest, ebMSHeaderInfo);
+            if (ebMSHeaderInfo.getUserMessage().getMessageInfo() == null) {
+                MessageInfo messageInfo = new MessageInfo();
+                messageInfo.setTimestamp(LocalDateTime.now());
+                ebMSHeaderInfo.getUserMessage().setMessageInfo(messageInfo);
+            } else {
+                final String submittedMessageId = ebMSHeaderInfo.getUserMessage().getMessageInfo().getMessageId();
+                if (StringUtils.isNotEmpty(submittedMessageId)) {
+                    //if there is a submitted messageId we trim it
+                    LOG.debug("Submitted messageId=[{}]", submittedMessageId);
+                    String trimmedMessageId = messageExtService.cleanMessageIdentifier(submittedMessageId);
+                    ebMSHeaderInfo.getUserMessage().getMessageInfo().setMessageId(trimmedMessageId);
+                    exampleSpan.setAttribute("message.id", trimmedMessageId);
+                }
             }
-        }
 
-        MessageSubmitResult messageSubmitResult = null;
-        try {
-            messageSubmitResult = wsPlugin.submitMessage(ebMSHeaderInfo);
-        } catch (final MessagingProcessingException mpEx) {
-            LOG.error(MESSAGE_SUBMISSION_FAILED, mpEx);
-            throw new SubmitMessageFault(MESSAGE_SUBMISSION_FAILED, generateFaultDetail(mpEx));
+            MessageSubmitResult messageSubmitResult = null;
+            try {
+                messageSubmitResult = wsPlugin.submitMessage(ebMSHeaderInfo);
+            } catch (final MessagingProcessingException mpEx) {
+                LOG.error(MESSAGE_SUBMISSION_FAILED, mpEx);
+                exampleSpan.recordException(mpEx);
+                throw new SubmitMessageFault(MESSAGE_SUBMISSION_FAILED, generateFaultDetail(mpEx));
+            }
+            LOG.info("Received message from backend with messageID [{}] and message entity id [{}]", messageSubmitResult.getAs4MessageId(), messageSubmitResult.getMessageEntityId());
+            final SubmitResponse response = WEBSERVICE_OF.createSubmitResponse();
+            response.getMessageID().add(messageSubmitResult.getAs4MessageId());
+            response.getMessageEntityID().add(messageSubmitResult.getMessageEntityId());
+            exampleSpan.setAttribute("message.id.as4", messageSubmitResult.getAs4MessageId())
+                    .setAttribute("message.entityId", messageSubmitResult.getMessageEntityId());
+            exampleSpan.setStatus(StatusCode.OK);
+            return response;
+        } finally {
+            exampleSpan.end();
         }
-        LOG.info("Received message from backend with messageID [{}] and message entity id [{}]", messageSubmitResult.getAs4MessageId(), messageSubmitResult.getMessageEntityId());
-        final SubmitResponse response = WEBSERVICE_OF.createSubmitResponse();
-        response.getMessageID().add(messageSubmitResult.getAs4MessageId());
-        response.getMessageEntityID().add(messageSubmitResult.getMessageEntityId());
-        return response;
     }
 
     public UserMessage downloadUserMessage(String messageId) {

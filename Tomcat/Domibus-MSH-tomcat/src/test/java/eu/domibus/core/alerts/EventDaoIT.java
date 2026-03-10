@@ -1,6 +1,7 @@
-package eu.domibus.core.alerts.dao;
+package eu.domibus.core.alerts;
 
 import eu.domibus.api.alerts.AlertLevel;
+import eu.domibus.core.alerts.dao.EventDao;
 import eu.domibus.core.alerts.model.common.AlertStatus;
 import eu.domibus.core.alerts.model.common.AlertType;
 import eu.domibus.core.alerts.model.common.EventType;
@@ -14,9 +15,10 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Calendar;
+import java.util.Date;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
+import static eu.domibus.core.alerts.model.common.MessageEvent.FROM_PARTY;
+import static org.junit.Assert.*;
 
 
 /**
@@ -31,6 +33,16 @@ public class EventDaoIT extends AbstractIT {
 
     @Autowired
     private EventDao eventDao;
+
+    @Test
+    public void findWithTypeAndPropertyValue() {
+        createEvent("blue_gw");
+
+        Event event = eventDao.findWithTypeAndPropertyValue(EventType.MSG_STATUS_CHANGED, FROM_PARTY.name(), "blue_gw");
+        assertNotNull(event);
+        assertNotNull(event.toString());
+        assertEquals(1, event.getProperties().size());
+    }
 
     @Test
     public void testFindWithTypeAndPropertyValueWhenNotFound() {
@@ -66,5 +78,22 @@ public class EventDaoIT extends AbstractIT {
         propertyDb.setStringValue(propertyValue);
         eventDb.addProperty(propertyName, propertyDb);
         return eventDb;
+    }
+
+    private static StringEventProperty getStringEventProperty(String fromParty) {
+        final StringEventProperty from = new StringEventProperty();
+        from.setStringValue(fromParty);
+        return from;
+    }
+
+
+    private void createEvent(String fromParty) {
+        Event event = new Event();
+
+        event.addProperty(FROM_PARTY.name(), getStringEventProperty(fromParty));
+        event.setType(EventType.MSG_STATUS_CHANGED);
+        event.setReportingTime(new Date());
+
+        eventDao.create(event);
     }
 }

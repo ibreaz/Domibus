@@ -16,19 +16,6 @@ import jakarta.xml.soap.SOAPMessage;
 public class CxfConsoleApp {
     private static final Logger LOG = LoggerFactory.getLogger(CxfConsoleApp.class);
 
-    @WebService
-    public interface HelloWorld {
-        @WebMethod
-        String sayHi(String text);
-    }
-
-    @WebService(endpointInterface = "eu.domibus.console.CxfConsoleApp$HelloWorld")
-    public static class HelloWorldImpl implements HelloWorld {
-        public String sayHi(String text) {
-            return "Hello " + text;
-        }
-    }
-
     @WebServiceProvider
     @ServiceMode(value = Service.Mode.MESSAGE)
     @BindingType(value = jakarta.xml.ws.soap.SOAPBinding.SOAP12HTTP_BINDING)
@@ -46,13 +33,6 @@ public class CxfConsoleApp {
         LOG.info("CXF Version: {}", org.apache.cxf.version.Version.getCompleteVersionString());
         
         try {
-            HelloWorldImpl implementor = new HelloWorldImpl();
-            JaxWsServerFactoryBean svrFactory = new JaxWsServerFactoryBean();
-            svrFactory.setServiceClass(HelloWorld.class);
-            svrFactory.setAddress("http://localhost:9000/helloWorld");
-            svrFactory.setServiceBean(implementor);
-            svrFactory.create();
-
             // MSH endpoint
             JaxWsServerFactoryBean mshFactory = new JaxWsServerFactoryBean();
             mshFactory.setAddress("http://localhost:9000/msh");

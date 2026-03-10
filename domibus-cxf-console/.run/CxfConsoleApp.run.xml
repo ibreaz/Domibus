@@ -1,8 +1,9 @@
 <component name="ProjectRunConfigurationManager">
   <configuration default="false" name="CxfConsoleApp" type="Application" factoryName="Application" nameIsGenerated="true">
-    <option name="ALTERNATIVE_JRE_PATH" value="temurin-21" />
+    <option name="ALTERNATIVE_JRE_PATH" value="C:\Program Files\Eclipse Adoptium\jdk-21.0.7.6-hotspot" />
     <option name="ALTERNATIVE_JRE_PATH_ENABLED" value="true" />
     <option name="MAIN_CLASS_NAME" value="eu.domibus.console.CxfConsoleApp" />
+    <module name="domibus-cxf-console" />
     <extension name="coverage">
       <pattern>
         <option name="PATTERN" value="eu.domibus.console.*" />

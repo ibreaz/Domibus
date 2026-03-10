@@ -3,7 +3,7 @@
     <option name="ALTERNATIVE_JRE_PATH" value="C:\Program Files\Eclipse Adoptium\jdk-21.0.7.6-hotspot" />
     <option name="ALTERNATIVE_JRE_PATH_ENABLED" value="true" />
     <option name="MAIN_CLASS_NAME" value="eu.domibus.console.CxfConsoleApp" />
-    <module name="domibus-cxf-console" />
+    <module name="cxf-bug-poc" />
     <extension name="coverage">
       <pattern>
         <option name="PATTERN" value="eu.domibus.console.*" />

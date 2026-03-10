@@ -17,6 +17,7 @@
         <cxf.version>4.1.5</cxf.version>
         <jaxb-runtime.version>4.0.6</jaxb-runtime.version>
         <messaging.saaj.version>3.0.4</messaging.saaj.version>
+        <jakarta.xml.soap-api.version>3.0.2</jakarta.xml.soap-api.version>
         <jakarta.xml.ws-api.version>4.0.2</jakarta.xml.ws-api.version>
         <jakarta.xml.bind-api.version>4.0.2</jakarta.xml.bind-api.version>
         <slf4j.version>2.0.17</slf4j.version>
@@ -24,46 +25,69 @@
     </properties>
 
     <dependencies>
-        <!-- JAX-WS API -->
+        <!-- checked: same version as in Domibus52_JEE10 -->
         <dependency>
             <groupId>jakarta.xml.ws</groupId>
             <artifactId>jakarta.xml.ws-api</artifactId>
             <version>${jakarta.xml.ws-api.version}</version>
         </dependency>
 
-        <!-- CXF RT Frontend JaxWs -->
+        <!-- checked: same version as in Domibus52_JEE10 -->
+        <dependency>
+            <groupId>jakarta.xml.soap</groupId>
+            <artifactId>jakarta.xml.soap-api</artifactId>
+            <version>${jakarta.xml.soap-api.version}</version>
+        </dependency>
+
+        <!-- checked: same version as in Domibus52_JEE10 -->
+        <dependency>
+            <groupId>org.apache.cxf</groupId>
+            <artifactId>cxf-core</artifactId>
+            <version>${cxf.version}</version>
+        </dependency>
+
+        <!-- checked: same version as in Domibus52_JEE10 -->
         <dependency>
             <groupId>org.apache.cxf</groupId>
             <artifactId>cxf-rt-frontend-jaxws</artifactId>
             <version>${cxf.version}</version>
         </dependency>
 
-        <!-- CXF RT Transports Http -->
+        <!-- checked: same version as in Domibus52_JEE10 -->
+        <dependency>
+            <groupId>org.apache.cxf</groupId>
+            <artifactId>cxf-rt-bindings-soap</artifactId>
+            <version>${cxf.version}</version>
+        </dependency>
+
+        <!-- checked: same version as in Domibus52_JEE10 -->
         <dependency>
             <groupId>org.apache.cxf</groupId>
             <artifactId>cxf-rt-transports-http</artifactId>
             <version>${cxf.version}</version>
         </dependency>
 
-        <!-- Jetty for local server -->
+        <!-- not in Domibus52_JEE10. Needed to run local server  -->
         <dependency>
             <groupId>org.apache.cxf</groupId>
             <artifactId>cxf-rt-transports-http-jetty</artifactId>
             <version>${cxf.version}</version>
         </dependency>
 
-        <!-- JAXB Implementation -->
+        <!-- checked: same version as in Domibus52_JEE10 -->
         <dependency>
             <groupId>org.glassfish.jaxb</groupId>
             <artifactId>jaxb-runtime</artifactId>
             <version>${jaxb-runtime.version}</version>
+            <scope>runtime</scope>
         </dependency>
 
-        <!-- SAAJ Implementation -->
+        <!-- checked: same version as in Domibus52_JEE10 -->
         <dependency>
             <groupId>com.sun.xml.messaging.saaj</groupId>
             <artifactId>saaj-impl</artifactId>
             <version>${messaging.saaj.version}</version>
+            <scope>runtime</scope>
         </dependency>
 
         <!-- Logging -->
@@ -76,6 +100,7 @@
             <groupId>ch.qos.logback</groupId>
             <artifactId>logback-classic</artifactId>
             <version>${logback.version}</version>
+            <scope>runtime</scope>
         </dependency>
     </dependencies>
 

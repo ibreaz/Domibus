@@ -17,7 +17,6 @@ public class HeaderLogInterceptor extends AbstractSoapInterceptor {
 
     public HeaderLogInterceptor() {
         super(Phase.PRE_PROTOCOL);
-        // Ensure headers are already built by SAAJ before we process them
         addAfter(org.apache.cxf.binding.soap.saaj.SAAJInInterceptor.class.getName());
     }
 
@@ -28,11 +27,11 @@ public class HeaderLogInterceptor extends AbstractSoapInterceptor {
             for (Header cxfHeader : cxfHeaders) {
                 if (cxfHeader != null && cxfHeader.getObject() instanceof Element) {
                     Element headerElement = (Element) cxfHeader.getObject();
-                    LOG.info("Logging attributes for header element: {}", headerElement.getNodeName());
+                    LOG.info("Logging attributes for header child: [{}]", headerElement.getNodeName());
                     NamedNodeMap attributes = headerElement.getAttributes();
                     for (int i = 0; i < attributes.getLength(); i++) {
                         Node attribute = attributes.item(i);
-                        LOG.info("Attribute: name={}, value={}", attribute.getNodeName(), attribute.getNodeValue());
+                        LOG.info("Attribute: name=[{}], value=[{}]", attribute.getNodeName(), attribute.getNodeValue());
                     }
                 }
             }

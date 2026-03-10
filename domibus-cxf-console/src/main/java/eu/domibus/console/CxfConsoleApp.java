@@ -1,9 +1,6 @@
 package eu.domibus.console;
 
 import org.apache.cxf.jaxws.JaxWsServerFactoryBean;
-import jakarta.jws.WebService;
-import jakarta.jws.WebMethod;
-import jakarta.jws.soap.SOAPBinding;
 import jakarta.xml.ws.BindingType;
 import jakarta.xml.ws.Provider;
 import jakarta.xml.ws.Service;
@@ -23,7 +20,7 @@ public class CxfConsoleApp {
         @Override
         public SOAPMessage invoke(SOAPMessage request) {
             LOG.info("Received MSH message");
-            // For now, just return the same message or a simple success response
+            // Just return the same message
             return request;
         }
     }
@@ -34,21 +31,16 @@ public class CxfConsoleApp {
         
         try {
             // MSH endpoint
+            String mshEndpointAddress = "http://localhost:9000/msh";
             JaxWsServerFactoryBean mshFactory = new JaxWsServerFactoryBean();
-            mshFactory.setAddress("http://localhost:9000/msh");
+            mshFactory.setAddress(mshEndpointAddress);
             mshFactory.setServiceBean(new MshProvider());
             mshFactory.getInInterceptors().add(new HeaderLogInterceptor());
             mshFactory.create();
 
-            LOG.info("Server ready...");
+            LOG.info("MSH endpoint started at " + mshEndpointAddress);
             
-            // For a simple console app, we'll just wait a bit and then exit or keep running
-            LOG.info("CXF Server started at http://localhost:9000/helloWorld?wsdl");
-            LOG.info("MSH endpoint started at http://localhost:9000/msh");
-            
-            // In a real console app, you might wait for user input or just sleep
             Thread.sleep(10*60*1000);
-            LOG.info("Exiting after 10 minutes...");
             System.exit(0);
 
         } catch (Exception e) {

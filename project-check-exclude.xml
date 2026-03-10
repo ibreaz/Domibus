@@ -990,6 +990,8 @@
         <!-- affects only when using the ActiveMQ broker without mutula TLS. Although the default configuration of the ActiveMQ broker in Domibus
          does not use mutual TLS, in production environments it is usually configured with TLS and therefore the probability of the vulnerability affecting is low -->
         <cve>CVE-2025-27533</cve>
+        <!--Domibus is configured to use OpenWire transport protocol not MQTT for ActiveMQ-->
+        <cve>CVE-2025-66168</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[

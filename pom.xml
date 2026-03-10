@@ -11,7 +11,6 @@
     <name>Domibus MSH</name>
     <modules>
         <module>Core</module>
-        <module>domibus-cxf-console</module>
     </modules>
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>

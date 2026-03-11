@@ -1127,6 +1127,9 @@ in order to create the structure-->
         <cve>CVE-2025-55754</cve>
         <cve>CVE-2025-55752</cve>
         <cve>CVE-2025-61795</cve>
+        <cve>CVE-2025-66614</cve>
+        <cve>CVE-2026-24734</cve>
+        <cve>CVE-2026-24733</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1317,7 +1320,7 @@ in order to create the structure-->
     </suppress>
     <suppress>
         <notes><![CDATA[
-   file name: activemq-openwire-legacy-5.16.7.jar
+   file name: activemq-openwire-legacy-5.16.x.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.activemq/activemq\-openwire\-legacy@.*$</packageUrl>
         <!-- Domibus and JMS plugin reside on the same server -->
@@ -1328,6 +1331,14 @@ in order to create the structure-->
    file name: activemq-jaas-5.16.x.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.activemq/activemq-jaas@.*$</packageUrl>
+        <!--Domibus is configured to use OpenWire transport protocol not MQTT for ActiveMQ-->
+        <cve>CVE-2025-66168</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: activemq-kahadb-store-5.16.8.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.activemq/activemq-kahadb-store@.*$</packageUrl>
         <!--Domibus is configured to use OpenWire transport protocol not MQTT for ActiveMQ-->
         <cve>CVE-2025-66168</cve>
     </suppress>

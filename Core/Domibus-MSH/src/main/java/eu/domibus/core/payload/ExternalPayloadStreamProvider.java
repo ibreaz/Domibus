@@ -5,11 +5,6 @@ import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import jakarta.annotation.PreDestroy;
-import org.apache.http.client.methods.CloseableHttpResponse;
-import org.apache.http.client.methods.HttpGet;
-import org.apache.http.impl.client.CloseableHttpClient;
-import org.apache.http.impl.client.HttpClients;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -39,22 +34,14 @@ public class ExternalPayloadStreamProvider {
 
     private final DomibusPropertyProvider domibusPropertyProvider;
     private final DomainContextProvider domainContextProvider;
-    private final CloseableHttpClient httpClient;
+    private final ExternalHttpPayloadClient externalHttpPayloadClient;
 
     public ExternalPayloadStreamProvider(DomibusPropertyProvider domibusPropertyProvider,
-                                         DomainContextProvider domainContextProvider) {
+                                         DomainContextProvider domainContextProvider,
+                                         ExternalHttpPayloadClient externalHttpPayloadClient) {
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.domainContextProvider = domainContextProvider;
-        this.httpClient = HttpClients.createDefault();
-    }
-
-    @PreDestroy
-    void closeHttpClient() {
-        try {
-            httpClient.close();
-        } catch (IOException e) {
-            LOG.warn("Error closing shared HTTP client", e);
-        }
+        this.externalHttpPayloadClient = externalHttpPayloadClient;
     }
 
     /**
@@ -71,7 +58,7 @@ public class ExternalPayloadStreamProvider {
                 return getFileStream(url);
             case PROTOCOL_HTTP:
             case PROTOCOL_HTTPS:
-                return getHttpStream(sourceUrl);
+                return externalHttpPayloadClient.getHttpStream(sourceUrl);
             case PROTOCOL_FTP:
                 return getFtpStream(url);
             default:
@@ -114,85 +101,30 @@ public class ExternalPayloadStreamProvider {
         return urlConnection.getInputStream();
     }
 
-    private InputStream getHttpStream(String url) throws IOException {
-        LOG.debug("Opening HTTP stream from URL=[{}]", url);
-
-        int connectTimeout = getConfiguredTimeout(DOMIBUS_PAYLOAD_ASYNC_DOWNLOAD_CONNECT_TIMEOUT, DEFAULT_CONNECT_TIMEOUT);
-        int readTimeout = getConfiguredTimeout(DOMIBUS_PAYLOAD_ASYNC_DOWNLOAD_READ_TIMEOUT, DEFAULT_READ_TIMEOUT);
-
-        HttpGet httpGet = new HttpGet(url);
-        httpGet.setConfig(org.apache.http.client.config.RequestConfig.custom()
-                .setConnectTimeout(connectTimeout)
-                .setSocketTimeout(readTimeout)
-                .setConnectionRequestTimeout(connectTimeout)
-                .build());
-        CloseableHttpResponse response = httpClient.execute(httpGet);
-
-        int statusCode = response.getStatusLine().getStatusCode();
-        if (statusCode >= 200 && statusCode < 300) {
-            // Wrap the entity content stream to ensure the HTTP response is closed when stream is closed
-            return new AutoCloseableHttpInputStream(response.getEntity().getContent(), response);
-        }
-
-        // Close immediately on error
-        try {
-            response.close();
-        } catch (Exception e) {
-            LOG.warn("Error closing HTTP resources after error status", e);
-        }
-        throw new IOException("HTTP error " + statusCode + ": " + response.getStatusLine().getReasonPhrase() + " for URL: " + url);
-    }
-
     private int getConfiguredTimeout(String propertyName, int defaultValue) {
         Domain domain = domainContextProvider.getCurrentDomain();
-        String configured = null;
         try {
-            configured = domain != null
-                    ? domibusPropertyProvider.getProperty(domain, propertyName)
-                    : domibusPropertyProvider.getProperty(propertyName);
-        } catch (Exception e) {
-            LOG.warn("Could not read property [{}], using default [{}]", propertyName, defaultValue, e);
-            return defaultValue;
-        }
+            if (domain == null) {
+                Integer value = domibusPropertyProvider.getIntegerProperty(propertyName);
+                if (value != null && value > 0) {
+                    return value;
+                }
+                LOG.warn("Non-positive value [{}] for property [{}], using default [{}]", value, propertyName, defaultValue);
+                return defaultValue;
+            }
 
-        try {
+            String configured = domibusPropertyProvider.getProperty(domain, propertyName);
             int value = Integer.parseInt(configured);
             if (value > 0) {
                 return value;
             }
+
+            LOG.warn("Non-positive value [{}] for property [{}], using default [{}]", configured, propertyName, defaultValue);
+            return defaultValue;
         } catch (Exception e) {
-            LOG.warn("Invalid value [{}] for property [{}], using default [{}]", configured, propertyName, defaultValue);
+            LOG.warn("Invalid or missing value for property [{}], using default [{}]", propertyName, defaultValue, e);
             return defaultValue;
         }
-
-        LOG.warn("Non-positive value [{}] for property [{}], using default [{}]", configured, propertyName, defaultValue);
-        return defaultValue;
     }
 
-    /**
-     * Wrapper to close HTTP resources when the stream is closed.
-     */
-    private static class AutoCloseableHttpInputStream extends java.io.FilterInputStream {
-        private final CloseableHttpResponse response;
-
-        protected AutoCloseableHttpInputStream(InputStream in, CloseableHttpResponse response) {
-            super(in);
-            this.response = response;
-        }
-
-        @Override
-        public void close() throws IOException {
-            try {
-                super.close();
-            } finally {
-                if (response != null) {
-                    try {
-                        response.close();
-                    } catch (Exception e) {
-                        // ignore
-                    }
-                }
-            }
-        }
-    }
 }

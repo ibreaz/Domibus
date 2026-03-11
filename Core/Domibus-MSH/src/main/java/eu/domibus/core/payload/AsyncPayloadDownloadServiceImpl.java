@@ -12,13 +12,13 @@ import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.core.message.UserMessageLogDao;
+import eu.domibus.core.multitenancy.DomibusDomainException;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
-import java.io.IOException;
 import java.io.InputStream;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -36,7 +36,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadService {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(AsyncPayloadDownloadServiceImpl.class);
     private static final int DEFAULT_MAX_IN_FLIGHT_DOWNLOADS = 100;
-    private static final String NULL_DOMAIN_KEY = "_NO_DOMAIN_";
     private static final String PROPERTY_ASYNC_DOWNLOAD_MAX_IN_FLIGHT = "domibus.payload.async.download.maxInFlight";
 
     private static final String PROTOCOL_FILE = "file";
@@ -85,22 +84,22 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
                                  Long messageEntityId, Long attachmentEntityId,
                                  String sourceUrl, String contentType, boolean asyncNotif) {
         Domain currentDomain = domainContextProvider.getCurrentDomain();
-        scheduleDownload(messageId, contentId, messageEntityId, attachmentEntityId, sourceUrl, contentType, asyncNotif, currentDomain);
+        UserMessage userMessage = userMessageService.getByMessageEntityId(messageEntityId);
+        scheduleDownload(messageId, contentId, messageEntityId, attachmentEntityId, sourceUrl, contentType, asyncNotif, currentDomain, userMessage, null);
     }
 
     private void scheduleDownload(String messageId, String contentId,
                                   Long messageEntityId, Long attachmentEntityId,
                                   String sourceUrl, String contentType, boolean asyncNotif,
-                                  Domain currentDomain) {
-        int maxInFlightDownloads = getConfiguredMaxInFlightDownloads(currentDomain);
+                                  Domain currentDomain, UserMessage userMessage, PartInfo partInfo) {
         String domainKey = getDomainKey(currentDomain);
+        int maxInFlightDownloads = getConfiguredMaxInFlightDownloads(currentDomain);
         if (!tryAcquireDownloadSlot(domainKey, maxInFlightDownloads)) {
             String errorMessage = String.format("Rejected async payload download due to capacity limit (max in-flight=%d)", maxInFlightDownloads);
             LOG.warn("{} for domain=[{}], messageId=[{}], contentId=[{}], messageEntityId=[{}], attachmentEntityId=[{}], sourceUrl=[{}]",
                     errorMessage, domainKey, messageId, contentId, messageEntityId, attachmentEntityId, sourceUrl);
-            UserMessage userMessage = userMessageService.getByMessageEntityId(messageEntityId);
             createDownloadErrorLog(messageId, messageEntityId, sourceUrl, errorMessage, userMessage);
-            sendPayloadDownloadFailedEvent(messageId, contentId, messageEntityId, sourceUrl, errorMessage, userMessage);
+            sendPayloadDownloadFailedEvent(messageId, contentId, messageEntityId, errorMessage, userMessage);
             return;
         }
 
@@ -108,15 +107,14 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
                 messageId, contentId, messageEntityId, attachmentEntityId, sourceUrl);
 
         // Send PayloadSubmittedEvent with downloadStatus=STARTED
-        UserMessage userMessage = userMessageService.getByMessageEntityId(messageEntityId);
-        sendPayloadDownloadStartedEvent(messageId, contentId, messageEntityId, sourceUrl, asyncNotif, userMessage);
+        sendPayloadDownloadStartedEvent(messageId, contentId, messageEntityId, sourceUrl, asyncNotif, userMessage, partInfo);
 
         // Execute download in the background using DomibusTaskExecutor to preserve domain and security context
         try {
             domibusTaskExecutor.submitLongRunningTask(
                     () -> {
                         try {
-                            executeDownload(messageId, contentId, messageEntityId, attachmentEntityId, sourceUrl, contentType);
+                            executeDownload(messageId, contentId, messageEntityId, attachmentEntityId, sourceUrl, contentType, userMessage);
                         } finally {
                             releaseDownloadSlot(domainKey);
                         }
@@ -158,35 +156,36 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
     }
 
     private int getConfiguredMaxInFlightDownloads(Domain domain) {
-        String configured = null;
         try {
-            configured = domain != null
-                    ? domibusPropertyProvider.getProperty(domain, PROPERTY_ASYNC_DOWNLOAD_MAX_IN_FLIGHT)
-                    : domibusPropertyProvider.getProperty(PROPERTY_ASYNC_DOWNLOAD_MAX_IN_FLIGHT);
-        } catch (Exception e) {
-            LOG.warn("Could not read property [{}], using default [{}]", PROPERTY_ASYNC_DOWNLOAD_MAX_IN_FLIGHT, DEFAULT_MAX_IN_FLIGHT_DOWNLOADS, e);
-            return DEFAULT_MAX_IN_FLIGHT_DOWNLOADS;
-        }
+            if (domain == null) {
+                Integer value = domibusPropertyProvider.getIntegerProperty(PROPERTY_ASYNC_DOWNLOAD_MAX_IN_FLIGHT);
+                if (value != null && value > 0) {
+                    return value;
+                }
+                LOG.warn("Non-positive value [{}] for property [{}], using default [{}]",
+                        value, PROPERTY_ASYNC_DOWNLOAD_MAX_IN_FLIGHT, DEFAULT_MAX_IN_FLIGHT_DOWNLOADS);
+                return DEFAULT_MAX_IN_FLIGHT_DOWNLOADS;
+            }
 
-        try {
+            String configured = domibusPropertyProvider.getProperty(domain, PROPERTY_ASYNC_DOWNLOAD_MAX_IN_FLIGHT);
             int value = Integer.parseInt(configured);
             if (value > 0) {
                 return value;
             }
-        } catch (Exception e) {
-            LOG.warn("Invalid value [{}] for property [{}], using default [{}]",
+
+            LOG.warn("Non-positive value [{}] for property [{}], using default [{}]",
                     configured, PROPERTY_ASYNC_DOWNLOAD_MAX_IN_FLIGHT, DEFAULT_MAX_IN_FLIGHT_DOWNLOADS);
             return DEFAULT_MAX_IN_FLIGHT_DOWNLOADS;
+        } catch (Exception e) {
+            LOG.warn("Invalid or missing value for property [{}], using default [{}]",
+                    PROPERTY_ASYNC_DOWNLOAD_MAX_IN_FLIGHT, DEFAULT_MAX_IN_FLIGHT_DOWNLOADS, e);
+            return DEFAULT_MAX_IN_FLIGHT_DOWNLOADS;
         }
-
-        LOG.warn("Non-positive value [{}] for property [{}], using default [{}]",
-                configured, PROPERTY_ASYNC_DOWNLOAD_MAX_IN_FLIGHT, DEFAULT_MAX_IN_FLIGHT_DOWNLOADS);
-        return DEFAULT_MAX_IN_FLIGHT_DOWNLOADS;
     }
 
     private String getDomainKey(Domain domain) {
         if (domain == null || StringUtils.isBlank(domain.getCode())) {
-            return NULL_DOMAIN_KEY;
+            throw new DomibusDomainException("Current domain is missing or has blank code in async payload download flow");
         }
         return domain.getCode();
     }
@@ -194,9 +193,8 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
     @Override
     public void schedulePayloadsDownload(final UserMessage userMessage, java.util.List<PartInfo> partInfos, boolean asyncNotif) {
         // This prevents a race condition where async download executes before UserMessage is committed
-        final String messageId = userMessage.getMessageId();
-        final Long messageEntityId = userMessage.getEntityId();
         final Domain currentDomain = domainContextProvider.getCurrentDomain();
+        getDomainKey(currentDomain);
 
         // Only register synchronization if transaction synchronization is active
 //        if (TransactionSynchronizationManager.isSynchronizationActive()) {
@@ -209,22 +207,24 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
 //            });
 //        } else {
 //            LOG.info("No transaction synchronization active, scheduling payload downloads immediately for messageId=[{}]", messageId);
-        scheduleExternalPayloads(messageId, messageEntityId, partInfos, asyncNotif, currentDomain);
+        scheduleExternalPayloads(userMessage, partInfos, asyncNotif, currentDomain);
 //        }
     }
 
-    private void scheduleExternalPayloads(String messageId, Long messageEntityId, java.util.List<PartInfo> partInfos, boolean asyncNotif,
+    private void scheduleExternalPayloads(UserMessage userMessage, java.util.List<PartInfo> partInfos, boolean asyncNotif,
                                           Domain currentDomain) {
         if (partInfos == null || partInfos.isEmpty()) {
             return;
         }
 
         java.util.List<PartInfo> externalPartInfos = partInfos.stream().filter(this::isExternalReference).toList();
-        externalPartInfos.forEach(partInfo -> scheduleDownload(messageId, messageEntityId, asyncNotif, partInfo, currentDomain));
+        externalPartInfos.forEach(partInfo -> scheduleDownload(userMessage, asyncNotif, partInfo, currentDomain));
     }
 
-    private void scheduleDownload(String messageId, Long messageEntityId, boolean asyncNotif, PartInfo partInfo,
+    private void scheduleDownload(UserMessage userMessage, boolean asyncNotif, PartInfo partInfo,
                                   Domain currentDomain) {
+        String messageId = userMessage.getMessageId();
+        Long messageEntityId = userMessage.getEntityId();
         String sourceUrl = partInfo.getFileName();
         String contentId = partInfo.getHref();
         String mimeType = partInfo.getMime();
@@ -242,7 +242,9 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
                     sourceUrl,
                     mimeType,
                     asyncNotif,
-                    currentDomain
+                    currentDomain,
+                    userMessage,
+                    partInfo
             );
         } catch (Exception e) {
             LOG.error("Failed to schedule payload download for messageId=[{}], contentId=[{}], sourceUrl=[{}]",
@@ -270,7 +272,8 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
      */
     private void executeDownload(String messageId, String contentId,
                                  Long messageEntityId, Long attachmentEntityId,
-                                 String sourceUrl, String contentType) {
+                                 String sourceUrl, String contentType,
+                                 UserMessage userMessage) {
         try {
             LOG.debug("Starting download execution for messageId=[{}], contentId=[{}], messageEntityId=[{}], attachmentEntityId=[{}]",
                     messageId, contentId, messageEntityId, attachmentEntityId);
@@ -291,11 +294,10 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
                     sourceUrl, messageId, contentId, messageEntityId, attachmentEntityId, e);
 
             String errorDetail = String.format("Failed to download attachment from URL [%s]: %s", sourceUrl, e.getMessage());
-            UserMessage userMessage = userMessageService.getByMessageEntityId(messageEntityId);
             createDownloadErrorLog(messageId, messageEntityId, sourceUrl, errorDetail, userMessage);
 
             // Send PayloadProcessedEvent with errorMessage for FAILURE case
-            sendPayloadDownloadFailedEvent(messageId, contentId, messageEntityId, sourceUrl, e.getMessage(), userMessage);
+            sendPayloadDownloadFailedEvent(messageId, contentId, messageEntityId, e.getMessage(), userMessage);
         }
     }
 
@@ -318,7 +320,7 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
      * This allows plugins to track that a download has begun.
      */
     private void sendPayloadDownloadStartedEvent(String messageId, String contentId, Long messageEntityId,
-                                                 String sourceUrl, boolean asyncNotif, UserMessage userMessage) {
+                                                 String sourceUrl, boolean asyncNotif, UserMessage userMessage, PartInfo partInfo) {
         try {
             if (userMessage == null) {
                 LOG.warn("Cannot send PayloadSubmittedEvent for download start - userMessage not found: messageEntityId=[{}]", messageEntityId);
@@ -326,7 +328,9 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
             }
 
             // Get PartInfo to have all payload metadata
-            PartInfo partInfo = partInfoService.findPartInfo(messageEntityId, contentId);
+            if (partInfo == null) {
+                partInfo = partInfoService.findPartInfo(messageEntityId, contentId);
+            }
             if (partInfo == null) {
                 LOG.warn("Cannot send PayloadSubmittedEvent for download start - partInfo not found: contentId=[{}]", contentId);
                 return;
@@ -346,7 +350,7 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
             // Send event through BackendNotificationService with FILE_REFERENCE type
             backendNotificationService.notifyPayloadSubmitted(userMessage, sourceUrl, partInfo, backendName, asyncNotif, PayloadType.FILE_REFERENCE);
 
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             LOG.warn("Failed to send PayloadSubmittedEvent for download start: messageId=[{}], contentId=[{}]",
                     messageId, contentId, e);
         }
@@ -357,7 +361,7 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
      * Includes errorMessage in properties to distinguish from successful processing.
      */
     private void sendPayloadDownloadFailedEvent(String messageId, String contentId, Long messageEntityId,
-                                                String sourceUrl, String errorMessage, UserMessage userMessage) {
+                                                String errorMessage, UserMessage userMessage) {
         try {
             if (userMessage == null) {
                 LOG.warn("Cannot send PayloadProcessingFailedEvent for download failure - userMessage not found: messageEntityId=[{}]", messageEntityId);
@@ -382,7 +386,7 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
             LOG.info("PayloadProcessingFailedEvent sent successfully for download failure: messageId=[{}], contentId=[{}]",
                     messageId, contentId);
 
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             LOG.warn("Failed to send PayloadProcessingFailedEvent for download failure: messageId=[{}], contentId=[{}]",
                     messageId, contentId, e);
         }

@@ -448,10 +448,12 @@
 
     <suppress>
         <notes><![CDATA[
-   file name: activemq-broker-5.16.5.jar
+   file name: activemq-broker-5.16.x.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.activemq/activemq\-broker@.*$</packageUrl>
         <vulnerabilityName>CVE-2015-3208</vulnerabilityName>
+        <!--Domibus is configured to use OpenWire transport protocol not MQTT for ActiveMQ-->
+        <cve>CVE-2025-66168</cve>
     </suppress>
 
     <suppress>
@@ -1046,6 +1048,9 @@ in order to create the structure-->
         <cve>CVE-2025-55754</cve>
         <cve>CVE-2025-55752</cve>
         <cve>CVE-2025-61795</cve>
+        <cve>CVE-2025-66614</cve>
+        <cve>CVE-2026-24734</cve>
+        <cve>CVE-2026-24733</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1302,11 +1307,13 @@ in order to create the structure-->
 
     <suppress>
         <notes><![CDATA[
-   file name: activemq-client-5.16.7.jar
+   file name: activemq-client-5.16.x.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.activemq/activemq\-client@.*$</packageUrl>
         <!-- Domibus and JMS plugin reside on the same server -->
         <vulnerabilityName>CVE-2025-27533</vulnerabilityName>
+        <!--Domibus is configured to use OpenWire transport protocol not MQTT for ActiveMQ-->
+        <cve>CVE-2025-66168</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1318,7 +1325,7 @@ in order to create the structure-->
     </suppress>
     <suppress>
         <notes><![CDATA[
-   file name: activemq-jaas-5.16.8.jar
+   file name: activemq-jaas-5.16.x.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.activemq/activemq-jaas@.*$</packageUrl>
         <!--Domibus is configured to use OpenWire transport protocol not MQTT for ActiveMQ-->

@@ -458,6 +458,8 @@
         <!-- affects only when using the ActiveMQ broker without mutula TLS. Although the default configuration of the ActiveMQ broker in Domibus
          does not use mutual TLS, in production environments it is usually configured with TLS and therefore the probability of the vulnerability affecting is low -->
         <cve>CVE-2025-27533</cve>
+        <!--Domibus is configured to use OpenWire transport protocol not MQTT for ActiveMQ-->
+        <cve>CVE-2025-66168</cve>
     </suppress>
 
     <suppress>
@@ -1130,6 +1132,9 @@
         <cve>CVE-2025-55754</cve>
         <cve>CVE-2025-55752</cve>
         <cve>CVE-2025-61795</cve>
+        <cve>CVE-2025-66614</cve>
+        <cve>CVE-2026-24734</cve>
+        <cve>CVE-2026-24733</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1196,6 +1201,9 @@
         <cve>CVE-2025-55754</cve>
         <cve>CVE-2025-55752</cve>
         <cve>CVE-2025-61795</cve>
+        <cve>CVE-2025-66614</cve>
+        <cve>CVE-2026-24734</cve>
+        <cve>CVE-2026-24733</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1306,6 +1314,8 @@
         <packageUrl regex="true">^pkg:maven/org\.apache\.activemq/activemq\-client@.*$</packageUrl>
         <!--Domibus and JMS plugin reside on the same server-->
         <vulnerabilityName>CVE-2025-27533</vulnerabilityName>
+        <!--Domibus is configured to use OpenWire transport protocol not MQTT for ActiveMQ-->
+        <cve>CVE-2025-66168</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1315,6 +1325,8 @@
         <!-- affects only when using the ActiveMQ broker without mutula TLS. Although the default configuration of the ActiveMQ broker in Domibus
          does not use mutual TLS, in production environments it is usually configured with TLS and therefore the probability of the vulnerability affecting is low -->
         <cve>CVE-2025-27533</cve>
+        <!--Domibus is configured to use OpenWire transport protocol not MQTT for ActiveMQ-->
+        <cve>CVE-2025-66168</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1341,6 +1353,8 @@
         <!-- affects only when using the ActiveMQ broker without mutual TLS. Although the default configuration of the ActiveMQ broker in Domibus
         does not use mutual TLS, in production environments it is usually configured with TLS and therefore the probability of the vulnerability affecting is low -->
         <cve>CVE-2025-27533</cve>
+        <!--Domibus is configured to use OpenWire transport protocol not MQTT for ActiveMQ-->
+        <cve>CVE-2025-66168</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1602,6 +1616,7 @@
         <vulnerabilityName>GHSA-8qq5-rm4j-mr97</vulnerabilityName>
         <vulnerabilityName>GHSA-34x7-hfp2-rc4v</vulnerabilityName>
         <vulnerabilityName>GHSA-83g3-92jg-28cx</vulnerabilityName>
+        <vulnerabilityName>GHSA-qffp-2rhf-9h96</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1610,6 +1625,8 @@
         <packageUrl regex="true">^pkg:npm/minimatch@.*$</packageUrl>
         <!-- Vulnerabilities are server-side related when running on a nodejs server, but Domibus uses a Java server -->
         <vulnerabilityName>GHSA-3ppc-4f35-3m26</vulnerabilityName>
+        <vulnerabilityName>GHSA-23c5-xmqv-rm74</vulnerabilityName>
+        <vulnerabilityName>GHSA-7r86-cg39-jmmj</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1620,5 +1637,15 @@
         <cve>CVE-2025-66412</cve>
         <!-- Domibus does not use SVG Script Attributes -->
         <cve>CVE-2026-22610</cve>
+        <!-- Domibus Admin Console is not internationalized -->
+        <cve>CVE-2026-27970</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: @angular/core:16.2.12
+   ]]></notes>
+        <packageUrl regex="true">^pkg:npm/%40angular%2Fcore@.*$</packageUrl>
+        <!-- Domibus Admin Console is not internationalized -->
+        <vulnerabilityName>GHSA-prjf-86w9-mfqv</vulnerabilityName>
     </suppress>
 </suppressions>

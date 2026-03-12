@@ -6,6 +6,7 @@ import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.api.property.DomibusPropertyException;
 import eu.domibus.api.property.DomibusPropertyMetadata;
 import eu.domibus.api.property.encryption.PasswordDecryptionService;
+import eu.domibus.api.property.encryption.PasswordEncryptionService;
 import mockit.*;
 import mockit.integration.junit5.JMockitExtension;
 import org.apache.commons.lang3.StringUtils;
@@ -62,6 +63,9 @@ public class DomibusPropertyProviderImplTest {
     @Injectable
     private DomibusLocalCacheService domibusLocalCacheService;
 
+    @Injectable
+    private PasswordEncryptionService passwordEncryptionService;
+
     private final String propertyName = "domibus.property.name";
 
     private final String propertyValue = "domibus.property.value";
@@ -86,6 +90,10 @@ public class DomibusPropertyProviderImplTest {
 
     @Test
     public void setPropertyWithDomain() {
+        new Expectations(domibusPropertyProvider) {{
+            passwordEncryptionService.encryptPropertyIfApplicable(domain, propertyName, propertyValue);
+            result = propertyValue;
+        }};
         domibusPropertyProvider.setProperty(domain, propertyName, propertyValue, true);
 
         new Verifications() {{

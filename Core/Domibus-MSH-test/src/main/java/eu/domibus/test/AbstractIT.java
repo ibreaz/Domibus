@@ -344,7 +344,7 @@ public abstract class AbstractIT {
     protected void setGlobalProperty(String name, String value) {
         final Domain currentDomainSafely = domainContextProvider.getCurrentDomainSafely();
         domainContextProvider.clearCurrentDomain();
-        domibusPropertyProvider.setProperty(name, value);
+        propertyProviderDispatcher.setInternalOrExternalProperty(null, name, value, true);
 
         domainContextProvider.setCurrentDomain(currentDomainSafely);
     }

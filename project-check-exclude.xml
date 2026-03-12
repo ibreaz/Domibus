@@ -124,6 +124,9 @@
         <cve>CVE-2025-55754</cve>
         <cve>CVE-2025-55752</cve>
         <cve>CVE-2025-61795</cve>
+        <cve>CVE-2025-66614</cve>
+        <cve>CVE-2026-24734</cve>
+        <cve>CVE-2026-24733</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -154,6 +157,9 @@
         <cve>CVE-2025-55754</cve>
         <cve>CVE-2025-55752</cve>
         <cve>CVE-2025-61795</cve>
+        <cve>CVE-2025-66614</cve>
+        <cve>CVE-2026-24734</cve>
+        <cve>CVE-2026-24733</cve>
     </suppress>
     <suppress>
         <!-- jetty-server is not used in production - used in tests -->
@@ -1259,6 +1265,7 @@
         <vulnerabilityName>GHSA-8qq5-rm4j-mr97</vulnerabilityName>
         <vulnerabilityName>GHSA-34x7-hfp2-rc4v</vulnerabilityName>
         <vulnerabilityName>GHSA-83g3-92jg-28cx</vulnerabilityName>
+        <vulnerabilityName>GHSA-qffp-2rhf-9h96</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[

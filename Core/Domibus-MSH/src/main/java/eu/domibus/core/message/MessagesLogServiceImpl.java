@@ -1,5 +1,7 @@
 package eu.domibus.core.message;
 
+import eu.domibus.api.exceptions.DomibusCoreErrorCode;
+import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.api.message.MessagesLogService;
 import eu.domibus.api.model.MessageStatus;
@@ -161,7 +163,7 @@ public class MessagesLogServiceImpl implements MessagesLogService, MessagesLogIn
         boolean sortAsc = (ascending != null) ? ascending : isForward; // forward=asc, backward=desc
 
         if (cursorAfterEntityId != null && sortAsc != isForward) {
-            throw new IllegalArgumentException(String.format(
+            throw new DomibusCoreException(DomibusCoreErrorCode.DOM_007, String.format(
                 "Invalid pagination parameters: cursor direction [%s] requires ascending [%s], but received [%s]",
                 isForward ? "forward" : "backward",
                 isForward,

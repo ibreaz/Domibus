@@ -1,14 +1,17 @@
 package eu.domibus.core.message;
 
 import eu.domibus.api.message.MessageSchedulingService;
+import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.model.UserMessageLog;
+import eu.domibus.api.message.UserMessageException;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.plugin.handler.MessageSubmitterHelper;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import eu.domibus.messaging.MessagingProcessingException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -60,7 +63,7 @@ public class MessageSchedulingServiceImpl implements MessageSchedulingService {
                 } else {
                     LOG.debug("[Scheduling] Message not scheduled: messageEntityId=[{}] (payloads may still be missing or scheduling preconditions failed)", messageEntityId);
                 }
-            } catch (Exception e) {
+            } catch (UserMessageException e) {
                 LOG.warn("[Scheduling] Failed to schedule message: messageEntityId=[{}], error=[{}]",
                         messageEntityId, e.getMessage(), e);
                 // Do not fail payload upload if scheduling fails.
@@ -108,9 +111,12 @@ public class MessageSchedulingServiceImpl implements MessageSchedulingService {
         } catch (EbMS3Exception e) {
             LOG.error("[Scheduling] Failed to schedule message [{}]: PMode configuration error", userMessage.getMessageId(), e);
             return false;
-        } catch (Exception e) {
-            LOG.error("[Scheduling] Failed to schedule message [{}]", userMessage.getMessageId(), e);
-            throw new RuntimeException("Failed to schedule message: " + e.getMessage(), e);
+        } catch (DomibusCoreException e) {
+            LOG.error("[Scheduling] Failed to schedule message [{}]: Domibus core error", userMessage.getMessageId(), e);
+            throw new UserMessageException("Failed to schedule message: " + e.getMessage(), e);
+        } catch (MessagingProcessingException e) {
+            LOG.error("[Scheduling] Failed to schedule message [{}]: Messaging processing error", userMessage.getMessageId(), e);
+            throw new UserMessageException("Failed to schedule message: " + e.getMessage(), e);
         }
     }
 

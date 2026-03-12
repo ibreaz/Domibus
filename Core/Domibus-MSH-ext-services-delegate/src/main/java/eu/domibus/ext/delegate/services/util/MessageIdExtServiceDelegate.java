@@ -1,5 +1,6 @@
 package eu.domibus.ext.delegate.services.util;
 
+import eu.domibus.ext.exceptions.MessageExtException;
 import eu.domibus.ext.services.MessageIdExtService;
 import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Service;
@@ -29,8 +30,8 @@ public class MessageIdExtServiceDelegate implements MessageIdExtService {
             Object messageIdGeneratorBean = applicationContext.getBean(MESSAGE_ID_GENERATOR_BEAN);
             Method generateMessageIdMethod = messageIdGeneratorBean.getClass().getMethod("generateMessageId");
             return (String) generateMessageIdMethod.invoke(messageIdGeneratorBean);
-        } catch (Exception ex) {
-            throw new IllegalStateException("Unable to delegate message ID generation to Domibus core bean [messageIdGenerator]", ex);
+        } catch (ReflectiveOperationException | RuntimeException ex) {
+            throw new MessageExtException("Unable to delegate message ID generation to Domibus core bean [messageIdGenerator]", ex);
         }
     }
 }

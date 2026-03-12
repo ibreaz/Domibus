@@ -2,6 +2,7 @@ package eu.domibus.core.payload;
 
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
+import eu.domibus.api.payload.DomibusPayloadException;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -62,7 +63,7 @@ public class ExternalPayloadStreamProvider {
             case PROTOCOL_FTP:
                 return getFtpStream(url);
             default:
-                throw new IllegalArgumentException("Unsupported URL protocol: " + protocol + ". Only " +
+                throw new DomibusPayloadException("Unsupported URL protocol: " + protocol + ". Only " +
                         PROTOCOL_FILE + "://, " + PROTOCOL_HTTP + "://, " + PROTOCOL_HTTPS + ":// and " + PROTOCOL_FTP + ":// are supported.");
         }
     }
@@ -121,7 +122,10 @@ public class ExternalPayloadStreamProvider {
 
             LOG.warn("Non-positive value [{}] for property [{}], using default [{}]", configured, propertyName, defaultValue);
             return defaultValue;
-        } catch (Exception e) {
+        } catch (NumberFormatException e) {
+            LOG.warn("Invalid numeric value for property [{}], using default [{}]", propertyName, defaultValue, e);
+            return defaultValue;
+        } catch (RuntimeException e) {
             LOG.warn("Invalid or missing value for property [{}], using default [{}]", propertyName, defaultValue, e);
             return defaultValue;
         }

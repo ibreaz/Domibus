@@ -18,6 +18,7 @@ import eu.domibus.core.scheduler.DomibusQuartzStarter;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.quartz.SchedulerException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -237,7 +238,8 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
                         eu.domibus.api.model.ProcessingType.valueOf(processingType));
             } catch (IllegalArgumentException ex) {
                 LOG.warn("Invalid processing type: {}. Filter will be ignored.", processingType);
-                throw new IllegalArgumentException("Invalid processing type: " + processingType, ex);
+                throw new UserMessageException(DomibusCoreErrorCode.DOM_007,
+                        "Invalid processing type: " + processingType, ex);
             }
         }
         filters.put(eu.domibus.web.rest.MessageLogResource.PROPERTY_FINAL_RECIPIENT, finalRecipient);
@@ -295,7 +297,10 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
                 messageResendEntity.setMessageEntityId(entityId);
                 userMessageRestoreDao.create(messageResendEntity);
                 markedForResendCount++;
-            } catch (Exception ex) {
+            } catch (DataIntegrityViolationException ex) {
+                LOG.warn("Could not enqueue message [{}] for resending due to integrity constraints (possibly already enqueued)", entityId, ex);
+                failedCount++;
+            } catch (RuntimeException ex) {
                 LOG.warn("Could not enqueue message [{}] for resending", entityId, ex);
                 failedCount++;
             }

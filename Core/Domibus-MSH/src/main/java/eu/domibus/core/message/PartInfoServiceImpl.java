@@ -39,6 +39,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import javax.crypto.Cipher;
 import java.time.ZonedDateTime;
@@ -466,8 +467,12 @@ public class PartInfoServiceImpl implements PartInfoService {
     }
 
     @Override
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void storePayloadContent(UserMessage userMessage, String cid, java.io.InputStream content, String mimeType, PayloadType payloadType) {
+        LOG.debug("storePayloadContent entry txActive=[{}], messageEntityId=[{}], cid=[{}]",
+            TransactionSynchronizationManager.isActualTransactionActive(),
+            userMessage != null ? userMessage.getEntityId() : null,
+            cid);
         storePayloadContent(userMessage, cid, new DataSource() {
             @Override
             public java.io.InputStream getInputStream() {
@@ -535,7 +540,16 @@ public class PartInfoServiceImpl implements PartInfoService {
 
             // Call native Domibus flow
             eu.domibus.common.PayloadType pluginPayloadType = eu.domibus.common.PayloadType.valueOf(payloadType.name());
+                LOG.debug("Before payloadPersistence.storeOutgoingPayload txActive=[{}], messageEntityId=[{}], cid=[{}]",
+                    TransactionSynchronizationManager.isActualTransactionActive(),
+                    messageEntityId,
+                    cid);
             payloadPersistence.storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, pluginPayloadType);
+
+            boolean payloadStorageMetadataUpdated = partInfoDao.updatePayloadStorageFields(partInfo);
+            if (!payloadStorageMetadataUpdated) {
+                throw new DomibusPayloadException("Failed to persist payload storage metadata for partInfoEntityId [" + partInfo.getEntityId() + "]");
+            }
 
             LOG.debug("Successfully stored payload content using native Domibus flow: length=[{}], encrypted=[{}]",
                     partInfo.getLength(), partInfo.getEncrypted());

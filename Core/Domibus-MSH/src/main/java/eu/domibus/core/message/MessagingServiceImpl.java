@@ -269,7 +269,7 @@ public class MessagingServiceImpl implements MessagingService {
             return partInfo.getPayloadDatahandler().getContentType();
         } catch (Exception e) {
             // DataHandler.getContentType() may fail for invalid URLs (e.g., malformed HTTP references)
-            LOG.warn("Failed to get content type from DataHandler for payload [{}]: {}", partInfo.getHref(), e.getMessage());
+            LOG.warn("Failed to get content type from DataHandler for payload [{}]", partInfo.getHref(), e);
             return null;
         }
     }

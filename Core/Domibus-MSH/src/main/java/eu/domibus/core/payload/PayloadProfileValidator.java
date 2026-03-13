@@ -4,6 +4,7 @@ import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.PartProperty;
 import eu.domibus.api.model.Property;
 import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.Payload;
@@ -187,7 +188,7 @@ public class PayloadProfileValidator {
     }
 
     private boolean isMissingPayloadContent(PartInfo partInfo) {
-        return partInfo != null && partInfo.getLength() == -1 && partInfo.getBinaryData() == null;
+        return PartInfoService.hasMissingContentByLength(partInfo);
     }
 
     private boolean match(String valueWithRegex, String value) {

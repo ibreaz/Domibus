@@ -608,10 +608,10 @@ public class PartInfoServiceImpl implements PartInfoService {
 
     @Override
     public boolean hasMissingContent(PartInfo partInfo) {
-        // A payload is considered missing only when length is -1 and no binary content is attached.
-        // NOTE: fileName can be just an external reference placeholder (http/file/ftp URL) and
-        // must NOT be treated as uploaded content.
-        return partInfo != null && partInfo.getLength() == -1 && partInfo.getBinaryData() == null;
+        // A payload is considered missing only when length is still in sentinel state (-1).
+        // NOTE: fileName may be an external reference placeholder (http/file/ftp URL), and
+        // binaryData is storage-specific (null for file system / external stores).
+        return PartInfoService.hasMissingContentByLength(partInfo);
     }
 
     /**

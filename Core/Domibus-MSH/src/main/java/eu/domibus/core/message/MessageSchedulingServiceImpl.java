@@ -109,8 +109,8 @@ public class MessageSchedulingServiceImpl implements MessageSchedulingService {
             LOG.info("[Scheduling] Scheduled message [{}]", userMessage.getMessageId());
             return true;
         } catch (EbMS3Exception e) {
-            LOG.error("[Scheduling] Failed to schedule message [{}]: PMode configuration error", userMessage.getMessageId(), e);
-            return false;
+            LOG.error("[Scheduling] Failed to schedule message [{}]: ebMS validation/configuration error", userMessage.getMessageId(), e);
+            throw new UserMessageException("Failed to schedule message: " + e.getMessage(), e);
         } catch (DomibusCoreException e) {
             LOG.error("[Scheduling] Failed to schedule message [{}]: Domibus core error", userMessage.getMessageId(), e);
             throw new UserMessageException("Failed to schedule message: " + e.getMessage(), e);

@@ -42,8 +42,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import javax.crypto.Cipher;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.time.ZonedDateTime;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -146,9 +151,9 @@ public class PartInfoServiceImpl implements PartInfoService {
 
     @Override
     @Transactional(readOnly = true)
-    public java.util.Map<Long, List<PartInfo>> findPartInfoForMessages(List<Long> messageEntityIds) {
-        if (messageEntityIds == null || messageEntityIds.isEmpty()) {
-            return java.util.Collections.emptyMap();
+    public Map<Long, List<PartInfo>> findPartInfoForMessages(List<Long> messageEntityIds) {
+        if (CollectionUtils.isEmpty(messageEntityIds)) {
+            return Collections.emptyMap();
         }
 
         // Fetch all PartInfos in a single query
@@ -156,7 +161,7 @@ public class PartInfoServiceImpl implements PartInfoService {
 
         // Group by message entity ID
         return allPartInfos.stream()
-                .collect(java.util.stream.Collectors.groupingBy(
+            .collect(Collectors.groupingBy(
                         partInfo -> partInfo.getUserMessage().getEntityId()
                 ));
     }
@@ -468,20 +473,20 @@ public class PartInfoServiceImpl implements PartInfoService {
 
     @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public void storePayloadContent(UserMessage userMessage, String cid, java.io.InputStream content, String mimeType, PayloadType payloadType) {
+    public void storePayloadContent(UserMessage userMessage, String cid, InputStream content, String mimeType, PayloadType payloadType) {
         LOG.debug("storePayloadContent entry txActive=[{}], messageEntityId=[{}], cid=[{}]",
             TransactionSynchronizationManager.isActualTransactionActive(),
             userMessage != null ? userMessage.getEntityId() : null,
             cid);
         storePayloadContent(userMessage, cid, new DataSource() {
             @Override
-            public java.io.InputStream getInputStream() {
+            public InputStream getInputStream() {
                 return content;
             }
 
             @Override
-            public java.io.OutputStream getOutputStream() throws java.io.IOException {
-                throw new java.io.IOException("Output stream not supported for payload upload data source");
+            public OutputStream getOutputStream() throws IOException {
+                throw new IOException("Output stream not supported for payload upload data source");
             }
 
             @Override
@@ -564,7 +569,7 @@ public class PartInfoServiceImpl implements PartInfoService {
 
         } catch (DomibusPayloadException | MessageNotFoundException e) {
             throw e;
-        } catch (EbMS3Exception | java.io.IOException | RuntimeException e) {
+        } catch (EbMS3Exception | IOException | RuntimeException e) {
             LOG.error("Failed to store payload content for messageEntityId=[{}], cid=[{}]: {}", messageEntityId, cid, e.getMessage(), e);
 
             // Create an error log entry and send a notification event for upload failure
@@ -629,7 +634,7 @@ public class PartInfoServiceImpl implements PartInfoService {
             }
 
             // Validate payload profile and set maxSize from PMode
-            List<PartInfo> singlePartInfo = java.util.Collections.singletonList(partInfo);
+            List<PartInfo> singlePartInfo = Collections.singletonList(partInfo);
             backendMessageValidator.validatePayloadProfile(userMessage, singlePartInfo, legConfiguration);
 
             // Run SPI validation only for the newly available payload

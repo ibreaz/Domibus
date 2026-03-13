@@ -16,6 +16,7 @@ import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -170,7 +171,7 @@ public class ErrorLogServiceImpl implements ErrorLogService, ErrorLogInfoService
 
     @Override
     public Map<Long, List<ErrorLogInfo>> getErrorsForMessages(List<Long> messageEntityIds) {
-        if (messageEntityIds == null || messageEntityIds.isEmpty()) {
+        if (CollectionUtils.isEmpty(messageEntityIds)) {
             return Collections.emptyMap();
         }
 

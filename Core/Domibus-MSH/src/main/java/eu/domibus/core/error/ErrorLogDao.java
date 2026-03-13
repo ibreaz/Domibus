@@ -71,7 +71,7 @@ public class ErrorLogDao extends ListDao<ErrorLogEntry> {
      * @return list of all error log entries for the given messages
      */
     public List<ErrorLogEntry> getErrorsForMessages(List<Long> messageEntityIds) {
-        if (messageEntityIds == null || messageEntityIds.isEmpty()) {
+        if (CollectionUtils.isEmpty(messageEntityIds)) {
             return new ArrayList<>();
         }
         

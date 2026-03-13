@@ -17,6 +17,7 @@ import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.scheduler.DomibusQuartzStarter;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.quartz.SchedulerException;
@@ -259,7 +260,7 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
 
         // we load resendMaxCount + 1 message ids just to check if there are more than resendMaxCount messages
         List<Long> messageEntityIds = messagesLogService.findMessageEntityIds(messageType, filters, resendMaxCount + 1);
-        if (messageEntityIds == null || messageEntityIds.isEmpty()) {
+        if (CollectionUtils.isEmpty(messageEntityIds)) {
             LOG.debug("No failed messages found to resend");
             response.setMessage("No failed messages found to resend.");
             response.setMoreThanMax(false);

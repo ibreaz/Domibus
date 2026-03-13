@@ -1,5 +1,6 @@
 package eu.domibus.core.message;
 
+import eu.domibus.api.exceptions.RequestValidationException;
 import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.api.model.MessageType;
 import eu.domibus.core.converter.MessageCoreMapper;
@@ -100,7 +101,7 @@ public class MessagesLogServiceImplTest {
 
     @Test
     public void findMessages_withForwardCursorAndDescendingSort_shouldThrow() {
-        IllegalArgumentException ex = Assertions.assertThrows(IllegalArgumentException.class,
+        RequestValidationException ex = Assertions.assertThrows(RequestValidationException.class,
                 () -> messagesLogServiceImpl.findMessages(
                         MessageType.USER_MESSAGE,
                         100L,
@@ -120,7 +121,7 @@ public class MessagesLogServiceImplTest {
 
     @Test
     public void findMessagesBefore_withBackwardCursorAndAscendingSort_shouldThrow() {
-        IllegalArgumentException ex = Assertions.assertThrows(IllegalArgumentException.class,
+        RequestValidationException ex = Assertions.assertThrows(RequestValidationException.class,
                 () -> messagesLogServiceImpl.findMessagesBefore(
                         MessageType.USER_MESSAGE,
                         100L,

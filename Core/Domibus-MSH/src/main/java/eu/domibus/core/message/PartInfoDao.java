@@ -94,6 +94,35 @@ public class PartInfoDao extends BasicDao<PartInfo> {
         return query.getResultList();
     }
 
+    /**
+     * Updates only payload-storage related fields on an existing managed {@link PartInfo} entity.
+     * <p>
+     * This method is intentionally whitelist-based to avoid unintended updates on unrelated fields.
+     *
+     * @param sourcePartInfo source containing the payload storage values to copy
+     * @return {@code true} when an existing entity was found and updated, {@code false} otherwise
+     */
+    @Transactional
+    public boolean updatePayloadStorageFields(PartInfo sourcePartInfo) {
+        if (sourcePartInfo == null || sourcePartInfo.getEntityId() <= 0) {
+            return false;
+        }
+
+        PartInfo managedPartInfo = em.find(PartInfo.class, sourcePartInfo.getEntityId());
+        if (managedPartInfo == null) {
+            return false;
+        }
+
+        managedPartInfo.setLength(sourcePartInfo.getLength());
+        managedPartInfo.setEncrypted(Boolean.TRUE.equals(sourcePartInfo.getEncrypted()));
+        managedPartInfo.setPayloadManagerSPI(sourcePartInfo.getPayloadManagerSPI());
+        managedPartInfo.setBinaryData(sourcePartInfo.getBinaryData());
+        managedPartInfo.setFileName(sourcePartInfo.getFileName());
+        managedPartInfo.setMime(sourcePartInfo.getMime());
+
+        return true;
+    }
+
     private void setPartProperties(PartInfo partInfo) {
         if (partInfo == null) {
             LOG.debug("partInfo is null");

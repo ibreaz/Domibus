@@ -474,6 +474,8 @@ public interface DomibusPropertyMetadataManagerSPI {
     String DOMIBUS_TASK_EXECUTOR_THREAD_COUNT = "domibus.taskExecutor.threadCount";
     String DOMIBUS_MSH_TASK_EXECUTOR_THREAD_COUNT = "domibus.mshTaskExecutor.threadCount";
     String DOMIBUS_PAYLOAD_ASYNC_DOWNLOAD_MAX_IN_FLIGHT = "domibus.payload.async.download.maxInFlight";
+    String DOMIBUS_PAYLOAD_ASYNC_DOWNLOAD_CONNECT_TIMEOUT = "domibus.payload.async.download.connectTimeout";
+    String DOMIBUS_PAYLOAD_ASYNC_DOWNLOAD_READ_TIMEOUT = "domibus.payload.async.download.readTimeout";
     String ACTIVE_MQ_BROKER_HOST = "activeMQ.broker.host";
     String ACTIVE_MQ_BROKER_NAME = "activeMQ.brokerName";
     String ACTIVE_MQ_EMBEDDED_CONFIGURATION_FILE = "activeMQ.embedded.configurationFile";

@@ -2,6 +2,7 @@ package eu.domibus.core.message;
 
 import eu.domibus.api.message.MessageSchedulingService;
 import eu.domibus.api.message.PayloadUploadOrchestratorService;
+import eu.domibus.api.messaging.MessageNotFoundException;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.model.PayloadType;
 import eu.domibus.api.payload.PartInfoService;
@@ -44,7 +45,7 @@ public class PayloadUploadOrchestratorServiceImpl implements PayloadUploadOrches
         // Fetch UserMessage ONCE to avoid duplicate queries downstream
         UserMessage userMessage = userMessageDao.findByEntityId(messageEntityId);
         if (userMessage == null) {
-            throw new IllegalArgumentException("UserMessage not found for entityId [" + messageEntityId + "]");
+            throw new MessageNotFoundException(messageEntityId);
         }
 
         // Step 1: Store payload (data persistence only)

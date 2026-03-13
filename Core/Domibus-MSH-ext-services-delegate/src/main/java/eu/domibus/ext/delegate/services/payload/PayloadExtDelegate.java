@@ -7,7 +7,9 @@ import eu.domibus.api.messaging.MessageNotFoundException;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.message.UserMessageException;
 import eu.domibus.api.payload.PartInfoService;
+import eu.domibus.api.payload.DomibusPayloadException;
 import eu.domibus.api.usermessage.UserMessageLogService;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.common.MSHRole;
@@ -148,7 +150,11 @@ public class PayloadExtDelegate implements PayloadExtService {
                     content,
                     mimeType,
                     internalPayloadType);
-        } catch (Exception e) {
+        } catch (DomibusPayloadException | UserMessageException e) {
+            LOG.error("Failed to store payload content for messageEntityId=[{}], cid=[{}]: {}", messageEntityId, cid, e.getMessage(), e);
+            throw new PayloadExtException(DomibusErrorCode.DOM_005,
+                "Failed to store payload content: " + e.getMessage(), e);
+        } catch (MessageNotFoundException | IllegalArgumentException e) {
             LOG.error("Failed to store payload content for messageEntityId=[{}], cid=[{}]: {}", messageEntityId, cid, e.getMessage(), e);
             throw new PayloadExtException(DomibusErrorCode.DOM_005,
                 "Failed to store payload content: " + e.getMessage(), e);
@@ -166,7 +172,11 @@ public class PayloadExtDelegate implements PayloadExtService {
         try {
             // Delegate directly to MessageSchedulingService to avoid cycles through UserMessageService
             return messageSchedulingService.scheduleIfAllPayloadsReady(userMessage);
-        } catch (Exception e) {
+        } catch (UserMessageException e) {
+            LOG.error("Failed to schedule message [{}]: {}", messageEntityId, e.getMessage(), e);
+            throw new PayloadExtException(DomibusErrorCode.DOM_005,
+                "Failed to schedule message: " + e.getMessage(), e);
+        } catch (MessageNotFoundException | IllegalArgumentException e) {
             LOG.error("Failed to schedule message [{}]: {}", messageEntityId, e.getMessage(), e);
             throw new PayloadExtException(DomibusErrorCode.DOM_005,
                 "Failed to schedule message: " + e.getMessage(), e);

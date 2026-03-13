@@ -1,6 +1,8 @@
 package eu.domibus.core.scheduler;
 
 import eu.domibus.api.datasource.DataSourceConstants;
+import eu.domibus.api.exceptions.DomibusCoreErrorCode;
+import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomainService;
@@ -819,11 +821,13 @@ public class DomainSchedulerFactoryConfiguration {
      */
     protected String getGeneralSchemaPrefix() {
         if (domibusPropertyProvider.isSingleTenantAware()) {
-            throw new UnsupportedOperationException("There is no scheduling tables prefix for a general schema in single tenancy");
+            throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001,
+                    "There is no scheduling tables prefix for a general schema in single tenancy");
         }
         final String generalSchema = dbSchemaUtil.getGeneralSchema();
         if (StringUtils.isEmpty(generalSchema)) {
-            throw new IllegalArgumentException("Could not get the general database schema");
+            throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001,
+                    "Could not get the general database schema");
         }
         return getSchemaPrefix(generalSchema);
     }
@@ -841,7 +845,8 @@ public class DomainSchedulerFactoryConfiguration {
         }
         final String databaseSchema = dbSchemaUtil.getDatabaseSchema(domain);
         if (StringUtils.isEmpty(databaseSchema)) {
-            throw new IllegalArgumentException("Could not get the database schema for domain [" + domain + "]");
+            throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001,
+                    "Could not get the database schema for domain [" + domain + "]");
         }
         return getSchemaPrefix(databaseSchema);
     }
@@ -854,7 +859,8 @@ public class DomainSchedulerFactoryConfiguration {
      */
     private String getSchemaPrefix(String schema) {
         if (StringUtils.isEmpty(schema)) {
-            throw new IllegalArgumentException("Could not get the scheduling tables prefix because the schema name is empty");
+            throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001,
+                    "Could not get the scheduling tables prefix because the schema name is empty");
         }
         return schema + ".QRTZ_";
     }

@@ -279,7 +279,7 @@ public class UserMessageLogDefaultService implements UserMessageLogService {
     /**
      * Get the backend name for a user message.
      */
-    public String getBackendNameForMessage(UserMessage userMessage) {
-        return userMessageLogDao.findBackendForMessageEntityId(userMessage.getEntityId());
+    public String getBackendNameForMessage(long messageEntityId) {
+        return userMessageLogDao.findBackendForMessageEntityId(messageEntityId);
     }
 }

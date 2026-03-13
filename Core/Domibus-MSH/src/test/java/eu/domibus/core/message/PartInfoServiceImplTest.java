@@ -235,14 +235,9 @@ public class PartInfoServiceImplTest {
 
     @Test
     void areAllPayloadsUploaded_returnsFalse_forExternalReferencePlaceholder() {
-        final PartInfo partInfo = new PartInfo();
-        partInfo.setHref("cid:payload-1");
-        partInfo.setLength(-1);
-        partInfo.setFileName("http://example.test/document.pdf");
-
-        new Expectations(partInfoService) {{
-            partInfoService.findPartInfo(1L);
-            result = List.of(partInfo);
+        new Expectations() {{
+            partInfoDao.countMissingContentByUserMessageEntityId(1L);
+            result = 1L;
         }};
 
         boolean uploaded = partInfoService.areAllPayloadsUploaded(1L);
@@ -252,18 +247,9 @@ public class PartInfoServiceImplTest {
 
     @Test
     void areAllPayloadsUploaded_returnsFalse_whenOnePayloadStillMissing() {
-        final PartInfo uploadedPart = new PartInfo();
-        uploadedPart.setHref("cid:uploaded");
-        uploadedPart.setLength(128);
-
-        final PartInfo pendingExternalPart = new PartInfo();
-        pendingExternalPart.setHref("cid:pending");
-        pendingExternalPart.setLength(-1);
-        pendingExternalPart.setFileName("file:///tmp/pending.bin");
-
-        new Expectations(partInfoService) {{
-            partInfoService.findPartInfo(2L);
-            result = List.of(uploadedPart, pendingExternalPart);
+        new Expectations() {{
+            partInfoDao.countMissingContentByUserMessageEntityId(2L);
+            result = 1L;
         }};
 
         boolean uploaded = partInfoService.areAllPayloadsUploaded(2L);
@@ -273,13 +259,9 @@ public class PartInfoServiceImplTest {
 
     @Test
     void areAllPayloadsUploaded_returnsTrue_whenAllPayloadsHaveContent() {
-        final PartInfo partInfo = new PartInfo();
-        partInfo.setHref("cid:payload-ready");
-        partInfo.setLength(0); // empty payload is still uploaded content
-
-        new Expectations(partInfoService) {{
-            partInfoService.findPartInfo(3L);
-            result = List.of(partInfo);
+        new Expectations() {{
+            partInfoDao.countMissingContentByUserMessageEntityId(3L);
+            result = 0L;
         }};
 
         boolean uploaded = partInfoService.areAllPayloadsUploaded(3L);

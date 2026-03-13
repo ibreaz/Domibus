@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.persistence.Query;
 import jakarta.persistence.TypedQuery;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -50,7 +51,7 @@ public class PartInfoDao extends BasicDao<PartInfo> {
      */
     public List<PartInfo> findPartInfoByUserMessageEntityIds(final List<Long> userMessageEntityIds) {
         if (userMessageEntityIds == null || userMessageEntityIds.isEmpty()) {
-            return java.util.Collections.emptyList();
+            return Collections.emptyList();
         }
         
         final TypedQuery<PartInfo> query = this.em.createNamedQuery("PartInfo.findPartInfosByUserMessageEntityIds", PartInfo.class);
@@ -73,6 +74,20 @@ public class PartInfoDao extends BasicDao<PartInfo> {
         TypedQuery<PartInfoDto> query = em.createNamedQuery("PartInfo.findFilenames", PartInfoDto.class);
         query.setParameter("ENTITY_IDS", userMessageEntityIds);
         return query.getResultList();
+    }
+
+    /**
+     * Counts PartInfo entries that still have missing payload content for a message.
+     * Missing content marker is represented by PART_LENGTH = -1.
+     *
+     * @param userMessageEntityId message entity ID
+     * @return number of PartInfo rows with missing content
+     */
+    public long countMissingContentByUserMessageEntityId(final Long userMessageEntityId) {
+        final TypedQuery<Long> query = this.em.createNamedQuery("PartInfo.countMissingContentByUserMessageEntityId", Long.class);
+        query.setParameter("ENTITY_ID", userMessageEntityId);
+        Long result = query.getSingleResult();
+        return result != null ? result : 0L;
     }
 
     public List<PartInfoDto> findPartInfo(Long userMessageEntityId) {

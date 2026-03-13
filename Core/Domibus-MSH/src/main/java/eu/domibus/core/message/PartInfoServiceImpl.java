@@ -595,19 +595,13 @@ public class PartInfoServiceImpl implements PartInfoService {
     @Override
     @Transactional(readOnly = true)
     public boolean areAllPayloadsUploaded(Long messageEntityId) {
-        List<PartInfo> partInfos = findPartInfo(messageEntityId);
-        if (CollectionUtils.isEmpty(partInfos)) {
-            LOG.debug("No payloads found for message [{}]", messageEntityId);
-            return true; // No payloads mean nothing to upload
+        long missingPayloadCount = partInfoDao.countMissingContentByUserMessageEntityId(messageEntityId);
+        if (missingPayloadCount > 0) {
+            LOG.debug("Message [{}] has [{}] payload(s) with missing content", messageEntityId, missingPayloadCount);
+            return false;
         }
 
-        for (PartInfo partInfo : partInfos) {
-            if (hasMissingContent(partInfo)) {
-                LOG.debug("Payload [{}] for message [{}] has no content yet", partInfo.getHref(), messageEntityId);
-                return false;
-            }
-        }
-        LOG.debug("All [{}] payloads for message [{}] have content", partInfos.size(), messageEntityId);
+        LOG.debug("All payloads for message [{}] have content metadata", messageEntityId);
         return true;
     }
 

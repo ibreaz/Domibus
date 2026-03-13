@@ -3,8 +3,8 @@ package eu.domibus.ext.services;
 /**
  * Exposes Domibus message identifier generation for plugins.
  *
- * @author GitHub Copilot
- * @since 5.2
+ * @author Ion Perpegel
+ * @since 5.2.1
  */
 public interface MessageIdExtService {
 

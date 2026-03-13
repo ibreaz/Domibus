@@ -13,7 +13,8 @@ public interface PayloadUploadOrchestratorService {
 
     /**
      * Uploads a payload and triggers scheduling if auto-send is enabled.
-     * Both operations run in the same transaction.
+        * Upload is performed outside any active transaction.
+        * Scheduling is triggered afterwards and may run in its own transaction boundary.
      *
      * @param messageEntityId the message entity ID
      * @param contentId the content ID (cid:xxx)

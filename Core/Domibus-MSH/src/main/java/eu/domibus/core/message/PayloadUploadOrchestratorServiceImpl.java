@@ -38,7 +38,7 @@ public class PayloadUploadOrchestratorServiceImpl implements PayloadUploadOrches
     }
 
     @Override
-    @Transactional(propagation = Propagation.REQUIRED)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void storePayloadAndScheduleIfReady(Long messageEntityId, String contentId, java.io.InputStream content, String mimeType, PayloadType payloadType) {
         LOG.debug("Orchestrating payload upload for message [{}] and contentId [{}], payloadType=[{}]", messageEntityId, contentId, payloadType);
 

@@ -2,8 +2,14 @@ package eu.domibus.ext.delegate.services.message;
 
 import com.google.common.primitives.Longs;
 import eu.domibus.AbstractTomcatTestIT;
+import eu.domibus.api.model.MSHRole;
+import eu.domibus.api.model.MessageStatus;
+import eu.domibus.api.model.PayloadProcessingState;
+import eu.domibus.api.model.PayloadType;
 import eu.domibus.api.model.UserMessageLog;
+import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.common.MessageDaoTestUtil;
+import eu.domibus.ext.domain.AttachmentDTO;
 import eu.domibus.ext.domain.messagelog.MessageLogDTO;
 import eu.domibus.ext.domain.messagelog.MessageLogFilterDTO;
 import eu.domibus.ext.domain.messagelog.MessageLogResultDTO;
@@ -16,6 +22,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -31,6 +38,9 @@ public class MessageLogServiceDelegateIT extends AbstractTomcatTestIT {
 
     @Autowired
     MessageDaoTestUtil messageDaoTestUtil;
+
+    @Autowired
+    PartInfoService partInfoService;
 
     private UserMessageLog userMessageLog;
 
@@ -95,6 +105,52 @@ public class MessageLogServiceDelegateIT extends AbstractTomcatTestIT {
         // Attachments should be loaded (may be empty list but not null)
         // Note: This depends on whether the test message has attachments
     }
+
+        @Test
+        public void testGetMessage_WithAttachmentsField_ContainsPayloadTypeAndProcessingState() throws Exception {
+        UserMessageLog messageWithAttachments = messageDaoTestUtil.createUserMessageWithAttachments(
+            "MessageLogServiceDelegateIT-payload-fields-" + UUID.randomUUID(),
+            new Date(),
+            MSHRole.SENDING,
+            MessageStatus.CREATED,
+            Arrays.asList("manual-1", "ref-1")
+        );
+
+        try {
+            Long messageEntityId = messageWithAttachments.getEntityId();
+
+            partInfoService.updatePayloadProcessingState(messageEntityId, "cid:manual-1",
+                PayloadType.MANUAL_UPLOAD, PayloadProcessingState.FAILED);
+            partInfoService.updatePayloadProcessingState(messageEntityId, "cid:ref-1",
+                PayloadType.FILE_REFERENCE, PayloadProcessingState.IN_PROGRESS);
+
+            MessageLogDTO result = messageLogServiceDelegate.getMessage(messageEntityId, Arrays.asList("payload_info"));
+
+            Assertions.assertNotNull(result);
+            Assertions.assertNotNull(result.getAttachments());
+            Assertions.assertEquals(2, result.getAttachments().size());
+
+            Optional<AttachmentDTO> manual = result.getAttachments().stream()
+                .filter(att -> "cid:manual-1".equals(att.getContentId()))
+                .findFirst();
+            Optional<AttachmentDTO> ref = result.getAttachments().stream()
+                .filter(att -> "cid:ref-1".equals(att.getContentId()))
+                .findFirst();
+
+            Assertions.assertTrue(manual.isPresent());
+            Assertions.assertTrue(ref.isPresent());
+
+            Assertions.assertEquals("MANUAL_UPLOAD", manual.get().getPayloadType());
+            Assertions.assertEquals("FAILED", manual.get().getPayloadProcessingState());
+            Assertions.assertEquals("UPLOAD_FAILED", manual.get().getContentStatus());
+
+            Assertions.assertEquals("FILE_REFERENCE", ref.get().getPayloadType());
+            Assertions.assertEquals("IN_PROGRESS", ref.get().getPayloadProcessingState());
+            Assertions.assertEquals("DOWNLOADING", ref.get().getContentStatus());
+        } finally {
+            messageDaoTestUtil.deleteMessages(Longs.asList(messageWithAttachments.getEntityId()));
+        }
+        }
 
     // === Batch Loading Tests for findMessages() ===
 

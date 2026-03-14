@@ -4,6 +4,8 @@ import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.api.message.MessagesLogService;
 import eu.domibus.api.model.MessageType;
 import eu.domibus.api.model.PartInfo;
+import eu.domibus.api.model.PayloadProcessingState;
+import eu.domibus.api.model.PayloadType;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.security.AuthUtils;
 import eu.domibus.api.util.DateUtil;
@@ -241,6 +243,7 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
         try {
             String messageId = log.getMessageId();
             String mshRole = log.getMshRole();
+            Long entityId = log.getEntityId();
 
             if (messageId == null) {
                 LOG.warn("Cannot load attachments: messageId is null");
@@ -249,7 +252,8 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
 
             MSHRole role = parseMSHRole(mshRole);
             if (role == null) {
-                LOG.warn("Cannot load attachments: invalid mshRole [{}]", mshRole);
+                LOG.warn("Cannot load attachments via message browse: invalid mshRole [{}]. Falling back to PartInfo by entityId [{}]", mshRole, entityId);
+                enrichWithAttachmentsFromPartInfo(log, entityId);
                 return;
             }
 
@@ -270,6 +274,27 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
         }
     }
 
+    private void enrichWithAttachmentsFromPartInfo(MessageLogDTO log, Long entityId) {
+        if (entityId == null) {
+            LOG.warn("Cannot load attachments from PartInfo: entityId is null");
+            return;
+        }
+
+        Map<Long, List<PartInfo>> partInfosByMessageId = partInfoService.findPartInfoForMessages(Collections.singletonList(entityId));
+        List<PartInfo> partInfos = partInfosByMessageId.get(entityId);
+        if (partInfos == null || partInfos.isEmpty()) {
+            log.setAttachments(Collections.emptyList());
+            LOG.debug("No PartInfo attachments found for entityId [{}]", entityId);
+            return;
+        }
+
+        List<AttachmentDTO> attachments = partInfos.stream()
+                .map(this::convertPartInfoToAttachment)
+                .collect(Collectors.toList());
+        log.setAttachments(attachments);
+        LOG.debug("Loaded [{}] attachments from PartInfo for entityId [{}]", attachments.size(), entityId);
+    }
+
     private AttachmentDTO getAttachment(Submission.Payload payload) {
         AttachmentDTO attachment = new AttachmentDTO();
         attachment.setContentId(payload.getContentId());
@@ -284,6 +309,8 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
         // Future enhancement: check PartInfo.binaryData, fileName, file existence
         String status = determineContentStatus(payload);
         attachment.setContentStatus(status);
+        attachment.setPayloadType(resolvePayloadType(payload, status));
+        attachment.setPayloadProcessingState(resolvePayloadProcessingState(status));
 
         return attachment;
     }
@@ -379,6 +406,23 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
         }
     }
 
+    private String resolvePayloadType(Submission.Payload payload, String status) {
+        if (payload.getFilepath() != null && !payload.getFilepath().isEmpty()) {
+            return PayloadType.FILE_REFERENCE.name();
+        }
+        if ("AVAILABLE".equals(status)) {
+            return PayloadType.INLINE.name();
+        }
+        return PayloadType.MANUAL_UPLOAD.name();
+    }
+
+    private String resolvePayloadProcessingState(String status) {
+        if ("AVAILABLE".equals(status)) {
+            return PayloadProcessingState.SUCCEEDED.name();
+        }
+        return PayloadProcessingState.NOT_STARTED.name();
+    }
+
     /**
      * Batch load attachments for multiple messages efficiently.
      * This reduces N+1 queries to just 2 queries (messages + attachments).
@@ -426,9 +470,11 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
         attachment.setContentId(partInfo.getHref());
         attachment.setMimeType(partInfo.getMime());
         attachment.setInBody(partInfo.isInBody());
+        attachment.setPayloadType(partInfo.getPayloadType() != null ? partInfo.getPayloadType().name() : null);
+        attachment.setPayloadProcessingState(partInfo.getPayloadProcessingState() != null ? partInfo.getPayloadProcessingState().name() : null);
 
-        // Determine content status based on PartInfo
-        String status = determineContentStatus(partInfo);
+        // Derive legacy content status from (payloadType, payloadProcessingState) with deterministic fallback.
+        String status = determineLegacyContentStatus(partInfo);
         attachment.setContentStatus(status);
 
         return attachment;
@@ -458,6 +504,38 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
                     partInfo.getHref(), e.getMessage());
             return "MISSING";
         }
+    }
+
+    private String determineLegacyContentStatus(PartInfo partInfo) {
+        PayloadType payloadType = partInfo.getPayloadType();
+        PayloadProcessingState processingState = partInfo.getPayloadProcessingState();
+
+        if (payloadType == null || processingState == null) {
+            return determineContentStatus(partInfo);
+        }
+
+        if (processingState == PayloadProcessingState.SUCCEEDED) {
+            return "AVAILABLE";
+        }
+
+        if (payloadType == PayloadType.MANUAL_UPLOAD) {
+            if (processingState == PayloadProcessingState.IN_PROGRESS) {
+                return "UPLOADING";
+            }
+            if (processingState == PayloadProcessingState.FAILED) {
+                return "UPLOAD_FAILED";
+            }
+            return "MISSING";
+        }
+
+        if (payloadType == PayloadType.FILE_REFERENCE) {
+            if (processingState == PayloadProcessingState.FAILED) {
+                return "DOWNLOAD_FAILED";
+            }
+            return "DOWNLOADING";
+        }
+
+        return determineContentStatus(partInfo);
     }
 
     /**

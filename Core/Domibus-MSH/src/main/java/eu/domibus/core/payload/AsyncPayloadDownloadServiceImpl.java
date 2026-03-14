@@ -106,6 +106,8 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
         LOG.info("Scheduling async download for messageId=[{}], contentId=[{}], messageEntityId=[{}], attachmentEntityId=[{}] from URL=[{}]",
                 messageId, contentId, messageEntityId, attachmentEntityId, sourceUrl);
 
+        partInfoService.updatePayloadProcessingState(messageEntityId, contentId, PayloadType.FILE_REFERENCE, PayloadProcessingState.IN_PROGRESS);
+
         // Send PayloadSubmittedEvent with downloadStatus=STARTED
         sendPayloadDownloadStartedEvent(messageId, contentId, messageEntityId, sourceUrl, asyncNotif, userMessage, partInfo);
 
@@ -292,6 +294,8 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
         } catch (Exception e) {
             LOG.error("Failed to download payload from URL=[{}] for messageId=[{}], contentId=[{}], messageEntityId=[{}], attachmentEntityId=[{}]",
                     sourceUrl, messageId, contentId, messageEntityId, attachmentEntityId, e);
+
+            partInfoService.updatePayloadProcessingState(messageEntityId, contentId, PayloadType.FILE_REFERENCE, PayloadProcessingState.FAILED);
 
             String errorDetail = String.format("Failed to download attachment from URL [%s]: %s", sourceUrl, e.getMessage());
             createDownloadErrorLog(messageId, messageEntityId, sourceUrl, errorDetail, userMessage);

@@ -501,6 +501,27 @@ public class PartInfoServiceImpl implements PartInfoService {
         }, mimeType, payloadType);
     }
 
+    @Override
+    @Transactional
+    public void updatePayloadProcessingState(Long messageEntityId, String cid, PayloadType payloadType, PayloadProcessingState processingState) {
+        if (messageEntityId == null || StringUtils.isBlank(cid)) {
+            return;
+        }
+        final PartInfo partInfo = findPartInfo(messageEntityId, cid);
+        if (partInfo == null) {
+            LOG.warn("Cannot update payload processing state: payload not found for messageEntityId=[{}], cid=[{}]", messageEntityId, cid);
+            return;
+        }
+
+        partInfo.setPayloadType(payloadType);
+        partInfo.setPayloadProcessingState(processingState);
+        boolean updated = partInfoDao.updatePayloadStorageFields(partInfo);
+        if (!updated) {
+            LOG.warn("Could not persist payload processing state for partInfoEntityId=[{}], messageEntityId=[{}], cid=[{}]",
+                    partInfo.getEntityId(), messageEntityId, cid);
+        }
+    }
+
     private void storePayloadContent(UserMessage userMessage, String cid, DataSource dataSource, String mimeType, PayloadType payloadType) {
         Long messageEntityId = userMessage.getEntityId();
         LOG.info("Storing payload content for messageEntityId=[{}], cid=[{}], payloadType=[{}]", messageEntityId, cid, payloadType);
@@ -510,6 +531,8 @@ public class PartInfoServiceImpl implements PartInfoService {
         if (partInfo == null) {
             throw new DomibusPayloadException("Payload with contentId [" + cid + "] not found for message [" + messageEntityId + "]");
         }
+        partInfo.setPayloadType(payloadType);
+        partInfo.setPayloadProcessingState(PayloadProcessingState.IN_PROGRESS);
 
         // Declare variables before try block so they're available in catch
         LegConfiguration legConfiguration = null;
@@ -551,6 +574,8 @@ public class PartInfoServiceImpl implements PartInfoService {
                     cid);
             payloadPersistence.storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, pluginPayloadType);
 
+            partInfo.setPayloadProcessingState(PayloadProcessingState.SUCCEEDED);
+
             boolean payloadStorageMetadataUpdated = partInfoDao.updatePayloadStorageFields(partInfo);
             if (!payloadStorageMetadataUpdated) {
                 throw new DomibusPayloadException("Failed to persist payload storage metadata for partInfoEntityId [" + partInfo.getEntityId() + "]");
@@ -571,6 +596,10 @@ public class PartInfoServiceImpl implements PartInfoService {
             throw e;
         } catch (EbMS3Exception | IOException | RuntimeException e) {
             LOG.error("Failed to store payload content for messageEntityId=[{}], cid=[{}]: {}", messageEntityId, cid, e.getMessage(), e);
+
+            partInfo.setPayloadType(payloadType);
+            partInfo.setPayloadProcessingState(PayloadProcessingState.FAILED);
+            partInfoDao.updatePayloadStorageFields(partInfo);
 
             // Create an error log entry and send a notification event for upload failure
             try {

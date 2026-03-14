@@ -18,6 +18,8 @@ public class AttachmentDTO implements Serializable {
     private boolean inBody;
     private Long size; // Size in bytes, null if unknown
     private String contentStatus; // AVAILABLE, MISSING,
+    private String payloadType; // INLINE, MANUAL_UPLOAD, FILE_REFERENCE
+    private String payloadProcessingState; // NOT_STARTED, IN_PROGRESS, SUCCEEDED, FAILED
 
     public String getContentId() {
         return contentId;
@@ -65,5 +67,21 @@ public class AttachmentDTO implements Serializable {
 
     public void setContentStatus(String contentStatus) {
         this.contentStatus = contentStatus;
+    }
+
+    public String getPayloadType() {
+        return payloadType;
+    }
+
+    public void setPayloadType(String payloadType) {
+        this.payloadType = payloadType;
+    }
+
+    public String getPayloadProcessingState() {
+        return payloadProcessingState;
+    }
+
+    public void setPayloadProcessingState(String payloadProcessingState) {
+        this.payloadProcessingState = payloadProcessingState;
     }
 }

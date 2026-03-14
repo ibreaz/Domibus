@@ -80,6 +80,14 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
     @Column(name = "PART_ORDER")
     private int partOrder = 0;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "PAYLOAD_TYPE", length = 50)
+    private PayloadType payloadType;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "PAYLOAD_PROCESSING_STATE", length = 50)
+    private PayloadProcessingState payloadProcessingState;
+
     @Column(name = "ENCRYPTED")
     protected Boolean encrypted;
 
@@ -292,6 +300,8 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
                 .append("inBody", inBody)
                 .append("payloadDatahandler", payloadDatahandler)
                 .append("mime", mime)
+                .append("payloadType", payloadType)
+                .append("payloadProcessingState", payloadProcessingState)
                 .toString();
     }
 
@@ -405,6 +415,22 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
 
     public void setMaxSize(Long maxSize) {
         this.maxSize = maxSize;
+    }
+
+    public PayloadType getPayloadType() {
+        return payloadType;
+    }
+
+    public void setPayloadType(PayloadType payloadType) {
+        this.payloadType = payloadType;
+    }
+
+    public PayloadProcessingState getPayloadProcessingState() {
+        return payloadProcessingState;
+    }
+
+    public void setPayloadProcessingState(PayloadProcessingState payloadProcessingState) {
+        this.payloadProcessingState = payloadProcessingState;
     }
 
 }

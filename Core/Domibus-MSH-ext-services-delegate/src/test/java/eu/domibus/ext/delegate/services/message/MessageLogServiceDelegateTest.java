@@ -2,10 +2,14 @@ package eu.domibus.ext.delegate.services.message;
 
 import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.api.message.MessagesLogService;
+import eu.domibus.api.model.PartInfo;
+import eu.domibus.api.model.PayloadProcessingState;
+import eu.domibus.api.model.PayloadType;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.security.AuthUtils;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.ext.delegate.mapper.MessageLogExtMapper;
+import eu.domibus.ext.domain.AttachmentDTO;
 import eu.domibus.ext.domain.messagelog.MessageLogDTO;
 import eu.domibus.ext.domain.messagelog.MessageLogFilterDTO;
 import eu.domibus.ext.exceptions.AuthenticationExtException;
@@ -20,8 +24,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @ExtendWith(JMockitExtension.class)
 class MessageLogServiceDelegateTest {
@@ -117,5 +123,57 @@ class MessageLogServiceDelegateTest {
         }};
 
         Assertions.assertThrows(AuthenticationExtException.class, () -> messageLogServiceDelegate.getMessage(entityId, null));
+    }
+
+    @Test
+    void findMessages_payloadInfo_mapsPayloadFieldsAndLegacyStatusFromCorePartInfo() {
+        MessageLogFilterDTO filter = new MessageLogFilterDTO();
+        filter.setFields(Collections.singletonList("payload_info"));
+
+        MessageLogInfo messageLogInfo = new MessageLogInfo();
+        MessageLogDTO dto = new MessageLogDTO();
+        dto.setEntityId(1001L);
+
+        PartInfo partInfo = new PartInfo();
+        partInfo.setHref("cid:test-1");
+        partInfo.setMime("application/octet-stream");
+        partInfo.setInBody(false);
+        partInfo.setPayloadType(PayloadType.MANUAL_UPLOAD);
+        partInfo.setPayloadProcessingState(PayloadProcessingState.FAILED);
+
+        Map<Long, List<PartInfo>> partInfosByMessage = new HashMap<>();
+        partInfosByMessage.put(1001L, Collections.singletonList(partInfo));
+
+        new Expectations() {{
+            authUtils.checkHasAdminRoleOrUserRoleWithOriginalUser();
+            authUtils.getOriginalUserOrNullIfAdmin();
+            result = null;
+
+            messageLogExtMapper.createFilterMap((MessageLogFilterDTO) any, dateUtil);
+            result = new HashMap<String, Object>();
+
+            messagesLogService.findMessages((eu.domibus.api.model.MessageType) any, (Long) any, anyInt,
+                    (java.util.Map<String, Object>) any, (List<String>) any, (String) any, (Boolean) any);
+            result = Collections.singletonList(messageLogInfo);
+
+            messageLogExtMapper.toMessageLogDTO(messageLogInfo);
+            result = dto;
+
+            partInfoService.findPartInfoForMessages(Collections.singletonList(1001L));
+            result = partInfosByMessage;
+        }};
+
+        var result = messageLogServiceDelegate.findMessages(filter);
+
+        Assertions.assertNotNull(result);
+        Assertions.assertNotNull(result.getMessageLogEntries());
+        Assertions.assertEquals(1, result.getMessageLogEntries().size());
+        Assertions.assertNotNull(result.getMessageLogEntries().get(0).getAttachments());
+        Assertions.assertEquals(1, result.getMessageLogEntries().get(0).getAttachments().size());
+
+        AttachmentDTO attachment = result.getMessageLogEntries().get(0).getAttachments().get(0);
+        Assertions.assertEquals("MANUAL_UPLOAD", attachment.getPayloadType());
+        Assertions.assertEquals("FAILED", attachment.getPayloadProcessingState());
+        Assertions.assertEquals("UPLOAD_FAILED", attachment.getContentStatus());
     }
 }

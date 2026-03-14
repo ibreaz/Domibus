@@ -3332,4 +3332,15 @@
 
         </sql>
     </changeSet>
+
+    <changeSet author="ionperpegel" id="EDELIVERY-ATTACHMENT-STATE-CORE-1">
+        <addColumn tableName="TB_PART_INFO">
+            <column name="PAYLOAD_TYPE" type="VARCHAR(50)"/>
+            <column name="PAYLOAD_PROCESSING_STATE" type="VARCHAR(50)"/>
+        </addColumn>
+        <rollback>
+            <dropColumn tableName="TB_PART_INFO" columnName="PAYLOAD_PROCESSING_STATE"/>
+            <dropColumn tableName="TB_PART_INFO" columnName="PAYLOAD_TYPE"/>
+        </rollback>
+    </changeSet>
 </databaseChangeLog>

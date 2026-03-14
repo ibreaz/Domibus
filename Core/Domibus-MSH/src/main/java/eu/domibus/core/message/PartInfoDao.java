@@ -134,6 +134,8 @@ public class PartInfoDao extends BasicDao<PartInfo> {
         managedPartInfo.setBinaryData(sourcePartInfo.getBinaryData());
         managedPartInfo.setFileName(sourcePartInfo.getFileName());
         managedPartInfo.setMime(sourcePartInfo.getMime());
+        managedPartInfo.setPayloadType(sourcePartInfo.getPayloadType());
+        managedPartInfo.setPayloadProcessingState(sourcePartInfo.getPayloadProcessingState());
 
         return true;
     }

@@ -15,6 +15,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import eu.domibus.messaging.MessageConstants;
+import org.springframework.context.annotation.Lazy;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
@@ -34,6 +35,11 @@ import static eu.domibus.common.model.configuration.Payload.REGEX_MARKER;
 public class PayloadProfileValidator {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(PayloadProfileValidator.class);
+    private final PartInfoService partInfoService;
+
+    public PayloadProfileValidator(@Lazy PartInfoService partInfoService) {
+        this.partInfoService = partInfoService;
+    }
 
     public void validate(final UserMessage userMessage, List<PartInfo> partInfoList, final LegConfiguration legConfiguration) throws EbMS3Exception {
         final boolean isCompressEnabledInPMode = legConfiguration.isCompressPayloads();
@@ -188,7 +194,7 @@ public class PayloadProfileValidator {
     }
 
     private boolean isMissingPayloadContent(PartInfo partInfo) {
-        return PartInfoService.hasMissingContentByLength(partInfo);
+        return partInfoService.hasMissingContent(partInfo);
     }
 
     private boolean match(String valueWithRegex, String value) {

@@ -10,6 +10,8 @@ import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.common.MessageDaoTestUtil;
 import eu.domibus.ext.domain.AttachmentDTO;
+import eu.domibus.ext.domain.PayloadProcessingStateDTO;
+import eu.domibus.ext.domain.PayloadTypeDTO;
 import eu.domibus.ext.domain.messagelog.MessageLogDTO;
 import eu.domibus.ext.domain.messagelog.MessageLogFilterDTO;
 import eu.domibus.ext.domain.messagelog.MessageLogResultDTO;
@@ -140,19 +142,57 @@ public class MessageLogServiceDelegateIT extends AbstractTomcatTestIT {
             Assertions.assertTrue(manual.isPresent());
             Assertions.assertTrue(ref.isPresent());
 
-            Assertions.assertEquals("MANUAL_UPLOAD", manual.get().getType());
-            Assertions.assertEquals("FAILED", manual.get().getProcessingState());
+            Assertions.assertEquals(PayloadTypeDTO.MANUAL_UPLOAD, manual.get().getType());
+            Assertions.assertEquals(PayloadProcessingStateDTO.FAILED, manual.get().getProcessingState());
             Assertions.assertEquals("Manual upload failed", manual.get().getProcessingDetail());
             Assertions.assertEquals("UPLOAD_FAILED", manual.get().getContentStatus());
 
-            Assertions.assertEquals("FILE_REFERENCE", ref.get().getType());
-            Assertions.assertEquals("IN_PROGRESS", ref.get().getProcessingState());
+            Assertions.assertEquals(PayloadTypeDTO.FILE_REFERENCE, ref.get().getType());
+            Assertions.assertEquals(PayloadProcessingStateDTO.IN_PROGRESS, ref.get().getProcessingState());
             Assertions.assertEquals("File reference download started", ref.get().getProcessingDetail());
             Assertions.assertEquals("DOWNLOADING", ref.get().getContentStatus());
         } finally {
             messageDaoTestUtil.deleteMessages(Longs.asList(messageWithAttachments.getEntityId()));
         }
         }
+
+    @Test
+    public void testGetMessage_WithAttachmentsField_FileReferenceFailed_ContainsFailedProcessingState() throws Exception {
+        UserMessageLog messageWithAttachment = messageDaoTestUtil.createUserMessageWithAttachments(
+                "MessageLogServiceDelegateIT-file-ref-failed-" + UUID.randomUUID(),
+                new Date(),
+                MSHRole.SENDING,
+                MessageStatus.CREATED,
+                Arrays.asList("ref-failed-1")
+        );
+
+        try {
+            Long messageEntityId = messageWithAttachment.getEntityId();
+
+            partInfoService.updatePayloadProcessingState(
+                    messageEntityId,
+                    "cid:ref-failed-1",
+                    PayloadType.FILE_REFERENCE,
+                    PayloadProcessingState.FAILED,
+                    "Reference download failed"
+            );
+
+            MessageLogDTO result = messageLogServiceDelegate.getMessage(messageEntityId, Arrays.asList("payload_info"));
+
+            Assertions.assertNotNull(result);
+            Assertions.assertNotNull(result.getAttachments());
+            Assertions.assertEquals(1, result.getAttachments().size());
+
+            AttachmentDTO attachment = result.getAttachments().get(0);
+            Assertions.assertEquals("cid:ref-failed-1", attachment.getContentId());
+            Assertions.assertEquals(PayloadTypeDTO.FILE_REFERENCE, attachment.getType());
+            Assertions.assertEquals(PayloadProcessingStateDTO.FAILED, attachment.getProcessingState());
+            Assertions.assertEquals("Reference download failed", attachment.getProcessingDetail());
+            Assertions.assertEquals("DOWNLOAD_FAILED", attachment.getContentStatus());
+        } finally {
+            messageDaoTestUtil.deleteMessages(Longs.asList(messageWithAttachment.getEntityId()));
+        }
+    }
 
     // === Batch Loading Tests for findMessages() ===
 

@@ -91,18 +91,11 @@ public interface PartInfoService {
 
     /**
      * Returns true when payload content is still missing for the given part.
-     * Missing content marker is represented by length = -1.
+        * Lifecycle state is authoritative: only SUCCEEDED means available.
      * <p>
      * This is storage-agnostic and valid for DB, file system and external repositories.
      */
     boolean hasMissingContent(PartInfo partInfo);
-
-    /**
-     * Shared storage-agnostic missing-content rule.
-     */
-    static boolean hasMissingContentByLength(PartInfo partInfo) {
-        return partInfo != null && partInfo.getLength() == -1;
-    }
 
 
     /**

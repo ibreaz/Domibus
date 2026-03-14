@@ -248,6 +248,14 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
             String mshRole = log.getMshRole();
             Long entityId = log.getEntityId();
 
+            // Core source of truth for payload lifecycle is PartInfo.
+            // Prefer PartInfo whenever entityId is available to avoid heuristic status derivation
+            // from browsed Submission payloads.
+            if (entityId != null) {
+                enrichWithAttachmentsFromPartInfo(log, entityId);
+                return;
+            }
+
             if (messageId == null) {
                 LOG.warn("Cannot load attachments: messageId is null");
                 return;

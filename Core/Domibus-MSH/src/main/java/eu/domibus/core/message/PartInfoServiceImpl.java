@@ -590,8 +590,6 @@ public class PartInfoServiceImpl implements PartInfoService {
                 LOG.debug("Sent PayloadProcessedEvent for {} after DB commit", payloadType);
             }
 
-        } catch (DomibusPayloadException | MessageNotFoundException e) {
-            throw e;
         } catch (EbMS3Exception | IOException | RuntimeException e) {
             LOG.error("Failed to store payload content for messageEntityId=[{}], cid=[{}]: {}", messageEntityId, cid, e.getMessage(), e);
 
@@ -614,6 +612,13 @@ public class PartInfoServiceImpl implements PartInfoService {
                         messageEntityId, cid, ex.getMessage());
             }
 
+            if (e instanceof DomibusPayloadException) {
+                throw (DomibusPayloadException) e;
+            }
+            if (e instanceof MessageNotFoundException) {
+                throw (MessageNotFoundException) e;
+            }
+
             throw new DomibusPayloadException("Failed to store payload content: " + e.getMessage(), e);
         }
     }
@@ -633,10 +638,10 @@ public class PartInfoServiceImpl implements PartInfoService {
 
     @Override
     public boolean hasMissingContent(PartInfo partInfo) {
-        // A payload is considered missing only when length is still in sentinel state (-1).
-        // NOTE: fileName may be an external reference placeholder (http/file/ftp URL), and
-        // binaryData is storage-specific (null for file system / external stores).
-        return PartInfoService.hasMissingContentByLength(partInfo);
+        if (partInfo == null) {
+            return false;
+        }
+        return partInfo.getProcessingState() != PayloadProcessingState.SUCCEEDED;
     }
 
     /**

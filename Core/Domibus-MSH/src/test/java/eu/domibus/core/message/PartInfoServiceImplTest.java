@@ -269,6 +269,45 @@ public class PartInfoServiceImplTest {
         Assertions.assertTrue(uploaded);
     }
 
+    @Test
+    void hasMissingContent_returnsTrue_forDeferredPayload_whenNotStarted() {
+        PartInfo partInfo = new PartInfo();
+        partInfo.setType(PayloadType.MANUAL_UPLOAD);
+        partInfo.setProcessingState(PayloadProcessingState.NOT_STARTED);
+
+        Assertions.assertTrue(partInfoService.hasMissingContent(partInfo));
+    }
+
+    @Test
+    void hasMissingContent_returnsTrue_forInlinePayload_whenStateMissing() {
+        PartInfo partInfo = new PartInfo();
+        partInfo.setType(PayloadType.INLINE);
+        partInfo.setProcessingState(null);
+        partInfo.setLength(-1);
+
+        Assertions.assertTrue(partInfoService.hasMissingContent(partInfo));
+    }
+
+    @Test
+    void hasMissingContent_returnsFalse_forDeferredPayload_whenSucceeded() {
+        PartInfo partInfo = new PartInfo();
+        partInfo.setType(PayloadType.FILE_REFERENCE);
+        partInfo.setProcessingState(PayloadProcessingState.SUCCEEDED);
+        partInfo.setLength(-1);
+
+        Assertions.assertFalse(partInfoService.hasMissingContent(partInfo));
+    }
+
+    @Test
+    void hasMissingContent_returnsTrue_whenStateMissing_forNonInlinePayload() {
+        PartInfo partInfo = new PartInfo();
+        partInfo.setType(PayloadType.MANUAL_UPLOAD);
+        partInfo.setProcessingState(null);
+        partInfo.setLength(123);
+
+        Assertions.assertTrue(partInfoService.hasMissingContent(partInfo));
+    }
+
     private PartInfo getPartInfo(String name, String value) {
         return getPartInfo(name, value, null);
     }

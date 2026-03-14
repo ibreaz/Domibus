@@ -1,5 +1,6 @@
 package eu.domibus.core.message;
 
+import eu.domibus.api.model.PayloadProcessingState;
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.PartInfoDto;
 import eu.domibus.api.model.PartProperty;
@@ -79,24 +80,26 @@ public class PartInfoDao extends BasicDao<PartInfo> {
         return query.getResultList();
     }
 
-    /**
-     * Counts PartInfo entries that still have missing payload content for a message.
-     * Missing content marker is represented by PART_LENGTH = -1.
-     *
-     * @param userMessageEntityId message entity ID
-     * @return number of PartInfo rows with missing content
-     */
-    public long countMissingContentByUserMessageEntityId(final Long userMessageEntityId) {
-        final TypedQuery<Long> query = this.em.createNamedQuery("PartInfo.countMissingContentByUserMessageEntityId", Long.class);
-        query.setParameter("ENTITY_ID", userMessageEntityId);
-        Long result = query.getSingleResult();
-        return result != null ? result : 0L;
-    }
-
     public List<PartInfoDto> findPartInfo(Long userMessageEntityId) {
         TypedQuery<PartInfoDto> query = em.createNamedQuery("PartInfo.findPartInfo", PartInfoDto.class);
         query.setParameter("ENTITY_ID", userMessageEntityId);
         return query.getResultList();
+    }
+
+    /**
+     * Counts PartInfo entries that still have missing payload content for a message.
+     * Payloads are considered missing until processingState becomes SUCCEEDED.
+     */
+    public long countMissingContentByUserMessageEntityId(final Long userMessageEntityId) {
+        final TypedQuery<Long> query = this.em.createNamedQuery("PartInfo.countMissingContentByUserMessageEntityId", Long.class);
+        query.setParameter("ENTITY_ID", userMessageEntityId);
+        query.setParameter("MISSING_STATES", List.of(
+                PayloadProcessingState.NOT_STARTED,
+                PayloadProcessingState.IN_PROGRESS,
+                PayloadProcessingState.FAILED
+        ));
+        Long result = query.getSingleResult();
+        return result != null ? result : 0L;
     }
 
     @Transactional

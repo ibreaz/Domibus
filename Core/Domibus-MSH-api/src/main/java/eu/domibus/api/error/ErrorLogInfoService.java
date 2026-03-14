@@ -5,7 +5,7 @@ import java.util.Map;
 
 /**
  * Service for querying error log information.
- * API-level interface accessible to plugins.
+ * Internal Domibus API contract used by core modules and delegates.
  *
  * @author Ion Perpegel
  * @since 5.2.1

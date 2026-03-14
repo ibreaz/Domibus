@@ -10,6 +10,7 @@ import eu.domibus.ext.exceptions.ErrorLogExtException;
 import eu.domibus.ext.services.ErrorLogExtService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -70,7 +71,7 @@ public class ErrorLogServiceDelegate implements ErrorLogExtService {
             // Check authentication
             authUtils.checkHasAdminRoleOrUserRoleWithOriginalUser();
 
-            if (messageEntityIds == null || messageEntityIds.isEmpty()) {
+            if (CollectionUtils.isEmpty(messageEntityIds)) {
                 return Map.of();
             }
 

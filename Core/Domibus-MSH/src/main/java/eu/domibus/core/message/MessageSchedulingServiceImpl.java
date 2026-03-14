@@ -13,6 +13,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.MessagingProcessingException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -52,6 +53,7 @@ public class MessageSchedulingServiceImpl implements MessageSchedulingService {
     }
 
     @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void scheduleIfAutoSendEnabled(UserMessage userMessage) {
         Long messageEntityId = userMessage.getEntityId();
         if (isAutoSendEnabled(userMessage)) {
@@ -109,8 +111,8 @@ public class MessageSchedulingServiceImpl implements MessageSchedulingService {
             LOG.info("[Scheduling] Scheduled message [{}]", userMessage.getMessageId());
             return true;
         } catch (EbMS3Exception e) {
-            LOG.error("[Scheduling] Failed to schedule message [{}]: PMode configuration error", userMessage.getMessageId(), e);
-            return false;
+            LOG.error("[Scheduling] Failed to schedule message [{}]: ebMS validation/configuration error", userMessage.getMessageId(), e);
+            throw new UserMessageException("Failed to schedule message: " + e.getMessage(), e);
         } catch (DomibusCoreException e) {
             LOG.error("[Scheduling] Failed to schedule message [{}]: Domibus core error", userMessage.getMessageId(), e);
             throw new UserMessageException("Failed to schedule message: " + e.getMessage(), e);

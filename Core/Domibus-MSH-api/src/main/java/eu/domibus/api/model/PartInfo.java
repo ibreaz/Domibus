@@ -30,6 +30,7 @@ import java.util.stream.Collectors;
         @NamedQuery(name = "PartInfo.findPartInfo", query = "select new eu.domibus.api.model.PartInfoDto(pi.entityId, pi.fileName, pi.payloadManagerSPI) from PartInfo pi where pi.userMessage.entityId = :ENTITY_ID"),
         @NamedQuery(name = "PartInfo.emptyPayloads", query = "update PartInfo p set p.binaryData = null where p.entityId in :ENTITY_IDS"),
         @NamedQuery(name = "PartInfo.findPartInfosLength", query = "select pi.length from PartInfo pi where pi.userMessage.entityId=:ENTITY_ID"),
+        @NamedQuery(name = "PartInfo.countMissingContentByUserMessageEntityId", query = "select count(pi) from PartInfo pi where pi.userMessage.entityId=:ENTITY_ID and pi.length = -1"),
 })
 @Entity
 @Table(name = "TB_PART_INFO")

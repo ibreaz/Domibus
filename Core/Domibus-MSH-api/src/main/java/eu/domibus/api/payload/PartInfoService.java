@@ -6,8 +6,10 @@ import eu.domibus.api.model.PartInfoDto;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.model.PayloadType;
 
+import java.io.InputStream;
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.Map;
 
 /**
  * @author François Gautier
@@ -28,7 +30,7 @@ public interface PartInfoService {
      * @param messageEntityIds list of message entity IDs
      * @return map of message entity ID to list of PartInfo for that message
      */
-    java.util.Map<Long, List<PartInfo>> findPartInfoForMessages(List<Long> messageEntityIds);
+    Map<Long, List<PartInfo>> findPartInfoForMessages(List<Long> messageEntityIds);
 
     Long findPartInfoTotalLength(long entityId);
 
@@ -73,13 +75,22 @@ public interface PartInfoService {
      * @param payloadType     The type of payload operation (MANUAL_UPLOAD or FILE_REFERENCE)
      * @since 5.2
      */
-    void storePayloadContent(UserMessage userMessage, String cid, java.io.InputStream content, String mimeType, PayloadType payloadType);
+    void storePayloadContent(UserMessage userMessage, String cid, InputStream content, String mimeType, PayloadType payloadType);
 
     /**
      * Returns true when payload content is still missing for the given part.
-     * Missing content marker is represented by length = -1 and no persisted binary data.
+     * Missing content marker is represented by length = -1.
+     * <p>
+     * This is storage-agnostic and valid for DB, file system and external repositories.
      */
     boolean hasMissingContent(PartInfo partInfo);
+
+    /**
+     * Shared storage-agnostic missing-content rule.
+     */
+    static boolean hasMissingContentByLength(PartInfo partInfo) {
+        return partInfo != null && partInfo.getLength() == -1;
+    }
 
 
     /**

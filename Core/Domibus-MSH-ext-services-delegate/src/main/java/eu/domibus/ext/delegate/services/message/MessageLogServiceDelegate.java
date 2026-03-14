@@ -5,6 +5,7 @@ import eu.domibus.api.message.MessagesLogService;
 import eu.domibus.api.model.MessageType;
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.PayloadProcessingState;
+import eu.domibus.api.model.PayloadProcessingSupport;
 import eu.domibus.api.model.PayloadType;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.security.AuthUtils;
@@ -14,6 +15,8 @@ import eu.domibus.common.MSHRole;
 import eu.domibus.ext.delegate.mapper.MessageLogExtMapper;
 import eu.domibus.ext.domain.AttachmentDTO;
 import eu.domibus.ext.domain.MessageErrorDTO;
+import eu.domibus.ext.domain.PayloadProcessingStateDTO;
+import eu.domibus.ext.domain.PayloadTypeDTO;
 import eu.domibus.ext.domain.messagelog.MessageLogDTO;
 import eu.domibus.ext.domain.messagelog.MessageLogFilterDTO;
 import eu.domibus.ext.domain.messagelog.MessageLogResultDTO;
@@ -309,8 +312,11 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
         // Future enhancement: check PartInfo.binaryData, fileName, file existence
         String status = determineContentStatus(payload);
         attachment.setContentStatus(status);
-        attachment.setPayloadType(resolvePayloadType(payload, status));
-        attachment.setPayloadProcessingState(resolvePayloadProcessingState(status));
+        PayloadType payloadType = resolvePayloadType(payload, status);
+        PayloadProcessingState payloadProcessingState = resolvePayloadProcessingState(status);
+        attachment.setType(payloadType != null ? PayloadTypeDTO.valueOf(payloadType.name()) : null);
+        attachment.setProcessingState(payloadProcessingState != null ? PayloadProcessingStateDTO.valueOf(payloadProcessingState.name()) : null);
+        attachment.setProcessingDetail(resolveProcessingDetail(payloadType, payloadProcessingState));
 
         return attachment;
     }
@@ -406,21 +412,25 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
         }
     }
 
-    private String resolvePayloadType(Submission.Payload payload, String status) {
+    private PayloadType resolvePayloadType(Submission.Payload payload, String status) {
         if (payload.getFilepath() != null && !payload.getFilepath().isEmpty()) {
-            return PayloadType.FILE_REFERENCE.name();
+            return PayloadType.FILE_REFERENCE;
         }
         if ("AVAILABLE".equals(status)) {
-            return PayloadType.INLINE.name();
+            return PayloadType.INLINE;
         }
-        return PayloadType.MANUAL_UPLOAD.name();
+        return PayloadType.MANUAL_UPLOAD;
     }
 
-    private String resolvePayloadProcessingState(String status) {
+    private PayloadProcessingState resolvePayloadProcessingState(String status) {
         if ("AVAILABLE".equals(status)) {
-            return PayloadProcessingState.SUCCEEDED.name();
+            return PayloadProcessingState.SUCCEEDED;
         }
-        return PayloadProcessingState.NOT_STARTED.name();
+        return PayloadProcessingState.NOT_STARTED;
+    }
+
+    private String resolveProcessingDetail(PayloadType payloadType, PayloadProcessingState processingState) {
+        return PayloadProcessingSupport.defaultProcessingDetail(payloadType, processingState);
     }
 
     /**
@@ -470,8 +480,9 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
         attachment.setContentId(partInfo.getHref());
         attachment.setMimeType(partInfo.getMime());
         attachment.setInBody(partInfo.isInBody());
-        attachment.setPayloadType(partInfo.getPayloadType() != null ? partInfo.getPayloadType().name() : null);
-        attachment.setPayloadProcessingState(partInfo.getPayloadProcessingState() != null ? partInfo.getPayloadProcessingState().name() : null);
+        attachment.setType(partInfo.getType() != null ? PayloadTypeDTO.valueOf(partInfo.getType().name()) : null);
+        attachment.setProcessingState(partInfo.getProcessingState() != null ? PayloadProcessingStateDTO.valueOf(partInfo.getProcessingState().name()) : null);
+        attachment.setProcessingDetail(partInfo.getProcessingDetail());
 
         // Derive legacy content status from (payloadType, payloadProcessingState) with deterministic fallback.
         String status = determineLegacyContentStatus(partInfo);
@@ -507,8 +518,8 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
     }
 
     private String determineLegacyContentStatus(PartInfo partInfo) {
-        PayloadType payloadType = partInfo.getPayloadType();
-        PayloadProcessingState processingState = partInfo.getPayloadProcessingState();
+        PayloadType payloadType = partInfo.getType();
+        PayloadProcessingState processingState = partInfo.getProcessingState();
 
         if (payloadType == null || processingState == null) {
             return determineContentStatus(partInfo);

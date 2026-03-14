@@ -120,9 +120,9 @@ public class MessageLogServiceDelegateIT extends AbstractTomcatTestIT {
             Long messageEntityId = messageWithAttachments.getEntityId();
 
             partInfoService.updatePayloadProcessingState(messageEntityId, "cid:manual-1",
-                PayloadType.MANUAL_UPLOAD, PayloadProcessingState.FAILED);
+                PayloadType.MANUAL_UPLOAD, PayloadProcessingState.FAILED, "Manual upload failed");
             partInfoService.updatePayloadProcessingState(messageEntityId, "cid:ref-1",
-                PayloadType.FILE_REFERENCE, PayloadProcessingState.IN_PROGRESS);
+                PayloadType.FILE_REFERENCE, PayloadProcessingState.IN_PROGRESS, "File reference download started");
 
             MessageLogDTO result = messageLogServiceDelegate.getMessage(messageEntityId, Arrays.asList("payload_info"));
 
@@ -140,12 +140,14 @@ public class MessageLogServiceDelegateIT extends AbstractTomcatTestIT {
             Assertions.assertTrue(manual.isPresent());
             Assertions.assertTrue(ref.isPresent());
 
-            Assertions.assertEquals("MANUAL_UPLOAD", manual.get().getPayloadType());
-            Assertions.assertEquals("FAILED", manual.get().getPayloadProcessingState());
+            Assertions.assertEquals("MANUAL_UPLOAD", manual.get().getType());
+            Assertions.assertEquals("FAILED", manual.get().getProcessingState());
+            Assertions.assertEquals("Manual upload failed", manual.get().getProcessingDetail());
             Assertions.assertEquals("UPLOAD_FAILED", manual.get().getContentStatus());
 
-            Assertions.assertEquals("FILE_REFERENCE", ref.get().getPayloadType());
-            Assertions.assertEquals("IN_PROGRESS", ref.get().getPayloadProcessingState());
+            Assertions.assertEquals("FILE_REFERENCE", ref.get().getType());
+            Assertions.assertEquals("IN_PROGRESS", ref.get().getProcessingState());
+            Assertions.assertEquals("File reference download started", ref.get().getProcessingDetail());
             Assertions.assertEquals("DOWNLOADING", ref.get().getContentStatus());
         } finally {
             messageDaoTestUtil.deleteMessages(Longs.asList(messageWithAttachments.getEntityId()));

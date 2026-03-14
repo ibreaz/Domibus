@@ -10,6 +10,8 @@ import eu.domibus.api.security.AuthUtils;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.ext.delegate.mapper.MessageLogExtMapper;
 import eu.domibus.ext.domain.AttachmentDTO;
+import eu.domibus.ext.domain.PayloadProcessingStateDTO;
+import eu.domibus.ext.domain.PayloadTypeDTO;
 import eu.domibus.ext.domain.messagelog.MessageLogDTO;
 import eu.domibus.ext.domain.messagelog.MessageLogFilterDTO;
 import eu.domibus.ext.exceptions.AuthenticationExtException;
@@ -138,8 +140,9 @@ class MessageLogServiceDelegateTest {
         partInfo.setHref("cid:test-1");
         partInfo.setMime("application/octet-stream");
         partInfo.setInBody(false);
-        partInfo.setPayloadType(PayloadType.MANUAL_UPLOAD);
-        partInfo.setPayloadProcessingState(PayloadProcessingState.FAILED);
+        partInfo.setType(PayloadType.MANUAL_UPLOAD);
+        partInfo.setProcessingState(PayloadProcessingState.FAILED);
+        partInfo.setProcessingDetail("Manual upload failed");
 
         Map<Long, List<PartInfo>> partInfosByMessage = new HashMap<>();
         partInfosByMessage.put(1001L, Collections.singletonList(partInfo));
@@ -172,8 +175,9 @@ class MessageLogServiceDelegateTest {
         Assertions.assertEquals(1, result.getMessageLogEntries().get(0).getAttachments().size());
 
         AttachmentDTO attachment = result.getMessageLogEntries().get(0).getAttachments().get(0);
-        Assertions.assertEquals("MANUAL_UPLOAD", attachment.getPayloadType());
-        Assertions.assertEquals("FAILED", attachment.getPayloadProcessingState());
+        Assertions.assertEquals(PayloadTypeDTO.MANUAL_UPLOAD, attachment.getType());
+        Assertions.assertEquals(PayloadProcessingStateDTO.FAILED, attachment.getProcessingState());
+        Assertions.assertEquals("Manual upload failed", attachment.getProcessingDetail());
         Assertions.assertEquals("UPLOAD_FAILED", attachment.getContentStatus());
     }
 }

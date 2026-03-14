@@ -503,7 +503,7 @@ public class PartInfoServiceImpl implements PartInfoService {
 
     @Override
     @Transactional
-    public void updatePayloadProcessingState(Long messageEntityId, String cid, PayloadType payloadType, PayloadProcessingState processingState) {
+    public void updatePayloadProcessingState(Long messageEntityId, String cid, PayloadType payloadType, PayloadProcessingState processingState, String processingDetail) {
         if (messageEntityId == null || StringUtils.isBlank(cid)) {
             return;
         }
@@ -513,8 +513,7 @@ public class PartInfoServiceImpl implements PartInfoService {
             return;
         }
 
-        partInfo.setPayloadType(payloadType);
-        partInfo.setPayloadProcessingState(processingState);
+        PayloadProcessingSupport.apply(partInfo, payloadType, processingState, processingDetail);
         boolean updated = partInfoDao.updatePayloadStorageFields(partInfo);
         if (!updated) {
             LOG.warn("Could not persist payload processing state for partInfoEntityId=[{}], messageEntityId=[{}], cid=[{}]",
@@ -531,8 +530,7 @@ public class PartInfoServiceImpl implements PartInfoService {
         if (partInfo == null) {
             throw new DomibusPayloadException("Payload with contentId [" + cid + "] not found for message [" + messageEntityId + "]");
         }
-        partInfo.setPayloadType(payloadType);
-        partInfo.setPayloadProcessingState(PayloadProcessingState.IN_PROGRESS);
+        PayloadProcessingSupport.apply(partInfo, payloadType, PayloadProcessingState.IN_PROGRESS);
 
         // Declare variables before try block so they're available in catch
         LegConfiguration legConfiguration = null;
@@ -574,7 +572,7 @@ public class PartInfoServiceImpl implements PartInfoService {
                     cid);
             payloadPersistence.storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, pluginPayloadType);
 
-            partInfo.setPayloadProcessingState(PayloadProcessingState.SUCCEEDED);
+            PayloadProcessingSupport.apply(partInfo, payloadType, PayloadProcessingState.SUCCEEDED);
 
             boolean payloadStorageMetadataUpdated = partInfoDao.updatePayloadStorageFields(partInfo);
             if (!payloadStorageMetadataUpdated) {
@@ -597,8 +595,7 @@ public class PartInfoServiceImpl implements PartInfoService {
         } catch (EbMS3Exception | IOException | RuntimeException e) {
             LOG.error("Failed to store payload content for messageEntityId=[{}], cid=[{}]: {}", messageEntityId, cid, e.getMessage(), e);
 
-            partInfo.setPayloadType(payloadType);
-            partInfo.setPayloadProcessingState(PayloadProcessingState.FAILED);
+            PayloadProcessingSupport.apply(partInfo, payloadType, PayloadProcessingState.FAILED, e.getMessage());
             partInfoDao.updatePayloadStorageFields(partInfo);
 
             // Create an error log entry and send a notification event for upload failure

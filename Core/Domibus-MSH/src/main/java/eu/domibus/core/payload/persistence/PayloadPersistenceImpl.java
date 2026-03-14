@@ -216,8 +216,7 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
 
         // Convert PayloadType from plugin API to internal API for notification service
         final eu.domibus.api.model.PayloadType internalPayloadType = eu.domibus.api.model.PayloadType.valueOf(payloadType.name());
-        partInfo.setPayloadType(internalPayloadType);
-        partInfo.setPayloadProcessingState(eu.domibus.api.model.PayloadProcessingState.IN_PROGRESS);
+        eu.domibus.api.model.PayloadProcessingSupport.apply(partInfo, internalPayloadType, eu.domibus.api.model.PayloadProcessingState.IN_PROGRESS);
 
         try (InputStream is = partInfo.getPayloadDatahandler().getInputStream()) {
             // PayloadSubmittedEvent ownership:
@@ -249,7 +248,7 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
                 partInfo.setFileName(absolutePayloadLocation);
             }
             payloadPersistenceHelper.validatePayloadSize(partInfo, false);
-            partInfo.setPayloadProcessingState(eu.domibus.api.model.PayloadProcessingState.SUCCEEDED);
+            eu.domibus.api.model.PayloadProcessingSupport.apply(partInfo, internalPayloadType, eu.domibus.api.model.PayloadProcessingState.SUCCEEDED);
             LOG.debug("Finished saving outgoing payload [{}] for file", partInfo.getHref());
         }
 

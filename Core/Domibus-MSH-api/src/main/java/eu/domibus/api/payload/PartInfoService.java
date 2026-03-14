@@ -87,7 +87,7 @@ public interface PartInfoService {
      * @param processingState The payload processing lifecycle state
      * @since 5.2.1
      */
-    void updatePayloadProcessingState(Long messageEntityId, String cid, PayloadType payloadType, PayloadProcessingState processingState);
+    void updatePayloadProcessingState(Long messageEntityId, String cid, PayloadType payloadType, PayloadProcessingState processingState, String processingDetail);
 
     /**
      * Returns true when payload content is still missing for the given part.

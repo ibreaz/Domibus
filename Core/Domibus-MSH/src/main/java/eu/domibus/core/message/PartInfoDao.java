@@ -6,6 +6,7 @@ import eu.domibus.api.model.PartProperty;
 import eu.domibus.api.model.PartPropertyRef;
 import eu.domibus.core.dao.BasicDao;
 import eu.domibus.core.message.dictionary.PartPropertyDao;
+import eu.domibus.core.message.mapper.PartInfoStorageFieldsMapper;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.collections.CollectionUtils;
@@ -29,10 +30,12 @@ public class PartInfoDao extends BasicDao<PartInfo> {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(PartInfoDao.class);
 
     private final PartPropertyDao partPropertyDao;
+    private final PartInfoStorageFieldsMapper partInfoStorageFieldsMapper;
 
-    public PartInfoDao(PartPropertyDao partPropertyDao) {
+    public PartInfoDao(PartPropertyDao partPropertyDao, PartInfoStorageFieldsMapper partInfoStorageFieldsMapper) {
         super(PartInfo.class);
         this.partPropertyDao = partPropertyDao;
+        this.partInfoStorageFieldsMapper = partInfoStorageFieldsMapper;
     }
 
     public List<PartInfo> findPartInfoByUserMessageEntityId(final Long userMessageEntityId) {
@@ -128,14 +131,7 @@ public class PartInfoDao extends BasicDao<PartInfo> {
             return false;
         }
 
-        managedPartInfo.setLength(sourcePartInfo.getLength());
-        managedPartInfo.setEncrypted(Boolean.TRUE.equals(sourcePartInfo.getEncrypted()));
-        managedPartInfo.setPayloadManagerSPI(sourcePartInfo.getPayloadManagerSPI());
-        managedPartInfo.setBinaryData(sourcePartInfo.getBinaryData());
-        managedPartInfo.setFileName(sourcePartInfo.getFileName());
-        managedPartInfo.setMime(sourcePartInfo.getMime());
-        managedPartInfo.setPayloadType(sourcePartInfo.getPayloadType());
-        managedPartInfo.setPayloadProcessingState(sourcePartInfo.getPayloadProcessingState());
+        partInfoStorageFieldsMapper.copyPayloadStorageFields(sourcePartInfo, managedPartInfo);
 
         return true;
     }

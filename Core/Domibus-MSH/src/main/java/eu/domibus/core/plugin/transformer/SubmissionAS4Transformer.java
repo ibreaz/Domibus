@@ -185,8 +185,9 @@ public class SubmissionAS4Transformer implements MessageTransformer<Submission> 
             partInfo.setHref(payload.getContentId());
             partInfo.setLength(payload.getPayloadSize());
             partInfo.setFileName(payload.getFilepath());
-            partInfo.setPayloadType(resolvePayloadType(payload));
-            partInfo.setPayloadProcessingState(resolveInitialPayloadProcessingState(payload));
+            final PayloadType payloadType = resolvePayloadType(payload);
+            final PayloadProcessingState initialState = resolveInitialPayloadProcessingState(payload);
+            PayloadProcessingSupport.apply(partInfo, payloadType, initialState);
 
             Set<PartProperty> properties = new HashSet<>();
             for (final Submission.TypedProperty entry : payload.getPayloadProperties()) {
@@ -296,4 +297,5 @@ public class SubmissionAS4Transformer implements MessageTransformer<Submission> 
         }
         return PayloadProcessingState.NOT_STARTED;
     }
+
 }

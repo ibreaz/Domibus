@@ -102,7 +102,7 @@ public interface PartInfoService {
      * Check if all payloads for a message have content uploaded.
      *
      * @param messageEntityId The internal Domibus message entity ID
-     * @return true if all payloads have content (length > 0), false otherwise
+     * @return true if all payloads have lifecycle state {@code SUCCEEDED}, false otherwise
      * @since 5.2
      */
     boolean areAllPayloadsUploaded(Long messageEntityId);

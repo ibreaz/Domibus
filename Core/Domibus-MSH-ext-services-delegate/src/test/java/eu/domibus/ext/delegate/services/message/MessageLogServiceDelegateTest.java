@@ -10,6 +10,7 @@ import eu.domibus.api.security.AuthUtils;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.ext.delegate.mapper.MessageLogExtMapper;
 import eu.domibus.ext.domain.AttachmentDTO;
+import eu.domibus.ext.domain.AttachmentContentStatusDTO;
 import eu.domibus.ext.domain.PayloadProcessingStateDTO;
 import eu.domibus.ext.domain.PayloadTypeDTO;
 import eu.domibus.ext.domain.messagelog.MessageLogDTO;
@@ -178,6 +179,56 @@ class MessageLogServiceDelegateTest {
         Assertions.assertEquals(PayloadTypeDTO.MANUAL_UPLOAD, attachment.getType());
         Assertions.assertEquals(PayloadProcessingStateDTO.FAILED, attachment.getProcessingState());
         Assertions.assertEquals("Manual upload failed", attachment.getProcessingDetail());
-        Assertions.assertEquals("UPLOAD_FAILED", attachment.getContentStatus());
+        Assertions.assertEquals(AttachmentContentStatusDTO.UPLOAD_FAILED, attachment.getContentStatus());
+    }
+
+    @Test
+    void findMessages_payloadInfo_keepsLegacyStatusNullWhenLifecycleMetadataMissing() {
+        MessageLogFilterDTO filter = new MessageLogFilterDTO();
+        filter.setFields(Collections.singletonList("payload_info"));
+
+        MessageLogInfo messageLogInfo = new MessageLogInfo();
+        MessageLogDTO dto = new MessageLogDTO();
+        dto.setEntityId(1002L);
+
+        PartInfo partInfo = new PartInfo();
+        partInfo.setHref("cid:test-2");
+        partInfo.setMime("application/octet-stream");
+        partInfo.setInBody(false);
+        partInfo.setType(null);
+        partInfo.setProcessingState(null);
+
+        Map<Long, List<PartInfo>> partInfosByMessage = new HashMap<>();
+        partInfosByMessage.put(1002L, Collections.singletonList(partInfo));
+
+        new Expectations() {{
+            authUtils.checkHasAdminRoleOrUserRoleWithOriginalUser();
+            authUtils.getOriginalUserOrNullIfAdmin();
+            result = null;
+
+            messageLogExtMapper.createFilterMap((MessageLogFilterDTO) any, dateUtil);
+            result = new HashMap<String, Object>();
+
+            messagesLogService.findMessages((eu.domibus.api.model.MessageType) any, (Long) any, anyInt,
+                    (java.util.Map<String, Object>) any, (List<String>) any, (String) any, (Boolean) any);
+            result = Collections.singletonList(messageLogInfo);
+
+            messageLogExtMapper.toMessageLogDTO(messageLogInfo);
+            result = dto;
+
+            partInfoService.findPartInfoForMessages(Collections.singletonList(1002L));
+            result = partInfosByMessage;
+        }};
+
+        var result = messageLogServiceDelegate.findMessages(filter);
+
+        Assertions.assertNotNull(result);
+        Assertions.assertNotNull(result.getMessageLogEntries());
+        Assertions.assertEquals(1, result.getMessageLogEntries().size());
+        Assertions.assertNotNull(result.getMessageLogEntries().get(0).getAttachments());
+        Assertions.assertEquals(1, result.getMessageLogEntries().get(0).getAttachments().size());
+
+        AttachmentDTO attachment = result.getMessageLogEntries().get(0).getAttachments().get(0);
+        Assertions.assertNull(attachment.getContentStatus());
     }
 }

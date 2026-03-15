@@ -17,7 +17,7 @@ public class AttachmentDTO implements Serializable {
     private String description;
     private boolean inBody;
     private Long size; // Size in bytes, null if unknown
-    private String contentStatus; // AVAILABLE, MISSING,
+    private AttachmentContentStatusDTO contentStatus;
     private PayloadTypeDTO type;
     private PayloadProcessingStateDTO processingState;
     private String processingDetail;
@@ -62,11 +62,11 @@ public class AttachmentDTO implements Serializable {
         this.size = size;
     }
 
-    public String getContentStatus() {
+    public AttachmentContentStatusDTO getContentStatus() {
         return contentStatus;
     }
 
-    public void setContentStatus(String contentStatus) {
+    public void setContentStatus(AttachmentContentStatusDTO contentStatus) {
         this.contentStatus = contentStatus;
     }
 

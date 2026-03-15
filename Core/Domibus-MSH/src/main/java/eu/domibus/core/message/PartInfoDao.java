@@ -30,6 +30,12 @@ import java.util.stream.Collectors;
 public class PartInfoDao extends BasicDao<PartInfo> {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(PartInfoDao.class);
 
+    public enum PayloadStorageUpdateOutcome {
+        UPDATED,
+        SKIPPED_ALREADY_SUCCEEDED,
+        NOT_FOUND
+    }
+
     private final PartPropertyDao partPropertyDao;
     private final PartInfoStorageFieldsMapper partInfoStorageFieldsMapper;
 
@@ -137,6 +143,31 @@ public class PartInfoDao extends BasicDao<PartInfo> {
         partInfoStorageFieldsMapper.copyPayloadStorageFields(sourcePartInfo, managedPartInfo);
 
         return true;
+    }
+
+    /**
+     * Updates payload-storage fields while preserving terminal SUCCEEDED lifecycle state.
+     * A FAILED source state must not overwrite an already SUCCEEDED managed state.
+     */
+    @Transactional
+    public PayloadStorageUpdateOutcome updatePayloadStorageFieldsWithSucceededGuard(PartInfo sourcePartInfo) {
+        if (sourcePartInfo == null || sourcePartInfo.getEntityId() <= 0) {
+            return PayloadStorageUpdateOutcome.NOT_FOUND;
+        }
+
+        PartInfo managedPartInfo = em.find(PartInfo.class, sourcePartInfo.getEntityId());
+        if (managedPartInfo == null) {
+            return PayloadStorageUpdateOutcome.NOT_FOUND;
+        }
+
+        if (managedPartInfo.getProcessingState() == PayloadProcessingState.SUCCEEDED
+                && sourcePartInfo.getProcessingState() == PayloadProcessingState.FAILED) {
+            LOG.debug("Skip payload storage update for partInfoEntityId=[{}]: managed state is already SUCCEEDED", sourcePartInfo.getEntityId());
+            return PayloadStorageUpdateOutcome.SKIPPED_ALREADY_SUCCEEDED;
+        }
+
+        partInfoStorageFieldsMapper.copyPayloadStorageFields(sourcePartInfo, managedPartInfo);
+        return PayloadStorageUpdateOutcome.UPDATED;
     }
 
     private void setPartProperties(PartInfo partInfo) {

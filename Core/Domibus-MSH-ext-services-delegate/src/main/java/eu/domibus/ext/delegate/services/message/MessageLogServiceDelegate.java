@@ -14,6 +14,7 @@ import eu.domibus.common.ErrorResult;
 import eu.domibus.common.MSHRole;
 import eu.domibus.ext.delegate.mapper.MessageLogExtMapper;
 import eu.domibus.ext.domain.AttachmentDTO;
+import eu.domibus.ext.domain.AttachmentContentStatusDTO;
 import eu.domibus.ext.domain.MessageErrorDTO;
 import eu.domibus.ext.domain.PayloadProcessingStateDTO;
 import eu.domibus.ext.domain.PayloadTypeDTO;
@@ -315,16 +316,13 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
                 payload.getDescription().getValue() : null);
         attachment.setInBody(payload.isInBody());
 
-        // Calculate content status based on payload availability
-        // Simplified logic: check if DataHandler has content
-        // Future enhancement: check PartInfo.binaryData, fileName, file existence
-        String status = determineContentStatus(payload);
-        attachment.setContentStatus(status);
-        PayloadType payloadType = resolvePayloadType(payload, status);
-        PayloadProcessingState payloadProcessingState = resolvePayloadProcessingState(status);
+        PayloadType payloadType = resolvePayloadType(payload);
+        PayloadProcessingState payloadProcessingState = resolvePayloadProcessingState(payload, payloadType);
+
         attachment.setType(payloadType != null ? PayloadTypeDTO.valueOf(payloadType.name()) : null);
         attachment.setProcessingState(payloadProcessingState != null ? PayloadProcessingStateDTO.valueOf(payloadProcessingState.name()) : null);
         attachment.setProcessingDetail(resolveProcessingDetail(payloadType, payloadProcessingState));
+        attachment.setContentStatus(determineLegacyContentStatus(payloadType, payloadProcessingState));
 
         return attachment;
     }
@@ -393,47 +391,27 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
         }
     }
 
-    /**
-     * Determine content status for an attachment payload.
-     * Returns "AVAILABLE" if content is present, "MISSING" otherwise.
-     * <p>
-     * Note: This is a simplified implementation for now.
-     * Future enhancement: access PartInfo entity to check:
-     * - binaryData != null → AVAILABLE (DATABASE mode)
-     * - fileName with FILE_SYSTEM_SPI → check file existence
-     * - Custom SPI → delegate to SPI for status check
-     */
-    private String determineContentStatus(Submission.Payload payload) {
-        try {
-            // Check if DataHandler has content available
-            if (payload.getPayloadDatahandler() != null) {
-                // Try to access the content to verify it's actually available
-                // If DataHandler exists, assume content is available
-                return "AVAILABLE";
-            }
-            // No DataHandler means content is missing
-            return "MISSING";
-        } catch (Exception e) {
-            LOG.warn("Error checking content status for payload [{}]: {}",
-                    payload.getContentId(), e.getMessage());
-            return "MISSING";
-        }
-    }
-
-    private PayloadType resolvePayloadType(Submission.Payload payload, String status) {
+    private PayloadType resolvePayloadType(Submission.Payload payload) {
         if (payload.getFilepath() != null && !payload.getFilepath().isEmpty()) {
             return PayloadType.FILE_REFERENCE;
         }
-        if ("AVAILABLE".equals(status)) {
+
+        if (payload.getPayloadDatahandler() != null) {
             return PayloadType.INLINE;
         }
+
         return PayloadType.MANUAL_UPLOAD;
     }
 
-    private PayloadProcessingState resolvePayloadProcessingState(String status) {
-        if ("AVAILABLE".equals(status)) {
+    private PayloadProcessingState resolvePayloadProcessingState(Submission.Payload payload, PayloadType payloadType) {
+        if (payload == null || payloadType == null) {
+            return null;
+        }
+
+        if (payload.getPayloadDatahandler() != null) {
             return PayloadProcessingState.SUCCEEDED;
         }
+
         return PayloadProcessingState.NOT_STARTED;
     }
 
@@ -493,68 +471,56 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
         attachment.setProcessingDetail(partInfo.getProcessingDetail());
 
         // Derive legacy content status from (payloadType, payloadProcessingState) with deterministic fallback.
-        String status = determineLegacyContentStatus(partInfo);
+        AttachmentContentStatusDTO status = determineLegacyContentStatus(partInfo);
         attachment.setContentStatus(status);
 
         return attachment;
     }
 
-    /**
-     * Determine content status from PartInfo entity.
-     * Returns "AVAILABLE" if content is present, "MISSING" otherwise.
-     */
-    private String determineContentStatus(PartInfo partInfo) {
-        try {
-            // Check if binary data exists (DATABASE mode)
-            if (partInfo.getBinaryData() != null && partInfo.getBinaryData().length > 0) {
-                return "AVAILABLE";
-            }
-
-            // Check if file exists (FILE_SYSTEM mode)
-            if (partInfo.getFileName() != null && !partInfo.getFileName().isEmpty()) {
-                // File exists in a file system
-                return "AVAILABLE";
-            }
-
-            // No content available
-            return "MISSING";
-        } catch (Exception e) {
-            LOG.warn("Error checking content status for PartInfo [{}]: {}",
-                    partInfo.getHref(), e.getMessage());
-            return "MISSING";
-        }
+    private AttachmentContentStatusDTO determineLegacyContentStatus(PartInfo partInfo) {
+        return determineLegacyContentStatus(partInfo.getType(), partInfo.getProcessingState());
     }
 
-    private String determineLegacyContentStatus(PartInfo partInfo) {
-        PayloadType payloadType = partInfo.getType();
-        PayloadProcessingState processingState = partInfo.getProcessingState();
-
-        if (payloadType == null || processingState == null) {
-            return determineContentStatus(partInfo);
-        }
+    private AttachmentContentStatusDTO determineLegacyContentStatus(PayloadType payloadType, PayloadProcessingState processingState) {
 
         if (processingState == PayloadProcessingState.SUCCEEDED) {
-            return "AVAILABLE";
+            return AttachmentContentStatusDTO.AVAILABLE;
         }
 
-        if (payloadType == PayloadType.MANUAL_UPLOAD) {
-            if (processingState == PayloadProcessingState.IN_PROGRESS) {
-                return "UPLOADING";
-            }
-            if (processingState == PayloadProcessingState.FAILED) {
-                return "UPLOAD_FAILED";
-            }
-            return "MISSING";
+        if (payloadType == null) {
+            return null;
         }
 
-        if (payloadType == PayloadType.FILE_REFERENCE) {
-            if (processingState == PayloadProcessingState.FAILED) {
-                return "DOWNLOAD_FAILED";
-            }
-            return "DOWNLOADING";
+        if (processingState == PayloadProcessingState.IN_PROGRESS) {
+            return switch (payloadType) {
+                case MANUAL_UPLOAD -> AttachmentContentStatusDTO.UPLOADING;
+                case FILE_REFERENCE -> AttachmentContentStatusDTO.DOWNLOADING;
+                default -> null;
+            };
         }
 
-        return determineContentStatus(partInfo);
+        if (processingState == PayloadProcessingState.FAILED) {
+            return switch (payloadType) {
+                case MANUAL_UPLOAD -> AttachmentContentStatusDTO.UPLOAD_FAILED;
+                case FILE_REFERENCE -> AttachmentContentStatusDTO.DOWNLOAD_FAILED;
+                default -> null;
+            };
+        }
+
+        if (processingState == PayloadProcessingState.NOT_STARTED) {
+            return switch (payloadType) {
+                case FILE_REFERENCE -> AttachmentContentStatusDTO.DOWNLOADING;
+                case MANUAL_UPLOAD -> AttachmentContentStatusDTO.MISSING;
+                default -> null;
+            };
+        }
+
+        return switch (payloadType) {
+            case INLINE -> AttachmentContentStatusDTO.AVAILABLE;
+            case FILE_REFERENCE -> AttachmentContentStatusDTO.DOWNLOADING;
+            case MANUAL_UPLOAD -> AttachmentContentStatusDTO.MISSING;
+            default -> null;
+        };
     }
 
     /**

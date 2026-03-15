@@ -10,6 +10,7 @@ import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.common.MessageDaoTestUtil;
 import eu.domibus.ext.domain.AttachmentDTO;
+import eu.domibus.ext.domain.AttachmentContentStatusDTO;
 import eu.domibus.ext.domain.PayloadProcessingStateDTO;
 import eu.domibus.ext.domain.PayloadTypeDTO;
 import eu.domibus.ext.domain.messagelog.MessageLogDTO;
@@ -145,12 +146,12 @@ public class MessageLogServiceDelegateIT extends AbstractTomcatTestIT {
             Assertions.assertEquals(PayloadTypeDTO.MANUAL_UPLOAD, manual.get().getType());
             Assertions.assertEquals(PayloadProcessingStateDTO.FAILED, manual.get().getProcessingState());
             Assertions.assertEquals("Manual upload failed", manual.get().getProcessingDetail());
-            Assertions.assertEquals("UPLOAD_FAILED", manual.get().getContentStatus());
+            Assertions.assertEquals(AttachmentContentStatusDTO.UPLOAD_FAILED, manual.get().getContentStatus());
 
             Assertions.assertEquals(PayloadTypeDTO.FILE_REFERENCE, ref.get().getType());
             Assertions.assertEquals(PayloadProcessingStateDTO.IN_PROGRESS, ref.get().getProcessingState());
             Assertions.assertEquals("File reference download started", ref.get().getProcessingDetail());
-            Assertions.assertEquals("DOWNLOADING", ref.get().getContentStatus());
+            Assertions.assertEquals(AttachmentContentStatusDTO.DOWNLOADING, ref.get().getContentStatus());
         } finally {
             messageDaoTestUtil.deleteMessages(Longs.asList(messageWithAttachments.getEntityId()));
         }
@@ -188,7 +189,7 @@ public class MessageLogServiceDelegateIT extends AbstractTomcatTestIT {
             Assertions.assertEquals(PayloadTypeDTO.FILE_REFERENCE, attachment.getType());
             Assertions.assertEquals(PayloadProcessingStateDTO.FAILED, attachment.getProcessingState());
             Assertions.assertEquals("Reference download failed", attachment.getProcessingDetail());
-            Assertions.assertEquals("DOWNLOAD_FAILED", attachment.getContentStatus());
+            Assertions.assertEquals(AttachmentContentStatusDTO.DOWNLOAD_FAILED, attachment.getContentStatus());
         } finally {
             messageDaoTestUtil.deleteMessages(Longs.asList(messageWithAttachment.getEntityId()));
         }

@@ -3,6 +3,7 @@ package eu.domibus.core.payload;
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.PartProperty;
 import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.Payload;
 import eu.domibus.common.model.configuration.PayloadProfile;
@@ -32,6 +33,9 @@ class PayloadProfileValidatorTest {
 
     @Tested
     PayloadProfileValidator payloadProfileValidator;
+
+    @Injectable
+    PartInfoService partInfoService;
 
     UserMessage userMessage;
 

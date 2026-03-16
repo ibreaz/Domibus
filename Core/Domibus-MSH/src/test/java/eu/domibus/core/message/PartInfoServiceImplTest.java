@@ -308,6 +308,58 @@ public class PartInfoServiceImplTest {
         Assertions.assertTrue(partInfoService.hasMissingContent(partInfo));
     }
 
+    @Test
+    void payloadLifecycleProgressiveFlow_fileReference_positiveAndNegative() {
+        PartInfo partInfo = new PartInfo();
+
+        PayloadProcessingSupport.apply(partInfo, PayloadType.FILE_REFERENCE, PayloadProcessingState.NOT_STARTED);
+        Assertions.assertEquals(PayloadType.FILE_REFERENCE, partInfo.getType());
+        Assertions.assertEquals(PayloadProcessingState.NOT_STARTED, partInfo.getProcessingState());
+        Assertions.assertEquals("Waiting for file-reference processing", partInfo.getProcessingDetail());
+        Assertions.assertTrue(partInfoService.hasMissingContent(partInfo));
+
+        PayloadProcessingSupport.apply(partInfo, PayloadType.FILE_REFERENCE, PayloadProcessingState.IN_PROGRESS);
+        Assertions.assertEquals(PayloadProcessingState.IN_PROGRESS, partInfo.getProcessingState());
+        Assertions.assertEquals("File reference download started", partInfo.getProcessingDetail());
+        Assertions.assertTrue(partInfoService.hasMissingContent(partInfo));
+
+        PayloadProcessingSupport.apply(partInfo, PayloadType.FILE_REFERENCE, PayloadProcessingState.SUCCEEDED);
+        Assertions.assertEquals(PayloadProcessingState.SUCCEEDED, partInfo.getProcessingState());
+        Assertions.assertEquals("Payload processed successfully", partInfo.getProcessingDetail());
+        Assertions.assertFalse(partInfoService.hasMissingContent(partInfo));
+
+        PayloadProcessingSupport.apply(partInfo, PayloadType.FILE_REFERENCE, PayloadProcessingState.FAILED, "Reference download failed");
+        Assertions.assertEquals(PayloadProcessingState.FAILED, partInfo.getProcessingState());
+        Assertions.assertEquals("Reference download failed", partInfo.getProcessingDetail());
+        Assertions.assertTrue(partInfoService.hasMissingContent(partInfo));
+    }
+
+    @Test
+    void payloadLifecycleProgressiveFlow_manualUpload_positiveAndNegative() {
+        PartInfo partInfo = new PartInfo();
+
+        PayloadProcessingSupport.apply(partInfo, PayloadType.MANUAL_UPLOAD, PayloadProcessingState.NOT_STARTED);
+        Assertions.assertEquals(PayloadType.MANUAL_UPLOAD, partInfo.getType());
+        Assertions.assertEquals(PayloadProcessingState.NOT_STARTED, partInfo.getProcessingState());
+        Assertions.assertEquals("Waiting for attachment upload", partInfo.getProcessingDetail());
+        Assertions.assertTrue(partInfoService.hasMissingContent(partInfo));
+
+        PayloadProcessingSupport.apply(partInfo, PayloadType.MANUAL_UPLOAD, PayloadProcessingState.IN_PROGRESS);
+        Assertions.assertEquals(PayloadProcessingState.IN_PROGRESS, partInfo.getProcessingState());
+        Assertions.assertEquals("Attachment upload in progress", partInfo.getProcessingDetail());
+        Assertions.assertTrue(partInfoService.hasMissingContent(partInfo));
+
+        PayloadProcessingSupport.apply(partInfo, PayloadType.MANUAL_UPLOAD, PayloadProcessingState.SUCCEEDED);
+        Assertions.assertEquals(PayloadProcessingState.SUCCEEDED, partInfo.getProcessingState());
+        Assertions.assertEquals("Payload processed successfully", partInfo.getProcessingDetail());
+        Assertions.assertFalse(partInfoService.hasMissingContent(partInfo));
+
+        PayloadProcessingSupport.apply(partInfo, PayloadType.MANUAL_UPLOAD, PayloadProcessingState.FAILED, "Manual upload failed");
+        Assertions.assertEquals(PayloadProcessingState.FAILED, partInfo.getProcessingState());
+        Assertions.assertEquals("Manual upload failed", partInfo.getProcessingDetail());
+        Assertions.assertTrue(partInfoService.hasMissingContent(partInfo));
+    }
+
     private PartInfo getPartInfo(String name, String value) {
         return getPartInfo(name, value, null);
     }

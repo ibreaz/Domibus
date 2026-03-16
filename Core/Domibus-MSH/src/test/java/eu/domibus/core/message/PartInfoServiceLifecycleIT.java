@@ -88,17 +88,17 @@ public class PartInfoServiceLifecycleIT {
         when(fixture.partInfoDao.findPartInfoByUserMessageEntityIdAndCid(101L, "cid:file-ref-positive")).thenReturn(partInfo);
         when(fixture.partInfoDao.updatePayloadStorageFields(any(PartInfo.class))).thenReturn(true);
 
-        fixture.partInfoService.updatePayloadProcessingState(101L, "file-ref-positive", PayloadType.FILE_REFERENCE, PayloadProcessingState.NOT_STARTED, null);
-        Assertions.assertEquals(PayloadType.FILE_REFERENCE, partInfo.getType());
+        fixture.partInfoService.updatePayloadProcessingState(101L, "file-ref-positive", PayloadType.REFERENCE, PayloadProcessingState.NOT_STARTED, null);
+        Assertions.assertEquals(PayloadType.REFERENCE, partInfo.getType());
         Assertions.assertEquals(PayloadProcessingState.NOT_STARTED, partInfo.getProcessingState());
         Assertions.assertEquals("Waiting for file-reference processing", partInfo.getProcessingDetail());
 
-        fixture.partInfoService.updatePayloadProcessingState(101L, "file-ref-positive", PayloadType.FILE_REFERENCE, PayloadProcessingState.IN_PROGRESS, null);
+        fixture.partInfoService.updatePayloadProcessingState(101L, "file-ref-positive", PayloadType.REFERENCE, PayloadProcessingState.IN_PROGRESS, null);
         Assertions.assertEquals(PayloadProcessingState.IN_PROGRESS, partInfo.getProcessingState());
         Assertions.assertEquals("File reference download started", partInfo.getProcessingDetail());
 
-        fixture.partInfoService.updatePayloadProcessingState(101L, "file-ref-positive", PayloadType.FILE_REFERENCE, PayloadProcessingState.SUCCEEDED, null);
-        Assertions.assertEquals(PayloadProcessingState.SUCCEEDED, partInfo.getProcessingState());
+        fixture.partInfoService.updatePayloadProcessingState(101L, "file-ref-positive", PayloadType.REFERENCE, PayloadProcessingState.COMPLETED, null);
+        Assertions.assertEquals(PayloadProcessingState.COMPLETED, partInfo.getProcessingState());
         Assertions.assertEquals("Payload processed successfully", partInfo.getProcessingDetail());
 
         verify(fixture.partInfoDao, atLeastOnce()).findPartInfoByUserMessageEntityIdAndCid(eq(101L), eq("cid:file-ref-positive"));
@@ -112,11 +112,11 @@ public class PartInfoServiceLifecycleIT {
         when(fixture.partInfoDao.findPartInfoByUserMessageEntityIdAndCid(102L, "cid:file-ref-negative")).thenReturn(partInfo);
         when(fixture.partInfoDao.updatePayloadStorageFields(any(PartInfo.class))).thenReturn(true);
 
-        fixture.partInfoService.updatePayloadProcessingState(102L, "file-ref-negative", PayloadType.FILE_REFERENCE, PayloadProcessingState.NOT_STARTED, null);
-        fixture.partInfoService.updatePayloadProcessingState(102L, "file-ref-negative", PayloadType.FILE_REFERENCE, PayloadProcessingState.IN_PROGRESS, null);
-        fixture.partInfoService.updatePayloadProcessingState(102L, "file-ref-negative", PayloadType.FILE_REFERENCE, PayloadProcessingState.FAILED, "Reference download failed");
+        fixture.partInfoService.updatePayloadProcessingState(102L, "file-ref-negative", PayloadType.REFERENCE, PayloadProcessingState.NOT_STARTED, null);
+        fixture.partInfoService.updatePayloadProcessingState(102L, "file-ref-negative", PayloadType.REFERENCE, PayloadProcessingState.IN_PROGRESS, null);
+        fixture.partInfoService.updatePayloadProcessingState(102L, "file-ref-negative", PayloadType.REFERENCE, PayloadProcessingState.FAILED, "Reference download failed");
 
-        Assertions.assertEquals(PayloadType.FILE_REFERENCE, partInfo.getType());
+        Assertions.assertEquals(PayloadType.REFERENCE, partInfo.getType());
         Assertions.assertEquals(PayloadProcessingState.FAILED, partInfo.getProcessingState());
         Assertions.assertEquals("Reference download failed", partInfo.getProcessingDetail());
     }
@@ -135,8 +135,8 @@ public class PartInfoServiceLifecycleIT {
         fixture.partInfoService.updatePayloadProcessingState(103L, "manual-upload", PayloadType.MANUAL_UPLOAD, PayloadProcessingState.IN_PROGRESS, null);
         Assertions.assertEquals("Attachment upload in progress", partInfo.getProcessingDetail());
 
-        fixture.partInfoService.updatePayloadProcessingState(103L, "manual-upload", PayloadType.MANUAL_UPLOAD, PayloadProcessingState.SUCCEEDED, null);
-        Assertions.assertEquals(PayloadProcessingState.SUCCEEDED, partInfo.getProcessingState());
+        fixture.partInfoService.updatePayloadProcessingState(103L, "manual-upload", PayloadType.MANUAL_UPLOAD, PayloadProcessingState.COMPLETED, null);
+        Assertions.assertEquals(PayloadProcessingState.COMPLETED, partInfo.getProcessingState());
         Assertions.assertEquals("Payload processed successfully", partInfo.getProcessingDetail());
 
         fixture.partInfoService.updatePayloadProcessingState(103L, "manual-upload", PayloadType.MANUAL_UPLOAD, PayloadProcessingState.FAILED, "Manual upload failed");

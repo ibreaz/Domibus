@@ -94,7 +94,7 @@ public class PartInfoDao extends BasicDao<PartInfo> {
 
     /**
      * Counts PartInfo entries that still have missing payload content for a message.
-     * Payloads are considered missing until processingState becomes SUCCEEDED.
+     * Payloads are considered missing until processingState becomes COMPLETED.
      */
     public long countMissingContentByUserMessageEntityId(final Long userMessageEntityId) {
         final TypedQuery<Long> query = this.em.createNamedQuery("PartInfo.countMissingContentByUserMessageEntityId", Long.class);
@@ -146,8 +146,8 @@ public class PartInfoDao extends BasicDao<PartInfo> {
     }
 
     /**
-     * Updates payload-storage fields while preserving terminal SUCCEEDED lifecycle state.
-     * A FAILED source state must not overwrite an already SUCCEEDED managed state.
+     * Updates payload-storage fields while preserving terminal COMPLETED lifecycle state.
+     * A FAILED source state must not overwrite an already COMPLETED managed state.
      */
     @Transactional
     public PayloadStorageUpdateOutcome updatePayloadStorageFieldsWithSucceededGuard(PartInfo sourcePartInfo) {
@@ -160,9 +160,9 @@ public class PartInfoDao extends BasicDao<PartInfo> {
             return PayloadStorageUpdateOutcome.NOT_FOUND;
         }
 
-        if (managedPartInfo.getProcessingState() == PayloadProcessingState.SUCCEEDED
+        if (managedPartInfo.getProcessingState() == PayloadProcessingState.COMPLETED
                 && sourcePartInfo.getProcessingState() == PayloadProcessingState.FAILED) {
-            LOG.debug("Skip payload storage update for partInfoEntityId=[{}]: managed state is already SUCCEEDED", sourcePartInfo.getEntityId());
+            LOG.debug("Skip payload storage update for partInfoEntityId=[{}]: managed state is already COMPLETED", sourcePartInfo.getEntityId());
             return PayloadStorageUpdateOutcome.SKIPPED_ALREADY_SUCCEEDED;
         }
 

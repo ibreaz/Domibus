@@ -6,5 +6,5 @@ package eu.domibus.ext.domain;
 public enum PayloadTypeDTO {
     INLINE,
     MANUAL_UPLOAD,
-    FILE_REFERENCE
+    REFERENCE
 }

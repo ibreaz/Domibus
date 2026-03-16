@@ -8,7 +8,7 @@ package eu.domibus.common;
  * <p>This event is fired in the following scenarios:</p>
  * <ul>
  *   <li>Upload failure: when backend plugin fails to upload attachment content (payloadType=MANUAL_UPLOAD)</li>
- *   <li>Download failure: when Domibus fails to download content from HTTP/file reference (payloadType=FILE_REFERENCE)</li>
+ *   <li>Download failure: when Domibus fails to download content from HTTP/file reference (payloadType=REFERENCE)</li>
  * </ul>
  * 
  * @author Ion Perpegel
@@ -31,7 +31,7 @@ public class PayloadProcessingFailedEvent extends PayloadAbstractEvent {
      * @param messageId the AS4 message ID
      * @param cid the content ID of the failed attachment
      * @param errorMessage detailed error message describing the failure
-     * @param payloadType the type of payload operation that failed (MANUAL_UPLOAD or FILE_REFERENCE)
+     * @param payloadType the type of payload operation that failed (MANUAL_UPLOAD or REFERENCE)
      */
     public PayloadProcessingFailedEvent(String messageId, String cid, String errorMessage, PayloadType payloadType) {
         this.messageId = messageId;
@@ -58,7 +58,7 @@ public class PayloadProcessingFailedEvent extends PayloadAbstractEvent {
 
     /**
      * Gets the payload type that failed.
-     * @return the payload type (MANUAL_UPLOAD for upload failure, FILE_REFERENCE for download failure)
+     * @return the payload type (MANUAL_UPLOAD for upload failure, REFERENCE for download failure)
      */
     public PayloadType getPayloadType() {
         return payloadType;

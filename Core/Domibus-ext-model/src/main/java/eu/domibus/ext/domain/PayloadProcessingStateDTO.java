@@ -6,6 +6,6 @@ package eu.domibus.ext.domain;
 public enum PayloadProcessingStateDTO {
     NOT_STARTED,
     IN_PROGRESS,
-    SUCCEEDED,
+    COMPLETED,
     FAILED
 }

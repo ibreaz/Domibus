@@ -133,7 +133,7 @@ public class UserMessageDefaultFactory implements UserMessageFactory {
         partInfo.setLength(splitAndJoinFragmentMetadata.getBytesLength());
         partInfo.setMime(mimeType);
         partInfo.setPayloadManagerSPI(payloadManagerSpiForCurrentDomainIdentifier);
-        PayloadProcessingSupport.apply(partInfo, eu.domibus.api.model.PayloadType.INLINE, eu.domibus.api.model.PayloadProcessingState.SUCCEEDED);
+        PayloadProcessingSupport.apply(partInfo, eu.domibus.api.model.PayloadType.INLINE, eu.domibus.api.model.PayloadProcessingState.COMPLETED);
 
         PartProperty partProperty = partPropertyDictionaryService.findOrCreatePartProperty(Property.MIME_TYPE, mimeType, null);
         Set<PartProperty> partProperties = new HashSet<>();

@@ -106,7 +106,7 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
         LOG.info("Scheduling async download for messageId=[{}], contentId=[{}], messageEntityId=[{}], attachmentEntityId=[{}] from URL=[{}]",
                 messageId, contentId, messageEntityId, attachmentEntityId, sourceUrl);
 
-        partInfoService.updatePayloadProcessingState(messageEntityId, contentId, PayloadType.FILE_REFERENCE, PayloadProcessingState.IN_PROGRESS,
+        partInfoService.updatePayloadProcessingState(messageEntityId, contentId, PayloadType.REFERENCE, PayloadProcessingState.IN_PROGRESS,
             "File reference download started");
 
         // Send PayloadSubmittedEvent with downloadStatus=STARTED
@@ -289,14 +289,14 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
                         contentId,
                         inputStream,
                         contentType,
-                        PayloadType.FILE_REFERENCE);
+                        PayloadType.REFERENCE);
             }
 
         } catch (Exception e) {
             LOG.error("Failed to download payload from URL=[{}] for messageId=[{}], contentId=[{}], messageEntityId=[{}], attachmentEntityId=[{}]",
                     sourceUrl, messageId, contentId, messageEntityId, attachmentEntityId, e);
 
-                partInfoService.updatePayloadProcessingState(messageEntityId, contentId, PayloadType.FILE_REFERENCE, PayloadProcessingState.FAILED,
+                partInfoService.updatePayloadProcessingState(messageEntityId, contentId, PayloadType.REFERENCE, PayloadProcessingState.FAILED,
                     e.getMessage());
 
             String errorDetail = String.format("Failed to download attachment from URL [%s]: %s", sourceUrl, e.getMessage());
@@ -353,8 +353,8 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
             LOG.debug("Sending PayloadSubmittedEvent for async download start: messageId=[{}], contentId=[{}]",
                     messageId, contentId);
 
-            // Send event through BackendNotificationService with FILE_REFERENCE type
-            backendNotificationService.notifyPayloadSubmitted(userMessage, sourceUrl, partInfo, backendName, asyncNotif, PayloadType.FILE_REFERENCE);
+            // Send event through BackendNotificationService with REFERENCE type
+            backendNotificationService.notifyPayloadSubmitted(userMessage, sourceUrl, partInfo, backendName, asyncNotif, PayloadType.REFERENCE);
 
         } catch (RuntimeException e) {
             LOG.warn("Failed to send PayloadSubmittedEvent for download start: messageId=[{}], contentId=[{}]",
@@ -385,9 +385,9 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
             LOG.debug("Sending PayloadProcessingFailedEvent for failed download: messageId=[{}], contentId=[{}], error=[{}]",
                     messageId, contentId, errorMessage);
 
-            // Send new PayloadProcessingFailedEvent with FILE_REFERENCE type for download failure
+            // Send new PayloadProcessingFailedEvent with REFERENCE type for download failure
             backendNotificationService.notifyPayloadProcessingFailed(
-                    userMessage, contentId, errorMessage, PayloadType.FILE_REFERENCE, backendName, false);
+                    userMessage, contentId, errorMessage, PayloadType.REFERENCE, backendName, false);
 
             LOG.info("PayloadProcessingFailedEvent sent successfully for download failure: messageId=[{}], contentId=[{}]",
                     messageId, contentId);

@@ -27,7 +27,7 @@ public final class PayloadProcessingSupport {
             return null;
         }
 
-        if (state == PayloadProcessingState.SUCCEEDED) {
+        if (state == PayloadProcessingState.COMPLETED) {
             return "Payload processed successfully";
         }
 
@@ -36,7 +36,7 @@ public final class PayloadProcessingSupport {
         }
 
         if (state == PayloadProcessingState.NOT_STARTED) {
-            if (payloadType == PayloadType.FILE_REFERENCE) {
+            if (payloadType == PayloadType.REFERENCE) {
                 return "Waiting for file-reference processing";
             }
             if (payloadType == PayloadType.MANUAL_UPLOAD) {
@@ -46,7 +46,7 @@ public final class PayloadProcessingSupport {
         }
 
         if (state == PayloadProcessingState.IN_PROGRESS) {
-            if (payloadType == PayloadType.FILE_REFERENCE) {
+            if (payloadType == PayloadType.REFERENCE) {
                 return "File reference download started";
             }
             if (payloadType == PayloadType.MANUAL_UPLOAD) {

@@ -393,7 +393,7 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
 
     private PayloadType resolvePayloadType(Submission.Payload payload) {
         if (payload.getFilepath() != null && !payload.getFilepath().isEmpty()) {
-            return PayloadType.FILE_REFERENCE;
+            return PayloadType.REFERENCE;
         }
 
         if (payload.getPayloadDatahandler() != null) {
@@ -409,7 +409,7 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
         }
 
         if (payload.getPayloadDatahandler() != null) {
-            return PayloadProcessingState.SUCCEEDED;
+            return PayloadProcessingState.COMPLETED;
         }
 
         return PayloadProcessingState.NOT_STARTED;
@@ -483,7 +483,7 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
 
     private AttachmentContentStatusDTO determineLegacyContentStatus(PayloadType payloadType, PayloadProcessingState processingState) {
 
-        if (processingState == PayloadProcessingState.SUCCEEDED) {
+        if (processingState == PayloadProcessingState.COMPLETED) {
             return AttachmentContentStatusDTO.AVAILABLE;
         }
 
@@ -494,7 +494,7 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
         if (processingState == PayloadProcessingState.IN_PROGRESS) {
             return switch (payloadType) {
                 case MANUAL_UPLOAD -> AttachmentContentStatusDTO.UPLOADING;
-                case FILE_REFERENCE -> AttachmentContentStatusDTO.DOWNLOADING;
+                case REFERENCE -> AttachmentContentStatusDTO.DOWNLOADING;
                 default -> null;
             };
         }
@@ -502,14 +502,14 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
         if (processingState == PayloadProcessingState.FAILED) {
             return switch (payloadType) {
                 case MANUAL_UPLOAD -> AttachmentContentStatusDTO.UPLOAD_FAILED;
-                case FILE_REFERENCE -> AttachmentContentStatusDTO.DOWNLOAD_FAILED;
+                case REFERENCE -> AttachmentContentStatusDTO.DOWNLOAD_FAILED;
                 default -> null;
             };
         }
 
         if (processingState == PayloadProcessingState.NOT_STARTED) {
             return switch (payloadType) {
-                case FILE_REFERENCE -> AttachmentContentStatusDTO.DOWNLOADING;
+                case REFERENCE -> AttachmentContentStatusDTO.DOWNLOADING;
                 case MANUAL_UPLOAD -> AttachmentContentStatusDTO.MISSING;
                 default -> null;
             };
@@ -517,7 +517,7 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
 
         return switch (payloadType) {
             case INLINE -> AttachmentContentStatusDTO.AVAILABLE;
-            case FILE_REFERENCE -> AttachmentContentStatusDTO.DOWNLOADING;
+            case REFERENCE -> AttachmentContentStatusDTO.DOWNLOADING;
             case MANUAL_UPLOAD -> AttachmentContentStatusDTO.MISSING;
             default -> null;
         };

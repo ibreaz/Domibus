@@ -20,7 +20,7 @@ public enum PayloadProcessingState {
     /**
      * Processing completed successfully.
      */
-    SUCCEEDED,
+    COMPLETED,
 
     /**
      * Processing failed.

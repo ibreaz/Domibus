@@ -286,14 +286,14 @@ public class SubmissionAS4Transformer implements MessageTransformer<Submission> 
             return PayloadType.INLINE;
         }
         if (StringUtils.isNotBlank(payload.getFilepath())) {
-            return PayloadType.FILE_REFERENCE;
+            return PayloadType.REFERENCE;
         }
         return PayloadType.MANUAL_UPLOAD;
     }
 
     private PayloadProcessingState resolveInitialPayloadProcessingState(Submission.Payload payload) {
         if (payload.getPayloadDatahandler() != null) {
-            return PayloadProcessingState.SUCCEEDED;
+            return PayloadProcessingState.COMPLETED;
         }
         return PayloadProcessingState.NOT_STARTED;
     }

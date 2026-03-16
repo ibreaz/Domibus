@@ -222,12 +222,12 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
             // PayloadSubmittedEvent ownership:
             // - INLINE: emitted here (submission path)
             // - MANUAL_UPLOAD: emitted here (upload request path)
-            // - FILE_REFERENCE: emitted by AsyncPayloadDownloadServiceImpl when async download starts
-            //   (skip here to avoid duplicate PayloadSubmittedEvent for FILE_REFERENCE)
-            if (internalPayloadType != eu.domibus.api.model.PayloadType.FILE_REFERENCE) {
+            // - REFERENCE: emitted by AsyncPayloadDownloadServiceImpl when async download starts
+            //   (skip here to avoid duplicate PayloadSubmittedEvent for REFERENCE)
+            if (internalPayloadType != eu.domibus.api.model.PayloadType.REFERENCE) {
                 backendNotificationService.notifyPayloadSubmitted(userMessage, originalFileName, partInfo, backendName, legConfiguration.isAsyncNotification(), internalPayloadType);
             } else {
-                LOG.debug("Skipping PayloadSubmittedEvent for FILE_REFERENCE - async download service will emit it");
+                LOG.debug("Skipping PayloadSubmittedEvent for REFERENCE - async download service will emit it");
             }
 
             final boolean storedInDatabase = domibusPayloadManagerSpiForCurrentDomain.arePayloadsStoredInDomibusDatabase();
@@ -248,14 +248,14 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
                 partInfo.setFileName(absolutePayloadLocation);
             }
             payloadPersistenceHelper.validatePayloadSize(partInfo, false);
-            eu.domibus.api.model.PayloadProcessingSupport.apply(partInfo, internalPayloadType, eu.domibus.api.model.PayloadProcessingState.SUCCEEDED);
+            eu.domibus.api.model.PayloadProcessingSupport.apply(partInfo, internalPayloadType, eu.domibus.api.model.PayloadProcessingState.COMPLETED);
             LOG.debug("Finished saving outgoing payload [{}] for file", partInfo.getHref());
         }
 
         // PayloadProcessedEvent ownership:
         // - INLINE: emitted here after payload is stored
         // - MANUAL_UPLOAD: emitted by PartInfoServiceImpl after DB commit
-        // - FILE_REFERENCE: emitted by PartInfoServiceImpl after DB commit
+        // - REFERENCE: emitted by PartInfoServiceImpl after DB commit
         //
         // This ensures one PayloadProcessedEvent per payload, emitted from the flow that owns
         // final status transition for that payload type.

@@ -572,7 +572,7 @@ public class PartInfoServiceImpl implements PartInfoService {
                     cid);
             payloadPersistence.storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, pluginPayloadType);
 
-            PayloadProcessingSupport.apply(partInfo, payloadType, PayloadProcessingState.SUCCEEDED);
+            PayloadProcessingSupport.apply(partInfo, payloadType, PayloadProcessingState.COMPLETED);
 
             boolean payloadStorageMetadataUpdated = partInfoDao.updatePayloadStorageFields(partInfo);
             if (!payloadStorageMetadataUpdated) {
@@ -582,9 +582,9 @@ public class PartInfoServiceImpl implements PartInfoService {
             LOG.debug("Successfully stored payload content using native Domibus flow: length=[{}], encrypted=[{}]",
                     partInfo.getLength(), partInfo.getEncrypted());
 
-            // Send PayloadProcessedEvent for MANUAL_UPLOAD and FILE_REFERENCE
+            // Send PayloadProcessedEvent for MANUAL_UPLOAD and REFERENCE
             // For INLINE payloads, notification was already sent by PayloadPersistenceImpl
-            if (payloadType == PayloadType.MANUAL_UPLOAD || payloadType == PayloadType.FILE_REFERENCE) {
+            if (payloadType == PayloadType.MANUAL_UPLOAD || payloadType == PayloadType.REFERENCE) {
                 boolean asyncNotif = legConfiguration != null && BooleanUtils.toBoolean(legConfiguration.isAsyncNotification());
                 backendNotificationService.notifyPayloadProcessed(userMessage, null, partInfo, backendName, asyncNotif, payloadType);
                 LOG.debug("Sent PayloadProcessedEvent for {} after DB commit", payloadType);
@@ -649,7 +649,7 @@ public class PartInfoServiceImpl implements PartInfoService {
         if (partInfo == null) {
             return false;
         }
-        return partInfo.getProcessingState() != PayloadProcessingState.SUCCEEDED;
+        return partInfo.getProcessingState() != PayloadProcessingState.COMPLETED;
     }
 
     /**

@@ -125,7 +125,7 @@ public class MessageLogServiceDelegateIT extends AbstractTomcatTestIT {
             partInfoService.updatePayloadProcessingState(messageEntityId, "cid:manual-1",
                 PayloadType.MANUAL_UPLOAD, PayloadProcessingState.FAILED, "Manual upload failed");
             partInfoService.updatePayloadProcessingState(messageEntityId, "cid:ref-1",
-                PayloadType.FILE_REFERENCE, PayloadProcessingState.IN_PROGRESS, "File reference download started");
+                PayloadType.REFERENCE, PayloadProcessingState.IN_PROGRESS, "File reference download started");
 
             MessageLogDTO result = messageLogServiceDelegate.getMessage(messageEntityId, Arrays.asList("payload_info"));
 
@@ -148,7 +148,7 @@ public class MessageLogServiceDelegateIT extends AbstractTomcatTestIT {
             Assertions.assertEquals("Manual upload failed", manual.get().getProcessingDetail());
             Assertions.assertEquals(AttachmentContentStatusDTO.UPLOAD_FAILED, manual.get().getContentStatus());
 
-            Assertions.assertEquals(PayloadTypeDTO.FILE_REFERENCE, ref.get().getType());
+            Assertions.assertEquals(PayloadTypeDTO.REFERENCE, ref.get().getType());
             Assertions.assertEquals(PayloadProcessingStateDTO.IN_PROGRESS, ref.get().getProcessingState());
             Assertions.assertEquals("File reference download started", ref.get().getProcessingDetail());
             Assertions.assertEquals(AttachmentContentStatusDTO.DOWNLOADING, ref.get().getContentStatus());
@@ -173,7 +173,7 @@ public class MessageLogServiceDelegateIT extends AbstractTomcatTestIT {
             partInfoService.updatePayloadProcessingState(
                     messageEntityId,
                     "cid:ref-failed-1",
-                    PayloadType.FILE_REFERENCE,
+                    PayloadType.REFERENCE,
                     PayloadProcessingState.FAILED,
                     "Reference download failed"
             );
@@ -186,7 +186,7 @@ public class MessageLogServiceDelegateIT extends AbstractTomcatTestIT {
 
             AttachmentDTO attachment = result.getAttachments().get(0);
             Assertions.assertEquals("cid:ref-failed-1", attachment.getContentId());
-            Assertions.assertEquals(PayloadTypeDTO.FILE_REFERENCE, attachment.getType());
+            Assertions.assertEquals(PayloadTypeDTO.REFERENCE, attachment.getType());
             Assertions.assertEquals(PayloadProcessingStateDTO.FAILED, attachment.getProcessingState());
             Assertions.assertEquals("Reference download failed", attachment.getProcessingDetail());
             Assertions.assertEquals(AttachmentContentStatusDTO.DOWNLOAD_FAILED, attachment.getContentStatus());

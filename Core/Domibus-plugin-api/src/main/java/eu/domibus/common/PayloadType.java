@@ -26,5 +26,5 @@ public enum PayloadType {
      * Payload content referenced by file path/URL, downloaded asynchronously.
      * Used when message submitted with file references instead of inline content.
      */
-    FILE_REFERENCE
+    REFERENCE
 }

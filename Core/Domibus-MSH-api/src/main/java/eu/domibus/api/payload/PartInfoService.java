@@ -73,7 +73,7 @@ public interface PartInfoService {
      * @param cid             The content ID (href) of the attachment
      * @param content         The payload content as input stream
      * @param mimeType        The MIME type of the payload
-     * @param payloadType     The type of payload operation (MANUAL_UPLOAD or FILE_REFERENCE)
+     * @param payloadType     The type of payload operation (MANUAL_UPLOAD or REFERENCE)
      * @since 5.2
      */
     void storePayloadContent(UserMessage userMessage, String cid, InputStream content, String mimeType, PayloadType payloadType);
@@ -91,7 +91,7 @@ public interface PartInfoService {
 
     /**
      * Returns true when payload content is still missing for the given part.
-        * Lifecycle state is authoritative: only SUCCEEDED means available.
+        * Lifecycle state is authoritative: only COMPLETED means available.
      * <p>
      * This is storage-agnostic and valid for DB, file system and external repositories.
      */
@@ -102,7 +102,7 @@ public interface PartInfoService {
      * Check if all payloads for a message have content uploaded.
      *
      * @param messageEntityId The internal Domibus message entity ID
-     * @return true if all payloads have lifecycle state {@code SUCCEEDED}, false otherwise
+     * @return true if all payloads have lifecycle state {@code COMPLETED}, false otherwise
      * @since 5.2
      */
     boolean areAllPayloadsUploaded(Long messageEntityId);

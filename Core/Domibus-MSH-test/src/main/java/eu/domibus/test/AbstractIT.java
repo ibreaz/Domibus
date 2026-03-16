@@ -17,6 +17,7 @@ import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.plugin.BackendConnectorProvider;
 import eu.domibus.core.pmode.provider.PModeProvider;
+import eu.domibus.core.property.PropertyProviderDispatcher;
 import eu.domibus.core.spring.DomibusApplicationContextListener;
 import eu.domibus.core.spring.DomibusRootConfiguration;
 import eu.domibus.core.spring.lock.LockDao;
@@ -160,6 +161,9 @@ public abstract class AbstractIT {
     @Autowired
     public DomibusPropertyProvider domibusPropertyProvider;
 
+    @Autowired
+    public PropertyProviderDispatcher propertyProviderDispatcher;
+
     @PersistenceContext(unitName = JPAConstants.PERSISTENCE_UNIT_NAME)
     protected EntityManager em;
 
@@ -265,7 +269,7 @@ public abstract class AbstractIT {
                 LOG.warn("Domibus Application Context initialization failed", ex);
             } finally {
                 springContextInitialized = true;
-                domibusPropertyProvider.setProperty("domibus.deployment.clustered", "false");
+                propertyProviderDispatcher.setInternalOrExternalProperty(null, "domibus.deployment.clustered", "false", true);
             }
         }
         //set the default domain as the current domain
@@ -340,7 +344,7 @@ public abstract class AbstractIT {
     protected void setGlobalProperty(String name, String value) {
         final Domain currentDomainSafely = domainContextProvider.getCurrentDomainSafely();
         domainContextProvider.clearCurrentDomain();
-        domibusPropertyProvider.setProperty(name, value);
+        propertyProviderDispatcher.setInternalOrExternalProperty(null, name, value, true);
 
         domainContextProvider.setCurrentDomain(currentDomainSafely);
     }

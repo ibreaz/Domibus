@@ -12,6 +12,7 @@ import eu.domibus.core.property.GlobalPropertyMetadataManager;
 import eu.domibus.core.property.PropertyChangeManager;
 import eu.domibus.core.property.PropertyProviderDispatcher;
 import org.apache.commons.lang3.StringUtils;
+import org.hamcrest.CoreMatchers;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,6 +32,7 @@ import java.util.Properties;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static eu.domibus.core.property.PropertyChangeManager.PROPERTY_VALUE_DELIMITER;
 import static eu.domibus.property.ExternalTestModulePropertyManager.*;
+import static org.hamcrest.MatcherAssert.assertThat;
 
 /**
  * @author Ion Perpegel
@@ -83,6 +85,24 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
         } catch (IOException e) {
             Assertions.fail();
         }
+    }
+
+
+    @Test
+    public void testEncryptedPassword() {
+        domibusPropertyProvider.setProperty(DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE, "true");
+        domibusPropertyProvider.setProperty(DOMIBUS_PASSWORD_ENCRYPTION_PROPERTIES, DOMIBUS_SECURITY_KEYSTORE_PASSWORD);
+
+        String originalValue = domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_KEYSTORE_PASSWORD);
+
+        domibusPropertyProvider.setProperty(DOMIBUS_SECURITY_KEYSTORE_PASSWORD, "test");
+
+        String newValueNotDecrypted = propertyProviderDispatcher.getInternalOrExternalProperty(DOMIBUS_SECURITY_KEYSTORE_PASSWORD, defaultDomain);;
+        assertThat(newValueNotDecrypted, CoreMatchers.containsString("ENC("));
+
+        domibusPropertyProvider.setProperty(DOMIBUS_SECURITY_KEYSTORE_PASSWORD, originalValue);
+        domibusPropertyProvider.setProperty(DOMIBUS_PASSWORD_ENCRYPTION_PROPERTIES, "");
+        domibusPropertyProvider.setProperty(DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE, "false");
     }
 
     @Test

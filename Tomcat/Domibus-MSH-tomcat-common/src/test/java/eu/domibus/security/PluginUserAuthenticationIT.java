@@ -64,7 +64,7 @@ public class PluginUserAuthenticationIT extends AbstractTomcatTestIT {
 
     protected void setUnsecureLoginAllowedProperty(String value) {
         domainContextProvider.clearCurrentDomain();
-        domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_AUTH_UNSECURE_LOGIN_ALLOWED, value);
+        propertyProviderDispatcher.setInternalOrExternalProperty(null, DomibusPropertyMetadataManagerSPI.DOMIBUS_AUTH_UNSECURE_LOGIN_ALLOWED, value, true);
         domainContextProvider.setCurrentDomain(currentDomain);
     }
 

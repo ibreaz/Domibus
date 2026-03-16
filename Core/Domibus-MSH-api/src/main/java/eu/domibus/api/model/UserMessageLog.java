@@ -232,6 +232,9 @@ public class UserMessageLog extends AbstractNoGeneratedPkEntity implements Repro
     @Column(name = "BACKEND")
     private String backend;
 
+    @Column(name = "AUTO_SEND_IF_COMPLETE")
+    private Boolean autoSendIfComplete;
+
     @Column(name = "RECEIVED")
     @Temporal(TemporalType.TIMESTAMP)
     private Date received;
@@ -345,6 +348,14 @@ public class UserMessageLog extends AbstractNoGeneratedPkEntity implements Repro
 
     public void setBackend(String backend) {
         this.backend = backend;
+    }
+
+    public Boolean getAutoSendIfComplete() {
+        return autoSendIfComplete;
+    }
+
+    public void setAutoSendIfComplete(Boolean autoSendIfComplete) {
+        this.autoSendIfComplete = autoSendIfComplete;
     }
 
     public Date getReceived() {

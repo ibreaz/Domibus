@@ -12,8 +12,8 @@ import eu.domibus.api.model.UserMessage;
 public interface MessageSchedulingService {
 
     /**
-     * Check if auto-send is enabled for the message and schedule if all payloads are ready.
-     * This is the policy decision method - checks autoSendIfComplete property and delegates
+        * Check if auto-send is enabled for the message and schedule if all payloads are ready.
+        * This is the policy decision method - checks the explicit persisted auto-send flag and delegates
      * to scheduleIfAllPayloadsReady if enabled.
      *
      * @param userMessage The UserMessage entity (passed to avoid duplicate database queries)

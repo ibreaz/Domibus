@@ -115,6 +115,7 @@ public class MessageSubmitterHelper {
                                    ProcessingType processingType,
                                    LegConfiguration legConfiguration,
                                    final String backendName,
+                                   Boolean autoSendIfComplete,
                                    DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
         messagingService.saveUserMessageAndPayloads(userMessage, partInfos, MSHRole.SENDING);
 
@@ -128,6 +129,7 @@ public class MessageSubmitterHelper {
                 processingType,
                 getMaxAttempts(legConfiguration),
                 backendName,
+                autoSendIfComplete,
                 dynamicDiscoveryValueSource);
         if (!sourceMessage) {
             prepareForPushOrPull(userMessage, userMessageLog, legConfiguration, messageStatus);
@@ -218,12 +220,7 @@ public class MessageSubmitterHelper {
     }
 
     public boolean isAutoSendExplicitlyFalse(Submission submission) {
-        if (submission.getMessageProperties() == null) {
-            return false;
-        }
-        return submission.getMessageProperties().stream()
-                .anyMatch(p -> Submission.PROPERTY_AUTO_SEND_IF_COMPLETE.equals(p.getKey())
-                        && "false".equalsIgnoreCase(p.getValue()));
+        return Boolean.FALSE.equals(submission.getAutoSendIfComplete());
     }
 
     public boolean hasPayloadsWithMissingContent(List<PartInfo> partInfos) {

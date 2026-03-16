@@ -6,7 +6,6 @@ import eu.domibus.api.model.*;
 import eu.domibus.core.message.TestMessageValidator;
 import eu.domibus.core.message.UserMessageDefaultService;
 import eu.domibus.core.message.dictionary.*;
-import eu.domibus.plugin.Submission;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
@@ -59,7 +58,6 @@ public class Ebms3UserMessageMapperImpl implements Ebms3UserMessageMapper {
         ebms3UserMessage.setMessageProperties(ebms3MessageProperties);
         userMessage.getMessageProperties()
                 .stream()
-            .filter(messageProperty -> !Submission.PROPERTY_AUTO_SEND_IF_COMPLETE.equalsIgnoreCase(messageProperty.getName()))
                 .forEach(messageProperty -> ebms3MessageProperties.getProperty().add(convertToEbms3Property(messageProperty)));
 
 

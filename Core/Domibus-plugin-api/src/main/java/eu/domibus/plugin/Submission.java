@@ -28,17 +28,6 @@ public class Submission {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(Submission.class);
 
     /**
-     * Message property name for auto-send control flag.
-     * When set to "true", message is automatically submitted when all payloads are ready.
-     */
-    public static final String PROPERTY_AUTO_SEND_IF_COMPLETE = "autoSendIfComplete";
-    
-    /**
-     * String value representing boolean true for message properties.
-     */
-    public static final String VALUE_TRUE = "true";
-
-    /**
      * Field name for metadata in query results.
      */
     public static final String FIELD_METADATA = "metadata";
@@ -67,6 +56,7 @@ public class Submission {
     private String toRole;
     private String mpc;
     private ProcessingType processingType;
+    private Boolean autoSendIfComplete;
     private DynamicDiscoveryValueSource dynamicDiscoveryValueSource;
 
 
@@ -83,6 +73,7 @@ public class Submission {
         sb.append("     FromRole: ").append(fromRole == null ? "null" : fromRole).append("\n");
         sb.append("     ToRole: ").append(toRole == null ? "null" : toRole).append("\n");
         sb.append("     MPC: ").append(mpc == null ? "null" : mpc).append("\n");
+        sb.append("     AutoSendIfComplete: ").append(autoSendIfComplete == null ? "null" : autoSendIfComplete).append("\n");
         sb.append("Message Properties: ").append(CollectionUtils.isEmpty(messageProperties) ? "none\n" : "\n");
         if (CollectionUtils.isNotEmpty(messageProperties)) {
             for (TypedProperty messageProperty : messageProperties) {
@@ -133,6 +124,14 @@ public class Submission {
      */
     public void setMpc(String mpc) {
         this.mpc = trim(mpc);
+    }
+
+    public Boolean getAutoSendIfComplete() {
+        return autoSendIfComplete;
+    }
+
+    public void setAutoSendIfComplete(Boolean autoSendIfComplete) {
+        this.autoSendIfComplete = autoSendIfComplete;
     }
 
     /**

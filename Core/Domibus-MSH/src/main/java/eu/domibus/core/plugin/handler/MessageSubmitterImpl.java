@@ -182,10 +182,9 @@ public class MessageSubmitterImpl implements MessageSubmitter {
             backendMessageValidator.validateSubmissionSending(submission);
 
             UserMessage userMessage = transformer.transformFromSubmission(submission);
-
             if (userMessage == null) {
-                LOG.businessError(MANDATORY_MESSAGE_HEADER_METADATA_MISSING, "UserMessage");
-                throw new MessageNotFoundException(USER_MESSAGE_IS_NULL);
+            LOG.businessError(MANDATORY_MESSAGE_HEADER_METADATA_MISSING, "UserMessage");
+            throw new MessageNotFoundException(USER_MESSAGE_IS_NULL);
             }
 
             messageSubmitterHelper.fillDefaultMpcIfApplicable(userMessage);
@@ -252,9 +251,9 @@ public class MessageSubmitterImpl implements MessageSubmitter {
             userMessage.setTestMessage(testMessage);
 
             if (splitAndJoin) {
-                saveSplitAndJoinMessage(backendName, messageId, userMessage, partInfos, messageStatus, processingType, legConfiguration);
+                saveSplitAndJoinMessage(backendName, messageId, userMessage, partInfos, messageStatus, processingType, legConfiguration, submission.getAutoSendIfComplete());
             } else {
-                saveMessage(backendName, messageId, userMessage, partInfos, messageStatus, processingType, legConfiguration, dynamicDiscoveryValueSource);
+                saveMessage(backendName, messageId, userMessage, partInfos, messageStatus, processingType, legConfiguration, submission.getAutoSendIfComplete(), dynamicDiscoveryValueSource);
             }
 
             // Schedule payload downloads AFTER transaction commit to ensure UserMessage exists in DB
@@ -408,9 +407,10 @@ public class MessageSubmitterImpl implements MessageSubmitter {
                                          List<PartInfo> partInfos,
                                          MessageStatus messageStatus,
                                          eu.domibus.api.model.ProcessingType processingType,
-                                         LegConfiguration legConfiguration) throws EbMS3Exception {
+                                         LegConfiguration legConfiguration,
+                                         Boolean autoSendIfComplete) throws EbMS3Exception {
         messageSubmitterHelper.executeSaveMessage(() -> {
-            messageSubmitterHelper.persistSentMessage(userMessage, messageStatus, partInfos, processingType, legConfiguration, backendName, null);
+            messageSubmitterHelper.persistSentMessage(userMessage, messageStatus, partInfos, processingType, legConfiguration, backendName, autoSendIfComplete, null);
             messagingService.storeMessagePayloads(userMessage, partInfos, MSHRole.SENDING, legConfiguration, backendName);
         }, backendName, messageId, legConfiguration, partInfos);
     }
@@ -422,11 +422,12 @@ public class MessageSubmitterImpl implements MessageSubmitter {
                              MessageStatus messageStatus,
                              eu.domibus.api.model.ProcessingType processingType,
                              LegConfiguration legConfiguration,
+                             Boolean autoSendIfComplete,
                              DynamicDiscoveryValueSource dynamicDiscoveryValueSource) throws EbMS3Exception {
         messageSubmitterHelper.executeSaveMessage(() -> {
             //we save first the payloads so that the payload size and the encryption fields are set before saving
             messagingService.storeMessagePayloads(userMessage, partInfos, MSHRole.SENDING, legConfiguration, backendName);
-            messageSubmitterHelper.persistSentMessage(userMessage, messageStatus, partInfos, processingType, legConfiguration, backendName, dynamicDiscoveryValueSource);
+            messageSubmitterHelper.persistSentMessage(userMessage, messageStatus, partInfos, processingType, legConfiguration, backendName, autoSendIfComplete, dynamicDiscoveryValueSource);
         }, backendName, messageId, legConfiguration, partInfos);
     }
 

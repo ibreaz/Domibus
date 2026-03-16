@@ -3333,16 +3333,11 @@
         </sql>
     </changeSet>
 
-    <changeSet author="ionperpegel" id="EDELIVERY-ATTACHMENT-STATE-CORE-1">
+    <changeSet author="ionperpegel" id="EDELIVERY-16054">
         <addColumn tableName="TB_PART_INFO">
             <column name="TYPE" type="VARCHAR(50)"/>
             <column name="PROCESSING_STATE" type="VARCHAR(50)"/>
             <column name="PROCESSING_DETAIL" type="VARCHAR(1024)"/>
         </addColumn>
-        <rollback>
-            <dropColumn tableName="TB_PART_INFO" columnName="PROCESSING_DETAIL"/>
-            <dropColumn tableName="TB_PART_INFO" columnName="PROCESSING_STATE"/>
-            <dropColumn tableName="TB_PART_INFO" columnName="TYPE"/>
-        </rollback>
     </changeSet>
 </databaseChangeLog>

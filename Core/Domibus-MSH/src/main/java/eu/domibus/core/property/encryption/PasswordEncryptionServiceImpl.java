@@ -388,7 +388,12 @@ public class PasswordEncryptionServiceImpl implements PasswordEncryptionService 
     public String encryptPropertyIfApplicable(Domain domain, String propertyName, String propertyValue) {
         // Get the comma-separated list of properties to encrypt
         PasswordEncryptionContext passwordEncryptionContext = passwordEncryptionContextFactory.getObject().getPasswordEncryptionContext(domain);
-        String listEncryptableProperties = domibusPropertyProvider.getProperty(domain, DOMIBUS_PASSWORD_ENCRYPTION_PROPERTIES);
+        String listEncryptableProperties;
+        if (domain == null) {
+            listEncryptableProperties = domibusPropertyProvider.getProperty(DOMIBUS_PASSWORD_ENCRYPTION_PROPERTIES);
+        } else {
+            listEncryptableProperties = domibusPropertyProvider.getProperty(domain, DOMIBUS_PASSWORD_ENCRYPTION_PROPERTIES);
+        }
         if (!passwordEncryptionContext.isPasswordEncryptionActive()) {
             LOG.debug("Password encryption is not active for domain [{}]", domain);
             return propertyValue;

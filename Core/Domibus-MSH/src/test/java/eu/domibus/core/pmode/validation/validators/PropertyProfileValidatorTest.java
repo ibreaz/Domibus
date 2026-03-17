@@ -8,7 +8,6 @@ import eu.domibus.common.model.configuration.Property;
 import eu.domibus.common.model.configuration.PropertySet;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.messaging.MessageConstants;
-import eu.domibus.plugin.Submission;
 import mockit.Expectations;
 import mockit.Injectable;
 import mockit.Tested;
@@ -104,10 +103,10 @@ public class PropertyProfileValidatorTest {
     }
 
     @Test
-    public void validateIgnoresInternalAutoSendPropertyWhenNotProfiled(@Injectable UserMessage userMessage,
-                                                                        @Injectable eu.domibus.api.model.MessageProperty autoSendProperty,
-                                                                        @Injectable LegConfiguration legConfiguration,
-                                                                        @Injectable PropertySet propertySet) throws EbMS3Exception {
+    public void validateRejectsAutoSendPropertyWhenNotProfiled(@Injectable UserMessage userMessage,
+                                                                @Injectable eu.domibus.api.model.MessageProperty autoSendProperty,
+                                                                @Injectable LegConfiguration legConfiguration,
+                                                                @Injectable PropertySet propertySet) {
         Set<eu.domibus.api.model.MessageProperty> messageProperties = new HashSet<>();
         messageProperties.add(autoSendProperty);
 
@@ -116,7 +115,7 @@ public class PropertyProfileValidatorTest {
 
         new Expectations() {{
             autoSendProperty.getName();
-            result = Submission.PROPERTY_AUTO_SEND_IF_COMPLETE;
+            result = "autoSendIfComplete";
 
             legConfiguration.getPropertySet();
             result = propertySet;
@@ -128,7 +127,10 @@ public class PropertyProfileValidatorTest {
             result = messageProperties;
         }};
 
-        propertyProfileValidator.validate(userMessage, legConfiguration);
+        EbMS3Exception e = Assertions.assertThrows(EbMS3Exception.class,
+            () -> propertyProfileValidator.validate(userMessage, legConfiguration));
+        Assertions.assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0010, e.getEbMS3ErrorCode());
+        Assertions.assertEquals("Property profiling for this exchange does not include a property named [autoSendIfComplete]", e.getMessage());
     }
 
 

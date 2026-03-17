@@ -501,6 +501,26 @@ public class PartInfoServiceImpl implements PartInfoService {
         }, mimeType, payloadType);
     }
 
+    @Override
+    @Transactional
+    public void updatePayloadProcessingState(Long messageEntityId, String cid, PayloadType payloadType, PayloadProcessingState processingState, String processingDetail) {
+        if (messageEntityId == null || StringUtils.isBlank(cid)) {
+            return;
+        }
+        final PartInfo partInfo = findPartInfo(messageEntityId, cid);
+        if (partInfo == null) {
+            LOG.warn("Cannot update payload processing state: payload not found for messageEntityId=[{}], cid=[{}]", messageEntityId, cid);
+            return;
+        }
+
+        PayloadProcessingSupport.apply(partInfo, payloadType, processingState, processingDetail);
+        boolean updated = partInfoDao.updatePayloadStorageFields(partInfo);
+        if (!updated) {
+            LOG.warn("Could not persist payload processing state for partInfoEntityId=[{}], messageEntityId=[{}], cid=[{}]",
+                    partInfo.getEntityId(), messageEntityId, cid);
+        }
+    }
+
     private void storePayloadContent(UserMessage userMessage, String cid, DataSource dataSource, String mimeType, PayloadType payloadType) {
         Long messageEntityId = userMessage.getEntityId();
         LOG.info("Storing payload content for messageEntityId=[{}], cid=[{}], payloadType=[{}]", messageEntityId, cid, payloadType);
@@ -510,6 +530,7 @@ public class PartInfoServiceImpl implements PartInfoService {
         if (partInfo == null) {
             throw new DomibusPayloadException("Payload with contentId [" + cid + "] not found for message [" + messageEntityId + "]");
         }
+        PayloadProcessingSupport.apply(partInfo, payloadType, PayloadProcessingState.IN_PROGRESS);
 
         // Declare variables before try block so they're available in catch
         LegConfiguration legConfiguration = null;
@@ -551,6 +572,8 @@ public class PartInfoServiceImpl implements PartInfoService {
                     cid);
             payloadPersistence.storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, pluginPayloadType);
 
+            PayloadProcessingSupport.apply(partInfo, payloadType, PayloadProcessingState.COMPLETED);
+
             boolean payloadStorageMetadataUpdated = partInfoDao.updatePayloadStorageFields(partInfo);
             if (!payloadStorageMetadataUpdated) {
                 throw new DomibusPayloadException("Failed to persist payload storage metadata for partInfoEntityId [" + partInfo.getEntityId() + "]");
@@ -559,36 +582,82 @@ public class PartInfoServiceImpl implements PartInfoService {
             LOG.debug("Successfully stored payload content using native Domibus flow: length=[{}], encrypted=[{}]",
                     partInfo.getLength(), partInfo.getEncrypted());
 
-            // Send PayloadProcessedEvent for MANUAL_UPLOAD and FILE_REFERENCE
+            // Send PayloadProcessedEvent for MANUAL_UPLOAD and REFERENCE
             // For INLINE payloads, notification was already sent by PayloadPersistenceImpl
-            if (payloadType == PayloadType.MANUAL_UPLOAD || payloadType == PayloadType.FILE_REFERENCE) {
+            if (payloadType == PayloadType.MANUAL_UPLOAD || payloadType == PayloadType.REFERENCE) {
                 boolean asyncNotif = legConfiguration != null && BooleanUtils.toBoolean(legConfiguration.isAsyncNotification());
                 backendNotificationService.notifyPayloadProcessed(userMessage, null, partInfo, backendName, asyncNotif, payloadType);
                 LOG.debug("Sent PayloadProcessedEvent for {} after DB commit", payloadType);
             }
 
         } catch (DomibusPayloadException | MessageNotFoundException e) {
+            handleStorePayloadFailure(userMessage, partInfo, payloadType, userMessageLog, legConfiguration, messageEntityId, cid, e);
             throw e;
-        } catch (EbMS3Exception | IOException | RuntimeException e) {
-            LOG.error("Failed to store payload content for messageEntityId=[{}], cid=[{}]: {}", messageEntityId, cid, e.getMessage(), e);
+        } catch (EbMS3Exception | IOException e) {
+            handleStorePayloadFailure(userMessage, partInfo, payloadType, userMessageLog, legConfiguration, messageEntityId, cid, e);
+            throw new DomibusPayloadException("Failed to store payload content: " + e.getMessage(), e);
+        } catch (RuntimeException e) {
+            handleStorePayloadFailure(userMessage, partInfo, payloadType, userMessageLog, legConfiguration, messageEntityId, cid, e);
+            throw new DomibusPayloadException("Failed to store payload content: " + e.getMessage(), e);
+        }
+    }
 
-            // Create an error log entry and send a notification event for upload failure
-            try {
-                if (userMessageLog != null) {
-                    String errorDetail = String.format("Failed to upload attachment [contentId=%s]: %s", cid, e.getMessage());
-                    errorLogService.createErrorLog(userMessage.getMessageId(), ErrorCode.EBMS_0004, errorDetail,
-                            userMessageLog.getMshRole().getRole(), userMessage);
+    private void handleStorePayloadFailure(UserMessage userMessage,
+                                           PartInfo partInfo,
+                                           PayloadType payloadType,
+                                           UserMessageLog userMessageLog,
+                                           LegConfiguration legConfiguration,
+                                           Long messageEntityId,
+                                           String cid,
+                                           Exception exception) {
+        LOG.error("Failed to store payload content for messageEntityId=[{}], cid=[{}]: {}",
+                messageEntityId, cid, exception.getMessage(), exception);
 
-                    // Send a notification event with an error message via helper service
-                    boolean asyncNotif = legConfiguration != null && BooleanUtils.toBoolean(legConfiguration.isAsyncNotification());
-                    partInfoNotificationHelper.sendPayloadUploadFailedEvent(userMessage, cid, userMessageLog.getBackend(), e.getMessage(), asyncNotif);
-                }
-            } catch (RuntimeException ex) {
-                LOG.warn("Failed to create error log entry for upload failure of messageEntityId=[{}], cid=[{}]: {}",
-                        messageEntityId, cid, ex.getMessage());
+        boolean skipFailureTransition = applyFailedStateWithGuard(partInfo, payloadType, messageEntityId, cid, exception.getMessage());
+        if (!skipFailureTransition) {
+            createUploadFailureEvidence(userMessage, userMessageLog, legConfiguration, messageEntityId, cid, exception.getMessage());
+        }
+    }
+
+    private boolean applyFailedStateWithGuard(PartInfo partInfo,
+                                              PayloadType payloadType,
+                                              Long messageEntityId,
+                                              String cid,
+                                              String errorMessage) {
+        PayloadProcessingSupport.apply(partInfo, payloadType, PayloadProcessingState.FAILED, errorMessage);
+        PartInfoDao.PayloadStorageUpdateOutcome updateOutcome = partInfoDao.updatePayloadStorageFieldsWithSucceededGuard(partInfo);
+        if (updateOutcome == PartInfoDao.PayloadStorageUpdateOutcome.SKIPPED_ALREADY_SUCCEEDED) {
+            LOG.warn("Skipping FAILED transition for concurrent upload loser: messageEntityId=[{}], cid=[{}]", messageEntityId, cid);
+            return true;
+        }
+
+        if (updateOutcome == PartInfoDao.PayloadStorageUpdateOutcome.NOT_FOUND) {
+            throw new DomibusPayloadException("Failed to update payload state for partInfoEntityId [" + partInfo.getEntityId() + "]");
+        }
+
+        return false;
+    }
+
+    private void createUploadFailureEvidence(UserMessage userMessage,
+                                             UserMessageLog userMessageLog,
+                                             LegConfiguration legConfiguration,
+                                             Long messageEntityId,
+                                             String cid,
+                                             String errorMessage) {
+        try {
+            if (userMessageLog == null) {
+                return;
             }
 
-            throw new DomibusPayloadException("Failed to store payload content: " + e.getMessage(), e);
+            String errorDetail = String.format("Failed to upload attachment [contentId=%s]: %s", cid, errorMessage);
+            errorLogService.createErrorLog(userMessage.getMessageId(), ErrorCode.EBMS_0004, errorDetail,
+                    userMessageLog.getMshRole().getRole(), userMessage);
+
+            boolean asyncNotif = legConfiguration != null && BooleanUtils.toBoolean(legConfiguration.isAsyncNotification());
+            partInfoNotificationHelper.sendPayloadUploadFailedEvent(userMessage, cid, userMessageLog.getBackend(), errorMessage, asyncNotif);
+        } catch (RuntimeException ex) {
+            LOG.warn("Failed to create error log entry for upload failure of messageEntityId=[{}], cid=[{}]: {}",
+                    messageEntityId, cid, ex.getMessage());
         }
     }
 
@@ -607,10 +676,10 @@ public class PartInfoServiceImpl implements PartInfoService {
 
     @Override
     public boolean hasMissingContent(PartInfo partInfo) {
-        // A payload is considered missing only when length is still in sentinel state (-1).
-        // NOTE: fileName may be an external reference placeholder (http/file/ftp URL), and
-        // binaryData is storage-specific (null for file system / external stores).
-        return PartInfoService.hasMissingContentByLength(partInfo);
+        if (partInfo == null) {
+            return false;
+        }
+        return partInfo.getProcessingState() != PayloadProcessingState.COMPLETED;
     }
 
     /**

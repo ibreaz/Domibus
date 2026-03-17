@@ -13,4 +13,6 @@ public interface UserMessageValidatorSpiService {
     void validate(SOAPMessage request, UserMessage userMessage, List<PartInfo> partInfos);
 
     void validate(UserMessage userMessage, List<PartInfo> partInfos);
+
+    void validateDraft(UserMessage userMessage, List<PartInfo> partInfos);
 }

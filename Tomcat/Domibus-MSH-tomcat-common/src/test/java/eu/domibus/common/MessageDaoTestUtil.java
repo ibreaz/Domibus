@@ -185,6 +185,7 @@ public class MessageDaoTestUtil {
         userMessageLog.setMshRole(mshRoleDao.findOrCreate(mshRole));
         userMessageLog.setMessageStatus(messageStatusDao.findOrCreate(messageStatus));
         userMessageLog.setBackend(TestService.BACKEND_NAME);
+        userMessageLog.setAutoSendIfComplete(true);
         if (messageStatus == MessageStatus.SEND_FAILURE) {
             userMessageLog.setFailed(new Date());
         }

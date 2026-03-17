@@ -35,9 +35,6 @@ public class MessageSchedulingServiceImpl implements MessageSchedulingService {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(MessageSchedulingServiceImpl.class);
 
-    private static final String PROPERTY_AUTO_SEND_IF_COMPLETE = "autoSendIfComplete";
-    private static final String VALUE_TRUE = "true";
-
     private final PartInfoService partInfoService;
 
     private final UserMessageLogDefaultService userMessageLogService;
@@ -53,29 +50,30 @@ public class MessageSchedulingServiceImpl implements MessageSchedulingService {
     }
 
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional(propagation = Propagation.REQUIRED)
     public void scheduleIfAutoSendEnabled(UserMessage userMessage) {
         Long messageEntityId = userMessage.getEntityId();
-        if (isAutoSendEnabled(userMessage)) {
-            LOG.info("[Scheduling] Auto-send is enabled. Triggering schedule check for message [{}]", messageEntityId);
-            try {
-                boolean scheduled = scheduleIfAllPayloadsReady(userMessage);
-                if (scheduled) {
-                    LOG.info("[Scheduling] Message auto-scheduled for sending: messageEntityId=[{}]", messageEntityId);
-                } else {
-                    LOG.debug("[Scheduling] Message not scheduled: messageEntityId=[{}] (payloads may still be missing or scheduling preconditions failed)", messageEntityId);
-                }
-            } catch (UserMessageException e) {
-                LOG.warn("[Scheduling] Failed to schedule message: messageEntityId=[{}], error=[{}]",
-                        messageEntityId, e.getMessage(), e);
-                // Do not fail payload upload if scheduling fails.
-                // Message content is already stored; this path does not perform retries.
-                // Retrigger happens only if scheduling is invoked again (e.g. another upload attempt) or via explicit send flows.
-                // For PMODE resolution failures (EbMS3Exception), submitScheduledMessage now validates PMODE before status transition,
-                // so the message remains in CREATED.
-            }
-        } else {
+        if (!isAutoSendEnabled(messageEntityId)) {
             LOG.debug("[Scheduling] Auto-send is disabled for message [{}].", messageEntityId);
+            return;
+        }
+
+        LOG.info("[Scheduling] Auto-send is enabled. Triggering schedule check for message [{}]", messageEntityId);
+        try {
+            boolean scheduled = scheduleIfAllPayloadsReady(userMessage);
+            if (scheduled) {
+                LOG.info("[Scheduling] Message auto-scheduled for sending: messageEntityId=[{}]", messageEntityId);
+            } else {
+                LOG.debug("[Scheduling] Message not scheduled: messageEntityId=[{}] (payloads may still be missing or scheduling preconditions failed)", messageEntityId);
+            }
+        } catch (UserMessageException e) {
+            LOG.warn("[Scheduling] Failed to schedule message: messageEntityId=[{}], error=[{}]",
+                    messageEntityId, e.getMessage(), e);
+            // Do not fail payload upload if scheduling fails.
+            // Message content is already stored; this path does not perform retries.
+            // Retrigger happens only if scheduling is invoked again (e.g. another upload attempt) or via explicit send flows.
+            // For PMODE resolution failures (EbMS3Exception), submitScheduledMessage now validates PMODE before status transition,
+            // so the message remains in CREATED.
         }
     }
 
@@ -122,19 +120,14 @@ public class MessageSchedulingServiceImpl implements MessageSchedulingService {
         }
     }
 
-    /**
-     * Checks if autoSendIfComplete is enabled for the message by reading the message property.
-     * If the property is not set or set to false, automatic sending is disabled.
-     *
-     * @param userMessage the message to check
-     * @return true if autoSendIfComplete property is set to "true", false otherwise
-     */
-    private boolean isAutoSendEnabled(UserMessage userMessage) {
-        if (userMessage == null || userMessage.getMessageProperties() == null) {
-            return false;
+    private boolean isAutoSendEnabled(Long messageEntityId) {
+        if (messageEntityId == null) {
+            return true;
         }
-        return userMessage.getMessageProperties().stream()
-                .anyMatch(p -> PROPERTY_AUTO_SEND_IF_COMPLETE.equalsIgnoreCase(p.getName())
-                        && VALUE_TRUE.equalsIgnoreCase(p.getValue()));
+        UserMessageLog userMessageLog = userMessageLogService.findByEntityId(messageEntityId);
+        if (userMessageLog == null) {
+            return true;
+        }
+        return Boolean.TRUE.equals(userMessageLog.getAutoSendIfComplete());
     }
 }

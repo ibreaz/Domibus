@@ -17,7 +17,10 @@ public class AttachmentDTO implements Serializable {
     private String description;
     private boolean inBody;
     private Long size; // Size in bytes, null if unknown
-    private String contentStatus; // AVAILABLE, MISSING,
+    private AttachmentContentStatusDTO contentStatus;
+    private PayloadTypeDTO type;
+    private PayloadProcessingStateDTO processingState;
+    private String processingDetail;
 
     public String getContentId() {
         return contentId;
@@ -59,11 +62,83 @@ public class AttachmentDTO implements Serializable {
         this.size = size;
     }
 
-    public String getContentStatus() {
+    public AttachmentContentStatusDTO getContentStatus() {
         return contentStatus;
     }
 
-    public void setContentStatus(String contentStatus) {
+    public void setContentStatus(AttachmentContentStatusDTO contentStatus) {
         this.contentStatus = contentStatus;
+    }
+
+    public PayloadTypeDTO getType() {
+        return type;
+    }
+
+    public void setType(PayloadTypeDTO type) {
+        this.type = type;
+    }
+
+    public PayloadProcessingStateDTO getProcessingState() {
+        return processingState;
+    }
+
+    public void setProcessingState(PayloadProcessingStateDTO processingState) {
+        this.processingState = processingState;
+    }
+
+    public String getProcessingDetail() {
+        return processingDetail;
+    }
+
+    public void setProcessingDetail(String processingDetail) {
+        this.processingDetail = processingDetail;
+    }
+
+    /**
+     * @deprecated use {@link #getType()}.
+     */
+    @Deprecated
+    public PayloadTypeDTO getPayloadType() {
+        return getType();
+    }
+
+    /**
+     * @deprecated use {@link #setType(PayloadTypeDTO)}.
+     */
+    @Deprecated
+    public void setPayloadType(PayloadTypeDTO payloadType) {
+        setType(payloadType);
+    }
+
+    /**
+     * @deprecated use {@link #getProcessingState()}.
+     */
+    @Deprecated
+    public PayloadProcessingStateDTO getPayloadProcessingState() {
+        return getProcessingState();
+    }
+
+    /**
+     * @deprecated use {@link #setProcessingState(PayloadProcessingStateDTO)}.
+     */
+    @Deprecated
+    public void setPayloadProcessingState(PayloadProcessingStateDTO payloadProcessingState) {
+        setProcessingState(payloadProcessingState);
+    }
+
+    /**
+     * @deprecated use {@link #getProcessingDetail()}.
+     */
+    @Deprecated
+    public String getPayloadProcessingDetail() {
+        return getProcessingDetail();
+    }
+
+    /**
+     * @deprecated use {@link #setProcessingDetail(String)}.
+     */
+    @Deprecated
+    public void setPayloadProcessingDetail(String payloadProcessingDetail) {
+        setProcessingDetail(payloadProcessingDetail);
     }
 }

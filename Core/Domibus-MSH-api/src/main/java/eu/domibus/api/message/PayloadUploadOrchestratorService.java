@@ -20,7 +20,7 @@ public interface PayloadUploadOrchestratorService {
      * @param contentId the content ID (cid:xxx)
      * @param content the payload input stream
      * @param mimeType the MIME type
-     * @param payloadType the type of payload operation (MANUAL_UPLOAD or FILE_REFERENCE)
+     * @param payloadType the type of payload operation (MANUAL_UPLOAD or REFERENCE)
      */
     void storePayloadAndScheduleIfReady(Long messageEntityId, String contentId, java.io.InputStream content, String mimeType, PayloadType payloadType);
 }

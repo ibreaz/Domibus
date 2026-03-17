@@ -185,6 +185,9 @@ public class SubmissionAS4Transformer implements MessageTransformer<Submission> 
             partInfo.setHref(payload.getContentId());
             partInfo.setLength(payload.getPayloadSize());
             partInfo.setFileName(payload.getFilepath());
+            final PayloadType payloadType = resolvePayloadType(payload);
+            final PayloadProcessingState initialState = resolveInitialPayloadProcessingState(payload);
+            PayloadProcessingSupport.apply(partInfo, payloadType, initialState);
 
             Set<PartProperty> properties = new HashSet<>();
             for (final Submission.TypedProperty entry : payload.getPayloadProperties()) {
@@ -276,6 +279,23 @@ public class SubmissionAS4Transformer implements MessageTransformer<Submission> 
             throw new DomibusJMSException(e);
         }
         return transformFromSubmission(submission);
+    }
+
+    private PayloadType resolvePayloadType(Submission.Payload payload) {
+        if (payload.getPayloadDatahandler() != null) {
+            return PayloadType.INLINE;
+        }
+        if (StringUtils.isNotBlank(payload.getFilepath())) {
+            return PayloadType.REFERENCE;
+        }
+        return PayloadType.MANUAL_UPLOAD;
+    }
+
+    private PayloadProcessingState resolveInitialPayloadProcessingState(Submission.Payload payload) {
+        if (payload.getPayloadDatahandler() != null) {
+            return PayloadProcessingState.COMPLETED;
+        }
+        return PayloadProcessingState.NOT_STARTED;
     }
 
 }

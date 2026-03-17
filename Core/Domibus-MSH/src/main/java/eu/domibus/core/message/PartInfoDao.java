@@ -1,11 +1,13 @@
 package eu.domibus.core.message;
 
+import eu.domibus.api.model.PayloadProcessingState;
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.PartInfoDto;
 import eu.domibus.api.model.PartProperty;
 import eu.domibus.api.model.PartPropertyRef;
 import eu.domibus.core.dao.BasicDao;
 import eu.domibus.core.message.dictionary.PartPropertyDao;
+import eu.domibus.core.message.mapper.PartInfoStorageFieldsMapper;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.collections.CollectionUtils;
@@ -28,11 +30,19 @@ import java.util.stream.Collectors;
 public class PartInfoDao extends BasicDao<PartInfo> {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(PartInfoDao.class);
 
-    private final PartPropertyDao partPropertyDao;
+    public enum PayloadStorageUpdateOutcome {
+        UPDATED,
+        SKIPPED_ALREADY_SUCCEEDED,
+        NOT_FOUND
+    }
 
-    public PartInfoDao(PartPropertyDao partPropertyDao) {
+    private final PartPropertyDao partPropertyDao;
+    private final PartInfoStorageFieldsMapper partInfoStorageFieldsMapper;
+
+    public PartInfoDao(PartPropertyDao partPropertyDao, PartInfoStorageFieldsMapper partInfoStorageFieldsMapper) {
         super(PartInfo.class);
         this.partPropertyDao = partPropertyDao;
+        this.partInfoStorageFieldsMapper = partInfoStorageFieldsMapper;
     }
 
     public List<PartInfo> findPartInfoByUserMessageEntityId(final Long userMessageEntityId) {
@@ -76,24 +86,26 @@ public class PartInfoDao extends BasicDao<PartInfo> {
         return query.getResultList();
     }
 
-    /**
-     * Counts PartInfo entries that still have missing payload content for a message.
-     * Missing content marker is represented by PART_LENGTH = -1.
-     *
-     * @param userMessageEntityId message entity ID
-     * @return number of PartInfo rows with missing content
-     */
-    public long countMissingContentByUserMessageEntityId(final Long userMessageEntityId) {
-        final TypedQuery<Long> query = this.em.createNamedQuery("PartInfo.countMissingContentByUserMessageEntityId", Long.class);
-        query.setParameter("ENTITY_ID", userMessageEntityId);
-        Long result = query.getSingleResult();
-        return result != null ? result : 0L;
-    }
-
     public List<PartInfoDto> findPartInfo(Long userMessageEntityId) {
         TypedQuery<PartInfoDto> query = em.createNamedQuery("PartInfo.findPartInfo", PartInfoDto.class);
         query.setParameter("ENTITY_ID", userMessageEntityId);
         return query.getResultList();
+    }
+
+    /**
+     * Counts PartInfo entries that still have missing payload content for a message.
+     * Payloads are considered missing until processingState becomes COMPLETED.
+     */
+    public long countMissingContentByUserMessageEntityId(final Long userMessageEntityId) {
+        final TypedQuery<Long> query = this.em.createNamedQuery("PartInfo.countMissingContentByUserMessageEntityId", Long.class);
+        query.setParameter("ENTITY_ID", userMessageEntityId);
+        query.setParameter("MISSING_STATES", List.of(
+                PayloadProcessingState.NOT_STARTED,
+                PayloadProcessingState.IN_PROGRESS,
+                PayloadProcessingState.FAILED
+        ));
+        Long result = query.getSingleResult();
+        return result != null ? result : 0L;
     }
 
     @Transactional
@@ -128,14 +140,34 @@ public class PartInfoDao extends BasicDao<PartInfo> {
             return false;
         }
 
-        managedPartInfo.setLength(sourcePartInfo.getLength());
-        managedPartInfo.setEncrypted(Boolean.TRUE.equals(sourcePartInfo.getEncrypted()));
-        managedPartInfo.setPayloadManagerSPI(sourcePartInfo.getPayloadManagerSPI());
-        managedPartInfo.setBinaryData(sourcePartInfo.getBinaryData());
-        managedPartInfo.setFileName(sourcePartInfo.getFileName());
-        managedPartInfo.setMime(sourcePartInfo.getMime());
+        partInfoStorageFieldsMapper.copyPayloadStorageFields(sourcePartInfo, managedPartInfo);
 
         return true;
+    }
+
+    /**
+     * Updates payload-storage fields while preserving terminal COMPLETED lifecycle state.
+     * A FAILED source state must not overwrite an already COMPLETED managed state.
+     */
+    @Transactional
+    public PayloadStorageUpdateOutcome updatePayloadStorageFieldsWithSucceededGuard(PartInfo sourcePartInfo) {
+        if (sourcePartInfo == null || sourcePartInfo.getEntityId() <= 0) {
+            return PayloadStorageUpdateOutcome.NOT_FOUND;
+        }
+
+        PartInfo managedPartInfo = em.find(PartInfo.class, sourcePartInfo.getEntityId());
+        if (managedPartInfo == null) {
+            return PayloadStorageUpdateOutcome.NOT_FOUND;
+        }
+
+        if (managedPartInfo.getProcessingState() == PayloadProcessingState.COMPLETED
+                && sourcePartInfo.getProcessingState() == PayloadProcessingState.FAILED) {
+            LOG.debug("Skip payload storage update for partInfoEntityId=[{}]: managed state is already COMPLETED", sourcePartInfo.getEntityId());
+            return PayloadStorageUpdateOutcome.SKIPPED_ALREADY_SUCCEEDED;
+        }
+
+        partInfoStorageFieldsMapper.copyPayloadStorageFields(sourcePartInfo, managedPartInfo);
+        return PayloadStorageUpdateOutcome.UPDATED;
     }
 
     private void setPartProperties(PartInfo partInfo) {

@@ -4,6 +4,9 @@ import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.api.message.MessagesLogService;
 import eu.domibus.api.model.MessageType;
 import eu.domibus.api.model.PartInfo;
+import eu.domibus.api.model.PayloadProcessingState;
+import eu.domibus.api.model.PayloadProcessingSupport;
+import eu.domibus.api.model.PayloadType;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.security.AuthUtils;
 import eu.domibus.api.util.DateUtil;
@@ -11,7 +14,10 @@ import eu.domibus.common.ErrorResult;
 import eu.domibus.common.MSHRole;
 import eu.domibus.ext.delegate.mapper.MessageLogExtMapper;
 import eu.domibus.ext.domain.AttachmentDTO;
+import eu.domibus.ext.domain.AttachmentContentStatusDTO;
 import eu.domibus.ext.domain.MessageErrorDTO;
+import eu.domibus.ext.domain.PayloadProcessingStateDTO;
+import eu.domibus.ext.domain.PayloadTypeDTO;
 import eu.domibus.ext.domain.messagelog.MessageLogDTO;
 import eu.domibus.ext.domain.messagelog.MessageLogFilterDTO;
 import eu.domibus.ext.domain.messagelog.MessageLogResultDTO;
@@ -241,6 +247,15 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
         try {
             String messageId = log.getMessageId();
             String mshRole = log.getMshRole();
+            Long entityId = log.getEntityId();
+
+            // Core source of truth for payload lifecycle is PartInfo.
+            // Prefer PartInfo whenever entityId is available to avoid heuristic status derivation
+            // from browsed Submission payloads.
+            if (entityId != null) {
+                enrichWithAttachmentsFromPartInfo(log, entityId);
+                return;
+            }
 
             if (messageId == null) {
                 LOG.warn("Cannot load attachments: messageId is null");
@@ -249,7 +264,8 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
 
             MSHRole role = parseMSHRole(mshRole);
             if (role == null) {
-                LOG.warn("Cannot load attachments: invalid mshRole [{}]", mshRole);
+                LOG.warn("Cannot load attachments via message browse: invalid mshRole [{}]. Falling back to PartInfo by entityId [{}]", mshRole, entityId);
+                enrichWithAttachmentsFromPartInfo(log, entityId);
                 return;
             }
 
@@ -270,6 +286,27 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
         }
     }
 
+    private void enrichWithAttachmentsFromPartInfo(MessageLogDTO log, Long entityId) {
+        if (entityId == null) {
+            LOG.warn("Cannot load attachments from PartInfo: entityId is null");
+            return;
+        }
+
+        Map<Long, List<PartInfo>> partInfosByMessageId = partInfoService.findPartInfoForMessages(Collections.singletonList(entityId));
+        List<PartInfo> partInfos = partInfosByMessageId.get(entityId);
+        if (partInfos == null || partInfos.isEmpty()) {
+            log.setAttachments(Collections.emptyList());
+            LOG.debug("No PartInfo attachments found for entityId [{}]", entityId);
+            return;
+        }
+
+        List<AttachmentDTO> attachments = partInfos.stream()
+                .map(this::convertPartInfoToAttachment)
+                .collect(Collectors.toList());
+        log.setAttachments(attachments);
+        LOG.debug("Loaded [{}] attachments from PartInfo for entityId [{}]", attachments.size(), entityId);
+    }
+
     private AttachmentDTO getAttachment(Submission.Payload payload) {
         AttachmentDTO attachment = new AttachmentDTO();
         attachment.setContentId(payload.getContentId());
@@ -279,11 +316,13 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
                 payload.getDescription().getValue() : null);
         attachment.setInBody(payload.isInBody());
 
-        // Calculate content status based on payload availability
-        // Simplified logic: check if DataHandler has content
-        // Future enhancement: check PartInfo.binaryData, fileName, file existence
-        String status = determineContentStatus(payload);
-        attachment.setContentStatus(status);
+        PayloadType payloadType = resolvePayloadType(payload);
+        PayloadProcessingState payloadProcessingState = resolvePayloadProcessingState(payload, payloadType);
+
+        attachment.setType(payloadType != null ? PayloadTypeDTO.valueOf(payloadType.name()) : null);
+        attachment.setProcessingState(payloadProcessingState != null ? PayloadProcessingStateDTO.valueOf(payloadProcessingState.name()) : null);
+        attachment.setProcessingDetail(resolveProcessingDetail(payloadType, payloadProcessingState));
+        attachment.setContentStatus(determineLegacyContentStatus(payloadType, payloadProcessingState));
 
         return attachment;
     }
@@ -352,31 +391,32 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
         }
     }
 
-    /**
-     * Determine content status for an attachment payload.
-     * Returns "AVAILABLE" if content is present, "MISSING" otherwise.
-     * <p>
-     * Note: This is a simplified implementation for now.
-     * Future enhancement: access PartInfo entity to check:
-     * - binaryData != null → AVAILABLE (DATABASE mode)
-     * - fileName with FILE_SYSTEM_SPI → check file existence
-     * - Custom SPI → delegate to SPI for status check
-     */
-    private String determineContentStatus(Submission.Payload payload) {
-        try {
-            // Check if DataHandler has content available
-            if (payload.getPayloadDatahandler() != null) {
-                // Try to access the content to verify it's actually available
-                // If DataHandler exists, assume content is available
-                return "AVAILABLE";
-            }
-            // No DataHandler means content is missing
-            return "MISSING";
-        } catch (Exception e) {
-            LOG.warn("Error checking content status for payload [{}]: {}",
-                    payload.getContentId(), e.getMessage());
-            return "MISSING";
+    private PayloadType resolvePayloadType(Submission.Payload payload) {
+        if (payload.getFilepath() != null && !payload.getFilepath().isEmpty()) {
+            return PayloadType.REFERENCE;
         }
+
+        if (payload.getPayloadDatahandler() != null) {
+            return PayloadType.INLINE;
+        }
+
+        return PayloadType.MANUAL_UPLOAD;
+    }
+
+    private PayloadProcessingState resolvePayloadProcessingState(Submission.Payload payload, PayloadType payloadType) {
+        if (payload == null || payloadType == null) {
+            return null;
+        }
+
+        if (payload.getPayloadDatahandler() != null) {
+            return PayloadProcessingState.COMPLETED;
+        }
+
+        return PayloadProcessingState.NOT_STARTED;
+    }
+
+    private String resolveProcessingDetail(PayloadType payloadType, PayloadProcessingState processingState) {
+        return PayloadProcessingSupport.defaultProcessingDetail(payloadType, processingState);
     }
 
     /**
@@ -426,38 +466,61 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
         attachment.setContentId(partInfo.getHref());
         attachment.setMimeType(partInfo.getMime());
         attachment.setInBody(partInfo.isInBody());
+        attachment.setType(partInfo.getType() != null ? PayloadTypeDTO.valueOf(partInfo.getType().name()) : null);
+        attachment.setProcessingState(partInfo.getProcessingState() != null ? PayloadProcessingStateDTO.valueOf(partInfo.getProcessingState().name()) : null);
+        attachment.setProcessingDetail(partInfo.getProcessingDetail());
 
-        // Determine content status based on PartInfo
-        String status = determineContentStatus(partInfo);
+        // Derive legacy content status from (payloadType, payloadProcessingState) with deterministic fallback.
+        AttachmentContentStatusDTO status = determineLegacyContentStatus(partInfo);
         attachment.setContentStatus(status);
 
         return attachment;
     }
 
-    /**
-     * Determine content status from PartInfo entity.
-     * Returns "AVAILABLE" if content is present, "MISSING" otherwise.
-     */
-    private String determineContentStatus(PartInfo partInfo) {
-        try {
-            // Check if binary data exists (DATABASE mode)
-            if (partInfo.getBinaryData() != null && partInfo.getBinaryData().length > 0) {
-                return "AVAILABLE";
-            }
+    private AttachmentContentStatusDTO determineLegacyContentStatus(PartInfo partInfo) {
+        return determineLegacyContentStatus(partInfo.getType(), partInfo.getProcessingState());
+    }
 
-            // Check if file exists (FILE_SYSTEM mode)
-            if (partInfo.getFileName() != null && !partInfo.getFileName().isEmpty()) {
-                // File exists in a file system
-                return "AVAILABLE";
-            }
+    private AttachmentContentStatusDTO determineLegacyContentStatus(PayloadType payloadType, PayloadProcessingState processingState) {
 
-            // No content available
-            return "MISSING";
-        } catch (Exception e) {
-            LOG.warn("Error checking content status for PartInfo [{}]: {}",
-                    partInfo.getHref(), e.getMessage());
-            return "MISSING";
+        if (processingState == PayloadProcessingState.COMPLETED) {
+            return AttachmentContentStatusDTO.AVAILABLE;
         }
+
+        if (payloadType == null) {
+            return null;
+        }
+
+        if (processingState == PayloadProcessingState.IN_PROGRESS) {
+            return switch (payloadType) {
+                case MANUAL_UPLOAD -> AttachmentContentStatusDTO.UPLOADING;
+                case REFERENCE -> AttachmentContentStatusDTO.DOWNLOADING;
+                default -> null;
+            };
+        }
+
+        if (processingState == PayloadProcessingState.FAILED) {
+            return switch (payloadType) {
+                case MANUAL_UPLOAD -> AttachmentContentStatusDTO.UPLOAD_FAILED;
+                case REFERENCE -> AttachmentContentStatusDTO.DOWNLOAD_FAILED;
+                default -> null;
+            };
+        }
+
+        if (processingState == PayloadProcessingState.NOT_STARTED) {
+            return switch (payloadType) {
+                case REFERENCE -> AttachmentContentStatusDTO.DOWNLOADING;
+                case MANUAL_UPLOAD -> AttachmentContentStatusDTO.MISSING;
+                default -> null;
+            };
+        }
+
+        return switch (payloadType) {
+            case INLINE -> AttachmentContentStatusDTO.AVAILABLE;
+            case REFERENCE -> AttachmentContentStatusDTO.DOWNLOADING;
+            case MANUAL_UPLOAD -> AttachmentContentStatusDTO.MISSING;
+            default -> null;
+        };
     }
 
     /**

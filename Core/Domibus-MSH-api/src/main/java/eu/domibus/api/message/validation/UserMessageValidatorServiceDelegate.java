@@ -12,4 +12,6 @@ public interface UserMessageValidatorServiceDelegate {
     void validatePayload(InputStream payload, String mimeType);
 
     void validate(UserMessage userMessageModel);
+
+    void validateDraft(UserMessage userMessageModel);
 }

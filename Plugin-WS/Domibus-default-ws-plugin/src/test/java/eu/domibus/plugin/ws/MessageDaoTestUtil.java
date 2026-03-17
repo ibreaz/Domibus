@@ -98,6 +98,7 @@ public class MessageDaoTestUtil {
         userMessageLog.setReceived(received);
         userMessageLog.setMshRole(mshRoleDao.findOrCreate(mshRole));
         userMessageLog.setMessageStatus(messageStatusDao.findOrCreate(messageStatus));
+        userMessageLog.setAutoSendIfComplete(true);
         switch (messageStatus) {
             case DELETED:
                 userMessageLog.setDeleted(received);

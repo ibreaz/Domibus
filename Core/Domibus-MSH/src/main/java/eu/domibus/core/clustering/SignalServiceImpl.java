@@ -4,8 +4,8 @@ import eu.domibus.api.cluster.Command;
 import eu.domibus.api.cluster.CommandProperty;
 import eu.domibus.api.cluster.SignalService;
 import eu.domibus.api.jms.JMSManager;
-import eu.domibus.api.jms.JMSMessageBuilder;
-import eu.domibus.api.jms.JmsMessage;
+import eu.domibus.api.jms.BrokerMessageBuilder;
+import eu.domibus.api.jms.BrokerMessage;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.property.DomibusPropertyProvider;
@@ -159,7 +159,7 @@ public class SignalServiceImpl implements SignalService {
             return;
         }
 
-        JmsMessage jmsMessage = JMSMessageBuilder.create().properties(commandProperties).build();
+        BrokerMessage jmsMessage = BrokerMessageBuilder.create().properties(commandProperties).build();
 
         // Sends a command message to topic cluster
         jmsManager.sendMessageToTopic(jmsMessage, clusterCommandTopic, true);

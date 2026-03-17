@@ -2,12 +2,13 @@ package eu.domibus.core.earchive.listener;
 
 import eu.domibus.api.earchive.EArchiveBatchEntity;
 import eu.domibus.api.earchive.EArchiveBatchUtil;
+import eu.domibus.api.jms.BrokerMessage;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.DatabaseUtil;
 import eu.domibus.archive.client.api.ArchiveWebhookApi;
 import eu.domibus.archive.client.model.BatchNotification;
 import eu.domibus.core.earchive.EArchivingDefaultService;
-import eu.domibus.core.util.JmsUtil;
+import eu.domibus.core.util.BrokerMessageUtil;
 import eu.domibus.messaging.MessageConstants;
 import mockit.Expectations;
 import mockit.Injectable;
@@ -18,7 +19,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.ObjectProvider;
 
-import javax.jms.Message;
 import java.util.UUID;
 
 /**
@@ -36,7 +36,7 @@ class EArchiveNotificationListenerTest {
     @Injectable
     private EArchivingDefaultService eArchivingDefaultService;
     @Injectable
-    private JmsUtil jmsUtil;
+    private BrokerMessageUtil brokerMessageUtil;
     @Injectable
     private DomibusPropertyProvider domibusPropertyProvider;
     @Injectable
@@ -51,7 +51,7 @@ class EArchiveNotificationListenerTest {
     private final String batchId = UUID.randomUUID().toString();
 
     @Test
-    void onMessageExported_ok(@Injectable Message message,
+    void onMessageExported_ok(@Injectable BrokerMessage message,
                                      @Injectable EArchiveBatchEntity eArchiveBatch,
                                      @Injectable BatchNotification batchNotification) {
 
@@ -59,13 +59,13 @@ class EArchiveNotificationListenerTest {
             databaseUtil.getDatabaseUserName();
             result = "test";
 
-            jmsUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID);
+            brokerMessageUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID);
             result = batchId;
 
-            jmsUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID);
+            brokerMessageUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID);
             result = entityId;
 
-            jmsUtil.getStringPropertySafely(message, MessageConstants.NOTIFICATION_TYPE);
+            brokerMessageUtil.getStringPropertySafely(message, MessageConstants.NOTIFICATION_TYPE);
             result = "EXPORTED";
 
             eArchivingDefaultService.getEArchiveBatch(entityId, true);
@@ -80,7 +80,7 @@ class EArchiveNotificationListenerTest {
     }
 
     @Test
-    void onMessageExported_ok_basicAuth(@Injectable Message message,
+    void onMessageExported_ok_basicAuth(@Injectable BrokerMessage message,
                                                @Injectable EArchiveBatchEntity eArchiveBatch,
                                                @Injectable BatchNotification batchNotification,
                                                @Injectable ArchiveWebhookApi apiClient) {
@@ -89,13 +89,13 @@ class EArchiveNotificationListenerTest {
             databaseUtil.getDatabaseUserName();
             result = "test";
 
-            jmsUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID);
+            brokerMessageUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID);
             result = batchId;
 
-            jmsUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID);
+            brokerMessageUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID);
             result = entityId;
 
-            jmsUtil.getStringPropertySafely(message, MessageConstants.NOTIFICATION_TYPE);
+            brokerMessageUtil.getStringPropertySafely(message, MessageConstants.NOTIFICATION_TYPE);
             result = "EXPORTED";
 
             eArchivingDefaultService.getEArchiveBatch(entityId, true);
@@ -110,20 +110,20 @@ class EArchiveNotificationListenerTest {
     }
 
     @Test
-    void onMessageExported_NotificationTypeUnknown(@Injectable Message message,
+    void onMessageExported_NotificationTypeUnknown(@Injectable BrokerMessage message,
                                                    @Injectable EArchiveBatchEntity eArchiveBatch) {
 
         new Expectations() {{
             databaseUtil.getDatabaseUserName();
             result = "test";
 
-            jmsUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID);
+            brokerMessageUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID);
             result = batchId;
 
-            jmsUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID);
+            brokerMessageUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID);
             result = entityId;
 
-            jmsUtil.getStringPropertySafely(message, MessageConstants.NOTIFICATION_TYPE);
+            brokerMessageUtil.getStringPropertySafely(message, MessageConstants.NOTIFICATION_TYPE);
             result = "UNKNOWN";
 
         }};

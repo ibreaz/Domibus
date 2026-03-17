@@ -2,7 +2,7 @@ package eu.domibus.core.alerts.service;
 
 import eu.domibus.api.alerts.AlertEvent;
 import eu.domibus.api.alerts.AlertLevel;
-import eu.domibus.api.jms.JMSManager;
+import eu.domibus.api.jms.QueueMessagePublisher;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.alerts.model.common.EventType;
 import eu.domibus.core.alerts.model.service.Event;
@@ -20,6 +20,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_ALERT_ACTIVE;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_QUEUE_ALERT;
 
 /**
  * @author François Gautier
@@ -32,6 +33,7 @@ public class PluginEventServiceImplTest {
 
     public static final String ALERT_NAME = "AlertName";
     public static final String EMAIL_SUBJECT = "EmailSubject";
+    public static final String ALERT_QUEUE = "domibus.internal.alert.queue";
     public static final String EMAIL_BODY_300_LONG = "0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789" +
             "0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789" +
             "0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789";
@@ -39,7 +41,7 @@ public class PluginEventServiceImplTest {
     private PluginEventServiceImpl eventService;
 
     @Injectable
-    private JMSManager jmsManager;
+    private QueueMessagePublisher queueMessagePublisher;
 
     @Injectable
     private Queue alertMessageQueue;
@@ -54,13 +56,15 @@ public class PluginEventServiceImplTest {
             result = null;
             domibusPropertyProvider.getBooleanProperty(DOMIBUS_ALERT_ACTIVE);
             result = true;
+            domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_ALERT);
+            result = ALERT_QUEUE;
         }};
 
         eventService.enqueueMessageEvent(alertEvent);
 
         new Verifications() {{
             Event event;
-            jmsManager.convertAndSendToQueue(event = withCapture(), alertMessageQueue, EventType.PLUGIN.getQueueSelector());
+            queueMessagePublisher.convertAndSendToQueue(event = withCapture(), ALERT_QUEUE, EventType.PLUGIN.getQueueSelector());
             times = 1;
             Assertions.assertEquals(EventType.PLUGIN, event.getType());
         }};
@@ -87,13 +91,15 @@ public class PluginEventServiceImplTest {
             result = "EmailSubject";
             domibusPropertyProvider.getBooleanProperty(DOMIBUS_ALERT_ACTIVE);
             result = true;
+            domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_ALERT);
+            result = ALERT_QUEUE;
         }};
 
         eventService.enqueueMessageEvent(alertEvent);
 
         new Verifications() {{
             Event event;
-            jmsManager.convertAndSendToQueue(event = withCapture(), alertMessageQueue, EventType.PLUGIN.getQueueSelector());
+            queueMessagePublisher.convertAndSendToQueue(event = withCapture(), ALERT_QUEUE, EventType.PLUGIN.getQueueSelector());
             times = 1;
             Assertions.assertEquals(EventType.PLUGIN, event.getType());
             Assertions.assertEquals(AlertLevel.MEDIUM.name(), event.getProperties().get(AlertServiceImpl.ALERT_LEVEL).toString());

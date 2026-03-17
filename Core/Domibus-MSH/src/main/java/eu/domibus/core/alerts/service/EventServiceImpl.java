@@ -1,10 +1,11 @@
 package eu.domibus.core.alerts.service;
 
-import eu.domibus.api.jms.JMSManager;
+import eu.domibus.api.jms.QueueMessagePublisher;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.user.UserEntityBase;
 import eu.domibus.common.model.configuration.Party;
 import eu.domibus.core.alerts.configuration.common.AlertConfigurationService;
@@ -29,7 +30,6 @@ import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 import javax.jms.Queue;
@@ -40,8 +40,8 @@ import java.util.Date;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_QUEUE_ALERT;
 import static eu.domibus.core.alerts.model.common.MessageEvent.*;
-import static eu.domibus.jms.spi.InternalJMSConstants.ALERT_MESSAGE_QUEUE;
 
 /**
  * @author Thomas Dussart
@@ -69,24 +69,23 @@ public class EventServiceImpl implements EventService {
 
     private final EventMapper eventMapper;
 
-    private final JMSManager jmsManager;
-
-    private final Queue alertMessageQueue;
+    private final QueueMessagePublisher queueMessagePublisher;
 
     private final AlertConfigurationService alertConfigurationService;
 
+    private final DomibusPropertyProvider domibusPropertyProvider;
+
     public EventServiceImpl(EventDao eventDao, PModeProvider pModeProvider, UserMessageDao userMessageDao,
-                            ErrorLogService errorLogService, EventMapper eventMapper, JMSManager jmsManager,
-                            @Qualifier(ALERT_MESSAGE_QUEUE) Queue alertMessageQueue,
-                            AlertConfigurationService alertConfigurationService) {
+                            ErrorLogService errorLogService, EventMapper eventMapper, QueueMessagePublisher queueMessagePublisher,
+                            AlertConfigurationService alertConfigurationService, DomibusPropertyProvider domibusPropertyProvider) {
         this.eventDao = eventDao;
         this.pModeProvider = pModeProvider;
         this.userMessageDao = userMessageDao;
         this.errorLogService = errorLogService;
         this.eventMapper = eventMapper;
-        this.jmsManager = jmsManager;
-        this.alertMessageQueue = alertMessageQueue;
+        this.queueMessagePublisher = queueMessagePublisher;
         this.alertConfigurationService = alertConfigurationService;
+        this.domibusPropertyProvider = domibusPropertyProvider;
     }
 
     @Override
@@ -258,8 +257,12 @@ public class EventServiceImpl implements EventService {
     }
 
     private void enqueueEvent(Event event) {
-        jmsManager.convertAndSendToQueue(event, alertMessageQueue, event.getType().getQueueSelector());
+        queueMessagePublisher.convertAndSendToQueue(event, getAlertQueue(), event.getType().getQueueSelector());
         LOG.debug("Event:[{}] added to the queue", event);
+    }
+
+    protected String getAlertQueue() {
+        return domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_ALERT);
     }
 
     private Event prepareCertificateEvent(EventType eventType, String alias, Date expirationDate) {

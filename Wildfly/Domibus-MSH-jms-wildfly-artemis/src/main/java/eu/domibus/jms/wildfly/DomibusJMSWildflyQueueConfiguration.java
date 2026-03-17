@@ -17,6 +17,19 @@ import javax.jms.Topic;
 
 import static eu.domibus.common.DomibusJMSConstants.DOMIBUS_JMS_CACHING_CONNECTION_FACTORY;
 import static eu.domibus.common.DomibusJMSConstants.DOMIBUS_JMS_CONNECTION_FACTORY;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_QUEUE_ALERT;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_QUEUE_DISPATCH;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_QUEUE_EARCHIVE;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_QUEUE_EARCHIVE_NOTIFICATION;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_QUEUE_EARCHIVE_NOTIFICATION_DLQ;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_QUEUE_LARGE_MESSAGE;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_QUEUE_NOTIFICATION_BACKEND;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_QUEUE_NOTIFICATION_UNKNOWN;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_QUEUE_PULL;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_QUEUE_PULL_RECEIPT;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_QUEUE_RETENTION;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_QUEUE_SPLIT_AND_JOIN;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_TOPIC_INTERNAL_COMMAND;
 import static eu.domibus.jms.spi.InternalJMSConstants.*;
 
 /**
@@ -51,107 +64,68 @@ public class DomibusJMSWildflyQueueConfiguration {
     }
 
     @Bean(SEND_MESSAGE_QUEUE)
-    public JndiObjectFactoryBean sendMessageQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
-        jndiObjectFactoryBean.setJndiName("jms/domibus.internal.dispatch.queue");
-        jndiObjectFactoryBean.setExpectedType(Queue.class);
-        return jndiObjectFactoryBean;
+    public JndiObjectFactoryBean sendMessageQueue(DomibusPropertyProvider domibusPropertyProvider) {
+        return getDestinationBean(domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_DISPATCH), Queue.class);
     }
 
     @Bean(SEND_LARGE_MESSAGE_QUEUE)
-    public JndiObjectFactoryBean sendLargeMessageQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
-        jndiObjectFactoryBean.setJndiName("jms/domibus.internal.largeMessage.queue");
-        jndiObjectFactoryBean.setExpectedType(Queue.class);
-        return jndiObjectFactoryBean;
+    public JndiObjectFactoryBean sendLargeMessageQueue(DomibusPropertyProvider domibusPropertyProvider) {
+        return getDestinationBean(domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_LARGE_MESSAGE), Queue.class);
     }
 
     @Bean(SPLIT_AND_JOIN_QUEUE)
-    public JndiObjectFactoryBean splitAndJoinQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
-        jndiObjectFactoryBean.setJndiName("jms/domibus.internal.splitAndJoin.queue");
-        jndiObjectFactoryBean.setExpectedType(Queue.class);
-        return jndiObjectFactoryBean;
+    public JndiObjectFactoryBean splitAndJoinQueue(DomibusPropertyProvider domibusPropertyProvider) {
+        return getDestinationBean(domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_SPLIT_AND_JOIN), Queue.class);
     }
 
     @Bean(PULL_MESSAGE_QUEUE)
-    public JndiObjectFactoryBean pullMessageQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
-        jndiObjectFactoryBean.setJndiName("jms/domibus.internal.pull.queue");
-        jndiObjectFactoryBean.setExpectedType(Queue.class);
-        return jndiObjectFactoryBean;
+    public JndiObjectFactoryBean pullMessageQueue(DomibusPropertyProvider domibusPropertyProvider) {
+        return getDestinationBean(domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_PULL), Queue.class);
     }
 
     @Bean(SEND_PULL_RECEIPT_QUEUE)
-    public JndiObjectFactoryBean sendPullReceiptQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
-        jndiObjectFactoryBean.setJndiName("jms/domibus.internal.pull.receipt.queue");
-        jndiObjectFactoryBean.setExpectedType(Queue.class);
-        return jndiObjectFactoryBean;
+    public JndiObjectFactoryBean sendPullReceiptQueue(DomibusPropertyProvider domibusPropertyProvider) {
+        return getDestinationBean(domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_PULL_RECEIPT), Queue.class);
     }
 
     @Bean(RETENTION_MESSAGE_QUEUE)
-    public JndiObjectFactoryBean retentionMessageQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
-        jndiObjectFactoryBean.setJndiName("jms/domibus.internal.retentionMessage.queue");
-        jndiObjectFactoryBean.setExpectedType(Queue.class);
-        return jndiObjectFactoryBean;
+    public JndiObjectFactoryBean retentionMessageQueue(DomibusPropertyProvider domibusPropertyProvider) {
+        return getDestinationBean(domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_RETENTION), Queue.class);
     }
 
     @Bean(ALERT_MESSAGE_QUEUE)
-    public JndiObjectFactoryBean alertMessageQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
-        jndiObjectFactoryBean.setJndiName("jms/domibus.internal.alert.queue");
-        jndiObjectFactoryBean.setExpectedType(Queue.class);
-        return jndiObjectFactoryBean;
+    public JndiObjectFactoryBean alertMessageQueue(DomibusPropertyProvider domibusPropertyProvider) {
+        return getDestinationBean(domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_ALERT), Queue.class);
     }
 
     @Bean(EARCHIVE_QUEUE)
-    public JndiObjectFactoryBean eArchiveQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
-        jndiObjectFactoryBean.setJndiName("jms/domibus.internal.earchive.queue");
-        jndiObjectFactoryBean.setExpectedType(Queue.class);
-        return jndiObjectFactoryBean;
+    public JndiObjectFactoryBean eArchiveQueue(DomibusPropertyProvider domibusPropertyProvider) {
+        return getDestinationBean(domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_EARCHIVE), Queue.class);
     }
 
     @Bean(EARCHIVE_NOTIFICATION_QUEUE)
-    public JndiObjectFactoryBean eArchiveNotificationQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
-        jndiObjectFactoryBean.setJndiName("jms/domibus.internal.earchive.notification.queue");
-        jndiObjectFactoryBean.setExpectedType(Queue.class);
-        return jndiObjectFactoryBean;
+    public JndiObjectFactoryBean eArchiveNotificationQueue(DomibusPropertyProvider domibusPropertyProvider) {
+        return getDestinationBean(domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_EARCHIVE_NOTIFICATION), Queue.class);
     }
 
     @Bean(EARCHIVE_NOTIFICATION_DLQ)
-    public JndiObjectFactoryBean eArchiveNotificationDLQ() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
-        jndiObjectFactoryBean.setJndiName("jms/domibus.internal.earchive.notification.dlq");
-        jndiObjectFactoryBean.setExpectedType(Queue.class);
-        return jndiObjectFactoryBean;
+    public JndiObjectFactoryBean eArchiveNotificationDLQ(DomibusPropertyProvider domibusPropertyProvider) {
+        return getDestinationBean(domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_EARCHIVE_NOTIFICATION_DLQ), Queue.class);
     }
 
     @Bean(NOTIFY_BACKEND_QUEUE)
-    public JndiObjectFactoryBean notifyBackendQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
-        jndiObjectFactoryBean.setJndiName("jms/domibus.internal.notification.queue");
-        jndiObjectFactoryBean.setExpectedType(Queue.class);
-        return jndiObjectFactoryBean;
+    public JndiObjectFactoryBean notifyBackendQueue(DomibusPropertyProvider domibusPropertyProvider) {
+        return getDestinationBean(domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_NOTIFICATION_BACKEND), Queue.class);
     }
 
     @Bean(UNKNOWN_RECEIVER_QUEUE)
-    public JndiObjectFactoryBean unknownReceiverQueue() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
-        jndiObjectFactoryBean.setJndiName("jms/domibus.internal.notification.unknown");
-        jndiObjectFactoryBean.setExpectedType(Queue.class);
-        return jndiObjectFactoryBean;
+    public JndiObjectFactoryBean unknownReceiverQueue(DomibusPropertyProvider domibusPropertyProvider) {
+        return getDestinationBean(domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_NOTIFICATION_UNKNOWN), Queue.class);
     }
 
     @Bean(CLUSTER_COMMAND_TOPIC)
-    public JndiObjectFactoryBean clusterCommandTopic() {
-        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
-        jndiObjectFactoryBean.setJndiName("jms/domibus.internal.command");
-        jndiObjectFactoryBean.setExpectedType(Topic.class);
-        return jndiObjectFactoryBean;
+    public JndiObjectFactoryBean clusterCommandTopic(DomibusPropertyProvider domibusPropertyProvider) {
+        return getDestinationBean(domibusPropertyProvider.getProperty(DOMIBUS_JMS_TOPIC_INTERNAL_COMMAND), Topic.class);
     }
 
     @Bean("internalDestinationResolver")
@@ -160,5 +134,12 @@ public class DomibusJMSWildflyQueueConfiguration {
         result.setCache(true);
         result.setFallbackToDynamicDestination(false);
         return result;
+    }
+
+    protected JndiObjectFactoryBean getDestinationBean(String jndiName, Class<?> expectedType) {
+        JndiObjectFactoryBean jndiObjectFactoryBean = new JndiObjectFactoryBean();
+        jndiObjectFactoryBean.setJndiName(jndiName);
+        jndiObjectFactoryBean.setExpectedType(expectedType);
+        return jndiObjectFactoryBean;
     }
 }

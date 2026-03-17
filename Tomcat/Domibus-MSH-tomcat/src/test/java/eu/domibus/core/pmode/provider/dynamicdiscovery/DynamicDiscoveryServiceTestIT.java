@@ -7,7 +7,7 @@ import eu.domibus.api.cluster.Command;
 import eu.domibus.api.cluster.SignalService;
 import eu.domibus.api.dynamicdyscovery.DynamicDiscoveryLookupEntity;
 import eu.domibus.api.exceptions.DomibusCoreException;
-import eu.domibus.api.jms.JmsMessage;
+import eu.domibus.api.jms.BrokerMessage;
 import eu.domibus.api.model.*;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.party.PartyService;
@@ -832,7 +832,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
             ReflectionTestUtils.setField(signalService, "jmsManager", new JMSManagerImpl() {
                 @Override
-                public void sendMessageToTopic(JmsMessage message, Topic destination, boolean excludeOrigin) {
+                public void sendMessageToTopic(BrokerMessage message, Topic destination, boolean excludeOrigin) {
                     LOG.info("Jms override [{}] [{}]", message, destination);
 
                     final String commandName = message.getProperties().get(Command.COMMAND);

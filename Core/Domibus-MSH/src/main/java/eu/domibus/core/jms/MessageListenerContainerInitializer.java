@@ -68,10 +68,13 @@ public class MessageListenerContainerInitializer implements DomainsAware {
 
     protected final BackendConnectorProvider backendConnectorProvider;
 
+    protected final AsyncQueuePublisherTypeProvider asyncQueuePublisherTypeProvider;
+
     public MessageListenerContainerInitializer(ApplicationContext applicationContext, DomainMessageListenerContainerFactory messageListenerContainerFactory,
                                                DomibusPropertyProvider domibusPropertyProvider, DomainService domainService,
                                                DomibusCoreMapper coreMapper, UserMessagePriorityService userMessagePriorityService,
-                                               BackendConnectorService backendConnectorService, BackendConnectorProvider backendConnectorProvider) {
+                                               BackendConnectorService backendConnectorService, BackendConnectorProvider backendConnectorProvider,
+                                               AsyncQueuePublisherTypeProvider asyncQueuePublisherTypeProvider) {
         this.applicationContext = applicationContext;
         this.messageListenerContainerFactory = messageListenerContainerFactory;
         this.domibusPropertyProvider = domibusPropertyProvider;
@@ -80,15 +83,16 @@ public class MessageListenerContainerInitializer implements DomainsAware {
         this.userMessagePriorityService = userMessagePriorityService;
         this.backendConnectorService = backendConnectorService;
         this.backendConnectorProvider = backendConnectorProvider;
+        this.asyncQueuePublisherTypeProvider = asyncQueuePublisherTypeProvider;
     }
 
     public void initialize() {
-        LOG.info("Initializing message listeners");
+        LOG.info("Initializing JMS message listeners");
 
         final List<Domain> domains = domainService.getDomains();
         createInstancesFor(domains);
 
-        LOG.info("Finished initializing message listeners");
+        LOG.info("Finished initializing JMS message listeners");
     }
 
     @PreDestroy
@@ -168,13 +172,17 @@ public class MessageListenerContainerInitializer implements DomainsAware {
     private void createInstancesFor(Domain domain) {
         LOG.info("Initializing message listeners for domain [{}]", domain.getCode());
 
-        createSendMessageListenerContainers(domain);
-        createSendLargeMessageListenerContainer(domain);
-        createSplitAndJoinListenerContainer(domain);
-        createPullReceiptListenerContainer(domain);
-        createPullMessageListenerContainer(domain);
-        createEArchiveMessageListenerContainer(domain);
-        createRetentionListenerContainer(domain);
+        if (!asyncQueuePublisherTypeProvider.isKafkaQueuePublisher()) {
+            createSendMessageListenerContainers(domain);
+            createSendLargeMessageListenerContainer(domain);
+            createSplitAndJoinListenerContainer(domain);
+            createPullReceiptListenerContainer(domain);
+            createPullMessageListenerContainer(domain);
+            createEArchiveMessageListenerContainer(domain);
+            createRetentionListenerContainer(domain);
+        } else {
+            LOG.info("Kafka async queue publishing is enabled; skipping JMS internal async queue listeners for domain [{}]", domain.getCode());
+        }
         createMessageListenersForPlugins(domain);
 
         LOG.info("Finished initializing message listeners for domain [{}]", domain.getCode());

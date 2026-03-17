@@ -2,7 +2,9 @@ package eu.domibus.core.plugin.notification;
 
 import com.codahale.metrics.MetricRegistry;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import eu.domibus.api.jms.JMSManager;
+import eu.domibus.api.exceptions.DomibusCoreErrorCode;
+import eu.domibus.api.exceptions.DomibusCoreException;
+import eu.domibus.api.jms.QueueMessagePublisher;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.*;
@@ -39,7 +41,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import javax.jms.Queue;
+import javax.jms.JMSException;
 import java.sql.Timestamp;
 import java.util.HashMap;
 import java.util.List;
@@ -49,7 +51,7 @@ import static com.codahale.metrics.MetricRegistry.name;
 import static eu.domibus.api.property.DomibusGeneralConstants.JSON_MAPPER_BEAN;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MESSAGE_TEST_DELIVERY;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PLUGIN_NOTIFICATION_ACTIVE;
-import static eu.domibus.jms.spi.InternalJMSConstants.UNKNOWN_RECEIVER_QUEUE;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_QUEUE_NOTIFICATION_UNKNOWN;
 import static eu.domibus.logging.DomibusLogger.*;
 import static eu.domibus.messaging.MessageConstants.*;
 import static java.util.stream.Collectors.toList;
@@ -63,16 +65,13 @@ public class BackendNotificationService {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(BackendNotificationService.class);
 
-    protected final JMSManager jmsManager;
+    protected final QueueMessagePublisher queueMessagePublisher;
 
     protected final RoutingService routingService;
 
     protected final AsyncNotificationConfigurationService asyncNotificationConfigurationService;
 
     protected final UserMessageLogDao userMessageLogDao;
-
-    @Qualifier(UNKNOWN_RECEIVER_QUEUE)
-    protected final Queue unknownReceiverQueue;
 
     protected final UserMessageDao userMessageDao;
 
@@ -92,17 +91,16 @@ public class BackendNotificationService {
 
     protected final ObjectMapper objectMapper;
 
-    public BackendNotificationService(JMSManager jmsManager, RoutingService routingService, AsyncNotificationConfigurationService asyncNotificationConfigurationService,
-                                      UserMessageLogDao userMessageLogDao, Queue unknownReceiverQueue, UserMessageDao userMessageDao,
+    public BackendNotificationService(QueueMessagePublisher queueMessagePublisher, RoutingService routingService, AsyncNotificationConfigurationService asyncNotificationConfigurationService,
+                                      UserMessageLogDao userMessageLogDao, UserMessageDao userMessageDao,
                                       DomibusPropertyProvider domibusPropertyProvider, EventService eventService,
                                       UserMessageServiceHelper userMessageServiceHelper, PluginEventNotifierProvider pluginEventNotifierProvider,
                                       BackendConnectorProvider backendConnectorProvider, BackendConnectorHelper backendConnectorHelper,
                                       BackendConnectorService backendConnectorService, @Qualifier(JSON_MAPPER_BEAN) ObjectMapper objectMapper) {
-        this.jmsManager = jmsManager;
+        this.queueMessagePublisher = queueMessagePublisher;
         this.routingService = routingService;
         this.asyncNotificationConfigurationService = asyncNotificationConfigurationService;
         this.userMessageLogDao = userMessageLogDao;
-        this.unknownReceiverQueue = unknownReceiverQueue;
         this.userMessageDao = userMessageDao;
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.eventService = eventService;
@@ -466,10 +464,10 @@ public class BackendNotificationService {
 
     protected void notifyOfIncoming(MessageEvent messageEvent, final BackendFilter matchingBackendFilter, final NotificationType notificationType, Boolean asyncNotification) {
         if (matchingBackendFilter == null) {
-            LOG.error("No backend responsible for message [{}] found. Sending notification to [{}]", messageEvent.getMessageId(), unknownReceiverQueue);
+            LOG.error("No backend responsible for message [{}] found. Sending notification to [{}]", messageEvent.getMessageId(), getUnknownReceiverQueue());
             MSHRole role = getMshRole(messageEvent);
-            jmsManager.sendMessageToQueue(new NotifyMessageCreator(role,
-                    notificationType, messageEvent.getProps(), objectMapper).createMessage(messageEvent), unknownReceiverQueue);
+            queueMessagePublisher.sendMessageToQueue(new NotifyMessageCreator(role,
+                    notificationType, messageEvent.getProps(), objectMapper).createMessage(messageEvent), getUnknownReceiverQueue());
             return;
         }
 
@@ -551,14 +549,25 @@ public class BackendNotificationService {
 
     protected void notifyAsync(MessageEvent messageEvent, AsyncNotificationConfiguration asyncNotificationConfiguration,
                                MSHRole mshRole, NotificationType notificationType, Map<String, String> properties) {
-        Queue backendNotificationQueue = asyncNotificationConfiguration.getBackendNotificationQueue();
+        String queue = null;
+        try {
+            queue = asyncNotificationConfiguration.getQueueName();
+        } catch (JMSException e) {
+            throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "Could not get the backend notification queue name", e);
+        }
+        final String backendNotificationQueue = queue;
+
         LOG.debug("Notifying plugin [{}] using queue", asyncNotificationConfiguration.getBackendConnector().getName());
         metricRegistry.timer(name("sendMessageToQueue.timer")).time(
                 () -> {
                     NotifyMessageCreator notifyMessageCreator = new NotifyMessageCreator(mshRole, notificationType, properties, objectMapper);
-                    jmsManager.sendMessageToQueue(notifyMessageCreator.createMessage(messageEvent), backendNotificationQueue);
+                    queueMessagePublisher.sendMessageToQueue(notifyMessageCreator.createMessage(messageEvent), backendNotificationQueue);
                 }
         );
+    }
+
+    protected String getUnknownReceiverQueue() {
+        return domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_NOTIFICATION_UNKNOWN);
     }
 
     protected void notifySync(MessageEvent messageEvent, BackendConnector<?, ?> backendConnector,

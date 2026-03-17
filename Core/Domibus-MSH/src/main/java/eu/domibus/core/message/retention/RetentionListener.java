@@ -1,10 +1,12 @@
 package eu.domibus.core.message.retention;
 
+import eu.domibus.api.jms.BrokerMessage;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.AuthRole;
 import eu.domibus.api.security.AuthUtils;
+import eu.domibus.core.message.BrokerMessageListener;
 import eu.domibus.core.message.UserMessageDefaultService;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
@@ -27,7 +29,7 @@ import javax.jms.MessageListener;
  * @since 4.1
  */
 @Service
-public class RetentionListener implements MessageListener {
+public class RetentionListener implements BrokerMessageListener {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(RetentionListener.class);
 
@@ -46,34 +48,30 @@ public class RetentionListener implements MessageListener {
     @Timer(clazz = RetentionListener.class,value = "onMessage.deleteMessages")
     @Counter(clazz = RetentionListener.class,value = "onMessage.deleteMessages")
     @MDCKey(cleanOnStart = true, cleanAllCustom = true)
-    public void onMessage(final Message message) {
+    public void onMessage(final BrokerMessage message) {
         authUtils.runWithSecurityContext(() -> onMessagePrivate(message), "retention", "retention", AuthRole.ROLE_ADMIN);
     }
 
-    protected void onMessagePrivate(final Message message) {
+    protected void onMessagePrivate(final BrokerMessage message) {
+        final String domainCode = message.getStringProperty(MessageConstants.DOMAIN);
+        LOG.debug("Processing broker message for domain [{}]", domainCode);
         try {
-            final String domainCode = message.getStringProperty(MessageConstants.DOMAIN);
-            LOG.debug("Processing JMS message for domain [{}]", domainCode);
-            try {
-                domainContextProvider.setCurrentDomainWithValidation(domainCode);
-            } catch (DomibusDomainException ex) {
-                LOG.error("Invalid domain: [{}]", domainCode, ex);
-                return;
-            }
-
-            MessageDeleteType deleteType = MessageDeleteType.valueOf(message.getStringProperty(MessageRetentionDefaultService.DELETE_TYPE));
-            if (MessageDeleteType.SINGLE == deleteType) {
-                String messageId = message.getStringProperty(MessageConstants.MESSAGE_ID);
-                String roleName = message.getStringProperty(MessageConstants.MSH_ROLE);
-                MSHRole mshRole = roleName!=null && !roleName.equals("null") ? MSHRole.valueOf(roleName) : null;
-                LOG.debug("Delete one message [{}] [{}]", messageId, mshRole);
-                userMessageDefaultService.deleteMessage(messageId, mshRole);
-                return;
-            }
-
-            LOG.warn("Unknown message type [{}], JMS message will be ignored.", deleteType);
-        } catch (final JMSException e) {
-            LOG.error("Error processing JMS message", e);
+            domainContextProvider.setCurrentDomainWithValidation(domainCode);
+        } catch (DomibusDomainException ex) {
+            LOG.error("Invalid domain: [{}]", domainCode, ex);
+            return;
         }
+
+        MessageDeleteType deleteType = MessageDeleteType.valueOf(message.getStringProperty(MessageRetentionDefaultService.DELETE_TYPE));
+        if (MessageDeleteType.SINGLE == deleteType) {
+            String messageId = message.getStringProperty(MessageConstants.MESSAGE_ID);
+            String roleName = message.getStringProperty(MessageConstants.MSH_ROLE);
+            MSHRole mshRole = roleName!=null && !roleName.equals("null") ? MSHRole.valueOf(roleName) : null;
+            LOG.debug("Delete one message [{}] [{}]", messageId, mshRole);
+            userMessageDefaultService.deleteMessage(messageId, mshRole);
+            return;
+        }
+
+        LOG.warn("Unknown message type [{}], broker message will be ignored.", deleteType);
     }
 }

@@ -1,7 +1,7 @@
 package eu.domibus.core.jms;
 
-import eu.domibus.api.jms.JMSMessageBuilder;
-import eu.domibus.api.jms.JmsMessage;
+import eu.domibus.api.jms.BrokerMessage;
+import eu.domibus.api.jms.BrokerMessageBuilder;
 import eu.domibus.common.MSHRole;
 import eu.domibus.messaging.MessageConstants;
 
@@ -19,9 +19,8 @@ public class DispatchMessageCreator {
         this.entityId = entityId;
     }
 
-    public JmsMessage createMessage() {
-
-        return JMSMessageBuilder
+    public BrokerMessage createMessage() {
+        return BrokerMessageBuilder
                 .create()
                 .property(MessageConstants.MESSAGE_ID, messageId)
                 .property(MessageConstants.MSH_ROLE, MSHRole.SENDING.name())

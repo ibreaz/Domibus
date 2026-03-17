@@ -1,6 +1,7 @@
 package eu.domibus.core.message.pull;
 
 import eu.domibus.api.ebms3.model.Ebms3SignalMessage;
+import eu.domibus.api.jms.BrokerMessage;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.common.model.configuration.LegConfiguration;
@@ -30,9 +31,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.slf4j.MDC;
 
-import javax.jms.JMSException;
-import javax.jms.Message;
-
 import static eu.domibus.logging.DomibusLogger.MDC_PROPERTY_PREFIX;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -43,9 +41,6 @@ class PullRequestSenderTest {
     
     @Injectable
     protected MessageUtil messageUtil;
-
-    @Injectable
-    SoapEnvelopeValidator soapEnvelopeValidator;
 
     @Injectable
     private MSHDispatcher mshDispatcher;
@@ -101,7 +96,7 @@ class PullRequestSenderTest {
     MessageExchangeConfiguration messageExchangeConfiguration = new MessageExchangeConfiguration("agreementName", "senderParty", "receiverParty", "service", "action", "leg");
 
     @Test
-    void processPullRequestClearCustomKeys(@Injectable Message map) throws JMSException {
+    void processPullRequestClearCustomKeys(@Injectable BrokerMessage map) {
         String domibusKey = MDC_PROPERTY_PREFIX + "some_key";
         String otherKey = "some_key";
         MDC.put(domibusKey, "val1");
@@ -110,6 +105,9 @@ class PullRequestSenderTest {
         new Expectations() {{
             domibusStatusService.isNotReady();
             result = false;
+
+            map.getStringProperty(MessageConstants.DOMAIN);
+            result = "domainCode";
 
             map.getStringProperty(PullContext.PMODE_KEY);
             result = messageExchangeConfiguration.getPmodeKey();
@@ -122,7 +120,7 @@ class PullRequestSenderTest {
     }
 
     @Test
-    void test(@Injectable Message map) throws JMSException, EbMS3Exception {
+    void test(@Injectable BrokerMessage map) throws EbMS3Exception {
         String domainCode = "domainCode";
         String mpcQualifiedName = "mpcQualifiedName";
         String pullRequestId = "pullRequestId";

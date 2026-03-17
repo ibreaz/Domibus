@@ -1,8 +1,8 @@
 package eu.domibus.core.message.retention;
 
-import eu.domibus.api.jms.JMSManager;
-import eu.domibus.api.jms.JMSMessageBuilder;
-import eu.domibus.api.jms.JmsMessage;
+import eu.domibus.api.jms.BrokerMessage;
+import eu.domibus.api.jms.BrokerMessageBuilder;
+import eu.domibus.api.jms.QueueMessagePublisher;
 import eu.domibus.api.model.*;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.property.DomibusPropertyProvider;
@@ -20,7 +20,6 @@ import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.time.DateUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 import javax.jms.Queue;
@@ -28,7 +27,6 @@ import java.util.*;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static eu.domibus.common.MessageDeleteScope.ONLY_PAYLOAD;
-import static eu.domibus.jms.spi.InternalJMSConstants.RETENTION_MESSAGE_QUEUE;
 import static eu.domibus.messaging.MessageConstants.*;
 import static java.util.stream.Collectors.toList;
 
@@ -58,11 +56,7 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
     private UserMessageLogDao userMessageLogDao;
 
     @Autowired
-    private JMSManager jmsManager;
-
-    @Autowired
-    @Qualifier(RETENTION_MESSAGE_QUEUE)
-    private Queue retentionMessageQueue;
+    private QueueMessagePublisher queueMessagePublisher;
 
     @Autowired
     private UserMessageDeletionService deletionService;
@@ -352,7 +346,7 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
 
         LOG.debug("Scheduling delete messages [{}]", userMessageLogDtos);
         userMessageLogDtos.forEach(messageLogDto -> {
-            JmsMessage message = JMSMessageBuilder.create()
+            BrokerMessage message = BrokerMessageBuilder.create()
                     .property(DELETE_TYPE, MessageDeleteType.SINGLE.name())
                     .property(MESSAGE_ID, messageLogDto.getMessageId())
 
@@ -360,7 +354,7 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
                     .property(FINAL_RECIPIENT, messageLogDto.getProperties().get(FINAL_RECIPIENT))
                     .property(ORIGINAL_SENDER, messageLogDto.getProperties().get(ORIGINAL_SENDER))
                     .build();
-            jmsManager.sendMessageToQueue(message, retentionMessageQueue);
+            queueMessagePublisher.sendMessageToQueue(message, getRetentionMessageQueue());
         });
     }
 
@@ -374,15 +368,19 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
         userMessages.forEach(userMessage -> {
             Map<String, String> properties = userMessageServiceHelper.getProperties(userMessage);
 
-            JmsMessage message = JMSMessageBuilder.create()
+            BrokerMessage message = BrokerMessageBuilder.create()
                     .property(DELETE_TYPE, MessageDeleteType.SINGLE.name())
                     .property(MESSAGE_ID, userMessage.getMessageId())
                     .property(MSH_ROLE, userMessage.getMshRole().getRole().name())
                     .property(FINAL_RECIPIENT, properties.get(FINAL_RECIPIENT))
                     .property(ORIGINAL_SENDER, properties.get(ORIGINAL_SENDER))
                     .build();
-            jmsManager.sendMessageToQueue(message, retentionMessageQueue);
+            queueMessagePublisher.sendMessageToQueue(message, getRetentionMessageQueue());
         });
+    }
+
+    protected String getRetentionMessageQueue() {
+        return domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_RETENTION);
     }
 
     public void deletePayloadOnSendSuccess(UserMessage userMessage, UserMessageLog userMessageLog) {

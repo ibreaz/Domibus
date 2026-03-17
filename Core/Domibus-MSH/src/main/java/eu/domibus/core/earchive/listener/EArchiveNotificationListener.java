@@ -3,6 +3,7 @@ package eu.domibus.core.earchive.listener;
 import eu.domibus.api.earchive.DomibusEArchiveException;
 import eu.domibus.api.earchive.EArchiveBatchStatus;
 import eu.domibus.api.earchive.EArchiveRequestType;
+import eu.domibus.api.jms.BrokerMessage;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.DatabaseUtil;
 import eu.domibus.archive.client.api.ArchiveWebhookApi;
@@ -11,7 +12,8 @@ import eu.domibus.api.earchive.EArchiveBatchEntity;
 import eu.domibus.api.earchive.EArchiveBatchUserMessage;
 import eu.domibus.api.earchive.EArchiveBatchUtil;
 import eu.domibus.core.earchive.EArchivingDefaultService;
-import eu.domibus.core.util.JmsUtil;
+import eu.domibus.core.message.BrokerMessageListener;
+import eu.domibus.core.util.BrokerMessageUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
@@ -24,8 +26,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 
-import javax.jms.Message;
-import javax.jms.MessageListener;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Date;
@@ -40,7 +40,7 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
  * @since 5.0
  */
 @Component
-public class EArchiveNotificationListener implements MessageListener {
+public class EArchiveNotificationListener implements BrokerMessageListener {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(EArchiveNotificationListener.class);
 
@@ -48,7 +48,7 @@ public class EArchiveNotificationListener implements MessageListener {
 
     private final EArchivingDefaultService eArchiveService;
 
-    private final JmsUtil jmsUtil;
+    private final BrokerMessageUtil brokerMessageUtil;
 
     private final DomibusPropertyProvider domibusPropertyProvider;
 
@@ -59,13 +59,13 @@ public class EArchiveNotificationListener implements MessageListener {
     public EArchiveNotificationListener(
             DatabaseUtil databaseUtil,
             EArchivingDefaultService eArchiveService,
-            JmsUtil jmsUtil,
+            BrokerMessageUtil brokerMessageUtil,
             DomibusPropertyProvider domibusPropertyProvider,
             EArchiveBatchUtil eArchiveBatchUtil,
             ObjectProvider<ArchiveWebhookApi> archiveWebhookApiProvider) {
         this.databaseUtil = databaseUtil;
         this.eArchiveService = eArchiveService;
-        this.jmsUtil = jmsUtil;
+        this.brokerMessageUtil = brokerMessageUtil;
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.eArchiveBatchUtil = eArchiveBatchUtil;
         this.archiveWebhookApiProvider = archiveWebhookApiProvider;
@@ -73,7 +73,7 @@ public class EArchiveNotificationListener implements MessageListener {
 
     @Override
     @MDCKey(cleanOnStart = true, cleanAllCustom = true)
-    public void onMessage(Message message) {
+    public void onMessage(BrokerMessage message) {
         LOG.putMDC(DomibusLogger.MDC_USER, databaseUtil.getDatabaseUserName());
 
         String batchId = null;
@@ -81,16 +81,16 @@ public class EArchiveNotificationListener implements MessageListener {
         EArchiveBatchStatus batchStatus = null;
 
         try {
-            batchId = jmsUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID);
-            entityId = jmsUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID);
+            batchId = brokerMessageUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID);
+            entityId = brokerMessageUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID);
             if (StringUtils.isBlank(batchId) || entityId == null) {
                 LOG.error("Could not get the batchId [{}] and/or entityId [{}]", batchId, entityId);
                 return;
             }
 
-            jmsUtil.setCurrentDomainFromMessage(message);
+            brokerMessageUtil.setCurrentDomainFromMessage(message);
 
-            batchStatus = EArchiveBatchStatus.valueOf(jmsUtil.getStringPropertySafely(message, MessageConstants.NOTIFICATION_TYPE));
+            batchStatus = EArchiveBatchStatus.valueOf(brokerMessageUtil.getStringPropertySafely(message, MessageConstants.NOTIFICATION_TYPE));
 
             LOG.info("Notification of type [{}] for batchId [{}] and entityId [{}]", batchStatus, batchId, entityId);
 

@@ -1,13 +1,14 @@
 package eu.domibus.core.earchive.listener;
 
 import eu.domibus.api.earchive.*;
+import eu.domibus.api.jms.BrokerMessage;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.DatabaseUtil;
 import eu.domibus.core.earchive.BatchEArchiveDTO;
 import eu.domibus.core.earchive.EArchivingDefaultService;
 import eu.domibus.core.earchive.eark.DomibusEARKSIPResult;
 import eu.domibus.core.earchive.eark.FileSystemEArchivePersistence;
-import eu.domibus.core.util.JmsUtil;
+import eu.domibus.core.util.BrokerMessageUtil;
 import eu.domibus.messaging.MessageConstants;
 import mockit.*;
 import mockit.integration.junit5.JMockitExtension;
@@ -15,7 +16,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
-import javax.jms.Message;
 import java.util.*;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_EARCHIVING_NOTIFICATION_DETAILS_ENABLED;
@@ -44,7 +44,7 @@ class EArchiveListenerTest {
     private EArchivingDefaultService eArchivingDefaultService;
 
     @Injectable
-    private JmsUtil jmsUtil;
+    private BrokerMessageUtil brokerMessageUtil;
 
     @Injectable
     private EArchiveBatchUtil eArchiveBatchUtil;
@@ -69,15 +69,15 @@ class EArchiveListenerTest {
     }
 
     @Test
-    void onMessage_noBatchInfo(@Injectable Message message) {
+    void onMessage_noBatchInfo(@Injectable BrokerMessage message) {
         new Expectations() {{
             databaseUtil.getDatabaseUserName();
             result = "unitTest";
 
-            jmsUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID);
+            brokerMessageUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID);
             result = null;
 
-            jmsUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID);
+            brokerMessageUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID);
             result = null;
 
         }};
@@ -88,18 +88,18 @@ class EArchiveListenerTest {
     }
 
     @Test
-    void onMessage_noBatchFound(@Injectable Message message) {
+    void onMessage_noBatchFound(@Injectable BrokerMessage message) {
         new Expectations() {{
             databaseUtil.getDatabaseUserName();
             result = "unitTest";
 
-            jmsUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID);
+            brokerMessageUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID);
             result = batchId;
 
-            jmsUtil.getMessageTypeSafely(message);
+            brokerMessageUtil.getMessageTypeSafely(message);
             result = "QUEUED";
 
-            jmsUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID);
+            brokerMessageUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID);
             result = entityId;
 
             eArchivingDefaultService.getEArchiveBatch(entityId, true);
@@ -109,12 +109,12 @@ class EArchiveListenerTest {
         eArchiveListener.onMessage(message);
 
         new FullVerifications() {{
-            jmsUtil.setCurrentDomainFromMessage(message);
+            brokerMessageUtil.setCurrentDomainFromMessage(message);
         }};
     }
 
     @Test
-    void onMessage_noMessages(@Injectable Message message,
+    void onMessage_noMessages(@Injectable BrokerMessage message,
                                      @Injectable EArchiveBatchEntity eArchiveBatch,
                                      @Injectable DomibusEARKSIPResult domibusEARKSIPResult) {
         Long firstUserMessageEntityId = 220511070000001204L;
@@ -125,13 +125,13 @@ class EArchiveListenerTest {
             databaseUtil.getDatabaseUserName();
             result = "unitTest";
 
-            jmsUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID);
+            brokerMessageUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID);
             result = batchId;
 
-            jmsUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID);
+            brokerMessageUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID);
             result = entityId;
 
-            jmsUtil.getMessageTypeSafely(message);
+            brokerMessageUtil.getMessageTypeSafely(message);
             result = EArchiveBatchStatus.EXPORTED.name();
 
             eArchivingDefaultService.getEArchiveBatch(entityId, true);
@@ -171,7 +171,7 @@ class EArchiveListenerTest {
         eArchiveListener.onMessage(message);
 
         new Verifications() {{
-            jmsUtil.setCurrentDomainFromMessage(message);
+            brokerMessageUtil.setCurrentDomainFromMessage(message);
             times = 1;
 
             eArchivingDefaultService.setStatus(eArchiveBatch, EArchiveBatchStatus.STARTED);
@@ -191,7 +191,7 @@ class EArchiveListenerTest {
     }
 
     @Test
-    void onMessage_ok(@Injectable Message message,
+    void onMessage_ok(@Injectable BrokerMessage message,
                              @Injectable EArchiveBatchEntity eArchiveBatch,
                              @Injectable DomibusEARKSIPResult domibusEARKSIPResult) {
 
@@ -202,13 +202,13 @@ class EArchiveListenerTest {
             databaseUtil.getDatabaseUserName();
             result = "unitTest";
 
-            jmsUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID);
+            brokerMessageUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID);
             result = batchId;
 
-            jmsUtil.getMessageTypeSafely(message);
+            brokerMessageUtil.getMessageTypeSafely(message);
             result = EArchiveBatchStatus.EXPORTED.name();
 
-            jmsUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID);
+            brokerMessageUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID);
             result = entityId;
 
             eArchivingDefaultService.getEArchiveBatch(entityId, true);
@@ -255,7 +255,7 @@ class EArchiveListenerTest {
         eArchiveListener.onMessage(message);
 
         new Verifications() {{
-            jmsUtil.setCurrentDomainFromMessage(message);
+            brokerMessageUtil.setCurrentDomainFromMessage(message);
             times = 1;
 
             eArchivingDefaultService.executeBatchIsExported(((EArchiveBatchEntity) any), (List<EArchiveBatchUserMessage>) any);
@@ -277,19 +277,19 @@ class EArchiveListenerTest {
     }
 
     @Test
-    void onMessage_ArchiveOK(@Injectable Message message,
+    void onMessage_ArchiveOK(@Injectable BrokerMessage message,
                                     @Injectable EArchiveBatchEntity eArchiveBatch) {
         new Expectations() {{
             databaseUtil.getDatabaseUserName();
             result = "unitTest";
 
-            jmsUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID);
+            brokerMessageUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID);
             result = batchId;
 
-            jmsUtil.getMessageTypeSafely(message);
+            brokerMessageUtil.getMessageTypeSafely(message);
             result = EArchiveBatchStatus.ARCHIVED.name();
 
-            jmsUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID);
+            brokerMessageUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID);
             result = entityId;
 
             eArchivingDefaultService.getEArchiveBatch(entityId, true);
@@ -306,7 +306,7 @@ class EArchiveListenerTest {
         eArchiveListener.onMessage(message);
 
         new FullVerifications() {{
-            jmsUtil.setCurrentDomainFromMessage(message);
+            brokerMessageUtil.setCurrentDomainFromMessage(message);
             times = 1;
 
             eArchivingDefaultService.executeBatchIsArchived(eArchiveBatch, batchUserMessages);

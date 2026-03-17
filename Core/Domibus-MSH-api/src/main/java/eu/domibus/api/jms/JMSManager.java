@@ -13,11 +13,27 @@ import java.util.SortedMap;
  * Handle all JMS operations
  *
  * @author Cosmin Baciu
- * @see JmsMessage
+ * @see BrokerMessage
  * @see JMSDestination
  * @since 3.2
  */
 public interface JMSManager {
+
+    void sendMessageToQueue(BrokerMessage message, String destination);
+
+    void sendMapMessageToQueue(BrokerMessage message, String destination);
+
+    void convertAndSendToQueue(Object message, String destination, String selector);
+
+    void sendMessageToQueue(BrokerMessage message, Queue destination);
+
+    void sendMapMessageToQueue(BrokerMessage message, Queue destination);
+
+    void sendMapMessageToQueue(BrokerMessage message, String destination, JmsOperations jmsOperations);
+
+    void sendMapMessageToQueue(BrokerMessage message, Queue destination, JmsOperations jmsOperations);
+
+    void convertAndSendToQueue(Object message, Queue destination, String selector);
 
     /**
      * Operation to get all destinations available on the JMS server
@@ -31,55 +47,20 @@ public interface JMSManager {
      *
      * @param source    a JMS source
      * @param messageId JMS message's identifier
-     * @return a JmsMessage
+     * @return a BrokerMessage
      */
-    JmsMessage getMessage(String source, String messageId);
+    BrokerMessage getMessage(String source, String messageId);
 
     /**
      * Operation to browse a JMS source with restrictions given by the selector.
      *
      * @param source   queue or topic
      * @param selector selector
-     * @return a list of JmsMessage
+     * @return a list of BrokerMessage
      */
-    List<JmsMessage> browseClusterMessages(String source, String selector);
+    List<BrokerMessage> browseClusterMessages(String source, String selector);
     
-    void sendMessageToQueue(JmsMessage message, String destination);
-
-    /**
-     * Send a basic pojo to a destination. it will be serialize to json and added to the queue.
-     *
-     * @param message     the pojo to be serialized to json.
-     * @param destination the destination where the message should be send.
-     * @param selector    a jms selector so that the message is retrieved by the correct jms listener.
-     */
-    void convertAndSendToQueue(Object message, Queue destination, String selector);
-
-    void sendMessageToQueue(JmsMessage message, Queue destination);
-
-    void sendMapMessageToQueue(JmsMessage message, String destination);
-
-    void sendMapMessageToQueue(JmsMessage message, Queue destination);
-
-    /**
-     * Send a Jms message to a destination.
-     *
-     * @param message       the jms message to be sent
-     * @param destination   the destination where the message should be send.
-     * @param jmsOperations the jms operations to be used for sending
-     */
-    void sendMapMessageToQueue(JmsMessage message, String destination, JmsOperations jmsOperations);
-
-    /**
-     * Send a Jms message to a destination.
-     *
-     * @param message       the jms message to be sent
-     * @param destination   the queue where the message should be send.
-     * @param jmsOperations the jms operations to be used for sending
-     */
-    void sendMapMessageToQueue(JmsMessage message, Queue destination, JmsOperations jmsOperations);
-
-    void sendMessageToTopic(JmsMessage message, Topic destination);
+    void sendMessageToTopic(BrokerMessage message, Topic destination);
 
     /**
      * It sends a JMS message to {@code destination} topic but it marks to not be executed by origin server
@@ -88,7 +69,7 @@ public interface JMSManager {
      * @param destination   JMS topic
      * @param excludeOrigin default to false
      */
-    void sendMessageToTopic(JmsMessage message, Topic destination, boolean excludeOrigin);
+    void sendMessageToTopic(BrokerMessage message, Topic destination, boolean excludeOrigin);
 
     /**
      * Delete a list of JMS Messages from {@code source}
@@ -129,9 +110,9 @@ public interface JMSManager {
      *
      * @param source    a JMS source
      * @param messageId Business message id
-     * @return a JmsMessage
+     * @return a BrokerMessage
      */
-    JmsMessage consumeMessage(String source, String messageId);
+    BrokerMessage consumeMessage(String source, String messageId);
 
     /**
      * Return the number of jms messages in the destination.
@@ -164,6 +145,6 @@ public interface JMSManager {
      */
     void removeFromPending(String queueName, String messageId) throws MessageNotFoundException;
 
-    List<JmsMessage> browseMessages(JmsFilterRequest req);
+    List<BrokerMessage> browseMessages(JmsFilterRequest req);
 
 }

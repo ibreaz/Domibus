@@ -1,7 +1,8 @@
 package eu.domibus.core.message.pull;
 
-import eu.domibus.api.jms.JMSManager;
+import eu.domibus.api.jms.QueueMessagePublisher;
 import eu.domibus.api.model.*;
+import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
@@ -40,7 +41,7 @@ public class PullMessageServiceImplTest {
     private Queue pullMessageQueue;
 
     @Injectable
-    protected JMSManager jmsManager;
+    protected QueueMessagePublisher queueMessagePublisher;
 
     @Injectable
     protected PullRequestDao pullRequestDao;
@@ -89,6 +90,9 @@ public class PullMessageServiceImplTest {
 
     @Injectable
     private ErrorLogService errorLogService;
+
+    @Injectable
+    private DomibusPropertyProvider domibusPropertyProvider;
 
     @Tested
     private PullMessageServiceImpl pullMessageService;

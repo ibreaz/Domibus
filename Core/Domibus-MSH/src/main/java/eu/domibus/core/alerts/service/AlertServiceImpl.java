@@ -1,7 +1,7 @@
 package eu.domibus.core.alerts.service;
 
 import eu.domibus.api.alerts.AlertLevel;
-import eu.domibus.api.jms.JMSManager;
+import eu.domibus.api.jms.QueueMessagePublisher;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.property.DomibusConfigurationService;
@@ -22,24 +22,22 @@ import eu.domibus.core.alerts.model.service.DefaultMailModel;
 import eu.domibus.core.alerts.model.service.MailModel;
 import eu.domibus.core.converter.AlertCoreMapper;
 import eu.domibus.core.scheduler.ReprogrammableService;
-import eu.domibus.jms.spi.InternalJMSConstants;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.text.StringEscapeUtils;
 import org.slf4j.Logger;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import javax.jms.Queue;
 import java.time.ZoneOffset;
 import java.util.*;
 import java.util.function.BooleanSupplier;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_ALERT_RETRY_MAX_ATTEMPTS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_ALERT_RETRY_TIME;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_QUEUE_ALERT;
 import static eu.domibus.core.alerts.model.common.AlertStatus.*;
 import static eu.domibus.core.alerts.configuration.common.AlertConfigurationServiceImpl.DOMIBUS_ALERT_SUPER_INSTANCE_NAME_SUBJECT;
 import static org.apache.commons.lang3.StringUtils.EMPTY;
@@ -82,12 +80,9 @@ public class AlertServiceImpl implements AlertService {
 
     private final AlertCoreMapper alertCoreMapper;
 
-    private final JMSManager jmsManager;
+    private final QueueMessagePublisher queueMessagePublisher;
 
     private final DomainContextProvider domainContextProvider;
-
-    @SuppressWarnings("SpringJavaInjectionPointsAutowiringInspection")
-    private final Queue alertMessageQueue;
 
     private final AlertConfigurationService alertConfigurationService;
 
@@ -103,8 +98,7 @@ public class AlertServiceImpl implements AlertService {
                             AlertDao alertDao,
                             DomibusPropertyProvider domibusPropertyProvider,
                             AlertCoreMapper alertCoreMapper,
-                            JMSManager jmsManager,
-                            @Qualifier(InternalJMSConstants.ALERT_MESSAGE_QUEUE) Queue alertMessageQueue,
+                            QueueMessagePublisher queueMessagePublisher,
                             AlertConfigurationService alertConfigurationService,
                             ServerInfoService serverInfoService,
                             CommonConfigurationManager alertConfigurationManager,
@@ -115,8 +109,7 @@ public class AlertServiceImpl implements AlertService {
         this.alertDao = alertDao;
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.alertCoreMapper = alertCoreMapper;
-        this.jmsManager = jmsManager;
-        this.alertMessageQueue = alertMessageQueue;
+        this.queueMessagePublisher = queueMessagePublisher;
         this.alertConfigurationService = alertConfigurationService;
         this.serverInfoService = serverInfoService;
         this.alertConfigurationManager = alertConfigurationManager;
@@ -187,7 +180,11 @@ public class AlertServiceImpl implements AlertService {
             LOG.info("No alert enqueued because of a missing alert parameter");
             return;
         }
-        jmsManager.convertAndSendToQueue(alert, alertMessageQueue, ALERT_SELECTOR);
+        queueMessagePublisher.convertAndSendToQueue(alert, getAlertQueue(), ALERT_SELECTOR);
+    }
+
+    protected String getAlertQueue() {
+        return domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_ALERT);
     }
 
     /**

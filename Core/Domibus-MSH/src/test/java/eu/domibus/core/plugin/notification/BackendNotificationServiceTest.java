@@ -4,8 +4,8 @@ import com.codahale.metrics.MetricRegistry;
 import com.codahale.metrics.Timer;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import eu.domibus.api.jms.JMSManager;
-import eu.domibus.api.jms.JmsMessage;
+import eu.domibus.api.jms.BrokerMessage;
+import eu.domibus.api.jms.QueueMessagePublisher;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.*;
@@ -39,6 +39,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.junit.jupiter.api.extension.ExtendWith;
 
+import javax.jms.JMSException;
 import javax.jms.Queue;
 import javax.management.NotificationListener;
 import java.sql.Timestamp;
@@ -46,6 +47,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_QUEUE_NOTIFICATION_UNKNOWN;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PLUGIN_NOTIFICATION_ACTIVE;
 import static eu.domibus.common.MessageDeleteScope.*;
 import static eu.domibus.common.NotificationType.*;
@@ -72,6 +74,7 @@ public class BackendNotificationServiceTest {
     public static final String BACKEND_NAME = "backendName";
     public static final String MIME = "mime";
     public static final String HREF = "Href";
+    public static final String UNKNOWN_RECEIVER_QUEUE_NAME = "domibus.internal.notification.unknown";
 
     @Injectable
     ObjectMapper domibusJsonMapper;
@@ -80,7 +83,7 @@ public class BackendNotificationServiceTest {
     SubmissionValidatorService submissionValidatorService;
 
     @Injectable
-    JMSManager jmsManager;
+    QueueMessagePublisher queueMessagePublisher;
 
     @Injectable
     DomainContextProvider domainContextProvider;
@@ -1119,12 +1122,16 @@ public class BackendNotificationServiceTest {
             @Mocked NotificationType notificationType,
             @Mocked final DeliverMessageEvent messageEvent) {
 
+        new Expectations() {{
+            domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_NOTIFICATION_UNKNOWN);
+            result = UNKNOWN_RECEIVER_QUEUE_NAME;
+        }};
 
         backendNotificationService.notifyOfIncoming(messageEvent, null, notificationType, null);
 
         //It's not fullVerification because it was raising an UnexpectedInvocation on Queue#toString() (for logging)
         new Verifications() {{
-            jmsManager.sendMessageToQueue((JmsMessage) any, unknownReceiverQueue);
+            queueMessagePublisher.sendMessageToQueue((BrokerMessage) any, UNKNOWN_RECEIVER_QUEUE_NAME);
             times = 1;
         }};
     }
@@ -1325,8 +1332,7 @@ public class BackendNotificationServiceTest {
     public void notifyAsync(
             @Mocked AsyncNotificationConfiguration asyncNotificationConfiguration,
             @Mocked NotificationType notificationType,
-            @Mocked Queue backendNotificationQueue,
-            @Mocked MessageEvent messageEvent) throws JsonProcessingException {
+            @Mocked MessageEvent messageEvent) throws JsonProcessingException, JMSException {
         Map<String, String> properties = new HashMap<>();
         new Expectations() {{
             messageEvent.getMessageEntityId();
@@ -1335,16 +1341,16 @@ public class BackendNotificationServiceTest {
             messageEvent.getMessageId();
             result = MESSAGE_ID;
 
-            asyncNotificationConfiguration.getBackendNotificationQueue();
-            result = backendNotificationQueue;
-
             asyncNotificationConfiguration.getBackendConnector().getName();
             result = "BackEnd";
+
+            asyncNotificationConfiguration.getQueueName();
+            result = "domibus.backend.notification.queue";
 
             metricRegistry.timer(anyString);
             result = new Timer();
 
-            jmsManager.sendMessageToQueue((JmsMessage) any, backendNotificationQueue);
+            queueMessagePublisher.sendMessageToQueue((BrokerMessage) any, "domibus.backend.notification.queue");
             times = 1;
 
             domibusJsonMapper.writeValueAsString(messageEvent);

@@ -1,7 +1,7 @@
 package eu.domibus.core.message;
 
-import eu.domibus.api.jms.JMSManager;
-import eu.domibus.api.jms.JmsMessage;
+import eu.domibus.api.jms.BrokerMessage;
+import eu.domibus.api.jms.QueueMessagePublisher;
 import eu.domibus.api.message.UserMessageException;
 import eu.domibus.api.messaging.MessageNotFoundException;
 import eu.domibus.api.messaging.MessagingException;
@@ -39,6 +39,9 @@ import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.*;
 
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_QUEUE_LARGE_MESSAGE;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_QUEUE_PULL_RECEIPT;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_QUEUE_SPLIT_AND_JOIN;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MESSAGE_DOWNLOAD_MAX_SIZE;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES;
 import static eu.domibus.core.message.UserMessageDefaultService.MIME_TYPE;
@@ -55,6 +58,9 @@ import static org.junit.jupiter.api.Assertions.*;
 public class UserMessageDefaultServiceTest {
 
     public static final String MESSAGE_ID = "1000";
+    public static final String PULL_RECEIPT_QUEUE = "domibus.internal.pull.receipt.queue";
+    public static final String SPLIT_AND_JOIN_QUEUE = "domibus.internal.splitAndJoin.queue";
+    public static final String LARGE_MESSAGE_QUEUE = "domibus.internal.largeMessage.queue";
 
     @Tested
     UserMessageDefaultService userMessageDefaultService;
@@ -93,7 +99,7 @@ public class UserMessageDefaultServiceTest {
     protected PartInfoService partInfoService;
 
     @Injectable
-    private JMSManager jmsManager;
+    private QueueMessagePublisher queueMessagePublisher;
 
     @Injectable
     DomibusCoreMapper coreMapper;
@@ -201,7 +207,7 @@ public class UserMessageDefaultServiceTest {
     }
 
     @Test
-    void testScheduleSending(@Injectable final JmsMessage jmsMessage,
+    void testScheduleSending(@Injectable final BrokerMessage jmsMessage,
                                     @Injectable DispatchMessageCreator dispatchMessageCreator,
                                     @Injectable UserMessageLog userMessageLog,
                                     @Injectable UserMessage userMessage) {
@@ -234,15 +240,16 @@ public class UserMessageDefaultServiceTest {
     }
 
     @Test
-    void testSchedulePullReceiptSending(@Injectable final JmsMessage jmsMessage) {
+    void testSchedulePullReceiptSending(@Injectable final BrokerMessage jmsMessage) {
         final String messageId = "1";
         final String pModeKey = "pModeKey";
 
+        expectQueueProperty(DOMIBUS_JMS_QUEUE_PULL_RECEIPT, PULL_RECEIPT_QUEUE);
 
         userMessageDefaultService.scheduleSendingPullReceipt(messageId, 1L, pModeKey);
 
         new Verifications() {{
-            jmsManager.sendMessageToQueue((JmsMessage) any, sendPullReceiptQueue);
+            queueMessagePublisher.sendMessageToQueue((BrokerMessage) any, PULL_RECEIPT_QUEUE);
         }};
 
     }
@@ -555,117 +562,133 @@ public class UserMessageDefaultServiceTest {
     }
 
     @Test
-    void scheduleSendingPullReceiptWithRetryCountTest(@Injectable final JmsMessage jmsMessage,
+    void scheduleSendingPullReceiptWithRetryCountTest(@Injectable final BrokerMessage jmsMessage,
                                                              @Injectable UserMessageService userMessageService) {
         final String messageId = UUID.randomUUID().toString();
         final String pModeKey = "pModeKey";
         final int retryCount = 3;
 
+        expectQueueProperty(DOMIBUS_JMS_QUEUE_PULL_RECEIPT, PULL_RECEIPT_QUEUE);
+
         userMessageDefaultService.scheduleSendingPullReceipt(messageId, 1L, pModeKey, retryCount);
 
         new Verifications() {{
-            jmsManager.sendMessageToQueue((JmsMessage) any, sendPullReceiptQueue);
+            queueMessagePublisher.sendMessageToQueue((BrokerMessage) any, PULL_RECEIPT_QUEUE);
         }};
     }
 
     @Test
-    void scheduleSplitAndJoinReceiveFailedTest(@Injectable final JmsMessage jmsMessage,
+    void scheduleSplitAndJoinReceiveFailedTest(@Injectable final BrokerMessage jmsMessage,
                                                       @Injectable UserMessageService userMessageService) {
         final String sourceMessageId = UUID.randomUUID().toString();
         final String groupId = "groupId";
         final String errorCode = "ebms3ErrorCode";
         final String errorDetail = "ebms3ErrorDetail";
 
+        expectQueueProperty(DOMIBUS_JMS_QUEUE_SPLIT_AND_JOIN, SPLIT_AND_JOIN_QUEUE);
+
         userMessageDefaultService.scheduleSplitAndJoinReceiveFailed(groupId, sourceMessageId, errorCode, errorDetail);
 
         new Verifications() {{
-            jmsManager.sendMessageToQueue((JmsMessage) any, splitAndJoinQueue);
+            queueMessagePublisher.sendMessageToQueue((BrokerMessage) any, SPLIT_AND_JOIN_QUEUE);
         }};
 
     }
 
     @Test
-    void scheduleSendingSignalErrorTest(@Injectable final JmsMessage jmsMessage,
+    void scheduleSendingSignalErrorTest(@Injectable final BrokerMessage jmsMessage,
                                                @Injectable UserMessageService userMessageService) {
         final String messageId = UUID.randomUUID().toString();
         final String pmodeKey = "pmodeKey";
         final String ebMS3ErrorCode = "ebms3ErrorCode";
         final String errorDetail = "ebms3ErrorDetail";
 
+        expectQueueProperty(DOMIBUS_JMS_QUEUE_SPLIT_AND_JOIN, SPLIT_AND_JOIN_QUEUE);
+
         userMessageDefaultService.scheduleSendingSignalError(messageId, ebMS3ErrorCode, errorDetail, pmodeKey);
 
         new Verifications() {{
-            jmsManager.sendMessageToQueue((JmsMessage) any, splitAndJoinQueue);
+            queueMessagePublisher.sendMessageToQueue((BrokerMessage) any, SPLIT_AND_JOIN_QUEUE);
         }};
     }
 
     @Test
-    void scheduleSourceMessageReceiptTest(@Injectable final JmsMessage jmsMessage,
+    void scheduleSourceMessageReceiptTest(@Injectable final BrokerMessage jmsMessage,
                                                  @Injectable UserMessageService userMessageService) {
         final String messageId = UUID.randomUUID().toString();
         final String pmodeKey = "pmodeKey";
 
+        expectQueueProperty(DOMIBUS_JMS_QUEUE_SPLIT_AND_JOIN, SPLIT_AND_JOIN_QUEUE);
+
         userMessageDefaultService.scheduleSourceMessageReceipt(messageId, pmodeKey);
 
         new Verifications() {{
-            jmsManager.sendMessageToQueue((JmsMessage) any, splitAndJoinQueue);
+            queueMessagePublisher.sendMessageToQueue((BrokerMessage) any, SPLIT_AND_JOIN_QUEUE);
         }};
     }
 
     @Test
-    void scheduleSourceMessageRejoinTest(@Injectable final JmsMessage jmsMessage,
+    void scheduleSourceMessageRejoinTest(@Injectable final BrokerMessage jmsMessage,
                                                 @Injectable UserMessageService userMessageService) {
         final String groupId = "groupId";
         final String file = "SourceMessageFile";
         final String backendName = "backendName";
 
+        expectQueueProperty(DOMIBUS_JMS_QUEUE_SPLIT_AND_JOIN, SPLIT_AND_JOIN_QUEUE);
+
         userMessageDefaultService.scheduleSourceMessageRejoin(groupId, file, backendName);
 
         new Verifications() {{
-            jmsManager.sendMessageToQueue((JmsMessage) any, splitAndJoinQueue);
+            queueMessagePublisher.sendMessageToQueue((BrokerMessage) any, SPLIT_AND_JOIN_QUEUE);
         }};
     }
 
     @Test
-    void scheduleSourceMessageRejoinFileTest(@Injectable final JmsMessage jmsMessage,
+    void scheduleSourceMessageRejoinFileTest(@Injectable final BrokerMessage jmsMessage,
                                                     @Injectable UserMessageService userMessageService) {
         final String groupId = "groupId";
         final String backendName = "backendName";
 
+        expectQueueProperty(DOMIBUS_JMS_QUEUE_SPLIT_AND_JOIN, SPLIT_AND_JOIN_QUEUE);
+
         userMessageDefaultService.scheduleSourceMessageRejoinFile(groupId, backendName);
 
         new Verifications() {{
-            jmsManager.sendMessageToQueue((JmsMessage) any, splitAndJoinQueue);
+            queueMessagePublisher.sendMessageToQueue((BrokerMessage) any, SPLIT_AND_JOIN_QUEUE);
         }};
     }
 
     @Test
-    void scheduleSetUserMessageFragmentAsFailedTest(@Injectable final JmsMessage jmsMessage,
+    void scheduleSetUserMessageFragmentAsFailedTest(@Injectable final BrokerMessage jmsMessage,
                                                            @Injectable UserMessageService userMessageService) {
         final String messageId = UUID.randomUUID().toString();
+
+        expectQueueProperty(DOMIBUS_JMS_QUEUE_SPLIT_AND_JOIN, SPLIT_AND_JOIN_QUEUE);
 
         userMessageDefaultService.scheduleSetUserMessageFragmentAsFailed(messageId, MSHRole.SENDING);
 
         new Verifications() {{
-            jmsManager.sendMessageToQueue((JmsMessage) any, splitAndJoinQueue);
+            queueMessagePublisher.sendMessageToQueue((BrokerMessage) any, SPLIT_AND_JOIN_QUEUE);
         }};
     }
 
     @Test
-    void scheduleSplitAndJoinSendFailedTest(@Injectable final JmsMessage jmsMessage,
+    void scheduleSplitAndJoinSendFailedTest(@Injectable final BrokerMessage jmsMessage,
                                                    @Injectable UserMessageService userMessageService) {
         final String groupId = "groupId";
         final String errorDetail = "ebms3ErrorDetail";
 
+        expectQueueProperty(DOMIBUS_JMS_QUEUE_SPLIT_AND_JOIN, SPLIT_AND_JOIN_QUEUE);
+
         userMessageDefaultService.scheduleSplitAndJoinSendFailed(groupId, errorDetail);
 
         new Verifications() {{
-            jmsManager.sendMessageToQueue((JmsMessage) any, splitAndJoinQueue);
+            queueMessagePublisher.sendMessageToQueue((BrokerMessage) any, SPLIT_AND_JOIN_QUEUE);
         }};
     }
 
     @Test
-    void scheduleSourceMessageSendingTest(@Injectable final JmsMessage jmsMessage,
+    void scheduleSourceMessageSendingTest(@Injectable final BrokerMessage jmsMessage,
                                                  @Injectable DispatchMessageCreator dispatchMessageCreator) {
         final String messageId = UUID.randomUUID().toString();
         Long messageEntityId = 1L;
@@ -678,10 +701,12 @@ public class UserMessageDefaultServiceTest {
             result = jmsMessage;
         }};
 
+        expectQueueProperty(DOMIBUS_JMS_QUEUE_LARGE_MESSAGE, LARGE_MESSAGE_QUEUE);
+
         userMessageDefaultService.scheduleSourceMessageSending(messageId, messageEntityId);
 
         new Verifications() {{
-            jmsManager.sendMessageToQueue((JmsMessage) any, sendLargeMessageQueue);
+            queueMessagePublisher.sendMessageToQueue((BrokerMessage) any, LARGE_MESSAGE_QUEUE);
         }};
     }
 
@@ -986,5 +1011,12 @@ public class UserMessageDefaultServiceTest {
         partyId.setType(type);
         partyId.setValue(value);
         return partyId;
+    }
+
+    private void expectQueueProperty(String propertyName, String queueName) {
+        new Expectations() {{
+            domibusPropertyProvider.getProperty(propertyName);
+            result = queueName;
+        }};
     }
 }

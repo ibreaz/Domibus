@@ -60,7 +60,7 @@ public class JmsResource extends BaseResource {
     public MessagesResponseRO messages(@Valid JmsFilterRequestRO request) {
         LOG.info("Getting JMS messages from the source: {}", request.getSource());
         JmsFilterRequest req = coreMapper.jmsFilterRequestToJmsFilterRequestRO(request);
-        List<JmsMessage> messages = jmsManager.browseMessages(req);
+        List<BrokerMessage> messages = jmsManager.browseMessages(req);
         customizeProperties(messages);
         final MessagesResponseRO response = new MessagesResponseRO();
         response.setMessages(messages);
@@ -115,15 +115,15 @@ public class JmsResource extends BaseResource {
         JmsFilterRequest req = coreMapper.jmsFilterRequestToJmsFilterRequestRO(request);
 
         // get list of messages
-        final List<JmsMessage> jmsMessageList = jmsManager.browseMessages(req)
-                .stream().sorted(Comparator.comparing(JmsMessage::getTimestamp).reversed())
+        final List<BrokerMessage> jmsMessageList = jmsManager.browseMessages(req)
+                .stream().sorted(Comparator.comparing(BrokerMessage::getTimestamp).reversed())
                 .collect(Collectors.toList());
 
         getCsvService().validateMaxRows(jmsMessageList.size());
 
         customizePropertiesForCSV(jmsMessageList);
 
-        return exportToCSV(jmsMessageList, JmsMessage.class,
+        return exportToCSV(jmsMessageList, BrokerMessage.class,
                 ImmutableMap.of(
                         "id".toUpperCase(), "ID",
                         "type".toUpperCase(), "JMS Type",
@@ -131,24 +131,23 @@ public class JmsResource extends BaseResource {
                         "CustomProperties".toUpperCase(), "Custom prop",
                         "Properties".toUpperCase(), "JMS prop"
                 ),
-                Arrays.asList("PROPERTY_ORIGINAL_QUEUE", "jmsCorrelationId", "priority", "content"),
+                Arrays.asList("PROPERTY_ORIGINAL_QUEUE", "correlationId", "priority", "content"),
                 "jmsmonitoring");
 
     }
 
-    private void customizePropertiesForCSV(List<JmsMessage> jmsMessageList) {
-        for (JmsMessage message : jmsMessageList) {
+    private void customizePropertiesForCSV(List<BrokerMessage> jmsMessageList) {
+        for (BrokerMessage message : jmsMessageList) {
             message.setCustomProperties(message.getCustomProperties());
-            message.setProperties(message.getJMSProperties());
+            message.setProperties(message.getTransportProperties());
             message.setContent(null);
         }
     }
 
-    private void customizeProperties(List<JmsMessage> jmsMessageList) {
-        for (JmsMessage message : jmsMessageList) {
+    private void customizeProperties(List<BrokerMessage> jmsMessageList) {
+        for (BrokerMessage message : jmsMessageList) {
             message.setContent(null);
         }
     }
 
 }
-

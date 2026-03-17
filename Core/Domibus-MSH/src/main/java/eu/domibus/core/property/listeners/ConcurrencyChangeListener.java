@@ -8,6 +8,7 @@ import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.property.DomibusPropertyChangeListener;
 import eu.domibus.core.jms.MessageListenerContainerInitializer;
+import eu.domibus.core.kafka.KafkaSendMessageListenerContainerInitializer;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static eu.domibus.core.jms.multitenancy.MessageListenerContainerConfiguration.*;
@@ -27,6 +28,9 @@ public class ConcurrencyChangeListener implements DomibusPropertyChangeListener 
     @Autowired
     private MessageListenerContainerInitializer messageListenerContainerInitializer;
 
+    @Autowired
+    private KafkaSendMessageListenerContainerInitializer kafkaSendMessageListenerContainerInitializer;
+
     @Override
     public boolean handlesProperty(String propertyName) {
         return StringUtils.equalsAnyIgnoreCase(propertyName,
@@ -36,7 +40,9 @@ public class ConcurrencyChangeListener implements DomibusPropertyChangeListener 
                 DOMIBUS_DISPATCHER_SPLIT_AND_JOIN_CONCURRENCY,
                 DOMIBUS_PULL_RECEIPT_QUEUE_CONCURRENCY,
                 DOMIBUS_EARCHIVE_QUEUE_CONCURRENCY,
-                DOMIBUS_PULL_QUEUE_CONCURENCY);
+                DOMIBUS_PULL_QUEUE_CONCURENCY,
+                DOMIBUS_EARCHIVE_NOTIFICATION_QUEUE_CONCURRENCY,
+                DOMIBUS_EARCHIVE_NOTIFICATION_DLQ_CONCURRENCY);
     }
 
     @Override
@@ -46,24 +52,39 @@ public class ConcurrencyChangeListener implements DomibusPropertyChangeListener 
         switch (propertyName) {
             case DOMIBUS_DISPATCHER_CONCURENCY:
                 messageListenerContainerInitializer.setConcurrency(domain, DISPATCH_CONTAINER, propertyValue);
+                kafkaSendMessageListenerContainerInitializer.setConcurrency(domain, DISPATCH_CONTAINER, propertyValue);
                 break;
             case DOMIBUS_DISPATCHER_LARGE_FILES_CONCURRENCY:
                 messageListenerContainerInitializer.setConcurrency(domain, SEND_LARGE_MESSAGE_CONTAINER, propertyValue);
+                kafkaSendMessageListenerContainerInitializer.setConcurrency(domain, SEND_LARGE_MESSAGE_CONTAINER, propertyValue);
                 break;
             case DOMIBUS_RETENTION_JMS_CONCURRENCY:
                 messageListenerContainerInitializer.setConcurrency(domain, RETENTION_CONTAINER, propertyValue);
+                kafkaSendMessageListenerContainerInitializer.setConcurrency(domain, RETENTION_CONTAINER, propertyValue);
                 break;
             case DOMIBUS_DISPATCHER_SPLIT_AND_JOIN_CONCURRENCY:
                 messageListenerContainerInitializer.setConcurrency(domain, SPLIT_AND_JOIN_CONTAINER, propertyValue);
+                kafkaSendMessageListenerContainerInitializer.setConcurrency(domain, SPLIT_AND_JOIN_CONTAINER, propertyValue);
                 break;
             case DOMIBUS_PULL_RECEIPT_QUEUE_CONCURRENCY:
                 messageListenerContainerInitializer.setConcurrency(domain, PULL_RECEIPT_CONTAINER, propertyValue);
+                kafkaSendMessageListenerContainerInitializer.setConcurrency(domain, PULL_RECEIPT_CONTAINER, propertyValue);
                 break;
             case DOMIBUS_PULL_QUEUE_CONCURENCY:
                 messageListenerContainerInitializer.setConcurrency(domain, PULL_MESSAGE_CONTAINER, propertyValue);
+                kafkaSendMessageListenerContainerInitializer.setConcurrency(domain, PULL_MESSAGE_CONTAINER, propertyValue);
                 break;
             case DOMIBUS_EARCHIVE_QUEUE_CONCURRENCY:
                 messageListenerContainerInitializer.setConcurrency(domain, EARCHIVE_CONTAINER, propertyValue);
+                kafkaSendMessageListenerContainerInitializer.setConcurrency(domain, EARCHIVE_CONTAINER, propertyValue);
+                break;
+            case DOMIBUS_EARCHIVE_NOTIFICATION_QUEUE_CONCURRENCY:
+                messageListenerContainerInitializer.setConcurrency(domain, EARCHIVE_NOTIF_CONTAINER, propertyValue);
+                kafkaSendMessageListenerContainerInitializer.setConcurrency(domain, EARCHIVE_NOTIF_CONTAINER, propertyValue);
+                break;
+            case DOMIBUS_EARCHIVE_NOTIFICATION_DLQ_CONCURRENCY:
+                messageListenerContainerInitializer.setConcurrency(domain, EARCHIVE_NOTIF_DLQ_CONTAINER, propertyValue);
+                kafkaSendMessageListenerContainerInitializer.setConcurrency(domain, EARCHIVE_NOTIF_DLQ_CONTAINER, propertyValue);
                 break;
             default:
                 throw new IllegalArgumentException("Unknown property: " + propertyName);

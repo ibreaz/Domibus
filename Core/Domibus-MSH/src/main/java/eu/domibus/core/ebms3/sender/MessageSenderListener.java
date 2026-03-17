@@ -1,5 +1,6 @@
 package eu.domibus.core.ebms3.sender;
 
+import eu.domibus.api.jms.BrokerMessage;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.logging.DomibusLogger;
@@ -37,7 +38,7 @@ public class MessageSenderListener extends AbstractMessageSenderListener {
     @Timer(clazz = MessageSenderListener.class,value="onMessage")
     @Counter(clazz = MessageSenderListener.class,value="onMessage")
     @MDCKey(cleanOnStart = true, cleanAllCustom = true)
-    public void onMessage(final Message message) {
+    public void onMessage(final BrokerMessage message) {
         LOG.debug("Processing message [{}]", message);
         try {
             super.onMessage(message);

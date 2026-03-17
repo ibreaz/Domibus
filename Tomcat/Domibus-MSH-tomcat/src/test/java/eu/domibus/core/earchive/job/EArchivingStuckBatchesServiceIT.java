@@ -4,7 +4,7 @@ import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.earchive.EArchiveBatchEntity;
 import eu.domibus.api.earchive.EArchiveBatchStatus;
 import eu.domibus.api.earchive.EArchiveRequestType;
-import eu.domibus.api.jms.JmsMessage;
+import eu.domibus.api.jms.BrokerMessage;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.core.earchive.EArchiveBatchDao;
@@ -27,7 +27,6 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
-import java.util.Map;
 import java.util.UUID;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_EARCHIVE_ACTIVE;
@@ -98,19 +97,10 @@ public class EArchivingStuckBatchesServiceIT extends AbstractTomcatTestIT {
         Object saveField = ReflectionTestUtils.getField(eArchiveBatchDispatcherService, "jmsManager");
 
         ReflectionTestUtils.setField(eArchiveBatchDispatcherService, "jmsManager", new JMSManagerImpl() {
-            public void sendMessageToQueue(JmsMessage message, Queue destination) {
+            public void sendMessageToQueue(BrokerMessage message, Queue destination) {
                 LOG.info("Jms override [{}] [{}]", message, destination);
-
-                ActiveMQMessage mqMessage = new ActiveMQMessage();
-                for (Map.Entry<String, String> stringStringEntry : message.getProperties().entrySet()) {
-                    try {
-                        mqMessage.setStringProperty(stringStringEntry.getKey(), stringStringEntry.getValue());
-                    } catch (JMSException e) {
-                        throw new RuntimeException(e);
-                    }
-                }
-                mqMessage.setJMSType(EArchiveBatchStatus.EXPORTED.name());
-                eArchiveListener.onMessage(mqMessage);
+                message.setType(EArchiveBatchStatus.EXPORTED.name());
+                eArchiveListener.onMessage(message);
                 LOG.putMDC(DomibusLogger.MDC_DOMAIN, "default");
             }
         });

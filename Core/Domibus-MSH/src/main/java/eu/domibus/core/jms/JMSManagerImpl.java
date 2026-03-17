@@ -151,13 +151,13 @@ public class JMSManagerImpl implements JMSManager {
     }
 
     @Override
-    public JmsMessage getMessage(String source, String messageId) {
+    public BrokerMessage getMessage(String source, String messageId) {
         InternalJmsMessage internalJmsMessage = internalJmsManager.getMessage(source, messageId);
         return jmsMessageMapper.convert(internalJmsMessage);
     }
 
     @Override
-    public List<JmsMessage> browseMessages(JmsFilterRequest req) {
+    public List<BrokerMessage> browseMessages(JmsFilterRequest req) {
         String selector = getCompleteSelector(req.getSelector(), req.getOriginalQueue());
         List<InternalJmsMessage> messagesSPI = internalJmsManager.browseMessages(req.getSource(), req.getJmsType(), req.getFromDate(), req.getToDate(), selector);
         LOG.debug("Jms Messages browsed from the source queue [{}] with the selector [{}]", req.getSource(), selector);
@@ -165,17 +165,34 @@ public class JMSManagerImpl implements JMSManager {
     }
 
     @Override
-    public List<JmsMessage> browseClusterMessages(String source, String selector) {
+    public List<BrokerMessage> browseClusterMessages(String source, String selector) {
         LOG.debug("browseClusterMessages using selector [{}]", selector);
         List<InternalJmsMessage> messagesSPI = internalJmsManager.browseClusterMessages(source, selector);
         return jmsMessageMapper.convert(messagesSPI);
     }
 
     @Override
+    public void convertAndSendToQueue(final Object message, final String destination, final String selector) {
+        MessagePostProcessor messagePostProcessor = message1 -> {
+            final Domain currentDomain = domainContextProvider.getCurrentDomainSafely();
+            message1.setStringProperty(BrokerMessage.PROPERTY_ORIGINAL_QUEUE, destination);
+            //that scenario occurs when sending an event with super user... EG:Login failure with super user.
+            if (currentDomain != null) {
+                message1.setStringProperty(MessageConstants.DOMAIN, currentDomain.getCode());
+            } else {
+                LOG.debug("Sending event for super user, no current domain defined");
+            }
+            message1.setStringProperty(SELECTOR, selector);
+            return message1;
+        };
+        jmsTemplate.convertAndSend(destination, message, messagePostProcessor);
+    }
+
+    @Override
     public void convertAndSendToQueue(final Object message, final Queue destination, final String selector) {
         MessagePostProcessor messagePostProcessor = message1 -> {
             final Domain currentDomain = domainContextProvider.getCurrentDomainSafely();
-            message1.setStringProperty(JmsMessage.PROPERTY_ORIGINAL_QUEUE, destination.getQueueName());
+            message1.setStringProperty(BrokerMessage.PROPERTY_ORIGINAL_QUEUE, destination.getQueueName());
             //that scenario occurs when sending an event with super user... EG:Login failure with super user.
             if (currentDomain != null) {
                 message1.setStringProperty(MessageConstants.DOMAIN, currentDomain.getCode());
@@ -191,78 +208,78 @@ public class JMSManagerImpl implements JMSManager {
     @Timer(clazz = JMSManagerImpl.class, value = "sendMessageToQueue_text")
     @Counter(clazz = JMSManagerImpl.class, value = "sendMessageToQueue_text")
     @Override
-    public void sendMessageToQueue(JmsMessage message, String destination) {
+    public void sendMessageToQueue(BrokerMessage message, String destination) {
         sendMessageToQueue(message, destination, InternalJmsMessage.MessageType.TEXT_MESSAGE);
     }
 
     @Timer(clazz = JMSManagerImpl.class, value = "sendMessageToQueue_map1")
     @Counter(clazz = JMSManagerImpl.class, value = "sendMessageToQueue_map1")
     @Override
-    public void sendMapMessageToQueue(JmsMessage message, String destination, JmsOperations jmsOperations) {
+    public void sendMapMessageToQueue(BrokerMessage message, String destination, JmsOperations jmsOperations) {
         sendMessageToQueue(message, destination, InternalJmsMessage.MessageType.MAP_MESSAGE, jmsOperations);
     }
 
     @Timer(clazz = JMSManagerImpl.class, value = "sendMessageToQueue_map2")
     @Counter(clazz = JMSManagerImpl.class, value = "sendMessageToQueue_map2")
     @Override
-    public void sendMapMessageToQueue(JmsMessage message, String destination) {
+    public void sendMapMessageToQueue(BrokerMessage message, String destination) {
         sendMessageToQueue(message, destination, InternalJmsMessage.MessageType.MAP_MESSAGE);
     }
 
-    protected void sendMessageToQueue(JmsMessage message, String destination, InternalJmsMessage.MessageType messageType) {
+    protected void sendMessageToQueue(BrokerMessage message, String destination, InternalJmsMessage.MessageType messageType) {
         InternalJmsMessage internalJmsMessage = getInternalJmsMessage(message, destination, messageType);
         internalJmsManager.sendMessage(internalJmsMessage, destination);
     }
 
-    protected void sendMessageToQueue(JmsMessage message, String destination, InternalJmsMessage.MessageType messageType, JmsOperations jmsOperations) {
+    protected void sendMessageToQueue(BrokerMessage message, String destination, InternalJmsMessage.MessageType messageType, JmsOperations jmsOperations) {
         InternalJmsMessage internalJmsMessage = getInternalJmsMessage(message, destination, messageType);
         internalJmsManager.sendMessage(internalJmsMessage, destination, jmsOperations);
     }
 
     @Override
-    public void sendMessageToQueue(JmsMessage message, Queue destination) {
+    public void sendMessageToQueue(BrokerMessage message, Queue destination) {
         sendMessageToQueue(message, destination, InternalJmsMessage.MessageType.TEXT_MESSAGE);
     }
 
     @Override
-    public void sendMapMessageToQueue(JmsMessage message, Queue destination, JmsOperations jmsOperations) {
+    public void sendMapMessageToQueue(BrokerMessage message, Queue destination, JmsOperations jmsOperations) {
         sendMessageToQueue(message, destination, InternalJmsMessage.MessageType.MAP_MESSAGE, jmsOperations);
     }
 
     @Override
-    public void sendMapMessageToQueue(JmsMessage message, Queue destination) {
+    public void sendMapMessageToQueue(BrokerMessage message, Queue destination) {
         sendMessageToQueue(message, destination, InternalJmsMessage.MessageType.MAP_MESSAGE);
     }
 
-    protected void sendMessageToQueue(JmsMessage message, Queue destination, InternalJmsMessage.MessageType messageType) {
+    protected void sendMessageToQueue(BrokerMessage message, Queue destination, InternalJmsMessage.MessageType messageType) {
         addOriginalQueueToMessage(message, destination);
         sendMessageToDestination(message, destination, messageType);
     }
 
-    protected void sendMessageToQueue(JmsMessage message, Queue destination, InternalJmsMessage.MessageType messageType, JmsOperations jmsOperations) {
+    protected void sendMessageToQueue(BrokerMessage message, Queue destination, InternalJmsMessage.MessageType messageType, JmsOperations jmsOperations) {
         addOriginalQueueToMessage(message, destination);
         sendMessageToDestination(message, destination, messageType, jmsOperations);
     }
 
-    protected void sendMessageToDestination(JmsMessage message, Destination destination, InternalJmsMessage.MessageType messageType, JmsOperations jmsOperations) {
+    protected void sendMessageToDestination(BrokerMessage message, Destination destination, InternalJmsMessage.MessageType messageType, JmsOperations jmsOperations) {
         InternalJmsMessage internalJmsMessage = getInternalJmsMessage(message, messageType);
         internalJmsManager.sendMessage(internalJmsMessage, destination, jmsOperations);
     }
 
-    protected void sendMessageToDestination(JmsMessage message, Destination destination, InternalJmsMessage.MessageType messageType) {
+    protected void sendMessageToDestination(BrokerMessage message, Destination destination, InternalJmsMessage.MessageType messageType) {
         InternalJmsMessage internalJmsMessage = getInternalJmsMessage(message, messageType);
         internalJmsManager.sendMessage(internalJmsMessage, destination);
     }
 
-    protected void addOriginalQueueToMessage(JmsMessage message, Queue destination) {
+    protected void addOriginalQueueToMessage(BrokerMessage message, Queue destination) {
         try {
-            message.getProperties().put(JmsMessage.PROPERTY_ORIGINAL_QUEUE, destination.getQueueName());
+            message.getProperties().put(BrokerMessage.PROPERTY_ORIGINAL_QUEUE, destination.getQueueName());
         } catch (JMSException e) {
-            LOG.warn("Could not add the property [" + JmsMessage.PROPERTY_ORIGINAL_QUEUE + "] on the destination", e);
+            LOG.warn("Could not add the property [" + BrokerMessage.PROPERTY_ORIGINAL_QUEUE + "] on the destination", e);
         }
     }
 
-    protected void addOriginalQueueToMessage(JmsMessage message, String destination) {
+    protected void addOriginalQueueToMessage(BrokerMessage message, String destination) {
         String queueName = destination;
 
         try {
@@ -278,10 +295,10 @@ public class JMSManagerImpl implements JMSManager {
         }
 
         LOG.debug("Adding property originalQueue [{}]", queueName);
-        message.getProperties().put(JmsMessage.PROPERTY_ORIGINAL_QUEUE, queueName);
+        message.getProperties().put(BrokerMessage.PROPERTY_ORIGINAL_QUEUE, queueName);
     }
 
-    protected InternalJmsMessage getInternalJmsMessage(JmsMessage message, InternalJmsMessage.MessageType messageType) {
+    protected InternalJmsMessage getInternalJmsMessage(BrokerMessage message, InternalJmsMessage.MessageType messageType) {
         final Domain currentDomain = domainContextProvider.getCurrentDomainSafely();
         if (currentDomain != null) {
             LOG.debug("Adding jms message property DOMAIN: [{}]", currentDomain.getCode());
@@ -292,18 +309,18 @@ public class JMSManagerImpl implements JMSManager {
         return internalJmsMessage;
     }
 
-    protected InternalJmsMessage getInternalJmsMessage(JmsMessage message, String destination, InternalJmsMessage.MessageType messageType) {
+    protected InternalJmsMessage getInternalJmsMessage(BrokerMessage message, String destination, InternalJmsMessage.MessageType messageType) {
         addOriginalQueueToMessage(message, destination);
         return getInternalJmsMessage(message, messageType);
     }
 
     @Override
-    public void sendMessageToTopic(JmsMessage message, Topic destination) {
+    public void sendMessageToTopic(BrokerMessage message, Topic destination) {
         sendMessageToTopic(message, destination, false);
     }
 
     @Override
-    public void sendMessageToTopic(JmsMessage message, Topic destination, boolean excludeOrigin) {
+    public void sendMessageToTopic(BrokerMessage message, Topic destination, boolean excludeOrigin) {
         InternalJmsMessage internalJmsMessage = getInternalJmsMessage(message, null, InternalJmsMessage.MessageType.TEXT_MESSAGE);
         internalJmsManager.sendMessageToTopic(internalJmsMessage, destination, excludeOrigin);
     }
@@ -408,7 +425,7 @@ public class JMSManagerImpl implements JMSManager {
             if (msg == null) {
                 throw new RequestValidationException("Cannot find the message with id [" + msgId + "].");
             }
-            String originalQueue = msg.getCustomProperties().get(JmsMessage.PROPERTY_ORIGINAL_QUEUE);
+            String originalQueue = msg.getCustomProperties().get(BrokerMessage.PROPERTY_ORIGINAL_QUEUE);
             if (StringUtils.isNotEmpty(originalQueue) && !matchQueue(destinationQueue, originalQueue)) {
                 throw new RequestValidationException("Cannot move the message [" + msgId + "] to other than the original queue [" + originalQueue + "].");
             }
@@ -479,12 +496,12 @@ public class JMSManagerImpl implements JMSManager {
             return null;
         }
         //retrieve the domain
-        JmsMessage jmsMessage = getMessage(source, jmsMessageId);
+        BrokerMessage jmsMessage = getMessage(source, jmsMessageId);
         return jmsMessage.getProperty(MessageConstants.DOMAIN);
     }
 
     @Override
-    public JmsMessage consumeMessage(String source, String messageId) {
+    public BrokerMessage consumeMessage(String source, String messageId) {
         messageId = RegExUtils.replaceAll(messageId, "'", "''");
         InternalJmsMessage internalJmsMessage = internalJmsManager.consumeMessage(source, messageId);
         return jmsMessageMapper.convert(internalJmsMessage);
@@ -564,11 +581,11 @@ public class JMSManagerImpl implements JMSManager {
         }
         selector = getDomainSelector(selector);
 
-        List<JmsMessage> messages = browseClusterMessages(queueName, selector);
+        List<BrokerMessage> messages = browseClusterMessages(queueName, selector);
         LOG.info("[{}] messages selected from queue [{}] with selector [{}]", (messages != null ? messages.size() : 0), queueName, selector);
 
         int countOfMessagesIncluded = 0;
-        for (JmsMessage message : messages) {
+        for (BrokerMessage message : messages) {
             String messageId = message.getCustomStringProperty(MessageConstants.MESSAGE_ID);
             result.add(messageId);
             countOfMessagesIncluded++;
@@ -594,7 +611,7 @@ public class JMSManagerImpl implements JMSManager {
             LOG.putMDC(DomibusLogger.MDC_MESSAGE_ID, messageId);
         }
 
-        JmsMessage message = consumeMessage(queueName, messageId);
+        BrokerMessage message = consumeMessage(queueName, messageId);
         if (message == null) {
             LOG.businessError(DomibusMessageCode.BUS_MSG_NOT_FOUND, messageId);
             throw new MessageNotFoundException(messageId, " pending for download");

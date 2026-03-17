@@ -1,9 +1,9 @@
 package eu.domibus.core.message;
 
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
-import eu.domibus.api.jms.JMSManager;
-import eu.domibus.api.jms.JMSMessageBuilder;
-import eu.domibus.api.jms.JmsMessage;
+import eu.domibus.api.jms.BrokerMessage;
+import eu.domibus.api.jms.BrokerMessageBuilder;
+import eu.domibus.api.jms.QueueMessagePublisher;
 import eu.domibus.api.message.UserMessageException;
 import eu.domibus.api.messaging.MessageNotFoundException;
 import eu.domibus.api.messaging.MessagingException;
@@ -25,7 +25,6 @@ import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.core.scheduler.ReprogrammableService;
-import eu.domibus.jms.spi.InternalJMSConstants;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
@@ -36,7 +35,6 @@ import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.time.DateUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionStatus;
@@ -53,6 +51,10 @@ import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_QUEUE_DISPATCH;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_QUEUE_LARGE_MESSAGE;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_QUEUE_PULL_RECEIPT;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_QUEUE_SPLIT_AND_JOIN;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MESSAGE_DOWNLOAD_MAX_SIZE;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES;
 import static eu.domibus.common.MessageDeleteScope.*;
@@ -70,22 +72,6 @@ public class UserMessageDefaultService implements UserMessageService {
     public static final int BATCH_SIZE = 100;
     static final String PAYLOAD_NAME = "PayloadName";
     static final String MIME_TYPE = "MimeType";
-
-    @Autowired
-    @Qualifier(InternalJMSConstants.SEND_MESSAGE_QUEUE)
-    private Queue sendMessageQueue;
-
-    @Autowired
-    @Qualifier(InternalJMSConstants.SEND_LARGE_MESSAGE_QUEUE)
-    private Queue sendLargeMessageQueue;
-
-    @Autowired
-    @Qualifier(InternalJMSConstants.SPLIT_AND_JOIN_QUEUE)
-    private Queue splitAndJoinQueue;
-
-    @Autowired
-    @Qualifier(InternalJMSConstants.SEND_PULL_RECEIPT_QUEUE)
-    private Queue sendPullReceiptQueue;
 
     @Autowired
     private UserMessageDao userMessageDao;
@@ -106,7 +92,7 @@ public class UserMessageDefaultService implements UserMessageService {
     private BackendNotificationService backendNotificationService;
 
     @Autowired
-    private JMSManager jmsManager;
+    private QueueMessagePublisher queueMessagePublisher;
 
     @Autowired
     private MessageCoreMapper messageCoreMapper;
@@ -202,15 +188,11 @@ public class UserMessageDefaultService implements UserMessageService {
     }
 
     private void validateWaitingTimeBeforeResend(UserMessageLog userMessageLog) {
-        if (userMessageLog.getModificationTime() == null) {
-            LOG.debug("Assuming valid since there is no modification time available to assess the waiting time validity for message [{}]", userMessageLog.getUserMessage().getMessageId());
-            return;
-        }
-
         int resendButtonDelayMinutes = domibusPropertyProvider.getIntegerProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES);
         Date delayEnd = DateUtils.addMinutes(userMessageLog.getModificationTime(), resendButtonDelayMinutes);
         Date currentDate = new Date();
         if (delayEnd.after(currentDate)) {
+            LOG.trace("Modification Time: [{}], currentDate: [{}], resendButtonDelayMinutes: [{}] ", userMessageLog.getModificationTime(), currentDate,  resendButtonDelayMinutes);
             throw new UserMessageException("You have to wait " + dateUtil.getDiffMinutesBetweenDates(delayEnd, currentDate)
                     + " minutes before resending the message [" + userMessageLog.getUserMessage().getMessageId() + "]");
         }
@@ -306,21 +288,21 @@ public class UserMessageDefaultService implements UserMessageService {
     /**
      * It sends the JMS message to either {@code sendMessageQueue} or {@code sendLargeMessageQueue}
      */
-    protected void scheduleSending(final UserMessage userMessage, final UserMessageLog userMessageLog, JmsMessage jmsMessage) {
-        scheduleSending(userMessage, userMessage.getMessageId(), userMessageLog, jmsMessage);
+    protected void scheduleSending(final UserMessage userMessage, final UserMessageLog userMessageLog, BrokerMessage brokerMessage) {
+        scheduleSending(userMessage, userMessage.getMessageId(), userMessageLog, brokerMessage);
     }
 
     @Timer(clazz = UserMessageDefaultService.class, value = "scheduleSending")
     @Counter(clazz = UserMessageDefaultService.class, value = "scheduleSending")
-    protected void scheduleSending(final UserMessage userMessage, final String messageId, UserMessageLog userMessageLog, JmsMessage jmsMessage) {
+    protected void scheduleSending(final UserMessage userMessage, final String messageId, UserMessageLog userMessageLog, BrokerMessage brokerMessage) {
         if (userMessage.isSplitAndJoin()) {
             LOG.debug("Sending message to sendLargeMessageQueue");
-            jmsManager.sendMessageToQueue(jmsMessage, sendLargeMessageQueue);
+            queueMessagePublisher.sendMessageToQueue(brokerMessage, getSendLargeMessageQueue());
         } else {
             Integer priority = getUserMessagePriority(userMessage);
-            jmsMessage.setPriority(priority);
+            brokerMessage.setPriority(priority);
             LOG.debug("Sending message to sendMessageQueue");
-            jmsManager.sendMessageToQueue(jmsMessage, sendMessageQueue);
+            queueMessagePublisher.sendMessageToQueue(brokerMessage, getSendMessageQueue());
         }
 
         LOG.debug("Updating UserMessageLog for message id [{}]", messageId);
@@ -331,82 +313,82 @@ public class UserMessageDefaultService implements UserMessageService {
     @Override
     public void scheduleSourceMessageSending(String messageId, Long messageEntityId) {
         LOG.debug("Sending message to sendLargeMessageQueue");
-        final JmsMessage jmsMessage = getDispatchMessageCreator(messageId, messageEntityId).createMessage();
-        jmsManager.sendMessageToQueue(jmsMessage, sendLargeMessageQueue);
+        final BrokerMessage brokerMessage = getDispatchMessageCreator(messageId, messageEntityId).createMessage();
+        queueMessagePublisher.sendMessageToQueue(brokerMessage, getSendLargeMessageQueue());
     }
 
     @Override
     public void scheduleSplitAndJoinSendFailed(String groupId, String errorDetail) {
         LOG.debug("Scheduling marking the group [{}] as failed", groupId);
 
-        final JmsMessage jmsMessage = JMSMessageBuilder
+        final BrokerMessage brokerMessage = BrokerMessageBuilder
                 .create()
                 .property(UserMessageService.MSG_TYPE, UserMessageService.COMMAND_SPLIT_AND_JOIN_SEND_FAILED)
                 .property(UserMessageService.MSG_GROUP_ID, groupId)
                 .property(UserMessageService.MSG_EBMS3_ERROR_DETAIL, errorDetail)
                 .build();
-        jmsManager.sendMessageToQueue(jmsMessage, splitAndJoinQueue);
+        queueMessagePublisher.sendMessageToQueue(brokerMessage, getSplitAndJoinQueue());
     }
 
     @Override
     public void scheduleSetUserMessageFragmentAsFailed(String messageId, MSHRole role) {
         LOG.debug("Scheduling marking the UserMessage fragment [{}] as failed", messageId);
 
-        final JmsMessage jmsMessage = JMSMessageBuilder
+        final BrokerMessage brokerMessage = BrokerMessageBuilder
                 .create()
                 .property(UserMessageService.MSG_TYPE, UserMessageService.COMMAND_SET_MESSAGE_FRAGMENT_AS_FAILED)
                 .property(UserMessageService.MSG_USER_MESSAGE_ID, messageId)
                 .property(UserMessageService.MSG_MSH_ROLE, role.name())
                 .build();
-        jmsManager.sendMessageToQueue(jmsMessage, splitAndJoinQueue);
+        queueMessagePublisher.sendMessageToQueue(brokerMessage, getSplitAndJoinQueue());
     }
 
     @Override
     public void scheduleSourceMessageRejoinFile(String groupId, String backendName) {
         LOG.debug("Scheduling the SourceMessage file rejoining for group [{}]", groupId);
 
-        final JmsMessage jmsMessage = JMSMessageBuilder
+        final BrokerMessage brokerMessage = BrokerMessageBuilder
                 .create()
                 .property(UserMessageService.MSG_TYPE, UserMessageService.COMMAND_SOURCE_MESSAGE_REJOIN_FILE)
                 .property(UserMessageService.MSG_GROUP_ID, groupId)
                 .property(UserMessageService.MSG_BACKEND_NAME, backendName)
                 .build();
-        jmsManager.sendMessageToQueue(jmsMessage, splitAndJoinQueue);
+        queueMessagePublisher.sendMessageToQueue(brokerMessage, getSplitAndJoinQueue());
     }
 
     @Override
     public void scheduleSourceMessageRejoin(String groupId, String file, String backendName) {
         LOG.debug("Scheduling the SourceMessage rejoining for group [{}] from file [{}]", groupId, file);
 
-        final JmsMessage jmsMessage = JMSMessageBuilder
+        final BrokerMessage brokerMessage = BrokerMessageBuilder
                 .create()
                 .property(UserMessageService.MSG_TYPE, UserMessageService.COMMAND_SOURCE_MESSAGE_REJOIN)
                 .property(UserMessageService.MSG_GROUP_ID, groupId)
                 .property(UserMessageService.MSG_SOURCE_MESSAGE_FILE, file)
                 .property(UserMessageService.MSG_BACKEND_NAME, backendName)
                 .build();
-        jmsManager.sendMessageToQueue(jmsMessage, splitAndJoinQueue);
+        queueMessagePublisher.sendMessageToQueue(brokerMessage, getSplitAndJoinQueue());
     }
 
     @Override
     public void scheduleSourceMessageReceipt(String messageId, String pmodeKey) {
         LOG.debug("Scheduling the SourceMessage receipt for message [{}]", messageId);
 
-        final JmsMessage jmsMessage = JMSMessageBuilder
+        final BrokerMessage brokerMessage = BrokerMessageBuilder
                 .create()
                 .property(UserMessageService.MSG_TYPE, UserMessageService.COMMAND_SOURCE_MESSAGE_RECEIPT)
                 .property(UserMessageService.MSG_SOURCE_MESSAGE_ID, messageId)
                 .property(UserMessageService.MSG_MSH_ROLE, MSHRole.SENDING.name())
                 .property(PModeConstants.PMODE_KEY_CONTEXT_PROPERTY, pmodeKey)
                 .build();
-        jmsManager.sendMessageToQueue(jmsMessage, splitAndJoinQueue);
+        queueMessagePublisher.sendMessageToQueue(brokerMessage, getSplitAndJoinQueue());
     }
 
     @Override
     public void scheduleSendingSignalError(String messageId, String ebMS3ErrorCode, String errorDetail, String pmodeKey) {
         LOG.debug("Scheduling sending the Signal error for message [{}]", messageId);
 
-        final JmsMessage jmsMessage = JMSMessageBuilder
+        final BrokerMessage brokerMessage = BrokerMessageBuilder
                 .create()
                 .property(UserMessageService.MSG_TYPE, UserMessageService.COMMAND_SEND_SIGNAL_ERROR)
                 .property(UserMessageService.MSG_USER_MESSAGE_ID, messageId)
@@ -415,14 +397,14 @@ public class UserMessageDefaultService implements UserMessageService {
                 .property(UserMessageService.MSG_EBMS3_ERROR_CODE, ebMS3ErrorCode)
                 .property(UserMessageService.MSG_EBMS3_ERROR_DETAIL, errorDetail)
                 .build();
-        jmsManager.sendMessageToQueue(jmsMessage, splitAndJoinQueue);
+        queueMessagePublisher.sendMessageToQueue(brokerMessage, getSplitAndJoinQueue());
     }
 
     @Override
     public void scheduleSplitAndJoinReceiveFailed(String groupId, String sourceMessageId, String errorCode, String errorDetail) {
         LOG.debug("Scheduling marking the SplitAndJoin receive failed for group [{}]", groupId);
 
-        final JmsMessage jmsMessage = JMSMessageBuilder
+        final BrokerMessage brokerMessage = BrokerMessageBuilder
                 .create()
                 .property(UserMessageService.MSG_TYPE, UserMessageService.COMMAND_SPLIT_AND_JOIN_RECEIVE_FAILED)
                 .property(UserMessageService.MSG_GROUP_ID, groupId)
@@ -431,7 +413,7 @@ public class UserMessageDefaultService implements UserMessageService {
                 .property(UserMessageService.MSG_EBMS3_ERROR_CODE, errorCode)
                 .property(UserMessageService.MSG_EBMS3_ERROR_DETAIL, errorDetail)
                 .build();
-        jmsManager.sendMessageToQueue(jmsMessage, splitAndJoinQueue);
+        queueMessagePublisher.sendMessageToQueue(brokerMessage, getSplitAndJoinQueue());
     }
 
     @Override
@@ -441,7 +423,7 @@ public class UserMessageDefaultService implements UserMessageService {
 
     @Override
     public void scheduleSendingPullReceipt(final String messageId, final Long messageEntityId, final String pmodeKey, final int retryCount) {
-        final JmsMessage jmsMessage = JMSMessageBuilder
+        final BrokerMessage brokerMessage = BrokerMessageBuilder
                 .create()
                 .property(PULL_RECEIPT_REF_TO_MESSAGE_ID, messageId)
                 .property(MessageConstants.MESSAGE_ENTITY_ID, messageEntityId == null ? null : messageEntityId.toString())
@@ -450,7 +432,23 @@ public class UserMessageDefaultService implements UserMessageService {
                 .property(PModeConstants.PMODE_KEY_CONTEXT_PROPERTY, pmodeKey)
                 .build();
         LOG.debug("Sending message to sendPullReceiptQueue");
-        jmsManager.sendMessageToQueue(jmsMessage, sendPullReceiptQueue);
+        queueMessagePublisher.sendMessageToQueue(brokerMessage, getSendPullReceiptQueue());
+    }
+
+    protected String getSendMessageQueue() {
+        return domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_DISPATCH);
+    }
+
+    protected String getSendLargeMessageQueue() {
+        return domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_LARGE_MESSAGE);
+    }
+
+    protected String getSplitAndJoinQueue() {
+        return domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_SPLIT_AND_JOIN);
+    }
+
+    protected String getSendPullReceiptQueue() {
+        return domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_PULL_RECEIPT);
     }
 
     @Override

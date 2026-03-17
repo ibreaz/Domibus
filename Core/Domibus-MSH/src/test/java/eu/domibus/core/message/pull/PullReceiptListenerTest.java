@@ -1,5 +1,6 @@
 package eu.domibus.core.message.pull;
 
+import eu.domibus.api.jms.BrokerMessage;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.ReceiptEntity;
 import eu.domibus.api.multitenancy.DomainContextProvider;
@@ -67,7 +68,7 @@ public class PullReceiptListenerTest {
     private final String pModeKey = new MessageExchangeConfiguration("agreementName", "senderParty", "receiverParty", "service", "action", "leg").getPmodeKey();
 
     @Test
-    public void onMessageTest_retry(@Injectable Message message, @Injectable ReceiptEntity receiptEntity) throws JMSException, EbMS3Exception {
+    public void onMessageTest_retry(@Injectable BrokerMessage message, @Injectable ReceiptEntity receiptEntity) throws EbMS3Exception {
         new Expectations() {{
             message.getStringProperty(MessageConstants.DOMAIN);
             result = "mydomain";
@@ -81,11 +82,8 @@ public class PullReceiptListenerTest {
             receiptDao.findBySignalRefToMessageIdAndRole("refToMessageId", MSHRole.SENDING);
             result = null;
 
-            message.propertyExists(MessageConstants.RETRY_COUNT);
-            result = true;
-
-            message.getIntProperty(MessageConstants.RETRY_COUNT);
-            result = 1;
+            message.getStringProperty(MessageConstants.RETRY_COUNT);
+            result = "1";
         }};
 
         pullReceiptListener.onMessage(message);
@@ -101,7 +99,7 @@ public class PullReceiptListenerTest {
     }
 
     @Test
-    public void onMessageTest_maxRetry(@Injectable Message message, @Injectable ReceiptEntity receiptEntity) throws JMSException, EbMS3Exception {
+    public void onMessageTest_maxRetry(@Injectable BrokerMessage message, @Injectable ReceiptEntity receiptEntity) throws EbMS3Exception {
         new Expectations() {{
             message.getStringProperty(MessageConstants.DOMAIN);
             result = "mydomain";
@@ -115,11 +113,8 @@ public class PullReceiptListenerTest {
             receiptDao.findBySignalRefToMessageIdAndRole("refToMessageId", MSHRole.SENDING);
             result = null;
 
-            message.propertyExists(MessageConstants.RETRY_COUNT);
-            result = true;
-
-            message.getIntProperty(MessageConstants.RETRY_COUNT);
-            result = 5;
+            message.getStringProperty(MessageConstants.RETRY_COUNT);
+            result = "5";
         }};
 
         pullReceiptListener.onMessage(message);
@@ -135,7 +130,7 @@ public class PullReceiptListenerTest {
     }
 
     @Test
-    public void onMessageTestNoRetry(@Injectable Message message) throws JMSException, EbMS3Exception {
+    public void onMessageTestNoRetry(@Injectable BrokerMessage message) throws EbMS3Exception {
 
         new Expectations() {{
             message.getStringProperty(MessageConstants.DOMAIN);

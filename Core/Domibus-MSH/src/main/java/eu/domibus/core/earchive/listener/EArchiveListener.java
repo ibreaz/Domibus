@@ -1,15 +1,17 @@
 package eu.domibus.core.earchive.listener;
 
 import eu.domibus.api.earchive.*;
+import eu.domibus.api.jms.BrokerMessage;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.DatabaseUtil;
 import eu.domibus.core.earchive.BatchEArchiveDTOBuilder;
 import eu.domibus.core.earchive.EArchivingDefaultService;
 import eu.domibus.core.earchive.eark.DomibusEARKSIPResult;
 import eu.domibus.core.earchive.eark.FileSystemEArchivePersistence;
+import eu.domibus.core.message.BrokerMessageListener;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
-import eu.domibus.core.util.JmsUtil;
+import eu.domibus.core.util.BrokerMessageUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.MDCKey;
@@ -19,8 +21,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
-import javax.jms.Message;
-import javax.jms.MessageListener;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Date;
@@ -33,7 +33,7 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
  * @since 5.0
  */
 @Component
-public class EArchiveListener implements MessageListener {
+public class EArchiveListener implements BrokerMessageListener {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(EArchiveListener.class);
 
@@ -43,7 +43,7 @@ public class EArchiveListener implements MessageListener {
 
     private final EArchivingDefaultService eArchivingDefaultService;
 
-    private final JmsUtil jmsUtil;
+    private final BrokerMessageUtil brokerMessageUtil;
 
     private final EArchiveBatchUtil eArchiveBatchUtil;
 
@@ -56,13 +56,13 @@ public class EArchiveListener implements MessageListener {
             DatabaseUtil databaseUtil,
             EArchiveBatchUtil eArchiveBatchUtil,
             EArchivingDefaultService eArchivingDefaultService,
-            JmsUtil jmsUtil,
+            BrokerMessageUtil brokerMessageUtil,
             DomibusPropertyProvider domibusPropertyProvider,
             EArchiveErrorHandler eArchiveErrorHandler) {
         this.fileSystemEArchivePersistence = fileSystemEArchivePersistence;
         this.databaseUtil = databaseUtil;
         this.eArchivingDefaultService = eArchivingDefaultService;
-        this.jmsUtil = jmsUtil;
+        this.brokerMessageUtil = brokerMessageUtil;
         this.eArchiveBatchUtil = eArchiveBatchUtil;
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.eArchiveErrorHandler = eArchiveErrorHandler;
@@ -72,7 +72,7 @@ public class EArchiveListener implements MessageListener {
     @Timer(clazz = EArchiveListener.class, value = "earchive_process_1_batch")
     @Counter(clazz = EArchiveListener.class, value = "earchive_process_1_batch")
     @MDCKey(cleanOnStart = true, cleanAllCustom = true)
-    public void onMessage(Message message) {
+    public void onMessage(BrokerMessage message) {
         LOG.putMDC(DomibusLogger.MDC_USER, databaseUtil.getDatabaseUserName());
 
         String batchId = null;
@@ -80,15 +80,15 @@ public class EArchiveListener implements MessageListener {
         EArchiveBatchStatus batchStatus = null;
 
         try {
-            batchId = jmsUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID);
-            entityId = jmsUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID);
+            batchId = brokerMessageUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID);
+            entityId = brokerMessageUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID);
             if (StringUtils.isBlank(batchId) || entityId == null) {
                 LOG.error("Could not get the batchId [{}] and/or entityId [{}]", batchId, entityId);
                 return;
             }
-            jmsUtil.setCurrentDomainFromMessage(message);
+            brokerMessageUtil.setCurrentDomainFromMessage(message);
 
-            String batchMessageType = jmsUtil.getMessageTypeSafely(message);
+            String batchMessageType = brokerMessageUtil.getMessageTypeSafely(message);
             if (batchMessageType != null) {
                 batchStatus = EArchiveBatchStatus.valueOf(batchMessageType);
             }
@@ -108,11 +108,11 @@ public class EArchiveListener implements MessageListener {
             } else if (StringUtils.equals(EArchiveBatchStatus.EXPORTED.name(), batchMessageType)) {
                 onMessageExportBatch(eArchiveBatchByBatchId, userMessageDtos);
             } else {
-                LOG.error("Invalid JMS message type [{}] of the batchId [{}] and/or entityId [{}]! The batch processing is ignored!",
+                LOG.error("Invalid broker message type [{}] of the batchId [{}] and/or entityId [{}]! The batch processing is ignored!",
                         batchMessageType, batchId, entityId);
-                // If this happens then this is programming flow miss-failure. Validate all JMS submission. And if new message type is added
+                // If this happens then this is programming flow miss-failure. Validate all async message submissions. And if new message type is added
                 // make sure to add also the processing of new message type
-                throw new IllegalArgumentException("Invalid JMS message type [" + batchMessageType + "] for the eArchive processing of the batchId [" + batchId + "]!");
+                throw new IllegalArgumentException("Invalid broker message type [" + batchMessageType + "] for the eArchive processing of the batchId [" + batchId + "]!");
             }
         } catch (Throwable ex) {
             eArchiveErrorHandler.handleError(new EArchiveException(batchId, entityId, batchStatus, ex));

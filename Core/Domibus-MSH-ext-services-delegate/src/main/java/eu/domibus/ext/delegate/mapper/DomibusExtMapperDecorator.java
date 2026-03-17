@@ -1,7 +1,7 @@
 package eu.domibus.ext.delegate.mapper;
 
 
-import eu.domibus.api.jms.JmsMessage;
+import eu.domibus.api.jms.BrokerMessage;
 import eu.domibus.ext.domain.JmsMessageDTO;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -27,26 +27,26 @@ public abstract class DomibusExtMapperDecorator implements DomibusExtMapper {
 
 
     @Override
-    public JmsMessageDTO jmsMessageToJmsMessageDTO(JmsMessage jmsMessage) {
+    public JmsMessageDTO jmsMessageToJmsMessageDTO(BrokerMessage jmsMessage) {
         if (jmsMessage == null) {
-            LOG.trace("Convert 'null' JmsMessage parameter to 'null' JmsMessageDTO!");
+            LOG.trace("Convert 'null' BrokerMessage parameter to 'null' JmsMessageDTO!");
             return null;
         }
         JmsMessageDTO jmsMessageDTO = delegate.jmsMessageToJmsMessageDTO(jmsMessage);
-        jmsMessageDTO.setJmsCorrelationId(jmsMessage.getJmsCorrelationId());
+        jmsMessageDTO.setJmsCorrelationId(jmsMessage.getCorrelationId());
         jmsMessageDTO.setProperties(convert(jmsMessage.getProperties()));
         return jmsMessageDTO;
     }
 
     @Override
-    public JmsMessage jmsMessageDTOToJmsMessage(JmsMessageDTO jmsMessageDTO) {
+    public BrokerMessage jmsMessageDTOToJmsMessage(JmsMessageDTO jmsMessageDTO) {
         if (jmsMessageDTO == null) {
-            LOG.trace("Convert 'null' JmsMessageDTO parameter to 'null' JmsMessage!");
+            LOG.trace("Convert 'null' JmsMessageDTO parameter to 'null' BrokerMessage!");
             return null;
         }
 
-        JmsMessage jmsMessage = delegate.jmsMessageDTOToJmsMessage(jmsMessageDTO);
-        jmsMessage.setJmsCorrelationId(jmsMessageDTO.getJmsCorrelationId());
+        BrokerMessage jmsMessage = delegate.jmsMessageDTOToJmsMessage(jmsMessageDTO);
+        jmsMessage.setCorrelationId(jmsMessageDTO.getJmsCorrelationId());
         jmsMessage.setProperties(convertDTO(jmsMessageDTO.getProperties()));
         return jmsMessage;
     }
@@ -60,7 +60,7 @@ public abstract class DomibusExtMapperDecorator implements DomibusExtMapper {
 
     protected Map<String, Object> convert(Map<String, String> properties) {
 
-        LOG.debug("JmsMessage convert: [{}]", properties.getClass());
+        LOG.debug("BrokerMessage convert: [{}]", properties.getClass());
         return properties.entrySet().stream()
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }

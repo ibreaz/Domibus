@@ -1,6 +1,6 @@
 package eu.domibus.plugin.fs;
 
-import eu.domibus.api.jms.JmsMessage;
+import eu.domibus.api.jms.BrokerMessage;
 import eu.domibus.api.model.AbstractBaseAuditEntity;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.multitenancy.Domain;
@@ -179,7 +179,7 @@ class FSPluginTestIT extends AbstractFSPluginTestIT {
 
         ReflectionTestUtils.setField(jmsExtServiceDelegate, "jmsManager", new JMSManagerImpl() {
             @Override
-            public void sendMessageToQueue(JmsMessage message, Queue destination) {
+            public void sendMessageToQueue(BrokerMessage message, Queue destination) {
                 LOG.info("Jms override [{}] [{}]", message, destination);
                 //we simulate the dispatch of the JMS message
                 String fileName = message.getStringProperty(MessageConstants.FILE_NAME);

@@ -16,7 +16,7 @@ public final class InternalJMSConstants {
    public static final String JMS_PRIORITY = "JMSPriority";
 
    /**
-     * Queue names in Domibus
+     * Queue bean names in Domibus
      */
    public static final String SEND_MESSAGE_QUEUE = "sendMessageQueue";
    public static final String SEND_LARGE_MESSAGE_QUEUE = "sendLargeMessageQueue";

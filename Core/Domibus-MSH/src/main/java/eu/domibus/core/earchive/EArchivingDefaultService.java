@@ -2,8 +2,8 @@ package eu.domibus.core.earchive;
 
 import eu.domibus.api.earchive.*;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
-import eu.domibus.api.jms.JMSManager;
-import eu.domibus.api.jms.JMSMessageBuilder;
+import eu.domibus.api.jms.BrokerMessageBuilder;
+import eu.domibus.api.jms.QueueMessagePublisher;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.DateUtil;
@@ -13,13 +13,11 @@ import eu.domibus.core.earchive.job.EArchivingRetentionService;
 import eu.domibus.core.message.UserMessageLogDefaultService;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
-import eu.domibus.jms.spi.InternalJMSConstants;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import eu.domibus.messaging.MessageConstants;
 import org.apache.commons.lang3.BooleanUtils;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +31,7 @@ import java.util.stream.Collectors;
 
 import static eu.domibus.api.earchive.EArchiveBatchStatus.ARCHIVED;
 import static eu.domibus.api.earchive.EArchiveBatchStatus.ARCHIVE_FAILED;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_QUEUE_EARCHIVE_NOTIFICATION;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_EARCHIVE_REST_API_RETURN_MESSAGES;
 import static eu.domibus.logging.DomibusMessageCode.BUS_ARCHIVE_BATCH_ARCHIVED_NOTIFICATION_RECEIVED;
 import static eu.domibus.logging.DomibusMessageCode.BUS_ARCHIVE_BATCH_ERROR_NOTIFICATION_RECEIVED;
@@ -70,9 +69,7 @@ public class EArchivingDefaultService implements DomibusEArchiveService {
 
     private final UserMessageLogDefaultService userMessageLogDefaultService;
 
-    private final JMSManager jmsManager;
-
-    private final Queue eArchiveNotificationQueue;
+    private final QueueMessagePublisher queueMessagePublisher;
 
     protected DateUtil dateUtil;
 
@@ -80,8 +77,7 @@ public class EArchivingDefaultService implements DomibusEArchiveService {
                                     @Lazy UserMessageLogDefaultService userMessageLogDefaultService,
                                     EArchiveBatchDao eArchiveBatchDao,
                                     EArchiveBatchUserMessageDao eArchiveBatchUserMessageDao,
-                                    JMSManager jmsManager,
-                                    @Qualifier(InternalJMSConstants.EARCHIVE_NOTIFICATION_QUEUE) Queue eArchiveNotificationQueue,
+                                    QueueMessagePublisher queueMessagePublisher,
                                     EArchiveBatchMapper eArchiveBatchMapper,
                                     EArchiveBatchDispatcherService eArchiveBatchDispatcherService,
                                     EArchivingRetentionService eArchivingRetentionService,
@@ -99,8 +95,7 @@ public class EArchivingDefaultService implements DomibusEArchiveService {
         this.domainContextProvider = domainContextProvider;
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.userMessageLogDefaultService = userMessageLogDefaultService;
-        this.jmsManager = jmsManager;
-        this.eArchiveNotificationQueue = eArchiveNotificationQueue;
+        this.queueMessagePublisher = queueMessagePublisher;
         this.dateUtil = dateUtil;
     }
 
@@ -299,12 +294,16 @@ public class EArchivingDefaultService implements DomibusEArchiveService {
     }
 
     public void sendToNotificationQueue(EArchiveBatchEntity eArchiveBatchByBatchId, EArchiveBatchStatus type) {
-        jmsManager.sendMessageToQueue(JMSMessageBuilder
+        queueMessagePublisher.sendMessageToQueue(BrokerMessageBuilder
                 .create()
                 .property(MessageConstants.BATCH_ID, eArchiveBatchByBatchId.getBatchId())
                 .property(MessageConstants.BATCH_ENTITY_ID, String.valueOf(eArchiveBatchByBatchId.getEntityId()))
                 .property(MessageConstants.NOTIFICATION_TYPE, type.name())
-                .build(), eArchiveNotificationQueue);
+                .build(), getEArchiveNotificationQueue());
+    }
+
+    protected String getEArchiveNotificationQueue() {
+        return domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_EARCHIVE_NOTIFICATION);
     }
 
     @Transactional

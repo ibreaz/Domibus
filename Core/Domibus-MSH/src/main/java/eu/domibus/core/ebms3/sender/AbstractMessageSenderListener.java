@@ -1,7 +1,9 @@
 package eu.domibus.core.ebms3.sender;
 
+import eu.domibus.api.jms.BrokerMessage;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.core.message.BrokerMessageListener;
 import eu.domibus.core.message.UserMessageDefaultService;
 import eu.domibus.core.multitenancy.DomibusDomainException;
 import eu.domibus.core.util.DateUtilImpl;
@@ -11,17 +13,13 @@ import eu.domibus.messaging.MessageConstants;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 
-import javax.jms.JMSException;
-import javax.jms.Message;
-import javax.jms.MessageListener;
-
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_LOGGING_SEND_MESSAGE_ENQUEUED_MAX_MINUTES;
 
 /**
  * @author Cosmin Baciu
  * @since 4.1
  */
-public abstract class AbstractMessageSenderListener implements MessageListener {
+public abstract class AbstractMessageSenderListener implements BrokerMessageListener {
 
     @Autowired
     protected DomainContextProvider domainContextProvider;
@@ -40,26 +38,28 @@ public abstract class AbstractMessageSenderListener implements MessageListener {
 
     @Override
     @MDCKey(cleanOnStart = true, cleanAllCustom = true)
-    public void onMessage(final Message message) {
-        String messageId = null;
-        Long messageEntityId = null;
+    public void onMessage(final BrokerMessage message) {
+        String messageId = message.getStringProperty(MessageConstants.MESSAGE_ID);
+        String messageEntityId = message.getStringProperty(MessageConstants.MESSAGE_ENTITY_ID);
+        String domainCode = message.getStringProperty(MessageConstants.DOMAIN);
+        Long enqueuedTimestamp = message.getTimestamp() == null ? null : message.getTimestamp().getTime();
+        processMessage(messageId, messageEntityId, domainCode, enqueuedTimestamp);
+    }
 
-        String domainCode = null;
-        try {
-            messageId = message.getStringProperty(MessageConstants.MESSAGE_ID);
-            messageEntityId = Long.valueOf(message.getStringProperty(MessageConstants.MESSAGE_ENTITY_ID));
-            domainCode = message.getStringProperty(MessageConstants.DOMAIN);
-        } catch (final NumberFormatException nfe) {
-            getLogger().trace("Error getting message properties", nfe);
-            //This is ok, no delay has been set
-        } catch (final JMSException e) {
-            getLogger().error("Error processing JMS message", e);
+    protected void processMessage(String messageId, String messageEntityId, String domainCode, Long enqueuedTimestamp) {
+        Long messageEntityIdValue = null;
+        if (StringUtils.isNotBlank(messageEntityId)) {
+            try {
+                messageEntityIdValue = Long.valueOf(messageEntityId);
+            } catch (final NumberFormatException nfe) {
+                getLogger().trace("Error getting message properties", nfe);
+            }
         }
         if (StringUtils.isBlank(messageId)) {
             getLogger().error("Message ID is empty: could not send message");
             return;
         }
-        if (messageEntityId == null) {
+        if (messageEntityIdValue == null) {
             getLogger().error("Message entity ID is empty: could not send message");
             return;
         }
@@ -74,19 +74,19 @@ public abstract class AbstractMessageSenderListener implements MessageListener {
             getLogger().error("Invalid domain: [{}]", domainCode, ex);
             return;
         }
-      
-        validateEnqueuedMessageDuration(message, messageId);
-      
+
+        validateEnqueuedMessageDuration(enqueuedTimestamp, messageId);
+
         getLogger().putMDC(DomibusLogger.MDC_MESSAGE_ID, messageId);
-        getLogger().putMDC(DomibusLogger.MDC_MESSAGE_ENTITY_ID, String.valueOf(messageEntityId));
+        getLogger().putMDC(DomibusLogger.MDC_MESSAGE_ENTITY_ID, String.valueOf(messageEntityIdValue));
         getLogger().debug("Sending message ID [{}] for domain [{}]", messageId, domainCode);
-      
-        sendUserMessage(messageId, messageEntityId);
+
+        sendUserMessage(messageId, messageEntityIdValue);
 
         getLogger().debug("Finished sending message ID [{}] for domain [{}]", messageId, domainCode);
     }
 
-    protected void validateEnqueuedMessageDuration(Message message, String messageId) {
+    protected void validateEnqueuedMessageDuration(Long timestamp, String messageId) {
         if (getLogger().isDebugEnabled()) {
             getLogger().debug("Validating the enqueued duration for [{}]", messageId);
 
@@ -96,14 +96,7 @@ public abstract class AbstractMessageSenderListener implements MessageListener {
                 return;
             }
 
-            long timestamp = 0;
-            try {
-                timestamp = message.getJMSTimestamp();
-            } catch (JMSException e) {
-                getLogger().debug("Error getting the message JMS timestamp for [{}]", messageId, e);
-            }
-
-            if (timestamp > 0 && dateUtil.getDateMinutesAgo(maxMinutesEnqueued).getTime() > timestamp) {
+            if (timestamp != null && timestamp > 0 && dateUtil.getDateMinutesAgo(maxMinutesEnqueued).getTime() > timestamp) {
                 getLogger().warn("User message [{}] has been enqueued for more than the maximum allowed time of [{}] minutes", messageId, maxMinutesEnqueued);
             }
         }

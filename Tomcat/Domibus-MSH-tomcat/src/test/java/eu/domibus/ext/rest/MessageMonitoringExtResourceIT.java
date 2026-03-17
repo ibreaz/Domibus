@@ -1,7 +1,7 @@
 package eu.domibus.ext.rest;
 
 import eu.domibus.AbstractTomcatTestIT;
-import eu.domibus.api.jms.JmsMessage;
+import eu.domibus.api.jms.BrokerMessage;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.ProcessingType;
@@ -371,7 +371,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
         Object originalJmsManager = itTestsService.getOriginalJmsManager();
         itTestsService.setJmsManager(new JMSManagerImpl() {
             @Override
-            public void sendMessageToQueue(JmsMessage message, Queue destination) {
+            public void sendMessageToQueue(BrokerMessage message, Queue destination) {
                 LOG.info("Jms override [{}] [{}]", message, destination);
 
             }
@@ -397,7 +397,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
         Object originalJmsManager = itTestsService.getOriginalJmsManager();
         itTestsService.setJmsManager(new JMSManagerImpl() {
             @Override
-            public void sendMessageToQueue(JmsMessage message, Queue destination) {
+            public void sendMessageToQueue(BrokerMessage message, Queue destination) {
                 LOG.info("Jms override [{}] [{}]", message, destination);
 
             }
@@ -432,7 +432,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
         Object originalJmsManager = itTestsService.getOriginalJmsManager();
         itTestsService.setJmsManager(new JMSManagerImpl() {
             @Override
-            public void sendMessageToQueue(JmsMessage message, Queue destination) {
+            public void sendMessageToQueue(BrokerMessage message, Queue destination) {
                 LOG.info("Jms override [{}] [{}]", message, destination);
 
             }
@@ -469,7 +469,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
         Object originalJmsManager = itTestsService.getOriginalJmsManager();
         itTestsService.setJmsManager(new JMSManagerImpl() {
             @Override
-            public void sendMessageToQueue(JmsMessage message, Queue destination) {
+            public void sendMessageToQueue(BrokerMessage message, Queue destination) {
                 LOG.info("Jms override [{}] [{}]", message, destination);
 
             }
@@ -498,7 +498,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
         Object originalJmsManager = itTestsService.getOriginalJmsManager();
         itTestsService.setJmsManager(new JMSManagerImpl() {
             @Override
-            public void sendMessageToQueue(JmsMessage message, Queue destination) {
+            public void sendMessageToQueue(BrokerMessage message, Queue destination) {
                 LOG.info("Jms override [{}] [{}]", message, destination);
 
             }
@@ -524,7 +524,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
         Object originalJmsManager = itTestsService.getOriginalJmsManager();
         itTestsService.setJmsManager(new JMSManagerImpl() {
             @Override
-            public void sendMessageToQueue(JmsMessage message, Queue destination) {
+            public void sendMessageToQueue(BrokerMessage message, Queue destination) {
                 LOG.info("Jms override [{}] [{}]", message, destination);
 
             }
@@ -550,7 +550,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
         Object originalJmsManager = itTestsService.getOriginalJmsManager();
         itTestsService.setJmsManager(new JMSManagerImpl() {
             @Override
-            public void sendMessageToQueue(JmsMessage message, Queue destination) {
+            public void sendMessageToQueue(BrokerMessage message, Queue destination) {
                 LOG.info("Jms override [{}] [{}]", message, destination);
 
             }
@@ -576,7 +576,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
         Object originalJmsManager = itTestsService.getOriginalJmsManager();
         itTestsService.setJmsManager(new JMSManagerImpl() {
             @Override
-            public void sendMessageToQueue(JmsMessage message, Queue destination) {
+            public void sendMessageToQueue(BrokerMessage message, Queue destination) {
                 LOG.info("Jms override [{}] [{}]", message, destination);
 
             }

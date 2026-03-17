@@ -55,6 +55,9 @@ public class MessageListenerContainerInitializerTest {
     @Injectable
     BackendConnectorProvider backendConnectorProvider;
 
+    @Injectable
+    AsyncQueuePublisherTypeProvider asyncQueuePublisherTypeProvider;
+
     @Tested
     MessageListenerContainerInitializer messageListenerContainerInitializer;
 

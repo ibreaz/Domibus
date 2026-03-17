@@ -2,7 +2,7 @@ package eu.domibus.core.alerts.service;
 
 import com.google.common.collect.Lists;
 import eu.domibus.api.alerts.AlertLevel;
-import eu.domibus.api.jms.JMSManager;
+import eu.domibus.api.jms.QueueMessagePublisher;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.property.DomibusConfigurationService;
@@ -40,6 +40,7 @@ import java.util.*;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_ALERT_RETRY_MAX_ATTEMPTS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_ALERT_RETRY_TIME;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_QUEUE_ALERT;
 import static eu.domibus.core.alerts.model.common.MessageEvent.MESSAGE_ID;
 import static eu.domibus.core.alerts.model.common.MessageEvent.OLD_STATUS;
 import static eu.domibus.core.alerts.configuration.common.AlertConfigurationServiceImpl.DOMIBUS_ALERT_SUPER_INSTANCE_NAME_SUBJECT;
@@ -57,6 +58,7 @@ public class AlertServiceImplTest {
 
     public static final String SUBJECT = "subject";
     public static final String ALERT_DESCRIPTION_TEST = "Alert description";
+    public static final String ALERT_QUEUE = "domibus.internal.alert.queue";
 
     @Tested
     AlertServiceImpl alertService;
@@ -74,7 +76,7 @@ public class AlertServiceImplTest {
     private AlertCoreMapper alertCoreMapper;
 
     @Injectable
-    private JMSManager jmsManager;
+    private QueueMessagePublisher queueMessagePublisher;
 
     @Injectable
     private DomibusConfigurationService domibusConfigurationService;
@@ -190,11 +192,15 @@ public class AlertServiceImplTest {
     @Test
     public void enqueueAlert() {
         Alert alert = new Alert();
+        new Expectations() {{
+            domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_ALERT);
+            result = ALERT_QUEUE;
+        }};
 
         alertService.enqueueAlert(alert);
 
         new Verifications() {{
-            jmsManager.convertAndSendToQueue(alert, alertMessageQueue, ALERT_SELECTOR);
+            queueMessagePublisher.convertAndSendToQueue(alert, ALERT_QUEUE, ALERT_SELECTOR);
         }};
     }
 
@@ -402,12 +408,14 @@ public class AlertServiceImplTest {
             result = firstConvertedAlert;
             alertCoreMapper.alertPersistToAlertService(secondRetryAlert);
             result = secondConvertedAlert;
+            domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_ALERT);
+            result = ALERT_QUEUE;
         }};
 
         alertService.retrieveAndResendFailedAlerts(() -> false);
 
         new Verifications() {{
-            jmsManager.convertAndSendToQueue(withAny(new Alert()), alertMessageQueue, ALERT_SELECTOR);
+            queueMessagePublisher.convertAndSendToQueue(withAny(new Alert()), ALERT_QUEUE, ALERT_SELECTOR);
             times = 2;
 
         }};

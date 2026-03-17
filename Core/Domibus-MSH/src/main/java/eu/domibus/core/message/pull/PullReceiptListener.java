@@ -5,6 +5,7 @@ import eu.domibus.api.ebms3.model.Ebms3Receipt;
 import eu.domibus.api.ebms3.model.Ebms3SignalMessage;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.exceptions.DomibusCoreException;
+import eu.domibus.api.jms.BrokerMessage;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.ReceiptEntity;
 import eu.domibus.api.model.SignalMessage;
@@ -20,6 +21,7 @@ import eu.domibus.core.crypto.SecurityProfileProviderImpl;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.ebms3.sender.EbMS3MessageBuilder;
+import eu.domibus.core.message.BrokerMessageListener;
 import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.ReceiptDao;
 import eu.domibus.core.message.nonrepudiation.NonRepudiationService;
@@ -51,7 +53,7 @@ import java.nio.charset.StandardCharsets;
  * @since 4.1
  */
 @Service
-public class PullReceiptListener implements MessageListener {
+public class PullReceiptListener implements BrokerMessageListener {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(PullReceiptListener.class);
 
     private static final int MAX_RETRY_COUNT = 3;
@@ -87,7 +89,7 @@ public class PullReceiptListener implements MessageListener {
     @MDCKey(cleanOnStart = true, cleanAllCustom = true)
     @Timer(clazz = PullReceiptListener.class, value = "outgoing_pull_receipt")
     @Counter(clazz = PullReceiptListener.class, value = "outgoing_pull_receipt")
-    public void onMessage(final Message message) {
+    public void onMessage(final BrokerMessage message) {
         try {
             String domainCode = setCurrentDomain(message);
             if (domainCode == null) {
@@ -138,15 +140,15 @@ public class PullReceiptListener implements MessageListener {
                 LOG.error("Error while getting the raw XML receipt from the SOAPMessage", e);
             }
 
-        } catch (final JMSException | EbMS3Exception e) {
-            LOG.error("Error processing JMS message", e);
-            throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "Error processing JMS message", e);
+        } catch (final EbMS3Exception e) {
+            LOG.error("Error processing broker message", e);
+            throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "Error processing broker message", e);
         }
 
         LOG.trace("[PullReceiptListener] ~~~ The end of onMessage ~~~");
     }
 
-    private ReceiptEntity getReceipt(Message message, String refToMessageId, String pModeKey) {
+    private ReceiptEntity getReceipt(BrokerMessage message, String refToMessageId, String pModeKey) {
         final ReceiptEntity receipt = receiptDao.findBySignalRefToMessageIdAndRole(refToMessageId, MSHRole.SENDING);
         LOG.debug("Found receipt [{}]", receipt != null ? receipt.getSignalMessage() : null);
         if (receipt != null) {
@@ -155,17 +157,14 @@ public class PullReceiptListener implements MessageListener {
 
         // If the receipt is not found, we will try to reschedule the sending of the pull receipt
         int retryCount = 0;
-        try {
-            if (message.propertyExists(MessageConstants.RETRY_COUNT)) {
-                retryCount = message.getIntProperty(MessageConstants.RETRY_COUNT);
+        String retryCountValue = message.getStringProperty(MessageConstants.RETRY_COUNT);
+        if (StringUtils.isNotBlank(retryCountValue)) {
+            try {
+                retryCount = Integer.parseInt(retryCountValue);
+            } catch (final NumberFormatException nfe) {
+                LOG.trace("Error getting message properties", nfe);
             }
-        } catch (final NumberFormatException nfe) {
-            LOG.trace("Error getting message properties", nfe);
-            //This is ok, no delay has been set
-        } catch (final JMSException e) {
-            LOG.error("Error processing JMS message", e);
         }
-
         if (retryCount >= MAX_RETRY_COUNT) {
             LOG.warn("Pull receipt for [{}] not found for [{}] times and will not be sent", refToMessageId, retryCount);
             return null;
@@ -178,7 +177,7 @@ public class PullReceiptListener implements MessageListener {
         return null;
     }
 
-    private Long findMessageEntityId(Message message) {
+    private Long findMessageEntityId(BrokerMessage message) {
         try {
             final String messageEntityIdStr = message.getStringProperty(MessageConstants.MESSAGE_ENTITY_ID);
             Long messageEntityId = StringUtils.isBlank(messageEntityIdStr) ? null : Long.valueOf(messageEntityIdStr);
@@ -189,22 +188,16 @@ public class PullReceiptListener implements MessageListener {
             final String refToMessageId = message.getStringProperty(UserMessageService.PULL_RECEIPT_REF_TO_MESSAGE_ID);
             eu.domibus.api.model.UserMessage userMessage = userMessageService.getByMessageId(refToMessageId, MSHRole.RECEIVING);
             return userMessage == null ? null : userMessage.getEntityId();
-        } catch (final JMSException e) {
-            LOG.error("Error processing JMS message", e);
+        } catch (final NumberFormatException e) {
+            LOG.error("Error processing broker message", e);
             return null;
         }
     }
 
-    protected String setCurrentDomain(final Message message) {
-        final String domainCode;
-        try {
-            domainCode = message.getStringProperty(MessageConstants.DOMAIN);
-        } catch (final JMSException e) {
-            LOG.error("Error processing JMS message", e);
-            return null;
-        }
+    protected String setCurrentDomain(final BrokerMessage message) {
+        final String domainCode = message.getStringProperty(MessageConstants.DOMAIN);
         if (StringUtils.isBlank(domainCode)) {
-            LOG.error("Domain is empty: could not handle JMS message");
+            LOG.error("Domain is empty: could not handle broker message");
             return null;
         }
         try {

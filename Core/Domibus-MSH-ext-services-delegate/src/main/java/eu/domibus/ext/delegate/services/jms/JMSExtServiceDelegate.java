@@ -1,7 +1,7 @@
 package eu.domibus.ext.delegate.services.jms;
 
 import eu.domibus.api.jms.JMSManager;
-import eu.domibus.api.jms.JmsMessage;
+import eu.domibus.api.jms.BrokerMessage;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
 import eu.domibus.ext.domain.JmsMessageDTO;
 import eu.domibus.ext.domain.metrics.Counter;
@@ -32,25 +32,25 @@ public class JMSExtServiceDelegate implements JMSExtService {
 
     @Override
     public void sendMessageToQueue(JmsMessageDTO message, String destination) {
-        final JmsMessage jmsMessage = domibusExtMapper.jmsMessageDTOToJmsMessage(message);
+        final BrokerMessage jmsMessage = domibusExtMapper.jmsMessageDTOToJmsMessage(message);
         jmsManager.sendMessageToQueue(jmsMessage, destination);
     }
 
     @Override
     public void sendMessageToQueue(JmsMessageDTO message, Queue destination) {
-        final JmsMessage jmsMessage = domibusExtMapper.jmsMessageDTOToJmsMessage(message);
+        final BrokerMessage jmsMessage = domibusExtMapper.jmsMessageDTOToJmsMessage(message);
         jmsManager.sendMessageToQueue(jmsMessage, destination);
     }
 
     @Override
     public void sendMapMessageToQueue(JmsMessageDTO message, String destination) {
-        final JmsMessage jmsMessage = domibusExtMapper.jmsMessageDTOToJmsMessage(message);
+        final BrokerMessage jmsMessage = domibusExtMapper.jmsMessageDTOToJmsMessage(message);
         jmsManager.sendMapMessageToQueue(jmsMessage, destination);
     }
 
     @Override
     public void sendMapMessageToQueue(JmsMessageDTO message, Queue destination) {
-        final JmsMessage jmsMessage = domibusExtMapper.jmsMessageDTOToJmsMessage(message);
+        final BrokerMessage jmsMessage = domibusExtMapper.jmsMessageDTOToJmsMessage(message);
         jmsManager.sendMapMessageToQueue(jmsMessage, destination);
     }
 
@@ -58,13 +58,13 @@ public class JMSExtServiceDelegate implements JMSExtService {
     @Counter(clazz = JMSExtServiceDelegate.class, value = "sendMapMessageToQueue")
     @Override
     public void sendMapMessageToQueue(JmsMessageDTO message, String destination, JmsOperations jmsOperations) {
-        final JmsMessage jmsMessage = domibusExtMapper.jmsMessageDTOToJmsMessage(message);
+        final BrokerMessage jmsMessage = domibusExtMapper.jmsMessageDTOToJmsMessage(message);
         jmsManager.sendMapMessageToQueue(jmsMessage, destination, jmsOperations);
     }
 
     @Override
     public void sendMapMessageToQueue(JmsMessageDTO message, Queue destination, JmsOperations jmsOperations) {
-        final JmsMessage jmsMessage = domibusExtMapper.jmsMessageDTOToJmsMessage(message);
+        final BrokerMessage jmsMessage = domibusExtMapper.jmsMessageDTOToJmsMessage(message);
         jmsManager.sendMapMessageToQueue(jmsMessage, destination, jmsOperations);
     }
 

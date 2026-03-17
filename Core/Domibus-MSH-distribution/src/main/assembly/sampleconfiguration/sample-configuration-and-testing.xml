@@ -40,5 +40,14 @@
             <!--lineEnding>unix</lineEnding-->
             <filtered>false</filtered>
         </fileSet>
+        <fileSet>
+            <directory>${project.basedir}/src/main/assembly/sampleconfiguration/kafka</directory>
+            <useDefaultExcludes>true</useDefaultExcludes>
+            <outputDirectory>tools/kafka</outputDirectory>
+            <fileMode>0755</fileMode>
+            <directoryMode>0555</directoryMode>
+            <lineEnding>unix</lineEnding>
+            <filtered>false</filtered>
+        </fileSet>
     </fileSets>
 </assembly>

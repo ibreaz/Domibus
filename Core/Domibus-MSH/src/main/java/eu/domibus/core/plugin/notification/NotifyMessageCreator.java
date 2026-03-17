@@ -2,8 +2,8 @@ package eu.domibus.core.plugin.notification;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import eu.domibus.api.jms.JMSMessageBuilder;
-import eu.domibus.api.jms.JmsMessage;
+import eu.domibus.api.jms.BrokerMessage;
+import eu.domibus.api.jms.BrokerMessageBuilder;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.common.MessageEvent;
 import eu.domibus.common.NotificationType;
@@ -37,16 +37,16 @@ public class NotifyMessageCreator {
     }
 
 
-    public JmsMessage createMessage(MessageEvent messageEvent) {
-        final JMSMessageBuilder jmsMessageBuilder = JMSMessageBuilder.create();
+    public BrokerMessage createMessage(MessageEvent messageEvent) {
+        final BrokerMessageBuilder brokerMessageBuilder = BrokerMessageBuilder.create();
         if (properties != null) {
-            jmsMessageBuilder.properties(new HashMap<>(properties));
+            brokerMessageBuilder.properties(new HashMap<>(properties));
         }
 
-        jmsMessageBuilder.property(MessageConstants.MESSAGE_ENTITY_ID, String.valueOf(messageEvent.getMessageEntityId()));
-        jmsMessageBuilder.property(MessageConstants.MESSAGE_ID, messageEvent.getMessageId());
-        jmsMessageBuilder.property(MessageConstants.MSH_ROLE, mshRole!=null ? mshRole.name() : null);
-        jmsMessageBuilder.property(MessageConstants.NOTIFICATION_TYPE, notificationType.name());
+        brokerMessageBuilder.property(MessageConstants.MESSAGE_ENTITY_ID, String.valueOf(messageEvent.getMessageEntityId()));
+        brokerMessageBuilder.property(MessageConstants.MESSAGE_ID, messageEvent.getMessageId());
+        brokerMessageBuilder.property(MessageConstants.MSH_ROLE, mshRole!=null ? mshRole.name() : null);
+        brokerMessageBuilder.property(MessageConstants.NOTIFICATION_TYPE, notificationType.name());
         String eventSerialized = null;
         try {
             eventSerialized = objectMapper.writeValueAsString(messageEvent);
@@ -55,11 +55,11 @@ public class NotifyMessageCreator {
                     messageEvent.getMessageId(), messageEvent.getMessageEntityId());
         }
 
-        jmsMessageBuilder.content(eventSerialized);
-        jmsMessageBuilder.property(AsyncNotificationConfiguration.BODY, eventSerialized);
-        jmsMessageBuilder.property(AsyncNotificationConfiguration.EVENT_CLASS, messageEvent.getClass().getName());
+        brokerMessageBuilder.content(eventSerialized);
+        brokerMessageBuilder.property(AsyncNotificationConfiguration.BODY, eventSerialized);
+        brokerMessageBuilder.property(AsyncNotificationConfiguration.EVENT_CLASS, messageEvent.getClass().getName());
 
-        return jmsMessageBuilder.build();
+        return brokerMessageBuilder.build();
     }
 
     public MSHRole getMshRole() {

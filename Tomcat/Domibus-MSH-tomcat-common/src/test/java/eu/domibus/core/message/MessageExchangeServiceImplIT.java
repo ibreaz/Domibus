@@ -1,7 +1,7 @@
 package eu.domibus.core.message;
 
 import eu.domibus.AbstractTomcatTestIT;
-import eu.domibus.api.jms.JmsMessage;
+import eu.domibus.api.jms.BrokerMessage;
 import eu.domibus.api.pki.SecurityProfileProvider;
 import eu.domibus.api.pmode.PModeException;
 import eu.domibus.api.security.SecurityProfile;
@@ -16,13 +16,11 @@ import eu.domibus.core.pulling.PullRequestDao;
 import eu.domibus.messaging.MessageConstants;
 import eu.domibus.messaging.XmlProcessingException;
 import eu.domibus.test.common.SoapSampleUtil;
-import jakarta.jms.JMSException;
 import jakarta.jms.Queue;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.xml.soap.SOAPException;
 import jakarta.xml.soap.SOAPMessage;
-import org.apache.activemq.command.ActiveMQMessage;
 import org.junit.jupiter.api.*;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,7 +31,6 @@ import javax.xml.parsers.ParserConfigurationException;
 import java.io.IOException;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -80,17 +77,9 @@ public class MessageExchangeServiceImplIT extends AbstractTomcatTestIT {
         savedJmsManager = ReflectionTestUtils.getField(pullMessageService, "jmsManager");
         ReflectionTestUtils.setField(pullMessageService, "jmsManager", new JMSManagerImpl() {
             @Override
-            public void sendMapMessageToQueue(JmsMessage message, Queue destination) {
-                ActiveMQMessage mqMessage = new ActiveMQMessage();
-                try {
-                    for (Map.Entry<String, String> stringStringEntry : message.getProperties().entrySet()) {
-                        mqMessage.setStringProperty(stringStringEntry.getKey(), stringStringEntry.getValue());
-                    }
-                    mqMessage.setStringProperty(MessageConstants.DOMAIN, "default");
-                } catch (JMSException e) {
-                    throw new RuntimeException(e);
-                }
-                sender.processPullRequest(mqMessage);
+            public void sendMapMessageToQueue(BrokerMessage message, Queue destination) {
+                message.setProperty(MessageConstants.DOMAIN, "default");
+                sender.processPullRequest(message);
             }
         });
 

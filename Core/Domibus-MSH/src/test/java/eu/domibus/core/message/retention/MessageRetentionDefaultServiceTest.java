@@ -1,6 +1,6 @@
 package eu.domibus.core.message.retention;
 
-import eu.domibus.api.jms.JMSManager;
+import eu.domibus.api.jms.QueueMessagePublisher;
 import eu.domibus.api.model.DatabasePartition;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.payload.PartInfoService;
@@ -53,7 +53,7 @@ public class MessageRetentionDefaultServiceTest {
     @Injectable
     UserMessageLogDao userMessageLogDao;
     @Injectable
-    JMSManager jmsManager;
+    QueueMessagePublisher queueMessagePublisher;
     @Injectable
     @Qualifier(RETENTION_MESSAGE_QUEUE)
     Queue retentionMessageQueue;

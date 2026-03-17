@@ -169,6 +169,8 @@ public interface DomibusPropertyMetadataManagerSPI {
 
     String DOMIBUS_EBMS3_SOAP_BODY_VALIDATION_ENABLED = "domibus.ebms3.validation.soap.body.emptyCheck.enabled";
     String DOMIBUS_LIST_PENDING_MESSAGES_MAX_COUNT = "domibus.listPendingMessages.maxCount";
+    String DOMIBUS_ASYNC_QUEUE_PUBLISHER_TYPE = "domibus.async.queue.publisher.type";
+    String DOMIBUS_KAFKA_BOOTSTRAP_SERVERS = "domibus.kafka.bootstrap.servers";
     String DOMIBUS_JMS_CONNECTION_FACTORY_SESSION_CACHE_SIZE = "domibus.jms.connectionFactory.session.cache.size";
     String DOMIBUS_JMS_QUEUE_MAX_BROWSE_SIZE = "domibus.jms.queue.maxBrowseSize";
     String DOMIBUS_JMS_INTERNAL_QUEUE_EXPRESSION = "domibus.jms.internalQueue.expression";
@@ -461,9 +463,20 @@ public interface DomibusPropertyMetadataManagerSPI {
     String DOMIBUS_PASSWORD_ENCRYPTION_PROPERTIES = "domibus.password.encryption.properties"; //NOSONAR
     String DOMIBUS_PASSWORD_ENCRYPTION_KEY_LOCATION = "domibus.password.encryption.key.location";//NOSONAR
     String DOMIBUS_PROPERTIES_PASSWORD_VIEW_ALLOW = "domibus.properties.password.view.allow";//NOSONAR
+    String DOMIBUS_JMS_QUEUE_DISPATCH = "domibus.jms.queue.dispatch";
+    String DOMIBUS_JMS_QUEUE_LARGE_MESSAGE = "domibus.jms.queue.largeMessage";
+    String DOMIBUS_JMS_QUEUE_SPLIT_AND_JOIN = "domibus.jms.queue.splitAndJoin";
     String DOMIBUS_JMS_QUEUE_PULL = "domibus.jms.queue.pull";
+    String DOMIBUS_JMS_QUEUE_PULL_RECEIPT = "domibus.jms.queue.pull.receipt";
     String DOMIBUS_JMS_CONNECTION_FACTORY_MAX_POOL_SIZE = "domibus.jms.connectionFactory.maxPoolSize";
+    String DOMIBUS_JMS_QUEUE_RETENTION = "domibus.jms.queue.retention";
     String DOMIBUS_JMS_QUEUE_ALERT = "domibus.jms.queue.alert";
+    String DOMIBUS_JMS_QUEUE_EARCHIVE = "domibus.jms.queue.earchive";
+    String DOMIBUS_JMS_QUEUE_EARCHIVE_NOTIFICATION = "domibus.jms.queue.earchive.notification";
+    String DOMIBUS_JMS_QUEUE_EARCHIVE_NOTIFICATION_DLQ = "domibus.jms.queue.earchive.notification.dlq";
+    String DOMIBUS_JMS_QUEUE_NOTIFICATION_BACKEND = "domibus.jms.queue.notification.backend";
+    String DOMIBUS_JMS_QUEUE_NOTIFICATION_UNKNOWN = "domibus.jms.queue.notification.unknown";
+    String DOMIBUS_JMS_TOPIC_INTERNAL_COMMAND = "domibus.jms.topic.internal.command";
 
     String DOMIBUS_EARCHIVE_QUEUE_CONCURRENCY = "domibus.earchive.queue.concurrency";
     String DOMIBUS_EARCHIVE_NOTIFICATION_QUEUE_CONCURRENCY = "domibus.earchive.notification.queue.concurrency";

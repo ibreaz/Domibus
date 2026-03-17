@@ -15,6 +15,7 @@ import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.core.earchive.storage.EArchiveFileStorageProvider;
 import eu.domibus.core.ebms3.receiver.MSHWebserviceConfiguration;
 import eu.domibus.core.jms.MessageListenerContainerInitializer;
+import eu.domibus.core.kafka.KafkaSendMessageListenerContainerInitializer;
 import eu.domibus.core.message.dictionary.StaticDictionaryService;
 import eu.domibus.core.metrics.JmsQueueCountSetScheduler;
 import eu.domibus.core.payload.persistence.PayloadPersistence;
@@ -82,6 +83,8 @@ public class DomibusApplicationContextListener {
 
     protected final MessageListenerContainerInitializer messageListenerContainerInitializer;
 
+    protected final KafkaSendMessageListenerContainerInitializer kafkaSendMessageListenerContainerInitializer;
+
     protected JmsQueueCountSetScheduler jmsQueueCountSetScheduler;
 
     protected PayloadPersistence payloadPersistence;
@@ -113,6 +116,7 @@ public class DomibusApplicationContextListener {
                                              DomibusPropertyValidatorService domibusPropertyValidatorService,
                                              BackendConnectorService backendConnectorService,
                                              MessageListenerContainerInitializer messageListenerContainerInitializer,
+                                             KafkaSendMessageListenerContainerInitializer kafkaSendMessageListenerContainerInitializer,
                                              JmsQueueCountSetScheduler jmsQueueCountSetScheduler,
                                              PayloadPersistence payloadPersistence,
                                              RoutingService routingService,
@@ -135,6 +139,7 @@ public class DomibusApplicationContextListener {
         this.domibusPropertyValidatorService = domibusPropertyValidatorService;
         this.backendConnectorService = backendConnectorService;
         this.messageListenerContainerInitializer = messageListenerContainerInitializer;
+        this.kafkaSendMessageListenerContainerInitializer = kafkaSendMessageListenerContainerInitializer;
         this.jmsQueueCountSetScheduler = jmsQueueCountSetScheduler;
         this.payloadPersistence = payloadPersistence;
         this.routingService = routingService;
@@ -244,6 +249,7 @@ public class DomibusApplicationContextListener {
 
         if (completeInitialization) {
             messageListenerContainerInitializer.initialize();
+            kafkaSendMessageListenerContainerInitializer.initialize();
             //this is added on purpose in the non-synchronized area; the initialize method has a more complex logic to decide if it executes in synchronized way
             domibusQuartzStarter.initialize();
         }

@@ -3,8 +3,8 @@ package eu.domibus.core.earchive.job;
 import eu.domibus.api.earchive.DomibusEArchiveException;
 import eu.domibus.api.earchive.EArchiveBatchStatus;
 import eu.domibus.api.earchive.EArchiveRequestType;
-import eu.domibus.api.jms.JMSManager;
-import eu.domibus.api.jms.JMSMessageBuilder;
+import eu.domibus.api.jms.BrokerMessageBuilder;
+import eu.domibus.api.jms.QueueMessagePublisher;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.earchive.EArchiveBatchEntity;
@@ -19,10 +19,8 @@ import eu.domibus.logging.DomibusMessageCode;
 import eu.domibus.messaging.MessageConstants;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.BooleanUtils;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
-import jakarta.jms.Queue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -38,20 +36,16 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 public class EArchiveBatchDispatcherService {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(EArchiveBatchDispatcherService.class);
 
-    private final JMSManager jmsManager;
-
-    private final Queue eArchiveQueue;
+    private final QueueMessagePublisher queueMessagePublisher;
 
     private final DomibusPropertyProvider domibusPropertyProvider;
 
     private final EArchivingJobService eArchivingJobService;
 
-    public EArchiveBatchDispatcherService(JMSManager jmsManager,
-                                          @Qualifier(InternalJMSConstants.EARCHIVE_QUEUE) Queue eArchiveQueue,
+    public EArchiveBatchDispatcherService(QueueMessagePublisher queueMessagePublisher,
                                           DomibusPropertyProvider domibusPropertyProvider,
                                           EArchivingJobService eArchivingJobService) {
-        this.jmsManager = jmsManager;
-        this.eArchiveQueue = eArchiveQueue;
+        this.queueMessagePublisher = queueMessagePublisher;
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.eArchivingJobService = eArchivingJobService;
     }
@@ -175,13 +169,17 @@ public class EArchiveBatchDispatcherService {
 
     public void enqueueEArchive(EArchiveBatchEntity eArchiveBatch, Domain domain, String jmsType) {
 
-        jmsManager.sendMessageToQueue(JMSMessageBuilder
+        queueMessagePublisher.sendMessageToQueue(BrokerMessageBuilder
                 .create()
                 .property(MessageConstants.BATCH_ID, eArchiveBatch.getBatchId())
                 .property(MessageConstants.BATCH_ENTITY_ID, String.valueOf(eArchiveBatch.getEntityId()))
                 .property(MessageConstants.DOMAIN, getDomainCode(domain))
                 .type(jmsType)
-                .build(), eArchiveQueue);
+                .build(), getEArchiveQueue());
+    }
+
+    protected String getEArchiveQueue() {
+        return domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_EARCHIVE);
     }
 
     private String getDomainCode(Domain domain) {

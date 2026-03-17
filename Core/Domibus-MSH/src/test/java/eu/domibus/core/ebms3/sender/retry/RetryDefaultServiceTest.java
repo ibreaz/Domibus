@@ -1,7 +1,7 @@
 
 package eu.domibus.core.ebms3.sender.retry;
 
-import eu.domibus.api.jms.JmsMessage;
+import eu.domibus.api.jms.BrokerMessage;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.model.UserMessage;
@@ -77,10 +77,10 @@ public class RetryDefaultServiceTest {
     @Injectable
     UpdateRetryLoggingService updateRetryLoggingService;
 
-    private List<JmsMessage> getQueuedMessages() {
-        List<JmsMessage> jmsMessages = new ArrayList<>();
+    private List<BrokerMessage> getQueuedMessages() {
+        List<BrokerMessage> jmsMessages = new ArrayList<>();
         for (String messageId : QUEUED_MESSAGEIDS) {
-            JmsMessage jmsMessage = new JmsMessage();
+            BrokerMessage jmsMessage = new BrokerMessage();
             jmsMessage.setProperty(MessageConstants.MESSAGE_ID, messageId);
             jmsMessages.add(jmsMessage);
         }

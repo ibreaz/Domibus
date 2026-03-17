@@ -2,7 +2,7 @@ package eu.domibus.ext.rest;
 
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.earchive.*;
-import eu.domibus.api.jms.JmsMessage;
+import eu.domibus.api.jms.BrokerMessage;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.property.DomibusPropertyProvider;
@@ -22,7 +22,6 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.MessageConstants;
 import jakarta.jms.Queue;
 import jakarta.persistence.OptimisticLockException;
-import org.apache.activemq.command.ActiveMQTextMessage;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.time.DateUtils;
 import org.hamcrest.CoreMatchers;
@@ -201,7 +200,7 @@ public class DomibusEArchiveExtResourceIT extends AbstractTomcatTestIT {
         ReflectionTestUtils.setField(eArchiveBatchDispatcherService, "jmsManager", new JMSManagerImpl() {
 
             @Override
-            public void sendMessageToQueue(JmsMessage message, Queue destination) {
+            public void sendMessageToQueue(BrokerMessage message, Queue destination) {
                 jmsThread = CompletableFuture.runAsync(() -> {
                     try {
                         Thread.sleep(1000);
@@ -249,11 +248,11 @@ public class DomibusEArchiveExtResourceIT extends AbstractTomcatTestIT {
     }
 
     private void sendMessage(String messageType, String domain, String messageEntityId, String messageId) {
-        eArchiveListener.onMessage(getActiveMQTextMessage(messageType, domain, messageEntityId, messageId));
+        eArchiveListener.onMessage(getBrokerMessage(messageType, domain, messageEntityId, messageId));
     }
 
-    public ActiveMQTextMessage getActiveMQTextMessage(String type, String domain, String batchEntityId, String batchId) {
-        return itTestsService.getActiveMQTextMessage(type,
+    public BrokerMessage getBrokerMessage(String type, String domain, String batchEntityId, String batchId) {
+        return itTestsService.getBrokerMessage(type,
                 of(MessageConstants.DOMAIN, domain),
                 of(MessageConstants.BATCH_ID, batchId),
                 of(MessageConstants.BATCH_ENTITY_ID, batchEntityId)
@@ -599,4 +598,3 @@ public class DomibusEArchiveExtResourceIT extends AbstractTomcatTestIT {
     }
 
 }
-

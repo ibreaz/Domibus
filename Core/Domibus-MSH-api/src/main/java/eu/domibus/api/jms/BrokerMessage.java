@@ -7,16 +7,19 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
+ * Transport-neutral async message representation used by queue publishers.
+ *
  * @author Cosmin Baciu
  * @since 3.2
  */
-public class JmsMessage {
+public class BrokerMessage {
 
     public static final String PROPERTY_ORIGINAL_QUEUE = "originalQueue";
+
     // order of the fields is important for CSV generation
     protected String id;
     protected String type;
-    protected String jmsCorrelationId;
+    protected String correlationId;
     protected Date timestamp;
     protected String content;
     protected Integer priority;
@@ -55,6 +58,7 @@ public class JmsMessage {
         this.timestamp = timestamp;
     }
 
+    @SuppressWarnings("unchecked")
     public <T> T getProperty(String name) {
         return (T) properties.get(name);
     }
@@ -63,12 +67,12 @@ public class JmsMessage {
         properties.put(name, value);
     }
 
-    public String getJmsCorrelationId() {
-        return jmsCorrelationId;
+    public String getCorrelationId() {
+        return correlationId;
     }
 
-    public void setJmsCorrelationId(String jmsCorrelationId) {
-        this.jmsCorrelationId = jmsCorrelationId;
+    public void setCorrelationId(String correlationId) {
+        this.correlationId = correlationId;
     }
 
     public Integer getPriority() {
@@ -79,14 +83,14 @@ public class JmsMessage {
         this.priority = priority;
     }
 
-    public Map<String, String> getJMSProperties() {
-        Map<String, String> jmsProperties = new HashMap<>();
+    public Map<String, String> getTransportProperties() {
+        Map<String, String> transportProperties = new HashMap<>();
         for (String key : properties.keySet()) {
             if (key.startsWith("JMS")) {
-                jmsProperties.put(key, properties.get(key));
+                transportProperties.put(key, properties.get(key));
             }
         }
-        return jmsProperties;
+        return transportProperties;
     }
 
     public Map<String, String> getCustomProperties() {
@@ -110,11 +114,11 @@ public class JmsMessage {
     }
 
     public String getStringProperty(String key) {
-        return (String) properties.get(key);
+        return properties.get(key);
     }
 
     public String getCustomStringProperty(String key) {
-        return (String) getCustomProperties().get(key);
+        return getCustomProperties().get(key);
     }
 
     public void setCustomProperties(Map<String, String> customProperties) {

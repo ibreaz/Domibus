@@ -1,6 +1,7 @@
 package eu.domibus.message.pull;
 
 import eu.domibus.AbstractTomcatTestIT;
+import eu.domibus.api.jms.BrokerMessage;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.security.SecurityProfileConfiguration;
@@ -12,7 +13,6 @@ import eu.domibus.core.pulling.PullRequest;
 import eu.domibus.core.pulling.PullRequestDao;
 import eu.domibus.messaging.MessageConstants;
 import eu.domibus.test.common.SoapSampleUtil;
-import org.apache.activemq.command.ActiveMQTextMessage;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,7 +21,6 @@ import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import jakarta.xml.soap.SOAPMessage;
-import java.util.Arrays;
 import java.util.UUID;
 
 import static org.apache.commons.lang3.tuple.Pair.of;
@@ -51,7 +50,7 @@ class PullRequestSenderIT extends AbstractTomcatTestIT {
     void sendPullRequest_noUserMessage() throws Exception {
         String uuid = UUID.randomUUID().toString();
         pullRequestDao.savePullRequest(getPullRequest("mpc", uuid));
-        ActiveMQTextMessage map = itTestsService.getActiveMQTextMessage(
+        BrokerMessage map = itTestsService.getBrokerMessage(
                 of(MessageConstants.DOMAIN, "default"),
                 of(PullContext.MPC, "mpc"),
                 of(PullContext.PMODE_KEY, soapSampleUtil.composePModeKey(
@@ -75,14 +74,15 @@ class PullRequestSenderIT extends AbstractTomcatTestIT {
 
         String uuid = UUID.randomUUID().toString();
         pullRequestDao.savePullRequest(getPullRequest("mpc", uuid));
-        ActiveMQTextMessage map = new ActiveMQTextMessage();
-        map.setStringProperty(MessageConstants.DOMAIN, "default");
-        map.setStringProperty(PullContext.MPC, "mpc");
-        map.setStringProperty(PullContext.PMODE_KEY, soapSampleUtil.composePModeKey(
+        BrokerMessage map = itTestsService.getBrokerMessage(
+                of(MessageConstants.DOMAIN, "default"),
+                of(PullContext.MPC, "mpc"),
+                of(PullContext.PMODE_KEY, soapSampleUtil.composePModeKey(
                 "blue_gw", "red_gw",
                 "testService1", "tc1Action",
-                "", "pushTestcase1tc1Action"));
-        map.setStringProperty(PullContext.PULL_REQUEST_ID, uuid);
+                "", "pushTestcase1tc1Action")),
+                of(PullContext.PULL_REQUEST_ID, uuid)
+        );
 
         String messageId = UUID.randomUUID().toString();
         final SOAPMessage soapMessageOk = soapSampleUtil.createSOAPMessage("PullrequestResponse_1_message.xml", messageId);

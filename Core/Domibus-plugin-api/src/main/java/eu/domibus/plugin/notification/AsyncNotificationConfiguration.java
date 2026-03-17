@@ -25,10 +25,12 @@ public interface AsyncNotificationConfiguration {
     BackendConnector getBackendConnector();
 
     /**
+     * @deprecated This method will be deprecated in favor of the method {@link #getQueueName()}
      * Gets the plugin notification queue that will be used by Domibus to notify the plugin asynchronously
      *
      * @return
      */
+    @Deprecated
     Queue getBackendNotificationQueue();
 
     /**

@@ -1,11 +1,12 @@
 package eu.domibus.core.jms;
 
-import eu.domibus.api.jms.JmsMessage;
+import eu.domibus.api.jms.BrokerMessage;
 import eu.domibus.jms.spi.InternalJmsMessage;
 import mockit.Expectations;
 import mockit.Tested;
 import mockit.Verifications;
 import mockit.integration.junit5.JMockitExtension;
+import org.apache.activemq.command.ActiveMQTextMessage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
@@ -27,7 +28,7 @@ class JMSMessageMapperTest {
     void testConvertJMSMessageSPIList() {
         List<InternalJmsMessage> messagesSPIList = new ArrayList<>();
         final InternalJmsMessage internalJmsMessage = new InternalJmsMessage();
-        final JmsMessage jmsMessage = new JmsMessage();
+        final BrokerMessage jmsMessage = new BrokerMessage();
         messagesSPIList.add(internalJmsMessage);
 
         new Expectations(jmsMessageMapper) {{
@@ -35,7 +36,7 @@ class JMSMessageMapperTest {
             result = jmsMessage;
         }};
 
-        List<JmsMessage> convert = jmsMessageMapper.convert(messagesSPIList);
+        List<BrokerMessage> convert = jmsMessageMapper.convert(messagesSPIList);
         assertEquals(convert.size(), 1);
 
         new Verifications() {{
@@ -57,7 +58,7 @@ class JMSMessageMapperTest {
         messageProperties.put("mykey", "myvalue");
         internalJmsMessage.setProperties(messageProperties);
 
-        JmsMessage convert = jmsMessageMapper.convert(internalJmsMessage);
+        BrokerMessage convert = jmsMessageMapper.convert(internalJmsMessage);
         assertEquals("myType", convert.getType());
         assertEquals("myid", convert.getId());
         assertEquals("mycontent", convert.getContent());
@@ -68,7 +69,7 @@ class JMSMessageMapperTest {
 
     @Test
     void testConvertJmsMessage() {
-        JmsMessage jmsMessage = new JmsMessage();
+        BrokerMessage jmsMessage = new BrokerMessage();
         jmsMessage.setType("myType");
         jmsMessage.setId("myid");
         jmsMessage.setContent("mycontent");
@@ -84,6 +85,27 @@ class JMSMessageMapperTest {
         assertEquals("mycontent", convert.getContent());
         assertEquals(date, convert.getTimestamp());
         assertEquals(1, convert.getProperties().size());
+        assertEquals("myvalue", convert.getProperties().get("mykey"));
+    }
+
+    @Test
+    void testConvertJmsApiMessage() throws Exception {
+        ActiveMQTextMessage message = new ActiveMQTextMessage();
+        message.setJMSMessageID("myid");
+        message.setJMSCorrelationID("corr-id");
+        message.setJMSType("myType");
+        message.setJMSPriority(7);
+        message.setJMSTimestamp(1710000000000L);
+        message.setText("mycontent");
+        message.setStringProperty("mykey", "myvalue");
+
+        BrokerMessage convert = jmsMessageMapper.convert(message);
+        assertEquals("myType", convert.getType());
+        assertEquals(message.getJMSMessageID(), convert.getId());
+        assertEquals("corr-id", convert.getCorrelationId());
+        assertEquals("mycontent", convert.getContent());
+        assertEquals(1710000000000L, convert.getTimestamp().getTime());
+        assertEquals(7, convert.getPriority());
         assertEquals("myvalue", convert.getProperties().get("mykey"));
     }
 

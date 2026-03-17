@@ -1,7 +1,7 @@
 package eu.domibus.ext.delegate.mapper;
 
 import eu.domibus.AbstractTomcatTestIT;
-import eu.domibus.api.jms.JmsMessage;
+import eu.domibus.api.jms.BrokerMessage;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.party.Party;
 import eu.domibus.api.process.Process;
@@ -43,7 +43,7 @@ public class DomibusExtMapperTestIT extends AbstractTomcatTestIT {
     @Test
     public void JmsMessageToJmsMessageDTO() {
         JmsMessageDTO toConvert = (JmsMessageDTO) objectService.createInstance(JmsMessageDTO.class);
-        final JmsMessage converted = domibusExtMapper.jmsMessageDTOToJmsMessage(toConvert);
+        final BrokerMessage converted = domibusExtMapper.jmsMessageDTOToJmsMessage(toConvert);
         final JmsMessageDTO convertedBack = domibusExtMapper.jmsMessageToJmsMessageDTO(converted);
 
         objectService.assertObjects(convertedBack, toConvert);

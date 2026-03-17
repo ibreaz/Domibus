@@ -3,7 +3,7 @@ package eu.domibus.core.jms;
 import com.codahale.metrics.MetricRegistry;
 import eu.domibus.api.exceptions.RequestValidationException;
 import eu.domibus.api.jms.JMSDestination;
-import eu.domibus.api.jms.JmsMessage;
+import eu.domibus.api.jms.BrokerMessage;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomainService;
@@ -119,7 +119,7 @@ public class JMSManagerImplTest {
 
     @Test
     public void testSendMessageToQueue() {
-        final JmsMessage message = new JmsMessage();
+        final BrokerMessage message = new BrokerMessage();
         final InternalJmsMessage messageSPI = new InternalJmsMessage();
 
         new Expectations() {{
@@ -135,13 +135,13 @@ public class JMSManagerImplTest {
 
             internalJmsManager.sendMessage(messageSPI, "myqueue");
 
-            Assertions.assertEquals(message.getProperty(JmsMessage.PROPERTY_ORIGINAL_QUEUE), "myqueue");
+            Assertions.assertEquals(message.getProperty(BrokerMessage.PROPERTY_ORIGINAL_QUEUE), "myqueue");
         }};
     }
 
     @Test
     public void testSendMessageToJmsQueue(@Injectable final Queue queue) throws JMSException {
-        final JmsMessage message = new JmsMessage();
+        final BrokerMessage message = new BrokerMessage();
         final InternalJmsMessage messageSPI = new InternalJmsMessage();
 
 
@@ -161,7 +161,7 @@ public class JMSManagerImplTest {
 
             internalJmsManager.sendMessage(messageSPI, queue);
 
-            Assertions.assertEquals(message.getProperty(JmsMessage.PROPERTY_ORIGINAL_QUEUE), "myqueue");
+            Assertions.assertEquals(message.getProperty(BrokerMessage.PROPERTY_ORIGINAL_QUEUE), "myqueue");
         }};
     }
 
@@ -230,7 +230,7 @@ public class JMSManagerImplTest {
     }
 
     @Test
-    public void test_retrieveDomainFromJMSMessage(final @Injectable JmsMessage jmsMessage) {
+    public void test_retrieveDomainFromJMSMessage(final @Injectable BrokerMessage jmsMessage) {
         final String sourceQueue = "fromQueue";
         final String jmsMessageID = "jmsMessageID";
 
@@ -440,12 +440,12 @@ public class JMSManagerImplTest {
     }
 
     @Test
-    public void browseQueue(@Injectable JmsMessage jmsMessage1,
-                            @Injectable JmsMessage jmsMessage2) {
+    public void browseQueue(@Injectable BrokerMessage jmsMessage1,
+                            @Injectable BrokerMessage jmsMessage2) {
         String queueName = "myqueue";
         String originalUser = "C1";
         String selector = "name = value";
-        List<JmsMessage> jmsMessages = new ArrayList<>();
+        List<BrokerMessage> jmsMessages = new ArrayList<>();
         jmsMessages.add(jmsMessage1);
         jmsMessages.add(jmsMessage2);
 
@@ -471,7 +471,7 @@ public class JMSManagerImplTest {
     }
 
     @Test
-    public void removeFromPending(@Injectable JmsMessage message) {
+    public void removeFromPending(@Injectable BrokerMessage message) {
         String queueName = "myqueue";
         String messageId = "123";
 

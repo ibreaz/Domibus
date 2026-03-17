@@ -5,17 +5,14 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.message.UserMessageDefaultService;
 import eu.domibus.core.util.DateUtilImpl;
 import eu.domibus.logging.DomibusLogger;
-import mockit.*;
+import mockit.Expectations;
+import mockit.FullVerifications;
+import mockit.Injectable;
+import mockit.Tested;
 import mockit.integration.junit5.JMockitExtension;
-import org.apache.cxf.common.i18n.Exception;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-
-import jakarta.jms.JMSException;
-import jakarta.jms.Message;
 
 import java.util.Date;
 
@@ -50,9 +47,6 @@ public class AbstractMessageSenderListenerTest {
     @Injectable
     private DomibusLogger domibusLogger;
 
-    @Injectable
-    private Message message;
-
     @BeforeEach
     public void setup() {
         new Expectations() {{
@@ -62,18 +56,16 @@ public class AbstractMessageSenderListenerTest {
     }
 
     @Test
-    public void validateEnqueuedMessageDuration_debugLogDisabled() throws JMSException {
+    public void validateEnqueuedMessageDuration_debugLogDisabled() {
         new Expectations() {{
             domibusLogger.isDebugEnabled();
             result = false;
         }};
 
-        abstractMessageSenderListener.validateEnqueuedMessageDuration(message, "");
+        abstractMessageSenderListener.validateEnqueuedMessageDuration(100L, "");
 
         new FullVerifications() {{
             domibusPropertyProvider.getIntegerProperty(DOMIBUS_LOGGING_SEND_MESSAGE_ENQUEUED_MAX_MINUTES);
-            times = 0;
-            message.getJMSTimestamp();
             times = 0;
             domibusLogger.warn("User message [{}] has been enqueued for more than the maximum allowed time of [{}] minutes", anyString, anyInt);
             times = 0;
@@ -81,7 +73,7 @@ public class AbstractMessageSenderListenerTest {
     }
 
     @Test
-    public void validateEnqueuedMessageDuration_zeroMinutesDuration() throws JMSException {
+    public void validateEnqueuedMessageDuration_zeroMinutesDuration() {
         new Expectations() {{
             domibusLogger.isDebugEnabled();
             result = true;
@@ -89,20 +81,18 @@ public class AbstractMessageSenderListenerTest {
             result = 0;
         }};
 
-        abstractMessageSenderListener.validateEnqueuedMessageDuration(message, "");
+        abstractMessageSenderListener.validateEnqueuedMessageDuration(100L, "");
 
         new FullVerifications() {{
             domibusLogger.debug("Validating the enqueued duration for [{}]", anyString);
             domibusLogger.debug("Maximum allowed time in minutes is currently ignored [{}]", 0);
-            message.getJMSTimestamp();
-            times = 0;
             domibusLogger.warn("User message [{}] has been enqueued for more than the maximum allowed time of [{}] minutes", anyString, anyInt);
             times = 0;
         }};
     }
 
     @Test
-    public void validateEnqueuedMessageDuration_negativeDuration() throws JMSException {
+    public void validateEnqueuedMessageDuration_negativeDuration() {
         new Expectations() {{
             domibusLogger.isDebugEnabled();
             result = true;
@@ -110,52 +100,26 @@ public class AbstractMessageSenderListenerTest {
             result = -100;
         }};
 
-        abstractMessageSenderListener.validateEnqueuedMessageDuration(message, "");
+        abstractMessageSenderListener.validateEnqueuedMessageDuration(100L, "");
 
         new FullVerifications() {{
             domibusLogger.debug("Validating the enqueued duration for [{}]", anyString);
             domibusLogger.debug("Maximum allowed time in minutes is currently ignored [{}]", -100);
-            message.getJMSTimestamp();
-            times = 0;
             domibusLogger.warn("User message [{}] has been enqueued for more than the maximum allowed time of [{}] minutes", anyString, anyInt);
             times = 0;
         }};
     }
 
     @Test
-    public void validateEnqueuedMessageDuration_JMSException() throws JMSException {
-        final JMSException jmsException = new JMSException("");
+    public void validateEnqueuedMessageDuration_zeroTimestamp() {
         new Expectations() {{
             domibusLogger.isDebugEnabled();
             result = true;
             domibusPropertyProvider.getIntegerProperty(DOMIBUS_LOGGING_SEND_MESSAGE_ENQUEUED_MAX_MINUTES);
             result = 1;
-            message.getJMSTimestamp();
-            result = jmsException;
         }};
 
-        abstractMessageSenderListener.validateEnqueuedMessageDuration(message, "");
-
-        new FullVerifications() {{
-            domibusLogger.debug("Validating the enqueued duration for [{}]", anyString);
-            domibusLogger.debug("Error getting the message JMS timestamp for [{}]", anyString, jmsException);
-            domibusLogger.warn("User message [{}] has been enqueued for more than the maximum allowed time of [{}] minutes", anyString, anyInt);
-            times = 0;
-        }};
-    }
-
-    @Test
-    public void validateEnqueuedMessageDuration_zeroJMSTimestamp() throws JMSException {
-        new Expectations() {{
-            domibusLogger.isDebugEnabled();
-            result = true;
-            domibusPropertyProvider.getIntegerProperty(DOMIBUS_LOGGING_SEND_MESSAGE_ENQUEUED_MAX_MINUTES);
-            result = 1;
-            message.getJMSTimestamp();
-            result = 0;
-        }};
-
-        abstractMessageSenderListener.validateEnqueuedMessageDuration(message, "");
+        abstractMessageSenderListener.validateEnqueuedMessageDuration(0L, "");
 
         new FullVerifications() {{
             domibusLogger.debug("Validating the enqueued duration for [{}]", anyString);
@@ -165,17 +129,15 @@ public class AbstractMessageSenderListenerTest {
     }
 
     @Test
-    public void validateEnqueuedMessageDuration_negativeJMSTimestamp() throws JMSException {
+    public void validateEnqueuedMessageDuration_negativeTimestamp() {
         new Expectations() {{
             domibusLogger.isDebugEnabled();
             result = true;
             domibusPropertyProvider.getIntegerProperty(DOMIBUS_LOGGING_SEND_MESSAGE_ENQUEUED_MAX_MINUTES);
             result = 1;
-            message.getJMSTimestamp();
-            result = -100;
         }};
 
-        abstractMessageSenderListener.validateEnqueuedMessageDuration(message, "");
+        abstractMessageSenderListener.validateEnqueuedMessageDuration(-100L, "");
 
         new FullVerifications() {{
             domibusLogger.debug("Validating the enqueued duration for [{}]", anyString);
@@ -184,22 +146,19 @@ public class AbstractMessageSenderListenerTest {
         }};
     }
 
-
     @Test
-    public void validateEnqueuedMessageDuration_messageEnqueuedForLessThanConfiguredDuration() throws JMSException {
+    public void validateEnqueuedMessageDuration_messageEnqueuedForLessThanConfiguredDuration() {
         final Date now = new Date();
         new Expectations() {{
             domibusLogger.isDebugEnabled();
             result = true;
             domibusPropertyProvider.getIntegerProperty(DOMIBUS_LOGGING_SEND_MESSAGE_ENQUEUED_MAX_MINUTES);
             result = 7;
-            message.getJMSTimestamp();
-            result = now.getTime() + 1000;  // 1 second into the future
             dateUtil.getDateMinutesAgo(7);
-            result = now;                   // now
+            result = now;
         }};
 
-        abstractMessageSenderListener.validateEnqueuedMessageDuration(message, "");
+        abstractMessageSenderListener.validateEnqueuedMessageDuration(now.getTime() + 1000, "");
 
         new FullVerifications() {{
             domibusLogger.debug("Validating the enqueued duration for [{}]", anyString);
@@ -209,20 +168,18 @@ public class AbstractMessageSenderListenerTest {
     }
 
     @Test
-    public void validateEnqueuedMessageDuration_messageEnqueuedForExactlySameConfiguredDuration() throws JMSException {
+    public void validateEnqueuedMessageDuration_messageEnqueuedForExactlySameConfiguredDuration() {
         final Date now = new Date();
         new Expectations() {{
             domibusLogger.isDebugEnabled();
             result = true;
             domibusPropertyProvider.getIntegerProperty(DOMIBUS_LOGGING_SEND_MESSAGE_ENQUEUED_MAX_MINUTES);
             result = 7;
-            message.getJMSTimestamp();
-            result = now.getTime();         // now
             dateUtil.getDateMinutesAgo(7);
-            result = now;                   // now
+            result = now;
         }};
 
-        abstractMessageSenderListener.validateEnqueuedMessageDuration(message, "");
+        abstractMessageSenderListener.validateEnqueuedMessageDuration(now.getTime(), "");
 
         new FullVerifications() {{
             domibusLogger.debug("Validating the enqueued duration for [{}]", anyString);
@@ -232,20 +189,18 @@ public class AbstractMessageSenderListenerTest {
     }
 
     @Test
-    public void validateEnqueuedMessageDuration_messageEnqueuedForMoreThanConfiguredDuration() throws JMSException {
+    public void validateEnqueuedMessageDuration_messageEnqueuedForMoreThanConfiguredDuration() {
         final Date now = new Date();
         new Expectations() {{
             domibusLogger.isDebugEnabled();
             result = true;
             domibusPropertyProvider.getIntegerProperty(DOMIBUS_LOGGING_SEND_MESSAGE_ENQUEUED_MAX_MINUTES);
             result = 7;
-            message.getJMSTimestamp();
-            result = now.getTime() - 1000;         // now
             dateUtil.getDateMinutesAgo(7);
-            result = now;                   // now
+            result = now;
         }};
 
-        abstractMessageSenderListener.validateEnqueuedMessageDuration(message, "");
+        abstractMessageSenderListener.validateEnqueuedMessageDuration(now.getTime() - 1000, "");
 
         new FullVerifications() {{
             domibusLogger.debug("Validating the enqueued duration for [{}]", anyString);

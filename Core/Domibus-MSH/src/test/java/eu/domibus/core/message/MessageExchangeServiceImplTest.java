@@ -5,7 +5,7 @@ import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
 import eu.domibus.api.ebms3.model.Ebms3SignalMessage;
 import eu.domibus.api.jms.JMSManager;
-import eu.domibus.api.jms.JmsMessage;
+import eu.domibus.api.jms.BrokerMessage;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.MessageStatusEntity;
 import eu.domibus.api.model.ProcessingType;
@@ -204,7 +204,7 @@ public class MessageExchangeServiceImplTest {
         when(pullFrequencyHelper.getPullRequestNumberForMpc("test2")).thenReturn(15);
         when(pullRequestDao.countPendingPullRequest()).thenReturn(20l);
 
-        ArgumentCaptor<JmsMessage> mapArgumentCaptor = ArgumentCaptor.forClass(JmsMessage.class);
+        ArgumentCaptor<BrokerMessage> mapArgumentCaptor = ArgumentCaptor.forClass(BrokerMessage.class);
         messageExchangeService.initiatePullRequests(() -> false);
         verify(pModeProvider, times(1)).getGatewayParty();
         verify(jmsManager, times(25)).sendMapMessageToQueue(mapArgumentCaptor.capture(), any(Queue.class));
@@ -222,8 +222,8 @@ public class MessageExchangeServiceImplTest {
                 "Mock" + PModeConstants.PMODEKEY_SEPARATOR + "leg2";
 
         testResult.chain(new TestResult("qn2", pModeKeyResult, "false"));
-        final List<JmsMessage> allValues = mapArgumentCaptor.getAllValues();
-        for (JmsMessage allValue : allValues) {
+        final List<BrokerMessage> allValues = mapArgumentCaptor.getAllValues();
+        for (BrokerMessage allValue : allValues) {
             assertTrue(testResult.testSucced(allValue.getProperties()));
         }
     }
@@ -247,7 +247,7 @@ public class MessageExchangeServiceImplTest {
         List<Process> processes = Lists.newArrayList(process);
         lenient().when(pModeProvider.findPullProcessesByInitiator(correctParty)).thenReturn(processes);
         messageExchangeService.initiatePullRequests(() -> false);
-        verify(jmsManager, times(0)).sendMessageToQueue(any(JmsMessage.class), any(Queue.class));
+        verify(jmsManager, times(0)).sendMessageToQueue(any(BrokerMessage.class), any(Queue.class));
     }
 
     @Test

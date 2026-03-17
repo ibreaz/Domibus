@@ -1,5 +1,6 @@
 package eu.domibus.core.message.pull;
 
+import eu.domibus.api.jms.BrokerMessage;
 import eu.domibus.api.ebms3.model.*;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.message.UserMessageException;
@@ -21,6 +22,7 @@ import eu.domibus.core.ebms3.mapper.Ebms3Converter;
 import eu.domibus.core.ebms3.sender.EbMS3MessageBuilder;
 import eu.domibus.core.ebms3.sender.client.MSHDispatcher;
 import eu.domibus.core.generator.id.MessageIdGenerator;
+import eu.domibus.core.message.BrokerMessageListener;
 import eu.domibus.core.message.*;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
@@ -40,8 +42,6 @@ import org.apache.commons.lang3.Validate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import jakarta.jms.JMSException;
-import jakarta.jms.Message;
 import jakarta.xml.bind.JAXBException;
 import jakarta.xml.soap.SOAPException;
 import jakarta.xml.soap.SOAPMessage;
@@ -63,10 +63,10 @@ import static eu.domibus.logging.DomibusLogger.MDC_TO;
  * @author Thomas Dussart
  * @since 3.3
  * <p>
- * Jms listener in charge of sending pullrequest.
+ * Broker message listener in charge of sending pull requests.
  */
 @Component
-public class PullRequestSender {
+public class PullRequestSender implements BrokerMessageListener {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(PullRequestSender.class);
 
@@ -124,18 +124,21 @@ public class PullRequestSender {
     @Timer(clazz = PullRequestSender.class, value = "outgoing_pull_request")
     @Counter(clazz = PullRequestSender.class, value = "outgoing_pull_request")
     @MDCKey({MDC_MESSAGE_ID, MDC_MESSAGE_ROLE, MDC_MESSAGE_ENTITY_ID, MDC_FROM, MDC_TO, MDC_SERVICE, MDC_ACTION, MDC_CONVERSATION_ID})
-    public void processPullRequest(final Message map) {
+    @Override
+    public void onMessage(final BrokerMessage map) {
+        processPullRequest(map);
+    }
+
+    public void processPullRequest(final BrokerMessage map) {
         if (domibusStatusService.isNotReady()) {
             LOG.debug("Domibus is not ready, skipping sending pull request");
             return;
         }
         LOG.clearCustomKeys();
 
-        String domainCode;
-        try {
-            domainCode = map.getStringProperty(MessageConstants.DOMAIN);
-        } catch (JMSException e) {
-            LOG.error("Could not get domain from pull request jms message:", e);
+        String domainCode = map.getStringProperty(MessageConstants.DOMAIN);
+        if (domainCode == null) {
+            LOG.error("Could not get domain from pull request broker message");
             return;
         }
         try {
@@ -219,7 +222,7 @@ public class PullRequestSender {
             } catch (Exception ex) {
                 LOG.warn("Message[{}] exception while sending receipt asynchronously.", messageId, ex);
             }
-        } catch (TransformerException | SOAPException | IOException | JAXBException | JMSException e) {
+        } catch (TransformerException | SOAPException | IOException | JAXBException e) {
             LOG.error(e.getMessage(), e);
             throw new UserMessageException(DomibusCoreErrorCode.DOM_001, "Error handling new UserMessage", e);
         } catch (final EbMS3Exception e) {

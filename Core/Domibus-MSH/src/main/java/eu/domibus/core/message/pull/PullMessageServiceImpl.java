@@ -1,9 +1,10 @@
 package eu.domibus.core.message.pull;
 
-import eu.domibus.api.jms.JMSManager;
-import eu.domibus.api.jms.JMSMessageBuilder;
+import eu.domibus.api.jms.BrokerMessageBuilder;
+import eu.domibus.api.jms.QueueMessagePublisher;
 import eu.domibus.api.messaging.MessageNotFoundException;
 import eu.domibus.api.model.*;
+import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.common.ErrorCode;
@@ -28,12 +29,10 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import jakarta.jms.Queue;
 import jakarta.xml.soap.SOAPMessage;
 import java.time.ZoneOffset;
 import java.util.Date;
@@ -41,9 +40,9 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_QUEUE_PULL;
 import static eu.domibus.core.message.pull.PullContext.PMODE_KEY;
 import static eu.domibus.core.message.pull.PullContext.PULL_REQUEST_ID;
-import static eu.domibus.jms.spi.InternalJMSConstants.PULL_MESSAGE_QUEUE;
 
 @Service
 public class PullMessageServiceImpl implements PullMessageService {
@@ -52,13 +51,8 @@ public class PullMessageServiceImpl implements PullMessageService {
 
     public static final String MPC = "mpc";
 
-    @SuppressWarnings("SpringJavaInjectionPointsAutowiringInspection")
     @Autowired
-    @Qualifier(PULL_MESSAGE_QUEUE)
-    private Queue pullMessageQueue;
-
-    @Autowired
-    protected JMSManager jmsManager;
+    protected QueueMessagePublisher queueMessagePublisher;
 
     @Autowired
     protected PullRequestDao pullRequestDao;
@@ -104,6 +98,9 @@ public class PullMessageServiceImpl implements PullMessageService {
 
     @Autowired
     private ErrorLogService errorLogService;
+
+    @Autowired
+    private DomibusPropertyProvider domibusPropertyProvider;
 
     /**
      * {@inheritDoc}
@@ -509,12 +506,16 @@ public class PullMessageServiceImpl implements PullMessageService {
         pullRequest.setMpc(legConfiguration.getDefaultMpc().getQualifiedName());
         LOG.trace("Sending pull request with UUID:[{}], MPC:[{}]", pullRequest.getUuid(), pullRequest.getMpc());
         pullRequestDao.savePullRequest(pullRequest);
-        jmsManager.sendMapMessageToQueue(JMSMessageBuilder.create()
+        queueMessagePublisher.sendMapMessageToQueue(BrokerMessageBuilder.create()
                 .property(MPC, legConfiguration.getDefaultMpc().getQualifiedName())
                 .property(PULL_REQUEST_ID, uuid)
                 .property(PMODE_KEY, messageExchangeConfiguration.getReversePmodeKey())
                 .property(PullContext.NOTIFY_BUSINNES_ON_ERROR, String.valueOf(legConfiguration.getErrorHandling().isBusinessErrorNotifyConsumer()))
-                .build(), pullMessageQueue);
+                .build(), getPullMessageQueue());
+    }
+
+    protected String getPullMessageQueue() {
+        return domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_PULL);
     }
 
     @Override

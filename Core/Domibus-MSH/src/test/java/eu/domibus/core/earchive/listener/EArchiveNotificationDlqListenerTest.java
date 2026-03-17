@@ -1,6 +1,7 @@
 package eu.domibus.core.earchive.listener;
 
 import eu.domibus.api.earchive.EArchiveBatchEntity;
+import eu.domibus.api.jms.BrokerMessage;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.DatabaseUtil;
 import eu.domibus.core.alerts.configuration.common.AlertConfigurationService;
@@ -8,7 +9,7 @@ import eu.domibus.core.alerts.configuration.common.AlertModuleConfiguration;
 import eu.domibus.core.alerts.model.common.AlertType;
 import eu.domibus.core.alerts.model.common.EventType;
 import eu.domibus.core.alerts.service.EventService;
-import eu.domibus.core.util.JmsUtil;
+import eu.domibus.core.util.BrokerMessageUtil;
 import eu.domibus.messaging.MessageConstants;
 import mockit.*;
 import mockit.integration.junit5.JMockitExtension;
@@ -16,7 +17,6 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
-import jakarta.jms.Message;
 import java.util.UUID;
 
 /**
@@ -33,7 +33,7 @@ class EArchiveNotificationDlqListenerTest {
     private DatabaseUtil databaseUtil;
 
     @Injectable
-    private JmsUtil jmsUtil;
+    private BrokerMessageUtil brokerMessageUtil;
 
     @Injectable
     private DomibusPropertyProvider domibusPropertyProvider;
@@ -49,7 +49,7 @@ class EArchiveNotificationDlqListenerTest {
     private final String batchId = UUID.randomUUID().toString();
 
     @Test
-    void onMessageExported_ok(final @Mocked Message message,
+    void onMessageExported_ok(final @Mocked BrokerMessage message,
                                      @Injectable EArchiveBatchEntity eArchiveBatch,
                                      @Injectable AlertModuleConfiguration alertConfiguration) {
 
@@ -57,13 +57,13 @@ class EArchiveNotificationDlqListenerTest {
             databaseUtil.getDatabaseUserName();
             result = "test";
 
-            jmsUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID);
+            brokerMessageUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID);
             result = batchId;
 
-            jmsUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID);
+            brokerMessageUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID);
             result = entityId;
 
-            jmsUtil.getStringPropertySafely(message, MessageConstants.NOTIFICATION_TYPE);
+            brokerMessageUtil.getStringPropertySafely(message, MessageConstants.NOTIFICATION_TYPE);
             result = "EXPORTED";
         }};
 
@@ -71,7 +71,7 @@ class EArchiveNotificationDlqListenerTest {
     }
 
     @Test
-    void onMessageExported_NotificationTypeUnknown(final @Mocked Message message,
+    void onMessageExported_NotificationTypeUnknown(final @Mocked BrokerMessage message,
                                                    @Injectable EArchiveBatchEntity eArchiveBatch,
                                                    @Injectable AlertModuleConfiguration alertConfiguration
     ) {
@@ -80,13 +80,13 @@ class EArchiveNotificationDlqListenerTest {
             databaseUtil.getDatabaseUserName();
             result = "test";
 
-            jmsUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID);
+            brokerMessageUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID);
             result = batchId;
 
-            jmsUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID);
+            brokerMessageUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID);
             result = entityId;
 
-            jmsUtil.getStringPropertySafely(message, MessageConstants.NOTIFICATION_TYPE);
+            brokerMessageUtil.getStringPropertySafely(message, MessageConstants.NOTIFICATION_TYPE);
             result = "UNKNOWN";
 
         }};
@@ -94,7 +94,7 @@ class EArchiveNotificationDlqListenerTest {
         Assertions.assertThrows(IllegalArgumentException.class, () -> eArchiveNotificationDlqListener.onMessage(message));
 
         new FullVerifications() {{
-            jmsUtil.setCurrentDomainFromMessage(message);
+            brokerMessageUtil.setCurrentDomainFromMessage(message);
         }};
 
     }

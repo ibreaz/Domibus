@@ -1,7 +1,7 @@
 package eu.domibus.test;
 
 import eu.domibus.api.earchive.EArchiveBatchEntity;
-import eu.domibus.api.jms.JmsMessage;
+import eu.domibus.api.jms.BrokerMessage;
 import eu.domibus.api.model.*;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
@@ -338,7 +338,7 @@ public class ITTestsService {
 
         ReflectionTestUtils.setField(userMessageDefaultService, JMS_MANAGER, new JMSManagerImpl() {
             @Override
-            public void sendMessageToQueue(JmsMessage message, Queue destination) {
+            public void sendMessageToQueue(BrokerMessage message, Queue destination) {
                 LOG.info("Jms override [{}] [{}]", message, destination);
 
                 sendMessage("default", message.getStringProperty(MessageConstants.MESSAGE_ENTITY_ID), message.getStringProperty(MessageConstants.MESSAGE_ID));
@@ -357,7 +357,30 @@ public class ITTestsService {
     }
 
     private void sendMessage(String domain, String messageEntityId, String messageId) {
-        messageSenderListener.onMessage(getActiveMQTextMessage(domain, messageEntityId, messageId));
+        messageSenderListener.onMessage(getBrokerMessage(domain, messageEntityId, messageId));
+    }
+
+    public BrokerMessage getBrokerMessage(String domain, String messageEntityId, String messageId) {
+        return getBrokerMessage((String) null,
+                Pair.of(MessageConstants.DOMAIN, domain),
+                Pair.of(MessageConstants.MESSAGE_ENTITY_ID, messageEntityId),
+                Pair.of(MessageConstants.MESSAGE_ID, messageId)
+        );
+    }
+
+    @SafeVarargs
+    public final BrokerMessage getBrokerMessage(Pair<String, String>... stringProperties) {
+        return getBrokerMessage(null, stringProperties);
+    }
+
+    @SafeVarargs
+    public final BrokerMessage getBrokerMessage(String type, Pair<String, String>... stringProperties) {
+        BrokerMessage brokerMessage = new BrokerMessage();
+        brokerMessage.setType(type);
+        for (Pair<String, String> stringProperty : stringProperties) {
+            brokerMessage.setProperty(stringProperty.getKey(), stringProperty.getValue());
+        }
+        return brokerMessage;
     }
 
     public ActiveMQTextMessage getActiveMQTextMessage(String domain, String messageEntityId, String messageId) {

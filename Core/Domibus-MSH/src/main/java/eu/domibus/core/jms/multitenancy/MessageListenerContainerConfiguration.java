@@ -9,6 +9,8 @@ import eu.domibus.core.earchive.listener.EArchiveNotificationDlqListener;
 import eu.domibus.core.earchive.listener.EArchiveNotificationListener;
 import eu.domibus.core.ebms3.sender.MessageErrorHandler;
 import eu.domibus.core.ebms3.sender.MessageSenderListener;
+import eu.domibus.core.jms.JmsBrokerMessageListenerAdapter;
+import eu.domibus.core.message.BrokerMessageListener;
 import eu.domibus.core.message.pull.PullRequestSender;
 import eu.domibus.core.message.pull.PullReceiptListener;
 import eu.domibus.core.message.retention.RetentionListener;
@@ -29,7 +31,6 @@ import org.springframework.jms.support.destination.JndiDestinationResolver;
 import org.springframework.scheduling.SchedulingTaskExecutor;
 
 import jakarta.jms.ConnectionFactory;
-import jakarta.jms.MessageListener;
 import jakarta.jms.Queue;
 import jakarta.jms.Session;
 import java.util.Optional;
@@ -120,6 +121,9 @@ public class MessageListenerContainerConfiguration {
 
     @Autowired
     PullRequestSender pullMessageListener;
+
+    @Autowired
+    private JmsBrokerMessageListenerAdapter jmsBrokerMessageListenerAdapter;
 
     @Autowired
     @Qualifier(DomibusJMSConstants.DOMIBUS_JMS_CONNECTION_FACTORY)
@@ -240,7 +244,7 @@ public class MessageListenerContainerConfiguration {
         LOG.debug("Instantiating the pullMessageListener for domain [{}]", domain);
 
         return createDefaultMessageListenerContainer(domain, connectionFactory, pullMessageQueue,
-                pullMessageListener::processPullRequest, DOMIBUS_PULL_RECEIPT_QUEUE_CONCURRENCY, true, null);
+                pullMessageListener, DOMIBUS_PULL_RECEIPT_QUEUE_CONCURRENCY, true, null);
     }
 
     /**
@@ -253,19 +257,19 @@ public class MessageListenerContainerConfiguration {
      * @param domainPropertyConcurrency domain property key for retrieving queue concurrency value
      */
     private DefaultMessageListenerContainer createDefaultMessageListenerContainer(Domain domain, ConnectionFactory connectionFactory, Queue destination,
-                                                                                  MessageListener messageListener,
+                                                                                  BrokerMessageListener messageListener,
                                                                                   String domainPropertyConcurrency, String selector) {
         return createDefaultMessageListenerContainer(domain, connectionFactory, destination, messageListener, domainPropertyConcurrency, false, selector);
     }
 
     private DefaultMessageListenerContainer createDefaultMessageListenerContainer(Domain domain, ConnectionFactory connectionFactory, Queue destination,
-                                                                                  MessageListener messageListener,
+                                                                                  BrokerMessageListener messageListener,
                                                                                   String domainPropertyConcurrency) {
         return createDefaultMessageListenerContainer(domain, connectionFactory, destination, messageListener, domainPropertyConcurrency, false, null);
     }
 
     private DefaultMessageListenerContainer createDefaultMessageListenerContainer(Domain domain, ConnectionFactory connectionFactory, Queue destination,
-                                                                                  MessageListener messageListener,
+                                                                                  BrokerMessageListener messageListener,
                                                                                   String domainPropertyConcurrency, boolean useInternalDestinationResolver, String selector) {
         DefaultMessageListenerContainer messageListenerContainer = new DomainMessageListenerContainerImpl(domain);
 
@@ -279,7 +283,7 @@ public class MessageListenerContainerConfiguration {
 
         messageListenerContainer.setConnectionFactory(connectionFactory);
         messageListenerContainer.setDestination(destination);
-        messageListenerContainer.setMessageListener(messageListener);
+        messageListenerContainer.setMessageListener(jmsBrokerMessageListenerAdapter.createMessageListener(messageListener));
 
         final String concurrency = domibusPropertyProvider.getProperty(domain, domainPropertyConcurrency);
         if (StringUtils.isEmpty(concurrency)) {

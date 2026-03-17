@@ -1,6 +1,6 @@
 package eu.domibus.web.rest.ro;
 
-import eu.domibus.api.jms.JmsMessage;
+import eu.domibus.api.jms.BrokerMessage;
 
 import java.util.List;
 
@@ -9,13 +9,13 @@ import java.util.List;
  */
 public class MessagesResponseRO {
 
-    private List<JmsMessage> messages;
+    private List<BrokerMessage> messages;
 
-    public List<JmsMessage> getMessages() {
+    public List<BrokerMessage> getMessages() {
         return messages;
     }
 
-    public void setMessages(List<JmsMessage> messages) {
+    public void setMessages(List<BrokerMessage> messages) {
         this.messages = messages;
     }
 }

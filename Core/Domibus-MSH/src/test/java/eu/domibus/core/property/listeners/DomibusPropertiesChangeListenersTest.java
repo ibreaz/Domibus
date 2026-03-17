@@ -26,6 +26,7 @@ import eu.domibus.core.alerts.model.service.ConfigurationLoader;
 import eu.domibus.core.certificate.revocation.crl.CRLRevocationCheckStrategy;
 import eu.domibus.core.crypto.SecurityProfileProviderImpl;
 import eu.domibus.core.jms.MessageListenerContainerInitializer;
+import eu.domibus.core.kafka.KafkaSendMessageListenerContainerInitializer;
 import eu.domibus.core.logging.cxf.DomibusLoggingEventSender;
 import eu.domibus.core.message.pull.PullFrequencyHelper;
 import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
@@ -136,6 +137,9 @@ public class DomibusPropertiesChangeListenersTest {
 
     @Injectable
     MessageListenerContainerInitializer messageListenerContainerInitializer;
+
+    @Injectable
+    KafkaSendMessageListenerContainerInitializer kafkaSendMessageListenerContainerInitializer;
 
     @Injectable
     DomibusQuartzStarter domibusQuartzStarter;

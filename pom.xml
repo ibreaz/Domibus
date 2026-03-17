@@ -198,6 +198,7 @@
         <openapi-generator-maven-plugin.version>7.18.0</openapi-generator-maven-plugin.version>
         <jackson-annotations.version>2.20</jackson-annotations.version>
         <jackson-databind-nullable.version>0.2.8</jackson-databind-nullable.version>
+        <spring-kafka.version>3.3.12</spring-kafka.version>
     </properties>
 
     <scm>
@@ -269,6 +270,12 @@
 
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>org.springframework.kafka</groupId>
+                <artifactId>spring-kafka</artifactId>
+                <version>${spring-kafka.version}</version>
+            </dependency>
+
             <!-- Domibus modules -->
             <dependency>
                 <groupId>eu.domibus</groupId>
@@ -506,6 +513,11 @@
                         <artifactId>commons-logging</artifactId>
                     </exclusion>
                 </exclusions>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework</groupId>
+                <artifactId>spring-expression</artifactId>
+                <version>${spring.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.springframework</groupId>

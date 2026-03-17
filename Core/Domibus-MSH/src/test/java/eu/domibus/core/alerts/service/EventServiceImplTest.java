@@ -1,11 +1,12 @@
 package eu.domibus.core.alerts.service;
 
 import com.google.common.collect.Lists;
-import eu.domibus.api.jms.JMSManager;
+import eu.domibus.api.jms.QueueMessagePublisher;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.user.UserEntityBase;
 import eu.domibus.common.model.configuration.Party;
 import eu.domibus.core.alerts.configuration.common.AlertConfigurationService;
@@ -41,6 +42,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Date;
 
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_QUEUE_ALERT;
 import static eu.domibus.core.alerts.model.common.AccountEventKey.*;
 import static eu.domibus.core.alerts.model.common.MessageEvent.*;
 
@@ -51,6 +53,8 @@ import static eu.domibus.core.alerts.model.common.MessageEvent.*;
 @SuppressWarnings("ResultOfMethodCallIgnored")
 @ExtendWith(JMockitExtension.class)
 public class EventServiceImplTest {
+
+    private static final String ALERT_QUEUE = "domibus.internal.alert.queue";
 
     @Tested
     private EventServiceImpl eventService;
@@ -71,7 +75,10 @@ public class EventServiceImplTest {
     private EventMapper eventMapper;
 
     @Injectable
-    private JMSManager jmsManager;
+    private QueueMessagePublisher queueMessagePublisher;
+
+    @Injectable
+    private DomibusPropertyProvider domibusPropertyProvider;
 
     @Injectable
     private Queue alertMessageQueue;
@@ -95,13 +102,16 @@ public class EventServiceImplTest {
 
             configuration.shouldMonitorMessageStatus(newMessageStatus);
             result = true;
+
+            domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_ALERT);
+            result = ALERT_QUEUE;
         }};
 
         eventService.enqueueMessageStatusChangedEvent(messageId, oldMessageStatus, newMessageStatus, mshRole, ProcessingType.PUSH);
 
         new Verifications() {{
             Event event;
-            jmsManager.convertAndSendToQueue(event = withCapture(), alertMessageQueue, EventType.MSG_STATUS_CHANGED.getQueueSelector());
+            queueMessagePublisher.convertAndSendToQueue(event = withCapture(), ALERT_QUEUE, EventType.MSG_STATUS_CHANGED.getQueueSelector());
             times = 1;
             Assertions.assertEquals(oldMessageStatus.name(), event.getProperties().get(OLD_STATUS.name()).getValue());
             Assertions.assertEquals(newMessageStatus.name(), event.getProperties().get(NEW_STATUS.name()).getValue());
@@ -122,13 +132,15 @@ public class EventServiceImplTest {
             result = true;
             alertConfigurationService.getConfiguration(AlertType.USER_LOGIN_FAILURE);
             result = configuration;
+            domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_ALERT);
+            result = ALERT_QUEUE;
         }};
 
         eventService.enqueueEvent(EventType.USER_LOGIN_FAILURE, userName, new EventProperties(userName, UserEntityBase.Type.CONSOLE, loginTime, accountDisabled));
 
         new Verifications() {{
             Event event;
-            jmsManager.convertAndSendToQueue(event = withCapture(), alertMessageQueue, EventType.USER_LOGIN_FAILURE.getQueueSelector());
+            queueMessagePublisher.convertAndSendToQueue(event = withCapture(), ALERT_QUEUE, EventType.USER_LOGIN_FAILURE.getQueueSelector());
             times = 1;
             Assertions.assertEquals(userName, event.getProperties().get(USER.name()).getValue());
             Assertions.assertEquals(loginTime, event.getProperties().get(LOGIN_TIME.name()).getValue());
@@ -148,13 +160,15 @@ public class EventServiceImplTest {
             result = true;
             alertConfigurationService.getConfiguration(AlertType.USER_ACCOUNT_DISABLED);
             result = configuration;
+            domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_ALERT);
+            result = ALERT_QUEUE;
         }};
 
         eventService.enqueueEvent(EventType.USER_ACCOUNT_DISABLED, userName, new EventProperties(userName, UserEntityBase.Type.CONSOLE, loginTime, true));
 
         new Verifications() {{
             Event event;
-            jmsManager.convertAndSendToQueue(event = withCapture(), alertMessageQueue, EventType.USER_ACCOUNT_DISABLED.getQueueSelector());
+            queueMessagePublisher.convertAndSendToQueue(event = withCapture(), ALERT_QUEUE, EventType.USER_ACCOUNT_DISABLED.getQueueSelector());
             times = 1;
             Assertions.assertEquals(userName, event.getProperties().get(USER.name()).getValue());
             Assertions.assertEquals(loginTime, event.getProperties().get(LOGIN_TIME.name()).getValue());
@@ -173,13 +187,15 @@ public class EventServiceImplTest {
             result = true;
             alertConfigurationService.getConfiguration(AlertType.USER_ACCOUNT_ENABLED);
             result = configuration;
+            domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_ALERT);
+            result = ALERT_QUEUE;
         }};
 
         eventService.enqueueEvent(EventType.USER_ACCOUNT_ENABLED, userName, new EventProperties(userName, UserEntityBase.Type.CONSOLE, loginTime, true));
 
         new Verifications() {{
             Event event;
-            jmsManager.convertAndSendToQueue(event = withCapture(), alertMessageQueue, EventType.USER_ACCOUNT_ENABLED.getQueueSelector());
+            queueMessagePublisher.convertAndSendToQueue(event = withCapture(), ALERT_QUEUE, EventType.USER_ACCOUNT_ENABLED.getQueueSelector());
             times = 1;
             Assertions.assertEquals(userName, event.getProperties().get(USER.name()).getValue());
             Assertions.assertEquals(loginTime, event.getProperties().get(LOGIN_TIME.name()).getValue());
@@ -198,13 +214,15 @@ public class EventServiceImplTest {
             result = true;
             alertConfigurationService.getConfiguration(AlertType.CERT_IMMINENT_EXPIRATION);
             result = configuration;
+            domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_ALERT);
+            result = ALERT_QUEUE;
         }};
 
         eventService.enqueueImminentCertificateExpirationEvent(alias, expirationDate);
 
         new Verifications() {{
             Event event;
-            jmsManager.convertAndSendToQueue(event = withCapture(), alertMessageQueue, EventType.CERT_IMMINENT_EXPIRATION.getQueueSelector());
+            queueMessagePublisher.convertAndSendToQueue(event = withCapture(), ALERT_QUEUE, EventType.CERT_IMMINENT_EXPIRATION.getQueueSelector());
             times = 1;
             Assertions.assertEquals(alias, event.getProperties().get("ALIAS").getValue());
             Assertions.assertEquals(expirationDate, event.getProperties().get("EXPIRATION_DATE").getValue());
@@ -222,13 +240,15 @@ public class EventServiceImplTest {
             result = true;
             alertConfigurationService.getConfiguration(AlertType.CERT_EXPIRED);
             result = configuration;
+            domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_ALERT);
+            result = ALERT_QUEUE;
         }};
 
         eventService.enqueueCertificateExpiredEvent(alias, expirationDate);
 
         new Verifications() {{
             Event event;
-            jmsManager.convertAndSendToQueue(event = withCapture(), alertMessageQueue, EventType.CERT_EXPIRED.getQueueSelector());
+            queueMessagePublisher.convertAndSendToQueue(event = withCapture(), ALERT_QUEUE, EventType.CERT_EXPIRED.getQueueSelector());
             times = 1;
             Assertions.assertEquals(alias, event.getProperties().get("ALIAS").getValue());
             Assertions.assertEquals(expirationDate, event.getProperties().get("EXPIRATION_DATE").getValue());
@@ -326,13 +346,15 @@ public class EventServiceImplTest {
             result = null;
             eventMapper.eventServiceToEventPersist((Event) any);
             result = persistedEvent;
+            domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_ALERT);
+            result = ALERT_QUEUE;
         }};
 
         eventService.enqueuePasswordExpirationEvent(EventType.PASSWORD_EXPIRED, user, maxPasswordAge);
 
         new VerificationsInOrder() {{
             Event event;
-            jmsManager.convertAndSendToQueue(event = withCapture(), alertMessageQueue, anyString);
+            queueMessagePublisher.convertAndSendToQueue(event = withCapture(), ALERT_QUEUE, anyString);
             times = 1;
             Assertions.assertEquals(user.getUserName(), event.getProperties().get("USER").getValue());
         }};

@@ -4,7 +4,7 @@ import eu.domibus.api.diagnostics.AlertsCounts;
 import eu.domibus.api.diagnostics.JmsQueuesInfo;
 import eu.domibus.api.diagnostics.MessagesByStatusCounts;
 import eu.domibus.api.diagnostics.VersionInfo;
-import eu.domibus.api.jms.JmsMessage;
+import eu.domibus.api.jms.BrokerMessage;
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.PartProperty;
 import eu.domibus.api.multitenancy.Domain;
@@ -43,10 +43,10 @@ public interface DomibusExtMapper {
     DomainDTO domainToDomainDTO(Domain domain);
 
     @Mapping(target = "properties", ignore = true)
-    JmsMessage jmsMessageDTOToJmsMessage(JmsMessageDTO jmsMessageDTO);
+    BrokerMessage jmsMessageDTOToJmsMessage(JmsMessageDTO jmsMessageDTO);
 
     @Mapping(target = "properties", ignore = true)
-    JmsMessageDTO jmsMessageToJmsMessageDTO(JmsMessage jmsMessage);
+    JmsMessageDTO jmsMessageToJmsMessageDTO(BrokerMessage jmsMessage);
 
     SecurityProfileConfigurationDTO securityProfileConfigurationDTO(SecurityProfileConfiguration securityProfileConfiguration);
 

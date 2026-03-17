@@ -50,11 +50,11 @@ public class SendJMSMessageOnTomcat {
             //messageMap.setStringProperty("serviceType", "noSecurity");
             //messageMap.setStringProperty("serviceType", "signOnly");
             messageMap.setStringProperty("serviceType", "tc1");
-            messageMap.setStringProperty("agreementRef", "A1");
-            messageMap.setStringProperty("agreementRefType", "T1");
+//            messageMap.setStringProperty("agreementRef", "A1");
+//            messageMap.setStringProperty("agreementRefType", "T1");
 
             messageMap.setStringProperty("action", "TC1Leg1");
-            messageMap.setStringProperty("conversationId", "123");
+//            messageMap.setStringProperty("conversationId", "123");
             //messageMap.setStringProperty("fromPartyId", "urn:oasis:names:tc:ebcore:partyid-type:unregistered:domibus-blue");
             //messageMap.setStringProperty("fromPartyType", ""); // Mandatory but empty here because it is in the value of the party ID
             messageMap.setStringProperty("fromPartyId", "domibus-blue");
@@ -64,7 +64,7 @@ public class SendJMSMessageOnTomcat {
 
             //messageMap.setStringProperty("toPartyId", "urn:oasis:names:tc:ebcore:partyid-type:unregistered:domibus-red");
             //messageMap.setStringProperty("toPartyType", ""); // Mandatory but empty here because it is in the value of the party ID
-            messageMap.setStringProperty("toPartyId", "domibus-red");
+            messageMap.setStringProperty("toPartyId", "domibus-blue");
             messageMap.setStringProperty("toPartyType", "urn:oasis:names:tc:ebcore:partyid-type:unregistered"); // Mandatory
 
             messageMap.setStringProperty("toRole", "http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/receiver");
@@ -73,8 +73,8 @@ public class SendJMSMessageOnTomcat {
             messageMap.setStringProperty("finalRecipient", "urn:oasis:names:tc:ebcore:partyid-type:unregistered:C4");
             messageMap.setStringProperty("protocol", "AS4");
 
-//            messageMap.setStringProperty("mpc", "http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/defaultMPC");
-            messageMap.setStringProperty("mpc", "urn:fdc:ec.europa.eu:2019:eu_ics2_c2t/EORI/BE1234567890");
+            messageMap.setStringProperty("mpc", "http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/defaultMPC");
+//            messageMap.setStringProperty("mpc", "urn:fdc:ec.europa.eu:2019:eu_ics2_c2t/EORI/BE1234567890");
 
             messageMap.setJMSCorrelationID("12345");
             //Set up the payload properties

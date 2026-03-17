@@ -4,7 +4,7 @@ import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.ebms3.model.Ebms3MessageInfo;
 import eu.domibus.api.ebms3.model.Ebms3Messaging;
 import eu.domibus.api.ebms3.model.Ebms3SignalMessage;
-import eu.domibus.api.jms.JmsMessage;
+import eu.domibus.api.jms.BrokerMessage;
 import eu.domibus.api.message.SignalMessageSoapEnvelopeSpiDelegate;
 import eu.domibus.api.message.SoapMessageMetadata;
 import eu.domibus.api.model.*;
@@ -168,7 +168,7 @@ public class MshWebServiceTestIT extends AbstractTomcatTestIT {
 
         try {
             ReflectionTestUtils.setField(backendNotificationService, "jmsManager", new JMSManagerImpl() {
-                public void sendMessageToQueue(JmsMessage message, Queue destination) {
+                public void sendMessageToQueue(BrokerMessage message, Queue destination) {
                     throw new UncategorizedJmsException("Expected Jms Error");
                 }
             });

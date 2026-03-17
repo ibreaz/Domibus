@@ -1,6 +1,6 @@
 package eu.domibus.web.rest;
 
-import eu.domibus.api.jms.JmsMessage;
+import eu.domibus.api.jms.BrokerMessage;
 
 
 import eu.domibus.core.csv.CsvServiceImpl;
@@ -45,11 +45,11 @@ public class BaseResourceTest {
     }
 
 
-    private final static List<String> jmsExcludedColumns = Arrays.asList("PROPERTY_ORIGINAL_QUEUE", "jmsCorrelationId");
+    private final static List<String> jmsExcludedColumns = Arrays.asList("PROPERTY_ORIGINAL_QUEUE", "correlationId");
 
     @Test
     public void testExportToCSV_JMS() {
-        final List<JmsMessage> jmsMessageList = getJmsMessageList();
+        final List<BrokerMessage> jmsMessageList = getJmsMessageList();
 
         final String moduleName = "test";
         new Expectations(baseResource) {{
@@ -61,7 +61,7 @@ public class BaseResourceTest {
         }};
 
         //tested method
-        final ResponseEntity<String> responseEntity = baseResource.exportToCSV(jmsMessageList, JmsMessage.class,
+        final ResponseEntity<String> responseEntity = baseResource.exportToCSV(jmsMessageList, BrokerMessage.class,
                 jmsCustomColumns, jmsExcludedColumns, moduleName);
 
         Assertions.assertNotNull(responseEntity);
@@ -69,16 +69,16 @@ public class BaseResourceTest {
         Assertions.assertEquals(MediaType.parseMediaType(CsvServiceImpl.APPLICATION_EXCEL_STR), responseEntity.getHeaders().getContentType());
 
         new FullVerifications() {{
-            csvServiceImpl.exportToCSV(jmsMessageList, JmsMessage.class,
+            csvServiceImpl.exportToCSV(jmsMessageList, BrokerMessage.class,
                     jmsCustomColumns, jmsExcludedColumns);
         }};
     }
 
 
-    private List<JmsMessage> getJmsMessageList() {
-        List<JmsMessage> result = new ArrayList<>();
+    private List<BrokerMessage> getJmsMessageList() {
+        List<BrokerMessage> result = new ArrayList<>();
 
-        JmsMessage jmsMessage = new JmsMessage();
+        BrokerMessage jmsMessage = new BrokerMessage();
         jmsMessage.setId("ID:localhost-10762-1561728161168-6:48:4:1:1");
         Map<String, String> customProperties = new HashMap<>();
         customProperties.put("DOMAIN", "default");

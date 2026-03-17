@@ -2,7 +2,7 @@ package eu.domibus.core.alerts.service;
 
 import eu.domibus.api.alerts.AlertEvent;
 import eu.domibus.api.alerts.PluginEventService;
-import eu.domibus.api.jms.JMSManager;
+import eu.domibus.api.jms.QueueMessagePublisher;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.alerts.model.common.EventType;
 import eu.domibus.core.alerts.model.service.Event;
@@ -10,14 +10,12 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
-import jakarta.jms.Queue;
 import java.util.Map;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_ALERT_ACTIVE;
-import static eu.domibus.jms.spi.InternalJMSConstants.ALERT_MESSAGE_QUEUE;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_QUEUE_ALERT;
 import static eu.domibus.core.alerts.service.EventServiceImpl.MAX_DESCRIPTION_LENGTH;
 
 /**
@@ -31,16 +29,13 @@ public class PluginEventServiceImpl implements PluginEventService {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(PluginEventServiceImpl.class);
     private static final String PLUGIN_EVENT_ADDED_TO_THE_QUEUE = "Plugin Event:[{}] added to the queue";
 
-    private final JMSManager jmsManager;
-
-    private final Queue alertMessageQueue;
+    private final QueueMessagePublisher queueMessagePublisher;
 
     private final DomibusPropertyProvider domibusPropertyProvider;
 
 
-    public PluginEventServiceImpl(JMSManager jmsManager, @Qualifier(ALERT_MESSAGE_QUEUE) Queue alertMessageQueue, DomibusPropertyProvider domibusPropertyProvider) {
-        this.jmsManager = jmsManager;
-        this.alertMessageQueue = alertMessageQueue;
+    public PluginEventServiceImpl(QueueMessagePublisher queueMessagePublisher, DomibusPropertyProvider domibusPropertyProvider) {
+        this.queueMessagePublisher = queueMessagePublisher;
         this.domibusPropertyProvider = domibusPropertyProvider;
     }
 
@@ -69,8 +64,12 @@ public class PluginEventServiceImpl implements PluginEventService {
             addDescription(alertEvent, event);
         }
 
-        jmsManager.convertAndSendToQueue(event, alertMessageQueue, EventType.PLUGIN.getQueueSelector());
+        queueMessagePublisher.convertAndSendToQueue(event, getAlertQueue(), EventType.PLUGIN.getQueueSelector());
         LOG.debug(PLUGIN_EVENT_ADDED_TO_THE_QUEUE, event);
+    }
+
+    protected String getAlertQueue() {
+        return domibusPropertyProvider.getProperty(DOMIBUS_JMS_QUEUE_ALERT);
     }
 
     private void addDescription(AlertEvent alertEvent, Event event) {

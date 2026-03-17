@@ -55,6 +55,20 @@ public class UserMessageValidatorServiceDelegateImpl implements UserMessageValid
     }
 
     @Override
+    public void validateDraft(eu.domibus.api.usermessage.domain.UserMessage userMessage) {
+        if (!isUserMessageValidatorActive()) {
+            LOG.debug("Draft validation skipped: validator SPI is not active");
+            return;
+        }
+        LOG.debug("Validating draft user message");
+
+        final UserMessageDTO userMessageDto = domibusExtMapper.userMessageToUserMessageDTO(userMessage);
+        userMessageValidatorSpi.validateDraftUserMessage(userMessageDto);
+
+        LOG.debug("Finished validating draft user message");
+    }
+
+    @Override
     public void validatePayload(InputStream payload, String mimeType) {
         if (!isUserMessageValidatorActive()) {
             LOG.debug("Validation skipped: validator SPI is not active");

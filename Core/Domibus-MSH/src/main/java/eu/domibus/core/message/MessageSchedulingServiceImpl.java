@@ -50,7 +50,7 @@ public class MessageSchedulingServiceImpl implements MessageSchedulingService {
     }
 
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional(propagation = Propagation.REQUIRED)
     public void scheduleIfAutoSendEnabled(UserMessage userMessage) {
         Long messageEntityId = userMessage.getEntityId();
         if (!isAutoSendEnabled(messageEntityId)) {

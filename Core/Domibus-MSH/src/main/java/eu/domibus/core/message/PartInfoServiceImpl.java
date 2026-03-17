@@ -590,44 +590,74 @@ public class PartInfoServiceImpl implements PartInfoService {
                 LOG.debug("Sent PayloadProcessedEvent for {} after DB commit", payloadType);
             }
 
-        } catch (EbMS3Exception | IOException | RuntimeException e) {
-            LOG.error("Failed to store payload content for messageEntityId=[{}], cid=[{}]: {}", messageEntityId, cid, e.getMessage(), e);
-
-            PayloadProcessingSupport.apply(partInfo, payloadType, PayloadProcessingState.FAILED, e.getMessage());
-            PartInfoDao.PayloadStorageUpdateOutcome updateOutcome = partInfoDao.updatePayloadStorageFieldsWithSucceededGuard(partInfo);
-            boolean skipFailureTransition = updateOutcome == PartInfoDao.PayloadStorageUpdateOutcome.SKIPPED_ALREADY_SUCCEEDED;
-            if (skipFailureTransition) {
-                LOG.warn("Skipping FAILED transition for concurrent upload loser: messageEntityId=[{}], cid=[{}]", messageEntityId, cid);
-            } else if (updateOutcome == PartInfoDao.PayloadStorageUpdateOutcome.NOT_FOUND) {
-                throw new DomibusPayloadException("Failed to update payload state for partInfoEntityId [" + partInfo.getEntityId() + "]");
-            }
-
-            // Create an error log entry and send a notification event for upload failure
-            if (!skipFailureTransition) {
-                try {
-                    if (userMessageLog != null) {
-                        String errorDetail = String.format("Failed to upload attachment [contentId=%s]: %s", cid, e.getMessage());
-                        errorLogService.createErrorLog(userMessage.getMessageId(), ErrorCode.EBMS_0004, errorDetail,
-                                userMessageLog.getMshRole().getRole(), userMessage);
-
-                        // Send a notification event with an error message via helper service
-                        boolean asyncNotif = legConfiguration != null && BooleanUtils.toBoolean(legConfiguration.isAsyncNotification());
-                        partInfoNotificationHelper.sendPayloadUploadFailedEvent(userMessage, cid, userMessageLog.getBackend(), e.getMessage(), asyncNotif);
-                    }
-                } catch (RuntimeException ex) {
-                    LOG.warn("Failed to create error log entry for upload failure of messageEntityId=[{}], cid=[{}]: {}",
-                            messageEntityId, cid, ex.getMessage());
-                }
-            }
-
-            if (e instanceof DomibusPayloadException) {
-                throw (DomibusPayloadException) e;
-            }
-            if (e instanceof MessageNotFoundException) {
-                throw (MessageNotFoundException) e;
-            }
-
+        } catch (DomibusPayloadException | MessageNotFoundException e) {
+            handleStorePayloadFailure(userMessage, partInfo, payloadType, userMessageLog, legConfiguration, messageEntityId, cid, e);
+            throw e;
+        } catch (EbMS3Exception | IOException e) {
+            handleStorePayloadFailure(userMessage, partInfo, payloadType, userMessageLog, legConfiguration, messageEntityId, cid, e);
             throw new DomibusPayloadException("Failed to store payload content: " + e.getMessage(), e);
+        } catch (RuntimeException e) {
+            handleStorePayloadFailure(userMessage, partInfo, payloadType, userMessageLog, legConfiguration, messageEntityId, cid, e);
+            throw new DomibusPayloadException("Failed to store payload content: " + e.getMessage(), e);
+        }
+    }
+
+    private void handleStorePayloadFailure(UserMessage userMessage,
+                                           PartInfo partInfo,
+                                           PayloadType payloadType,
+                                           UserMessageLog userMessageLog,
+                                           LegConfiguration legConfiguration,
+                                           Long messageEntityId,
+                                           String cid,
+                                           Exception exception) {
+        LOG.error("Failed to store payload content for messageEntityId=[{}], cid=[{}]: {}",
+                messageEntityId, cid, exception.getMessage(), exception);
+
+        boolean skipFailureTransition = applyFailedStateWithGuard(partInfo, payloadType, messageEntityId, cid, exception.getMessage());
+        if (!skipFailureTransition) {
+            createUploadFailureEvidence(userMessage, userMessageLog, legConfiguration, messageEntityId, cid, exception.getMessage());
+        }
+    }
+
+    private boolean applyFailedStateWithGuard(PartInfo partInfo,
+                                              PayloadType payloadType,
+                                              Long messageEntityId,
+                                              String cid,
+                                              String errorMessage) {
+        PayloadProcessingSupport.apply(partInfo, payloadType, PayloadProcessingState.FAILED, errorMessage);
+        PartInfoDao.PayloadStorageUpdateOutcome updateOutcome = partInfoDao.updatePayloadStorageFieldsWithSucceededGuard(partInfo);
+        if (updateOutcome == PartInfoDao.PayloadStorageUpdateOutcome.SKIPPED_ALREADY_SUCCEEDED) {
+            LOG.warn("Skipping FAILED transition for concurrent upload loser: messageEntityId=[{}], cid=[{}]", messageEntityId, cid);
+            return true;
+        }
+
+        if (updateOutcome == PartInfoDao.PayloadStorageUpdateOutcome.NOT_FOUND) {
+            throw new DomibusPayloadException("Failed to update payload state for partInfoEntityId [" + partInfo.getEntityId() + "]");
+        }
+
+        return false;
+    }
+
+    private void createUploadFailureEvidence(UserMessage userMessage,
+                                             UserMessageLog userMessageLog,
+                                             LegConfiguration legConfiguration,
+                                             Long messageEntityId,
+                                             String cid,
+                                             String errorMessage) {
+        try {
+            if (userMessageLog == null) {
+                return;
+            }
+
+            String errorDetail = String.format("Failed to upload attachment [contentId=%s]: %s", cid, errorMessage);
+            errorLogService.createErrorLog(userMessage.getMessageId(), ErrorCode.EBMS_0004, errorDetail,
+                    userMessageLog.getMshRole().getRole(), userMessage);
+
+            boolean asyncNotif = legConfiguration != null && BooleanUtils.toBoolean(legConfiguration.isAsyncNotification());
+            partInfoNotificationHelper.sendPayloadUploadFailedEvent(userMessage, cid, userMessageLog.getBackend(), errorMessage, asyncNotif);
+        } catch (RuntimeException ex) {
+            LOG.warn("Failed to create error log entry for upload failure of messageEntityId=[{}], cid=[{}]: {}",
+                    messageEntityId, cid, ex.getMessage());
         }
     }
 

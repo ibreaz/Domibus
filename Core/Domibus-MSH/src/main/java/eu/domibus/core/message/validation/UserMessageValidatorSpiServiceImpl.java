@@ -58,6 +58,13 @@ public class UserMessageValidatorSpiServiceImpl implements UserMessageValidatorS
         userMessageValidatorServiceDelegate.validate(userMessageModel);
     }
 
+    @Override
+    public void validateDraft(UserMessage userMessage, List<PartInfo> partInfoList) {
+        final eu.domibus.api.usermessage.domain.UserMessage userMessageModel = convertUserMessage(userMessage, partInfoList);
+
+        userMessageValidatorServiceDelegate.validateDraft(userMessageModel);
+    }
+
     protected PayloadInfo createPayloadInfo(List<PartInfo> partInfoList) {
         PayloadInfo result = new PayloadInfo();
         result.setPartInfo(new HashSet<>());
@@ -74,6 +81,10 @@ public class UserMessageValidatorSpiServiceImpl implements UserMessageValidatorS
     protected void handleDecompression(eu.domibus.api.usermessage.domain.PartInfo partInfo) {
         if (!isCompressed(partInfo)) {
             LOG.debug("PartInfo [{}] is not compressed", partInfo.getHref());
+            return;
+        }
+        if (partInfo.getPayloadDatahandler() == null || partInfo.getPayloadDatahandler().getDataSource() == null) {
+            LOG.debug("PartInfo [{}] is compressed but has no payload content available; skipping decompression", partInfo.getHref());
             return;
         }
         LOG.debug("Handling decompression for PartInfo [{}]", partInfo.getHref());

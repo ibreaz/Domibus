@@ -197,9 +197,6 @@ public class MessageSubmitterImpl implements MessageSubmitter {
                     .filter(partInfo -> messageSubmitterHelper.hasContent(partInfo))
                     .toList();
 
-            // Validate using only payloads with content
-            userMessageValidatorSpiService.validate(userMessage, partInfosWithContent);
-
             populateMessageIdIfNotPresent(userMessage);
             messageId = userMessage.getMessageId();
 
@@ -218,6 +215,15 @@ public class MessageSubmitterImpl implements MessageSubmitter {
 
             // Determine initial status early
             MessageStatus messageStatus = messageSubmitterHelper.determineInitialStatus(submission, partInfos, processingType);
+
+            if (messageStatus == MessageStatus.CREATED) {
+                // Draft flow: validate against the full declared payload metadata set.
+                // This preserves payload identity/cardinality checks even when content is uploaded later.
+                userMessageValidatorSpiService.validateDraft(userMessage, partInfos);
+            } else {
+                // Non-draft flow: validate only payloads that already contain content.
+                userMessageValidatorSpiService.validate(userMessage, partInfosWithContent);
+            }
 
             final DynamicDiscoveryValueSource dynamicDiscoveryValueSource = getDynamicDiscoveryValueSource(submission.getDynamicDiscoveryValueSource());
 

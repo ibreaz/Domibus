@@ -13,5 +13,5 @@ public interface UserMessageValidatorServiceDelegate {
 
     void validate(UserMessage userMessageModel);
 
-    void validateDraft(UserMessage userMessageModel);
+    void validate(UserMessage userMessageModel, PayloadValidationMode validationMode);
 }

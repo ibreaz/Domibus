@@ -3,6 +3,7 @@ package eu.domibus.core.plugin.handler;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.message.UserMessageSecurityService;
+import eu.domibus.api.message.validation.PayloadValidationMode;
 import eu.domibus.api.message.validation.UserMessageValidatorSpiService;
 import eu.domibus.api.model.*;
 import eu.domibus.api.model.splitandjoin.MessageFragmentEntity;
@@ -219,10 +220,10 @@ public class MessageSubmitterImpl implements MessageSubmitter {
             if (messageStatus == MessageStatus.CREATED) {
                 // Draft flow: validate against the full declared payload metadata set.
                 // This preserves payload identity/cardinality checks even when content is uploaded later.
-                userMessageValidatorSpiService.validateDraft(userMessage, partInfos);
+                userMessageValidatorSpiService.validate(userMessage, partInfos, PayloadValidationMode.DRAFT);
             } else {
                 // Non-draft flow: validate only payloads that already contain content.
-                userMessageValidatorSpiService.validate(userMessage, partInfosWithContent);
+                userMessageValidatorSpiService.validate(userMessage, partInfosWithContent, PayloadValidationMode.COMPLETE);
             }
 
             final DynamicDiscoveryValueSource dynamicDiscoveryValueSource = getDynamicDiscoveryValueSource(submission.getDynamicDiscoveryValueSource());

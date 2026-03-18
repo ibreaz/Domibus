@@ -17,14 +17,13 @@ import eu.domibus.ext.domain.messagelog.MessageLogDTO;
 import eu.domibus.ext.domain.messagelog.MessageLogFilterDTO;
 import eu.domibus.ext.exceptions.AuthenticationExtException;
 import eu.domibus.ext.services.MessageRetrieverExtService;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.MockitoAnnotations;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -32,57 +31,61 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-@ExtendWith(JMockitExtension.class)
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 class MessageLogServiceDelegateTest {
 
     private static final String ORIGINAL_USER = "urn:oasis:names:tc:ebcore:partyid-type:unregistered:C1";
     private static final String OTHER_FINAL_RECIPIENT = "urn:oasis:names:tc:ebcore:partyid-type:unregistered:C2";
 
-    @Tested
+    @InjectMocks
     MessageLogServiceDelegate messageLogServiceDelegate;
 
-    @Injectable
+    @Mock
     MessagesLogService messagesLogService;
 
-    @Injectable
+    @Mock
     MessageLogExtMapper messageLogExtMapper;
 
-    @Injectable
+    @Mock
     DateUtil dateUtil;
 
-    @Injectable
+    @Mock
     AuthUtils authUtils;
 
-    @Injectable
+    @Mock
     MessageRetrieverExtService messageRetrieverExtService;
 
-    @Injectable
+    @Mock
     PartInfoService partInfoService;
+
+    @BeforeEach
+    void setupMocks() {
+        MockitoAnnotations.openMocks(this);
+    }
 
     @Test
     void findMessages_roleUserWithoutFinalRecipient_forcesAuthenticatedOriginalUserInFilter() {
         MessageLogFilterDTO filter = new MessageLogFilterDTO();
 
-        new Expectations() {{
-            authUtils.checkHasAdminRoleOrUserRoleWithOriginalUser();
-            authUtils.getOriginalUserOrNullIfAdmin();
-            result = ORIGINAL_USER;
-
-            messageLogExtMapper.createFilterMap((MessageLogFilterDTO) any, dateUtil);
-            result = new HashMap<String, Object>();
-
-            messagesLogService.findMessages((eu.domibus.api.model.MessageType) any, (Long) any, anyInt,
-                    (java.util.Map<String, Object>) any, (List<String>) any, (String) any, (Boolean) any);
-            result = new ArrayList<MessageLogInfo>();
-        }};
+        when(authUtils.getOriginalUserOrNullIfAdmin()).thenReturn(ORIGINAL_USER);
+        when(messageLogExtMapper.createFilterMap(any(MessageLogFilterDTO.class), eq(dateUtil))).thenReturn(new HashMap<>());
+        when(messagesLogService.findMessages(any(eu.domibus.api.model.MessageType.class), nullable(Long.class), anyInt(), anyMap(), anyList(), nullable(String.class), nullable(Boolean.class)))
+                .thenReturn(new ArrayList<>());
 
         messageLogServiceDelegate.findMessages(filter);
 
-        new Verifications() {{
-            MessageLogFilterDTO capturedFilter;
-            messageLogExtMapper.createFilterMap(capturedFilter = withCapture(), dateUtil);
-            Assertions.assertEquals(ORIGINAL_USER, capturedFilter.getFinalRecipient());
-        }};
+        ArgumentCaptor<MessageLogFilterDTO> capturedFilter = ArgumentCaptor.forClass(MessageLogFilterDTO.class);
+        verify(messageLogExtMapper).createFilterMap(capturedFilter.capture(), eq(dateUtil));
+        Assertions.assertEquals(ORIGINAL_USER, capturedFilter.getValue().getFinalRecipient());
     }
 
     @Test
@@ -90,19 +93,11 @@ class MessageLogServiceDelegateTest {
         MessageLogFilterDTO filter = new MessageLogFilterDTO();
         filter.setFinalRecipient(OTHER_FINAL_RECIPIENT);
 
-        new Expectations() {{
-            authUtils.checkHasAdminRoleOrUserRoleWithOriginalUser();
-            authUtils.getOriginalUserOrNullIfAdmin();
-            result = ORIGINAL_USER;
-        }};
+        when(authUtils.getOriginalUserOrNullIfAdmin()).thenReturn(ORIGINAL_USER);
 
         Assertions.assertThrows(AuthenticationExtException.class, () -> messageLogServiceDelegate.findMessages(filter));
 
-        new Verifications() {{
-            messagesLogService.findMessages((eu.domibus.api.model.MessageType) any, (Long) any, anyInt,
-                    (java.util.Map<String, Object>) any, (List<String>) any, (String) any, (Boolean) any);
-            times = 0;
-        }};
+        verify(messagesLogService, never()).findMessages(any(eu.domibus.api.model.MessageType.class), any(), anyInt(), anyMap(), anyList(), any(), any());
     }
 
     @Test
@@ -113,17 +108,9 @@ class MessageLogServiceDelegateTest {
         MessageLogDTO messageLogDTO = new MessageLogDTO();
         messageLogDTO.setFinalRecipient(OTHER_FINAL_RECIPIENT);
 
-        new Expectations() {{
-            authUtils.checkHasAdminRoleOrUserRoleWithOriginalUser();
-            messagesLogService.getMessageByEntityId(entityId, null);
-            result = messageLogInfo;
-
-            messageLogExtMapper.toMessageLogDTO(messageLogInfo);
-            result = messageLogDTO;
-
-            authUtils.getOriginalUserOrNullIfAdmin();
-            result = ORIGINAL_USER;
-        }};
+        when(messagesLogService.getMessageByEntityId(entityId, null)).thenReturn(messageLogInfo);
+        when(messageLogExtMapper.toMessageLogDTO(messageLogInfo)).thenReturn(messageLogDTO);
+        when(authUtils.getOriginalUserOrNullIfAdmin()).thenReturn(ORIGINAL_USER);
 
         Assertions.assertThrows(AuthenticationExtException.class, () -> messageLogServiceDelegate.getMessage(entityId, null));
     }
@@ -148,24 +135,12 @@ class MessageLogServiceDelegateTest {
         Map<Long, List<PartInfo>> partInfosByMessage = new HashMap<>();
         partInfosByMessage.put(1001L, Collections.singletonList(partInfo));
 
-        new Expectations() {{
-            authUtils.checkHasAdminRoleOrUserRoleWithOriginalUser();
-            authUtils.getOriginalUserOrNullIfAdmin();
-            result = null;
-
-            messageLogExtMapper.createFilterMap((MessageLogFilterDTO) any, dateUtil);
-            result = new HashMap<String, Object>();
-
-            messagesLogService.findMessages((eu.domibus.api.model.MessageType) any, (Long) any, anyInt,
-                    (java.util.Map<String, Object>) any, (List<String>) any, (String) any, (Boolean) any);
-            result = Collections.singletonList(messageLogInfo);
-
-            messageLogExtMapper.toMessageLogDTO(messageLogInfo);
-            result = dto;
-
-            partInfoService.findPartInfoForMessages(Collections.singletonList(1001L));
-            result = partInfosByMessage;
-        }};
+        when(authUtils.getOriginalUserOrNullIfAdmin()).thenReturn(null);
+        when(messageLogExtMapper.createFilterMap(any(MessageLogFilterDTO.class), eq(dateUtil))).thenReturn(new HashMap<>());
+        when(messagesLogService.findMessages(any(eu.domibus.api.model.MessageType.class), nullable(Long.class), anyInt(), anyMap(), anyList(), nullable(String.class), nullable(Boolean.class)))
+            .thenReturn(Collections.singletonList(messageLogInfo));
+        when(messageLogExtMapper.toMessageLogDTO(messageLogInfo)).thenReturn(dto);
+        when(partInfoService.findPartInfoForMessages(Collections.singletonList(1001L))).thenReturn(partInfosByMessage);
 
         var result = messageLogServiceDelegate.findMessages(filter);
 
@@ -201,24 +176,12 @@ class MessageLogServiceDelegateTest {
         Map<Long, List<PartInfo>> partInfosByMessage = new HashMap<>();
         partInfosByMessage.put(1002L, Collections.singletonList(partInfo));
 
-        new Expectations() {{
-            authUtils.checkHasAdminRoleOrUserRoleWithOriginalUser();
-            authUtils.getOriginalUserOrNullIfAdmin();
-            result = null;
-
-            messageLogExtMapper.createFilterMap((MessageLogFilterDTO) any, dateUtil);
-            result = new HashMap<String, Object>();
-
-            messagesLogService.findMessages((eu.domibus.api.model.MessageType) any, (Long) any, anyInt,
-                    (java.util.Map<String, Object>) any, (List<String>) any, (String) any, (Boolean) any);
-            result = Collections.singletonList(messageLogInfo);
-
-            messageLogExtMapper.toMessageLogDTO(messageLogInfo);
-            result = dto;
-
-            partInfoService.findPartInfoForMessages(Collections.singletonList(1002L));
-            result = partInfosByMessage;
-        }};
+        when(authUtils.getOriginalUserOrNullIfAdmin()).thenReturn(null);
+        when(messageLogExtMapper.createFilterMap(any(MessageLogFilterDTO.class), eq(dateUtil))).thenReturn(new HashMap<>());
+        when(messagesLogService.findMessages(any(eu.domibus.api.model.MessageType.class), nullable(Long.class), anyInt(), anyMap(), anyList(), nullable(String.class), nullable(Boolean.class)))
+            .thenReturn(Collections.singletonList(messageLogInfo));
+        when(messageLogExtMapper.toMessageLogDTO(messageLogInfo)).thenReturn(dto);
+        when(partInfoService.findPartInfoForMessages(Collections.singletonList(1002L))).thenReturn(partInfosByMessage);
 
         var result = messageLogServiceDelegate.findMessages(filter);
 

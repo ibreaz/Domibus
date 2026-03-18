@@ -274,8 +274,7 @@ public abstract class CachingPModeProvider extends PModeProvider {
     @Override
     public String findPartyName(String partyId, String partyIdType) throws EbMS3Exception {
         validateURI(partyId, partyIdType);
-        List<Party> parties = new ArrayList<>(this.doGetConfiguration().getBusinessProcesses().getParties());
-        for (final Party party : parties) {
+        for (final Party party : findAllParties()) {
             if (identifiersMatching(partyId, partyIdType, party.getIdentifiers())) {
                 return party.getName();
             }
@@ -351,7 +350,7 @@ public abstract class CachingPModeProvider extends PModeProvider {
 
     @Override
     public Party getPartyByIdentifier(String partyIdentifier) {
-        for (final Party party : this.doGetConfiguration().getBusinessProcesses().getParties()) {
+        for (final Party party : findAllParties()) {
             final List<Identifier> identifiers = party.getIdentifiers();
             for (Identifier identifier : identifiers) {
                 if (equalsIgnoreCase(identifier.getPartyId(), partyIdentifier)) {
@@ -424,7 +423,7 @@ public abstract class CachingPModeProvider extends PModeProvider {
     @Override
     public Party getPartyByName(final String partyName) {
         LOG.debug("Finding party by name [{}]", partyName);
-        for (final Party party : this.doGetConfiguration().getBusinessProcesses().getParties()) {
+        for (final Party party : findAllParties()) {
             if (equalsIgnoreCase(party.getName(), partyName)) {
                 LOG.debug("Found party by name [{}]", partyName);
                 return party;
@@ -675,7 +674,7 @@ public abstract class CachingPModeProvider extends PModeProvider {
 
     @Override
     public String getPartyIdType(String partyIdentifier) {
-        for (Party party : doGetConfiguration().getBusinessProcesses().getParties()) {
+        for (Party party : findAllParties()) {
             String partyIdTypeHandleParty = getPartyIdTypeHandleParty(party, partyIdentifier);
             if (partyIdTypeHandleParty != null) {
                 return partyIdTypeHandleParty;
@@ -844,7 +843,7 @@ public abstract class CachingPModeProvider extends PModeProvider {
         if (this.configuration.getBusinessProcesses() == null || CollectionUtils.isEmpty(this.configuration.getBusinessProcesses().getParties())) {
             sb.append("No Parties\n");
         } else {
-            for (Party party : this.configuration.getBusinessProcesses().getParties()) {
+            for (Party party : findAllParties()) {
                 sb.append("Party: [").append(party.getName()).append("]\n");
                 sb.append("     Identifiers: [").append(CollectionUtils.isEmpty(party.getIdentifiers()) ? "" : party.getIdentifiers().stream().map(id -> id.getPartyId()).collect(Collectors.joining(","))).append("]\n");
                 sb.append("     Endpoint: [").append(party.getEndpoint()).append("]\n");

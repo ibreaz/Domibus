@@ -1059,7 +1059,7 @@
     </suppress>
     <suppress>
         <notes><![CDATA[
-   file name: eu.domibus:domibus-msh-angular:5.2-SNAPSHOT
+   file name: eu.domibus:domibus-msh-angular:5.2-JEE-10-SNAPSHOT
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/eu\.domibus/domibus-msh-angular@.*$</packageUrl>
         <!-- Domibus does not use SVG Animation, SVG URL and MathML Attributes -->

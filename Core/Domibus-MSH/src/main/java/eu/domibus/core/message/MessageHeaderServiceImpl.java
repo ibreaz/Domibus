@@ -41,6 +41,12 @@ public class MessageHeaderServiceImpl implements MessageHeaderService {
         LOG.debug("removeInheritedHeaderAttributes invoked; CXF header elements count={} rawXML present={}",
                 (cxfHeaderElements == null ? null : cxfHeaderElements.size()),
                 (rawXMLMessage != null && !rawXMLMessage.isEmpty()));
+        // Fast-path: if no header element has any non-namespace attribute there is nothing
+        // that CXF could have inherited, so skip the costly XML parse entirely.
+        if (!anyElementHasNonNamespaceAttributes(cxfHeaderElements)) {
+            LOG.debug("No non-namespace attributes found on any CXF header element; skipping header attribute stripping.");
+            return;
+        }
         Element rawHeadersElement = getHeaderElement(rawXMLMessage);
         if (rawHeadersElement == null) {
             LOG.error("Raw SOAP Header element could not be extracted from RAW_MESSAGE_XML; header attributes stripping cannot proceed.");
@@ -153,14 +159,11 @@ public class MessageHeaderServiceImpl implements MessageHeaderService {
             org.w3c.dom.Node cxfHeaderAttrNode = cxfHeaderAttrs.item(i);
             if (cxfHeaderAttrNode instanceof Attr) {
                 Attr cxfHeaderAttr = (Attr) cxfHeaderAttrNode;
-                String cxfHeaderAttrNs = cxfHeaderAttr.getNamespaceURI();
                 String cxfHeaderAttrLocal = cxfHeaderAttr.getLocalName();
+                String cxfHeaderAttrNs = cxfHeaderAttr.getNamespaceURI();
                 String cxfHeaderAttrName = cxfHeaderAttr.getName();
                 // Skip namespace declaration attributes (xmlns and xmlns:prefix)
-                boolean isNamespaceDecl = "http://www.w3.org/2000/xmlns/".equals(cxfHeaderAttrNs)
-                        || "xmlns".equals(cxfHeaderAttrName)
-                        || (cxfHeaderAttrName != null && cxfHeaderAttrName.startsWith("xmlns:"));
-                if (isNamespaceDecl) {
+                if (isNamespaceDeclaration(cxfHeaderAttr)) {
                     LOG.debug("Skipping namespace declaration attribute during stripping: name='{}'", cxfHeaderAttrName);
                     continue;
                 }
@@ -178,5 +181,52 @@ public class MessageHeaderServiceImpl implements MessageHeaderService {
             }
         }
         return toRemove;
+    }
+
+    /**
+     * Returns true if the given attribute is a namespace declaration
+     * (xmlns or xmlns:prefix or any attribute in the XML Namespaces URI).
+     */
+    protected boolean isNamespaceDeclaration(Attr attr) {
+        String ns = attr.getNamespaceURI();
+        String name = attr.getName();
+        return "http://www.w3.org/2000/xmlns/".equals(ns)
+                || "xmlns".equals(name)
+                || (name != null && name.startsWith("xmlns:"));
+    }
+
+    /**
+     * Returns true if the element has at least one attribute that is not
+     * a namespace declaration (i.e., an attribute that could have been
+     * inherited by CXF and therefore needs stripping).
+     */
+    protected boolean hasNonNamespaceAttributes(Element element) {
+        if (element == null) {
+            return false;
+        }
+        NamedNodeMap attrs = element.getAttributes();
+        if (attrs == null) {
+            return false;
+        }
+        for (int i = 0; i < attrs.getLength(); i++) {
+            org.w3c.dom.Node node = attrs.item(i);
+            if (node instanceof Attr && !isNamespaceDeclaration((Attr) node)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public boolean anyElementHasNonNamespaceAttributes(List<Element> elements) {
+        if (elements == null || elements.isEmpty()) {
+            return false;
+        }
+        for (Element el : elements) {
+            if (hasNonNamespaceAttributes(el)) {
+                return true;
+            }
+        }
+        return false;
     }
 }

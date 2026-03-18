@@ -87,6 +87,13 @@ public class HeaderAttributesStrippingInterceptor extends AbstractSoapIntercepto
                             (obj == null ? "null" : obj.getClass().getName()), obj);
                 }
             }
+            // Fast-path: if no header element carries any non-namespace attribute there is nothing
+            // that CXF could have inherited, so skip the costly RAW_MESSAGE_XML lookup entirely.
+            if (!messageHeaderService.anyElementHasNonNamespaceAttributes(cxfHeaderElements)) {
+                LOG.debug("No non-namespace attributes found on any CXF header element; skipping header attribute stripping.");
+                return;
+            }
+
             if (PhaseInterceptorChain.getCurrentMessage() == null || PhaseInterceptorChain.getCurrentMessage().getExchange() == null) {
                 LOG.error("PhaseInterceptorChain current message or exchange is null; cannot access RAW_MESSAGE_XML for header attribute stripping.");
                 return;

@@ -47,7 +47,7 @@ public class MSHWebserviceConfiguration {
                         MSHWebservice mshWebservice,
                         @Qualifier("loggingFeature") LoggingFeature loggingFeature,
                         @Qualifier("ehCacheTokenStore") EHCacheTokenStore ehCacheTokenStore,
-                        @Qualifier(DOMIBUS_MSH_TASK_EXECUTOR_BEAN_NAME) Executor executor,
+                        @Qualifier(DOMIBUS_TASK_EXECUTOR_BEAN_NAME) Executor executor,
                         SimpleKeystorePasswordCallback simpleKeystorePasswordCallback,
                         Wss4JMultiDomainCryptoProvider wss4JMultiDomainCryptoProvider,
                         DomibusReadyInterceptor domibusReadyInterceptor,

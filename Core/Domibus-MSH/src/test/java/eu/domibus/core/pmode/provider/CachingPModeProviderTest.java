@@ -248,49 +248,6 @@ public class CachingPModeProviderTest {
         Assertions.assertEquals("blue_gw", cachingPModeProvider.findPartyName(partyId1));
     }
 
-//    @Test
-//    public void testFindPartyNameConcurrentModificationSafe() throws Exception {
-//        CountDownLatch identifiersRequested = new CountDownLatch(1);
-//        CountDownLatch resumeIteration = new CountDownLatch(1);
-//        BlockingParty blockingParty = new BlockingParty(identifiersRequested, resumeIteration);
-//        blockingParty.setName("blockingParty");
-//        Identifier blockingIdentifier = buildIdentifier("urn:test:blocking", "http://example.com/type");
-//        blockingParty.setIdentifiers(new ArrayList<>(Collections.singletonList(blockingIdentifier)));
-//
-//        List<Party> parties = new ArrayList<>();
-//        parties.add(blockingParty);
-//
-//        new Expectations(cachingPModeProvider) {{
-//            cachingPModeProvider.doGetConfiguration();
-//            result = configuration;
-//            minTimes = 1;
-//
-//            partyId1.getValue();
-//            result = blockingIdentifier.getPartyId();
-//            minTimes = 0;
-//
-//            partyId1.getType();
-//            result = blockingIdentifier.getPartyIdType().getValue();
-//            minTimes = 0;
-//        }};
-//
-//        ExecutorService executor = Executors.newSingleThreadExecutor();
-//        try {
-//            Future<String> partyName = executor.submit(() -> cachingPModeProvider.findPartyName(partyId1));
-//
-//            assertTrue(identifiersRequested.await(5, TimeUnit.SECONDS), "findPartyName should access identifiers");
-//
-//            parties.add(buildParty("concurrentParty", "urn:test:concurrent", blockingIdentifier.getPartyIdType().getValue()));
-//
-//            resumeIteration.countDown();
-//
-//            assertEquals(blockingParty.getName(), partyName.get(5, TimeUnit.SECONDS));
-//        } finally {
-//            resumeIteration.countDown();
-//            executor.shutdownNow();
-//        }
-//    }
-
     @Test
     public void testRefresh() throws InvocationTargetException, NoSuchMethodException, IllegalAccessException, JAXBException {
         configuration = loadSamplePModeConfiguration(VALID_PMODE_CONFIG_URI);

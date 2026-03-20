@@ -105,6 +105,7 @@
         <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-features\-metrics@.*$</packageUrl>
         <cve>CVE-2021-22696</cve>
         <cve>CVE-2021-30468</cve>
+        <cve>CVE-2024-28752</cve>
     </suppress>
 
     <suppress>
@@ -114,6 +115,7 @@
         <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-spring\-boot\-autoconfigure@.*$</packageUrl>
         <cve>CVE-2021-22696</cve>
         <cve>CVE-2021-30468</cve>
+        <cve>CVE-2024-28752</cve>
     </suppress>
 
     <suppress>
@@ -123,6 +125,7 @@
         <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-spring\-boot\-starter\-jaxws@.*$</packageUrl>
         <cve>CVE-2021-22696</cve>
         <cve>CVE-2021-30468</cve>
+        <cve>CVE-2024-28752</cve>
     </suppress>
 
     <suppress>
@@ -261,112 +264,182 @@
 
     <suppress>
         <notes><![CDATA[
-   file name: spring-tx-5.3.20.jar
+   file name: spring-tx-5.3.xx.jar
    ]]></notes>
         <!--
         see EDELIVERY-9237 (vulnerability CVE-2016-1000027 not affecting the project or affecting probability is low)
         -->
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-tx@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!-- Domibus does not use disallowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
     </suppress>
 
     <suppress>
         <notes><![CDATA[
-   file name: spring-core-5.3.20.jar
+   file name: spring-core-5.3.xx.jar
    ]]></notes>
         <!--
         see EDELIVERY-9237 (vulnerability CVE-2016-1000027 not affecting the project or affecting probability is low)
         -->
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-core@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!-- Domibus does not use disallowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <vulnerabilityName>CVE-2024-38808</vulnerabilityName>
     </suppress>
 
     <suppress>
         <notes><![CDATA[
-   file name: spring-aop-5.3.20.jar
+   file name: spring-aop-5.3.xx.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-aop@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--Domibus does not use disallowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
     </suppress>
-
     <suppress>
         <notes><![CDATA[
-   file name: spring-jcl-5.3.20.jar
+   file name: spring-jcl-5.3.xx.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-jcl@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
+        <!--Domibus does not use disallowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
     </suppress>
 
     <suppress>
         <notes><![CDATA[
-   file name: spring-jms-5.3.20.jar
+   file name: spring-jms-5.3.xx.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-jms@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--Domibus does not use disallowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
     </suppress>
 
     <suppress>
         <notes><![CDATA[
-   file name: spring-orm-5.3.20.jar
+   file name: spring-orm-5.3.xx.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-orm@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--Domibus does not use disallowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
     </suppress>
 
     <suppress>
         <notes><![CDATA[
-   file name: spring-web-5.3.20.jar
+   file name: spring-web-5.3.xx.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-web@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--ETags are not used in Domibus-->
+        <vulnerabilityName>CVE-2024-38809</vulnerabilityName>
+        <!-- Domibus does not have Spring MVC Controller methods having a parameter annotated with with @RequestBody byte[] -->
+        <vulnerabilityName>CVE-2024-38828</vulnerabilityName>
+        <!-- Domibus does not use disallowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
+        <!-- Domibus does not use org.springframework.http.ContentDisposition -->
+        <vulnerabilityName>CVE-2025-41234</vulnerabilityName>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <vulnerabilityName>CVE-2024-38808</vulnerabilityName>
     </suppress>
 
     <suppress>
         <notes><![CDATA[
-   file name: spring-jdbc-5.3.20.jar
+   file name: spring-jdbc-5.3.xx.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-jdbc@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--Domibus does not use disallowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
     </suppress>
 
     <suppress>
         <notes><![CDATA[
-   file name: spring-test-5.3.20.jar
+   file name: spring-test-5.3.xx.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-test@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--Used in testing environment-->
+        <cve>CVE-2024-38820</cve>
+        <cve>CVE-2024-38808</cve>
     </suppress>
 
     <suppress>
         <notes><![CDATA[
-   file name: spring-beans-5.3.20.jar
+   file name: spring-beans-5.3.xx.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-beans@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--Domibus does not use disallowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
     </suppress>
 
     <suppress>
         <notes><![CDATA[
-   file name: spring-webmvc-5.3.20.jar
+   file name: spring-webmvc-5.3.xx.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-webmvc@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--Not affecting Domibus since WebMvc.fn and Webflux.fn are not used-->
+        <vulnerabilityName>CVE-2024-38816</vulnerabilityName>
+        <!--Domibus does not use disallowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
     </suppress>
 
     <suppress>
         <notes><![CDATA[
-   file name: spring-context-5.3.20.jar
+   file name: spring-context-5.3.xx.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-context@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
-    </suppress>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
+        <!--Domibus does not use disallowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
+        <!--Domibus does not use disallowedFields-->
+        <vulnerabilityName>CVE-2025-22233</vulnerabilityName>
 
+    </suppress>
     <suppress>
         <notes><![CDATA[
-   file name: spring-messaging-5.3.20.jar
+   file name: spring-context-support-5.3.xx.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-context\-support@.*$</packageUrl>
+        <!--Domibus does not use disallowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: spring-messaging-5.3.xx.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-messaging@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
+        <!--the SpEL are prepared internally and don't come from an external source, so the impact is low-->
+        <cve>CVE-2024-38808</cve>
+        <!--Domibus does not use disallowedFields in DataBinder-->
+        <cve>CVE-2024-38820</cve>
     </suppress>
 
     <suppress>
@@ -376,21 +449,17 @@
         <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-expression@.*$</packageUrl>
         <cve>CVE-2016-1000027</cve>
     </suppress>
-
     <suppress>
         <notes><![CDATA[
-   file name: spring-context-support-5.3.20.jar
-   ]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-context\-support@.*$</packageUrl>
-        <cve>CVE-2016-1000027</cve>
-    </suppress>
-
-    <suppress>
-        <notes><![CDATA[
-   file name: activemq-broker-5.16.5.jar
+   file name: activemq-broker-5.16.x.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.activemq/activemq\-broker@.*$</packageUrl>
         <vulnerabilityName>CVE-2015-3208</vulnerabilityName>
+        <!-- affects only when using the ActiveMQ broker without mutula TLS. Although the default configuration of the ActiveMQ broker in Domibus
+         does not use mutual TLS, in production environments it is usually configured with TLS and therefore the probability of the vulnerability affecting is low -->
+        <cve>CVE-2025-27533</cve>
+        <!--Domibus is configured to use OpenWire transport protocol not MQTT for ActiveMQ-->
+        <cve>CVE-2025-66168</cve>
     </suppress>
 
     <suppress>
@@ -411,6 +480,8 @@
         <vulnerabilityName>CVE-2020-5408</vulnerabilityName>
         <!--Domibus does not use Spring Webflux-->
         <cve>CVE-2023-34034</cve>
+        <!-- Probability is very low since the vulnerability is manifesting when passwords are above 72 characters and then the first 72 characters must be identical -->
+        <vulnerabilityName>CVE-2025-22228</vulnerabilityName>
     </suppress>
 
     <suppress>
@@ -467,6 +538,8 @@
         <cve>CVE-2023-40167</cve>
         <cve>CVE-2023-36479</cve>
         <cve>CVE-2023-44487</cve>
+        <cve>CVE-2024-6763</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -511,11 +584,13 @@
     </suppress>
     <suppress>
         <notes><![CDATA[
-   file name: cxf-core-3.4.6.jar
+   file name: cxf-core-3.x.x.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-core@.*$</packageUrl>
         <vulnerabilityName>CVE-2022-46363</vulnerabilityName>
         <cve>CVE-2022-46364</cve>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
+        <cve>CVE-2025-48795</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -582,6 +657,8 @@
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/commons\-lang/commons\-lang@.*$</packageUrl>
         <cve>CVE-2021-37533</cve>
+        <!-- ClassUtils.getClass(...) is used only in ClassUtilImpl which is used in the testing environment -->
+        <vulnerabilityName>CVE-2025-48924</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -589,6 +666,14 @@
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.commons/commons\-lang3@.*$</packageUrl>
         <cve>CVE-2021-37533</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: commons-lang3-3.x.x.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.commons/commons\-lang3@.*$</packageUrl>
+        <!-- ClassUtils.getClass(...) is used only in ClassUtilImpl which is used in the testing environment -->
+        <vulnerabilityName>CVE-2025-48924</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -704,12 +789,131 @@
     </suppress>
     <suppress>
         <notes><![CDATA[
-   file name: cxf-rt-bindings-soap-3.4.10.jar
+   file name: @angular/platform-server:16.2.12
+   ]]></notes>
+        <packageUrl regex="true">^pkg:npm/%40angular%2Fplatform-server@.*$</packageUrl>
+        <!--The srr functionality is not used in Domibus-->
+        <vulnerabilityName>GHSA-68x2-mx4q-78m7</vulnerabilityName>
+    </suppress>
+
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-bindings-soap-3.x.x.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-bindings\-soap@.*$</packageUrl>
         <!-- According to AS4 profile, Domibus must use https, the bug reproduces on http. More, Domibus uses Soap 1.2, the vulnerabilities is reported on Apache SOAP version 2.2 and later versions. -->
         <cve>CVE-2022-40705</cve>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
+        <cve>CVE-2025-48795</cve>
     </suppress>
+
+    <!-- To be removed after CXF vulneravility CVE-2025-48795 is fixed by upgrading CXF to 3.5.11+ -->
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-wsdl-3.5.x.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-wsdl@.*$</packageUrl>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
+        <cve>CVE-2025-48795</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-ws-addr-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-ws\-addr@.*$</packageUrl>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
+        <cve>CVE-2025-48795</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-security-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-security@.*$</packageUrl>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
+        <cve>CVE-2025-48795</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-ws-policy-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-ws\-policy@.*$</packageUrl>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
+        <cve>CVE-2025-48795</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-ws-security-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-ws\-security@.*$</packageUrl>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
+        <cve>CVE-2025-48795</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-bindings-xml-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-bindings\-xml@.*$</packageUrl>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
+        <cve>CVE-2025-48795</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-security-saml-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-security\-saml@.*$</packageUrl>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
+        <cve>CVE-2025-48795</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-frontend-jaxws-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-frontend\-jaxws@.*$</packageUrl>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
+        <cve>CVE-2025-48795</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-frontend-simple-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-frontend\-simple@.*$</packageUrl>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
+        <cve>CVE-2025-48795</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-transports-http-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-transports\-http@.*$</packageUrl>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
+        <cve>CVE-2025-48795</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-databinding-jaxb-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-databinding\-jaxb@.*$</packageUrl>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
+        <cve>CVE-2025-48795</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-features-logging-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-features\-logging@.*$</packageUrl>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
+        <cve>CVE-2025-48795</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-transports-local-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf\-rt\-transports\-local@.*$</packageUrl>
+        <!--Domibus addressed the issue by setting log level of CXF to ERROR-->
+        <cve>CVE-2025-48795</cve>
+    </suppress>
+
+    <!-- End To be removed after CXF vulneravility CVE-2025-48795 is fixed by upgrading CXF to 3.5.11+ -->
     <suppress>
         <notes><![CDATA[
    file name: json-xxx-yyy.jar
@@ -732,11 +936,13 @@
 
     <suppress>
         <notes><![CDATA[
-   file name: commons-fileupload-1.4.jar
+   file name: commons-fileupload-1.x.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/commons\-fileupload/commons\-fileupload@.*$</packageUrl>
         <!-- Domibus limits the max upload size based on the property domibus.file.upload.maxSize -->
         <cve>CVE-2023-24998</cve>
+        <!--The user has to be authenticated to upload files, so the impact is low -->
+        <vulnerabilityName>CVE-2025-48976</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -747,6 +953,8 @@
         <cve>CVE-2022-45688</cve>
         <!--Domibus receives json strings only from controlled environment -->
         <cve>CVE-2023-5072</cve>
+        <!--Domibus receives json strings only from controlled environment -->
+        <vulnerabilityName>CVE-2025-52999</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -855,6 +1063,7 @@
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-server@.*$</packageUrl>
         <!--Used in testing environment-->
         <cve>CVE-2024-6763</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -864,14 +1073,7 @@
         <!--Used in testing environment-->
         <vulnerabilityName>CVE-2024-9823</vulnerabilityName>
         <cve>CVE-2024-6763</cve>
-    </suppress>
-    <suppress>
-        <notes><![CDATA[
-   file name: spring-core-5.3.34.jar
-   ]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-core@.*$</packageUrl>
-        <!-- Domibus does not use disallowedFields in DataBinder-->
-        <cve>CVE-2024-38820</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -882,6 +1084,8 @@
         <vulnerabilityName>CVE-2024-38808</vulnerabilityName>
         <!-- Domibus does not use disallowedFields in DataBinder-->
         <cve>CVE-2024-38820</cve>
+        <!-- Does not affect since the url used for earchiving is formed inside Domibus-->
+        <cve>CVE-2024-22259</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -903,33 +1107,34 @@
     </suppress>
     <suppress>
         <notes><![CDATA[
-   file name: spring-web-5.3.34.jar
-   ]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-web@.*$</packageUrl>
-        <!--ETags are not used in Domibus-->
-        <vulnerabilityName>CVE-2024-38809</vulnerabilityName>
-        <!-- Domibus does not have Spring MVC Controller methods having a parameter annotated with with @RequestBody byte[] -->
-        <vulnerabilityName>CVE-2024-38828</vulnerabilityName>
-        <!-- Domibus does not use disallowedFields in DataBinder-->
-        <cve>CVE-2024-38820</cve>
-    </suppress>
-    <suppress>
-        <notes><![CDATA[
-   file name: spring-webmvc-5.3.34.jar
-   ]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-webmvc@.*$</packageUrl>
-        <!--Not affecting Domibus since WebMvc.fn and Webflux.fn are not used-->
-        <vulnerabilityName>CVE-2024-38816</vulnerabilityName>
-        <!--Domibus does not use disallowedFields in DataBinder-->
-        <cve>CVE-2024-38820</cve>
-    </suppress>
-    <suppress>
-        <notes><![CDATA[
-   file name: tomcat-embed-core-9.0.86.jar
+   file name: tomcat-embed-core-9.0.xx.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.tomcat\.embed/tomcat\-embed\-core@.*$</packageUrl>
         <!--Used in testing environment-->
         <cve>CVE-2024-38286</cve>
+        <cve>CVE-2025-24813</cve>
+        <cve>CVE-2025-31651</cve>
+        <cve>CVE-2025-31650</cve>
+        <cve>CVE-2024-52316</cve>
+        <vulnerabilityName>CVE-2025-46701</vulnerabilityName>
+        <cve>CVE-2024-34750</cve>
+        <vulnerabilityName>CVE-2025-48988</vulnerabilityName>
+        <vulnerabilityName>CVE-2025-49125</vulnerabilityName>
+        <cve>CVE-2024-50379</cve>
+        <cve>CVE-2024-54677</cve>
+        <cve>CVE-2025-49124</cve>
+        <cve>CVE-2024-56337</cve>
+        <cve>CVE-2025-52434</cve>
+        <cve>CVE-2025-52520</cve>
+        <cve>CVE-2025-53506</cve>
+        <cve>CVE-2025-48989</cve>
+        <cve>CVE-2025-55668</cve>
+        <cve>CVE-2025-55754</cve>
+        <cve>CVE-2025-55752</cve>
+        <cve>CVE-2025-61795</cve>
+        <cve>CVE-2025-66614</cve>
+        <cve>CVE-2026-24734</cve>
+        <cve>CVE-2026-24733</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -948,6 +1153,7 @@
         <vulnerabilityName>CVE-2024-45801</vulnerabilityName>
         <vulnerabilityName>CVE-2024-47875</vulnerabilityName>
         <vulnerabilityName>CVE-2024-48910</vulnerabilityName>
+        <vulnerabilityName>CVE-2025-26791</vulnerabilityName>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -966,22 +1172,38 @@
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-io@.*$</packageUrl>
         <!--Used in testing environment-->
         <cve>CVE-2024-6763</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
-   file name: spring-tx-5.3.34.jar
-   ]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-tx@.*$</packageUrl>
-        <!-- Domibus does not use disallowedFields in DataBinder-->
-        <cve>CVE-2024-38820</cve>
-    </suppress>
-    <suppress>
-        <notes><![CDATA[
-   file name: tomcat-embed-websocket-9.0.86.jar
+   file name: tomcat-embed-websocket-9.0.xx.jar
    ]]></notes>
         <packageUrl regex="true">^pkg:maven/org\.apache\.tomcat\.embed/tomcat\-embed\-websocket@.*$</packageUrl>
         <!--Used in testing environment-->
         <cve>CVE-2024-38286</cve>
+        <cve>CVE-2025-24813</cve>
+        <cve>CVE-2025-31651</cve>
+        <cve>CVE-2025-31650</cve>
+        <cve>CVE-2024-52316</cve>
+        <cve>CVE-2024-34750</cve>
+        <cve>CVE-2024-50379</cve>
+        <cve>CVE-2024-54677</cve>
+        <cve>CVE-2025-46701</cve>
+        <cve>CVE-2025-48988</cve>
+        <cve>CVE-2025-49124</cve>
+        <cve>CVE-2025-49125</cve>
+        <cve>CVE-2024-56337</cve>
+        <cve>CVE-2025-52434</cve>
+        <cve>CVE-2025-52520</cve>
+        <cve>CVE-2025-53506</cve>
+        <cve>CVE-2025-48989</cve>
+        <cve>CVE-2025-55668</cve>
+        <cve>CVE-2025-55754</cve>
+        <cve>CVE-2025-55752</cve>
+        <cve>CVE-2025-61795</cve>
+        <cve>CVE-2025-66614</cve>
+        <cve>CVE-2026-24734</cve>
+        <cve>CVE-2026-24733</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1000,14 +1222,7 @@
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-xml@.*$</packageUrl>
         <!--Used in testing environment-->
         <cve>CVE-2024-6763</cve>
-    </suppress>
-    <suppress>
-        <notes><![CDATA[
-   file name: spring-aop-5.3.34.jar
-   ]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-aop@.*$</packageUrl>
-        <!--Domibus does not use disallowedFields in DataBinder-->
-        <cve>CVE-2024-38820</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1016,14 +1231,7 @@
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-http@.*$</packageUrl>
         <!--Used in testing environment-->
         <cve>CVE-2024-6763</cve>
-    </suppress>
-    <suppress>
-        <notes><![CDATA[
-   file name: spring-jcl-5.3.34.jar
-   ]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-jcl@.*$</packageUrl>
-        <!--Domibus does not use disallowedFields in DataBinder-->
-        <cve>CVE-2024-38820</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1032,14 +1240,7 @@
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-util@.*$</packageUrl>
         <!--Used in testing environment-->
         <cve>CVE-2024-6763</cve>
-    </suppress>
-    <suppress>
-        <notes><![CDATA[
-   file name: spring-jms-5.3.34.jar
-   ]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-jms@.*$</packageUrl>
-        <!--Domibus does not use disallowedFields in DataBinder-->
-        <cve>CVE-2024-38820</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1048,14 +1249,7 @@
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-client@.*$</packageUrl>
         <!--Used in testing environment-->
         <cve>CVE-2024-6763</cve>
-    </suppress>
-    <suppress>
-        <notes><![CDATA[
-   file name: spring-orm-5.3.34.jar
-   ]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-orm@.*$</packageUrl>
-        <!--Domibus does not use disallowedFields in DataBinder-->
-        <cve>CVE-2024-38820</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1064,14 +1258,7 @@
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-webapp@.*$</packageUrl>
         <!--Used in testing environment-->
         <cve>CVE-2024-6763</cve>
-    </suppress>
-    <suppress>
-        <notes><![CDATA[
-   file name: spring-jdbc-5.3.34.jar
-   ]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-jdbc@.*$</packageUrl>
-        <!--Domibus does not use disallowedFields in DataBinder-->
-        <cve>CVE-2024-38820</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1080,14 +1267,7 @@
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-servlet@.*$</packageUrl>
         <!--Used in testing environment-->
         <cve>CVE-2024-6763</cve>
-    </suppress>
-    <suppress>
-        <notes><![CDATA[
-   file name: spring-test-5.3.34.jar
-   ]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-test@.*$</packageUrl>
-        <!--Used in testing environment-->
-        <cve>CVE-2024-38820</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1096,14 +1276,7 @@
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-security@.*$</packageUrl>
         <!--Used in testing environment-->
         <cve>CVE-2024-6763</cve>
-    </suppress>
-    <suppress>
-        <notes><![CDATA[
-   file name: spring-beans-5.3.34.jar
-   ]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-beans@.*$</packageUrl>
-        <!--Domibus does not use disallowedFields in DataBinder-->
-        <cve>CVE-2024-38820</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1112,30 +1285,7 @@
         <packageUrl regex="true">^pkg:maven/org\.eclipse\.jetty/jetty\-continuation@.*$</packageUrl>
         <!--Used in testing environment-->
         <cve>CVE-2024-6763</cve>
-    </suppress>
-    <suppress>
-        <notes><![CDATA[
-   file name: spring-context-5.3.34.jar
-   ]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-context@.*$</packageUrl>
-        <!--Domibus does not use disallowedFields in DataBinder-->
-        <cve>CVE-2024-38820</cve>
-    </suppress>
-    <suppress>
-        <notes><![CDATA[
-   file name: spring-messaging-5.3.34.jar
-   ]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-messaging@.*$</packageUrl>
-        <!--Domibus does not use disallowedFields in DataBinder-->
-        <cve>CVE-2024-38820</cve>
-    </suppress>
-    <suppress>
-        <notes><![CDATA[
-   file name: spring-context-support-5.3.34.jar
-   ]]></notes>
-        <packageUrl regex="true">^pkg:maven/org\.springframework/spring\-context\-support@.*$</packageUrl>
-        <!--Domibus does not use disallowedFields in DataBinder-->
-        <cve>CVE-2024-38820</cve>
+        <cve>CVE-2024-9823</cve>
     </suppress>
     <suppress>
         <notes><![CDATA[
@@ -1146,5 +1296,356 @@
         <vulnerabilityName>CVE-2024-12798</vulnerabilityName>
         <!-- An external DTD file has to be provided (https://github.com/qos-ch/logback/commit/5f05041cba4c4ac0a62748c5c527a2da48999f2d)- scoring is low-->
         <vulnerabilityName>CVE-2024-12801</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: commons-vfs2-2.9.0.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.commons/commons\-vfs2@.*$</packageUrl>
+        <!-- FSPlugin is used and administered in a controlled environment therefore the file path is not a parameter received from outside -->
+        <vulnerabilityName>CVE-2025-27553</vulnerabilityName>
+        <!-- Domibus does not log passwords -->
+        <vulnerabilityName>CVE-2025-30474</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: activemq-client-5.16.x.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.activemq/activemq\-client@.*$</packageUrl>
+        <!--Domibus and JMS plugin reside on the same server-->
+        <vulnerabilityName>CVE-2025-27533</vulnerabilityName>
+        <!--Domibus is configured to use OpenWire transport protocol not MQTT for ActiveMQ-->
+        <cve>CVE-2025-66168</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: activemq-kahadb-store-5.16.x.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.activemq/activemq\-kahadb\-store@.*$</packageUrl>
+        <!-- affects only when using the ActiveMQ broker without mutula TLS. Although the default configuration of the ActiveMQ broker in Domibus
+         does not use mutual TLS, in production environments it is usually configured with TLS and therefore the probability of the vulnerability affecting is low -->
+        <cve>CVE-2025-27533</cve>
+        <!--Domibus is configured to use OpenWire transport protocol not MQTT for ActiveMQ-->
+        <cve>CVE-2025-66168</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: activemq-openwire-legacy-5.16.x.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.activemq/activemq\-openwire\-legacy@.*$</packageUrl>
+        <!--Domibus and JMS plugin reside on the same server-->
+        <vulnerabilityName>CVE-2025-27533</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: commons-beanutils-1.9.4.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/commons\-beanutils/commons\-beanutils@.*$</packageUrl>
+        <!-- The vulnerability is related to the BeanUtilsBean.getPropertyUtils().getPropertyDescriptors() method, which is not used in Domibus,
+        pom dependency removed in future versions -->
+        <vulnerabilityName>CVE-2025-48734</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: activemq-jaas-5.16.x.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.activemq/activemq\-jaas@.*$</packageUrl>
+        <!-- affects only when using the ActiveMQ broker without mutual TLS. Although the default configuration of the ActiveMQ broker in Domibus
+        does not use mutual TLS, in production environments it is usually configured with TLS and therefore the probability of the vulnerability affecting is low -->
+        <cve>CVE-2025-27533</cve>
+        <!--Domibus is configured to use OpenWire transport protocol not MQTT for ActiveMQ-->
+        <cve>CVE-2025-66168</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: bcpkix-jdk18on-1.78.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.bouncycastle/bcpkix-jdk18on@.*$</packageUrl>
+        <!-- not used by Domibus -->
+        <vulnerabilityName>CVE-2025-8916</vulnerabilityName>
+    </suppress>
+
+    <!-- CXF start - remove when CXF is updated to at least 3.6.8-->
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-core-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf-core@.*$</packageUrl>
+        <!-- Domibus does not configure CXF to use a JMS broker, using instead HTTP as a transport layer  -->
+        <cve>CVE-2025-48913</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-wsdl-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf-rt-wsdl@.*$</packageUrl>
+        <!-- Domibus does not configure CXF to use a JMS broker, using instead HTTP as a transport layer  -->
+        <cve>CVE-2025-48913</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-ws-addr-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf-rt-ws-addr@.*$</packageUrl>
+        <!-- Domibus does not configure CXF to use a JMS broker, using instead HTTP as a transport layer  -->
+        <cve>CVE-2025-48913</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-security-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf-rt-security@.*$</packageUrl>
+        <!-- Domibus does not configure CXF to use a JMS broker, using instead HTTP as a transport layer  -->
+        <cve>CVE-2025-48913</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-ws-policy-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf-rt-ws-policy@.*$</packageUrl>
+        <!-- Domibus does not configure CXF to use a JMS broker, using instead HTTP as a transport layer  -->
+        <cve>CVE-2025-48913</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-ws-security-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf-rt-ws-security@.*$</packageUrl>
+        <!-- Domibus does not configure CXF to use a JMS broker, using instead HTTP as a transport layer  -->
+        <cve>CVE-2025-48913</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-bindings-xml-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf-rt-bindings-xml@.*$</packageUrl>
+        <!-- Domibus does not configure CXF to use a JMS broker, using instead HTTP as a transport layer  -->
+        <cve>CVE-2025-48913</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-security-saml-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf-rt-security-saml@.*$</packageUrl>
+        <!-- Domibus does not configure CXF to use a JMS broker, using instead HTTP as a transport layer  -->
+        <cve>CVE-2025-48913</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-frontend-jaxws-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf-rt-frontend-jaxws@.*$</packageUrl>
+        <!-- Domibus does not configure CXF to use a JMS broker, using instead HTTP as a transport layer  -->
+        <cve>CVE-2025-48913</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-frontend-jaxws-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf-rt-frontend-jaxws@.*$</packageUrl>
+        <!-- Domibus does not configure CXF to use a JMS broker, using instead HTTP as a transport layer  -->
+        <cve>CVE-2025-48913</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-frontend-simple-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf-rt-frontend-simple@.*$</packageUrl>
+        <!-- Domibus does not configure CXF to use a JMS broker, using instead HTTP as a transport layer  -->
+        <cve>CVE-2025-48913</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-transports-http-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf-rt-transports-http@.*$</packageUrl>
+        <!-- Domibus does not configure CXF to use a JMS broker, using instead HTTP as a transport layer  -->
+        <cve>CVE-2025-48913</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-databinding-jaxb-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf-rt-databinding-jaxb@.*$</packageUrl>
+        <!-- Domibus does not configure CXF to use a JMS broker, using instead HTTP as a transport layer  -->
+        <cve>CVE-2025-48913</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-features-logging-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf-rt-features-logging@.*$</packageUrl>
+        <!-- Domibus does not configure CXF to use a JMS broker, using instead HTTP as a transport layer  -->
+        <cve>CVE-2025-48913</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-features-metrics-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf-rt-features-metrics@.*$</packageUrl>
+        <!-- Domibus does not configure CXF to use a JMS broker, using instead HTTP as a transport layer  -->
+        <cve>CVE-2025-48913</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-transports-local-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf-rt-transports-local@.*$</packageUrl>
+        <!-- Domibus does not configure CXF to use a JMS broker, using instead HTTP as a transport layer  -->
+        <cve>CVE-2025-48913</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-spring-boot-autoconfigure-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf-spring-boot-autoconfigure@.*$</packageUrl>
+        <!-- Domibus does not configure CXF to use a JMS broker, using instead HTTP as a transport layer  -->
+        <cve>CVE-2025-48913</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-spring-boot-starter-jaxws-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf-spring-boot-starter-jaxws@.*$</packageUrl>
+        <!-- Domibus does not configure CXF to use a JMS broker, using instead HTTP as a transport layer  -->
+        <cve>CVE-2025-48913</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: cxf-rt-bindings-soap-3.5.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.cxf/cxf-rt-bindings-soap@.*$</packageUrl>
+        <!-- Domibus does not configure CXF to use a JMS broker, using instead HTTP as a transport layer  -->
+        <cve>CVE-2025-48913</cve>
+    </suppress>
+
+    <!-- CXF end - remove when CXF is updated to at least 3.6.8-->
+
+    <suppress>
+        <notes><![CDATA[
+   file name: brace-expansion:1.1.11
+   ]]></notes>
+        <packageUrl regex="true">^pkg:npm/brace-expansion@.*$</packageUrl>
+        <!-- Exploitation complexity is high, vulnearability is rating is low -->
+        <vulnerabilityName>CVE-2025-5889</vulnerabilityName>
+        <vulnerabilityName>GHSA-v6h2-p8h4-qcjw</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: spring-core-5.3.34.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework/spring-core@.*$</packageUrl>
+        <!-- Domibus is not deployed on non compliant Servlet containers(supported ones are Tomcat, Wildfly,Weblogic) -->
+        <vulnerabilityName>CVE-2025-41242</vulnerabilityName>
+        <!--Functionality currently not used in this version of Domibus-->
+        <vulnerabilityName>CVE-2025-41249</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: spring-web-5.3.34.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.springframework/spring-web@.*$</packageUrl>
+        <!--Functionality currently not used in this version of Domibus-->
+        <vulnerabilityName>CVE-2025-41249</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: tika-core-2.4.1.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.tika/tika-core@.*$</packageUrl>
+        <!-- Domibus does not use the tika-parser-pdf-module -->
+        <!-- Domibus uses tika just for MIME type detection, not document parsing and the vulnerability manifests in the pdf parsing modules -->
+        <cve>CVE-2025-54988</cve>
+        <cve>CVE-2025-66516</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: @angular/common:16.2.12
+   ]]></notes>
+        <packageUrl regex="true">^pkg:npm/%40angular%2Fcommon@.*$</packageUrl>
+        <!-- Domibus does not use a protocol-relative URLs -->
+        <vulnerabilityName>GHSA-58c5-g7wp-6w37</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: @angular/compiler:16.2.12
+   ]]></notes>
+        <packageUrl regex="true">^pkg:npm/%40angular%2Fcompiler@.*$</packageUrl>
+        <!-- Domibus does not use SVG Script Attributes -->
+        <vulnerabilityName>GHSA-jrmj-c5cx-3cw6</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: @angular/compiler:16.2.12
+   ]]></notes>
+        <packageUrl regex="true">^pkg:npm/%40angular%2Fcompiler@.*$</packageUrl>
+        <!-- Domibus does not use SVG Animation, SVG URL and MathML Attributes -->
+        <vulnerabilityName>GHSA-v4hv-rgfq-gp49</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: @angular/core:16.2.12
+   ]]></notes>
+        <packageUrl regex="true">^pkg:npm/%40angular%2Fcore@.*$</packageUrl>
+        <!-- Domibus does not use SVG Script Attributes -->
+        <vulnerabilityName>GHSA-jrmj-c5cx-3cw6</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: log4j-api-2.13.3.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/org\.apache\.logging\.log4j/log4j-api@.*$</packageUrl>
+        <!-- Used in testing environment only -->
+        <cve>CVE-2025-68161</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: lodash:4.17.21
+   ]]></notes>
+        <packageUrl regex="true">^pkg:npm/lodash@.*$</packageUrl>
+        <!-- Vulnerabilities are server-side related when running on a nodejs server, but Domibus uses a Java server -->
+        <vulnerabilityName>GHSA-xxjr-mmjv-4gpg</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: tar:6.2.1
+   ]]></notes>
+        <packageUrl regex="true">^pkg:npm/tar@.*$</packageUrl>
+        <!-- Vulnerabilities are server-side related when running on a nodejs server, but Domibus uses a Java server -->
+        <vulnerabilityName>GHSA-r6q2-hw4h-h46w</vulnerabilityName>
+        <vulnerabilityName>GHSA-8qq5-rm4j-mr97</vulnerabilityName>
+        <vulnerabilityName>GHSA-34x7-hfp2-rc4v</vulnerabilityName>
+        <vulnerabilityName>GHSA-83g3-92jg-28cx</vulnerabilityName>
+        <vulnerabilityName>GHSA-qffp-2rhf-9h96</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: minimatch:3.0.5
+   ]]></notes>
+        <packageUrl regex="true">^pkg:npm/minimatch@.*$</packageUrl>
+        <!-- Vulnerabilities are server-side related when running on a nodejs server, but Domibus uses a Java server -->
+        <vulnerabilityName>GHSA-3ppc-4f35-3m26</vulnerabilityName>
+        <vulnerabilityName>GHSA-23c5-xmqv-rm74</vulnerabilityName>
+        <vulnerabilityName>GHSA-7r86-cg39-jmmj</vulnerabilityName>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: domibus-angular-5.0.10.jar
+   ]]></notes>
+        <packageUrl regex="true">^pkg:maven/eu\.domibus/domibus-angular@.*$</packageUrl>
+        <!-- Domibus does not use SVG Animation, SVG URL and MathML Attributes -->
+        <cve>CVE-2025-66412</cve>
+        <!-- Domibus does not use SVG Script Attributes -->
+        <cve>CVE-2026-22610</cve>
+        <!-- Domibus Admin Console is not internationalized -->
+        <cve>CVE-2026-27970</cve>
+    </suppress>
+    <suppress>
+        <notes><![CDATA[
+   file name: @angular/core:16.2.12
+   ]]></notes>
+        <packageUrl regex="true">^pkg:npm/%40angular%2Fcore@.*$</packageUrl>
+        <!-- Domibus Admin Console is not internationalized -->
+        <vulnerabilityName>GHSA-prjf-86w9-mfqv</vulnerabilityName>
     </suppress>
 </suppressions>

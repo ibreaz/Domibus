@@ -82,6 +82,8 @@
         <dss.version>5.11</dss.version>
         <tomcat-embed.version>9.0.86</tomcat-embed.version>
         <json-smart.version>2.4.6</json-smart.version>
+        <!-- Added in order to fix CVE-2026-27727, please remove after the quartz library is updated and does not bring the vulnerable transitive demendency to mchange-commons-java versions < 0.4.0 -->
+        <mchange-commons-java.version>0.4.0</mchange-commons-java.version>
 
         <!-- Sonar properties -->
         <sonar.binaries>target/classes</sonar.binaries>
@@ -1133,6 +1135,13 @@
                 <groupId>javax.ws.rs</groupId>
                 <artifactId>javax.ws.rs-api</artifactId>
                 <version>${javax.ws.rs-api.version}</version>
+            </dependency>
+
+            <!-- Added in order to fix CVE-2026-27727, please remove after the quartz library is updated and does not bring the vulnerable transitive demendency to mchange-commons-java versions < 0.4.0 -->
+            <dependency>
+                <groupId>com.mchange</groupId>
+                <artifactId>mchange-commons-java</artifactId>
+                <version>${mchange-commons-java.version}</version>
             </dependency>
 
             <!-- Maven Enforcer -->

@@ -1,6 +1,7 @@
 package eu.domibus.core.message.validation;
 
 import eu.domibus.AbstractTomcatTestIT;
+import eu.domibus.api.message.validation.PayloadValidationMode;
 import eu.domibus.api.message.validation.UserMessageValidatorSpiService;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.PartInfo;
@@ -80,7 +81,7 @@ public class UserMessageValidatorSpiServiceTestIT extends AbstractTomcatTestIT {
         // draft placeholder: metadata exists but binary content not uploaded yet
         partInfoList.get(0).setPayloadDatahandler(null);
 
-        userMessageValidatorSpiService.validateDraft(userMessage, partInfoList);
+        userMessageValidatorSpiService.validate(userMessage, partInfoList, PayloadValidationMode.DRAFT);
 
         assertEquals(0, userMessageValidatorSpiMock.getValidateUserMessageInvocations());
         assertEquals(1, userMessageValidatorSpiMock.getValidateDraftUserMessageInvocations());

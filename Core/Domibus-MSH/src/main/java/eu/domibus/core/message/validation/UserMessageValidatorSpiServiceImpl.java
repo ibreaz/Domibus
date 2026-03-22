@@ -1,6 +1,7 @@
 package eu.domibus.core.message.validation;
 
 import eu.domibus.api.message.compression.DecompressionDataSource;
+import eu.domibus.api.message.validation.PayloadValidationMode;
 import eu.domibus.api.message.validation.UserMessageValidatorSpiService;
 import eu.domibus.api.message.validation.UserMessageValidatorServiceDelegate;
 import eu.domibus.api.model.PartInfo;
@@ -53,16 +54,14 @@ public class UserMessageValidatorSpiServiceImpl implements UserMessageValidatorS
 
     @Override
     public void validate(UserMessage userMessage, List<PartInfo> partInfoList) {
-        final eu.domibus.api.usermessage.domain.UserMessage userMessageModel = convertUserMessage(userMessage, partInfoList);
-
-        userMessageValidatorServiceDelegate.validate(userMessageModel);
+        validate(userMessage, partInfoList, PayloadValidationMode.COMPLETE);
     }
 
     @Override
-    public void validateDraft(UserMessage userMessage, List<PartInfo> partInfoList) {
+    public void validate(UserMessage userMessage, List<PartInfo> partInfoList, PayloadValidationMode validationMode) {
         final eu.domibus.api.usermessage.domain.UserMessage userMessageModel = convertUserMessage(userMessage, partInfoList);
 
-        userMessageValidatorServiceDelegate.validateDraft(userMessageModel);
+        userMessageValidatorServiceDelegate.validate(userMessageModel, validationMode);
     }
 
     protected PayloadInfo createPayloadInfo(List<PartInfo> partInfoList) {

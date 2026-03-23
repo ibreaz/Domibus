@@ -1,3 +1,5 @@
+Domibus 5.0.11
+- Applied security patches to address known vulnerabilities
 Domibus 5.0.10
 - Upgrade CXF to the latest compatible version
 Domibus 5.0.9

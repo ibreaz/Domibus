@@ -1,4 +1,8 @@
 # Domibus upgrade information
+## Domibus 5.0.11 (from 5.0.10)
+                - Replace the Domibus war and the default plugin(s) config file(s), property file(s) and jar(s)
+                - Replace the default dss extension jar into "/domibus/conf/domibus/extensions/lib"
+                - No sql updates on the database schemas for both mysql and oracle
 ## Domibus 5.0.10 (from 5.0.9)
                 - Replace the Domibus war and the default plugin(s) config file(s), property file(s) and jar(s)
                 - Replace the default dss extension jar into "/domibus/conf/domibus/extensions/lib"

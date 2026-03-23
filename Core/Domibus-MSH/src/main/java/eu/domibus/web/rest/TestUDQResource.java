@@ -116,6 +116,6 @@ public class TestUDQResource {
             jmsManager.sendMessageToQueue(message, "jms/domibus.udq.poc.queue");
         }
 
-        return "testUDQ endpoint called successfully. 1000 messages produced.\n";
+        return "testUDQ endpoint called successfully. 100 messages produced.\n";
     }
 }

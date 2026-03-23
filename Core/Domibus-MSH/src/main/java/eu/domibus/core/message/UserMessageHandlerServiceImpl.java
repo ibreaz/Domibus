@@ -4,6 +4,7 @@ import com.codahale.metrics.MetricRegistry;
 import eu.domibus.api.ebms3.model.mf.Ebms3MessageFragmentType;
 import eu.domibus.api.ebms3.model.mf.Ebms3MessageHeaderType;
 import eu.domibus.api.message.UserMessageException;
+import eu.domibus.api.messaging.MessageNotFoundException;
 import eu.domibus.api.model.*;
 import eu.domibus.api.model.splitandjoin.MessageFragmentEntity;
 import eu.domibus.api.model.splitandjoin.MessageGroupEntity;
@@ -46,6 +47,7 @@ import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.UnexpectedRollbackException;
 import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.persistence.PersistenceException;
@@ -184,6 +186,12 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
             } else {
                 throw e;
             }
+        } catch (UnexpectedRollbackException e) {
+            if (isDuplicateUserMessage(userMessage)) {
+                LOG.warn("Incoming user message is a duplicate", e);
+            } else {
+                throw e;
+            }
         }
 
         userMessageContextKeyProvider.setKeyOnTheCurrentMessage(UserMessage.USER_MESSAGE_DUPLICATE_KEY, "true");
@@ -206,6 +214,18 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
                 .refToMessageId(userMessage.getMessageId())
                 .mshRole(MSHRole.RECEIVING)
                 .build();
+    }
+
+    private boolean isDuplicateUserMessage(UserMessage userMessage) {
+        boolean isDuplicateUserMessage = false;
+        try {
+            userMessageService.getByMessageId(userMessage.getMessageId());
+            isDuplicateUserMessage = true;
+            LOG.debug("Message [{}] is duplicate.", userMessage.getMessageId());
+        } catch (MessageNotFoundException e) {
+            LOG.debug("Message [{}] is not a duplicate.", userMessage.getMessageId());
+        }
+        return isDuplicateUserMessage;
     }
 
     @Transactional

@@ -20,6 +20,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
 import org.quartz.SchedulerException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -163,7 +164,15 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
             } else {
                 LOG.debug("[restoreFailedMessage]:Message:[{}] add lock", messageId);
                 String toPartyIdentifier = userMessage.getPartyInfo().getToParty();
-                pullMessageService.addPullMessageLock(userMessage, toPartyIdentifier, pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg()), userMessageLog);
+                try {
+                    pullMessageService.addPullMessageLock(userMessage, toPartyIdentifier, pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg()), userMessageLog);
+                } catch(DataIntegrityViolationException e) {
+                    LOG.info("[restoreFailedMessage]: Clear existing lock for message [{}]", messageId);
+                    pullMessageService.deletePullMessageLock(messageId);
+
+                    LOG.debug("[restoreFailedMessage]: Message [{}] retry adding lock", messageId);
+                    pullMessageService.addPullMessageLock(userMessage, toPartyIdentifier, pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg()), userMessageLog);
+                }
             }
             LOG.businessInfo(BUS_MESSAGE_RESTORED_SUCCESS);
         } finally {

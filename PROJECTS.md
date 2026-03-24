@@ -166,26 +166,26 @@ The **top-level WebLogic deployment module**. Assembles and packages the complet
 ## Dependency Graph (Internal)
 
 ```
-domibus-logging  ◄─────────────────────────────────────────────────────┐
-domibus-ext-model  ◄──────────────────────────────────────────────┐    │
-domibus-api  (→ logging)  ◄───────────────────────────────────┐   │    │
-domibus-MSH-spi  (→ ext-model)  ◄─────────────────────────┐   │   │    │
-domibus-iam-spi  (→ ext-model)  ◄──────────────────────┐   │   │   │    │
+domibus-logging  ◄───────────────────────────────────────────────────────┐
+domibus-ext-model  ◄────────────────────────────────────────────────┐    │
+domibus-api  (→ logging)  ◄─────────────────────────────────────┐   │    │
+domibus-MSH-spi  (→ ext-model)  ◄───────────────────────────┐   │   │    │
+domibus-iam-spi  (→ ext-model)  ◄───────────────────────┐   │   │   │    │
 domibus-plugin-api  (→ logging, ext-model)  ◄───────┐   │   │   │   │    │
 domibus-msh-jms-spi  ◄──────────────────────────┐   │   │   │   │   │    │
 domibus-msh-jms-spi-helper (→ jms-spi,logging)  │   │   │   │   │   │    │
 domibus-msh-db  ◄──────────────────────────────┐│   │   │   │   │   │    │
-                                                ││   │   │   │   │   │    │
+                                               ││   │   │   │   │   │    │
 domibus-MSH  ──────────────────────────────────┘┘───┘───┘───┘───┘   │    │
-                                                                      │    │
-domibus-msh-ext-services-delegate ────────────────────────────────────┘    │
-                                                                            │
-domibus-msh-jms-weblogic  (→ jms-spi, jms-spi-helper, api, plugin-api)    │
-domibus-msh-taskexecutor-weblogic  (→ plugin-api, logging)                 │
-domibus-MSH-weblogic-common  (→ MSH, ext-services-delegate, api, logging)  │
-                                                                            │
-domibus-MSH-weblogic  (→ MSH, jms-weblogic, taskexecutor-weblogic,         │
-                          ext-model, weblogic-common, logging) ─────────────┘
+                                                                    │    │
+domibus-msh-ext-services-delegate ──────────────────────────────────┘    │
+                                                                         │
+domibus-msh-jms-weblogic  (→ jms-spi, jms-spi-helper, api, plugin-api)   │
+domibus-msh-taskexecutor-weblogic  (→ plugin-api, logging)               │
+domibus-MSH-weblogic-common  (→ MSH, ext-services-delegate, api, logging)│
+                                                                         │
+domibus-MSH-weblogic  (→ MSH, jms-weblogic, taskexecutor-weblogic,       │
+                          ext-model, weblogic-common, logging) ──────────┘
 domibus-msh-distribution  (no internal deps — packaging only)
 ```
 

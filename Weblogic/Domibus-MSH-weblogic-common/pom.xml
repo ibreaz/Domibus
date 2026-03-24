@@ -30,11 +30,6 @@
         </dependency>
         <dependency>
             <groupId>eu.domibus</groupId>
-            <artifactId>domibus-msh-angular</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>eu.domibus</groupId>
             <artifactId>domibus-msh-ext-services-delegate</artifactId>
             <version>${project.version}</version>
         </dependency>

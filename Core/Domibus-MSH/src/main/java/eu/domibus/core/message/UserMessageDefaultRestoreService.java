@@ -133,6 +133,14 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
                     try {
                         pullMessageService.addPullMessageLock(userMessage, userMessageLog);
                     } catch(DataIntegrityViolationException e) {
+                        // Whenever a pull request for an expired pull messages arrives, the pull message is put into
+                        // the SEND_FAILED status and its messaging lock has its message state updated to 'DEL'; if the user
+                        // tries to restore this pull message using the RESEND button in the UI before the PullRetryWorker
+                        // deletes the existing messaging lock, we get this DataIntegrityViolationException exception since
+                        // we are trying to add a messaging lock when one already exists.
+                        // For performance reasons, since this is not going to happen very often (e.g. ongoing message
+                        // migration, pull retry worker triggering seldom), we are cleaning the existing lock and retrying
+                        // the add operation instead of having better messaging lock management in the first place.
                         LOG.info("[restoreFailedMessage]: Clear existing lock for message [{}]", userMessage.getMessageId());
                         pullMessageService.deletePullMessageLock(userMessage.getMessageId());
 

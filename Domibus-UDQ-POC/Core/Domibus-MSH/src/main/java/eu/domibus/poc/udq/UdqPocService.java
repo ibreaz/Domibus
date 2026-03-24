@@ -58,8 +58,8 @@ public class UdqPocService {
         String ms2Url = config.getProperty(PROP_MS2_URL, "t3://localhost:18002");
         String username = config.getProperty(PROP_USERNAME, "wls-domibus");
         String password = config.getProperty(PROP_PASSWORD, "wls-password-01");
-        String cfJndi = config.getProperty(PROP_CF_JNDI, "jms/ConnectionFactory");
-        String queueJndi = config.getProperty(PROP_QUEUE_JNDI, "jms/domibus.internal.dispatch.queue");
+        String cfJndi = normalizeJndiName(config.getProperty(PROP_CF_JNDI, "jms/ConnectionFactory"));
+        String queueJndi = normalizeJndiName(config.getProperty(PROP_QUEUE_JNDI, "jms/domibus.internal.dispatch.queue"));
 
         int messageCount = Integer.parseInt(config.getProperty(PROP_MESSAGE_COUNT, "100"));
         int threadsPerServer = Integer.parseInt(config.getProperty(PROP_CONSUMER_THREADS_PER_SERVER, "5"));
@@ -206,6 +206,21 @@ public class UdqPocService {
             env.put(Context.SECURITY_CREDENTIALS, password);
         }
         return new InitialContext(env);
+    }
+
+    /**
+     * Normalizes a JNDI name by replacing dots with slashes for the namespace separator.
+     * WebLogic requires slash-separated JNDI names (e.g. "jms/ConnectionFactory").
+     * If the name already contains a slash it is returned unchanged.
+     */
+    private String normalizeJndiName(String jndiName) {
+        if (jndiName != null && !jndiName.contains("/") && jndiName.contains(".")) {
+            String normalized = jndiName.replaceFirst("\\.", "/");
+            LOG.warn("JNDI name '{}' uses dot notation; normalized to '{}'. "
+                    + "Update the configuration to use slash notation.", jndiName, normalized);
+            return normalized;
+        }
+        return jndiName;
     }
 
     private String resolveDestinationName(Destination destination) {

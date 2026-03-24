@@ -18,6 +18,7 @@ public class UdqPocSecurityConfiguration {
         http
             .authorizeRequests()
                 .antMatchers("/run").permitAll()
+                .antMatchers("/testUDQ").permitAll()
                 .anyRequest().authenticated()
             .and()
             .csrf().disable(); // Disable CSRF for this POC to simplify things

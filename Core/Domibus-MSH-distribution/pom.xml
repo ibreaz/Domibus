@@ -5,7 +5,6 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <properties>
-        <cargo-maven3-plugin.version>1.9.9</cargo-maven3-plugin.version>
         <replacer.version>1.5.3</replacer.version>
     </properties>
 
@@ -87,46 +86,6 @@
             <build>
                 <plugins>
                     <plugin>
-                        <groupId>org.codehaus.cargo</groupId>
-                        <artifactId>cargo-maven3-plugin</artifactId>
-                        <version>${cargo-maven3-plugin.version}</version>
-                        <executions>
-                            <execution>
-                                <id>build-tomcat</id>
-                                <goals>
-                                    <goal>configure</goal>
-                                    <goal>package</goal>
-                                </goals>
-                                <phase>pre-integration-test</phase>
-                                <configuration>
-                                    <container>
-                                        <containerId>tomcat9x</containerId>
-                                        <zipUrlInstaller>
-                                            <url>
-                                                https://ec.europa.eu/digital-building-blocks/artifact/content/repositories/public/org/apache/tomcat/tomcat/${tomcat.version}/tomcat-${tomcat.version}.zip
-                                            </url>
-                                            <downloadDir>${project.basedir}/cargo/downloads</downloadDir>
-                                            <extractDir>${project.basedir}/cargo/installs</extractDir>
-                                        </zipUrlInstaller>
-                                    </container>
-                                    <packager>
-                                        <outputLocation>
-                                            ${project.build.directory}/artifacts/domibus-container
-                                        </outputLocation>
-                                    </packager>
-                                    <configuration>
-                                        <files>
-                                            <file>
-                                                <file>${project.basedir}/../../Tomcat/Domibus-MSH-tomcat/src/main/conf/domibus</file>
-                                                <todir>conf/domibus</todir>
-                                            </file>
-                                        </files>
-                                    </configuration>
-                                </configuration>
-                            </execution>
-                        </executions>
-                    </plugin>
-                    <plugin>
                         <groupId>com.google.code.maven-replacer-plugin</groupId>
                         <artifactId>replacer</artifactId>
                         <version>${replacer.version}</version>
@@ -138,7 +97,7 @@
                                     <goal>replace</goal>
                                 </goals>
                                 <configuration>
-                                    <basedir>${project.basedir}/cargo/installs/tomcat-${tomcat.version}/apache-tomcat-${tomcat.version}</basedir>
+                                    <basedir>${project.build.directory}/artifacts/domibus-container/apache-tomcat-${tomcat.version}</basedir>
                                     <outputBasedir>${project.build.directory}</outputBasedir>
                                     <outputDir>replacer</outputDir>
                                     <includes>
@@ -313,32 +272,6 @@
             </properties>
             <build>
                 <plugins>
-                    <plugin>
-                        <groupId>org.codehaus.cargo</groupId>
-                        <artifactId>cargo-maven3-plugin</artifactId>
-                        <version>${cargo-maven3-plugin.version}</version>
-                        <executions>
-                            <execution>
-                                <id>build-wildfly</id>
-                                <goals>
-                                    <goal>configure</goal>
-                                </goals>
-                                <phase>pre-integration-test</phase>
-                                <configuration>
-                                    <container>
-                                        <containerId>wildfly26x</containerId>
-                                        <zipUrlInstaller>
-                                            <url>
-                                                https://ec.europa.eu/digital-building-blocks/artifact/content/repositories/public/org/wildfly/as/wildfly-as-dist/${wildfly.version}/wildfly-as-dist-${wildfly.version}.zip
-                                            </url>
-                                            <downloadDir>${project.basedir}/cargo/downloads</downloadDir>
-                                            <extractDir>${project.basedir}/cargo/installs</extractDir>
-                                        </zipUrlInstaller>
-                                    </container>
-                                </configuration>
-                            </execution>
-                        </executions>
-                    </plugin>
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-assembly-plugin</artifactId>

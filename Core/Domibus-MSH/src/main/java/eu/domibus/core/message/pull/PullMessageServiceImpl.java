@@ -238,7 +238,7 @@ public class PullMessageServiceImpl implements PullMessageService {
      * {@inheritDoc}
      */
     @Override
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void addPullMessageLock(final UserMessage userMessage,
                                    final UserMessageLog messageLog) {
         final String pmodeKey; // FIXME: This does not work for signalmessages
@@ -273,7 +273,7 @@ public class PullMessageServiceImpl implements PullMessageService {
      * {@inheritDoc}
      */
     @Override
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void deletePullMessageLock(final String messageId) {
         messagingLockDao.delete(messageId);
     }

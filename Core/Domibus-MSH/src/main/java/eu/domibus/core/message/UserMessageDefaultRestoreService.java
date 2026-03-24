@@ -18,6 +18,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.collections4.CollectionUtils;
 import org.quartz.SchedulerException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionStatus;
@@ -128,10 +129,18 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
                 try {
                     MessageExchangeConfiguration userMessageExchangeConfiguration = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, true);
                     String pModeKey = userMessageExchangeConfiguration.getPmodeKey();
-                    LOG.debug("[restoreFailedMessage]:Message:[{}] add lock", userMessage.getMessageId());
-                    pullMessageService.addPullMessageLock(userMessage, userMessageLog);
+                    LOG.debug("[restoreFailedMessage]: Message [{}] adding lock", userMessage.getMessageId());
+                    try {
+                        pullMessageService.addPullMessageLock(userMessage, userMessageLog);
+                    } catch(DataIntegrityViolationException e) {
+                        LOG.info("[restoreFailedMessage]: Clear existing lock for message [{}]", userMessage.getMessageId());
+                        pullMessageService.deletePullMessageLock(userMessage.getMessageId());
+
+                        LOG.debug("[restoreFailedMessage]: Message [{}] retry adding lock", userMessage.getMessageId());
+                        pullMessageService.addPullMessageLock(userMessage, userMessageLog);
+                    }
                 } catch (EbMS3Exception ebms3Ex) {
-                    LOG.error("Error restoring user message to ready to pull[" + userMessage.getMessageId() + "]", ebms3Ex);
+                    LOG.error("Error restoring user message to ready to pull [" + userMessage.getMessageId() + "]", ebms3Ex);
                 }
             }
         } finally {

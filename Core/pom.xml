@@ -41,16 +41,5 @@
                 </plugins>
             </build>
         </profile>
-        <profile>
-            <id>database</id>
-            <activation>
-                <property>
-                    <name>default</name>
-                </property>
-            </activation>
-            <modules>
-                <module>Domibus-MSH-db</module>
-            </modules>
-        </profile>
     </profiles>
 </project>

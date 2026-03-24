@@ -16,8 +16,6 @@
     <name>Core modules</name>
 
     <modules>
-        <module>Domibus-archive-webhook-swagger</module>
-        <module>Domibus-archive-client</module>
         <module>Domibus-MSH</module>
         <module>Domibus-MSH-spi</module>
         <module>Domibus-MSH-api</module>
@@ -67,12 +65,6 @@
             </activation>
             <modules>
                 <module>Domibus-MSH-db</module>
-            </modules>
-        </profile>
-        <profile>
-            <id>swagger</id>
-            <modules>
-                <module>Domibus-MSH-swagger</module>
             </modules>
         </profile>
     </profiles>

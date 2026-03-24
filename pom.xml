@@ -1542,30 +1542,6 @@
             </modules>
         </profile>
         <profile>
-            <id>modules-from-tomcat</id>
-            <activation>
-                <property>
-                    <name>default</name>
-                </property>
-            </activation>
-            <modules>
-                <module>Tomcat/Domibus-MSH-jms-activemq</module>
-                <module>Tomcat/Domibus-MSH-taskexecutor-tomcat</module>
-                <module>Tomcat/Domibus-MSH-tomcat</module>
-            </modules>
-        </profile>
-        <profile>
-            <id>tomcat</id>
-            <activation>
-                <property>
-                    <name>default</name>
-                </property>
-            </activation>
-            <modules>
-                <module>Tomcat</module>
-            </modules>
-        </profile>
-        <profile>
             <id>weblogic</id>
             <modules>
                 <module>Weblogic</module>
@@ -1579,40 +1555,6 @@
                     <scope>provided</scope>
                 </dependency>
             </dependencies>
-        </profile>
-        <profile>
-            <id>weblogic-ecas</id>
-            <modules>
-                <module>Weblogic</module>
-            </modules>
-            <dependencies>
-                <!--excluding this jar that's needed only for versions of Java greater than 8; fixing BEA-160248-->
-                <dependency>
-                    <groupId>jakarta.xml.bind</groupId>
-                    <artifactId>jakarta.xml.bind-api</artifactId>
-                    <version>4.0.0</version>
-                    <scope>provided</scope>
-                </dependency>
-            </dependencies>
-        </profile>
-        <profile>
-            <id>wildfly</id>
-            <modules>
-                <module>Wildfly</module>
-            </modules>
-        </profile>
-        <profile>
-            <id>default-plugins</id>
-            <activation>
-                <property>
-                    <name>default</name>
-                </property>
-            </activation>
-            <modules>
-                <module>Plugin-WS</module>
-                <module>Plugin-JMS</module>
-                <module>Plugin-FS</module>
-            </modules>
         </profile>
         <profile>
             <id>dependency-check</id>

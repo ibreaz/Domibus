@@ -1,29 +1,30 @@
 package eu.domibus.api.model;
 
 /**
- * Identifies the type of payload operation being performed.
- * Used in internal APIs to track payload processing flows.
+ * Authoritative payload acquisition mode for internal MSH/core model contracts.
+ * <p>
+ * This enum defines where payload bytes come from and which acquisition path is executed
+ * before a message can be considered submission-ready.
  *
  * @author Ion Perpegel
  * @since 5.2.1
  */
 public enum PayloadType {
     /**
-    * Payload content provided together with the message submission (inline/in-band).
-    * Encoding/transport representation depends on the submitting plugin/protocol.
-    * Content is immediately available, no asynchronous acquisition step is needed.
+     * Payload bytes are provided inline with the message request (in-band).
+     * Content is immediately available for validation and no asynchronous acquisition step is required.
      */
     INLINE,
 
     /**
-     * Payload content uploaded manually via separate API call after message creation.
-     * Used when message created with MISSING attachments that are uploaded later.
+     * Payload metadata is created first, then bytes are uploaded in a separate call.
+     * Typical flow: message is created with pending payload(s), then completed through explicit upload endpoint(s).
      */
     MANUAL_UPLOAD,
 
     /**
-     * Payload content referenced by file path/URL, downloaded asynchronously.
-     * Used when message submitted with file references instead of inline content.
+     * Payload bytes are resolved from an external reference (for example file:// or http(s)://).
+     * Acquisition is asynchronous and may transition through in-progress or failed processing states.
      */
     REFERENCE
 }

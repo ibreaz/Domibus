@@ -13,7 +13,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import javax.annotation.PostConstruct;
 import javax.annotation.PreDestroy;
 import javax.jms.ConnectionFactory;
 import javax.jms.Message;
@@ -49,7 +48,6 @@ public class TestUDQResource {
 
     private DefaultMessageListenerContainer container;
 
-    @PostConstruct
     public void init() {
         synchronized (this) {
             if (container == null) {
@@ -108,6 +106,8 @@ public class TestUDQResource {
     @GetMapping(produces = "text/plain;charset=UTF-8")
     public String testUDQ() {
         LOG.warn("testUDQ endpoint called.");
+
+        init();
 
         LOG.warn("Producing 100 messages for DomibusUDQPOCQueue");
         for (int i = 0; i < 100; i++) {

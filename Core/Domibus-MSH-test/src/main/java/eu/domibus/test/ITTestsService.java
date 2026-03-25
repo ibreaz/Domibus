@@ -2,6 +2,8 @@ package eu.domibus.test;
 
 import eu.domibus.api.earchive.EArchiveBatchEntity;
 import eu.domibus.api.jms.BrokerMessage;
+import eu.domibus.api.jms.JMSManager;
+import eu.domibus.api.jms.QueueMessagePublisher;
 import eu.domibus.api.model.*;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
@@ -20,7 +22,6 @@ import eu.domibus.core.ebms3.receiver.MSHWebservice;
 import eu.domibus.core.ebms3.sender.MessageSenderListener;
 import eu.domibus.core.ebms3.sender.ResponseResult;
 import eu.domibus.core.ebms3.sender.client.MSHDispatcher;
-import eu.domibus.core.jms.JMSManagerImpl;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageDefaultService;
 import eu.domibus.core.message.UserMessageDefaultServiceHelper;
@@ -79,7 +80,7 @@ import static org.infinispan.commons.jdkspecific.CallerId.getCallerClass;
 public class ITTestsService {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(ITTestsService.class);
-    public static final String JMS_MANAGER = "jmsManager";
+    public static final String QUEUE_MESSAGE_PUBLISHER = "queueMessagePublisher";
     private static final Logger log = LoggerFactory.getLogger(ITTestsService.class);
 
     @PersistenceContext(unitName = JPAConstants.PERSISTENCE_UNIT_NAME)
@@ -333,27 +334,36 @@ public class ITTestsService {
     }
 
     public Object modifyJmsManagerToSubmitUserMessage() {
-        //we save the JMS manager to restore it later
+        // Save the original queue publisher so it can be restored after the test.
         Object savedJmsManager = getOriginalJmsManager();
 
-        ReflectionTestUtils.setField(userMessageDefaultService, JMS_MANAGER, new JMSManagerImpl() {
+        ReflectionTestUtils.setField(userMessageDefaultService, QUEUE_MESSAGE_PUBLISHER, new QueueMessagePublisher() {
             @Override
-            public void sendMessageToQueue(BrokerMessage message, Queue destination) {
+            public void sendMessageToQueue(BrokerMessage message, String destination) {
                 LOG.info("Jms override [{}] [{}]", message, destination);
 
                 sendMessage("default", message.getStringProperty(MessageConstants.MESSAGE_ENTITY_ID), message.getStringProperty(MessageConstants.MESSAGE_ID));
                 LOG.putMDC(DomibusLogger.MDC_DOMAIN, "default");
+            }
+            @Override
+            public void sendMapMessageToQueue(BrokerMessage message, String destination) {
+                throw new UnsupportedOperationException("sendMapMessageToQueue not supported by this test publisher");
+            }
+
+            @Override
+            public void convertAndSendToQueue(Object message, String destination, String selector) {
+                throw new UnsupportedOperationException("convertAndSendToQueue not supported by this test publisher");
             }
         });
         return savedJmsManager;
     }
 
     public Object getOriginalJmsManager() {
-        return ReflectionTestUtils.getField(userMessageDefaultService, JMS_MANAGER);
+        return ReflectionTestUtils.getField(userMessageDefaultService, QUEUE_MESSAGE_PUBLISHER);
     }
 
     public void resetBackJmsManager(Object jmsManager) {
-        ReflectionTestUtils.setField(userMessageDefaultService, JMS_MANAGER, jmsManager);
+        ReflectionTestUtils.setField(userMessageDefaultService, QUEUE_MESSAGE_PUBLISHER, jmsManager);
     }
 
     private void sendMessage(String domain, String messageEntityId, String messageId) {
@@ -412,9 +422,38 @@ public class ITTestsService {
     }
 
     public void setJmsManager(Object jmsManager) {
+        Object valueToSet = jmsManager instanceof QueueMessagePublisher queueMessagePublisher ?
+                queueMessagePublisher :
+                createQueueMessagePublisher((JMSManager) jmsManager);
+        ReflectionTestUtils.setField(userMessageDefaultService, QUEUE_MESSAGE_PUBLISHER, valueToSet);
+    }
 
-        //put the real manager back
-        ReflectionTestUtils.setField(userMessageDefaultService, JMS_MANAGER, jmsManager);
+    protected QueueMessagePublisher createQueueMessagePublisher(JMSManager jmsManager) {
+        return new QueueMessagePublisher() {
+            @Override
+            public void sendMessageToQueue(BrokerMessage message, String destination) {
+                jmsManager.sendMessageToQueue(message, getQueue(destination));
+            }
+
+            @Override
+            public void sendMapMessageToQueue(BrokerMessage message, String destination) {
+                jmsManager.sendMapMessageToQueue(message, getQueue(destination));
+            }
+
+            @Override
+            public void convertAndSendToQueue(Object message, String destination, String selector) {
+                jmsManager.convertAndSendToQueue(message, getQueue(destination), selector);
+            }
+        };
+    }
+
+    protected Queue getQueue(String destination) {
+        return new Queue() {
+            @Override
+            public String getQueueName() {
+                return destination;
+            }
+        };
     }
 
     public Object prepareMocksForSendingMessage(String returnedAs4MessageFile, String userMessageId, ReliabilityChecker.CheckResult returnedCheckResult) throws SOAPException, EbMS3Exception {

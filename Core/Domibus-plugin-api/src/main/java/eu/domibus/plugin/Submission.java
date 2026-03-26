@@ -27,6 +27,16 @@ public class Submission {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(Submission.class);
 
+    /**
+     * Field name for metadata in query results.
+     */
+    public static final String FIELD_METADATA = "metadata";
+    
+    /**
+     * Field name for attachments in query results.
+     */
+    public static final String FIELD_ATTACHMENTS = "attachments";
+
     private final Set<Submission.Party> fromParties = new HashSet<>();
     private final Set<Submission.Party> toParties = new HashSet<>();
     //TODO: MessageProperties have an optional attribute type which is not covered yet
@@ -46,6 +56,7 @@ public class Submission {
     private String toRole;
     private String mpc;
     private ProcessingType processingType;
+    private Boolean autoSendIfComplete;
     private DynamicDiscoveryValueSource dynamicDiscoveryValueSource;
 
 
@@ -62,6 +73,7 @@ public class Submission {
         sb.append("     FromRole: ").append(fromRole == null ? "null" : fromRole).append("\n");
         sb.append("     ToRole: ").append(toRole == null ? "null" : toRole).append("\n");
         sb.append("     MPC: ").append(mpc == null ? "null" : mpc).append("\n");
+        sb.append("     AutoSendIfComplete: ").append(autoSendIfComplete == null ? "null" : autoSendIfComplete).append("\n");
         sb.append("Message Properties: ").append(CollectionUtils.isEmpty(messageProperties) ? "none\n" : "\n");
         if (CollectionUtils.isNotEmpty(messageProperties)) {
             for (TypedProperty messageProperty : messageProperties) {
@@ -112,6 +124,14 @@ public class Submission {
      */
     public void setMpc(String mpc) {
         this.mpc = trim(mpc);
+    }
+
+    public Boolean getAutoSendIfComplete() {
+        return autoSendIfComplete;
+    }
+
+    public void setAutoSendIfComplete(Boolean autoSendIfComplete) {
+        this.autoSendIfComplete = autoSendIfComplete;
     }
 
     /**

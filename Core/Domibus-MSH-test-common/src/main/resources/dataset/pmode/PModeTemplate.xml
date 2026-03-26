@@ -60,8 +60,7 @@
 			<property name="finalRecipientProperty"
 					key="finalRecipient"
 					datatype="string"
-					required="true"/>
-			<propertySet name="ecodexPropertySet">
+					required="true"/>		<propertySet name="ecodexPropertySet">
 				<propertyRef property="finalRecipientProperty"/>
 				<propertyRef property="originalSenderProperty"/>
 			</propertySet>

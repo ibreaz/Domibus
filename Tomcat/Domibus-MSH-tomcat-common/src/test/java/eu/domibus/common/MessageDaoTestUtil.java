@@ -4,6 +4,7 @@ import eu.domibus.api.model.*;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.core.message.MessageStatusDao;
+import eu.domibus.core.message.PartInfoDao;
 import eu.domibus.core.message.ReceiptDao;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageLogDao;
@@ -84,6 +85,12 @@ public class MessageDaoTestUtil {
 
     @Autowired
     UserMessageRawEnvelopeDao userMessageRawEnvelopeDao;
+
+    @Autowired
+    PartInfoDao partInfoDao;
+
+    @Autowired
+    PartPropertyDao partPropertyDao;
 
     @PersistenceContext(unitName = JPAConstants.PERSISTENCE_UNIT_NAME)
     protected EntityManager em;
@@ -178,6 +185,7 @@ public class MessageDaoTestUtil {
         userMessageLog.setMshRole(mshRoleDao.findOrCreate(mshRole));
         userMessageLog.setMessageStatus(messageStatusDao.findOrCreate(messageStatus));
         userMessageLog.setBackend(TestService.BACKEND_NAME);
+        userMessageLog.setAutoSendIfComplete(true);
         if (messageStatus == MessageStatus.SEND_FAILURE) {
             userMessageLog.setFailed(new Date());
         }
@@ -357,5 +365,66 @@ public class MessageDaoTestUtil {
         UserMessageRaw byReference = userMessageRawEnvelopeDao.findByReference(id);
         byReference.getRawXML();
         return byReference;
+    }
+
+    /**
+     * Creates a UserMessage with attachments (PartInfo).
+     *
+     * @param msgId       The message ID
+     * @param received    The received date
+     * @param mshRole     The MSH role
+     * @param status      The message status
+     * @param attachments List of attachment content IDs (cid)
+     * @return The created UserMessageLog
+     */
+    @Transactional
+    public UserMessageLog createUserMessageWithAttachments(String msgId, Date received, MSHRole mshRole, MessageStatus status, List<String> attachments) {
+        UserMessageLog userMessageLog = createUserMessageAndUserMessageLog(msgId, received, mshRole, status, "sender1", "recipient1");
+
+        UserMessage userMessage = userMessageLog.getUserMessage();
+
+        for (int i = 0; i < attachments.size(); i++) {
+            String cid = attachments.get(i);
+            PartInfo partInfo = new PartInfo();
+            partInfo.setHref("cid:" + cid);
+            partInfo.setUserMessage(userMessage);
+            partInfo.setLength(1024L * (i + 1)); // Different sizes
+            partInfo.setMime("application/octet-stream");
+            partInfo.setInBody(false);
+
+            // Add part properties
+            PartProperty mimeTypeProp = partPropertyDao.findOrCreateProperty("MimeType", "application/octet-stream", null);
+            partInfo.setPartProperties(new HashSet<>(Arrays.asList(mimeTypeProp)));
+
+            partInfoDao.create(partInfo);
+        }
+
+        return userMessageLog;
+    }
+
+    /**
+     * Creates a UserMessage with status CREATED (draft message).
+     * This simulates a message created via REST plugin that awaits attachments or explicit send.
+     *
+     * @param msgId    The message ID
+     * @param received The received date
+     * @return The created UserMessageLog with CREATED status
+     */
+    @Transactional
+    public UserMessageLog createDraftMessage(String msgId, Date received) {
+        return createUserMessageAndUserMessageLog(msgId, received, MSHRole.SENDING, MessageStatus.CREATED, "sender1", "recipient1");
+    }
+
+    /**
+     * Creates a draft message with attachments.
+     *
+     * @param msgId       The message ID
+     * @param received    The received date
+     * @param attachments List of attachment content IDs
+     * @return The created UserMessageLog with CREATED status and attachments
+     */
+    @Transactional
+    public UserMessageLog createDraftMessageWithAttachments(String msgId, Date received, List<String> attachments) {
+        return createUserMessageWithAttachments(msgId, received, MSHRole.SENDING, MessageStatus.CREATED, attachments);
     }
 }

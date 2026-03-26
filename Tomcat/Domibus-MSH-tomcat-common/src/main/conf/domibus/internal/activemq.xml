@@ -69,6 +69,8 @@
                    physicalName="domibus.notification.jms"/>
             <queue id="filesystemBackendNotificationQueue"
                    physicalName="domibus.notification.filesystem"/>
+            <queue id="restBackendNotificationQueue"
+                   physicalName="domibus.notification.rest"/>
 
             <queue id="notifyAdapterSutControllerQueue"
                    physicalName="domibus.notification.sutController"/>

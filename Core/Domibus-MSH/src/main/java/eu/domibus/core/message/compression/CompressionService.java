@@ -14,6 +14,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import eu.domibus.messaging.MessageConstants;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
 import jakarta.activation.DataHandler;
@@ -85,7 +86,7 @@ public class CompressionService {
             return false;
         }
 
-        if (partInfo.getPartProperties() == null) {
+        if (partInfo.getPartProperties() == null && partInfo.getMime() == null) {
             LOG.businessError(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_COMPRESSION_FAILURE_MISSING_MIME_TYPE, partInfo.getHref(), messageId);
             throw EbMS3ExceptionBuilder.getInstance()
                     .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0303)
@@ -96,11 +97,17 @@ public class CompressionService {
         }
 
         String mimeType = null;
-        for (final Property property : partInfo.getPartProperties()) {
-            if (Property.MIME_TYPE.equalsIgnoreCase(property.getName())) {
-                mimeType = property.getValue();
-                break;
+        if (partInfo.getPartProperties() != null) {
+            for (final Property property : partInfo.getPartProperties()) {
+                if (Property.MIME_TYPE.equalsIgnoreCase(property.getName())) {
+                    mimeType = property.getValue();
+                    break;
+                }
             }
+        }
+
+        if (StringUtils.isBlank(mimeType)) {
+            mimeType = partInfo.getMime();
         }
 
         if (mimeType == null || mimeType.isEmpty()) {
@@ -161,6 +168,10 @@ public class CompressionService {
             }
         }
 
+        if (StringUtils.isBlank(mimeType)) {
+            mimeType = partInfo.getMime();
+        }
+
         if (!payloadCompressed) {
             LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_DECOMPRESSION_NOT_ENABLED, partInfo.getHref());
             LOG.debug("Decompression is not needed: payload is not compressed");
@@ -172,7 +183,7 @@ public class CompressionService {
         compressionProperty.setValue(MessageConstants.COMPRESSION_PROPERTY_VALUE);
         partInfo.removeProperty(compressionProperty);
 
-        if (mimeType == null) {
+        if (mimeType == null || mimeType.isEmpty()) {
             LOG.businessError(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_DECOMPRESSION_FAILURE_MISSING_MIME_TYPE, partInfo.getHref(), messageId);
             throw EbMS3ExceptionBuilder.getInstance()
                     .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0303)

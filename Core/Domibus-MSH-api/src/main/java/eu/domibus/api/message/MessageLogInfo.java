@@ -1,4 +1,4 @@
-package eu.domibus.core.message;
+package eu.domibus.api.message;
 
 import eu.domibus.api.model.*;
 import org.apache.commons.lang3.builder.EqualsBuilder;
@@ -12,6 +12,8 @@ import java.util.Date;
  */
 public class MessageLogInfo {
     // order of the fields is important for CSV generation
+
+    private Long entityId;
 
     private String messageId;
 
@@ -132,8 +134,29 @@ public class MessageLogInfo {
         this.modificationTime = modificationTime;
     }
 
+    //constructor for signal messages with entityId
+    public MessageLogInfo(final Long entityId,
+                          final String messageId,
+                          final Long messageStatusId,
+                          final Long mshRoleId,
+                          final Date deleted,
+                          final Date received,
+                          final String conversationId,
+                          final Long fromPartyIdPk,
+                          final Long toPartyIdPk,
+                          final String originalSender,
+                          final String finalRecipient,
+                          final String refToMessageId,
+                          final Boolean testMessage,
+                          final Date modificationTime) {
+        this(messageId, messageStatusId, mshRoleId, deleted, received, conversationId, fromPartyIdPk, toPartyIdPk,
+                originalSender, finalRecipient, refToMessageId, testMessage, modificationTime);
+        this.entityId = entityId;
+    }
+
     //constructor for user messages
-    public MessageLogInfo(final String messageId,
+    public MessageLogInfo(final Long entityId,
+                          final String messageId,
                           final Long messageStatusId,
                           final Long notificationStatusId,
                           final Long mshRoleId,
@@ -169,6 +192,7 @@ public class MessageLogInfo {
         this(messageId, messageStatusId, mshRoleId, deleted, received, conversationId, fromPartyIdPk, toPartyIdPk,
                 originalSender, finalRecipient, refToMessageId, testMessage, modificationTime);
 
+        this.entityId = entityId;
         this.messageType = MessageType.USER_MESSAGE;
         this.notificationStatusId = notificationStatusId;
         this.notificationStatus = notificationStatus;
@@ -191,6 +215,14 @@ public class MessageLogInfo {
         this.processingType = processingType;
         this.securityProfile = securityProfile;
         this.modificationTime = modificationTime;
+    }
+
+    public Long getEntityId() {
+        return entityId;
+    }
+
+    public void setEntityId(Long entityId) {
+        this.entityId = entityId;
     }
 
     public void setMessageId(String messageId) {

@@ -12,8 +12,10 @@ import java.util.Date;
  */
 public class ErrorResultImpl implements ErrorResult {
 
+    private Long entityId;
     private MSHRole mshRole;
     private String messageInErrorId;
+    private String errorSignalMessageId;
     private ErrorCode errorCode;
 
     private String errorCodeAsString;
@@ -23,6 +25,15 @@ public class ErrorResultImpl implements ErrorResult {
 
     //Required for JAXB
     public ErrorResultImpl() {
+    }
+
+    @Override
+    public Long getEntityId() {
+        return entityId;
+    }
+
+    public void setEntityId(Long entityId) {
+        this.entityId = entityId;
     }
 
     @Override
@@ -41,6 +52,15 @@ public class ErrorResultImpl implements ErrorResult {
 
     public void setMessageInErrorId(String messageInErrorId) {
         this.messageInErrorId = messageInErrorId;
+    }
+
+    @Override
+    public String getErrorSignalMessageId() {
+        return errorSignalMessageId;
+    }
+
+    public void setErrorSignalMessageId(String errorSignalMessageId) {
+        this.errorSignalMessageId = errorSignalMessageId;
     }
 
     @Override
@@ -94,8 +114,10 @@ public class ErrorResultImpl implements ErrorResult {
     @Override
     public String toString() {
         return new ToStringBuilder(this)
+                .append("entityId", entityId)
                 .append("mshRole", mshRole)
                 .append("messageInErrorId", messageInErrorId)
+                .append("errorSignalMessageId", errorSignalMessageId)
                 .append("errorCode", errorCode)
                 .append("errorCodeAsString", errorCodeAsString)
                 .append("ErrorDetail", ErrorDetail)

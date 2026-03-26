@@ -1,6 +1,8 @@
 package eu.domibus.core.error;
 
 import eu.domibus.api.ebms3.model.Ebms3Messaging;
+import eu.domibus.api.error.ErrorLogInfo;
+import eu.domibus.api.error.ErrorLogInfoService;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.MSHRoleEntity;
 import eu.domibus.api.model.UserMessage;
@@ -14,10 +16,12 @@ import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -32,7 +36,7 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
  * Service in charge or persisting errors.
  */
 @Service
-public class ErrorLogServiceImpl implements ErrorLogService {
+public class ErrorLogServiceImpl implements ErrorLogService, ErrorLogInfoService {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(ErrorLogServiceImpl.class);
     protected ErrorLogDao errorLogDao;
@@ -150,8 +154,52 @@ public class ErrorLogServiceImpl implements ErrorLogService {
         result.setMshRole(eu.domibus.common.MSHRole.valueOf(errorLogEntry.getMshRole().name()));
         result.setNotified(errorLogEntry.getNotified());
         result.setTimestamp(errorLogEntry.getTimestamp());
+        result.setEntityId(errorLogEntry.getEntityId());
+        result.setErrorSignalMessageId(errorLogEntry.getErrorSignalMessageId());
 
         return result;
+    }
+
+    // Implementation of ErrorLogInfoService (API interface for plugins)
+    @Override
+    public List<ErrorLogInfo> getErrorsOfMessage(Long messageEntityId) {
+        final List<ErrorLogEntry> errorsForMessage = errorLogDao.getErrorsForMessage(messageEntityId);
+        return errorsForMessage.stream()
+                .map(this::convertToErrorLogInfo)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public Map<Long, List<ErrorLogInfo>> getErrorsForMessages(List<Long> messageEntityIds) {
+        if (CollectionUtils.isEmpty(messageEntityIds)) {
+            return Collections.emptyMap();
+        }
+
+        final List<ErrorLogEntry> allErrors = errorLogDao.getErrorsForMessages(messageEntityIds);
+
+        return allErrors.stream()
+                .collect(Collectors.groupingBy(
+                        errorLogEntry -> errorLogEntry.getUserMessage().getEntityId(),
+                        Collectors.mapping(
+                                this::convertToErrorLogInfo,
+                                Collectors.toList()
+                        )
+                ));
+    }
+
+    private ErrorLogInfo convertToErrorLogInfo(ErrorLogEntry entry) {
+        ErrorLogInfo info = new ErrorLogInfo();
+        info.setEntityId(entry.getEntityId());
+        info.setErrorSignalMessageId(entry.getErrorSignalMessageId());
+        info.setMessageInErrorId(entry.getMessageInErrorId());
+        if (entry.getMshRole() != null) {
+            info.setMshRole(entry.getMshRole());
+        }
+        info.setErrorCode(entry.getErrorCode());
+        info.setErrorDetail(entry.getErrorDetail());
+        info.setTimestamp(entry.getTimestamp());
+        info.setNotified(entry.getNotified());
+        return info;
     }
 
     @Override

@@ -223,7 +223,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
                 userMessageValidatorSpiService.validate(userMessage, partInfos, PayloadValidationMode.DRAFT);
             } else {
                 // Non-draft flow: validate only payloads that already contain content.
-                userMessageValidatorSpiService.validate(userMessage, partInfosWithContent, PayloadValidationMode.COMPLETE);
+                userMessageValidatorSpiService.validate(userMessage, partInfosWithContent);
             }
 
             final DynamicDiscoveryValueSource dynamicDiscoveryValueSource = getDynamicDiscoveryValueSource(submission.getDynamicDiscoveryValueSource());

@@ -599,8 +599,12 @@ public abstract class CachingPModeProvider extends PModeProvider {
     public List<Party> findAllParties() {
         try {
             List<Party> parties = doGetConfiguration().getBusinessProcesses().getParties();
-            parties.sort(Comparator.comparing(Party::isDynamic));
-            return Lists.newArrayList(parties);
+            if (parties == null) {
+                return Lists.newArrayList();
+            }
+            List<Party> newList = Lists.newArrayList(parties);
+            newList.sort(Comparator.comparing(Party::isDynamic));
+            return newList;
         } catch (IllegalArgumentException e) {
             return Lists.newArrayList();
         }

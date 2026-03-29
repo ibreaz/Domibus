@@ -7,6 +7,7 @@ import eu.domibus.api.security.AuthUtils;
 import eu.domibus.api.security.functions.AuthenticatedProcedure;
 import eu.domibus.common.DeliverMessageEvent;
 import eu.domibus.common.NotificationType;
+import eu.domibus.core.util.JmsUtil;
 import eu.domibus.messaging.MessageConstants;
 import eu.domibus.plugin.notification.AsyncNotificationConfiguration;
 import mockit.*;
@@ -19,7 +20,6 @@ import org.springframework.jms.config.JmsListenerContainerFactory;
 import javax.jms.JMSException;
 import javax.jms.Message;
 import java.util.HashMap;
-import java.util.Map;
 
 /**
  * @author Arun Venugopal
@@ -41,6 +41,9 @@ public class PluginAsyncNotificationListenerTest {
 
     @Injectable
     protected AuthUtils authUtils;
+
+    @Injectable
+    JmsUtil jmsUtil;
 
     @Injectable
     protected DomainContextProvider domainContextProvider;

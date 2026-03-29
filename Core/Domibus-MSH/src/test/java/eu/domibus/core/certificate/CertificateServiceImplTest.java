@@ -70,8 +70,8 @@ public class CertificateServiceImplTest {
     public static void setup() throws IOException {
         String certificateFilepath = Thread.currentThread().getContextClassLoader().getResource("eu/domibus/core/certificate/certificate.pem").getPath();
         TEST_CERTIFICATE_CONTENT_PEM = FileUtils.readFileToString(new File(certificateFilepath), "UTF-8");
-        TEST_CERTIFICATE_CONTENT = TEST_CERTIFICATE_CONTENT_PEM.replaceFirst("-----BEGIN CERTIFICATE-----\n", "")
-                .replaceFirst("\n-----END CERTIFICATE-----", "");
+        TEST_CERTIFICATE_CONTENT = TEST_CERTIFICATE_CONTENT_PEM.replaceFirst("-----BEGIN CERTIFICATE-----\r?\n", "")
+                .replaceFirst("\r?\n-----END CERTIFICATE-----", "");
     }
 
     @Tested

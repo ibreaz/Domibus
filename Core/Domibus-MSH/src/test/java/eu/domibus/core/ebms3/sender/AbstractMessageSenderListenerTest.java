@@ -4,6 +4,7 @@ import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.message.UserMessageDefaultService;
 import eu.domibus.core.util.DateUtilImpl;
+import eu.domibus.core.util.JmsUtil;
 import eu.domibus.logging.DomibusLogger;
 import mockit.*;
 import mockit.integration.junit5.JMockitExtension;
@@ -46,6 +47,9 @@ public class AbstractMessageSenderListenerTest {
 
     @Injectable
     private DateUtilImpl dateUtil;
+
+    @Injectable
+    private JmsUtil jmsUtil;
 
     @Injectable
     private DomibusLogger domibusLogger;

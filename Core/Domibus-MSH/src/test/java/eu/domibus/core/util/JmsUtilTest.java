@@ -1,6 +1,7 @@
 package eu.domibus.core.util;
 
 import eu.domibus.api.multitenancy.DomainContextProvider;
+import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.messaging.MessageConstants;
 import mockit.FullVerifications;
 import mockit.Injectable;
@@ -26,6 +27,9 @@ public class JmsUtilTest {
 
     @Injectable
     protected DomainContextProvider domainContextProvider;
+
+    @Injectable
+    protected DomibusPropertyProvider domibusPropertyProvider;
 
     private Message message;
     private String valueString;

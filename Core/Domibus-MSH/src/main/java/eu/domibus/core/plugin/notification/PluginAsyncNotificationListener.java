@@ -11,6 +11,7 @@ import eu.domibus.common.MessageEvent;
 import eu.domibus.common.NotificationType;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
+import eu.domibus.core.util.JmsUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.MDCKey;
@@ -39,16 +40,18 @@ public class PluginAsyncNotificationListener implements MessageListener {
     protected final AsyncNotificationConfiguration asyncNotificationConfiguration;
     protected final PluginEventNotifierProvider pluginEventNotifierProvider;
     protected final ObjectMapper objectMapper;
+    protected final JmsUtil jmsUtil;
 
     public PluginAsyncNotificationListener(DomainContextProvider domainContextProvider,
                                            AsyncNotificationConfiguration asyncNotificationConfiguration,
                                            PluginEventNotifierProvider pluginEventNotifierProvider,
-                                           AuthUtils authUtils, ObjectMapper objectMapper) {
+                                           AuthUtils authUtils, ObjectMapper objectMapper, JmsUtil jmsUtil) {
         this.domainContextProvider = domainContextProvider;
         this.asyncNotificationConfiguration = asyncNotificationConfiguration;
         this.pluginEventNotifierProvider = pluginEventNotifierProvider;
         this.authUtils = authUtils;
         this.objectMapper = objectMapper;
+        this.jmsUtil = jmsUtil;
     }
 
     @Timer(clazz = PluginAsyncNotificationListener.class,value = "onMessage")
@@ -73,6 +76,8 @@ public class PluginAsyncNotificationListener implements MessageListener {
             final String domainCode = message.getStringProperty(MessageConstants.DOMAIN);
             LOG.debug("Processing message ID [{}] for domain [{}]", messageId, domainCode);
             domainContextProvider.setCurrentDomainWithValidation(domainCode);
+
+            jmsUtil.logRedeliveryDetails(message, LOG);
 
             final NotificationType notificationType = NotificationType.valueOf(message.getStringProperty(MessageConstants.NOTIFICATION_TYPE));
 

@@ -5,6 +5,7 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.message.UserMessageDefaultService;
 import eu.domibus.core.multitenancy.DomibusDomainException;
 import eu.domibus.core.util.DateUtilImpl;
+import eu.domibus.core.util.JmsUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.MDCKey;
 import eu.domibus.messaging.MessageConstants;
@@ -37,6 +38,9 @@ public abstract class AbstractMessageSenderListener implements MessageListener {
 
     @Autowired
     protected DateUtilImpl dateUtil;
+
+    @Autowired
+    protected JmsUtil jmsUtil;
 
     @Override
     @MDCKey(cleanOnStart = true, cleanAllCustom = true)
@@ -81,6 +85,8 @@ public abstract class AbstractMessageSenderListener implements MessageListener {
         getLogger().putMDC(DomibusLogger.MDC_MESSAGE_ENTITY_ID, String.valueOf(messageEntityId));
         getLogger().debug("Sending message ID [{}] for domain [{}]", messageId, domainCode);
       
+        jmsUtil.logRedeliveryDetails(message, getLogger());
+
         sendUserMessage(messageId, messageEntityId);
 
         getLogger().debug("Finished sending message ID [{}] for domain [{}]", messageId, domainCode);

@@ -23,6 +23,7 @@ import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.core.multitenancy.DomibusDomainException;
 import eu.domibus.core.pmode.provider.PModeProvider;
+import eu.domibus.core.util.JmsUtil;
 import eu.domibus.core.util.SoapUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -82,6 +83,9 @@ public class PullReceiptListener implements MessageListener {
     @Autowired
     private NonRepudiationService nonRepudiationService;
 
+    @Autowired
+    private JmsUtil jmsUtil;
+
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     @MDCKey(cleanOnStart = true, cleanAllCustom = true)
     @Timer(clazz = PullReceiptListener.class, value = "outgoing_pull_receipt")
@@ -92,6 +96,8 @@ public class PullReceiptListener implements MessageListener {
             if (domainCode == null) {
                 return;
             }
+
+            jmsUtil.logRedeliveryDetails(message, LOG);
 
             final String refToMessageId = message.getStringProperty(UserMessageService.PULL_RECEIPT_REF_TO_MESSAGE_ID);
             final Long messageEntityId = findMessageEntityId(message);

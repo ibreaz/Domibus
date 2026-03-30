@@ -16,6 +16,7 @@ import eu.domibus.core.message.UserMessageHandlerService;
 import eu.domibus.core.message.nonrepudiation.NonRepudiationService;
 import eu.domibus.core.message.signal.SignalMessageDao;
 import eu.domibus.core.pmode.provider.PModeProvider;
+import eu.domibus.core.util.JmsUtil;
 import eu.domibus.core.util.SoapUtil;
 import eu.domibus.messaging.MessageConstants;
 import mockit.*;
@@ -71,6 +72,9 @@ public class PullReceiptListenerTest {
 
     @Injectable
     SoapUtil soapUtil;
+
+    @Injectable
+    JmsUtil jmsUtil;
 
     @Injectable
     NonRepudiationService nonRepudiationService;

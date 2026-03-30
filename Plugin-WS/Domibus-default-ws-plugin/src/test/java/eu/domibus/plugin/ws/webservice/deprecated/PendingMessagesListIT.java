@@ -9,6 +9,7 @@ import eu.domibus.common.MSHRole;
 import eu.domibus.common.NotificationType;
 import eu.domibus.core.plugin.notification.PluginAsyncNotificationListener;
 import eu.domibus.core.plugin.notification.PluginEventNotifierProvider;
+import eu.domibus.core.util.JmsUtil;
 import eu.domibus.ext.domain.DomainDTO;
 import eu.domibus.messaging.MessageConstants;
 import eu.domibus.plugin.notification.AsyncNotificationConfiguration;
@@ -42,6 +43,8 @@ public class PendingMessagesListIT extends AbstractWSPluginTestIT {
     @Autowired
     private AuthUtils authUtils;
     @Autowired
+    private JmsUtil jmsUtil;
+    @Autowired
     private DomainContextProvider domainContextProvider;
     @Autowired
     private PluginEventNotifierProvider pluginEventNotifierProvider;
@@ -58,7 +61,7 @@ public class PendingMessagesListIT extends AbstractWSPluginTestIT {
         messages.add(Pair.of(random.nextLong(), UUID.randomUUID() + "@domibus.eu"));
         messages.add(Pair.of(random.nextLong(), UUID.randomUUID() + "@domibus.eu"));
 
-        PluginAsyncNotificationListener pluginAsyncNotificationListener = new PluginAsyncNotificationListener(domainContextProvider, new PluginAsyncNotificationConfiguration(wSPluginImpl, new ActiveMQQueue("TEST")), pluginEventNotifierProvider, authUtils, objectMapper);
+        PluginAsyncNotificationListener pluginAsyncNotificationListener = new PluginAsyncNotificationListener(domainContextProvider, new PluginAsyncNotificationConfiguration(wSPluginImpl, new ActiveMQQueue("TEST")), pluginEventNotifierProvider, authUtils, objectMapper, jmsUtil);
         for (Pair<Long, String> message : messages) {
             DeliverMessageEvent value = new DeliverMessageEvent(message.getRight());
             objectMapper.writeValueAsString(value);

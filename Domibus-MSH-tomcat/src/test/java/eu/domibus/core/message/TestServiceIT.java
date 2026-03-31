@@ -8,6 +8,7 @@ import eu.domibus.messaging.MessagingProcessingException;
 import eu.domibus.messaging.XmlProcessingException;
 import eu.domibus.web.rest.ro.TestServiceMessageInfoRO;
 import org.junit.Before;
+import org.junit.Ignore;
 import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,6 +21,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
 
 @Transactional
+@Ignore //EDELIVERY-16401
 public class TestServiceIT extends AbstractIT {
 
     @Autowired

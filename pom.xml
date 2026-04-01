@@ -201,7 +201,7 @@
         <hypersistence-tsid.version>2.1.4</hypersistence-tsid.version>
         <maven-enforcer-plugin.version>3.6.2</maven-enforcer-plugin.version>
         <edelivery-vault.version>1.0</edelivery-vault.version>
-        <spring-kafka.version>3.3.12</spring-kafka.version>
+        <spring-kafka.version>2.9.13</spring-kafka.version>
     </properties>
 
     <scm>

@@ -69,8 +69,6 @@
                    physicalName="domibus.notification.jms"/>
             <queue id="filesystemBackendNotificationQueue"
                    physicalName="domibus.notification.filesystem"/>
-            <queue id="restBackendNotificationQueue"
-                   physicalName="domibus.notification.rest"/>
 
             <queue id="notifyAdapterSutControllerQueue"
                    physicalName="domibus.notification.sutController"/>
@@ -82,6 +80,12 @@
             <!-- WSPlugin queues -->
             <queue id="wsPluginSendQueue"
                    physicalName="${wsplugin.send.queue:domibus.wsplugin.send.queue}"/>
+
+            <!-- REST Plugin queues -->
+            <queue id="restPluginSendQueue"
+                   physicalName="domibus.rest.plugin.send.queue"/>
+            <queue id="restBackendNotificationQueue"
+                   physicalName="domibus.notification.rest"/>
 
             <!-- Internal queues of JMS backend plugin -->
             <queue id="jmsPluginToBackendQueue"
@@ -168,12 +172,13 @@
                             <redeliveryPolicy queue="domibus.internal.earchive.notification.dlq" maximumRedeliveries="0"/>
                             <redeliveryPolicy queue="${fsplugin.send.queue:domibus.fsplugin.send.queue}" maximumRedeliveries="0"/>
                             <redeliveryPolicy queue="${wsplugin.send.queue:domibus.wsplugin.send.queue}" maximumRedeliveries="0"/>
+                            <redeliveryPolicy queue="domibus.rest.plugin.send.queue" maximumRedeliveries="0"/>
                         </redeliveryPolicyEntries>
                     </redeliveryPolicyMap>
                 </redeliveryPolicyMap>
             </redeliveryPlugin>
 
-            <discardingDLQBrokerPlugin dropAll="false" dropOnly="domibus.internal.earchive.notification.dlq domibus.internal.dispatch.queue domibus.internal.pull.queue domibus.internal.alert.queue domibus.internal.earchive.queue domibus.internal.largeMessage.queue domibus.internal.retentionMessage.queue ${fsplugin.send.queue:domibus.fsplugin.send.queue} ${wsplugin.send.queue:domibus.wsplugin.send.queue}" reportInterval="10000"/>
+            <discardingDLQBrokerPlugin dropAll="false" dropOnly="domibus.internal.earchive.notification.dlq domibus.internal.dispatch.queue domibus.internal.pull.queue domibus.internal.alert.queue domibus.internal.earchive.queue domibus.internal.largeMessage.queue domibus.internal.retentionMessage.queue ${fsplugin.send.queue:domibus.fsplugin.send.queue} ${wsplugin.send.queue:domibus.wsplugin.send.queue} domibus.rest.plugin.send.queue" reportInterval="10000"/>
         </plugins>
     </broker>
 

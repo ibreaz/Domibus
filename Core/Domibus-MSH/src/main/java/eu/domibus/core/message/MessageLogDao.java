@@ -1,14 +1,18 @@
 package eu.domibus.core.message;
 
+import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.api.model.DomibusBaseEntity;
 import eu.domibus.core.dao.ListDao;
-
 import javax.persistence.TypedQuery;
 import javax.persistence.criteria.CriteriaBuilder;
 import javax.persistence.criteria.Predicate;
 import javax.persistence.criteria.Root;
+
 import java.sql.Timestamp;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
 
 /**
  * @param <F> MessageLog type: either UserMessageLog or SignalMessageLog
@@ -81,23 +85,23 @@ public abstract class MessageLogDao<F extends DomibusBaseEntity> extends ListDao
         return results.size() > 0;
     }
 
-    public List<MessageLogInfo> findAllInfoPaged(int from, int max, String column, boolean asc, Map<String, Object> filters, List<String> fields) {
+    public List<MessageLogInfo> findAllInfoPaged(int from, int maxResults, String column, boolean asc, Map<String, Object> filters, List<String> fields) {
         MessageLogInfoFilter filterService = getMessageLogInfoFilter();
         String filteredMessageLogQuery = filterService.getFilterMessageLogQuery(column, asc, filters, fields);
         TypedQuery<MessageLogInfo> typedQuery = em.createQuery(filteredMessageLogQuery, MessageLogInfo.class);
         TypedQuery<MessageLogInfo> queryParameterized = filterService.applyParameters(typedQuery, filters);
         queryParameterized.setFirstResult(from);
-        queryParameterized.setMaxResults(max);
+        queryParameterized.setMaxResults(maxResults);
         List<MessageLogInfo> result = queryParameterized.getResultList();
         return result;
     }
 
-    public List<Long> findMessageEntityIdsPaged(Map<String, Object> filters, int max) {
+    public List<Long> findMessageEntityIdsPaged(Map<String, Object> filters, int maxResults) {
         MessageLogInfoFilter filterService = getMessageLogInfoFilter();
         String queryString = filterService.getMessageLogIdQuery(filters);
         TypedQuery<Long> query = em.createQuery(queryString, Long.class);
         query = filterService.applyParameters(query, filters);
-        query.setMaxResults(max);
+        query.setMaxResults(maxResults);
         List<Long> ids = query.getResultList();
         return ids;
     }

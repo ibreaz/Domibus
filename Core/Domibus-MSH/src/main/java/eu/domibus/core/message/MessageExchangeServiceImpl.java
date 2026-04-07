@@ -580,6 +580,10 @@ public class MessageExchangeServiceImpl implements MessageExchangeService, PullR
         try {
             X509Certificate certificate = multiDomainCertificateProvider.getCertificateFromKeystore(domainProvider.getCurrentDomain(), alias);
             if (certificate == null) {
+                LOG.debug("Retry getting certificate with alias [{}] plus the suffix [{}]", alias, "_cert");
+                certificate = multiDomainCertificateProvider.getCertificateFromKeystore(domainProvider.getCurrentDomain(), alias + "_cert");
+            }
+            if (certificate == null) {
                 throw new ChainCertificateInvalidException(DomibusCoreErrorCode.DOM_001, "Cannot send message: " +
                         "sender[" + senderName + "] certificate with alias [" + alias + "] not found in Keystore");
             }

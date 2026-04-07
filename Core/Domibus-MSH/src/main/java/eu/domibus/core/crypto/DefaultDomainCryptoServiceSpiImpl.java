@@ -243,7 +243,21 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
         if (BooleanUtils.isTrue(certificatesPrintingEnabled)) {
             logLocalCertificate(Optional.ofNullable(certificate));
         }
-        return merlin.getPrivateKey(certificate, callbackHandler);
+        try {
+            return merlin.getPrivateKey(certificate, callbackHandler);
+        } catch (Throwable t) {
+            try {
+                String certAlias = merlin.getKeyStore().getCertificateAlias(certificate);
+                String suffix = "_cert";
+                LOG.debug("Retry getting private key with alias [{}] without the suffix [{}]", certAlias, suffix);
+                if (certAlias.endsWith(suffix)) {
+                    return merlin.getPrivateKey(certAlias.substring(0, certAlias.length() - suffix.length()), null);
+                }
+                throw t;
+            } catch (KeyStoreException e) {
+                throw new RuntimeException(e);
+            }
+        }
     }
 
     @Override

@@ -165,7 +165,7 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
                 LOG.debug("[restoreFailedMessage]:Message:[{}] add lock", messageId);
                 String toPartyIdentifier = userMessage.getPartyInfo().getToParty();
                 try {
-                    pullMessageService.addPullMessageLockForRetrying(userMessage, toPartyIdentifier, pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg()), userMessageLog);
+                    pullMessageService.addPullMessageLockInNewTransaction(userMessage, toPartyIdentifier, pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg()), userMessageLog);
                 } catch(DataIntegrityViolationException e) {
                     // Whenever a pull request for an expired pull messages arrives, the pull message is put into
                     // the SEND_FAILED status and its messaging lock has its message state updated to 'DEL'; if the user
@@ -179,7 +179,7 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
                     pullMessageService.deletePullMessageLock(messageId);
 
                     LOG.debug("[restoreFailedMessage]: Message [{}] retry adding lock", messageId);
-                    pullMessageService.addPullMessageLockForRetrying(userMessage, toPartyIdentifier, pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg()), userMessageLog);
+                    pullMessageService.addPullMessageLockInNewTransaction(userMessage, toPartyIdentifier, pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg()), userMessageLog);
                 }
             }
             LOG.businessInfo(BUS_MESSAGE_RESTORED_SUCCESS);

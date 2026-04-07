@@ -52,7 +52,7 @@ public interface PullMessageService {
      * @param legConfiguration  the legConfiguration of the exchange.
      * @param messageLog        the message log.
      */
-    void addPullMessageLockForRetrying(UserMessage userMessage, String partyIdentifier, final LegConfiguration legConfiguration, final UserMessageLog messageLog);
+    void addPullMessageLockInNewTransaction(UserMessage userMessage, String partyIdentifier, final LegConfiguration legConfiguration, final UserMessageLog messageLog);
 
     /**
     * When a message has been successfully delivered or marked a failed, its lock counter part item should be removed from

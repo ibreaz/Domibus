@@ -72,6 +72,9 @@ public class DatabasePayloadPersistence implements PayloadPersistence {
         }
         byte[] binaryData = byteArrayOutputStream.toByteArray();
         final int partInfoLength = binaryData.length;
+
+        LOG.info("Incoming payload sizes for message [{}]: original={} bytes", userMessage.getMessageId(), partInfoLength);
+
         partInfo.setBinaryData(binaryData);
         partInfo.setLength(partInfoLength);
         partInfo.setFileName(null);
@@ -111,7 +114,8 @@ public class DatabasePayloadPersistence implements PayloadPersistence {
 
     protected byte[] getOutgoingBinaryData(PartInfo partInfo, InputStream is, UserMessage userMessage, final LegConfiguration legConfiguration, final Boolean encryptionActive) throws IOException, EbMS3Exception {
         OutputStream outputStream = null;
-        ByteArrayOutputStream byteArrayOutputStream = null;
+        ByteArrayOutputStream byteArrayOutputStream;
+        long originalSize = 0;
         try {
             byteArrayOutputStream = new ByteArrayOutputStream(PayloadPersistence.DEFAULT_BUFFER_SIZE);
             outputStream = byteArrayOutputStream;
@@ -130,14 +134,24 @@ public class DatabasePayloadPersistence implements PayloadPersistence {
                 outputStream = new GZIPOutputStream(outputStream);
             }
 
-            IOUtils.copy(is, outputStream, DEFAULT_BUFFER_SIZE);
-
+            byte[] buffer = new byte[DEFAULT_BUFFER_SIZE];
+            int n;
+            while ((n = is.read(buffer)) != -1) {
+                originalSize += n;
+                outputStream.write(buffer, 0, n);
+            }
         } finally {
             if (outputStream != null) {
                 outputStream.flush();
                 outputStream.close();
             }
         }
-        return byteArrayOutputStream.toByteArray();
+
+        byte[] result = byteArrayOutputStream.toByteArray();
+        int finalSize = result.length;
+
+        LOG.info("Outgoing payload sizes for message [{}]: original={} bytes, final={} bytes", userMessage.getMessageId(), originalSize, finalSize);
+
+        return result;
     }
 }

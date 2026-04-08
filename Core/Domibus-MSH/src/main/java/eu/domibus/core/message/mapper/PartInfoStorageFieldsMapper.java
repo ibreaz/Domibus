@@ -9,6 +9,9 @@ import org.mapstruct.MappingTarget;
 /**
  * Copies only payload-storage fields from source to managed PartInfo.
  * The mapping is strict whitelist-based to avoid touching unrelated managed state.
+ * 
+ * @author Ion Perpegel
+ * @since 5.2.1
  */
 @Mapper(componentModel = "spring")
 public interface PartInfoStorageFieldsMapper {

@@ -5,6 +5,9 @@ package eu.domibus.common;
  * <p>
  * This state is evaluated together with {@link PayloadType} to determine if payload content is
  * ready for downstream message submission and delivery processing.
+ * 
+ * @author Ion Perpegel
+ * @since 5.2.1
  */
 public enum PayloadProcessingState {
     /**

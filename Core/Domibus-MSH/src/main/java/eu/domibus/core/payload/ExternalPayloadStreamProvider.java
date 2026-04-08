@@ -20,6 +20,9 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 
 /**
  * Provides input streams for external payload references.
+ * 
+ * @author Ion Perpegel
+ * @since 5.2.1
  */
 @Service
 public class ExternalPayloadStreamProvider {

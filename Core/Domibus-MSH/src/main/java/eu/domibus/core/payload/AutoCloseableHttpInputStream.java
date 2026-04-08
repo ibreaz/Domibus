@@ -8,6 +8,9 @@ import java.io.InputStream;
 
 /**
  * Wrapper stream that closes the associated HTTP response when the stream is closed.
+ * 
+ * @author Ion Perpegel
+ * @since 5.2.1
  */
 public class AutoCloseableHttpInputStream extends FilterInputStream {
 

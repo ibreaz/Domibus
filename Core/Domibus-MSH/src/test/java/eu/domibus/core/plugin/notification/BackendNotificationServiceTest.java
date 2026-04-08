@@ -31,6 +31,7 @@ import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.messaging.MessageConstants;
 import eu.domibus.plugin.BackendConnector;
 import eu.domibus.plugin.notification.AsyncNotificationConfiguration;
+import javax.jms.Queue;
 import mockit.*;
 import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Disabled;
@@ -39,7 +40,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.junit.jupiter.api.extension.ExtendWith;
 
-import javax.jms.Queue;
 import javax.management.NotificationListener;
 import java.sql.Timestamp;
 import java.util.*;
@@ -1026,7 +1026,7 @@ public class BackendNotificationServiceTest {
             times = 1;
         }};
 
-        backendNotificationService.notifyPayloadSubmitted(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME, false);
+        backendNotificationService.notifyPayloadSubmitted(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME, false, eu.domibus.api.model.PayloadType.INLINE);
 
         new FullVerifications() {
         };
@@ -1042,7 +1042,7 @@ public class BackendNotificationServiceTest {
     public void notifyPayloadSubmitted_test(
             @Mocked PartInfo partInfo) {
 
-        backendNotificationService.notifyPayloadSubmitted(getUserMessage(), ORIGINAL_FILENAME, partInfo, BACKEND_NAME, false);
+        backendNotificationService.notifyPayloadSubmitted(getUserMessage(), ORIGINAL_FILENAME, partInfo, BACKEND_NAME, false, eu.domibus.api.model.PayloadType.INLINE);
 
         new Verifications() {
         };
@@ -1079,7 +1079,7 @@ public class BackendNotificationServiceTest {
 
         }};
 
-        backendNotificationService.notifyPayloadProcessed(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME, false);
+        backendNotificationService.notifyPayloadProcessed(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME, false, eu.domibus.api.model.PayloadType.INLINE);
 
         new FullVerifications() {
         };
@@ -1106,7 +1106,7 @@ public class BackendNotificationServiceTest {
 
         }};
 
-        backendNotificationService.notifyPayloadProcessed(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME, false);
+        backendNotificationService.notifyPayloadProcessed(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME, false, eu.domibus.api.model.PayloadType.INLINE);
 
         new Verifications() {
         };

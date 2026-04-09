@@ -2,6 +2,9 @@ package eu.domibus.api.model;
 
 /**
  * Shared helper for payload processing lifecycle fields.
+ * 
+ * @author Ion Perpegel
+ * @since 5.2.1
  */
 public final class PayloadProcessingSupport {
 

@@ -31,6 +31,9 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 
 /**
  * HTTP/HTTPS client logic for downloading external payloads.
+ * 
+ * @author Ion Perpegel
+ * @since 5.2.1
  */
 @Service
 public class ExternalHttpPayloadClient {

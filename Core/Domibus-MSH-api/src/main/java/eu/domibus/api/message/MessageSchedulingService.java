@@ -7,13 +7,14 @@ import eu.domibus.api.model.UserMessage;
  * Placed in the API module to allow extensions/delegates to schedule directly
  * without creating circular dependencies through core services.
  *
- * @since 5.2
+ * @author Ion Perpegel
+ * @since 5.2.1
  */
 public interface MessageSchedulingService {
 
     /**
-        * Check if auto-send is enabled for the message and schedule if all payloads are ready.
-        * This is the policy decision method - checks the explicit persisted auto-send flag and delegates
+     * Check if auto-send is enabled for the message and schedule if all payloads are ready.
+     * This is the policy decision method - checks the explicit persisted auto-send flag and delegates
      * to scheduleIfAllPayloadsReady if enabled.
      *
      * @param userMessage The UserMessage entity (passed to avoid duplicate database queries)

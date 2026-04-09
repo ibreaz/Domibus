@@ -72,9 +72,6 @@ public class DatabasePayloadPersistence implements PayloadPersistence {
         }
         byte[] binaryData = byteArrayOutputStream.toByteArray();
         final int partInfoLength = binaryData.length;
-
-        LOG.info("Incoming payload sizes for message [{}]: original={} bytes", userMessage.getMessageId(), partInfoLength);
-
         partInfo.setBinaryData(binaryData);
         partInfo.setLength(partInfoLength);
         partInfo.setFileName(null);

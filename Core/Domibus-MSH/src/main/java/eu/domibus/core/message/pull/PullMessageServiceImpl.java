@@ -244,6 +244,13 @@ public class PullMessageServiceImpl implements PullMessageService {
         messagingLockDao.save(messagingLock);
     }
 
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void addPullMessageLockInNewTransaction(final UserMessage userMessage, final String partyIdentifier, final LegConfiguration legConfiguration,
+                                                   final UserMessageLog messageLog) {
+        addPullMessageLock(userMessage, partyIdentifier, legConfiguration, messageLog);
+    }
+
     private MessagingLock prepareMessagingLock(UserMessage userMessage, String partyIdentifier, LegConfiguration legConfiguration, UserMessageLog messageLog) {
         final String messageId = userMessage.getMessageId();
         final String mpc = userMessage.getMpcValue();

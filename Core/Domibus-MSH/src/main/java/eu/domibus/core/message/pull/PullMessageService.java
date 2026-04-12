@@ -30,18 +30,36 @@ public interface PullMessageService {
     /**
      * When a message arrives in the system, if it is configured to be pulled, some extra information needed for finding
      * the message later will be extracted and saved in a different place where the message lock will be facilitated.
-     * @param userMessage the party indentifier contained in the message.
-     * @param legConfiguration      the legConfiguration of the exchange.
-     * @param messageLog       the message log.
+     *
+     * @param userMessage       the user message for which we add a lock.
+     * @param partyIdentifier   the party identifier contained in the message.
+     * @param legConfiguration  the legConfiguration of the exchange.
+     * @param messageLog        the message log.
      */
     void addPullMessageLock(UserMessage userMessage, String partyIdentifier, final LegConfiguration legConfiguration, final UserMessageLog messageLog);
 
     /**
-     * When a message has been successfully delivered or marked a failed, its lock counter part item should be removed from
-     * the  locking system.
+     * Adds a new messaging lock for a pull message which previously failed and that's currently being retried.
      *
-     * @param messageId the id of the message to be deleted;
+     * <p>Transaction Behavior: This method runs in a new, independent transaction. If this method fails,
+     * it will not roll back the caller's transaction. Conversely, if the caller's transaction
+     * rolls back, this method's changes will still be committed.</p>
+     *
+     * <p>This isolation is intentional to ensure any duplicate locking is eagerly detected.</p>
+     *
+     * @param userMessage       the user message for which we add a lock.
+     * @param partyIdentifier   the party identifier contained in the message.
+     * @param legConfiguration  the legConfiguration of the exchange.
+     * @param messageLog        the message log.
      */
+    void addPullMessageLockInNewTransaction(UserMessage userMessage, String partyIdentifier, final LegConfiguration legConfiguration, final UserMessageLog messageLog);
+
+    /**
+    * When a message has been successfully delivered or marked a failed, its lock counter part item should be removed from
+    * the  locking system.
+    *
+    * @param messageId the id of the message to be deleted;
+    */
     void deletePullMessageLock(String messageId);
 
     /**

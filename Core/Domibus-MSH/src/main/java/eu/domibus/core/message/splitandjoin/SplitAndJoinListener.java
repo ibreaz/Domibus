@@ -8,6 +8,7 @@ import eu.domibus.api.pmode.PModeConstants;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.common.ErrorCode;
+import eu.domibus.core.ebms3.receiver.policy.SetPolicyInClientInterceptor;
 import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.multitenancy.DomibusDomainException;
 import eu.domibus.logging.DomibusLogger;
@@ -81,6 +82,7 @@ public class SplitAndJoinListener implements MessageListener {
                 final Domain currentDomain = domainContextProvider.getCurrentDomain();
                 domainTaskExecutor.submitLongRunningTask(
                         () -> {
+                            clearThreadLocalValues();
                             final File sourceMessageFile = splitAndJoinService.rejoinMessageFragments(groupId);
                             userMessageService.scheduleSourceMessageRejoin(groupId, sourceMessageFile.getAbsolutePath(), backendName);
                         },
@@ -100,7 +102,10 @@ public class SplitAndJoinListener implements MessageListener {
                 final String backendName = message.getStringProperty(UserMessageService.MSG_BACKEND_NAME);
                 final Domain currentDomain = domainContextProvider.getCurrentDomain();
                 domainTaskExecutor.submitLongRunningTask(
-                        () -> splitAndJoinService.rejoinSourceMessage(groupId, sourceMessageFile, backendName),
+                        () -> {
+                            clearThreadLocalValues();
+                            splitAndJoinService.rejoinSourceMessage(groupId, sourceMessageFile, backendName);
+                        },
                         currentDomain,
                         null,
                         (exception) -> {
@@ -153,5 +158,10 @@ public class SplitAndJoinListener implements MessageListener {
             LOG.error("Error processing JMS message", e);
         }
 
+    }
+
+    private void clearThreadLocalValues() {
+        // this may cause trouble when sending the split-and-join receipt, if we reuse a stale value forgotten here:
+        SetPolicyInClientInterceptor.RAW_MESSAGE_XML.remove();
     }
 }

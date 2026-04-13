@@ -10,6 +10,12 @@ import org.apache.cxf.phase.Phase;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+/**
+ * Clears the thread-local MDC context after the outbound CXF chains complete.
+ *
+ * @author Cosmin Baciu
+ * @since 3.3
+ */
 @Component(value = "clearMDCInterceptor")
 public class ClearMDCInterceptor extends AbstractPhaseInterceptor<Message> {
 

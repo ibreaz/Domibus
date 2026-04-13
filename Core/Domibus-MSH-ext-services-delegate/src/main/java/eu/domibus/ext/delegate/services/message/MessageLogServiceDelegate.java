@@ -30,6 +30,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.MessageNotFoundException;
 import eu.domibus.plugin.Submission;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
@@ -163,7 +164,7 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
             // Convert to DTO
             MessageLogDTO messageLogDTO = messageLogExtMapper.toMessageLogDTO(messageLogInfo);
 
-            // Enforce role-user access to message details (WS-aligned behavior)
+            // Allow role-user access when the authenticated original user is either sender or recipient.
             enforceMessageAccessForRoleUser(messageEntityId, messageLogDTO);
 
             // Lazy load attachments and errors if requested in fields
@@ -216,7 +217,10 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
             return;
         }
 
-        if (!Objects.equals(originalUser, messageLogDTO.getFinalRecipient())) {
+        boolean hasAccess = StringUtils.equalsIgnoreCase(originalUser, messageLogDTO.getFinalRecipient())
+            || StringUtils.equalsIgnoreCase(originalUser, messageLogDTO.getOriginalSender());
+
+        if (!hasAccess) {
             throw new AuthenticationExtException(
                     DomibusErrorCode.DOM_002,
                     String.format("No access to message with entityId [%s] for authenticated original user [%s]",

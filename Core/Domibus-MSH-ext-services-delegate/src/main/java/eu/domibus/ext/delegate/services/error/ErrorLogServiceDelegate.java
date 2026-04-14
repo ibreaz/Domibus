@@ -63,6 +63,25 @@ public class ErrorLogServiceDelegate implements ErrorLogExtService {
     }
 
     @Override
+    public List<ErrorResultDTO> getAllErrorsOfMessage(Long messageEntityId)
+            throws AuthenticationExtException, ErrorLogExtException {
+        try {
+            LOG.debug("Getting all errors for messageEntityId [{}]", messageEntityId);
+
+            authUtils.checkHasAdminRoleOrUserRoleWithOriginalUser();
+
+            List<ErrorLogInfo> errors = errorLogInfoService.getAllErrorsOfMessage(messageEntityId);
+
+            return errors.stream()
+                    .map(errorLogExtMapper::errorLogInfoToErrorResultDTO)
+                    .collect(Collectors.toList());
+        } catch (RuntimeException e) {
+            LOG.error("Error getting all errors for messageEntityId [{}]", messageEntityId, e);
+            throw new ErrorLogExtException("Error getting all errors for message entity: " + messageEntityId, e);
+        }
+    }
+
+    @Override
     public Map<Long, List<ErrorResultDTO>> getErrorsForMessages(List<Long> messageEntityIds)
             throws AuthenticationExtException, ErrorLogExtException {
         try {

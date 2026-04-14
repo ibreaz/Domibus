@@ -86,8 +86,7 @@ public class ErrorLogServiceImpl implements ErrorLogService, ErrorLogInfoService
         ErrorLogEntry errorLogEntry = ErrorLogEntry.parse(ebms3Messaging);
         MSHRoleEntity role = mshRoleDao.findOrCreate(mshRole);
         errorLogEntry.setMshRole(role);
-        // TODO: discuss and decide if it is corect business wise: if uncomented, many soapUI tests fail
-//        errorLogEntry.setUserMessage(userMessage);
+        errorLogEntry.setUserMessage(userMessage);
         create(errorLogEntry);
     }
 

@@ -12,6 +12,7 @@ import eu.domibus.common.ErrorCode;
 import eu.domibus.common.ErrorResult;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
+import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.dictionary.MshRoleDao;
 import mockit.Expectations;
 import mockit.FullVerifications;
@@ -50,6 +51,9 @@ public class ErrorServiceImplTest {
 
     @Injectable
     protected MshRoleDao mshRoleDao;
+
+    @Injectable
+    protected UserMessageDao userMessageDao;
 
     @Test
     public void deleteErrorLogWithoutMessageIds() {
@@ -101,7 +105,7 @@ public class ErrorServiceImplTest {
     }
 
     @Test
-    public void createErrorLogFromEbms3MessagingKeepsUserMessageAssociation() {
+    public void createErrorLogFromEbms3MessagingDoesNotKeepUserMessageAssociation() {
         MSHRoleEntity mshRole = new MSHRoleEntity();
         mshRole.setRole(MSHRole.RECEIVING);
         UserMessage userMessage = new UserMessage();
@@ -135,7 +139,8 @@ public class ErrorServiceImplTest {
         new FullVerifications() {{
             ErrorLogEntry capturedEntry;
             errorLogDao.create(capturedEntry = withCapture());
-            Assertions.assertSame(userMessage, capturedEntry.getUserMessage());
+            Assertions.assertNotSame(userMessage, capturedEntry.getUserMessage());
+            Assertions.assertEquals(UserMessage.DEFAULT_USER_MESSAGE_ID_PK, capturedEntry.getUserMessage().getEntityId());
             Assertions.assertEquals("receiver root cause", capturedEntry.getErrorDetail());
             Assertions.assertEquals("msg-in-error", capturedEntry.getMessageInErrorId());
             Assertions.assertEquals("signal-id", capturedEntry.getErrorSignalMessageId());

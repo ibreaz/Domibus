@@ -191,6 +191,8 @@ public class FileSystemPayloadPersistence implements PayloadPersistence {
                 outputStream = new GZIPOutputStream(outputStream); //NOSONAR the stream is closed in the finally block
             }
 
+            originalSize = IOUtils.copyLarge(is, outputStream, new byte[PayloadPersistence.DEFAULT_BUFFER_SIZE]);
+
             byte[] buffer = new byte[PayloadPersistence.DEFAULT_BUFFER_SIZE];
             int n;
             while ((n = is.read(buffer)) != -1) {

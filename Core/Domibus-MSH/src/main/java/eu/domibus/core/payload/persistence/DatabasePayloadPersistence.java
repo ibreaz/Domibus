@@ -131,12 +131,7 @@ public class DatabasePayloadPersistence implements PayloadPersistence {
                 outputStream = new GZIPOutputStream(outputStream);
             }
 
-            byte[] buffer = new byte[DEFAULT_BUFFER_SIZE];
-            int n;
-            while ((n = is.read(buffer)) != -1) {
-                originalSize += n;
-                outputStream.write(buffer, 0, n);
-            }
+            originalSize = IOUtils.copyLarge(is, outputStream, new byte[PayloadPersistence.DEFAULT_BUFFER_SIZE]);
         } finally {
             if (outputStream != null) {
                 outputStream.flush();

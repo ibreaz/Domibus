@@ -81,6 +81,11 @@ public class SecurityProfileServiceImpl implements SecurityProfileService {
         if (alias != null && alias.endsWith(PRIVATE_KEY_SUFFIX_FOR_HSM)) {
             alias = alias.substring(0, alias.length() - PRIVATE_KEY_SUFFIX_FOR_HSM.length());
         }
+        String suffix = "_cert";
+        if (alias != null && alias.endsWith(suffix)) {
+            LOG.debug("Remove from alias [{}] the suffix [{}]", alias, suffix);
+            alias = alias.substring(0, alias.length() - suffix.length());
+        }
         return alias;
     }
 

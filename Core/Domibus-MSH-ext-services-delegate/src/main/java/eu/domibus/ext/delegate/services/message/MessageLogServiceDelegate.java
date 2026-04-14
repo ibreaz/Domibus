@@ -216,7 +216,10 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
             return;
         }
 
-        if (!Objects.equals(originalUser, messageLogDTO.getFinalRecipient())) {
+        MSHRole mshRole = MSHRole.valueOf(messageLogDTO.getMshRole());
+        String allowedUser = mshRole == MSHRole.SENDING ? messageLogDTO.getOriginalSender() : messageLogDTO.getFinalRecipient();
+
+        if (!Objects.equals(originalUser, allowedUser)) {
             throw new AuthenticationExtException(
                     DomibusErrorCode.DOM_002,
                     String.format("No access to message with entityId [%s] for authenticated original user [%s]",

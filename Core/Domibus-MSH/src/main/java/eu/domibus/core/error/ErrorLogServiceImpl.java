@@ -80,6 +80,7 @@ public class ErrorLogServiceImpl implements ErrorLogService, ErrorLogInfoService
         ErrorLogEntry errorLogEntry = ErrorLogEntry.parse(ebms3Messaging);
         MSHRoleEntity role = mshRoleDao.findOrCreate(mshRole);
         errorLogEntry.setMshRole(role);
+        errorLogEntry.setUserMessage(userMessage);
         create(errorLogEntry);
     }
 

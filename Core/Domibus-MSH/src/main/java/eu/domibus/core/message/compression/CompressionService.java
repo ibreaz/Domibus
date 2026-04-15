@@ -10,7 +10,6 @@ import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.message.dictionary.PartPropertyDictionaryService;
 import eu.domibus.core.message.splitandjoin.SplitAndJoinConfigurationService;
-import eu.domibus.core.message.splitandjoin.SplitAndJoinHelper;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
@@ -20,7 +19,10 @@ import org.springframework.stereotype.Service;
 
 import javax.activation.DataHandler;
 import javax.activation.DataSource;
-import java.io.*;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.List;
 import java.util.zip.GZIPInputStream;
 
@@ -135,7 +137,7 @@ public class CompressionService {
         }
     }
 
-    public void handlePartInfoDecompression(String messageId, PartInfo partInfo) throws EbMS3Exception {
+    private void handlePartInfoDecompression(String messageId, PartInfo partInfo) throws EbMS3Exception {
         if (partInfo.isInBody()) {
             LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_DECOMPRESSION_PART_INFO_IN_BODY, partInfo.getHref());
             return;
@@ -202,13 +204,20 @@ public class CompressionService {
                     .build();
         }
 
+        long decompressedSize = 0;
+
         try (ByteArrayOutputStream os = new ByteArrayOutputStream();
              GZIPInputStream gis = new GZIPInputStream(partInfo.getPayloadDatahandler().getDataSource().getInputStream())) {
             byte[] buffer = new byte[1024];
             int len;
             while ((len = gis.read(buffer)) != -1) {
+                decompressedSize += len;
                 os.write(buffer, 0, len);
             }
+
+            LOG.info("Decompression validation successful for partInfo [{}], decompressed size [{}] bytes",
+                    partInfo.getHref(), decompressedSize);
+
         } catch (IOException e) {
             LOG.businessError(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_COMPRESSION_FAILURE, partInfo.getHref(), e);
             throw EbMS3ExceptionBuilder.getInstance()

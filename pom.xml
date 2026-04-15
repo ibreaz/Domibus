@@ -15,7 +15,7 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!--!!Important!! Please update also the WSS4J, XmlSec and Saaj version in case you update the CXF version -->
-        <cxf.version>4.1.5</cxf.version>
+        <cxf.version>4.1.5-hsm</cxf.version>        <!-- Fork location: https://ec.europa.eu/digital-building-blocks/code/scm/edelivery/domibus-custom-wss4j.git -->
         <wss4j-ws-security.version>4.0.1</wss4j-ws-security.version>
         <xmlsec.version>4.0.4</xmlsec.version>
         <messaging.saaj.version>3.0.4</messaging.saaj.version>

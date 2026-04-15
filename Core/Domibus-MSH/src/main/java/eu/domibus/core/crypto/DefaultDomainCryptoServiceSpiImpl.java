@@ -252,7 +252,8 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
                 LOG.debug("Retry getting private key with alias [{}] without the suffix [{}]", certAlias, CERTIFICATE_SUFFIX_FOR_HSM);
                 if (certAlias.endsWith(CERTIFICATE_SUFFIX_FOR_HSM)) {
                     certAlias = certAlias.substring(0, certAlias.length() - CERTIFICATE_SUFFIX_FOR_HSM.length());
-                    return merlin.getPrivateKey(certAlias, null);           // no password needed for HSM certificates
+                    // the HSM is secured at the KeyStore level not at the individual key level so key passwords are not used
+                    return merlin.getPrivateKey(certAlias, null);
                 }
                 throw t;
             } catch (KeyStoreException e) {

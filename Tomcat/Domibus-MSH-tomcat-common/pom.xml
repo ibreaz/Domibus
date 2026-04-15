@@ -424,6 +424,43 @@
             </plugin>
 
             <plugin>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>validate-sql-scripts</id>
+                        <phase>process-resources</phase>
+                        <configuration>
+                            <target>
+                                <!-- Validate domibus-h2.sql contains at least one CREATE TABLE -->
+                                <loadfile property="h2sql"
+                                          srcfile="${project.build.outputDirectory}/sql-scripts/domibus-h2.sql"/>
+                                <fail message="domibus-h2.sql does not contain any CREATE TABLE statement – the file may be empty or incomplete!">
+                                    <condition>
+                                        <not>
+                                            <contains string="${h2sql}" substring="CREATE TABLE"/>
+                                        </not>
+                                    </condition>
+                                </fail>
+                                <!-- Validate domibus-h2-data.sql contains at least one INSERT -->
+                                <loadfile property="h2datasql"
+                                          srcfile="${project.build.outputDirectory}/sql-scripts/domibus-h2-data.sql"/>
+                                <fail message="domibus-h2-data.sql does not contain any INSERT statement – the file may be empty or incomplete!">
+                                    <condition>
+                                        <not>
+                                            <contains string="${h2datasql}" substring="INSERT"/>
+                                        </not>
+                                    </condition>
+                                </fail>
+                            </target>
+                        </configuration>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-dependency-plugin</artifactId>
             </plugin>

@@ -278,6 +278,11 @@ public class UpdateRetryLoggingService {
     }
 
     public Date getScheduledStartDate(final UserMessageLog userMessageLog) {
+        if (userMessageLog.getProcessingType() == ProcessingType.PULL && userMessageLog.getScheduled() != null) {
+            LOG.debug("Using scheduled date for PULL message start time [{}]", userMessageLog.getScheduled());
+            return userMessageLog.getScheduled();
+        }
+
         Date result = userMessageLog.getRestored();
         if (result == null) {
             LOG.debug("Using the received date for scheduled start time [{}]", userMessageLog.getReceived());

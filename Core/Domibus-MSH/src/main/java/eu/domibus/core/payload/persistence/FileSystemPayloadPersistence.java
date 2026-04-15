@@ -192,14 +192,6 @@ public class FileSystemPayloadPersistence implements PayloadPersistence {
             }
 
             originalSize = IOUtils.copyLarge(is, outputStream, new byte[PayloadPersistence.DEFAULT_BUFFER_SIZE]);
-
-            byte[] buffer = new byte[PayloadPersistence.DEFAULT_BUFFER_SIZE];
-            int n;
-            while ((n = is.read(buffer)) != -1) {
-                originalSize += n;
-                outputStream.write(buffer, 0, n);
-            }
-
         } finally {
             if (outputStream != null) {
                 outputStream.flush();

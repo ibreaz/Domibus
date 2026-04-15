@@ -88,6 +88,7 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
 
     private static final String DB_SYNC_LOCK_KEY = "keystore-synchronization.lock";
     public static final String PRIVATE_KEY_SUFFIX_FOR_HSM = "_key";
+    public static final String CERTIFICATE_SUFFIX_FOR_HSM = "_cert";
 
     protected Domain domain;
 
@@ -248,14 +249,14 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
         } catch (Throwable t) {
             try {
                 String certAlias = merlin.getKeyStore().getCertificateAlias(certificate);
-                String suffix = "_cert";
-                LOG.debug("Retry getting private key with alias [{}] without the suffix [{}]", certAlias, suffix);
-                if (certAlias.endsWith(suffix)) {
-                    return merlin.getPrivateKey(certAlias.substring(0, certAlias.length() - suffix.length()), null);
+                LOG.debug("Retry getting private key with alias [{}] without the suffix [{}]", certAlias, CERTIFICATE_SUFFIX_FOR_HSM);
+                if (certAlias.endsWith(CERTIFICATE_SUFFIX_FOR_HSM)) {
+                    certAlias = certAlias.substring(0, certAlias.length() - CERTIFICATE_SUFFIX_FOR_HSM.length());
+                    return merlin.getPrivateKey(certAlias, null);           // no password needed for HSM certificates
                 }
                 throw t;
             } catch (KeyStoreException e) {
-                throw new RuntimeException(e);
+                throw new DomibusCertificateException("Couldn't get certificate from keystore", e);
             }
         }
     }

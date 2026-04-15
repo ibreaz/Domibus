@@ -44,6 +44,7 @@ import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
+import static eu.domibus.core.crypto.DefaultDomainCryptoServiceSpiImpl.CERTIFICATE_SUFFIX_FOR_HSM;
 
 /**
  * @author Thomas Dussart
@@ -580,8 +581,8 @@ public class MessageExchangeServiceImpl implements MessageExchangeService, PullR
         try {
             X509Certificate certificate = multiDomainCertificateProvider.getCertificateFromKeystore(domainProvider.getCurrentDomain(), alias);
             if (certificate == null) {
-                LOG.debug("Retry getting certificate with alias [{}] plus the suffix [{}]", alias, "_cert");
-                certificate = multiDomainCertificateProvider.getCertificateFromKeystore(domainProvider.getCurrentDomain(), alias + "_cert");
+                LOG.debug("Retry getting certificate with alias [{}] plus the suffix [{}]", alias, CERTIFICATE_SUFFIX_FOR_HSM);
+                certificate = multiDomainCertificateProvider.getCertificateFromKeystore(domainProvider.getCurrentDomain(), alias + CERTIFICATE_SUFFIX_FOR_HSM);
             }
             if (certificate == null) {
                 throw new ChainCertificateInvalidException(DomibusCoreErrorCode.DOM_001, "Cannot send message: " +

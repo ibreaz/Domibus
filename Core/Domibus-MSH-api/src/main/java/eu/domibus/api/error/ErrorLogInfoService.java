@@ -21,6 +21,16 @@ public interface ErrorLogInfoService {
     List<ErrorLogInfo> getErrorsOfMessage(Long messageEntityId);
 
     /**
+     * Get all errors relevant for a message by its entity ID.
+     * Includes direct errors and correlated errors linked via the original message identifier.
+     * The returned list is ordered by business relevance.
+     *
+     * @param messageEntityId the message entity ID
+     * @return ordered list of all relevant errors for the message
+     */
+    List<ErrorLogInfo> getAllErrorsOfMessage(Long messageEntityId);
+
+    /**
      * Get error information for multiple messages in a single batch query.
      *
      * @param messageEntityIds list of message entity IDs

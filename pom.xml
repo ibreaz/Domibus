@@ -20,7 +20,7 @@
         <xmlsec.version>4.0.4</xmlsec.version>
         <messaging.saaj.version>3.0.4</messaging.saaj.version>
         <spring.version>6.2.16</spring.version>
-        <spring.security.version>6.5.8</spring.security.version>
+        <spring.security.version>6.5.9</spring.security.version>
         <spring.session.core.version>3.5.4</spring.session.core.version>
         <spring.session.jdbc.version>3.5.4</spring.session.jdbc.version>
         <springdoc.version>2.8.13</springdoc.version>
@@ -68,7 +68,7 @@
         <maven-dependency-plugin.version>3.10.0</maven-dependency-plugin.version>
         <hikaricp.version>7.0.2</hikaricp.version>
 
-        <tomcat-embed.version>10.1.52</tomcat-embed.version>
+        <tomcat-embed.version>10.1.54</tomcat-embed.version>
         <json-smart.version>2.6.0</json-smart.version>
         <xbean-spring.version>4.30</xbean-spring.version> <!-- see ticket EDELIVERY-10294 -->
 

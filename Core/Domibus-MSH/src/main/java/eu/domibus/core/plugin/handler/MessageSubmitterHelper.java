@@ -34,6 +34,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Date;
 import java.util.List;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PMODE_LEGCONFIGURATION_MPC_ENABLED;
@@ -296,6 +297,12 @@ public class MessageSubmitterHelper {
         List<PartInfo> allPartInfos = partInfoService.findPartInfo(userMessage.getEntityId());
         userMessageValidatorSpiService.validate(userMessage, allPartInfos);
         backendMessageValidator.validateProfilesForNonDraft(userMessage, allPartInfos, legConfiguration);
+
+        // For ON_DEMAND PULL (CREATED -> READY_TO_PULL), anchor retry/expiration window at explicit submit time,
+        // not at initial draft creation time.
+        if (processingType == ProcessingType.PULL) {
+            userMessageLog.setScheduled(new Date());
+        }
 
         LOG.info("[submitScheduledMessage] Transitioning message [{}] from CREATED to [{}]", userMessage.getMessageId(), targetStatus);
 

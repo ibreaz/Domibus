@@ -11,6 +11,7 @@ import eu.domibus.common.ErrorCode;
 import eu.domibus.common.ErrorResult;
 import eu.domibus.common.ErrorResultImpl;
 import eu.domibus.core.ebms3.EbMS3Exception;
+import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.dictionary.MshRoleDao;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
@@ -22,6 +23,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -43,15 +46,18 @@ public class ErrorLogServiceImpl implements ErrorLogService, ErrorLogInfoService
     protected DomibusPropertyProvider domibusPropertyProvider;
     protected MshRoleDao mshRoleDao;
     protected ErrorLogEntryTruncateUtil errorLogEntryTruncateUtil;
+    protected UserMessageDao userMessageDao;
 
     public ErrorLogServiceImpl(ErrorLogDao errorLogDao,
                                DomibusPropertyProvider domibusPropertyProvider,
                                MshRoleDao mshRoleDao,
-                               ErrorLogEntryTruncateUtil errorLogEntryTruncateUtil) {
+                               ErrorLogEntryTruncateUtil errorLogEntryTruncateUtil,
+                               UserMessageDao userMessageDao) {
         this.errorLogEntryTruncateUtil = errorLogEntryTruncateUtil;
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.errorLogDao = errorLogDao;
         this.mshRoleDao = mshRoleDao;
+        this.userMessageDao = userMessageDao;
     }
 
     public void create(ErrorLogEntry errorLogEntry) {
@@ -80,6 +86,7 @@ public class ErrorLogServiceImpl implements ErrorLogService, ErrorLogInfoService
         ErrorLogEntry errorLogEntry = ErrorLogEntry.parse(ebms3Messaging);
         MSHRoleEntity role = mshRoleDao.findOrCreate(mshRole);
         errorLogEntry.setMshRole(role);
+        errorLogEntry.setUserMessage(userMessage);
         create(errorLogEntry);
     }
 
@@ -170,6 +177,23 @@ public class ErrorLogServiceImpl implements ErrorLogService, ErrorLogInfoService
     }
 
     @Override
+    public List<ErrorLogInfo> getAllErrorsOfMessage(Long messageEntityId) {
+        final List<ErrorLogEntry> directErrors = errorLogDao.getErrorsForMessage(messageEntityId);
+        final UserMessage userMessage = userMessageDao.findByEntityId(messageEntityId);
+        if (userMessage == null || userMessage.getMessageId() == null) {
+            return directErrors.stream()
+                    .map(this::convertToErrorLogInfo)
+                    .collect(Collectors.toList());
+        }
+
+        final List<ErrorLogEntry> messageInErrorEntries = errorLogDao.getErrorsForMessage(userMessage.getMessageId());
+
+        return mergeAndPrioritizeAllErrors(directErrors, messageInErrorEntries).stream()
+                .map(this::convertToErrorLogInfo)
+                .collect(Collectors.toList());
+    }
+
+    @Override
     public Map<Long, List<ErrorLogInfo>> getErrorsForMessages(List<Long> messageEntityIds) {
         if (CollectionUtils.isEmpty(messageEntityIds)) {
             return Collections.emptyMap();
@@ -200,6 +224,38 @@ public class ErrorLogServiceImpl implements ErrorLogService, ErrorLogInfoService
         info.setTimestamp(entry.getTimestamp());
         info.setNotified(entry.getNotified());
         return info;
+    }
+
+    private List<ErrorLogEntry> mergeAndPrioritizeAllErrors(List<ErrorLogEntry> directErrors,
+                                                            List<ErrorLogEntry> messageInErrorEntries) {
+        Map<Long, ErrorLogEntry> distinctById = new LinkedHashMap<>();
+
+        for (ErrorLogEntry errorLogEntry : directErrors) {
+            distinctById.put(errorLogEntry.getEntityId(), errorLogEntry);
+        }
+        for (ErrorLogEntry errorLogEntry : messageInErrorEntries) {
+            distinctById.put(errorLogEntry.getEntityId(), errorLogEntry);
+        }
+
+        return distinctById.values().stream()
+                .sorted(allErrorsComparator())
+                .collect(Collectors.toList());
+    }
+
+    private Comparator<ErrorLogEntry> allErrorsComparator() {
+        return Comparator
+                .comparing(this::hasErrorSignalMessageId, Comparator.reverseOrder())
+                .thenComparing(this::isReceivingError, Comparator.reverseOrder())
+                .thenComparing(ErrorLogEntry::getTimestamp, Comparator.nullsLast(Comparator.reverseOrder()))
+                .thenComparing(ErrorLogEntry::getEntityId, Comparator.nullsLast(Comparator.reverseOrder()));
+    }
+
+    private boolean hasErrorSignalMessageId(ErrorLogEntry errorLogEntry) {
+        return errorLogEntry.getErrorSignalMessageId() != null;
+    }
+
+    private boolean isReceivingError(ErrorLogEntry errorLogEntry) {
+        return errorLogEntry.getMshRole() == MSHRole.RECEIVING;
     }
 
     @Override

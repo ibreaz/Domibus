@@ -33,6 +33,7 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.apache.wss4j.common.crypto.Crypto;
 import org.apache.wss4j.common.crypto.CryptoType;
@@ -249,8 +250,8 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
         } catch (Throwable t) {
             try {
                 String certAlias = merlin.getKeyStore().getCertificateAlias(certificate);
-                LOG.debug("Retry getting private key with alias [{}] without the suffix [{}]", certAlias, CERTIFICATE_SUFFIX_FOR_HSM);
-                if (certAlias.endsWith(CERTIFICATE_SUFFIX_FOR_HSM)) {
+                if (Strings.CS.endsWith(certAlias, CERTIFICATE_SUFFIX_FOR_HSM)) {
+                    LOG.debug("Retry getting private key with alias [{}] without the suffix [{}]", certAlias, CERTIFICATE_SUFFIX_FOR_HSM);
                     certAlias = certAlias.substring(0, certAlias.length() - CERTIFICATE_SUFFIX_FOR_HSM.length());
                     // the HSM is secured at the KeyStore level not at the individual key level so key passwords are not used
                     return merlin.getPrivateKey(certAlias, null);

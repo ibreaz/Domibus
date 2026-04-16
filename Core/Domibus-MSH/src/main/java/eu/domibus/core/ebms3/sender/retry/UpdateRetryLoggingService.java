@@ -278,6 +278,9 @@ public class UpdateRetryLoggingService {
     }
 
     public Date getScheduledStartDate(final UserMessageLog userMessageLog) {
+        // For PULL messages, `scheduled` is the submit-time anchor (when the draft is actually sent),
+        // and `received` can be much older (draft creation time). Using `scheduled` here keeps
+        // retry/expiration calculations aligned with the real submit moment for on-demand PULL flows.
         if (userMessageLog.getProcessingType() == ProcessingType.PULL && userMessageLog.getScheduled() != null) {
             LOG.debug("Using scheduled date for PULL message start time [{}]", userMessageLog.getScheduled());
             return userMessageLog.getScheduled();

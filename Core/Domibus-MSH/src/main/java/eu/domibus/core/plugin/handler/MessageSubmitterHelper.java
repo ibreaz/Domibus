@@ -300,7 +300,7 @@ public class MessageSubmitterHelper {
 
         // For ON_DEMAND PULL (CREATED -> READY_TO_PULL), anchor retry/expiration window at explicit submit time,
         // not at initial draft creation time.
-        if (processingType == ProcessingType.PULL && userMessageLog.getScheduled() == null) {
+        if (processingType == ProcessingType.PULL) {
             userMessageLog.setScheduled(new Date());
         }
 

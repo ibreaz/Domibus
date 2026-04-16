@@ -5,6 +5,7 @@ import eu.domibus.api.exceptions.DomibusDateTimeException;
 import eu.domibus.api.message.UserMessageException;
 import eu.domibus.api.messaging.MessageNotFoundException;
 import eu.domibus.api.model.*;
+import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.usermessage.RestoreFailedMessagesResponse;
 import eu.domibus.api.usermessage.UserMessageRestoreService;
 import eu.domibus.api.util.DateUtil;
@@ -14,18 +15,22 @@ import eu.domibus.core.message.pull.PullMessageService;
 import eu.domibus.core.message.resend.MessageResendEntity;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.scheduler.DomibusQuartzStarter;
-import eu.domibus.api.property.DomibusPropertyProvider;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MESSAGE_RESEND_MAX_MESSAGE_COUNT;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.quartz.SchedulerException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.ZoneOffset;
-import java.util.*;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MESSAGE_RESEND_MAX_MESSAGE_COUNT;
 import static eu.domibus.logging.DomibusMessageCode.BUS_MESSAGE_RESTORED_FAILED;
 import static eu.domibus.logging.DomibusMessageCode.BUS_MESSAGE_RESTORED_SUCCESS;
 import static eu.domibus.web.rest.MessageLogResource.DEFAULT_MESSAGES_SEARCH_INTERVAL_IN_MINUTES;
@@ -58,7 +63,7 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
 
     private final DomibusQuartzStarter domibusQuartzStarter;
 
-    private final MessagesLogService messagesLogService;
+    private final MessagesLogInternalService messagesLogService;
 
     private final UserMessageLogDao userMessageLogDao;
 
@@ -67,11 +72,10 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
     private final DomibusPropertyProvider domibusPropertyProvider;
 
 
-
     public UserMessageDefaultRestoreService(MessageExchangeService messageExchangeService, UserMessageLogDefaultService userMessageLogDefaultService,
                                             PModeProvider pModeProvider, PullMessageService pullMessageService, UserMessageDefaultService userMessageService,
                                             AuditService auditService, UserMessageRestoreDao userMessageRestoreDao, DomibusQuartzStarter domibusQuartzStarter,
-                                            MessagesLogService messagesLogService, UserMessageLogDao userMessageLogDao, DateUtil dateUtil,
+                                            MessagesLogInternalService messagesLogService, UserMessageLogDao userMessageLogDao, DateUtil dateUtil,
                                             DomibusPropertyProvider domibusPropertyProvider) {
         this.messageExchangeService = messageExchangeService;
         this.userMessageLogDefaultService = userMessageLogDefaultService;
@@ -187,9 +191,14 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
             throw new MessageNotFoundException(messageId);
         }
         switch (userMessageLog.getMessageStatus()) {
-            case WAITING_FOR_RETRY: userMessageService.sendWaitingMessage(userMessageLog); break;
-            case SEND_ENQUEUED: userMessageService.sendEnqueuedMessage(userMessageLog); break;
-            default: restoreFailedMessage(messageId);
+            case WAITING_FOR_RETRY:
+                userMessageService.sendWaitingMessage(userMessageLog);
+                break;
+            case SEND_ENQUEUED:
+                userMessageService.sendEnqueuedMessage(userMessageLog);
+                break;
+            default:
+                restoreFailedMessage(messageId);
         }
         auditService.addMessageResentAudit(messageId);
     }
@@ -230,7 +239,8 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
                         eu.domibus.api.model.ProcessingType.valueOf(processingType));
             } catch (IllegalArgumentException ex) {
                 LOG.warn("Invalid processing type: {}. Filter will be ignored.", processingType);
-                throw new IllegalArgumentException("Invalid processing type: " + processingType, ex);
+                throw new UserMessageException(DomibusCoreErrorCode.DOM_007,
+                        "Invalid processing type: " + processingType, ex);
             }
         }
         filters.put(eu.domibus.web.rest.MessageLogResource.PROPERTY_FINAL_RECIPIENT, finalRecipient);
@@ -250,7 +260,7 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
 
         // we load resendMaxCount + 1 message ids just to check if there are more than resendMaxCount messages
         List<Long> messageEntityIds = messagesLogService.findMessageEntityIds(messageType, filters, resendMaxCount + 1);
-        if (messageEntityIds == null || messageEntityIds.isEmpty()) {
+        if (CollectionUtils.isEmpty(messageEntityIds)) {
             LOG.debug("No failed messages found to resend");
             response.setMessage("No failed messages found to resend.");
             response.setMoreThanMax(false);
@@ -288,7 +298,10 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
                 messageResendEntity.setMessageEntityId(entityId);
                 userMessageRestoreDao.create(messageResendEntity);
                 markedForResendCount++;
-            } catch (Exception ex) {
+            } catch (DataIntegrityViolationException ex) {
+                LOG.warn("Could not enqueue message [{}] for resending due to integrity constraints (possibly already enqueued)", entityId, ex);
+                failedCount++;
+            } catch (RuntimeException ex) {
                 LOG.warn("Could not enqueue message [{}] for resending", entityId, ex);
                 failedCount++;
             }

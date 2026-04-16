@@ -15,7 +15,11 @@ import org.springframework.transaction.annotation.Transactional;
 import javax.persistence.PersistenceException;
 import javax.persistence.Query;
 import javax.persistence.TypedQuery;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 @Repository
 public class DynamicPartyDao extends BasicDao<DynamicParty> {
@@ -39,6 +43,7 @@ public class DynamicPartyDao extends BasicDao<DynamicParty> {
 
         List<DynamicParty> parties = query.getResultList();
         parties.forEach(party -> loadDynamicParty(party));
+        populateIdentifierPartyIdTypeValues(parties);
         return parties;
     }
 
@@ -63,7 +68,9 @@ public class DynamicPartyDao extends BasicDao<DynamicParty> {
         if (parties.size() > 1) {
             LOG.error("More than one dynamic party found with name [{}]: [{}]", partyName, parties);
         }
-        return loadDynamicParty(parties.get(0));
+        DynamicParty dynamicParty = loadDynamicParty(parties.get(0));
+        populateIdentifierPartyIdTypeValues(List.of(dynamicParty));
+        return dynamicParty;
     }
 
     private DynamicParty loadDynamicParty(DynamicParty dynamicParty) {
@@ -71,6 +78,37 @@ public class DynamicPartyDao extends BasicDao<DynamicParty> {
         dynamicParty.getResponderList().size();
         dynamicParty.getIdentifiers().size();
         return dynamicParty;
+    }
+
+    private void populateIdentifierPartyIdTypeValues(List<DynamicParty> dynamicParties) {
+        Set<Long> partyIdTypeIds = new HashSet<>();
+        for (DynamicParty dynamicParty : dynamicParties) {
+            for (DynamicIdentifier dynamicIdentifier : dynamicParty.getIdentifiers()) {
+                if (dynamicIdentifier.getPartyIdType() != null) {
+                    partyIdTypeIds.add(dynamicIdentifier.getPartyIdType());
+                }
+            }
+        }
+
+        if (partyIdTypeIds.isEmpty()) {
+            return;
+        }
+
+        TypedQuery<Object[]> query = em.createQuery(
+                "select dpit.entityId, dpit.value from DynamicPartyIdType dpit where dpit.entityId in :partyIdTypeIds",
+                Object[].class);
+        query.setParameter("partyIdTypeIds", partyIdTypeIds);
+
+        Map<Long, String> partyIdTypeValues = new HashMap<>();
+        for (Object[] row : query.getResultList()) {
+            partyIdTypeValues.put((Long) row[0], (String) row[1]);
+        }
+
+        for (DynamicParty dynamicParty : dynamicParties) {
+            for (DynamicIdentifier dynamicIdentifier : dynamicParty.getIdentifiers()) {
+                dynamicIdentifier.setPartyIdTypeValue(partyIdTypeValues.get(dynamicIdentifier.getPartyIdType()));
+            }
+        }
     }
 
     @Override

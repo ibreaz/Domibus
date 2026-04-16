@@ -23,12 +23,14 @@ import java.util.stream.Collectors;
  */
 @NamedQueries({
         @NamedQuery(name = "PartInfo.findPartInfos", query = "select distinct pi from PartInfo pi left join fetch pi.partPropertyRefs where pi.userMessage.entityId=:ENTITY_ID order by pi.partOrder"),
+        @NamedQuery(name = "PartInfo.findPartInfosByUserMessageEntityIds", query = "select distinct pi from PartInfo pi left join fetch pi.partPropertyRefs where pi.userMessage.entityId IN :ENTITY_IDS order by pi.userMessage.entityId, pi.partOrder"),
         @NamedQuery(name = "PartInfo.findPartInfoByUserMessageEntityIdAndCid", query = "select distinct pi from PartInfo pi left join fetch pi.partPropertyRefs where pi.userMessage.entityId=:ENTITY_ID and pi.href=:CID"),
         @NamedQuery(name = "PartInfo.findPartInfoByUserMessageIdAndCid", query = "select distinct pi from PartInfo pi left join fetch pi.partPropertyRefs where pi.userMessage.messageId=:MESSAGE_ID and pi.href=:CID"),
         @NamedQuery(name = "PartInfo.findFilenames", query = "select new eu.domibus.api.model.PartInfoDto(pi.entityId, pi.fileName, pi.payloadManagerSPI) from PartInfo pi where pi.userMessage.entityId IN :ENTITY_IDS and pi.fileName is not null"),
         @NamedQuery(name = "PartInfo.findPartInfo", query = "select new eu.domibus.api.model.PartInfoDto(pi.entityId, pi.fileName, pi.payloadManagerSPI) from PartInfo pi where pi.userMessage.entityId = :ENTITY_ID"),
         @NamedQuery(name = "PartInfo.emptyPayloads", query = "update PartInfo p set p.binaryData = null where p.entityId in :ENTITY_IDS"),
         @NamedQuery(name = "PartInfo.findPartInfosLength", query = "select pi.length from PartInfo pi where pi.userMessage.entityId=:ENTITY_ID"),
+        @NamedQuery(name = "PartInfo.countMissingContentByUserMessageEntityId", query = "select count(pi) from PartInfo pi where pi.userMessage.entityId=:ENTITY_ID and pi.processingState in :MISSING_STATES"),
 })
 @Entity
 @Table(name = "TB_PART_INFO")
@@ -77,6 +79,17 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
 
     @Column(name = "PART_ORDER")
     private int partOrder = 0;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "TYPE", length = 50)
+    private PayloadType type;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "PROCESSING_STATE", length = 50)
+    private PayloadProcessingState processingState;
+
+    @Column(name = "PROCESSING_DETAIL", length = 1024)
+    private String processingDetail;
 
     @Column(name = "ENCRYPTED")
     protected Boolean encrypted;
@@ -290,6 +303,9 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
                 .append("inBody", inBody)
                 .append("payloadDatahandler", payloadDatahandler)
                 .append("mime", mime)
+                .append("type", type)
+                .append("processingState", processingState)
+                .append("processingDetail", processingDetail)
                 .toString();
     }
 
@@ -297,25 +313,23 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
     public boolean equals(Object o) {
         if (this == o) return true;
 
-        if (o == null || getClass() != o.getClass()) return false;
+        if (o == null || !(o instanceof PartInfo)) return false;
 
         PartInfo partInfo = (PartInfo) o;
 
         return new EqualsBuilder()
-                .appendSuper(super.equals(o))
-                .append(description, partInfo.description)
-                //.append(partProperties, partInfo.partProperties)
-                .append(href, partInfo.href)
+                .append(description, partInfo.getDescription())
+                //.append(partProperties, partInfo.getPartProperties())
+                .append(href, partInfo.getHref())
                 .isEquals();
     }
 
     @Override
     public int hashCode() {
         return new HashCodeBuilder(17, 37)
-                .appendSuper(super.hashCode())
-                .append(description)
-                // .append(partProperties)
-                .append(href)
+                .append(getDescription())
+                // .append(getPartProperties())
+                .append(getHref())
                 .toHashCode();
     }
 
@@ -406,4 +420,77 @@ public class PartInfo extends AbstractBaseEntity implements Comparable<PartInfo>
     public void setMaxSize(Long maxSize) {
         this.maxSize = maxSize;
     }
+
+    public PayloadType getType() {
+        return type;
+    }
+
+    public void setType(PayloadType type) {
+        this.type = type;
+    }
+
+    public PayloadProcessingState getProcessingState() {
+        return processingState;
+    }
+
+    public void setProcessingState(PayloadProcessingState processingState) {
+        this.processingState = processingState;
+    }
+
+    public String getProcessingDetail() {
+        return processingDetail;
+    }
+
+    public void setProcessingDetail(String processingDetail) {
+        this.processingDetail = processingDetail;
+    }
+
+    /**
+     * @deprecated use {@link #getType()}.
+     */
+    @Deprecated
+    public PayloadType getPayloadType() {
+        return getType();
+    }
+
+    /**
+     * @deprecated use {@link #setType(PayloadType)}.
+     */
+    @Deprecated
+    public void setPayloadType(PayloadType payloadType) {
+        setType(payloadType);
+    }
+
+    /**
+     * @deprecated use {@link #getProcessingState()}.
+     */
+    @Deprecated
+    public PayloadProcessingState getPayloadProcessingState() {
+        return getProcessingState();
+    }
+
+    /**
+     * @deprecated use {@link #setProcessingState(PayloadProcessingState)}.
+     */
+    @Deprecated
+    public void setPayloadProcessingState(PayloadProcessingState payloadProcessingState) {
+        setProcessingState(payloadProcessingState);
+    }
+
+    /**
+     * @deprecated use {@link #getProcessingDetail()}.
+     */
+    @Deprecated
+    public String getPayloadProcessingDetail() {
+        return getProcessingDetail();
+    }
+
+    /**
+     * @deprecated use {@link #setProcessingDetail(String)}.
+     */
+    @Deprecated
+    public void setPayloadProcessingDetail(String payloadProcessingDetail) {
+        setProcessingDetail(payloadProcessingDetail);
+    }
+
 }

@@ -375,7 +375,21 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024, Fabio Lima, Vlad Mihalcea
 
+***io.micrometer:micrometer-commons:1.15.10*** 
+- License: Apache-2.0
+- Url: http://www.apache.org/licenses/LICENSE-2.0.txt
+- File: license/third-party-licenses/Apache-2.0.txt
+- Copyright:
+  - Copyright (c) 2024, Tommy Ludwig
+
 ***io.micrometer:micrometer-commons:1.15.9*** 
+- License: Apache-2.0
+- Url: http://www.apache.org/licenses/LICENSE-2.0.txt
+- File: license/third-party-licenses/Apache-2.0.txt
+- Copyright:
+  - Copyright (c) 2024, Tommy Ludwig
+
+***io.micrometer:micrometer-observation:1.15.10*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
@@ -389,98 +403,98 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024, Tommy Ludwig
 
-***io.netty:netty-buffer:4.1.129.Final*** 
+***io.netty:netty-buffer:4.1.132.Final*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2008 - 2024 The Netty Project (https://netty.io/), The Netty Project Contributors
 
-***io.netty:netty-codec:4.1.129.Final*** 
+***io.netty:netty-codec:4.1.132.Final*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2008 - 2024 The Netty Project (https://netty.io/), The Netty Project Contributors
 
-***io.netty:netty-codec-http:4.1.129.Final*** 
+***io.netty:netty-codec-http:4.1.132.Final*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2008 - 2024 The Netty Project (https://netty.io/), The Netty Project Contributors
 
-***io.netty:netty-codec-socks:4.1.129.Final*** 
+***io.netty:netty-codec-socks:4.1.132.Final*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2008 - 2024 The Netty Project (https://netty.io/), The Netty Project Contributors
 
-***io.netty:netty-common:4.1.129.Final*** 
+***io.netty:netty-common:4.1.132.Final*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2008 - 2024 The Netty Project (https://netty.io/), The Netty Project Contributors
 
-***io.netty:netty-handler:4.1.129.Final*** 
+***io.netty:netty-handler:4.1.132.Final*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2008 - 2024 The Netty Project (https://netty.io/), The Netty Project Contributors
 
-***io.netty:netty-handler-proxy:4.1.129.Final*** 
+***io.netty:netty-handler-proxy:4.1.132.Final*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2008 - 2024 The Netty Project (https://netty.io/), The Netty Project Contributors
 
-***io.netty:netty-resolver:4.1.129.Final*** 
+***io.netty:netty-resolver:4.1.132.Final*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2008 - 2024 The Netty Project (https://netty.io/), The Netty Project Contributors
 
-***io.netty:netty-transport:4.1.129.Final*** 
+***io.netty:netty-transport:4.1.132.Final*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2008 - 2024 The Netty Project (https://netty.io/), The Netty Project Contributors
 
-***io.netty:netty-transport-classes-epoll:4.1.129.Final*** 
+***io.netty:netty-transport-classes-epoll:4.1.132.Final*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2008 - 2024 The Netty Project (https://netty.io/), The Netty Project Contributors
 
-***io.netty:netty-transport-classes-kqueue:4.1.129.Final*** 
+***io.netty:netty-transport-classes-kqueue:4.1.132.Final*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2008 - 2024 The Netty Project (https://netty.io/), The Netty Project Contributors
 
-***io.netty:netty-transport-native-epoll:4.1.129.Final*** 
+***io.netty:netty-transport-native-epoll:4.1.132.Final*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2008 - 2024 The Netty Project (https://netty.io/), The Netty Project Contributors
 
-***io.netty:netty-transport-native-kqueue:4.1.129.Final*** 
+***io.netty:netty-transport-native-kqueue:4.1.132.Final*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2008 - 2024 The Netty Project (https://netty.io/), The Netty Project Contributors
 
-***io.netty:netty-transport-native-unix-common:4.1.129.Final*** 
+***io.netty:netty-transport-native-unix-common:4.1.132.Final*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
@@ -1630,6 +1644,13 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024 Spring IO (https://spring.io/projects/spring-framework), Juergen Hoeller
 
+***org.springframework:spring-expression:6.2.17*** 
+- License: Apache-2.0
+- Url: https://www.apache.org/licenses/LICENSE-2.0
+- File: license/third-party-licenses/Apache-2.0.txt
+- Copyright:
+  - Copyright (c) 2024 Spring IO (https://spring.io/projects/spring-framework), Juergen Hoeller
+
 ***org.springframework:spring-jcl:6.2.16*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
@@ -1686,35 +1707,35 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024 Spring IO (https://spring.io/projects/spring-framework), Juergen Hoeller
 
-***org.springframework.security:spring-security-cas:6.5.8*** 
+***org.springframework.security:spring-security-cas:6.5.9*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2024 Pivotal Software, Inc. (https://spring.io), Pivotal
 
-***org.springframework.security:spring-security-config:6.5.8*** 
+***org.springframework.security:spring-security-config:6.5.9*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2024 Pivotal Software, Inc. (https://spring.io), Pivotal
 
-***org.springframework.security:spring-security-core:6.5.8*** 
+***org.springframework.security:spring-security-core:6.5.9*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2024 Pivotal Software, Inc. (https://spring.io), Pivotal
 
-***org.springframework.security:spring-security-crypto:6.5.8*** 
+***org.springframework.security:spring-security-crypto:6.5.9*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2024 Pivotal Software, Inc. (https://spring.io), Pivotal
 
-***org.springframework.security:spring-security-web:6.5.8*** 
+***org.springframework.security:spring-security-web:6.5.9*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt

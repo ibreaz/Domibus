@@ -87,7 +87,7 @@ public abstract class AbstractMessageSenderListener implements MessageListener {
       
         jmsUtil.logRedeliveryDetails(message, getLogger());
 
-        sendUserMessage(messageId, messageEntityId);
+        sendUserMessage(messageId, messageEntityId, retryCount);
 
         getLogger().debug("Finished sending message ID [{}] for domain [{}]", messageId, domainCode);
     }

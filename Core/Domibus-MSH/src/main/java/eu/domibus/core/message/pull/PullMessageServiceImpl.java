@@ -273,7 +273,7 @@ public class PullMessageServiceImpl implements PullMessageService {
      * {@inheritDoc}
      */
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional
     public void deletePullMessageLock(final String messageId) {
         messagingLockDao.delete(messageId);
     }

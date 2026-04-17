@@ -21,6 +21,7 @@ import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.quartz.SchedulerException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -167,7 +168,23 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
             } else {
                 LOG.debug("[restoreFailedMessage]:Message:[{}] add lock", messageId);
                 String toPartyIdentifier = userMessage.getPartyInfo().getToParty();
-                pullMessageService.addPullMessageLock(userMessage, toPartyIdentifier, pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg()), userMessageLog);
+                try {
+                    pullMessageService.addPullMessageLockInNewTransaction(userMessage, toPartyIdentifier, pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg()), userMessageLog);
+                } catch(DataIntegrityViolationException e) {
+                    // Whenever a pull request for an expired pull messages arrives, the pull message is put into
+                    // the SEND_FAILED status and its messaging lock has its message state updated to 'DEL'; if the user
+                    // tries to restore this pull message using the RESEND button in the UI before the PullRetryWorker
+                    // deletes the existing messaging lock, we get this DataIntegrityViolationException exception since
+                    // we are trying to add a messaging lock when one already exists.
+                    // For performance reasons, since this is not going to happen very often (e.g. ongoing message
+                    // migration, pull retry worker triggering seldom), we are cleaning the existing lock and retrying
+                    // the add operation instead of having better messaging lock management in the first place.
+                    LOG.info("[restoreFailedMessage]: Clear existing lock for message [{}]", messageId);
+                    pullMessageService.deletePullMessageLock(messageId);
+
+                    LOG.debug("[restoreFailedMessage]: Message [{}] retry adding lock", messageId);
+                    pullMessageService.addPullMessageLockInNewTransaction(userMessage, toPartyIdentifier, pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg()), userMessageLog);
+                }
             }
             LOG.businessInfo(BUS_MESSAGE_RESTORED_SUCCESS);
         } finally {

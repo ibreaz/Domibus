@@ -22,6 +22,7 @@ import org.apache.commons.codec.binary.Base64;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -29,7 +30,6 @@ import org.springframework.stereotype.Service;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 import java.io.ByteArrayInputStream;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -37,6 +37,7 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PASSWORD_ENCRYPTION_PROPERTIES;
 import static eu.domibus.core.property.PropertyChangeManager.LINE_COMMENT_PREFIX;
 import static eu.domibus.core.property.PropertyChangeManager.PROPERTY_VALUE_DELIMITER;
 import static org.apache.commons.lang3.BooleanUtils.isNotTrue;
@@ -193,11 +194,15 @@ public class PasswordEncryptionServiceImpl implements PasswordEncryptionService 
             throw new DomibusEncryptionException(String.format("Password encryption is not active for domain [%s]", domain));
         }
 
+        return encrypt(domain, propertyName, propertyValue, passwordEncryptionContext);
+    }
+
+    protected PasswordEncryptionResult encrypt(Domain domain, String propertyName, String propertyValue, PasswordEncryptionContext passwordEncryptionContext) {
         final String encryptedKeyLocation = passwordEncryptionContext.getEncryptedKeyLocation();
         final DomibusConfigurationManagerSpi domibusConfigurationProvider = DomibusConfigurationManagerSpiProvider.getConfigurationProvider();
 
         if (!domibusConfigurationProvider.exists(encryptedKeyLocation)) {
-            throw new DomibusEncryptionException(String.format("Could not find encrypted key [%s] file for domain [%s]",encryptedKeyLocation, domain));
+            throw new DomibusEncryptionException(String.format("Could not find encrypted key [%s] file for domain [%s]", encryptedKeyLocation, domain));
         }
 
         PasswordEncryptionSecret secret = passwordEncryptionDao.getSecret(encryptedKeyLocation);
@@ -262,7 +267,7 @@ public class PasswordEncryptionServiceImpl implements PasswordEncryptionService 
 
         try {
             final byte[] bytes = backupService.writeLinesAsBytes(replacedLines);
-            final DomibusResource domibusResourceWithReplacedLines = new DomibusResource(configurationFile, configurationFile, configurationFile, null,  new ByteArrayInputStream(bytes), null);
+            final DomibusResource domibusResourceWithReplacedLines = new DomibusResource(configurationFile, configurationFile, configurationFile, null, new ByteArrayInputStream(bytes), null);
             domibusConfigurationProvider.storeResource(domibusResourceWithReplacedLines);
         } catch (DomibusCoreException e) {
             throw new DomibusEncryptionException(String.format("Could not write encrypted values to file [%s] ", configurationFile), e);
@@ -374,5 +379,35 @@ public class PasswordEncryptionServiceImpl implements PasswordEncryptionService 
         }
 
         return properties;
+    }
+
+    /**
+     * Encrypts the property value if the property name is listed in DOMIBUS_PASSWORD_ENCRYPTION_PROPERTIES.
+     */
+    @Override
+    public String encryptPropertyIfApplicable(Domain domain, String propertyName, String propertyValue) {
+        // Get the comma-separated list of properties to encrypt
+        PasswordEncryptionContext passwordEncryptionContext = passwordEncryptionContextFactory.getObject().getPasswordEncryptionContext(domain);
+        String listEncryptableProperties;
+        if (domain == null) {
+            listEncryptableProperties = domibusPropertyProvider.getProperty(DOMIBUS_PASSWORD_ENCRYPTION_PROPERTIES);
+        } else {
+            listEncryptableProperties = domibusPropertyProvider.getProperty(domain, DOMIBUS_PASSWORD_ENCRYPTION_PROPERTIES);
+        }
+        if (!passwordEncryptionContext.isPasswordEncryptionActive()) {
+            LOG.debug("Password encryption is not active for domain [{}]", domain);
+            return propertyValue;
+        }
+        if (!Strings.CI.contains(listEncryptableProperties, propertyName)) {
+            LOG.trace("Property [{}] is not in the encrypted password list [{}]: [{}]", propertyName, DOMIBUS_PASSWORD_ENCRYPTION_PROPERTIES, listEncryptableProperties);
+            return propertyValue;
+        }
+
+        if (isValueEncrypted(propertyValue)) {
+            LOG.trace("Property [{}] value is already encrypted", propertyName);
+            return propertyValue;
+        }
+        return encrypt(domain, propertyName, propertyValue, passwordEncryptionContext).getFormattedBase64EncryptedValue();
+
     }
 }

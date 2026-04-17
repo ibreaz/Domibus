@@ -8,11 +8,14 @@ import eu.domibus.api.property.DomibusPropertyException;
 import eu.domibus.api.property.DomibusPropertyMetadata;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.property.encryption.PasswordDecryptionService;
+import eu.domibus.api.property.encryption.PasswordEncryptionService;
 import eu.domibus.api.property.validators.CommaSeparatedRegexListPropertyValidator;
 import eu.domibus.core.exception.ConfigurationException;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.MutablePropertySources;
 import org.springframework.stereotype.Service;
@@ -58,6 +61,8 @@ public class DomibusPropertyProviderImpl implements DomibusPropertyProvider {
 
     private final PasswordDecryptionService passwordDecryptionService;
 
+    private final PasswordEncryptionService passwordEncryptionService;
+
     private final AnnotationConfigWebApplicationContext rootContext;
 
     private final DomibusConfigurationService domibusConfigurationService;
@@ -71,6 +76,7 @@ public class DomibusPropertyProviderImpl implements DomibusPropertyProvider {
                                        ConfigurableEnvironment environment,
                                        PropertyProviderHelper propertyProviderHelper,
                                        PasswordDecryptionService passwordDecryptionService,
+                                       @Lazy PasswordEncryptionService passwordEncryptionService,
                                        AnnotationConfigWebApplicationContext rootContext,
                                        DomibusConfigurationService domibusConfigurationService,
                                        DomibusLocalCacheService domibusLocalCacheService) {
@@ -81,6 +87,7 @@ public class DomibusPropertyProviderImpl implements DomibusPropertyProvider {
         this.environment = environment;
         this.propertyProviderHelper = propertyProviderHelper;
         this.passwordDecryptionService = passwordDecryptionService;
+        this.passwordEncryptionService = passwordEncryptionService;
         this.rootContext = rootContext;
         this.domibusConfigurationService = domibusConfigurationService;
         this.domibusLocalCacheService = domibusLocalCacheService;
@@ -175,20 +182,23 @@ public class DomibusPropertyProviderImpl implements DomibusPropertyProvider {
 
     @Override
     public void setProperty(Domain domain, String propertyName, String propertyValue, boolean broadcast) throws DomibusPropertyException {
-        if (StringUtils.equals(propertyValue, getProperty(domain, propertyName))) {
+        if (Strings.CS.equals(propertyValue, getProperty(domain, propertyName))) {
             LOG.info("The property [{}] has already the value [{}] on domain [{}]; exiting.", propertyName, propertyValue, domain);
             return;
         }
+        propertyValue = passwordEncryptionService.encryptPropertyIfApplicable(domain, propertyName, propertyValue);
+
         propertyProviderDispatcher.setInternalOrExternalProperty(domain, propertyName, propertyValue, broadcast);
     }
 
     @Override
     public void setProperty(String propertyName, String propertyValue) throws DomibusPropertyException {
-        if (StringUtils.equals(propertyValue, getProperty(propertyName))) {
+        if (Strings.CS.equals(propertyValue, getProperty(propertyName))) {
             LOG.info("The property [{}] has already the value [{}] on domain [{}]; exiting.", propertyName, propertyValue, null);
             return;
         }
         Domain currentDomain = propertyProviderHelper.getCurrentDomain();
+        propertyValue = passwordEncryptionService.encryptPropertyIfApplicable(currentDomain, propertyName, propertyValue);
         propertyProviderDispatcher.setInternalOrExternalProperty(currentDomain, propertyName, propertyValue, true);
     }
 

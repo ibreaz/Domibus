@@ -19,6 +19,8 @@ public interface PasswordEncryptionService extends DomainsAware {
 
     PasswordEncryptionResult encryptProperty(Domain domain, String propertyName, String propertyValue);
 
+    String encryptPropertyIfApplicable(Domain domain, String propertyName, String propertyValue);
+
     @Deprecated
     List<String> getPropertiesToEncrypt(String encryptedProperties, Function<String, String> getPropertyFn);
 

@@ -1,19 +1,23 @@
 package eu.domibus.core.ebms3.receiver.interceptor;
 
 import eu.domibus.core.ebms3.receiver.policy.SetPolicyInClientInterceptor;
-import eu.domibus.core.util.MessageUtil;
-import org.apache.cxf.interceptor.AttachmentInInterceptor;
 import org.apache.cxf.message.Message;
 import org.apache.cxf.phase.AbstractPhaseInterceptor;
 import org.apache.cxf.phase.Phase;
 import org.springframework.stereotype.Component;
 
+/**
+ * Clears the thread-local raw message XML in the MSH server inbound flow.
+ *
+ * @author Francois GAUTIER
+ * @since 5.2
+ */
 @Component(value = "clearThreadLocalValuesInterceptor")
 public class ClearThreadLocalValuesInterceptor
         extends AbstractPhaseInterceptor<Message> {
 
     public ClearThreadLocalValuesInterceptor() {
-        super(Phase.POST_INVOKE);
+        super(Phase.PRE_INVOKE);
     }
 
     @Override

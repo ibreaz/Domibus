@@ -443,24 +443,6 @@ public class WebServiceImpl implements WebServicePluginInterface {
         return response;
     }
 
-    private String getFinalRecipient(String finalRecipient) {
-        if (!authenticationExtService.isUnsecureLoginAllowed()) {
-            String originalUserFromAuthentication = authenticationExtService.getOriginalUser();
-            if (StringUtils.isBlank(originalUserFromAuthentication)) {
-                LOG.debug("Currently authenticated user is admin so filtering by finalRecipient from the request [{}]", finalRecipient);
-                return finalRecipient;
-            }
-            if (StringUtils.isNotBlank(finalRecipient) && !originalUserFromAuthentication.equals(finalRecipient)) {
-                throw new WSSearchForInaccessibleValuesException(String.format("finalRecipient [%s] provided in request filter is different than the original user of the authenticated user [%s]", finalRecipient, originalUserFromAuthentication));
-            }
-            if (StringUtils.isBlank(finalRecipient)) {
-                LOG.debug("The finalRecipient is not in the filter from the request, will use the original user of the authenticated user [{}]", originalUserFromAuthentication);
-                return originalUserFromAuthentication;
-            }
-        }
-        return finalRecipient;
-    }
-
     protected ListPushFailedMessagesRequest getValidListPushFailedMessagesRequest(ListPushFailedMessagesRequest listPushFailedMessagesRequest) throws ListPushFailedMessagesFault {
         String messageId = listPushFailedMessagesRequest.getMessageId();
         ListPushFailedMessagesRequest pushFailedMessagesRequest = new ListPushFailedMessagesRequest();

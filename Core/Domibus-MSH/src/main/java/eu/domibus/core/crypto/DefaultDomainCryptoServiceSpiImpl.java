@@ -33,6 +33,7 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.apache.wss4j.common.crypto.Crypto;
 import org.apache.wss4j.common.crypto.CryptoType;
@@ -88,6 +89,7 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
 
     private static final String DB_SYNC_LOCK_KEY = "keystore-synchronization.lock";
     public static final String PRIVATE_KEY_SUFFIX_FOR_HSM = "_key";
+    public static final String CERTIFICATE_SUFFIX_FOR_HSM = "_cert";
 
     protected Domain domain;
 
@@ -243,7 +245,22 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
         if (BooleanUtils.isTrue(certificatesPrintingEnabled)) {
             logLocalCertificate(Optional.ofNullable(certificate));
         }
-        return merlin.getPrivateKey(certificate, callbackHandler);
+        try {
+            return merlin.getPrivateKey(certificate, callbackHandler);
+        } catch (Throwable t) {
+            try {
+                String certAlias = merlin.getKeyStore().getCertificateAlias(certificate);
+                if (Strings.CS.endsWith(certAlias, CERTIFICATE_SUFFIX_FOR_HSM)) {
+                    LOG.debug("Retry getting private key with alias [{}] without the suffix [{}]", certAlias, CERTIFICATE_SUFFIX_FOR_HSM);
+                    certAlias = certAlias.substring(0, certAlias.length() - CERTIFICATE_SUFFIX_FOR_HSM.length());
+                    // the HSM is secured at the KeyStore level not at the individual key level so key passwords are not used
+                    return merlin.getPrivateKey(certAlias, null);
+                }
+                throw t;
+            } catch (KeyStoreException e) {
+                throw new DomibusCertificateException("Couldn't get certificate from keystore", e);
+            }
+        }
     }
 
     @Override
@@ -338,7 +355,7 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
 
         final CertificatePurpose certificatePurpose = securityProfileService.extractCertificatePurpose(alias);
         if (certificatePurpose == null) {
-            throw new CryptoSpiException(String.format("Could not get the password for alias [%s]: could not get the certificate purpose form alias [%s]", alias, alias));
+            throw new CryptoSpiException(String.format("Could not get the password for alias [%s]: could not get the certificate purpose from alias [%s]", alias, alias));
         }
 
         final List<SecurityProfile> securityProfilesPriorityList = securityProfileProvider.getSecurityProfilesPriorityList(domain);

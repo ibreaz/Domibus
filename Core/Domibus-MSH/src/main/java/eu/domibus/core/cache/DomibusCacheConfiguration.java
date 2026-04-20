@@ -141,20 +141,18 @@ public class DomibusCacheConfiguration {
         pluginEhcacheList.forEach(resource -> applyPluginCacheConfig(cachingProvider, cacheManagerPlugins, resource));
 
         //add to Domibus cache
-        List<String> cacheNames =
-                StreamSupport.stream(cacheManagerPlugins.getCacheNames().spliterator(), false)
-                        .collect(Collectors.toList());
-        if (CollectionUtils.isEmpty(cacheNames)) {
+        List<String> cacheNamesToAdd = listExistingCacheNames(cacheManagerPlugins);
+        if (CollectionUtils.isEmpty(cacheNamesToAdd)) {
             LOG.debug("no ehcache caches will be merged for plugins");
             return;
         }
-        for (String cacheName : cacheNames) {
-            if (cacheExists(cacheManager, cacheName)) {
+        List<String> listOfExistingCacheNames = listExistingCacheNames(cacheManager);
+        for (String cacheName : cacheNamesToAdd) {
+            if (listOfExistingCacheNames.contains(cacheName)) {
                 final String errorMessage = "Plugin cache \"" + cacheName + "\" already exists in Domibus";
                 throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, errorMessage);
             }
-            final javax.cache.configuration.Configuration config = cacheManagerPlugins.getCache(cacheName).getConfiguration(javax.cache.configuration.Configuration.class);
-            cacheManager.createCache(cacheName, config);
+            copyCache(cacheManager, cacheManagerPlugins, cacheName);
         }
     }
 
@@ -204,60 +202,75 @@ public class DomibusCacheConfiguration {
     /**
      * Hybrid override: preserves configuration from Ehcache XML and logs them.
      */
-    protected void overridesDefaultCache(@NotNull CacheManager defaultCacheManager, @NotNull CacheManager cacheManager) {
-        for (String cacheName : cacheManager.getCacheNames()) {
+    protected void overridesDefaultCache(@NotNull CacheManager targetCacheManager, @NotNull CacheManager sourceCacheManager) {
+        List<String> listOfExistingCacheNames = listExistingCacheNames(targetCacheManager);
+
+        for (String cacheName : sourceCacheManager.getCacheNames()) {
             LOG.debug("Overriding cache [{}] in default cache manager", cacheName);
 
-            // Get the source cache
-            javax.cache.Cache<?, ?> sourceCache = cacheManager.getCache(cacheName);
-            if (sourceCache == null) continue;
+            if (sourceCacheManager.getCache(cacheName) == null) {
+                LOG.debug("Cache [{}] not found in source cache manager, skipping", cacheName);
+                continue;
+            }
 
             // Destroy existing cache if present
-            if (defaultCacheManager.getCache(cacheName) != null) {
-                defaultCacheManager.destroyCache(cacheName);
+            if (listOfExistingCacheNames.contains(cacheName)) {
+                targetCacheManager.destroyCache(cacheName);
                 LOG.debug("Destroyed existing cache [{}]", cacheName);
             }
 
-            try {
-                // --- Hybrid: unwrap to Ehcache only for config ---
-                org.ehcache.Cache<?, ?> ehcache = sourceCache.unwrap(org.ehcache.Cache.class);
-                org.ehcache.config.CacheConfiguration<?, ?> ehConfig = ehcache.getRuntimeConfiguration();
-
-                // Log full expiry info
-                org.ehcache.expiry.ExpiryPolicy<?, ?> expiry = ehConfig.getExpiryPolicy();
-
-                // Do NOT log the Duration of the expiry here if it's a DomibusCacheDynamicExpiryPolicy
-                // because the context is not yet fully initialized, and it will throw a NPE.
-                if (expiry != null && !(expiry instanceof DomibusCacheDynamicExpiryPolicy)) {
-                    Duration creationTtl = expiry.getExpiryForCreation(null, null);
-                    Duration updateTtl = expiry.getExpiryForUpdate(null, null, null);
-
-                    LOG.debug("Cache [{}] Expiry Policy: TTL (creation) = {}, TTL (update) = {}", cacheName, creationTtl, updateTtl);
-                }
-
-                // Recreate cache in target Ehcache manager
-                org.ehcache.CacheManager nativeDefault = defaultCacheManager.unwrap(org.ehcache.CacheManager.class);
-                nativeDefault.createCache(cacheName, ehConfig);
-                LOG.debug("Created cache [{}] in default cache manager using Ehcache config", cacheName);
-            } catch (UnsupportedOperationException e) {
-                LOG.warn("Cache [{}] does not support Ehcache configuration", cacheName, e);
-                // Fallback: pure JCache
-                javax.cache.configuration.Configuration<?, ?> jcacheConfig =
-                        sourceCache.getConfiguration(javax.cache.configuration.Configuration.class);
-
-                defaultCacheManager.createCache(cacheName, jcacheConfig);
-                LOG.debug("Created cache [{}] in default cache manager using pure JCache config", cacheName);
-                LOG.debug("TTL for cache [{}] may be eternal or default (JCache config does not expose XML TTL)", cacheName);
-            }
+            copyCache(targetCacheManager, sourceCacheManager, cacheName);
         }
     }
 
+    private void copyCache(@NotNull CacheManager targetCacheManager, @NotNull CacheManager sourceCacheManager, String cacheName) {
+        // Get the source cache
+        javax.cache.Cache<?, ?> sourceCache = sourceCacheManager.getCache(cacheName);
+        if (sourceCache == null) {
+            LOG.warn("Cache [{}] not found in source cache manager, skipping", cacheName);
+            return;
+        }
 
-    protected boolean cacheExists(CacheManager cacheManager, String cacheName) {
-        List<String> cacheNames =
+        try {
+            // --- Hybrid: unwrap to Ehcache only for config ---
+            org.ehcache.Cache<?, ?> ehcache = sourceCache.unwrap(org.ehcache.Cache.class);
+            if (ehcache == null) {
+                throw new UnsupportedOperationException("Cache [" + cacheName + "] does not support unwrapping to Ehcache");
+            }
+            org.ehcache.config.CacheConfiguration<?, ?> ehConfig = ehcache.getRuntimeConfiguration();
+
+            // Log full expiry info
+            org.ehcache.expiry.ExpiryPolicy<?, ?> expiry = ehConfig.getExpiryPolicy();
+
+            // Do NOT log the Duration of the expiry here if it's a DomibusCacheDynamicExpiryPolicy
+            // because the context is not yet fully initialized, and it will throw a NPE.
+            if (expiry != null && !(expiry instanceof DomibusCacheDynamicExpiryPolicy)) {
+                Duration creationTtl = expiry.getExpiryForCreation(null, null);
+                Duration updateTtl = expiry.getExpiryForUpdate(null, null, null);
+
+                LOG.debug("Cache [{}] Expiry Policy: TTL (creation) = {}, TTL (update) = {}", cacheName, creationTtl, updateTtl);
+            }
+
+            // Recreate cache in target Ehcache manager
+            org.ehcache.CacheManager nativeDefault = targetCacheManager.unwrap(org.ehcache.CacheManager.class);
+            nativeDefault.createCache(cacheName, ehConfig);
+            LOG.debug("Created cache [{}] in default cache manager using Ehcache config", cacheName);
+        } catch (UnsupportedOperationException e) {
+            LOG.warn("Cache [{}] does not support Ehcache configuration", cacheName, e);
+            // Fallback: pure JCache
+            javax.cache.configuration.Configuration<?, ?> jcacheConfig =
+                    sourceCache.getConfiguration(javax.cache.configuration.Configuration.class);
+
+            targetCacheManager.createCache(cacheName, jcacheConfig);
+            LOG.debug("Created cache [{}] in default cache manager using pure JCache config", cacheName);
+            LOG.debug("TTL for cache [{}] may be eternal or default (JCache config does not expose XML TTL)", cacheName);
+        }
+
+    }
+
+    protected List<String> listExistingCacheNames(CacheManager cacheManager) {
+        return
                 StreamSupport.stream(cacheManager.getCacheNames().spliterator(), false)
                         .collect(Collectors.toList());
-
-        return cacheNames.contains(cacheName);
     }
 }

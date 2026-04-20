@@ -18,10 +18,13 @@ import org.springframework.stereotype.Service;
 
 import jakarta.activation.DataHandler;
 import jakarta.activation.DataSource;
+
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.List;
+import java.util.zip.GZIPInputStream;
 
 /**
  * This class is responsible for compression handling of incoming and outgoing ebMS3 messages.
@@ -141,7 +144,7 @@ public class CompressionService {
         }
     }
 
-    public void handlePartInfoDecompression(String messageId, PartInfo partInfo) throws EbMS3Exception {
+    private void handlePartInfoDecompression(String messageId, PartInfo partInfo) throws EbMS3Exception {
         if (partInfo.isInBody()) {
             LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_DECOMPRESSION_PART_INFO_IN_BODY, partInfo.getHref());
             return;
@@ -196,13 +199,32 @@ public class CompressionService {
 
         try (InputStream is = new DecompressionDataSource(partInfo.getPayloadDatahandler().getDataSource(), mimeType).getInputStream()) {
             if (is.available() > 0) {
-                byte[] buffer = new byte[1024];
-                while (is.read(buffer) != -1) {
-                }
-                LOG.debug("Creating decompression data source for [{}] was successful", partInfo.getHref());
-            } else {
-                LOG.warn("Could not read data source for [{}].", partInfo.getHref());
+                LOG.debug("Creating decompression data source was successful [{}]", partInfo.getHref());
             }
+        } catch (IOException e) {
+            LOG.businessError(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_COMPRESSION_FAILURE, partInfo.getHref(), e);
+            throw EbMS3ExceptionBuilder.getInstance()
+                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0303)
+                    .message("Decompression exception")
+                    .refToMessageId(messageId)
+                    .mshRole(MSHRole.RECEIVING)
+                    .build();
+        }
+
+        long decompressedSize = 0;
+
+        try (ByteArrayOutputStream os = new ByteArrayOutputStream();
+             GZIPInputStream gis = new GZIPInputStream(partInfo.getPayloadDatahandler().getDataSource().getInputStream())) {
+            byte[] buffer = new byte[1024];
+            int len;
+            while ((len = gis.read(buffer)) != -1) {
+                decompressedSize += len;
+                os.write(buffer, 0, len);
+            }
+
+            LOG.info("Decompression validation successful for partInfo [{}], decompressed size [{}] bytes",
+                    partInfo.getHref(), decompressedSize);
+
         } catch (IOException e) {
             LOG.businessError(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_COMPRESSION_FAILURE, partInfo.getHref(), e);
             throw EbMS3ExceptionBuilder.getInstance()

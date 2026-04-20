@@ -13,6 +13,8 @@ import jakarta.jms.Message;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_LOGGING_JMS_REDELIVERY_ENABLED;
 
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_LOGGING_JMS_REDELIVERY_ENABLED;
+
 /**
  * @author François Gautier
  * @since 5.0

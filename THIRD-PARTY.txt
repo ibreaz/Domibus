@@ -1,10 +1,10 @@
 
 Lists of 114 third-party dependencies.
-     (Apache-2.0) ActiveMQ :: Broker (org.apache.activemq:activemq-broker:5.16.8 - http://activemq.apache.org/activemq-broker)
-     (Apache-2.0) ActiveMQ :: Client (org.apache.activemq:activemq-client:5.16.8 - http://activemq.apache.org/activemq-client)
-     (Apache-2.0) ActiveMQ :: JAAS (org.apache.activemq:activemq-jaas:5.16.8 - http://activemq.apache.org/activemq-jaas)
-     (Apache-2.0) ActiveMQ :: KahaDB Store (org.apache.activemq:activemq-kahadb-store:5.16.8 - http://activemq.apache.org/activemq-kahadb-store)
-     (Apache-2.0) ActiveMQ :: Spring (org.apache.activemq:activemq-spring:5.16.8 - http://activemq.apache.org/activemq-spring)
+     (Apache-2.0) ActiveMQ :: Broker (org.apache.activemq:activemq-broker:5.19.5 - http://activemq.apache.org/activemq-broker)
+     (Apache-2.0) ActiveMQ :: Client (org.apache.activemq:activemq-client:5.19.5 - http://activemq.apache.org/activemq-client)
+     (Apache-2.0) ActiveMQ :: JAAS (org.apache.activemq:activemq-jaas:5.19.5 - http://activemq.apache.org/activemq-jaas)
+     (Apache-2.0) ActiveMQ :: KahaDB Store (org.apache.activemq:activemq-kahadb-store:5.19.5 - http://activemq.apache.org/activemq-kahadb-store)
+     (Apache-2.0) ActiveMQ :: Spring (org.apache.activemq:activemq-spring:5.19.5 - http://activemq.apache.org/activemq-spring)
      (Apache-2.0) Apache Commons Codec (commons-codec:commons-codec:1.15 - https://commons.apache.org/proper/commons-codec/)
      (Apache-2.0) Apache Commons Collections (commons-collections:commons-collections:3.2.2 - http://commons.apache.org/collections/)
      (Apache-2.0) Apache Commons Collections (org.apache.commons:commons-collections4:4.4 - https://commons.apache.org/proper/commons-collections/)
@@ -112,5 +112,5 @@ Lists of 114 third-party dependencies.
      (Apache-2.0) spring-session-core (org.springframework.session:spring-session-core:2.7.0 - https://spring.io/projects/spring-session)
      (Apache-2.0) spring-session-jdbc (org.springframework.session:spring-session-jdbc:2.7.0 - https://spring.io/projects/spring-session)
      (Apache-2.0) swagger-annotations (io.swagger.core.v3:swagger-annotations:2.2.4 - https://github.com/swagger-api/swagger-core/modules/swagger-annotations)
-     (Apache-2.0) tomcat-embed-core (org.apache.tomcat.embed:tomcat-embed-core:9.0.91 - https://tomcat.apache.org/)
-     (Apache-2.0) tomcat-embed-websocket (org.apache.tomcat.embed:tomcat-embed-websocket:9.0.91 - https://tomcat.apache.org/)
+     (Apache-2.0) tomcat-embed-core (org.apache.tomcat.embed:tomcat-embed-core:9.0.117 - https://tomcat.apache.org/)
+     (Apache-2.0) tomcat-embed-websocket (org.apache.tomcat.embed:tomcat-embed-websocket:9.0.117 - https://tomcat.apache.org/)

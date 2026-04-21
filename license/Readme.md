@@ -15,12 +15,12 @@ after the one of the below maven "Check license commands" is executed.
 **1. Check license commands:**
 
 On the development split **branches**, commands with different profiles need to be run: 
-- **development-Jakarta-EE-10**:
+- **5.2.x-JEE-10**:
 ```shell
 mvn clean process-resources -Ptomcat,tomcat-cas,wildfly,database,sample-configuration,license-generate-notice,distribution,default-plugins,licenses-process
 ```
 
-- **development**:
+- **5.2.x-JEE-8**:
 ```shell
  mvn clean process-resources -Pweblogic,weblogic-ecas,database,sample-configuration,license-generate-notice,distribution,default-plugins,licenses-process
 ```
@@ -46,7 +46,7 @@ If the following error is encountered:
 [WARNING]      [echo] [Domibus_main_folder]/THIRD-PARTY.txt
 [WARNING]      [echo] [Domibus_main_folder]\target/generated-sources/license/THIRD-PARTY.txt
 [INFO] ------------------------------------------------------------------------
-[INFO] Reactor Summary for Domibus MSH 5.2-JEE10-SNAPSHOT:
+[INFO] Reactor Summary for Domibus MSH 5.2.x-JEEx-SNAPSHOT:
 [INFO]
 [INFO] Domibus MSH ........................................ FAILURE [01:50 min]
 

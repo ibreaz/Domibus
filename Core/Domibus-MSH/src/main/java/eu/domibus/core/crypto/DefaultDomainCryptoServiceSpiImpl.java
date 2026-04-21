@@ -68,6 +68,7 @@ import java.util.stream.Collectors;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static eu.domibus.core.crypto.MultiDomainCryptoServiceImpl.DOMIBUS_KEYSTORE_NAME;
 import static eu.domibus.core.crypto.MultiDomainCryptoServiceImpl.DOMIBUS_TRUSTSTORE_NAME;
+import static eu.domibus.core.crypto.spi.AbstractCryptoServiceSpi.KEYSTORE_PERSISTENCE_TYPE_PKCS11;
 
 /**
  * @author Cosmin Baciu
@@ -88,7 +89,6 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
     private static final String JAVA_CHANGE_LOCK = "changeLock";
 
     private static final String DB_SYNC_LOCK_KEY = "keystore-synchronization.lock";
-    public static final String PRIVATE_KEY_SUFFIX_FOR_HSM = "_key";
     public static final String CERTIFICATE_SUFFIX_FOR_HSM = "_cert";
 
     protected Domain domain;
@@ -279,10 +279,6 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
                 LOG.error("Could not retrieve from the keystore the certificate corresponding to the private key using the identifier [{}]", identifier);
             }
             logLocalCertificate(certificate);
-        }
-        if (!keystorePersistenceService.getKeyStorePersistenceInfo().isDownloadable()) {
-            LOG.debug("Adding a suffix to the sender's private key alias to support HSM key stores");
-            identifier = identifier + PRIVATE_KEY_SUFFIX_FOR_HSM;
         }
         return merlin.getPrivateKey(identifier, password);
     }
@@ -793,5 +789,10 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
             }
             throw new CryptoSpiException(cause);
         }
+    }
+
+    private boolean isHsmEnabled() {
+        return domibusPropertyProvider.getBooleanProperty(DOMIBUS_EXTENSION_IAM_PKCS11_ENABLED)
+                && KEYSTORE_PERSISTENCE_TYPE_PKCS11.equals(domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_KEYSTORE_PERSISTENCE_TYPE));
     }
 }

@@ -790,9 +790,4 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
             throw new CryptoSpiException(cause);
         }
     }
-
-    private boolean isHsmEnabled() {
-        return domibusPropertyProvider.getBooleanProperty(DOMIBUS_EXTENSION_IAM_PKCS11_ENABLED)
-                && KEYSTORE_PERSISTENCE_TYPE_PKCS11.equals(domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_KEYSTORE_PERSISTENCE_TYPE));
-    }
 }

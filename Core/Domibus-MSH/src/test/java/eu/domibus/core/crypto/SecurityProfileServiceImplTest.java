@@ -29,7 +29,7 @@ public class SecurityProfileServiceImplTest {
     SecurityProfileServiceImpl securityProfileService;
 
     @ParameterizedTest
-    @ValueSource(strings = {"domibus_c3dom2_gw_rsa_decrypt", "domibus_c3dom2_gw_rsa_decrypt_key"})
+    @ValueSource(strings = {"domibus_c3dom2_gw_rsa_decrypt", "domibus_c3dom2_gw_rsa_decrypt"})
     void extractCertificatePurposeCorrectValue(String alias) {
         CertificatePurpose certificatePurpose = securityProfileService.extractCertificatePurpose(alias);
         assertEquals(CertificatePurpose.DECRYPT, certificatePurpose);
@@ -41,7 +41,7 @@ public class SecurityProfileServiceImplTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"domibus_c3dom2_gw_rsa_decrypt", "domibus_c3dom2_gw_rsa_decrypt_key"})
+    @ValueSource(strings = {"domibus_c3dom2_gw_rsa_decrypt", "domibus_c3dom2_gw_rsa_decrypt"})
     void extractSecurityProfile(String alias) {
         SecurityProfile rsaProfile = new SecurityProfile("RSA", "RSA", 1);
         SecurityProfile ecdsaProfile = new SecurityProfile("ECDSA", "ECDSA", 2);

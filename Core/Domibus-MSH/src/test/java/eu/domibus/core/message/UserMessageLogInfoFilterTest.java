@@ -16,6 +16,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Arrays;
 
 /**
  * @author Tiago Miguel
@@ -106,6 +107,16 @@ public class UserMessageLogInfoFilterTest {
         Assertions.assertTrue(resultQueryString.contains("message.partyInfo.to.toPartyId IN :toPartyId"));
         Assertions.assertTrue(resultQueryString.contains("log.mshRole = :mshRole"));
         Assertions.assertTrue(resultQueryString.contains("order by message.messageId asc"));
+    }
+
+    @Test
+    public void testFilterQueryWithStatusList() {
+        HashMap<String, Object> filters = MessageLogInfoFilterTest.returnFilters();
+        filters.put("messageStatus", Arrays.asList("CREATED", "SEND_ENQUEUED"));
+
+        StringBuilder resultQuery = userMessageLogInfoFilter.filterQuery("select * from table where column = ''", "messageId", true, filters);
+
+        Assertions.assertTrue(resultQuery.toString().contains("log.messageStatus IN :messageStatus"));
     }
 
     @Test

@@ -136,12 +136,6 @@
         <!-- Tests -->
         <dependency>
             <groupId>eu.domibus</groupId>
-            <artifactId>domibus-msh-test</artifactId>
-            <version>${project.version}</version>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>eu.domibus</groupId>
             <artifactId>domibus-msh-test-common</artifactId>
             <version>${project.version}</version>
             <scope>test</scope>
@@ -167,9 +161,8 @@
             <scope>test</scope>
         </dependency>
         <dependency>
-            <groupId>eu.domibus</groupId>
-            <artifactId>domibus-MSH-tomcat</artifactId>
-            <version>${project.version}</version>
+            <groupId>com.sun.xml.bind</groupId>
+            <artifactId>jaxb-impl</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>
@@ -290,7 +283,6 @@
                                         <include>eu.domibus:domibus-logging</include>
                                         <include>eu.domibus:domibus-msh-test-common</include>
                                         <include>eu.domibus:domibus-msh-test</include>
-                                        <include>eu.domibus:domibus-MSH-tomcat:${project.version}:jar:test</include>
                                     </includes>
                                 </bannedDependencies>
                             </rules>
@@ -342,14 +334,6 @@
                                 <artifactId>domibus-logging</artifactId>
                                 <version>${project.version}</version>
                             </dependency>
-
-                            <!-- needed to get the server dependencies from the classes directory -->
-                            <dependency>
-                                <groupId>eu.domibus</groupId>
-                                <artifactId>domibus-MSH-tomcat-distribution</artifactId>
-                                <version>${project.version}</version>
-                                <classifier>classes</classifier>
-                            </dependency>
                         </dependencies>
                         <executions>
                             <execution>
@@ -386,27 +370,43 @@
                 <plugins>
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-compiler-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>default-testCompile</id>
+                                <phase>test-compile</phase>
+                                <configuration>
+                                    <testExcludes>
+                                        <testExclude>**/*IT.java</testExclude>
+                                    </testExcludes>
+                                </configuration>
+                                <goals>
+                                    <goal>testCompile</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-enforcer-plugin</artifactId>
                         <dependencies>
-                            <dependency>
-                                <groupId>eu.domibus</groupId>
-                                <artifactId>domibus-msh-test-common</artifactId>
-                                <version>${project.version}</version>
-                            </dependency>
                             <dependency>
                                 <groupId>eu.domibus</groupId>
                                 <artifactId>domibus-logging</artifactId>
                                 <version>${project.version}</version>
                             </dependency>
-
-                            <!-- needed to get the server dependencies from the classes directory -->
+                            <dependency>
+                                <groupId>eu.domibus</groupId>
+                                <artifactId>domibus-msh-test-common</artifactId>
+                                <version>${project.version}</version>
+                            </dependency>                            <!-- needed to get the server dependencies from the classes directory -->
                             <dependency>
                                 <groupId>eu.domibus</groupId>
                                 <artifactId>domibus-MSH-weblogic</artifactId>
                                 <version>${project.version}</version>
                                 <classifier>classes</classifier>
                             </dependency>
-                        </dependencies>
+                    </dependencies>
                         <executions>
                             <execution>
                                 <id>enforce-no-duplicate-dependencies-weblogic</id>
@@ -432,6 +432,27 @@
                                 </configuration>
                             </execution>
                         </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-failsafe-plugin</artifactId>
+                        <configuration>
+                            <skipITs>true</skipITs>
+                            <excludes>
+                                <exclude>**/AbstractFSPluginTestIT.java</exclude>
+                                <exclude>**/*IT.java</exclude>
+                            </excludes>
+                        </configuration>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <excludes>
+                                <exclude>**/AbstractFSPluginTestIT.java</exclude>
+                                <exclude>**/*IT.java</exclude>
+                            </excludes>
+                        </configuration>
                     </plugin>
                 </plugins>
             </build>

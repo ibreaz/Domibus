@@ -47,13 +47,43 @@ public class DuplicateDependenciesRule extends AbstractEnforcerRule {
 
     private List<String> equivalentDuplicateDependencies;
 
+    /**
+     * Optional comma-separated list of scopes to ignore when evaluating project artifacts.
+     *
+     * Supports the current pom syntax: <ignoredScopes>test</ignoredScopes>
+     */
+    private List<String> ignoredScopes;
+
 
     /**
      * Indicates if the dependency checker should cross-check the dependencies with specific dependencies possible values: tomcat,weblogic,wildfly
      */
     private List<String> checkAgainstServerDependencies;
 
+
+    public void setEquivalentDuplicateDependencies(List<String> equivalentDuplicateDependencies) {
+        this.equivalentDuplicateDependencies = equivalentDuplicateDependencies;
+    }
+
+    public void setIgnoredScopes(String ignoredScopes) {
+        if (StringUtils.isBlank(ignoredScopes)) {
+            this.ignoredScopes = new ArrayList<>();
+            return;
+        }
+        this.ignoredScopes = Arrays.stream(StringUtils.split(ignoredScopes, ","))
+                .map(StringUtils::trim)
+                .filter(StringUtils::isNotBlank)
+                .collect(Collectors.toList());
+    }
+
+    public void setCheckAgainstServerDependencies(List<String> checkAgainstServerDependencies) {
+        this.checkAgainstServerDependencies = checkAgainstServerDependencies;
+    }
+
     public void execute() throws EnforcerRuleException {
+        if (project == null) {
+            throw new EnforcerRuleException("MavenProject was not injected into DuplicateDependenciesRule.");
+        }
         final List<List<String>> configuredEquivalentDependencies = parseEquivalentDependencies(equivalentDuplicateDependencies);
         LOG.info("Configured equivalentDuplicateDependencies: " + configuredEquivalentDependencies);
         LOG.info("Target Folder: " + project.getBuild().getDirectory());
@@ -61,9 +91,10 @@ public class DuplicateDependenciesRule extends AbstractEnforcerRule {
         LOG.info("ArtifactId: " + artifactId);
         LOG.info("Project: " + project);
 
-        //getting all dependencies with scope compile
+        //getting all dependencies with scope compile except the ones configured to be ignored
         final List<DomibusArtifact> artifactsWithCompileScope = project.getArtifacts().stream()
-                .filter(artifact -> artifact.getScope().equals("compile"))
+                .filter(artifact -> StringUtils.equals("compile", artifact.getScope()))
+                .filter(artifact -> !isIgnoredScope(artifact.getScope()))
                 .map(artifact -> new DomibusArtifact(artifact.getGroupId(), artifact.getArtifactId(), artifact.getVersion(), artifact.getScope()))
                 .collect(Collectors.toList());
 
@@ -196,6 +227,13 @@ public class DuplicateDependenciesRule extends AbstractEnforcerRule {
             result.add(equivalentDuplicateDependencies);
         }
         return result;
+    }
+
+    protected boolean isIgnoredScope(String scope) {
+        if (CollectionUtils.isEmpty(ignoredScopes)) {
+            return false;
+        }
+        return ignoredScopes.stream().anyMatch(ignoredScope -> StringUtils.equals(ignoredScope, scope));
     }
 
 

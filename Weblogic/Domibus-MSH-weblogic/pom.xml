@@ -179,6 +179,7 @@
                                         <item>bcutil-jdk15on,bcutil-jdk18on,bcutil-jdk15to18</item>
                                         <item>bcprov-jdk15on,bcprov-jdk18on,bcprov-jdk15to18</item>
                                     </equivalentDuplicateDependencies>
+                                    <ignoredScopes>test</ignoredScopes>
                                 </duplicateDependenciesRule>
                             </rules>
                             <fail>true</fail>

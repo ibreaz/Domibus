@@ -104,7 +104,7 @@ public class SetPolicyInClientInterceptor extends SetPolicyInInterceptor {
     private SecurityProfileConfiguration getSecurityProfileConfiguration(SoapMessage message, byte[] soapEnvelopeBytes) {
         final Boolean determineIncomingSecurityProfile = domibusPropertyProvider.getBooleanProperty(DOMIBUS_SECURITY_CLIENT_DETERMINE_INCOMING_SECURITY_PROFILE);
         if (BooleanUtils.isFalse(determineIncomingSecurityProfile)) {
-            LOG.debug("Determining the incoming security profile is disabled, using the default security profile configuration");
+            LOG.debug("Determining the incoming security profile is disabled, using the security profile configuration which was used for the outgoing message");
             SecurityProfileConfiguration securityProfileConfiguration = (SecurityProfileConfiguration) message.getExchange().get(PModeConstants.SECURITY_PROFILE_CONFIGURATION);
             if (securityProfileConfiguration == null) {
                 LOG.error("No valid security configuration found");

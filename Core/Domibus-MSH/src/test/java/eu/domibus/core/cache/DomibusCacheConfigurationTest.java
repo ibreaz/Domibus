@@ -255,6 +255,9 @@ public class DomibusCacheConfigurationTest {
                                            @Injectable org.ehcache.Cache<?, ?> configurationEhCache1,
                                            @Injectable org.ehcache.Cache<?, ?> configurationEhCache2) {
         new Expectations(domibusCacheConfiguration) {{
+            defaultCacheManager.getCacheNames();
+            result = new String[]{"cache1", "cache2"};
+
             externalCacheManager.getCacheNames();
             result = new String[]{"cache1", "cache2"};
 

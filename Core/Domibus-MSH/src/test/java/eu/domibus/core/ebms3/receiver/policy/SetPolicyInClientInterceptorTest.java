@@ -23,6 +23,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.w3c.dom.Element;
 
+import java.nio.charset.StandardCharsets;
+
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_CLIENT_DETERMINE_INCOMING_SECURITY_PROFILE;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -36,6 +38,7 @@ import static org.mockito.Mockito.when;
  */
 @ExtendWith(MockitoExtension.class)
 class SetPolicyInClientInterceptorTest {
+    private static final byte[] SOAP_ENVELOPE_BYTES = "<soap/>".getBytes(StandardCharsets.UTF_8);
 
     @Mock
     private WSS4JInInterceptor wss4JInInterceptor;
@@ -96,12 +99,12 @@ class SetPolicyInClientInterceptorTest {
     @Test
     void getSecurityProfileConfiguration_throwsFault_whenSoapEnvelopeCannotBeParsed() throws Exception {
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SECURITY_CLIENT_DETERMINE_INCOMING_SECURITY_PROFILE)).thenReturn(true);
-        when(soapService.getSoapEnvelope(message)).thenThrow(new IllegalStateException("parse failed"));
+        when(soapService.getSoapEnvelope(message, SOAP_ENVELOPE_BYTES)).thenThrow(new IllegalStateException("parse failed"));
 
         Fault fault = Assertions.assertThrows(Fault.class, this::invokeGetSecurityProfileConfiguration);
 
         Assertions.assertTrue(fault.getCause().getMessage().contains("Could not parse Soap Envelope"));
-        verify(soapService).getSoapEnvelope(message);
+        verify(soapService).getSoapEnvelope(message, SOAP_ENVELOPE_BYTES);
         verify(securityProfileProvider, never()).determineSecurityProfile(any());
         verify(securityProfileProvider, never()).getSecurityProfileConfigurationWithRSAAsDefault(any());
     }
@@ -113,7 +116,7 @@ class SetPolicyInClientInterceptorTest {
                 new Ebms3MessagingWithSecurityProfileMetadata(null, securityProfileMetadata);
 
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SECURITY_CLIENT_DETERMINE_INCOMING_SECURITY_PROFILE)).thenReturn(true);
-        when(soapService.getSoapEnvelope(message)).thenReturn(soapEnvelope);
+        when(soapService.getSoapEnvelope(message, SOAP_ENVELOPE_BYTES)).thenReturn(soapEnvelope);
         when(soapService.getMessageWithSecurityProfileMetadata(soapEnvelope)).thenReturn(metadata);
         when(securityProfileProvider.determineSecurityProfile(securityProfileMetadata)).thenReturn(null);
 
@@ -133,7 +136,7 @@ class SetPolicyInClientInterceptorTest {
         SecurityProfileConfiguration expectedConfiguration = securityProfileConfiguration("eddsa");
 
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SECURITY_CLIENT_DETERMINE_INCOMING_SECURITY_PROFILE)).thenReturn(true);
-        when(soapService.getSoapEnvelope(message)).thenReturn(soapEnvelope);
+        when(soapService.getSoapEnvelope(message, SOAP_ENVELOPE_BYTES)).thenReturn(soapEnvelope);
         when(soapService.getMessageWithSecurityProfileMetadata(soapEnvelope)).thenReturn(metadata);
         when(securityProfileProvider.determineSecurityProfile(securityProfileMetadata)).thenReturn(securityProfile);
         when(securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault("eddsa")).thenReturn(expectedConfiguration);
@@ -153,7 +156,7 @@ class SetPolicyInClientInterceptorTest {
         SecurityProfile securityProfile = new SecurityProfile("eddsa", "EdDSA", 1);
 
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SECURITY_CLIENT_DETERMINE_INCOMING_SECURITY_PROFILE)).thenReturn(true);
-        when(soapService.getSoapEnvelope(message)).thenReturn(soapEnvelope);
+        when(soapService.getSoapEnvelope(message, SOAP_ENVELOPE_BYTES)).thenReturn(soapEnvelope);
         when(soapService.getMessageWithSecurityProfileMetadata(soapEnvelope)).thenReturn(metadata);
         when(securityProfileProvider.determineSecurityProfile(securityProfileMetadata)).thenReturn(securityProfile);
         when(securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault("eddsa")).thenReturn(null);
@@ -165,7 +168,7 @@ class SetPolicyInClientInterceptorTest {
     }
 
     private SecurityProfileConfiguration invokeGetSecurityProfileConfiguration() {
-        return ReflectionTestUtils.invokeMethod(interceptor, "getSecurityProfileConfiguration", message);
+        return ReflectionTestUtils.invokeMethod(interceptor, "getSecurityProfileConfiguration", message, SOAP_ENVELOPE_BYTES);
     }
 
     private SecurityProfileConfiguration securityProfileConfiguration(String securityProfileCode) {

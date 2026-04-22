@@ -23,13 +23,9 @@ import org.apache.cxf.binding.soap.SoapMessage;
 import org.apache.cxf.interceptor.Fault;
 import org.apache.cxf.ws.security.wss4j.WSS4JInInterceptor;
 import org.springframework.stereotype.Service;
-import org.springframework.util.FileCopyUtils;
 import org.w3c.dom.Element;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
@@ -68,7 +64,14 @@ public class SetPolicyInClientInterceptor extends SetPolicyInInterceptor {
 
     @Override
     public void handleMessage(SoapMessage message) throws Fault {
-        final SecurityProfileConfiguration securityProfileConfiguration = getSecurityProfileConfiguration(message);
+        byte[] soapEnvelopeBytes = null;
+        try {
+            soapEnvelopeBytes = soapService.getSoapEnvelopeBytes(message);
+        } catch (IOException e) {
+            throwFault(message, ErrorCode.EbMS3ErrorCode.EBMS_0009, "Could not get Soap Envelope content");
+        }
+
+        final SecurityProfileConfiguration securityProfileConfiguration = getSecurityProfileConfiguration(message, soapEnvelopeBytes);
 
         boolean attachmentsPresent = soapUtil.attachmentExists(message);
         final boolean soapBodyEncryptionEnabled = securityProfileHelper.isSoapBodyEncryptionEnabled(securityProfileConfiguration.getEncryptionInEncryptionParts());
@@ -92,13 +95,13 @@ public class SetPolicyInClientInterceptor extends SetPolicyInInterceptor {
         message.getInterceptorChain().add(wss4JInInterceptor);
 
         try {
-            saveRawMessageMessageContext(message);
+            saveRawMessageMessageContext(soapEnvelopeBytes);
         } catch (IOException e) {
             LOG.warn("Could not save the raw message envelope content (to have the encrypted data section)", e);
         }
     }
 
-    private SecurityProfileConfiguration getSecurityProfileConfiguration(SoapMessage message) {
+    private SecurityProfileConfiguration getSecurityProfileConfiguration(SoapMessage message, byte[] soapEnvelopeBytes) {
         final Boolean determineIncomingSecurityProfile = domibusPropertyProvider.getBooleanProperty(DOMIBUS_SECURITY_CLIENT_DETERMINE_INCOMING_SECURITY_PROFILE);
         if (BooleanUtils.isFalse(determineIncomingSecurityProfile)) {
             LOG.debug("Determining the incoming security profile is disabled, using the default security profile configuration");
@@ -113,7 +116,7 @@ public class SetPolicyInClientInterceptor extends SetPolicyInInterceptor {
         //we determine the security profile from the incoming message because the outgoing and the incoming security profiles might be different eg outgoing can use ecdsa and incoming eddsa
         SecurityProfile securityProfile = null;
         try {
-            final Element soapEnvelopeElement = soapService.getSoapEnvelope(message);
+            final Element soapEnvelopeElement = soapService.getSoapEnvelope(message, soapEnvelopeBytes);
             Ebms3MessagingWithSecurityProfileMetadata ebms3MessagingWithSecurityProfileMetadata = soapService.getMessageWithSecurityProfileMetadata(soapEnvelopeElement);
             securityProfile = getSecurityProfile(ebms3MessagingWithSecurityProfileMetadata);
         } catch (Exception ex) {
@@ -140,16 +143,9 @@ public class SetPolicyInClientInterceptor extends SetPolicyInInterceptor {
      * <p>
      * We store it in {@link SetPolicyInClientInterceptor#RAW_MESSAGE_XML} because it will be read in the same thread.
      */
-    protected void saveRawMessageMessageContext(SoapMessage message) throws IOException {
-        final InputStream inputStream = message.getContent(InputStream.class);
-        ByteArrayOutputStream bos = new ByteArrayOutputStream();
-        FileCopyUtils.copy(inputStream, bos);
-        String rawXMLMessage = IOUtils.toString(bos.toByteArray(), StandardCharsets.UTF_8.name());
+    protected void saveRawMessageMessageContext(byte[] soapEnvelopeBytes) throws IOException {
+        String rawXMLMessage = IOUtils.toString(soapEnvelopeBytes, StandardCharsets.UTF_8.name());
         SetPolicyInClientInterceptor.RAW_MESSAGE_XML.set(rawXMLMessage);
-
-        ByteArrayInputStream reusableStream = new ByteArrayInputStream(rawXMLMessage.getBytes(StandardCharsets.UTF_8));
-        // Replace the message content with the reusable stream
-        message.setContent(InputStream.class, reusableStream);
     }
 
     private SecurityProfile getSecurityProfile(Ebms3MessagingWithSecurityProfileMetadata ebms3MessagingWithSecurityProfileMetadata) {

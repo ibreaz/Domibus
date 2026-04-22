@@ -567,20 +567,22 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
 
 
     @Transactional
-    public int countMessagesOnPartitionWithStatusNotInList(List<MessageStatus> messageStatuses, String partitionName) {
-        String sqlString = "SELECT COUNT(*) FROM TB_USER_MESSAGE_LOG PARTITION ($PARTITION) " +
-                "WHERE MESSAGE_STATUS_ID_FK NOT IN :MESSAGE_STATUS_IDS";
+    public boolean countMessagesOnPartitionWithStatusInList(List<MessageStatus> messageStatuses, String partitionName) {
+        String sqlString = "SELECT 1 FROM TB_USER_MESSAGE_LOG PARTITION ($PARTITION) " +
+                "WHERE MESSAGE_STATUS_ID_FK IN :MESSAGE_STATUS_IDS AND ROWNUM = 1";
+
         sqlString = sqlString.replace("$PARTITION", partitionName);
         try {
-            final Query countQuery = em.createNativeQuery(sqlString);
+            final Query query = em.createNativeQuery(sqlString);
             List<Long> statusIds = messageStatusDao.getEntityIdsOf(messageStatuses);
-            countQuery.setParameter("MESSAGE_STATUS_IDS", statusIds);
-            int result = ((BigDecimal) countQuery.getSingleResult()).intValue();
-            LOG.debug("count by message status result [{}]", result);
-            return result;
-        } catch (NoResultException nre) {
-            LOG.warn("Could not count in progress messages for partition [{}], result [{}]", partitionName, nre);
-            return -1;
+            query.setParameter("MESSAGE_STATUS_IDS", statusIds);
+            List<?> resultList = query.getResultList();
+            boolean exists = !resultList.isEmpty();
+            LOG.debug("Existence check result [{}]", exists);
+            return exists;
+        } catch (Exception nre) {
+            LOG.warn("Could not check if there are in progress messages for partition [{}], result [{}]", partitionName, nre.getMessage(), nre);
+            return false;
         }
     }
 

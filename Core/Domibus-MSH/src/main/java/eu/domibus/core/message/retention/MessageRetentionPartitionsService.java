@@ -260,13 +260,13 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
     protected boolean verifyIfAllMessagesAreExpired(String partitionName) {
 
         LOG.debug("Verify if all messages expired on partition [{}]", partitionName);
-        List<MessageStatus> messageStatuses = MessageStatus.getFinalStatesForDroppingPartition();
+        List<MessageStatus> messageStatuses = MessageStatus.getNotFinalStates();
 
         LOG.debug("Counting ongoing messages for partition [{}]", partitionName);
         // check for messages that are not in final status
-        int count = userMessageLogDao.countMessagesOnPartitionWithStatusNotInList(messageStatuses, partitionName);
-        if (count != 0) {
-            LOG.warn("There are still [{}] ongoing messages on partition [{}]", count, partitionName);
+        boolean messagesNotInFinalState = userMessageLogDao.countMessagesOnPartitionWithStatusInList(messageStatuses, partitionName);
+        if (messagesNotInFinalState) {
+            LOG.warn("There are still ongoing messages on partition [{}]", partitionName);
             return false;
         }
         LOG.debug("There is no ongoing message on partition [{}]", partitionName);

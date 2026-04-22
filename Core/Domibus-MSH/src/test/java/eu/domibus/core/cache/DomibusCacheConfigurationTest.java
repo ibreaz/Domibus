@@ -21,6 +21,7 @@ import java.io.File;
 import java.net.URI;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -255,6 +256,9 @@ public class DomibusCacheConfigurationTest {
                                            @Injectable org.ehcache.Cache<?, ?> configurationEhCache1,
                                            @Injectable org.ehcache.Cache<?, ?> configurationEhCache2) {
         new Expectations(domibusCacheConfiguration) {{
+            defaultCacheManager.getCacheNames();
+            result = new String[]{"cache1", "cache2"};
+
             externalCacheManager.getCacheNames();
             result = new String[]{"cache1", "cache2"};
 
@@ -283,14 +287,26 @@ public class DomibusCacheConfigurationTest {
     @Test
     public void test_addPluginsCacheConfiguration(@Injectable javax.cache.CacheManager cacheManager,
                                                   @Injectable javax.cache.CacheManager cacheManagerPlugins,
+                                                  @Injectable javax.cache.Cache<Object, Object> pluginSourceCache,
+                                                  @Injectable org.ehcache.Cache<Object, Object> pluginEhcache,
+                                                  @Injectable org.ehcache.config.CacheRuntimeConfiguration<Object, Object> pluginEhcacheConfiguration,
+                                                  @Injectable org.ehcache.expiry.ExpiryPolicy<Object, Object> pluginExpiryPolicy,
+                                                  @Injectable org.ehcache.CacheManager nativeEhcacheManager,
                                                   @Injectable Resource pluginDefaultFile,
                                                   @Injectable Resource pluginFile,
                                                   @Injectable CachingProvider cachingProvider) {
         final String pluginsConfigLocation = "/data/tomcat/domibus/conf/plugins/config";
+        final String extensionsConfigLocation = "/data/tomcat/domibus/conf/extensions/config";
 
         new Expectations(domibusCacheConfiguration) {{
             domibusCacheConfiguration.readPluginEhcacheFiles(anyString);
             result = Collections.singletonList(pluginDefaultFile);
+
+            domibusCacheConfiguration.readPluginEhcacheFiles(anyString);
+            result = Collections.singletonList(pluginDefaultFile);
+
+            domibusCacheConfiguration.readPluginEhcacheFiles(anyString);
+            result = Collections.singletonList(pluginFile);
 
             domibusCacheConfiguration.readPluginEhcacheFiles(anyString);
             result = Collections.singletonList(pluginFile);
@@ -301,17 +317,40 @@ public class DomibusCacheConfigurationTest {
             cacheManagerPlugins.getCacheNames();
             result = new String[]{"cache1", "cache2", "cache3"};
 
+            cacheManager.getCacheNames();
+            result = new String[0];
+
+            cacheManagerPlugins.getCache("cache1");
+            result = pluginSourceCache;
+
+            pluginSourceCache.unwrap(org.ehcache.Cache.class);
+            result = pluginEhcache;
+
+            pluginEhcache.getRuntimeConfiguration();
+            result = pluginEhcacheConfiguration;
+
+            pluginEhcacheConfiguration.getExpiryPolicy();
+            result = pluginExpiryPolicy;
+
+            pluginExpiryPolicy.getExpiryForCreation(null, null);
+            result = null;
+
+            pluginExpiryPolicy.getExpiryForUpdate(null, null, null);
+            result = null;
+
+            cacheManager.unwrap(org.ehcache.CacheManager.class);
+            result = nativeEhcacheManager;
         }};
 
-        domibusCacheConfiguration.addPluginsCacheConfiguration(cachingProvider, cacheManager, pluginsConfigLocation);
+        domibusCacheConfiguration.addPluginsCacheConfiguration(cachingProvider, cacheManager, pluginsConfigLocation, extensionsConfigLocation);
 
         new FullVerifications(domibusCacheConfiguration) {{
             List<Resource> resourceParams = new ArrayList<>();
-            domibusCacheConfiguration.readPluginCacheConfig(cachingProvider, cacheManagerPlugins, withCapture(resourceParams));
-            Assertions.assertEquals(2, resourceParams.size());
+            domibusCacheConfiguration.applyPluginCacheConfig(cachingProvider, cacheManagerPlugins, withCapture(resourceParams));
+            Assertions.assertEquals(4, resourceParams.size());
 
             List<String> cacheNamesActual = new ArrayList<>();
-            cacheManager.createCache(withCapture(cacheNamesActual), (Configuration) any);
+            nativeEhcacheManager.createCache(withCapture(cacheNamesActual), pluginEhcacheConfiguration);
             Assertions.assertEquals(3, cacheNamesActual.size());
         }};
     }

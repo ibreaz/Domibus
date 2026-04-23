@@ -16,11 +16,11 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!--!!Important!! Please update also the WSS4J, XmlSec and Saaj version in case you update the CXF version -->
         <cxf.version>4.1.5</cxf.version>
-        <wss4j-ws-security.version>4.0.1</wss4j-ws-security.version>
+        <wss4j-ws-security.version>4.0.1-hsm</wss4j-ws-security.version>                    <!-- Fork location: https://ec.europa.eu/digital-building-blocks/code/scm/edelivery/domibus-custom-wss4j.git -->
         <xmlsec.version>4.0.4</xmlsec.version>
         <messaging.saaj.version>3.0.4</messaging.saaj.version>
         <spring.version>6.2.16</spring.version>
-        <spring.security.version>6.5.8</spring.security.version>
+        <spring.security.version>6.5.9</spring.security.version>
         <spring.session.core.version>3.5.4</spring.session.core.version>
         <spring.session.jdbc.version>3.5.4</spring.session.jdbc.version>
         <springdoc.version>2.8.13</springdoc.version>
@@ -28,7 +28,7 @@
         <swagger-ui.version>5.32.0</swagger-ui.version>
         <hibernate.version>6.6.42.Final</hibernate.version>
         <jboss-logging.version>3.6.2.Final</jboss-logging.version>
-        <activemq.version>6.2.1</activemq.version>
+        <activemq.version>6.2.4</activemq.version>
         <aspectj.version>1.9.25.1</aspectj.version>
         <slf4j.version>2.0.17</slf4j.version>
         <logback.version>1.5.31</logback.version>
@@ -41,7 +41,7 @@
         <commons-collections4.version>4.5.0</commons-collections4.version>
         <commons-beanutils.version>1.11.0</commons-beanutils.version>
         <commons-codec.version>1.21.0</commons-codec.version>
-        <bouncycastle.version>1.83</bouncycastle.version>
+        <bouncycastle.version>1.84</bouncycastle.version>
         <quartz.version>2.5.2</quartz.version>
         <org.mapstruct.version>1.6.3</org.mapstruct.version>
         <jackson.version>2.21.1</jackson.version>
@@ -68,7 +68,7 @@
         <maven-dependency-plugin.version>3.10.0</maven-dependency-plugin.version>
         <hikaricp.version>7.0.2</hikaricp.version>
 
-        <tomcat-embed.version>10.1.52</tomcat-embed.version>
+        <tomcat-embed.version>10.1.54</tomcat-embed.version>
         <json-smart.version>2.6.0</json-smart.version>
         <xbean-spring.version>4.30</xbean-spring.version> <!-- see ticket EDELIVERY-10294 -->
 
@@ -252,6 +252,16 @@
             <snapshots>
                 <enabled>true</enabled>
                 <updatePolicy>daily</updatePolicy>
+            </snapshots>
+        </repository>
+        <repository>
+            <id>cefdigital-third-party</id>
+            <url>https://ec.europa.eu/digital-building-blocks/artifact/content/repositories/eDelivery-third-party/</url>
+            <releases>
+                <enabled>true</enabled>
+            </releases>
+            <snapshots>
+                <enabled>false</enabled>
             </snapshots>
         </repository>
         <repository>

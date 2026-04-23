@@ -189,7 +189,7 @@ public abstract class MessageLogInfoFilter {
     }
 
     private void handleFilter(StringBuilder result, String query, Map.Entry<String, Object> filter) {
-        if (filter.getValue() == null || StringUtils.isBlank(filter.getValue().toString())) {
+        if (isEmptyFilterValue(filter.getValue())) {
             LOG.trace("Filter value for key [{}] is empty; exit", filter.getKey());
             return;
         }
@@ -228,6 +228,8 @@ public abstract class MessageLogInfoFilter {
         } else if (CURSOR_BEFORE_ENTITY_ID.equals(filterKey)) {
             // Backward cursor-based pagination uses strict less than
             return " < :";
+        } else if (PROPERTY_MESSAGE_STATUS.equals(filterKey) && filter.getValue() instanceof Collection) {
+            return " IN :";
         } else if (StringUtils.equalsAny(filterKey, MESSAGE_SERVICE_TYPE, MESSAGE_SERVICE_VALUE, PROPERTY_FROM_PARTY_ID, PROPERTY_TO_PARTY_ID)) {
             return " IN :";
         }
@@ -250,7 +252,7 @@ public abstract class MessageLogInfoFilter {
     }
 
     private <E> void setFilterParameter(TypedQuery<E> query, Map.Entry<String, Object> filter) {
-        if (filter.getValue() == null || StringUtils.isBlank(filter.getValue().toString())) {
+        if (isEmptyFilterValue(filter.getValue())) {
             LOG.debug("Filter value for field [{}] is empty", filter.getKey());
             return;
         }
@@ -271,8 +273,38 @@ public abstract class MessageLogInfoFilter {
 
     private Object handleSingleValueDictionary(Map.Entry<String, Object> filter) {
         SingleValueDictionaryDao dao = getSingleValueDao(filter.getKey());
+        if (filter.getValue() instanceof Collection<?>) {
+            return handleDictionaryCollection(dao, (Collection<?>) filter.getValue());
+        }
         LOG.debug("Using [{}] dao service to get the value for filter param [{}]", dao.getClass(), filter);
         return dao.findByValue(filter.getValue());
+    }
+
+    private List<Object> handleDictionaryCollection(SingleValueDictionaryDao dao, Collection<?> values) {
+        List<Object> results = new ArrayList<>();
+        for (Object value : values) {
+            if (isEmptyFilterValue(value)) {
+                continue;
+            }
+            Object entity = dao.findByValue(value);
+            if (entity != null) {
+                results.add(entity);
+            }
+        }
+        return results;
+    }
+
+    private boolean isEmptyFilterValue(Object value) {
+        if (value == null) {
+            return true;
+        }
+        if (value instanceof String) {
+            return StringUtils.isBlank((String) value);
+        }
+        if (value instanceof Collection<?>) {
+            return ((Collection<?>) value).isEmpty();
+        }
+        return false;
     }
 
     private SingleValueDictionaryDao getSingleValueDao(String field) {

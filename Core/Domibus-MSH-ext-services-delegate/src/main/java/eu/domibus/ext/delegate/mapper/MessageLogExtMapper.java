@@ -74,6 +74,16 @@ public abstract class MessageLogExtMapper {
         }
     }
 
+    protected java.util.List<eu.domibus.api.model.MessageStatus> parseMessageStatuses(java.util.List<String> statuses) {
+        if (statuses == null || statuses.isEmpty()) {
+            return null;
+        }
+        return statuses.stream()
+                .map(status -> parseEnum(status, eu.domibus.api.model.MessageStatus.class))
+                .filter(java.util.Objects::nonNull)
+                .toList();
+    }
+
     /**
      * Creates a filter map from MessageLogFilterDTO.
      */
@@ -92,7 +102,9 @@ public abstract class MessageLogExtMapper {
         if (filterDTO.getProcessingType() != null) {
             filters.put(PROPERTY_PROCESSING_TYPE, parseEnum(filterDTO.getProcessingType(), eu.domibus.api.model.ProcessingType.class));
         }
-        if (filterDTO.getMessageStatus() != null) {
+        if (filterDTO.getMessageStatuses() != null && !filterDTO.getMessageStatuses().isEmpty()) {
+            filters.put(PROPERTY_MESSAGE_STATUS, parseMessageStatuses(filterDTO.getMessageStatuses()));
+        } else if (filterDTO.getMessageStatus() != null) {
             filters.put(PROPERTY_MESSAGE_STATUS, parseEnum(filterDTO.getMessageStatus(), eu.domibus.api.model.MessageStatus.class));
         }
         if (filterDTO.getNotificationStatus() != null) {

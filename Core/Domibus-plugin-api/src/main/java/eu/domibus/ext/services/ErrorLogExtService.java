@@ -26,6 +26,19 @@ public interface ErrorLogExtService {
     List<ErrorResultDTO> getErrorsOfMessage(Long messageEntityId)
             throws AuthenticationExtException, ErrorLogExtException;
 
+        /**
+         * Get all errors relevant for a message by its entity ID.
+         * Includes direct errors and correlated errors linked via the original message identifier.
+         * The returned list is ordered by business relevance.
+         *
+         * @param messageEntityId the message entity ID
+         * @return ordered list of all relevant errors for the message
+         * @throws AuthenticationExtException if authentication fails
+         * @throws ErrorLogExtException if error occurs
+         */
+        List<ErrorResultDTO> getAllErrorsOfMessage(Long messageEntityId)
+            throws AuthenticationExtException, ErrorLogExtException;
+
     /**
      * Get errors for multiple messages in a single batch query.
      *

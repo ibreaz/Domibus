@@ -116,6 +116,24 @@ class MessageLogServiceDelegateTest {
     }
 
     @Test
+    void getMessage_roleUserWithMatchingOriginalSender_allowsAccess() throws Exception {
+        Long entityId = 102L;
+        MessageLogInfo messageLogInfo = new MessageLogInfo();
+
+        MessageLogDTO messageLogDTO = new MessageLogDTO();
+        messageLogDTO.setOriginalSender(ORIGINAL_USER);
+        messageLogDTO.setFinalRecipient(OTHER_FINAL_RECIPIENT);
+
+        when(messagesLogService.getMessageByEntityId(entityId, null)).thenReturn(messageLogInfo);
+        when(messageLogExtMapper.toMessageLogDTO(messageLogInfo)).thenReturn(messageLogDTO);
+        when(authUtils.getOriginalUserOrNullIfAdmin()).thenReturn(ORIGINAL_USER);
+
+        MessageLogDTO result = messageLogServiceDelegate.getMessage(entityId, null);
+
+        Assertions.assertSame(messageLogDTO, result);
+    }
+
+    @Test
     void findMessages_payloadInfo_mapsPayloadFieldsAndLegacyStatusFromCorePartInfo() {
         MessageLogFilterDTO filter = new MessageLogFilterDTO();
         filter.setFields(Collections.singletonList("payload_info"));

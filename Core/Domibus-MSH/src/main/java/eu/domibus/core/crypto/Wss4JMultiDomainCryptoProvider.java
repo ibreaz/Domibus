@@ -4,6 +4,8 @@ import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pki.MultiDomainCryptoService;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.logging.DomibusLogger;
+import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.wss4j.common.crypto.CryptoBase;
 import org.apache.wss4j.common.crypto.CryptoType;
 import org.apache.wss4j.common.ext.WSSecurityException;
@@ -18,6 +20,7 @@ import java.util.Collection;
 import java.util.regex.Pattern;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
+import static eu.domibus.api.security.SignatureCertificateReferenceType.DIRECT_REFERENCE;
 import static eu.domibus.core.crypto.spi.AbstractCryptoServiceSpi.KEYSTORE_PERSISTENCE_TYPE_PKCS11;
 
 /**
@@ -26,6 +29,7 @@ import static eu.domibus.core.crypto.spi.AbstractCryptoServiceSpi.KEYSTORE_PERSI
  */
 @Service("Wss4JMultiDomainCryptoProvider")
 public class Wss4JMultiDomainCryptoProvider extends CryptoBase {
+    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(Wss4JMultiDomainCryptoProvider.class);
 
     @Autowired
     MultiDomainCryptoService certificateProvider;
@@ -85,8 +89,13 @@ public class Wss4JMultiDomainCryptoProvider extends CryptoBase {
 
     @Override
     public String getCryptoProvider() {
+        if (DIRECT_REFERENCE.equals(domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_SIGNATURE_KEY_IDENTIFIER))) {
+            LOG.debug("Using default crypto provider because signature key identifier is " + DIRECT_REFERENCE);
+            return super.getCryptoProvider();
+        }
         if (domibusPropertyProvider.getBooleanProperty(DOMIBUS_EXTENSION_IAM_PKCS11_ENABLED)
                 && KEYSTORE_PERSISTENCE_TYPE_PKCS11.equals(domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_KEYSTORE_PERSISTENCE_TYPE))) {
+            LOG.debug("Using PKCS#11 crypto provider");
             return domibusPropertyProvider.getProperty(DOMIBUS_EXTENSION_IAM_PKCS11_PROVIDER_NAME);
         }
         return super.getCryptoProvider();

@@ -567,7 +567,7 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
 
 
     @Transactional
-    public boolean countMessagesOnPartitionWithStatusInList(List<MessageStatus> messageStatuses, String partitionName) {
+    public boolean existsMessageOnPartitionWithStatusInList(List<MessageStatus> messageStatuses, String partitionName) {
         String sqlString = "SELECT 1 FROM TB_USER_MESSAGE_LOG PARTITION ($PARTITION) " +
                 "WHERE MESSAGE_STATUS_ID_FK IN :MESSAGE_STATUS_IDS AND ROWNUM = 1";
 
@@ -582,7 +582,7 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
             return exists;
         } catch (Exception nre) {
             LOG.warn("Could not check if there are in progress messages for partition [{}], result [{}]", partitionName, nre.getMessage(), nre);
-            return false;
+            return true;
         }
     }
 

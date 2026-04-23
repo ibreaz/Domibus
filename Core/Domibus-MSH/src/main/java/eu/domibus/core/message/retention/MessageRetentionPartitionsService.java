@@ -264,7 +264,7 @@ public class MessageRetentionPartitionsService implements MessageRetentionServic
 
         LOG.debug("Counting ongoing messages for partition [{}]", partitionName);
         // check for messages that are not in final status
-        boolean messagesNotInFinalState = userMessageLogDao.countMessagesOnPartitionWithStatusInList(messageStatuses, partitionName);
+        boolean messagesNotInFinalState = userMessageLogDao.existsMessageOnPartitionWithStatusInList(messageStatuses, partitionName);
         if (messagesNotInFinalState) {
             LOG.warn("There are still ongoing messages on partition [{}]", partitionName);
             return false;

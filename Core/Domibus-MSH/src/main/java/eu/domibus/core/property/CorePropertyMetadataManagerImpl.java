@@ -548,6 +548,8 @@ public class CorePropertyMetadataManagerImpl implements DomibusPropertyMetadataM
             new DomibusPropertyMetadata(DOMIBUS_MESSAGES_FAILED_MAX_COUNT, Type.POSITIVE_INTEGER, Usage.DOMAIN, true),
             new DomibusPropertyMetadata(DOMIBUS_MESSAGES_WAITING_RECEIPT_MAX_COUNT, Type.POSITIVE_INTEGER, Usage.DOMAIN, true),
 
+            new DomibusPropertyMetadata(DOMIBUS_SECURITY_CLIENT_DETERMINE_INCOMING_SECURITY_PROFILE, Type.BOOLEAN, true, Usage.DOMAIN, true),
+
     }).collect(Collectors.toMap(x -> x.getName(), x -> x));
 
     /**

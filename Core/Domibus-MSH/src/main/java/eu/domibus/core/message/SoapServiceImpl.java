@@ -94,12 +94,12 @@ public class SoapServiceImpl implements SoapService {
 
     @Override
     public Element getSoapEnvelope(SoapMessage message) throws IOException, EbMS3Exception {
-        final InputStream inputStream = message.getContent(InputStream.class);
-        final ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
-        //we use apache cxf IOUtils.copy intentionally here - do not replace it with other libraries
-        copy(inputStream, byteArrayOutputStream);
-        final byte[] data = byteArrayOutputStream.toByteArray();
-        message.setContent(InputStream.class, new ByteArrayInputStream(data));
+        final byte[] soapEnvelopeBytes = getSoapEnvelopeBytes(message);
+        return getSoapEnvelope(message, soapEnvelopeBytes);
+    }
+
+    @Override
+    public Element getSoapEnvelope(SoapMessage message, byte[] soapEnvelopeBytes) throws EbMS3Exception {
         new StaxInInterceptor().handleMessage(message);
         final XMLStreamReader xmlStreamReader = message.getContent(XMLStreamReader.class);
         if (xmlStreamReader == null) {
@@ -110,8 +110,19 @@ public class SoapServiceImpl implements SoapService {
         }
         final Element soapEnvelope = convert(xmlStreamReader);
         message.removeContent(XMLStreamReader.class);
-        message.setContent(InputStream.class, new ByteArrayInputStream(data));
+        message.setContent(InputStream.class, new ByteArrayInputStream(soapEnvelopeBytes));
         return soapEnvelope;
+    }
+
+    @Override
+    public byte [] getSoapEnvelopeBytes(SoapMessage message) throws IOException {
+        final InputStream inputStream = message.getContent(InputStream.class);
+        final ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
+        //we use apache cxf IOUtils.copy intentionally here - do not replace it with other libraries
+        copy(inputStream, byteArrayOutputStream);
+        final byte[] data = byteArrayOutputStream.toByteArray();
+        message.setContent(InputStream.class, new ByteArrayInputStream(data));
+        return data;
     }
 
     protected Element convert(XMLStreamReader reader) {

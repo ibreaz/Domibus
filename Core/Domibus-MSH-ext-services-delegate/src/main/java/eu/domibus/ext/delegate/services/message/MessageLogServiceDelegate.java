@@ -24,6 +24,7 @@ import eu.domibus.ext.domain.messagelog.MessageLogResultDTO;
 import eu.domibus.ext.exceptions.AuthenticationExtException;
 import eu.domibus.ext.exceptions.DomibusErrorCode;
 import eu.domibus.ext.exceptions.MessageMonitorExtException;
+import eu.domibus.ext.exceptions.OutOfScopeMessageAccessExtException;
 import eu.domibus.ext.services.MessageLogExtService;
 import eu.domibus.ext.services.MessageRetrieverExtService;
 import eu.domibus.logging.DomibusLogger;
@@ -203,7 +204,7 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
 
         String requestedOriginalSender = filter.getOriginalSender();
         if (requestedOriginalSender != null && !Objects.equals(originalUser, requestedOriginalSender)) {
-            throw new AuthenticationExtException(
+                throw new OutOfScopeMessageAccessExtException(
                     DomibusErrorCode.DOM_002,
                     String.format("originalSender [%s] provided in request filter is different than the original user of the authenticated user [%s]",
                             requestedOriginalSender, originalUser)
@@ -212,7 +213,7 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
 
         String requestedFinalRecipient = filter.getFinalRecipient();
         if (requestedFinalRecipient != null && !Objects.equals(originalUser, requestedFinalRecipient)) {
-            throw new AuthenticationExtException(
+                throw new OutOfScopeMessageAccessExtException(
                     DomibusErrorCode.DOM_002,
                     String.format("finalRecipient [%s] provided in request filter is different than the original user of the authenticated user [%s]",
                             requestedFinalRecipient, originalUser)
@@ -260,7 +261,7 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
             || StringUtils.equalsIgnoreCase(originalUser, messageLogDTO.getOriginalSender());
 
         if (!hasAccess) {
-            throw new AuthenticationExtException(
+                throw new OutOfScopeMessageAccessExtException(
                     DomibusErrorCode.DOM_002,
                     String.format("No access to message with entityId [%s] for authenticated original user [%s]",
                             messageEntityId, originalUser)

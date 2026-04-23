@@ -70,7 +70,7 @@
         <owasp.dependency.check.version>12.2.0</owasp.dependency.check.version>
         <maven-dependency-plugin.version>3.10.0</maven-dependency-plugin.version>
         <hikaricp.version>7.0.2</hikaricp.version>
-        <tomcat-embed.version>9.0.115</tomcat-embed.version>
+        <tomcat-embed.version>9.0.117</tomcat-embed.version>
         <json-smart.version>2.6.0</json-smart.version>
         <xbean-spring.version>4.30</xbean-spring.version> <!-- see ticket EDELIVERY-10294 -->
 
@@ -1931,6 +1931,13 @@
                                     |LGPL-2.1
                                     |LGPL 2.1
                                 </licenseMerge>
+                                <licenseMerge>BSD-3-Clause
+                                    |BSD 3-clause New License
+                                    |BSD 3-Clause License
+                                    |The BSD 3-Clause License
+                                    |New BSD License
+                                    |BSD License 3
+                                </licenseMerge>
                             </licenseMerges>
 
                             <failOnMissing>true</failOnMissing>
@@ -1952,6 +1959,7 @@
                                 BCL|
                                 WTFPL|
                                 EUPL-1.2|
+                                BSD-3-Clause|
                             </includedLicenses>
                             <useMissingFile>false</useMissingFile>
                             <excludeTransitiveDependencies>true</excludeTransitiveDependencies>

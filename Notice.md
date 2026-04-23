@@ -375,7 +375,21 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024, Fabio Lima, Vlad Mihalcea
 
+***io.micrometer:micrometer-commons:1.15.10*** 
+- License: Apache-2.0
+- Url: http://www.apache.org/licenses/LICENSE-2.0.txt
+- File: license/third-party-licenses/Apache-2.0.txt
+- Copyright:
+  - Copyright (c) 2024, Tommy Ludwig
+
 ***io.micrometer:micrometer-commons:1.15.9*** 
+- License: Apache-2.0
+- Url: http://www.apache.org/licenses/LICENSE-2.0.txt
+- File: license/third-party-licenses/Apache-2.0.txt
+- Copyright:
+  - Copyright (c) 2024, Tommy Ludwig
+
+***io.micrometer:micrometer-observation:1.15.10*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
@@ -714,56 +728,56 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 1992 - 2024 ANTLR (https://www.antlr.org/), Terence Parr, Sam Harwell, Eric Vergnaud, Peter Boyer, Jim Idle, Mike Lischke, Tom Everett
 
-***org.apache.activemq:activemq-broker:6.2.0*** 
+***org.apache.activemq:activemq-broker:6.2.4*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2005 - 2024 The Apache Software Foundation (https://www.apache.org/)
 
-***org.apache.activemq:activemq-client:6.2.0*** 
+***org.apache.activemq:activemq-client:6.2.4*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2005 - 2024 The Apache Software Foundation (https://www.apache.org/)
 
-***org.apache.activemq:activemq-jaas:6.2.0*** 
+***org.apache.activemq:activemq-jaas:6.2.4*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2005 - 2024 The Apache Software Foundation (https://www.apache.org/)
 
-***org.apache.activemq:activemq-jms-pool:6.2.0*** 
+***org.apache.activemq:activemq-jms-pool:6.2.4*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2005 - 2024 The Apache Software Foundation (https://www.apache.org/)
 
-***org.apache.activemq:activemq-kahadb-store:6.2.0*** 
+***org.apache.activemq:activemq-kahadb-store:6.2.4*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2005 - 2024 The Apache Software Foundation (https://www.apache.org/)
 
-***org.apache.activemq:activemq-openwire-legacy:6.2.0*** 
+***org.apache.activemq:activemq-openwire-legacy:6.2.4*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2005 - 2024 The Apache Software Foundation (https://www.apache.org/)
 
-***org.apache.activemq:activemq-pool:6.2.0*** 
+***org.apache.activemq:activemq-pool:6.2.4*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2005 - 2024 The Apache Software Foundation (https://www.apache.org/)
 
-***org.apache.activemq:activemq-spring:6.2.0*** 
+***org.apache.activemq:activemq-spring:6.2.4*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
@@ -812,7 +826,7 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2001 - 2024 The Apache Software Foundation (https://www.apache.org/), Daniel Rall, Stephen Colebourne, Henri Yandell, Steven Caswell, Robert Burrell Donkin, Gary Gregory, Fredrik Westermarck, James Carman, Niall Pemberton, Matt Benson, Joerg Schaible, Oliver Heger, Paul Benedict, Benedikt Ritter, Duncan Jones, Loic Guibert, Rob Tompkins
 
-***org.apache.commons:commons-pool2:2.12.1*** 
+***org.apache.commons:commons-pool2:2.13.1*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
@@ -1630,6 +1644,13 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024 Spring IO (https://spring.io/projects/spring-framework), Juergen Hoeller
 
+***org.springframework:spring-expression:6.2.17*** 
+- License: Apache-2.0
+- Url: https://www.apache.org/licenses/LICENSE-2.0
+- File: license/third-party-licenses/Apache-2.0.txt
+- Copyright:
+  - Copyright (c) 2024 Spring IO (https://spring.io/projects/spring-framework), Juergen Hoeller
+
 ***org.springframework:spring-jcl:6.2.16*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
@@ -1686,35 +1707,35 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024 Spring IO (https://spring.io/projects/spring-framework), Juergen Hoeller
 
-***org.springframework.security:spring-security-cas:6.5.8*** 
+***org.springframework.security:spring-security-cas:6.5.9*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2024 Pivotal Software, Inc. (https://spring.io), Pivotal
 
-***org.springframework.security:spring-security-config:6.5.8*** 
+***org.springframework.security:spring-security-config:6.5.9*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2024 Pivotal Software, Inc. (https://spring.io), Pivotal
 
-***org.springframework.security:spring-security-core:6.5.8*** 
+***org.springframework.security:spring-security-core:6.5.9*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2024 Pivotal Software, Inc. (https://spring.io), Pivotal
 
-***org.springframework.security:spring-security-crypto:6.5.8*** 
+***org.springframework.security:spring-security-crypto:6.5.9*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2024 Pivotal Software, Inc. (https://spring.io), Pivotal
 
-***org.springframework.security:spring-security-web:6.5.8*** 
+***org.springframework.security:spring-security-web:6.5.9*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt

@@ -3,6 +3,7 @@ package eu.domibus.core.payload;
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.PartProperty;
 import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.Payload;
 import eu.domibus.common.model.configuration.PayloadProfile;
@@ -12,17 +13,13 @@ import mockit.Expectations;
 import mockit.Injectable;
 import mockit.Tested;
 import mockit.integration.junit5.JMockitExtension;
-import org.hibernate.validator.internal.util.CollectionHelper;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.HashSet;
+import java.util.*;
 
 import static eu.domibus.api.model.Property.MIME_TYPE;
 import static eu.domibus.messaging.MessageConstants.COMPRESSION_PROPERTY_KEY;
@@ -36,6 +33,9 @@ class PayloadProfileValidatorTest {
 
     @Tested
     PayloadProfileValidator payloadProfileValidator;
+
+    @Injectable
+    PartInfoService partInfoService;
 
     UserMessage userMessage;
 
@@ -128,6 +128,7 @@ class PayloadProfileValidatorTest {
             result = Collections.singleton(payload);
         }};
         PartInfo partInfo = buildPartInfo();
+        partInfo.setLength(1);
 
         Assertions.assertThrows(EbMS3Exception.class,
                 () -> payloadProfileValidator.validate(userMessage, Collections.singletonList(partInfo), getLegConfiguration(payloadProfile)));
@@ -218,7 +219,7 @@ class PayloadProfileValidatorTest {
 
     private PayloadProfile getPayloadProfile(Payload... payloads) {
         PayloadProfile payloadProfile = new PayloadProfile();
-        ReflectionTestUtils.setField(payloadProfile, "payloads", CollectionHelper.asSet(payloads));
+        ReflectionTestUtils.setField(payloadProfile, "payloads", Set.of(payloads));
         return payloadProfile;
     }
 

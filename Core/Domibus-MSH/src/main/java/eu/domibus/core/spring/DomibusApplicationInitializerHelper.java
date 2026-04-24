@@ -43,6 +43,7 @@ import static eu.domibus.ext.services.DomibusPropertyManagerExt.PLUGINS_CONFIG_H
  */
 public class DomibusApplicationInitializerHelper {
 
+    public static final String ERROR_MESSAGE_MISSING_PROPERTY = "This property is required because this domain is using HSM";
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DomibusApplicationInitializerHelper.class);
 
     public static final String PLUGINS_LOCATION = "/plugins/lib";
@@ -113,7 +114,7 @@ public class DomibusApplicationInitializerHelper {
         if (singleTenancy) {
             LOG.debug("Initializing security provider from global properties, unless it was already initialized in which case it will be reused");
             String pkcs11ConfigPath = (String) propertySource.getProperty(DOMIBUS_EXTENSION_IAM_PKCS11_CONFIGURATION_FILE);
-            String providerName = (String) propertySource.getProperty(DOMIBUS_EXTENSION_IAM_PKCS11_PROVIDER_NAME);
+            String providerName = (String) propertySource.getNotNullProperty(DOMIBUS_EXTENSION_IAM_PKCS11_PROVIDER_NAME, ERROR_MESSAGE_MISSING_PROPERTY);
             hsmInitializer.register(providerName, pkcs11ConfigPath);
         } else {
             //at this point of the initialization process the Domibus domains are not yet loaded and the DomibusPropertyProvider is not instantiated
@@ -129,7 +130,7 @@ public class DomibusApplicationInitializerHelper {
             domainsWithPkcs11.forEach(domain -> {
                 LOG.debug("Initializing security provider for domain [{}], unless it was already initialized in which case it will be reused", domain);
                 String pkcs11ConfigPath = (String) propertySource.getProperty(domain + "." + DOMIBUS_EXTENSION_IAM_PKCS11_CONFIGURATION_FILE);
-                String providerName = (String) propertySource.getProperty(domain + "." + DOMIBUS_EXTENSION_IAM_PKCS11_PROVIDER_NAME);
+                String providerName = (String) propertySource.getNotNullProperty(domain + "." + DOMIBUS_EXTENSION_IAM_PKCS11_PROVIDER_NAME, ERROR_MESSAGE_MISSING_PROPERTY);
                 hsmInitializer.register(providerName, pkcs11ConfigPath);
             });
         }

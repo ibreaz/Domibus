@@ -31,6 +31,7 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import eu.domibus.logging.MDCKey;
 import eu.domibus.messaging.MessageConstants;
+import javax.jms.Queue;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -44,7 +45,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionCallbackWithoutResult;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import javax.jms.Queue;
 import java.io.*;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
@@ -55,7 +55,7 @@ import java.util.zip.ZipOutputStream;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MESSAGE_DOWNLOAD_MAX_SIZE;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES;
-import static eu.domibus.common.MessageDeleteScope.*;
+import static eu.domibus.common.MessageDeleteScope.ONLY_PAYLOAD;
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
 
 /**
@@ -191,8 +191,12 @@ public class UserMessageDefaultService implements UserMessageService {
             throw new MessageNotFoundException(messageId, MSHRole.SENDING);
         }
         switch (userMessageLog.getMessageStatus()) {
-            case WAITING_FOR_RETRY: sendWaitingMessage(userMessageLog); break;
-            case SEND_ENQUEUED: sendEnqueuedMessage(userMessageLog); break;
+            case WAITING_FOR_RETRY:
+                sendWaitingMessage(userMessageLog);
+                break;
+            case SEND_ENQUEUED:
+                sendEnqueuedMessage(userMessageLog);
+                break;
             default:
                 LOG.error("Message [{}] has status [{}]. Only [{}] and [{}] statuses allow unscheduled sending",
                         messageId, userMessageLog.getMessageStatus(), MessageStatus.SEND_ENQUEUED, MessageStatus.WAITING_FOR_RETRY);
@@ -211,6 +215,7 @@ public class UserMessageDefaultService implements UserMessageService {
         Date delayEnd = DateUtils.addMinutes(userMessageLog.getModificationTime(), resendButtonDelayMinutes);
         Date currentDate = new Date();
         if (delayEnd.after(currentDate)) {
+            LOG.trace("Modification Time: [{}], currentDate: [{}], resendButtonDelayMinutes: [{}] ", userMessageLog.getModificationTime(), currentDate, resendButtonDelayMinutes);
             throw new UserMessageException("You have to wait " + dateUtil.getDiffMinutesBetweenDates(delayEnd, currentDate)
                     + " minutes before resending the message [" + userMessageLog.getUserMessage().getMessageId() + "]");
         }

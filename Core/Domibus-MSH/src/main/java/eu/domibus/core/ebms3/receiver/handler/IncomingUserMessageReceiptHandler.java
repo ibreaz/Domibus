@@ -136,10 +136,7 @@ public class IncomingUserMessageReceiptHandler implements IncomingMessageHandler
         try {
             sentUserMessage = userMessageDao.findByEntityId(userMessageLog.getEntityId());
             UserMessageDefaultService.setMDCContext(sentUserMessage);
-            MessageExchangeConfiguration exchangeConfig = pModeProvider.findUserMessageExchangeContext(sentUserMessage, MSHRole.SENDING, userMessageLog.getProcessingType());
-            LOG.debug("Message exchange configuration found : [{}]", exchangeConfig);
-
-            legConfiguration = pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg());
+            legConfiguration = pModeProvider.getLegConfiguration(sentUserMessage, MSHRole.SENDING, userMessageLog.getProcessingType());
             LOG.debug("Found leg [{}]", legConfiguration.getName());
 
             SOAPMessage soapMessage = getSoapMessage(legConfiguration, sentUserMessage);

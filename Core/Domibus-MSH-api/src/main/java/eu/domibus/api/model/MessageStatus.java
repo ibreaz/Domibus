@@ -7,6 +7,16 @@ import java.util.stream.Collectors;
 
 public enum MessageStatus {
     /**
+     * The message has been created and persisted to the database but is not yet ready for sending.
+     * This status is used for draft messages that are waiting for:
+     * - Attachment uploads to complete
+     * - URL-referenced attachments to be resolved
+     * - Explicit send trigger (when autoSend=false)
+     * Messages in this state should NOT be processed by the MSH (no sending, no retention, no archiving).
+     */
+    CREATED,
+    
+    /**
      * The message is ready to be put in the send queue .
      */
     READY_TO_SEND, // not used
@@ -94,6 +104,7 @@ public enum MessageStatus {
 
     public static List<MessageStatus> getNotFinalStates() {
         return Arrays.asList(
+                CREATED,
                 READY_TO_PULL,
                 SEND_ENQUEUED,
                 WAITING_FOR_RECEIPT,
@@ -102,9 +113,10 @@ public enum MessageStatus {
                 WAITING_FOR_RETRY);
     }
 
-    // Messages with status SEND_FAILURE or DELETED are not archived
+    // Messages with status SEND_FAILURE, DELETED, or CREATED are not archived
     public static List<MessageStatus> getNonArchivableStates() {
         return Arrays.asList(
+                CREATED,
                 SEND_FAILURE,
                 DELETED);
     }

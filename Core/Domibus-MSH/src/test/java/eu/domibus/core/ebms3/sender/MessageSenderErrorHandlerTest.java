@@ -54,13 +54,7 @@ public class MessageSenderErrorHandlerTest {
             userMessageDao.findByMessageId(anyString, MSHRole.SENDING);
             result = userMessage;
 
-            pModeProvider.findUserMessageExchangeContext((UserMessage)any, MSHRole.SENDING, ProcessingType.PUSH);
-            result = messageExchangeConfiguration;
-
-            messageExchangeConfiguration.getLeg();
-            result = "legName";
-
-            pModeProvider.getLegConfigurationByName(messageExchangeConfiguration.getLeg());
+            pModeProvider.getLegConfiguration((UserMessage)any, MSHRole.SENDING, ProcessingType.PUSH);
             result = legConfiguration;
 
             updateRetryLoggingService.updatePushedMessageRetryLogging(userMessage, legConfiguration, (MessageAttempt) any, null);

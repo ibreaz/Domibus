@@ -118,6 +118,9 @@ class MessageSubmitterImplTest {
     private MpcDictionaryService mpcDictionaryService;
 
     @Injectable
+    private eu.domibus.api.payload.AsyncPayloadDownloadService asyncPayloadDownloadService;
+
+    @Injectable
     private PartInfoService partInfoService;
 
     @Injectable
@@ -158,9 +161,6 @@ class MessageSubmitterImplTest {
             backendConnectorService.isBackendConnectorEnabled(BACKEND);
             result = true;
 
-            submission.getMessageId();
-            result = "messageId";
-
             backendMessageValidator.validateSubmissionSending(submission);
             result = EbMS3ExceptionBuilder.getInstance()
                     .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0008)
@@ -185,6 +185,8 @@ class MessageSubmitterImplTest {
             errorLogService.createErrorLog((EbMS3Exception) any, MSHRole.SENDING, null);
             times = 1;
             domibusPropertyProvider.getBooleanProperty(anyString);
+            times = 1;
+            messageSubmitterHelper.fillMDC(submission);
             times = 1;
         }};
 
@@ -277,9 +279,6 @@ class MessageSubmitterImplTest {
             backendConnectorService.isBackendConnectorEnabled(BACKEND);
             result = true;
 
-            submission.getMessageId();
-            result = "messageId";
-
             submission.getProcessingType();
             result = eu.domibus.plugin.ProcessingType.PUSH;
 
@@ -322,6 +321,8 @@ class MessageSubmitterImplTest {
             times = 1;
             errorLogService.createErrorLog((EbMS3Exception) any, MSHRole.SENDING, null);
             times = 1;
+            messageSubmitterHelper.fillMDC(submission);
+            times = 1;
 
         }};
     }
@@ -340,9 +341,6 @@ class MessageSubmitterImplTest {
         new Expectations() {{
             backendConnectorService.isBackendConnectorEnabled(BACKEND);
             result = true;
-
-            submission.getMessageId();
-            result = messageId;
 
             backendMessageValidator.validateSubmissionSending(submission);
             result = EbMS3ExceptionBuilder.getInstance()
@@ -370,6 +368,9 @@ class MessageSubmitterImplTest {
             times = 1;
 
             domibusPropertyProvider.getBooleanProperty(anyString);
+            times = 1;
+
+            messageSubmitterHelper.fillMDC(submission);
             times = 1;
         }};
 

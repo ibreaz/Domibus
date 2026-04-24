@@ -6,7 +6,6 @@ import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.user.UserEntityBase;
-import eu.domibus.common.model.configuration.Party;
 import eu.domibus.core.alerts.configuration.common.AlertConfigurationService;
 import eu.domibus.core.alerts.configuration.common.AlertModuleConfiguration;
 import eu.domibus.core.alerts.configuration.common.DomibusAlertException;
@@ -317,8 +316,10 @@ public class EventServiceImpl implements EventService {
                 event.addDateKeyValue(prop, (Date) propValue);
             } else if (propValue instanceof Boolean) {
                 event.addStringKeyValue(prop, Boolean.toString((Boolean) propValue));
+            } else if (propValue instanceof LocalDate) {
+                event.addStringKeyValue(prop, ((LocalDate) propValue).toString());
             } else {
-                LOG.info("Unexpected parameter [{}] value [{}] for event [{}]; stringify-ing it.", prop, propValue, event);
+                LOG.warn("Unexpected parameter [{}] value [{}] of type [{}] for event [{}]; stringify-ing it.", prop, propValue, propValue.getClass(), event);
                 event.addStringKeyValue(prop, propValue.toString());
             }
         }

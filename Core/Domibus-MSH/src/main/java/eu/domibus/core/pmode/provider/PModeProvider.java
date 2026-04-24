@@ -513,6 +513,11 @@ public abstract class PModeProvider {
 
     public abstract LegConfiguration getLegConfigurationByName(String legName);
 
+    public LegConfiguration getLegConfiguration(UserMessage userMessage, MSHRole mshRole, ProcessingType processingType) throws EbMS3Exception {
+        final MessageExchangeConfiguration exchangeConfig = findUserMessageExchangeContext(userMessage, mshRole, processingType);
+        return getLegConfigurationByName(exchangeConfig.getLeg());
+    }
+
     public abstract Role getBusinessProcessRole(String roleValue) throws PModeMismatchException;
 
     public abstract List<Process> findPullProcessesByInitiator(final Party party);

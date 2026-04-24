@@ -16,7 +16,6 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 
 import static eu.domibus.core.crypto.DefaultDomainCryptoServiceSpiImpl.CERTIFICATE_SUFFIX_FOR_HSM;
-import static eu.domibus.core.crypto.DefaultDomainCryptoServiceSpiImpl.PRIVATE_KEY_SUFFIX_FOR_HSM;
 
 /**
  * Provides services needed by the Security Profiles feature
@@ -79,9 +78,6 @@ public class SecurityProfileServiceImpl implements SecurityProfileService {
     }
 
     private String cleanupHsmSuffix(String alias) {
-        if (alias != null && alias.endsWith(PRIVATE_KEY_SUFFIX_FOR_HSM)) {
-            alias = alias.substring(0, alias.length() - PRIVATE_KEY_SUFFIX_FOR_HSM.length());
-        }
         if (alias != null && alias.endsWith(CERTIFICATE_SUFFIX_FOR_HSM)) {
             LOG.debug("Remove from alias [{}] the suffix [{}]", alias, CERTIFICATE_SUFFIX_FOR_HSM);
             alias = alias.substring(0, alias.length() - CERTIFICATE_SUFFIX_FOR_HSM.length());

@@ -14,13 +14,13 @@ after the one of the below maven "Check license commands" is executed.
 
 **1. Check license commands:**
 
-On the development split **branches**, commands with different profiles need to be run:
-- **JEE-10**:
+On the development split **branches**, commands with different profiles need to be run: 
+- **5.2.x-JEE-10**:
 ```shell
 mvn clean process-resources -Ptomcat,tomcat-cas,wildfly,database,sample-configuration,license-generate-notice,distribution,default-plugins,licenses-process
 ```
 
-- **JEE-8**:
+- **5.2.x-JEE-8**:
 ```shell
  mvn clean process-resources -Pweblogic,weblogic-ecas,database,sample-configuration,license-generate-notice,distribution,default-plugins,licenses-process
 ```

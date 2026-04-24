@@ -56,6 +56,16 @@ public abstract class MessageLogInfoFilter {
     public static final String MESSAGE_PARTY_INFO_TO_TO_PARTY_ID = "message.partyInfo.to.toPartyId";
     public static final String MIN_ENTITY_ID = "minEntityId";
     public static final String MAX_ENTITY_ID = "maxEntityId";
+    /**
+     * Cursor-based pagination filter using entityId.
+     * Uses strict greater than (>) operator for proper cursor pagination.
+     */
+    public static final String CURSOR_AFTER_ENTITY_ID = "cursorAfterEntityId";
+    /**
+     * Backward cursor-based pagination filter using entityId.
+     * Uses strict less than (<) operator for backward pagination.
+     */
+    public static final String CURSOR_BEFORE_ENTITY_ID = "cursorBeforeEntityId";
     public static final String RECEIVED_FROM = "receivedFrom";
     public static final String RECEIVED_TO = "receivedTo";
     public static final String LOG_PROCESSING_TYPE = "log.processingType";
@@ -83,6 +93,8 @@ public abstract class MessageLogInfoFilter {
     public MessageLogInfoFilter() {
         parameterExtractors.put(MIN_ENTITY_ID, (filter) -> handleMinEntityId(filter));
         parameterExtractors.put(MAX_ENTITY_ID, (filter) -> handleMaxEntityId(filter));
+        parameterExtractors.put(CURSOR_AFTER_ENTITY_ID, (filter) -> handleCursorAfterEntityId(filter));
+        parameterExtractors.put(CURSOR_BEFORE_ENTITY_ID, (filter) -> handleCursorBeforeEntityId(filter));
 
         parameterExtractors.put(PROPERTY_MESSAGE_STATUS, (filter) -> handleSingleValueDictionary(filter));
         parameterExtractors.put(PROPERTY_NOTIFICATION_STATUS, (filter) -> handleSingleValueDictionary(filter));
@@ -109,7 +121,7 @@ public abstract class MessageLogInfoFilter {
                 return LOG_MSH_ROLE;
             case PROPERTY_MESSAGE_STATUS:
                 return LOG_MESSAGE_STATUS;
-            case PROPERTY_NOTIFICATION_STATUS:
+            case "notificationStatus":
                 return LOG_NOTIFICATION_STATUS;
             case "deleted":
                 return LOG_DELETED;
@@ -119,6 +131,8 @@ public abstract class MessageLogInfoFilter {
                 return LOG_RECEIVED;
             case MIN_ENTITY_ID:
             case MAX_ENTITY_ID:
+            case CURSOR_BEFORE_ENTITY_ID:
+            case CURSOR_AFTER_ENTITY_ID:
                 return LOG_MESSAGE_ENTITY_ID;
             case "sendAttempts":
                 return LOG_SEND_ATTEMPTS;
@@ -173,7 +187,7 @@ public abstract class MessageLogInfoFilter {
     }
 
     private void handleFilter(StringBuilder result, String query, Map.Entry<String, Object> filter) {
-        if (filter.getValue() == null || StringUtils.isBlank(filter.getValue().toString())) {
+        if (isEmptyFilterValue(filter.getValue())) {
             LOG.trace("Filter value for key [{}] is empty; exit", filter.getKey());
             return;
         }
@@ -195,6 +209,14 @@ public abstract class MessageLogInfoFilter {
             return " >= :";
         } else if (StringUtils.equalsAny(filterKey, RECEIVED_TO, MAX_ENTITY_ID)) {
             return " <= :";
+        } else if (CURSOR_AFTER_ENTITY_ID.equals(filterKey)) {
+            // Cursor-based pagination uses strict greater than
+            return " > :";
+        } else if (CURSOR_BEFORE_ENTITY_ID.equals(filterKey)) {
+            // Backward cursor-based pagination uses strict less than
+            return " < :";
+        } else if (PROPERTY_MESSAGE_STATUS.equals(filterKey) && filter.getValue() instanceof Collection) {
+            return " IN :";
         } else if (StringUtils.equalsAny(filterKey, MESSAGE_SERVICE_TYPE, MESSAGE_SERVICE_VALUE, PROPERTY_FROM_PARTY_ID, PROPERTY_TO_PARTY_ID)) {
             return " IN :";
         }
@@ -217,7 +239,7 @@ public abstract class MessageLogInfoFilter {
     }
 
     private <E> void setFilterParameter(TypedQuery<E> query, Map.Entry<String, Object> filter) {
-        if (filter.getValue() == null || StringUtils.isBlank(filter.getValue().toString())) {
+        if (isEmptyFilterValue(filter.getValue())) {
             LOG.debug("Filter value for field [{}] is empty", filter.getKey());
             return;
         }
@@ -238,8 +260,38 @@ public abstract class MessageLogInfoFilter {
 
     private Object handleSingleValueDictionary(Map.Entry<String, Object> filter) {
         SingleValueDictionaryDao dao = getSingleValueDao(filter.getKey());
+        if (filter.getValue() instanceof Collection<?>) {
+            return handleDictionaryCollection(dao, (Collection<?>) filter.getValue());
+        }
         LOG.debug("Using [{}] dao service to get the value for filter param [{}]", dao.getClass(), filter);
         return dao.findByValue(filter.getValue());
+    }
+
+    private List<Object> handleDictionaryCollection(SingleValueDictionaryDao dao, Collection<?> values) {
+        List<Object> results = new ArrayList<>();
+        for (Object value : values) {
+            if (isEmptyFilterValue(value)) {
+                continue;
+            }
+            Object entity = dao.findByValue(value);
+            if (entity != null) {
+                results.add(entity);
+            }
+        }
+        return results;
+    }
+
+    private boolean isEmptyFilterValue(Object value) {
+        if (value == null) {
+            return true;
+        }
+        if (value instanceof String) {
+            return StringUtils.isBlank((String) value);
+        }
+        if (value instanceof Collection<?>) {
+            return ((Collection<?>) value).isEmpty();
+        }
+        return false;
     }
 
     private SingleValueDictionaryDao getSingleValueDao(String field) {
@@ -248,7 +300,7 @@ public abstract class MessageLogInfoFilter {
                 return messageStatusDao;
             case PROPERTY_MSH_ROLE:
                 return mshRoleDao;
-            case PROPERTY_NOTIFICATION_STATUS:
+            case "notificationStatus":
                 return notificationStatusDao;
             case MESSAGE_ACTION:
                 return actionDao;
@@ -278,6 +330,26 @@ public abstract class MessageLogInfoFilter {
     private Object handleMinEntityId(Map.Entry<String, Object> filter) {
         Object value = tsidUtil.zonedTimeDateToTsid(getZonedDateTime(filter));
         LOG.debug("Turned [{}] into min entityId [{}]", filter.getValue(), (Long) value);
+        return value;
+    }
+
+    /**
+     * Handle cursor entityId for cursor-based pagination.
+     * The value is already a Long entityId, no conversion needed.
+     */
+    private Object handleCursorAfterEntityId(Map.Entry<String, Object> filter) {
+        Object value = filter.getValue();
+        LOG.debug("Using cursor after entityId [{}] for pagination", value);
+        return value;
+    }
+
+    /**
+     * Handle cursor before entityId for backward cursor-based pagination.
+     * The value is already a Long entityId, no conversion needed.
+     */
+    private Object handleCursorBeforeEntityId(Map.Entry<String, Object> filter) {
+        Object value = filter.getValue();
+        LOG.debug("Using cursor before entityId [{}] for backward pagination", value);
         return value;
     }
 

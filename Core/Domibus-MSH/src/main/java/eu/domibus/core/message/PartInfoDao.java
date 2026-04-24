@@ -1,11 +1,13 @@
 package eu.domibus.core.message;
 
+import eu.domibus.api.model.PayloadProcessingState;
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.PartInfoDto;
 import eu.domibus.api.model.PartProperty;
 import eu.domibus.api.model.PartPropertyRef;
 import eu.domibus.core.dao.BasicDao;
 import eu.domibus.core.message.dictionary.PartPropertyDao;
+import eu.domibus.core.message.mapper.PartInfoStorageFieldsMapper;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.collections.CollectionUtils;
@@ -15,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.persistence.Query;
 import jakarta.persistence.TypedQuery;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -27,16 +30,42 @@ import java.util.stream.Collectors;
 public class PartInfoDao extends BasicDao<PartInfo> {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(PartInfoDao.class);
 
-    private final PartPropertyDao partPropertyDao;
+    public enum PayloadStorageUpdateOutcome {
+        UPDATED,
+        SKIPPED_ALREADY_SUCCEEDED,
+        NOT_FOUND
+    }
 
-    public PartInfoDao(PartPropertyDao partPropertyDao) {
+    private final PartPropertyDao partPropertyDao;
+    private final PartInfoStorageFieldsMapper partInfoStorageFieldsMapper;
+
+    public PartInfoDao(PartPropertyDao partPropertyDao, PartInfoStorageFieldsMapper partInfoStorageFieldsMapper) {
         super(PartInfo.class);
         this.partPropertyDao = partPropertyDao;
+        this.partInfoStorageFieldsMapper = partInfoStorageFieldsMapper;
     }
 
     public List<PartInfo> findPartInfoByUserMessageEntityId(final Long userMessageEntityId) {
         final Query query = this.em.createNamedQuery("PartInfo.findPartInfos");
         query.setParameter("ENTITY_ID", userMessageEntityId);
+        List<PartInfo> partInfos = query.getResultList();
+        partInfos.forEach(this::setPartProperties);
+        return partInfos;
+    }
+
+    /**
+     * Find PartInfo for multiple messages in a single batch query.
+     * 
+     * @param userMessageEntityIds list of message entity IDs
+     * @return list of all PartInfos for the given messages
+     */
+    public List<PartInfo> findPartInfoByUserMessageEntityIds(final List<Long> userMessageEntityIds) {
+        if (userMessageEntityIds == null || userMessageEntityIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+        
+        final TypedQuery<PartInfo> query = this.em.createNamedQuery("PartInfo.findPartInfosByUserMessageEntityIds", PartInfo.class);
+        query.setParameter("ENTITY_IDS", userMessageEntityIds);
         List<PartInfo> partInfos = query.getResultList();
         partInfos.forEach(this::setPartProperties);
         return partInfos;
@@ -63,6 +92,22 @@ public class PartInfoDao extends BasicDao<PartInfo> {
         return query.getResultList();
     }
 
+    /**
+     * Counts PartInfo entries that still have missing payload content for a message.
+     * Payloads are considered missing until processingState becomes COMPLETED.
+     */
+    public long countMissingContentByUserMessageEntityId(final Long userMessageEntityId) {
+        final TypedQuery<Long> query = this.em.createNamedQuery("PartInfo.countMissingContentByUserMessageEntityId", Long.class);
+        query.setParameter("ENTITY_ID", userMessageEntityId);
+        query.setParameter("MISSING_STATES", List.of(
+                PayloadProcessingState.NOT_STARTED,
+                PayloadProcessingState.IN_PROGRESS,
+                PayloadProcessingState.FAILED
+        ));
+        Long result = query.getSingleResult();
+        return result != null ? result : 0L;
+    }
+
     @Transactional
     public void clearDatabasePayloads(final List<Long> entityIds) {
         final Query emptyQuery = em.createNamedQuery("PartInfo.emptyPayloads");
@@ -74,6 +119,55 @@ public class PartInfoDao extends BasicDao<PartInfo> {
         final Query query = this.em.createNamedQuery("PartInfo.findPartInfosLength");
         query.setParameter("ENTITY_ID", userMessageEntityId);
         return query.getResultList();
+    }
+
+    /**
+     * Updates only payload-storage related fields on an existing managed {@link PartInfo} entity.
+     * <p>
+     * This method is intentionally whitelist-based to avoid unintended updates on unrelated fields.
+     *
+     * @param sourcePartInfo source containing the payload storage values to copy
+     * @return {@code true} when an existing entity was found and updated, {@code false} otherwise
+     */
+    @Transactional
+    public boolean updatePayloadStorageFields(PartInfo sourcePartInfo) {
+        if (sourcePartInfo == null || sourcePartInfo.getEntityId() <= 0) {
+            return false;
+        }
+
+        PartInfo managedPartInfo = em.find(PartInfo.class, sourcePartInfo.getEntityId());
+        if (managedPartInfo == null) {
+            return false;
+        }
+
+        partInfoStorageFieldsMapper.copyPayloadStorageFields(sourcePartInfo, managedPartInfo);
+
+        return true;
+    }
+
+    /**
+     * Updates payload-storage fields while preserving terminal COMPLETED lifecycle state.
+     * A FAILED source state must not overwrite an already COMPLETED managed state.
+     */
+    @Transactional
+    public PayloadStorageUpdateOutcome updatePayloadStorageFieldsWithSucceededGuard(PartInfo sourcePartInfo) {
+        if (sourcePartInfo == null || sourcePartInfo.getEntityId() <= 0) {
+            return PayloadStorageUpdateOutcome.NOT_FOUND;
+        }
+
+        PartInfo managedPartInfo = em.find(PartInfo.class, sourcePartInfo.getEntityId());
+        if (managedPartInfo == null) {
+            return PayloadStorageUpdateOutcome.NOT_FOUND;
+        }
+
+        if (managedPartInfo.getProcessingState() == PayloadProcessingState.COMPLETED
+                && sourcePartInfo.getProcessingState() == PayloadProcessingState.FAILED) {
+            LOG.debug("Skip payload storage update for partInfoEntityId=[{}]: managed state is already COMPLETED", sourcePartInfo.getEntityId());
+            return PayloadStorageUpdateOutcome.SKIPPED_ALREADY_SUCCEEDED;
+        }
+
+        partInfoStorageFieldsMapper.copyPayloadStorageFields(sourcePartInfo, managedPartInfo);
+        return PayloadStorageUpdateOutcome.UPDATED;
     }
 
     private void setPartProperties(PartInfo partInfo) {

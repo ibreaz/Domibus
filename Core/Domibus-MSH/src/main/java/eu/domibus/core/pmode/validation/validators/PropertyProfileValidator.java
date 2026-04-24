@@ -49,6 +49,7 @@ public class PropertyProfileValidator {
                         break;
                     }
                 }
+
                 modifiablePropertyList.remove(profiled);
                 if (profiled == null) {
                     LOG.businessError(DomibusMessageCode.BUS_PROPERTY_MISSING, property.getName());

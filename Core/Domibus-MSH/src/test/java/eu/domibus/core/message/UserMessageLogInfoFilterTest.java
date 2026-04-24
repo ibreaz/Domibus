@@ -16,6 +16,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Arrays;
 
 /**
  * @author Tiago Miguel
@@ -24,7 +25,7 @@ import java.util.Map;
 @ExtendWith(JMockitExtension.class)
 public class UserMessageLogInfoFilterTest {
 
-    private static final String QUERY = "select new eu.domibus.core.message.MessageLogInfo(log, message.collaborationInfo.conversationId, partyFrom.value, partyTo.value, propsFrom.value, propsTo.value, info.refToMessageId) from UserMessageLog log, " +
+    private static final String QUERY = "select new eu.domibus.api.message.MessageLogInfo(log, message.collaborationInfo.conversationId, partyFrom.value, partyTo.value, propsFrom.value, propsTo.value, info.refToMessageId) from UserMessageLog log, " +
             "UserMessage message " +
             "left join log.messageInfo info " +
             "left join message.messageProperties.property propsFrom " +
@@ -106,6 +107,16 @@ public class UserMessageLogInfoFilterTest {
         Assertions.assertTrue(resultQueryString.contains("message.partyInfo.to.toPartyId IN :toPartyId"));
         Assertions.assertTrue(resultQueryString.contains("log.mshRole = :mshRole"));
         Assertions.assertTrue(resultQueryString.contains("order by message.messageId asc"));
+    }
+
+    @Test
+    public void testFilterQueryWithStatusList() {
+        HashMap<String, Object> filters = MessageLogInfoFilterTest.returnFilters();
+        filters.put("messageStatus", Arrays.asList("CREATED", "SEND_ENQUEUED"));
+
+        StringBuilder resultQuery = userMessageLogInfoFilter.filterQuery("select * from table where column = ''", "messageId", true, filters);
+
+        Assertions.assertTrue(resultQuery.toString().contains("log.messageStatus IN :messageStatus"));
     }
 
     @Test

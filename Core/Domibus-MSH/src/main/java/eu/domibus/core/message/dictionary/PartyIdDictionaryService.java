@@ -5,7 +5,6 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.concurrent.Callable;
 
@@ -25,7 +24,7 @@ public class PartyIdDictionaryService extends AbstractDictionaryService {
     }
 
     public PartyId findOrCreateParty(String value, String type) {
-        if(StringUtils.isBlank(value)) {
+        if (StringUtils.isBlank(value)) {
             LOG.warn("Cannot search party with value [{}] and type [{}]", value, type);
             return null;
         }

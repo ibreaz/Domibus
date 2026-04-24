@@ -132,9 +132,7 @@ public class RetryDefaultService implements RetryService {
 
     private LegConfiguration getLegConfiguration(UserMessage userMessage, UserMessageLog userMessageLog) {
         try {
-            MessageExchangeConfiguration exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, userMessageLog.getProcessingType());
-            LOG.debug("Message exchange configuration found : [{}]", exchangeConfig);
-            return pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg());
+            return pModeProvider.getLegConfiguration(userMessage, MSHRole.SENDING, userMessageLog.getProcessingType());
         } catch (EbMS3Exception e) {
             LOG.debug("PMode key not found for message: [{}]", userMessage.getMessageId(), e);
             return null;

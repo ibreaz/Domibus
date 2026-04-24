@@ -46,6 +46,11 @@ public class PartInfoDTO implements Serializable {
      */
     private String mime;
 
+    /**
+     * Payload length in bytes
+     */
+    private long length = -1;
+
     private DataHandler payloadDatahandler;
 
     public DataHandler getPayloadDatahandler() {
@@ -152,6 +157,22 @@ public class PartInfoDTO implements Serializable {
         this.mime = mime;
     }
 
+    /**
+     * Gets payload length in bytes
+     * @return Payload length in bytes, or -1 if unknown
+     */
+    public long getLength() {
+        return length;
+    }
+
+    /**
+     * Sets payload length in bytes
+     * @param length Payload length in bytes
+     */
+    public void setLength(long length) {
+        this.length = length;
+    }
+
     @Override
     public String toString() {
         return new ToStringBuilder(this)
@@ -161,6 +182,7 @@ public class PartInfoDTO implements Serializable {
                 .append("href", href)
                 .append("inBody", inBody)
                 .append("mime", mime)
+                .append("length", length)
                 .toString();
     }
 }

@@ -665,6 +665,9 @@
             <column name="MODIFIED_BY" type="VARCHAR(255)"/>
             <column name="PROCESSING_TYPE" type="VARCHAR(255)"/>
             <column name="DYNAMIC_DISCOVERY_VALUE_SOURCE" type="VARCHAR(255)"/>
+            <column name="AUTO_SEND_IF_COMPLETE" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
         </createTable>
         <addForeignKeyConstraint baseColumnNames="MESSAGE_STATUS_ID_FK" baseTableName="TB_USER_MESSAGE_LOG"
                                  constraintName="FK_MSG_LOG_MSG_STATUS" deferrable="false" initiallyDeferred="false"
@@ -811,6 +814,9 @@
             <column name="PART_LENGTH" type="BIGINT" defaultValueNumeric="-1">
                 <constraints nullable="false"/>
             </column>
+            <column name="TYPE" type="VARCHAR(50)"/>
+            <column name="PROCESSING_STATE" type="VARCHAR(50)"/>
+            <column name="PROCESSING_DETAIL" type="VARCHAR(1024)"/>
         </createTable>
         <addForeignKeyConstraint baseColumnNames="USER_MESSAGE_ID_FK" baseTableName="TB_PART_INFO"
                                  constraintName="FK_PART_INFO_USER_MSG" deferrable="false" initiallyDeferred="false"
@@ -3083,7 +3089,6 @@
         </createTable>
         <addUniqueConstraint columnNames="MESSAGE_ENTITY_ID" constraintName="UK_MESSAGES_TO_RESEND_ENTITY_ID" tableName="TB_MESSAGES_TO_RESEND"/>
     </changeSet>
-
     <changeSet dbms="oracle" author="idragusa" id="EDELIVERY-10924">
         <sql>
             DROP INDEX IDX_USER_LOG_RECEIVED;
@@ -3333,4 +3338,13 @@
 
         </sql>
     </changeSet>
+
+<!--    <changeSet author="perpeio" id="EDELIVERY-16054-2">-->
+<!--        <addColumn tableName="TB_USER_MESSAGE_LOG">-->
+<!--            <column name="AUTO_SEND_IF_COMPLETE" type="BOOLEAN" defaultValueBoolean="true">-->
+<!--                <constraints nullable="false"/>-->
+<!--            </column>-->
+<!--        </addColumn>-->
+<!--    </changeSet>-->
+    
 </databaseChangeLog>

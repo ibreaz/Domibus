@@ -4,10 +4,12 @@ import eu.domibus.api.message.UserMessageSecurityService;
 import eu.domibus.api.message.acknowledge.MessageAcknowledgeService;
 import eu.domibus.api.message.acknowledge.MessageAcknowledgement;
 import eu.domibus.api.model.MSHRole;
+import eu.domibus.api.security.OutOfScopeMessageAccessException;
 import eu.domibus.ext.delegate.mapper.MessageExtMapper;
 import eu.domibus.ext.domain.MessageAcknowledgementDTO;
 import eu.domibus.ext.exceptions.AuthenticationExtException;
 import eu.domibus.ext.exceptions.MessageAcknowledgeExtException;
+import eu.domibus.ext.exceptions.OutOfScopeMessageAccessExtException;
 import eu.domibus.ext.services.MessageAcknowledgeExtService;
 import org.springframework.stereotype.Service;
 
@@ -39,7 +41,7 @@ public class MessageAcknowledgeServiceDelegate implements MessageAcknowledgeExtS
 
     @Override
     public MessageAcknowledgementDTO acknowledgeMessageDelivered(String messageId, Timestamp acknowledgeTimestamp, Map<String, String> properties) throws AuthenticationExtException, MessageAcknowledgeExtException {
-        userMessageSecurityService.checkMessageAuthorization(messageId, MSHRole.RECEIVING);
+        checkMessageAuthorization(messageId, MSHRole.RECEIVING);
 
         final MessageAcknowledgement messageAcknowledgement = messageAcknowledgeCoreService.acknowledgeMessageDelivered(messageId, acknowledgeTimestamp, properties, true);
         return messageExtMapper.messageAcknowledgementToMessageAcknowledgementDTO(messageAcknowledgement);
@@ -52,7 +54,7 @@ public class MessageAcknowledgeServiceDelegate implements MessageAcknowledgeExtS
 
     @Override
     public MessageAcknowledgementDTO acknowledgeMessageDeliveredWithUnsecureLoginAllowed(String messageId, Timestamp acknowledgeTimestamp, boolean markAsAcknowledged) throws AuthenticationExtException, MessageAcknowledgeExtException {
-        userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(messageId, MSHRole.RECEIVING);
+        checkMessageAuthorizationWithUnsecureLoginAllowed(messageId, MSHRole.RECEIVING);
 
         final MessageAcknowledgement messageAcknowledgement = messageAcknowledgeCoreService.acknowledgeMessageDelivered(messageId, acknowledgeTimestamp, null, markAsAcknowledged);
         return messageExtMapper.messageAcknowledgementToMessageAcknowledgementDTO(messageAcknowledgement);
@@ -60,7 +62,7 @@ public class MessageAcknowledgeServiceDelegate implements MessageAcknowledgeExtS
 
     @Override
     public MessageAcknowledgementDTO acknowledgeMessageProcessed(String messageId, Timestamp acknowledgeTimestamp, Map<String, String> properties) throws AuthenticationExtException, MessageAcknowledgeExtException {
-        userMessageSecurityService.checkMessageAuthorization(messageId, MSHRole.RECEIVING);
+        checkMessageAuthorization(messageId, MSHRole.RECEIVING);
 
         final MessageAcknowledgement messageAcknowledgement = messageAcknowledgeCoreService.acknowledgeMessageProcessed(messageId, acknowledgeTimestamp, properties);
         return messageExtMapper.messageAcknowledgementToMessageAcknowledgementDTO(messageAcknowledgement);
@@ -68,11 +70,27 @@ public class MessageAcknowledgeServiceDelegate implements MessageAcknowledgeExtS
 
     @Override
     public List<MessageAcknowledgementDTO> getAcknowledgedMessages(String messageId) throws AuthenticationExtException, MessageAcknowledgeExtException {
-        userMessageSecurityService.checkMessageAuthorization(messageId, MSHRole.RECEIVING);
+        checkMessageAuthorization(messageId, MSHRole.RECEIVING);
 
         final List<MessageAcknowledgement> messageAcknowledgement = messageAcknowledgeCoreService.getAcknowledgedMessages(messageId);
         return messageExtMapper.messageAcknowledgementToMessageAcknowledgementDTO(messageAcknowledgement);
 
+    }
+
+    private void checkMessageAuthorization(String messageId, MSHRole mshRole) {
+        try {
+            userMessageSecurityService.checkMessageAuthorization(messageId, mshRole);
+        } catch (OutOfScopeMessageAccessException e) {
+            throw new OutOfScopeMessageAccessExtException(e.getMessage(), e);
+        }
+    }
+
+    private void checkMessageAuthorizationWithUnsecureLoginAllowed(String messageId, MSHRole mshRole) {
+        try {
+            userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(messageId, mshRole);
+        } catch (OutOfScopeMessageAccessException e) {
+            throw new OutOfScopeMessageAccessExtException(e.getMessage(), e);
+        }
     }
 
 }

@@ -65,6 +65,7 @@ class MessageRetrieverImplTest {
         new Expectations() {{
             userMessageService.getByMessageId(MESS_ID, MSHRole.RECEIVING);
             result = userMessage;
+            userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(userMessage);
             userMessageLogService.findById(anyLong);
             result = userMessageLog;
             userMessageLog.getMessageStatus();
@@ -75,7 +76,8 @@ class MessageRetrieverImplTest {
 
         new Verifications() {{
             userMessageLogService.setMessageAsDownloaded(userMessage, userMessageLog);
-
+            userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(userMessage);
+            times = 1;
         }};
     }
 
@@ -85,6 +87,7 @@ class MessageRetrieverImplTest {
         new Expectations(messageRetriever) {{
             userMessageService.getByMessageId(MESS_ID, MSHRole.RECEIVING);
             result = userMessage;
+            userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(userMessage);
 
             userMessageLogService.findById(anyLong);
             result = messageLog;
@@ -98,6 +101,8 @@ class MessageRetrieverImplTest {
 
         new Verifications() {{
             userMessageLogService.setMessageAsDownloaded(userMessage, messageLog);
+            userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(userMessage);
+            times = 1;
         }};
     }
 

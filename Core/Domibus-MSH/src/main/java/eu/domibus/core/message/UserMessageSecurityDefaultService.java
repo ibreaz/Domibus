@@ -6,6 +6,7 @@ import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.security.AuthUtils;
 import eu.domibus.api.security.AuthenticationException;
+import eu.domibus.api.security.OutOfScopeMessageAccessException;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.MessageConstants;
@@ -77,7 +78,7 @@ public class UserMessageSecurityDefaultService implements UserMessageSecuritySer
         String originalUser = userMessageServiceHelper.getPropertyValue(userMessage, propertyName);
         if (!StringUtils.equalsIgnoreCase(originalUser, authOriginalUser)) {
             LOG.debug("Could not validate originalUser. User [{}] is trying to submit/access a message having the originalUser: [{}]", authOriginalUser, originalUser);
-            throw new AuthenticationException("You are not allowed to handle this message [" + userMessage.getMessageId() + "].. You are authorized as [" + authOriginalUser + "]");
+            throw new OutOfScopeMessageAccessException("You are not allowed to handle this message [" + userMessage.getMessageId() + "].. You are authorized as [" + authOriginalUser + "]");
         }
     }
 
@@ -152,7 +153,7 @@ public class UserMessageSecurityDefaultService implements UserMessageSecuritySer
         }
         if (!found) {
             LOG.debug("Could not validate originalUser for [{}]", authOriginalUser);
-            throw new AuthenticationException("You are not allowed to handle this message [" + userMessage.getMessageId() + "]. You are authorized as [" + authOriginalUser + "]");
+            throw new OutOfScopeMessageAccessException("You are not allowed to handle this message [" + userMessage.getMessageId() + "]. You are authorized as [" + authOriginalUser + "]");
         }
         LOG.trace("Could validate originalUser for [{}]", authOriginalUser);
     }

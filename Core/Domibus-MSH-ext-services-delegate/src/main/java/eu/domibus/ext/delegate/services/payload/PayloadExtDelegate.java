@@ -10,6 +10,7 @@ import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.message.UserMessageException;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.payload.DomibusPayloadException;
+import eu.domibus.api.security.OutOfScopeMessageAccessException;
 import eu.domibus.api.usermessage.UserMessageLogService;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.common.MSHRole;
@@ -17,6 +18,7 @@ import eu.domibus.core.spi.validation.UserMessageValidatorSpi;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
 import eu.domibus.ext.domain.PartInfoDTO;
 import eu.domibus.ext.exceptions.DomibusErrorCode;
+import eu.domibus.ext.exceptions.OutOfScopeMessageAccessExtException;
 import eu.domibus.ext.exceptions.PayloadExtException;
 import eu.domibus.ext.services.PayloadExtService;
 import eu.domibus.logging.DomibusLogger;
@@ -87,7 +89,7 @@ public class PayloadExtDelegate implements PayloadExtService {
     protected PartInfoDTO getPartInfoDTO(UserMessage userMessage, String cid) {
         MessageStatus messageStatus = userMessageLogService.getMessageStatus(userMessage.getEntityId());
 
-        userMessageSecurityService.checkMessageAuthorization(userMessage);
+        checkMessageAuthorization(userMessage);
 
         if (MessageStatus.DELETED == messageStatus) {
             throw new PayloadExtException(DomibusErrorCode.DOM_005, "The payloads for message [" + userMessage.getMessageId() + "] have been deleted");
@@ -121,8 +123,16 @@ public class PayloadExtDelegate implements PayloadExtService {
         if (userMessage == null) {
             throw new MessageNotFoundException(messageEntityId);
         }
-        userMessageSecurityService.checkMessageAuthorization(userMessage);
+        checkMessageAuthorization(userMessage);
         return userMessage;
+    }
+
+    private void checkMessageAuthorization(UserMessage userMessage) {
+        try {
+            userMessageSecurityService.checkMessageAuthorization(userMessage);
+        } catch (OutOfScopeMessageAccessException e) {
+            throw new OutOfScopeMessageAccessExtException(e.getMessage(), e);
+        }
     }
 
     @Override

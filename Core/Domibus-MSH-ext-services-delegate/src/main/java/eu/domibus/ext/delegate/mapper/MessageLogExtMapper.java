@@ -9,6 +9,8 @@ import org.mapstruct.Mapping;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.HashMap;
+import java.util.List;
+import java.util.Objects;
 
 /**
  * Mapper for message log entities and DTOs for plugin API.
@@ -74,6 +76,16 @@ public abstract class MessageLogExtMapper {
         }
     }
 
+    protected List<eu.domibus.api.model.MessageStatus> parseMessageStatuses(List<String> statuses) {
+        if (statuses == null || statuses.isEmpty()) {
+            return null;
+        }
+        return statuses.stream()
+                .map(status -> parseEnum(status, eu.domibus.api.model.MessageStatus.class))
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
     /**
      * Creates a filter map from MessageLogFilterDTO.
      */
@@ -92,7 +104,9 @@ public abstract class MessageLogExtMapper {
         if (filterDTO.getProcessingType() != null) {
             filters.put(PROPERTY_PROCESSING_TYPE, parseEnum(filterDTO.getProcessingType(), eu.domibus.api.model.ProcessingType.class));
         }
-        if (filterDTO.getMessageStatus() != null) {
+        if (filterDTO.getMessageStatuses() != null && !filterDTO.getMessageStatuses().isEmpty()) {
+            filters.put(PROPERTY_MESSAGE_STATUS, parseMessageStatuses(filterDTO.getMessageStatuses()));
+        } else if (filterDTO.getMessageStatus() != null) {
             filters.put(PROPERTY_MESSAGE_STATUS, parseEnum(filterDTO.getMessageStatus(), eu.domibus.api.model.MessageStatus.class));
         }
         if (filterDTO.getNotificationStatus() != null) {

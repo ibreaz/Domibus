@@ -22,6 +22,7 @@ public class MessageLogFilterDTO implements Serializable {
     private String messageType = "USER_MESSAGE";
     private String processingType;
     private String messageStatus;
+    private List<String> messageStatuses;
     private String notificationStatus;
 
     private String fromPartyId;
@@ -122,6 +123,14 @@ public class MessageLogFilterDTO implements Serializable {
 
     public void setMessageStatus(String messageStatus) {
         this.messageStatus = messageStatus;
+    }
+
+    public List<String> getMessageStatuses() {
+        return messageStatuses;
+    }
+
+    public void setMessageStatuses(List<String> messageStatuses) {
+        this.messageStatuses = messageStatuses;
     }
 
     public String getNotificationStatus() {

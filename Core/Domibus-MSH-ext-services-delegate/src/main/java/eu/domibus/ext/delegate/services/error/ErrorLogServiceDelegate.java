@@ -4,10 +4,12 @@ import eu.domibus.api.error.ErrorLogInfo;
 import eu.domibus.api.error.ErrorLogInfoService;
 import eu.domibus.api.message.UserMessageSecurityService;
 import eu.domibus.api.security.AuthUtils;
+import eu.domibus.api.security.OutOfScopeMessageAccessException;
 import eu.domibus.ext.delegate.mapper.ErrorLogExtMapper;
 import eu.domibus.ext.domain.ErrorResultDTO;
 import eu.domibus.ext.exceptions.AuthenticationExtException;
 import eu.domibus.ext.exceptions.ErrorLogExtException;
+import eu.domibus.ext.exceptions.OutOfScopeMessageAccessExtException;
 import eu.domibus.ext.services.ErrorLogExtService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -52,7 +54,7 @@ public class ErrorLogServiceDelegate implements ErrorLogExtService {
 
             // Check authentication
             authUtils.checkHasAdminRoleOrUserRoleWithOriginalUser();
-            userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(messageEntityId);
+            checkMessageAuthorization(messageEntityId);
 
             // Get errors from core service - returns ErrorLogInfo
             List<ErrorLogInfo> errors = errorLogInfoService.getErrorsOfMessage(messageEntityId);
@@ -74,7 +76,7 @@ public class ErrorLogServiceDelegate implements ErrorLogExtService {
             LOG.debug("Getting all errors for messageEntityId [{}]", messageEntityId);
 
             authUtils.checkHasAdminRoleOrUserRoleWithOriginalUser();
-            userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(messageEntityId);
+            checkMessageAuthorization(messageEntityId);
 
             List<ErrorLogInfo> errors = errorLogInfoService.getAllErrorsOfMessage(messageEntityId);
 
@@ -101,7 +103,7 @@ public class ErrorLogServiceDelegate implements ErrorLogExtService {
             }
 
             for (Long messageEntityId : messageEntityIds) {
-                userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(messageEntityId);
+                checkMessageAuthorization(messageEntityId);
             }
 
             // Get errors from core service - returns Map<Long, List<ErrorLogInfo>>
@@ -118,6 +120,14 @@ public class ErrorLogServiceDelegate implements ErrorLogExtService {
         } catch (RuntimeException e) {
             LOG.error("Error getting errors for messages", e);
             throw new ErrorLogExtException("Error getting errors for messages", e);
+        }
+    }
+
+    private void checkMessageAuthorization(Long messageEntityId) {
+        try {
+            userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(messageEntityId);
+        } catch (OutOfScopeMessageAccessException e) {
+            throw new OutOfScopeMessageAccessExtException(e.getMessage(), e);
         }
     }
 

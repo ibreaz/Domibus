@@ -160,6 +160,16 @@ public class MessageLogInfoFilterTest {
     }
 
     @Test
+    public void testFilterQueryWithStatusListUsesInOperator() {
+        HashMap<String, Object> filters = returnFilters();
+        filters.put("messageStatus", Arrays.asList("MESSAGESTATUS1", "MESSAGESTATUS2"));
+
+        StringBuilder filterQuery = messageLogInfoFilter.filterQuery("select * from table where z = 1", "messageStatus", true, filters);
+
+        Assertions.assertTrue(filterQuery.toString().contains("log.messageStatus IN :messageStatus"));
+    }
+
+    @Test
     public void testApplyParameters() {
         TypedQuery<MessageLogInfo> typedQuery = spy(TypedQuery.class);
         TypedQuery<MessageLogInfo> messageLogInfoTypedQuery = messageLogInfoFilter.applyParameters(typedQuery, returnFilters());

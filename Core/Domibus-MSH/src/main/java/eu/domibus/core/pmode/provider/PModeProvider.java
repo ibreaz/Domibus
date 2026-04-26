@@ -876,12 +876,21 @@ public abstract class PModeProvider {
 
         if (MSHRole.SENDING == mshRole) {
             LOG.debug("Multiple legs [{}] found for role [{}], selecting the one with the highest order security profile", getLegNamesAsString(matchingLegs), mshRole);
-            final SecurityProfile securityProfileWithHighestPriority = securityProfileProvider.getSecurityProfileWithHighestPriority(domain);
-            final LegConfiguration legConfigurationMatchingSecurityProfile = getLegConfigurationMatchingSecurityProfile(matchingLegs, securityProfileWithHighestPriority);
-            if (legConfigurationMatchingSecurityProfile == null) {
-                throw new ConfigurationException("No candidate legConfigurations [" + getLegNamesAsString(matchingLegs) + "] match the security profile [" + securityProfile + "]");
+
+            //we get the security profiles already ordered by priority, from highest priority(index 0) to lower
+            final List<SecurityProfile> securityProfilesPriorityList = securityProfileProvider.getSecurityProfilesPriorityList(domain);
+
+            //we try to find a matching leg configuration for each security profile, starting from the highest priority one; if found we return it, otherwise we continue with the next security profile in the list until we find a match or we finish the list
+            for (SecurityProfile profile : securityProfilesPriorityList) {
+                LOG.debug("Trying to find a leg configuration matching the security profile [{}]", profile);
+                final LegConfiguration legConfigurationMatchingSecurityProfile = getLegConfigurationMatchingSecurityProfile(matchingLegs, profile);
+                if (legConfigurationMatchingSecurityProfile != null) {
+                    LOG.debug("Found leg configuration [{}] matching the security profile [{}]", legConfigurationMatchingSecurityProfile.getName(), profile);
+                    return Optional.of(legConfigurationMatchingSecurityProfile);
+                }
             }
-            return Optional.of(legConfigurationMatchingSecurityProfile);
+
+            throw new ConfigurationException("No candidate legConfigurations [" + getLegNamesAsString(matchingLegs) + "] found matching any of the security profiles in the priority list [" + securityProfilesPriorityList.stream().map(SecurityProfile::getCode).collect(Collectors.joining(",")) + "]");
         }
 
         if (MSHRole.RECEIVING == mshRole) {

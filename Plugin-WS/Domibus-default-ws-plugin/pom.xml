@@ -109,6 +109,12 @@
         </dependency>
         <dependency>
             <groupId>eu.domibus</groupId>
+            <artifactId>domibus-msh-ext-services-delegate</artifactId>
+            <version>${project.version}</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>eu.domibus</groupId>
             <artifactId>domibus-ws-stubs</artifactId>
             <version>${project.version}</version>
             <scope>compile</scope>
@@ -207,12 +213,6 @@
         <!--        START TEST        -->
         <dependency>
             <groupId>eu.domibus</groupId>
-            <artifactId>domibus-msh-test</artifactId>
-            <version>${project.version}</version>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>eu.domibus</groupId>
             <artifactId>domibus-msh-test-common</artifactId>
             <version>${project.version}</version>
             <scope>test</scope>
@@ -293,6 +293,7 @@
                                     <includes>
                                         <include>eu.domibus:domibus-plugin-api</include>
                                         <include>eu.domibus:domibus-ext-model</include>
+                                        <include>eu.domibus:domibus-msh-ext-services-delegate</include>
                                         <include>eu.domibus:domibus-ws-stubs</include>
                                         <include>eu.domibus:domibus-default-ws-plugin-stubs</include>
                                         <include>eu.domibus:domibus-default-ws-plugin-backend-ws-stubs</include>
@@ -403,7 +404,6 @@
                         </configuration>
                     </plugin>
                     <plugin>
-                        <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-enforcer-plugin</artifactId>
                         <dependencies>
                             <dependency>

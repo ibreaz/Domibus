@@ -29,9 +29,7 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
                 "log.timezoneOffset.entityId," +
                 "message.conversationId," +
                 MESSAGE_PARTY_INFO_FROM_FROM_PARTY_ID + ".entityId," +
-                "message.partyInfo.from.fromRole.entityId," +
                 MESSAGE_PARTY_INFO_TO_TO_PARTY_ID + ".entityId," +
-                "message.partyInfo.to.toRole.entityId," +
                 (fields.contains(ORIGINAL_SENDER) ? PROPS_FROM_VALUE + "," : "'',") +
                 (fields.contains(FINAL_RECIPIENT) ? PROPS_TO_VALUE + "," : "'',") +
                 "message.refToMessageId," +

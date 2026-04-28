@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 
 import java.security.KeyStore;
 import java.security.KeyStoreException;
+import java.security.cert.Certificate;
 import java.util.Enumeration;
 
 /**
@@ -40,11 +41,11 @@ public class SecurityUtilImpl {
                     LOG.debug("Different keystores: [{}] alias is not found in both", alias);
                     return false;
                 }
-                if (!store1.isCertificateEntry(alias)) {
-                    LOG.warn("Keystore entry with alias [{}] is not a certificate", alias);     // EDELIVERY-16552
-                    return false;
+                Certificate store1Certificate = store1.getCertificate(alias);
+                if (store1Certificate == null) {
+                    throw new DomibusCertificateException("Certificate for keystore entry [" + alias + "] cannot be loaded");     // EDELIVERY-16552
                 }
-                if (!store1.getCertificate(alias).equals(store2.getCertificate(alias))) {
+                if (!store1Certificate.equals(store2.getCertificate(alias))) {
                     LOG.debug("Different keystores: [{}] certificate is different", alias);
                     return false;
                 }

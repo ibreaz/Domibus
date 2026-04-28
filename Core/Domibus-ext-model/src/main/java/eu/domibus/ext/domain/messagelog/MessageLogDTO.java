@@ -54,6 +54,7 @@ public class MessageLogDTO implements Serializable {
     private Boolean testMessage;
     private Boolean messageFragment;
     private Boolean sourceMessage;
+    private Boolean autoSendIfComplete;
 
     private String action;
     private String serviceType;
@@ -296,6 +297,14 @@ public class MessageLogDTO implements Serializable {
 
     public void setSourceMessage(Boolean sourceMessage) {
         this.sourceMessage = sourceMessage;
+    }
+
+    public Boolean getAutoSendIfComplete() {
+        return autoSendIfComplete;
+    }
+
+    public void setAutoSendIfComplete(Boolean autoSendIfComplete) {
+        this.autoSendIfComplete = autoSendIfComplete;
     }
 
     public String getAction() {

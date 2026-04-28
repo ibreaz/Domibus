@@ -14,8 +14,10 @@ import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.pmode.validation.validators.MessagePropertyValidator;
 import eu.domibus.core.pmode.validation.validators.PropertyProfileValidator;
+import eu.domibus.core.plugin.validation.AttachmentReferenceValidationServiceImpl;
 import eu.domibus.core.spi.payload.DomibusPayloadManagerSpi;
 import eu.domibus.core.util.DomibusStringUtilImpl;
+import eu.domibus.ext.services.AttachmentReferenceValidationExtService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.DuplicateMessageException;
@@ -94,6 +96,9 @@ public class BackendMessageValidator {
 
     @Autowired
     protected DomibusPayloadManagerSpiProviderImpl domibusPayloadManagerSpiProvider;
+
+    @Autowired
+    protected AttachmentReferenceValidationExtService attachmentReferenceValidationService;
 
     /**
      * Validations pertaining to the field - UserMessage/MessageInfo/MessageId<br><br>
@@ -550,6 +555,16 @@ public class BackendMessageValidator {
             return;
         }
         validateSubmissionAttachmentCount(submission, mshRole);
+        try {
+            attachmentReferenceValidationService.validateSubmissionPayloadReferences(submission);
+        } catch (SubmissionValidationException e) {
+            throw EbMS3ExceptionBuilder.getInstance()
+                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0003)
+                    .message(e.getMessage())
+                    .mshRole(mshRole)
+                    .cause(e)
+                    .build();
+        }
         for (Submission.Payload submissionPayload : submission.getPayloads()) {
             validateSubmissionPartInfoProperties(submissionPayload.getPayloadProperties(), mshRole);
         }

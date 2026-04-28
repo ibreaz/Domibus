@@ -81,6 +81,8 @@ public class MessageLogInfo {
 
     private Boolean sourceMessage;
 
+    private Boolean autoSendIfComplete;
+
     private Long actionId;
 
     private String action;
@@ -191,6 +193,7 @@ public class MessageLogInfo {
                           final Boolean testMessage,
                           final Boolean messageFragment,
                           final Boolean sourceMessage,
+                          final Boolean autoSendIfComplete,
                           final Long actionId,
                           final Long serviceId,
                           final String pluginType,
@@ -216,6 +219,7 @@ public class MessageLogInfo {
         this.nextAttemptTimezonePk = nextAttemptTimezonePk;
         this.messageFragment = messageFragment;
         this.sourceMessage = sourceMessage;
+        this.autoSendIfComplete = autoSendIfComplete;
         this.actionId = actionId;
         this.serviceId = serviceId;
         this.failed = failed;
@@ -481,6 +485,14 @@ public class MessageLogInfo {
 
     public void setSourceMessage(Boolean sourceMessage) {
         this.sourceMessage = sourceMessage;
+    }
+
+    public Boolean getAutoSendIfComplete() {
+        return autoSendIfComplete;
+    }
+
+    public void setAutoSendIfComplete(Boolean autoSendIfComplete) {
+        this.autoSendIfComplete = autoSendIfComplete;
     }
 
     public Long getActionId() {

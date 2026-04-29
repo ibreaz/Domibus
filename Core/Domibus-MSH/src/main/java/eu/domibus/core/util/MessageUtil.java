@@ -272,6 +272,10 @@ public class MessageUtil {
 
         final String href = getAttribute(partInfoNode, HREF);
         result.setHref(href);
+        final Ebms3Description description = createDescription(partInfoNode);
+        if (description != null) {
+            result.setDescription(description);
+        }
         Ebms3PartProperties ebms3PartProperties = createPartProperties(partInfoNode);
         result.setPartProperties(ebms3PartProperties);
 
@@ -567,12 +571,12 @@ public class MessageUtil {
         return domibusDomUtil.getTextContent(errorDetailNode);
     }
 
-    protected Ebms3Description createDescription(Node errorNode) {
-        final Node description = domibusDomUtil.getFirstChild(errorNode, DESCRIPTION);
+    protected Ebms3Description createDescription(Node parentNode) {
+        final Node description = domibusDomUtil.getFirstChild(parentNode, DESCRIPTION);
         if (description == null) {
             return null;
         }
-        final String lang = getAttribute(errorNode, LANG);
+        final String lang = getAttribute(description, LANG);
         final String textContent = domibusDomUtil.getTextContent(description);
         Ebms3Description result = new Ebms3Description();
         result.setLang(lang);

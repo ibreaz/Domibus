@@ -509,6 +509,7 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
         AttachmentDTO attachment = new AttachmentDTO();
         attachment.setContentId(partInfo.getHref());
         attachment.setMimeType(partInfo.getMime());
+        attachment.setDescription(partInfo.getDescription() != null ? partInfo.getDescription().getValue() : null);
         attachment.setInBody(partInfo.isInBody());
         attachment.setType(partInfo.getType() != null ? PayloadTypeDTO.valueOf(partInfo.getType().name()) : null);
         attachment.setProcessingState(partInfo.getProcessingState() != null ? PayloadProcessingStateDTO.valueOf(partInfo.getProcessingState().name()) : null);

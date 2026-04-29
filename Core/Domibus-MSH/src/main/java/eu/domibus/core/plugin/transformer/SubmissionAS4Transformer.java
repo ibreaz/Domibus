@@ -185,6 +185,15 @@ public class SubmissionAS4Transformer implements MessageTransformer<Submission> 
             partInfo.setHref(payload.getContentId());
             partInfo.setLength(payload.getPayloadSize());
             partInfo.setFileName(payload.getFilepath());
+            final Submission.Description payloadDescription = payload.getDescription();
+            if (payloadDescription != null) {
+                Description description = new Description();
+                description.setValue(payloadDescription.getValue());
+                if (payloadDescription.getLang() != null) {
+                    description.setLang(payloadDescription.getLang().getLanguage());
+                }
+                partInfo.setDescription(description);
+            }
             final PayloadType payloadType = resolvePayloadType(payload);
             final PayloadProcessingState initialState = resolveInitialPayloadProcessingState(payload);
             PayloadProcessingSupport.apply(partInfo, payloadType, initialState);

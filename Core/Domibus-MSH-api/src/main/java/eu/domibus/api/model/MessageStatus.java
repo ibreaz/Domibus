@@ -1,9 +1,7 @@
 package eu.domibus.api.model;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.stream.Collectors;
 
 public enum MessageStatus {
     /**
@@ -107,24 +105,6 @@ public enum MessageStatus {
         return Arrays.asList(
                 SEND_FAILURE,
                 DELETED);
-    }
-
-    public static List<String> getNonArchivableStatesAsString(){
-        return getNonArchivableStates().stream().map(messageStatus -> messageStatus.name()).collect(Collectors.toList());
-
-    }
-
-    public static List<MessageStatus> getFinalStatesForDroppingPartition() {
-        return Arrays.asList(
-                ACKNOWLEDGED,
-                SEND_FAILURE,
-                RECEIVED,
-                DOWNLOADED,
-                DELETED);
-    }
-
-    public static List<String> getFinalStatesForDroppingPartitionAsString() {
-        return getFinalStatesForDroppingPartition().stream().map(messageStatus -> messageStatus.name()).collect(Collectors.toList());
     }
 
     public static List<MessageStatus> getUnsuccessfulStates() {

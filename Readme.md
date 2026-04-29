@@ -105,7 +105,7 @@ mvn install:install-file -Dfile=com.oracle.weblogic.jms.jar -DgroupId=com.oracle
 
 Finally, build Domibus for Weblogic including all release artifacts using the following profiles:
 ```shell
-MAVEN_OPTS="--add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED --add-opens java.base/java.lang.reflect=ALL-UNNAMED --add-opens java.base/java.text=ALL-UNNAMED --add-opens java.desktop/java.awt.font=ALL-UNNAMED" mvn clean install -P weblogic,default-plugins,database,modules-from-tomcat,sample-configuration,UI,distribution 
+MAVEN_OPTS="--add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED --add-opens java.base/java.lang.reflect=ALL-UNNAMED --add-opens java.base/java.text=ALL-UNNAMED --add-opens java.desktop/java.awt.font=ALL-UNNAMED" mvn clean install -P weblogic,default-plugins,database,sample-configuration,UI,distribution 
 ```
 
 [Top](#domibus)

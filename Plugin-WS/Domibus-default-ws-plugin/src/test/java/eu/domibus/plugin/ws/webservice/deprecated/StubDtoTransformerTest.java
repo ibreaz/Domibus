@@ -1,13 +1,17 @@
 package eu.domibus.plugin.ws.webservice.deprecated;
 
+import eu.domibus.api.exceptions.DomibusCoreException;
+import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.*;
-import eu.domibus.core.util.FileServiceUtilImpl;
 import eu.domibus.ext.delegate.services.util.FileUtilServiceDelegate;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.MessageConstants;
 import eu.domibus.plugin.Submission;
 import eu.domibus.plugin.webService.generated.PayloadType;
+import org.apache.commons.io.FilenameUtils;
+import org.apache.commons.io.IOUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
@@ -18,6 +22,8 @@ import jakarta.mail.util.ByteArrayDataSource;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
+
+import static eu.domibus.api.exceptions.DomibusCoreErrorCode.DOM_001;
 
 @Deprecated
 @Disabled("Enable with EDELIVERY-15352")
@@ -285,7 +291,53 @@ class StubDtoTransformerTest {
         /*UserMessage.PayLoadInfo population end*/
 
         StubDtoTransformer testObj = new StubDtoTransformer();
-        ReflectionTestUtils.setField(testObj, "fileUtilExtService", new FileUtilServiceDelegate(new FileServiceUtilImpl()));
+        ReflectionTestUtils.setField(testObj, "fileUtilExtService", new FileUtilServiceDelegate(new FileServiceUtil() {
+            /**
+             * {@inheritDoc}
+             */
+            @Override
+            public String sanitizeFileName(String fileName) {
+                if (fileName == null) {
+                    return fileName;
+                }
+                final String sanitizedFileName = urlEncode(FilenameUtils.getName(fileName));
+                if (StringUtils.isBlank(sanitizedFileName)) {
+                    LOG.warn("Unable to sanitize file name which has the value [{}]", fileName);
+                    return null;
+                }
+                if (!StringUtils.equals(fileName, sanitizedFileName)) {
+                    LOG.warn("file name value=[{}] will be sanitized to=[{}]", fileName, sanitizedFileName);
+                    return sanitizedFileName;
+                }
+                //file name is correct no need to sanitize
+                return fileName;
+            }
+
+            @Override
+            public String getExtension(String mime) {
+                return "application/octet-stream";
+            }
+
+            public byte[] getContentFromFile(String location, String name) throws IOException {
+                return "".getBytes();
+            }
+
+            @Override
+            public String urlEncode(String s) {
+                try {
+                    return URLEncoder.encode(s, StandardCharsets.UTF_8.toString());
+                } catch (UnsupportedEncodingException e) {
+                    throw new DomibusCoreException(DOM_001, "Encode string [" + s + "] in error", e);
+                }
+            }
+
+            @Override
+            public long copyToFile(InputStream in, OutputStream outputStream) throws IOException {
+                try (in; outputStream) {
+                    return IOUtils.copyLarge(in, outputStream);
+                }
+            }
+        }));
         Submission objSubmission = testObj.transformFromMessaging(userMessageObj);
 
         Assertions.assertNotNull(objSubmission, "Submission object in the response should not be null:");

@@ -43,7 +43,7 @@ public class SecurityUtilImpl {
                 }
                 Certificate store1Certificate = store1.getCertificate(alias);
                 if (store1Certificate == null) {
-                    throw new DomibusCertificateException("Certificate for keystore entry [" + alias + "] cannot be loaded");     // EDELIVERY-16552
+                    throw new DomibusCertificateException("Certificate for keystore entry [" + alias + "] cannot be loaded");
                 }
                 if (!store1Certificate.equals(store2.getCertificate(alias))) {
                     LOG.debug("Different keystores: [{}] certificate is different", alias);

@@ -63,11 +63,11 @@ class DefaultRateLimiterServiceTest {
     }
 
     @Test
-    void localLeaseKeyContainsReadableConfigurationFields() {
-        DefaultRateLimiterService service = new DefaultRateLimiterService(new InMemoryRateLimiterStorage(), new MutableClock());
+    void storageKeyContainsReadableConfigurationFields() {
         RateLimitConfiguration configuration = configuration(50, 300_000, 5_000, 10, 5_000);
+        RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
 
-        String result = service.createLocalLeaseKey("tenant=default;type=rateLimiter;direction=receiving;global=true", configuration);
+        String result = key.toStorageKey(configuration);
 
         assertEquals("tenant=default;type=rateLimiter;direction=receiving;global=true;rule=test;limit=50;windowMillis=300000;bucketMillis=5000;costType=REQUEST_COUNT", result);
     }

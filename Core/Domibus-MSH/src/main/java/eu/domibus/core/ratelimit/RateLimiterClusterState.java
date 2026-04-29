@@ -21,12 +21,15 @@ import java.util.Arrays;
  * Reservations represent leased capacity, not necessarily already processed requests. When a node
  * obtains a local token lease, the leased units are recorded here immediately so other cluster
  * nodes see the capacity as reserved and cannot overshoot the configured limit.
+ * <p>
+ * The configuration identity is intentionally not duplicated in this value. Domibus encodes the
+ * readable rule and structural configuration fields in the Hazelcast/storage key, so a relevant
+ * configuration change uses a different map entry.
  */
 public class RateLimiterClusterState implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    protected String configHash;
     protected long windowMillis;
     protected long bucketMillis;
     protected long[] bucketEpochs;
@@ -39,7 +42,6 @@ public class RateLimiterClusterState implements Serializable {
 
     public static RateLimiterClusterState create(RateLimitConfiguration configuration, long nowMillis) {
         RateLimiterClusterState result = new RateLimiterClusterState();
-        result.configHash = configuration.getConfigHash();
         result.windowMillis = configuration.getWindowMillis();
         result.bucketMillis = configuration.getBucketMillis();
         final int bucketCount = calculateBucketCount(configuration.getWindowMillis(), configuration.getBucketMillis());
@@ -51,12 +53,12 @@ public class RateLimiterClusterState implements Serializable {
     }
 
     public boolean matches(RateLimitConfiguration configuration) {
-        return configuration.getConfigHash().equals(configHash)
-                && configuration.getWindowMillis() == windowMillis
+        return configuration.getWindowMillis() == windowMillis
                 && configuration.getBucketMillis() == bucketMillis
                 && bucketEpochs != null
                 && reservedUnits != null
-                && bucketEpochs.length == reservedUnits.length;
+                && bucketEpochs.length == reservedUnits.length
+                && bucketEpochs.length == calculateBucketCount(configuration.getWindowMillis(), configuration.getBucketMillis());
     }
 
     public long getReservedUnitsInWindow(long nowMillis) {
@@ -109,10 +111,6 @@ public class RateLimiterClusterState implements Serializable {
             throw new DomibusRateLimitException("Too many buckets for rate limiter configuration");
         }
         return (int) bucketCount;
-    }
-
-    public String getConfigHash() {
-        return configHash;
     }
 
     public long getWindowMillis() {

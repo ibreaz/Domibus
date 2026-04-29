@@ -11,7 +11,7 @@ import static eu.domibus.api.ratelimit.RateLimitValidation.requireNotNull;
 
 /**
  * Readable rate limiter key used to locate limiter state.
- * */
+ */
 public class RateLimitKey implements Serializable {
 
     private static final long serialVersionUID = 1L;
@@ -42,17 +42,33 @@ public class RateLimitKey implements Serializable {
 
     public String toStorageKey() {
         StringBuilder result = new StringBuilder();
-        result.append("tenant=").append(escape(tenant));
+        result.append("tenant=").append(escapeStorageValue(tenant));
         result.append(";type=rateLimiter");
         result.append(";direction=").append(direction.getKey());
 
         for (Map.Entry<String, String> entry : dimensions.entrySet()) {
             result.append(";")
-                    .append(escape(entry.getKey()))
+                    .append(escapeStorageValue(entry.getKey()))
                     .append("=")
-                    .append(escape(entry.getValue()));
+                    .append(escapeStorageValue(entry.getValue()));
         }
         return result.toString();
+    }
+
+    /**
+     * Builds the full storage key used by rate-limiter storage.
+     * <p>
+     * The readable rule and structural configuration fields are part of the key so a relevant
+     * configuration change maps to a different Hazelcast entry instead of reusing incompatible state.
+     */
+    public String toStorageKey(RateLimitConfiguration configuration) {
+        requireNotNull(configuration, "configuration");
+        return toStorageKey()
+                + ";rule=" + escapeStorageValue(configuration.getRuleId())
+                + ";limit=" + configuration.getLimit()
+                + ";windowMillis=" + configuration.getWindowMillis()
+                + ";bucketMillis=" + configuration.getBucketMillis()
+                + ";costType=" + configuration.getCostType();
     }
 
     protected static String normalize(String value, String defaultValue) {
@@ -62,7 +78,7 @@ public class RateLimitKey implements Serializable {
         return value.trim();
     }
 
-    protected static String escape(String value) {
+    protected static String escapeStorageValue(String value) {
         return normalize(value, UNKNOWN_VALUE)
                 .replace("%", "%25")
                 .replace(";", "%3B")

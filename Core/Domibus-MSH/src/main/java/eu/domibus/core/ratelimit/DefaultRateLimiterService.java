@@ -40,8 +40,8 @@ public class DefaultRateLimiterService implements RateLimiterService {
         }
 
         final long nowMillis = clock.millis();
-        final String storageKey = key.toStorageKey();
-        final String localLeaseKey = createLocalLeaseKey(storageKey, configuration);
+        final String storageKey = key.toStorageKey(configuration);
+        final String localLeaseKey = storageKey;
         final LocalRateLimitLease localLease = localLeases.get(localLeaseKey);
 
         if (localLease != null && localLease.tryConsume(requestCost, nowMillis)) {
@@ -63,12 +63,4 @@ public class DefaultRateLimiterService implements RateLimiterService {
         return RateLimitDecision.accepted(storageKey, configuration.getRuleId(), lease.getGrantedUnits(), remainingLocalUnits);
     }
 
-    protected String createLocalLeaseKey(String storageKey, RateLimitConfiguration configuration) {
-        return storageKey
-                + ";rule=" + configuration.getRuleId()
-                + ";limit=" + configuration.getLimit()
-                + ";windowMillis=" + configuration.getWindowMillis()
-                + ";bucketMillis=" + configuration.getBucketMillis()
-                + ";costType=" + configuration.getCostType();
-    }
 }

@@ -23,7 +23,6 @@ public class RateLimitConfiguration implements Serializable {
     protected final int maxLeasePercentage;
     protected final long leaseTtlMillis;
     protected final RateLimitCostType costType;
-    protected final String configHash;
 
     protected RateLimitConfiguration(Builder builder) {
         this.ruleId = requireText(builder.ruleId, "ruleId");
@@ -37,7 +36,6 @@ public class RateLimitConfiguration implements Serializable {
         if (bucketMillis > windowMillis) {
             throw new DomibusRateLimitException("bucketMillis must not be greater than windowMillis");
         }
-        this.configHash = createConfigHash();
     }
 
     public static Builder builder() {
@@ -53,10 +51,6 @@ public class RateLimitConfiguration implements Serializable {
 
     public long calculateLeaseExpiryMillis(long nowMillis) {
         return nowMillis + Math.min(bucketMillis, leaseTtlMillis);
-    }
-
-    protected String createConfigHash() {
-        return ruleId + "|" + limit + "|" + windowMillis + "|" + bucketMillis + "|" + costType;
     }
 
     protected static String requireText(String value, String fieldName) {
@@ -110,10 +104,6 @@ public class RateLimitConfiguration implements Serializable {
 
     public RateLimitCostType getCostType() {
         return costType;
-    }
-
-    public String getConfigHash() {
-        return configHash;
     }
 
     public static class Builder {

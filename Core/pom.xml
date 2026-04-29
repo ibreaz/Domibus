@@ -26,7 +26,6 @@
         <module>Domibus-MSH-jms-spi</module>
         <module>Domibus-MSH-jms-spi-helper</module>
         <module>Domibus-plugin-api</module>
-        <module>Domibus-MSH-test</module>
         <module>Domibus-MSH-test-common</module>
         <module>Domibus-iam-spi</module>
         <module>Domibus-ext-model</module>
@@ -74,6 +73,18 @@
             <id>swagger</id>
             <modules>
                 <module>Domibus-MSH-swagger</module>
+            </modules>
+        </profile>
+        <profile>
+            <id>tomcat</id>
+            <modules>
+                <module>Domibus-MSH-test</module>
+            </modules>
+        </profile>
+        <profile>
+            <id>wildfly</id>
+            <modules>
+                <module>Domibus-MSH-test</module>
             </modules>
         </profile>
     </profiles>

@@ -117,12 +117,6 @@
         </dependency>
         <dependency>
             <groupId>eu.domibus</groupId>
-            <artifactId>domibus-msh-test</artifactId>
-            <version>${project.version}</version>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>eu.domibus</groupId>
             <artifactId>domibus-msh-test-common</artifactId>
             <version>${project.version}</version>
             <scope>test</scope>
@@ -214,6 +208,14 @@
     <profiles>
         <profile>
             <id>tomcat</id>
+            <dependencies>
+                <dependency>
+                    <groupId>eu.domibus</groupId>
+                    <artifactId>domibus-msh-test</artifactId>
+                    <version>${project.version}</version>
+                    <scope>test</scope>
+                </dependency>
+            </dependencies>
             <build>
                 <plugins>
                     <plugin>
@@ -262,8 +264,25 @@
         </profile>
         <profile>
             <id>weblogic</id>
+            <dependencies>
+                <dependency>
+                    <groupId>eu.domibus</groupId>
+                    <artifactId>domibus-msh-test-common</artifactId>
+                    <version>${project.version}</version>
+                    <scope>test</scope>
+                </dependency>
+            </dependencies>
             <build>
                 <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-compiler-plugin</artifactId>
+                        <configuration>
+                            <testExcludes>
+                                <testExclude>**/*IT.java</testExclude>
+                            </testExcludes>
+                        </configuration>
+                    </plugin>
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-enforcer-plugin</artifactId>
@@ -320,6 +339,14 @@
         </profile>
         <profile>
             <id>wildfly</id>
+            <dependencies>
+                <dependency>
+                    <groupId>eu.domibus</groupId>
+                    <artifactId>domibus-msh-test</artifactId>
+                    <version>${project.version}</version>
+                    <scope>test</scope>
+                </dependency>
+            </dependencies>
             <build>
                 <plugins>
                     <plugin>

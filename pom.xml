@@ -1727,6 +1727,19 @@
             <modules>
                 <module>Weblogic</module>
             </modules>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-compiler-plugin</artifactId>
+                        <configuration>
+                            <testExcludes>
+                                <testExclude>**/*IT.java</testExclude>
+                            </testExcludes>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
             <dependencies>
                 <!--excluding this jar that's needed only for versions of Java greater than 8; fixing BEA-160248-->
                 <dependency>
@@ -1742,6 +1755,19 @@
             <modules>
                 <module>Weblogic</module>
             </modules>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-compiler-plugin</artifactId>
+                        <configuration>
+                            <testExcludes>
+                                <testExclude>**/*IT.java</testExclude>
+                            </testExcludes>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
             <dependencies>
                 <!--excluding this jar that's needed only for versions of Java greater than 8; fixing BEA-160248-->
                 <dependency>

@@ -46,12 +46,12 @@ public class ErrorLogDaoIT extends AbstractTomcatTestIT {
 
     @BeforeEach
     void setUp() {
-        errorLogDao.deleteErrorLogsWithoutMessageIdOlderThan(2, 1000);
+        errorLogDao.deleteErrorLogsWithoutUserMessageOlderThan(2, 1000);
         logEntries = new ArrayList<>();
-        logEntries.add(createErrorLog(MSHRole.SENDING, "messageId_123", ErrorCode.EBMS_0003, "error test 4", new Date()));
-        logEntries.add(createErrorLog(MSHRole.SENDING, null, ErrorCode.EBMS_0001, "error test 1", DateUtils.addDays(new Date(), -1)));
-        logEntries.add(createErrorLog(MSHRole.SENDING, null, ErrorCode.EBMS_0002, "error test 2", DateUtils.addDays(new Date(), -2)));
-        logEntries.add(createErrorLog(MSHRole.SENDING, null, ErrorCode.EBMS_0002, "error test 3", DateUtils.addDays(new Date(), -5)));
+        logEntries.add(createErrorLog(MSHRole.SENDING, "messageId_123", ErrorCode.EBMS_0003, "new error", new Date()));
+        logEntries.add(createErrorLog(MSHRole.SENDING, null, ErrorCode.EBMS_0001, "new error 1", DateUtils.addDays(new Date(), -1)));
+        logEntries.add(createErrorLog(MSHRole.SENDING, null, ErrorCode.EBMS_0002, "new error 2", DateUtils.addDays(new Date(), -2)));
+        logEntries.add(createErrorLog(MSHRole.SENDING, "messageId_4", ErrorCode.EBMS_0002, "old error to delete", DateUtils.addDays(new Date(), -5)));
         logEntries.add(createErrorLog(MSHRole.RECEIVING, "messageId_2", ErrorCode.EBMS_0004, "error test filter", new Date()));
 
         LOG.putMDC(DomibusLogger.MDC_USER, "test_user");
@@ -105,11 +105,6 @@ public class ErrorLogDaoIT extends AbstractTomcatTestIT {
         }
     }
 
-    @Test
-    public void test_deleteErrorLogsWithoutMessageIdOlderThan() {
-        int result = errorLogDao.deleteErrorLogsWithoutMessageIdOlderThan(3, 1000);
-        Assertions.assertEquals(1, result);
-    }
     @Test
     void test_findPaged() {
         Map<String, Object> filters = new HashMap<>();

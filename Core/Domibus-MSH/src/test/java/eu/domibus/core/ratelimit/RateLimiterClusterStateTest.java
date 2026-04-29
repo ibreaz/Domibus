@@ -1,0 +1,44 @@
+package eu.domibus.core.ratelimit;
+
+import eu.domibus.api.ratelimit.RateLimitConfiguration;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class RateLimiterClusterStateTest {
+
+    @Test
+    void countsOnlyBucketsInsideSlidingWindow() {
+        RateLimitConfiguration configuration = configuration(10, 5_000, 1_000);
+        RateLimiterClusterState state = RateLimiterClusterState.create(configuration, 0L);
+
+        state.reserve(0L, 2L);
+        state.reserve(1_000L, 3L);
+
+        assertEquals(5L, state.getReservedUnitsInWindow(2_000L));
+        assertEquals(3L, state.getReservedUnitsInWindow(6_001L));
+        assertEquals(0L, state.getReservedUnitsInWindow(7_001L));
+    }
+
+    @Test
+    void reusesRingBufferSlotAndClearsStaleUnits() {
+        RateLimitConfiguration configuration = configuration(10, 2_000, 1_000);
+        RateLimiterClusterState state = RateLimiterClusterState.create(configuration, 0L);
+
+        state.reserve(0L, 2L);
+        state.reserve(3_000L, 4L);
+
+        assertEquals(4L, state.getReservedUnitsInWindow(3_000L));
+    }
+
+    protected RateLimitConfiguration configuration(long limit, long windowMillis, long bucketMillis) {
+        return RateLimitConfiguration.builder()
+                .ruleId("test")
+                .limit(limit)
+                .windowMillis(windowMillis)
+                .bucketMillis(bucketMillis)
+                .maxLeaseUnits(limit)
+                .maxLeasePercentage(100)
+                .build();
+    }
+}

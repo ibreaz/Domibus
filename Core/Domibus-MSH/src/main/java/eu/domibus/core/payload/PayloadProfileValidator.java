@@ -170,17 +170,18 @@ public class PayloadProfileValidator {
         String mimeFromPartInfo = StringUtils.trimToEmpty(getMime(partInfo));
         String mimeFromProfile = profiled.getMimeType();
         boolean missingPayloadContent = isMissingPayloadContent(partInfo);
+        boolean referencePayload = StringUtils.isNotBlank(partInfo.getFileName());
 
         if(LOG.isDebugEnabled()) {
             LOG.debug("DEBUG validatePayloadProfiling: href=[{}], expected MimeType=[{}], actual MimeType from property=[{}], DataHandler contentType=[{}]", partInfo.getHref(), mimeFromProfile, mimeFromPartInfo,
                     partInfo.getPayloadDatahandler() != null ? partInfo.getPayloadDatahandler().getContentType() : "null");
         }
 
-        boolean mimeMismatch = !missingPayloadContent && mimeFromProfile != null && !match(mimeFromProfile, mimeFromPartInfo);
+        boolean mimeMismatch = (!missingPayloadContent || referencePayload) && mimeFromProfile != null && !match(mimeFromProfile, mimeFromPartInfo);
         boolean inBodyMismatch = partInfo.isInBody() != profiled.isInBody();
 
-        if (missingPayloadContent && LOG.isDebugEnabled()) {
-            LOG.debug("Skipping MIME payload profile validation for placeholder payload with missing content: href=[{}], expected MimeType=[{}], actual MimeType=[{}]",
+        if (missingPayloadContent && !referencePayload && LOG.isDebugEnabled()) {
+            LOG.debug("Skipping MIME payload profile validation for manual-upload placeholder with missing content: href=[{}], expected MimeType=[{}], actual MimeType=[{}]",
                     partInfo.getHref(), mimeFromProfile, mimeFromPartInfo);
         }
 

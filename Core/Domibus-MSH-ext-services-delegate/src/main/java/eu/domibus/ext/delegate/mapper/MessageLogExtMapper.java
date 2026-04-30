@@ -9,6 +9,8 @@ import org.mapstruct.Mapping;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.HashMap;
+import java.util.List;
+import java.util.Objects;
 
 /**
  * Mapper for message log entities and DTOs for plugin API.
@@ -74,13 +76,13 @@ public abstract class MessageLogExtMapper {
         }
     }
 
-    protected java.util.List<eu.domibus.api.model.MessageStatus> parseMessageStatuses(java.util.List<String> statuses) {
+    protected List<eu.domibus.api.model.MessageStatus> parseMessageStatuses(List<String> statuses) {
         if (statuses == null || statuses.isEmpty()) {
             return null;
         }
         return statuses.stream()
                 .map(status -> parseEnum(status, eu.domibus.api.model.MessageStatus.class))
-                .filter(java.util.Objects::nonNull)
+                .filter(Objects::nonNull)
                 .toList();
     }
 

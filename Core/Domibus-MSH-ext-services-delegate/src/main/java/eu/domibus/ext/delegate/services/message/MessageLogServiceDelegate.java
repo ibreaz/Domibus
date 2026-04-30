@@ -24,6 +24,7 @@ import eu.domibus.ext.domain.messagelog.MessageLogResultDTO;
 import eu.domibus.ext.exceptions.AuthenticationExtException;
 import eu.domibus.ext.exceptions.DomibusErrorCode;
 import eu.domibus.ext.exceptions.MessageMonitorExtException;
+import eu.domibus.ext.exceptions.OutOfScopeMessageAccessExtException;
 import eu.domibus.ext.services.MessageLogExtService;
 import eu.domibus.ext.services.MessageRetrieverExtService;
 import eu.domibus.logging.DomibusLogger;
@@ -201,7 +202,7 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
 
         String requestedFinalRecipient = filter.getFinalRecipient();
         if (requestedFinalRecipient != null && !Objects.equals(originalUser, requestedFinalRecipient)) {
-            throw new AuthenticationExtException(
+            throw new OutOfScopeMessageAccessExtException(
                     DomibusErrorCode.DOM_002,
                     String.format("finalRecipient [%s] provided in request filter is different than the original user of the authenticated user [%s]",
                             requestedFinalRecipient, originalUser)
@@ -223,7 +224,7 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
             || StringUtils.equalsIgnoreCase(originalUser, messageLogDTO.getOriginalSender());
 
         if (!hasAccess) {
-            throw new AuthenticationExtException(
+            throw new OutOfScopeMessageAccessExtException(
                     DomibusErrorCode.DOM_002,
                     String.format("No access to message with entityId [%s] for authenticated original user [%s]",
                             messageEntityId, originalUser)
@@ -471,6 +472,7 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
         AttachmentDTO attachment = new AttachmentDTO();
         attachment.setContentId(partInfo.getHref());
         attachment.setMimeType(partInfo.getMime());
+        attachment.setDescription(partInfo.getDescription() != null ? partInfo.getDescription().getValue() : null);
         attachment.setInBody(partInfo.isInBody());
         attachment.setType(partInfo.getType() != null ? PayloadTypeDTO.valueOf(partInfo.getType().name()) : null);
         attachment.setProcessingState(partInfo.getProcessingState() != null ? PayloadProcessingStateDTO.valueOf(partInfo.getProcessingState().name()) : null);

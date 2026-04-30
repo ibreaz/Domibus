@@ -19,7 +19,11 @@ public class MessageLogDTO implements Serializable {
     private String messageId;
     private String conversationId;
     private String fromPartyId;
+    private String fromPartyIdType;
+    private String fromRole;
     private String toPartyId;
+    private String toPartyIdType;
+    private String toRole;
 
     private String messageStatus;
     private String notificationStatus;
@@ -50,6 +54,7 @@ public class MessageLogDTO implements Serializable {
     private Boolean testMessage;
     private Boolean messageFragment;
     private Boolean sourceMessage;
+    private Boolean autoSendIfComplete;
 
     private String action;
     private String serviceType;
@@ -86,12 +91,44 @@ public class MessageLogDTO implements Serializable {
         this.fromPartyId = fromPartyId;
     }
 
+    public String getFromPartyIdType() {
+        return fromPartyIdType;
+    }
+
+    public void setFromPartyIdType(String fromPartyIdType) {
+        this.fromPartyIdType = fromPartyIdType;
+    }
+
+    public String getFromRole() {
+        return fromRole;
+    }
+
+    public void setFromRole(String fromRole) {
+        this.fromRole = fromRole;
+    }
+
     public String getToPartyId() {
         return toPartyId;
     }
 
     public void setToPartyId(String toPartyId) {
         this.toPartyId = toPartyId;
+    }
+
+    public String getToPartyIdType() {
+        return toPartyIdType;
+    }
+
+    public void setToPartyIdType(String toPartyIdType) {
+        this.toPartyIdType = toPartyIdType;
+    }
+
+    public String getToRole() {
+        return toRole;
+    }
+
+    public void setToRole(String toRole) {
+        this.toRole = toRole;
     }
 
     public String getMessageStatus() {
@@ -260,6 +297,14 @@ public class MessageLogDTO implements Serializable {
 
     public void setSourceMessage(Boolean sourceMessage) {
         this.sourceMessage = sourceMessage;
+    }
+
+    public Boolean getAutoSendIfComplete() {
+        return autoSendIfComplete;
+    }
+
+    public void setAutoSendIfComplete(Boolean autoSendIfComplete) {
+        this.autoSendIfComplete = autoSendIfComplete;
     }
 
     public String getAction() {

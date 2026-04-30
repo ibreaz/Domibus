@@ -29,7 +29,9 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
                 "log.timezoneOffset.entityId," +
                 "message.conversationId," +
                 MESSAGE_PARTY_INFO_FROM_FROM_PARTY_ID + ".entityId," +
+                "message.partyInfo.from.fromRole.entityId," +
                 MESSAGE_PARTY_INFO_TO_TO_PARTY_ID + ".entityId," +
+                "message.partyInfo.to.toRole.entityId," +
                 (fields.contains(ORIGINAL_SENDER) ? PROPS_FROM_VALUE + "," : "'',") +
                 (fields.contains(FINAL_RECIPIENT) ? PROPS_TO_VALUE + "," : "'',") +
                 "message.refToMessageId," +
@@ -38,6 +40,7 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
                 "message.testMessage," +
                 "message.messageFragment," +
                 "message.sourceMessage," +
+                "log.autoSendIfComplete," +
                 (fields.contains(MESSAGE_ACTION) ? MESSAGE_COLLABORATION_INFO_ACTION + ".entityId," : "0L,") +
                 (fields.contains(MESSAGE_SERVICE_TYPE) || fields.contains(MESSAGE_SERVICE_VALUE)
                         ? MESSAGE_COLLABORATION_INFO_SERVICE + ".entityId," : "0L,") +

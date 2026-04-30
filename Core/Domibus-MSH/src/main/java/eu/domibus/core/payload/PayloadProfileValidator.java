@@ -180,7 +180,7 @@ public class PayloadProfileValidator {
         boolean mimeMismatch = (!missingPayloadContent || referencePayload) && mimeFromProfile != null && !match(mimeFromProfile, mimeFromPartInfo);
         boolean inBodyMismatch = partInfo.isInBody() != profiled.isInBody();
 
-        if (missingPayloadContent && !referencePayload && LOG.isDebugEnabled()) {
+        if (missingPayloadContent && !referencePayload) {
             LOG.debug("Skipping MIME payload profile validation for manual-upload placeholder with missing content: href=[{}], expected MimeType=[{}], actual MimeType=[{}]",
                     partInfo.getHref(), mimeFromProfile, mimeFromPartInfo);
         }

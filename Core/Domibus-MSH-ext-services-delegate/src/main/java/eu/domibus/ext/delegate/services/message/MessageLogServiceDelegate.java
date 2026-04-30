@@ -261,7 +261,7 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
             || StringUtils.equalsIgnoreCase(originalUser, messageLogDTO.getOriginalSender());
 
         if (!hasAccess) {
-                throw new OutOfScopeMessageAccessExtException(
+            throw new OutOfScopeMessageAccessExtException(
                     DomibusErrorCode.DOM_002,
                     String.format("No access to message with entityId [%s] for authenticated original user [%s]",
                             messageEntityId, originalUser)

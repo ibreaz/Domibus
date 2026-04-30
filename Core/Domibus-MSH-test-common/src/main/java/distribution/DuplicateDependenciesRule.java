@@ -40,7 +40,7 @@ public class DuplicateDependenciesRule implements EnforcerRule {
     public static final String WEBLOGIC = "weblogic";
     public static final String WILDFLY = "wildfly";
 
-//    @Inject
+    //    @Inject
     private MavenProject project;
 
     protected ObjectMapper objectMapper = new ObjectMapper();

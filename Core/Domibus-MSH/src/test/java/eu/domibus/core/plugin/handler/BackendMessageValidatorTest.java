@@ -18,6 +18,7 @@ import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.pmode.validation.validators.MessagePropertyValidator;
 import eu.domibus.core.pmode.validation.validators.PropertyProfileValidator;
 import eu.domibus.core.util.DomibusStringUtilImpl;
+import eu.domibus.ext.services.AttachmentReferenceValidationExtService;
 import eu.domibus.messaging.DuplicateMessageException;
 import eu.domibus.plugin.Submission;
 import mockit.Expectations;
@@ -83,6 +84,9 @@ class BackendMessageValidatorTest {
 
     @Injectable
     private DomibusPayloadManagerSpiProviderImpl domibusPayloadManagerSpiProvider;
+
+    @Injectable
+    private AttachmentReferenceValidationExtService attachmentReferenceValidationService;
 
     @Test
     void validateMessageId() throws Exception {

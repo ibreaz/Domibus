@@ -209,8 +209,8 @@ public class CsvServiceImplTest {
         List<MessageLogInfo> result = new ArrayList<>();
         MessageLogInfo messageLog = new MessageLogInfo(1L, "messageId", 1L, 1L, 1L,
                 date, date, 1, 5, date, 1L,
-                "conversationId", 1L, 1L, "originalSender", "finalRecipient",
-                "refToMessageId", date, date, testMessage, false, false, 1L, 1L,
+                "conversationId", 1L, 1L, 1L, 1L, "originalSender", "finalRecipient",
+            "refToMessageId", date, date, testMessage, false, false, true, 1L, 1L,
                 "pluginType", 1L, date, date, date, date, ProcessingType.PUSH, "rsa", date);
         result.add(messageLog);
         return result;

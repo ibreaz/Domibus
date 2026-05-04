@@ -3,6 +3,7 @@ package eu.domibus.core.crypto;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.pki.CertificateService;
 import eu.domibus.api.pki.KeystorePersistenceService;
+import eu.domibus.api.pmode.PModeService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.converter.DomibusCoreMapper;
 import eu.domibus.core.crypto.spi.DomainCryptoServiceSpi;
@@ -35,24 +36,29 @@ public class DomainCryptoServiceFactory {
 
     protected Ebms3MessagingUserMessageDtoMapper ebms3MessagingUserMessageDtoMapper;
 
+    protected final PModeService pModeService;
+
     public DomainCryptoServiceFactory(Provider<List<DomainCryptoServiceSpi>> domainCryptoServiceSpiListProvider,
                                       DomibusPropertyProvider domibusPropertyProvider,
                                       CertificateService certificateService,
-                                      KeystorePersistenceService keystorePersistenceService, DomibusCoreMapper coreMapper,
-                                      Ebms3MessagingUserMessageDtoMapper ebms3MessagingUserMessageDtoMapper) {
+                                      KeystorePersistenceService keystorePersistenceService,
+                                      DomibusCoreMapper coreMapper,
+                                      Ebms3MessagingUserMessageDtoMapper ebms3MessagingUserMessageDtoMapper,
+                                      PModeService pModeService) {
         this.domainCryptoServiceSpiListProvider = domainCryptoServiceSpiListProvider;
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.certificateService = certificateService;
         this.keystorePersistenceService = keystorePersistenceService;
         this.coreMapper = coreMapper;
         this.ebms3MessagingUserMessageDtoMapper = ebms3MessagingUserMessageDtoMapper;
+        this.pModeService = pModeService;
     }
 
     public DomainCryptoServiceImpl domainCryptoService(Domain domain) {
         LOG.debug("Instantiating the certificate provider for domain [{}]", domain);
 
         final DomainCryptoServiceImpl bean = new DomainCryptoServiceImpl(domain, domainCryptoServiceSpiListProvider.get(),
-                domibusPropertyProvider, certificateService, keystorePersistenceService, coreMapper, ebms3MessagingUserMessageDtoMapper);
+                domibusPropertyProvider, certificateService, keystorePersistenceService, coreMapper, ebms3MessagingUserMessageDtoMapper, pModeService);
         bean.init();
         return bean;
     }

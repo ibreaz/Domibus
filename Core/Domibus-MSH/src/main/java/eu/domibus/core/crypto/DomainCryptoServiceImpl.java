@@ -6,6 +6,7 @@ import eu.domibus.api.ebms3.model.Ebms3Messaging;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.pki.*;
+import eu.domibus.api.pmode.PModeService;
 import eu.domibus.api.pmode.ValidationIssue;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.SecurityProfile;
@@ -18,9 +19,12 @@ import eu.domibus.core.crypto.spi.*;
 import eu.domibus.core.crypto.spi.model.AuthenticationError;
 import eu.domibus.core.crypto.spi.model.AuthenticationException;
 import eu.domibus.core.crypto.spi.model.KeyStoreContentInfoDTO;
+import eu.domibus.core.crypto.spi.model.UserMessagePmodeData;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.message.mapper.Ebms3MessagingUserMessageDtoMapper;
+import eu.domibus.ext.domain.PartyIdDTO;
 import eu.domibus.ext.domain.SecurityProfileDTO;
+import eu.domibus.ext.domain.ServiceDTO;
 import eu.domibus.ext.domain.UserMessageDTO;
 import eu.domibus.ext.domain.ValidationIssueDTO;
 import eu.domibus.logging.DomibusLogger;
@@ -74,13 +78,16 @@ public class DomainCryptoServiceImpl implements DomainCryptoService {
 
     protected Ebms3MessagingUserMessageDtoMapper ebms3MessagingUserMessageDtoMapper;
 
+    protected final PModeService pModeService;
+
     public DomainCryptoServiceImpl(Domain domain,
                                    List<DomainCryptoServiceSpi> domainCryptoServiceSpiList,
                                    DomibusPropertyProvider domibusPropertyProvider,
                                    CertificateService certificateService,
                                    KeystorePersistenceService keystorePersistenceService,
                                    DomibusCoreMapper coreMapper,
-                                   Ebms3MessagingUserMessageDtoMapper ebms3MessagingUserMessageDtoMapper) {
+                                   Ebms3MessagingUserMessageDtoMapper ebms3MessagingUserMessageDtoMapper,
+                                   PModeService pModeService) {
         this.domain = domain;
         this.domainCryptoServiceSpiList = domainCryptoServiceSpiList;
         this.domibusPropertyProvider = domibusPropertyProvider;
@@ -88,6 +95,7 @@ public class DomainCryptoServiceImpl implements DomainCryptoService {
         this.keystorePersistenceService = keystorePersistenceService;
         this.coreMapper = coreMapper;
         this.ebms3MessagingUserMessageDtoMapper = ebms3MessagingUserMessageDtoMapper;
+        this.pModeService = pModeService;
     }
 
     public void init() {
@@ -166,8 +174,10 @@ public class DomainCryptoServiceImpl implements DomainCryptoService {
             securityProfileDTO = coreMapper.securityProfileApiToDTO(securityProfile);
         }
 
+        UserMessagePmodeData userMessagePmodeData = resolveUserMessagePmodeData(userMessageDTO);
+
         try {
-            //we need to call both methods below because we don't know which one is implemented by the custom implementation
+            //we need to call all the methods below because we don't know which one is implemented by the custom implementation
 
             //we call the method which existed initially
             LOG.debug("Verifying trust");
@@ -176,6 +186,10 @@ public class DomainCryptoServiceImpl implements DomainCryptoService {
             //we need to call this method which was added later with an extra UserMessageDTO and SecurityProfileDTO parameters
             LOG.debug("Verifying trust using an extra parameters UserMessageDTO and SecurityProfileDTO");
             iamProvider.verifyTrust(certs, enableRevocation, subjectCertConstraints, issuerCertConstraints, userMessageDTO, securityProfileDTO);
+
+            //we need to call this method which was added later with an extra UserMessagePmodeData parameter
+            LOG.debug("Verifying trust using extra parameters UserMessageDTO, SecurityProfileDTO and UserMessagePmodeData");
+            iamProvider.verifyTrust(certs, enableRevocation, subjectCertConstraints, issuerCertConstraints, userMessageDTO, securityProfileDTO, userMessagePmodeData);
         } catch (AuthenticationException e) {
             if (e.getCause() != null) {
                 throw e;
@@ -358,6 +372,34 @@ public class DomainCryptoServiceImpl implements DomainCryptoService {
     @Override
     public void refreshTrustedLists() {
         iamProvider.refreshTrustedLists();
+    }
+
+    protected UserMessagePmodeData resolveUserMessagePmodeData(UserMessageDTO userMessageDTO) {
+        if (userMessageDTO == null || userMessageDTO.getCollaborationInfo() == null) {
+            LOG.debug("UserMessageDTO or its collaboration info is null, skipping UserMessagePmodeData resolution");
+            return null;
+        }
+        String serviceName = null;
+        String actionName = null;
+        String partyName = null;
+        try {
+            final ServiceDTO service = userMessageDTO.getCollaborationInfo().getService();
+            if (service != null) {
+                serviceName = pModeService.findServiceName(service.getValue(), service.getType());
+            }
+            actionName = pModeService.findActionName(userMessageDTO.getCollaborationInfo().getAction());
+            if (userMessageDTO.getPartyInfo() != null && userMessageDTO.getPartyInfo().getFrom() != null) {
+                for (PartyIdDTO partyIdDTO : userMessageDTO.getPartyInfo().getFrom().getPartyId()) {
+                    partyName = pModeService.findPartyName(partyIdDTO.getValue(), partyIdDTO.getType());
+                    if (StringUtils.isNotEmpty(partyName)) {
+                        break;
+                    }
+                }
+            }
+        } catch (Exception e) {
+            LOG.warn("Could not resolve UserMessagePmodeData for verifyTrust", e);
+        }
+        return new UserMessagePmodeData(serviceName, actionName, partyName);
     }
 
     protected void getIAMProvider() {

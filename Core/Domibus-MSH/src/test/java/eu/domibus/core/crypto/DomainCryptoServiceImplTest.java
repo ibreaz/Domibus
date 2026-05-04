@@ -2,6 +2,7 @@ package eu.domibus.core.crypto;
 
 import com.google.common.collect.Lists;
 import eu.domibus.api.pki.CertificateService;
+import eu.domibus.api.pmode.PModeService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.crypto.spi.DomainCryptoServiceSpi;
 import eu.domibus.core.crypto.spi.DomainSpi;
@@ -32,6 +33,9 @@ public class DomainCryptoServiceImplTest {
 
     @Mock
     private CertificateService certificateService;
+
+    @Mock
+    private PModeService pModeService;
 
     @InjectMocks
     private DomainCryptoServiceImpl domainCryptoService;

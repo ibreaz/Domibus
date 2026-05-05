@@ -21,6 +21,8 @@ import eu.domibus.core.ebms3.sender.client.MSHDispatcher;
 import eu.domibus.core.error.ErrorLogDao;
 import eu.domibus.core.message.MessageStatusDao;
 import eu.domibus.core.message.MessagesLogServiceImpl;
+import eu.domibus.core.message.attempt.MessageAttemptDao;
+import eu.domibus.core.message.attempt.MessageAttemptEntity;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.message.reliability.ReliabilityChecker;
@@ -48,6 +50,8 @@ import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.xml.sax.SAXException;
 
+import jakarta.activation.DataHandler;
+import jakarta.mail.util.ByteArrayDataSource;
 import javax.xml.parsers.ParserConfigurationException;
 import jakarta.xml.soap.SOAPException;
 import jakarta.xml.soap.SOAPMessage;
@@ -113,6 +117,9 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
 
     @Autowired
     ErrorLogDao errorLogDao;
+
+    @Autowired
+    MessageAttemptDao messageAttemptDao;
 
     @Autowired
     protected MessageStatusDao messageStatusDao;
@@ -565,6 +572,55 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
         MessagingProcessingException messagingProcessingException = Assertions.assertThrows(MessagingProcessingException.class,
                 () -> messageSubmitter.submitMessage(submission, BackendConnectorMock.BACKEND_CONNECTOR_NAME));
         Assertions.assertTrue(messagingProcessingException.getMessage().contains("No matching dynamic discovery processes found for message."));
+    }
+
+    @Test
+    void submitWithInvalidInBodyXmlPayload() throws Exception {
+        savedJmsManagerField = itTestsService.prepareMocksForSendingMessage("validAS4Response.xml", "123", ReliabilityChecker.CheckResult.OK);
+
+        Submission submission = submissionUtil.createSubmission();
+        submission.setProcessingType(ProcessingType.PUSH);
+
+        Submission.Payload originalPayload = submission.getPayloads().iterator().next();
+        submission.getPayloads().clear();
+        submission.addPayload(new Submission.Payload(
+                originalPayload.getContentId(),
+                new DataHandler(new ByteArrayDataSource("<invoice><broken>".getBytes(), "text/xml")),
+                originalPayload.getPayloadProperties(),
+                true,
+                originalPayload.getDescription(),
+                originalPayload.getSchemaLocation()));
+
+        uploadPMode();
+        domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, "true");
+
+        MessageSubmitResult submitResult = messageSubmitter.submitMessage(submission, BackendConnectorMock.BACKEND_CONNECTOR_NAME);
+
+        try {
+            UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(submitResult.getMessageEntityId());
+            userMessageLog.setMessageStatus(messageStatusDao.findOrCreate(MessageStatus.SEND_ENQUEUED));
+
+            messageSenderListener.onMessage(itTestsService.getActiveMQTextMessage("default", submitResult.getMessageEntityId() + "", submitResult.getAs4MessageId()));
+
+            domainContextProvider.setCurrentDomainWithValidation("default");
+
+            UserMessageLog updatedUserMessageLog = userMessageLogDao.findByEntityId(submitResult.getMessageEntityId());
+            Assertions.assertEquals(MessageStatus.WAITING_FOR_RETRY, updatedUserMessageLog.getMessageStatus());
+
+            List<MessageAttemptEntity> attempts = messageAttemptDao.findByMessageId(submitResult.getAs4MessageId(), MSHRole.SENDING);
+            Assertions.assertTrue(attempts.stream().anyMatch(attempt ->
+                    attempt.getStatus() == eu.domibus.api.message.attempt.MessageAttemptStatus.ERROR &&
+                            attempt.getError() != null &&
+                            attempt.getError().contains("Payload in body must be valid XML")));
+
+                Mockito.verify(backendConnector, Mockito.atLeastOnce()).messageStatusChanged(Mockito.argThat(event ->
+                    event != null &&
+                        submitResult.getAs4MessageId().equals(event.getMessageId()) &&
+                        event.getToStatus() == eu.domibus.common.MessageStatus.WAITING_FOR_RETRY));
+        } finally {
+            itTestsService.resetBackJmsManager(savedJmsManagerField);
+            itTestsService.deleteAllMessages(submitResult.getAs4MessageId());
+        }
     }
 
     /**

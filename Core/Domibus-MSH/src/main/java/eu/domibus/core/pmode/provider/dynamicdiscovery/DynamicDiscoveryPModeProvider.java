@@ -261,10 +261,9 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
                     .cause(pme)
                     .build();
         } catch (final EbMS3Exception e) {
-            LOG.debug("Error while finding UserMessageExchangeContext", e);
-
             String message = StringUtils.defaultIfBlank(logMessage, "pModeKey/" + (mshRole == MSHRole.SENDING ? "receiver" : "sender") + " not found");
             if (useDynamicDiscovery()) {
+                LOG.debug("Error while finding UserMessageExchangeContext before dynamic discovery", e);
                 LOG.info(message + ", starting the dynamic discovery process: [{}]", e.getMessage());
                 doDynamicDiscovery(userMessage, mshRole, processingType, dynamicDiscoveryValueSource);
             } else {

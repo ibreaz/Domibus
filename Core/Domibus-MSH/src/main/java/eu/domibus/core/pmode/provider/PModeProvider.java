@@ -346,20 +346,23 @@ public abstract class PModeProvider {
     protected String findParty(UserMessage userMessage, boolean isSenderParty) throws EbMS3Exception {
         String partyIdPath;
         String partyRole;
-        DomibusMessageCode messageCode;
+        DomibusMessageCode successMessageCode;
+        DomibusMessageCode errorMessageCode;
         String errorMessage;
         PartyId partyId;
 
         if (isSenderParty) {
             partyIdPath = "PartyInfo/From/PartyId";
             partyRole = "Sender";
-            messageCode = DomibusMessageCode.BUS_SENDER_PARTY_ID_FOUND;
+            successMessageCode = DomibusMessageCode.BUS_SENDER_PARTY_ID_FOUND;
+            errorMessageCode = DomibusMessageCode.BUS_SENDER_PARTY_ID_NOT_FOUND;
             errorMessage = "Mandatory field From PartyId is not provided.";
             partyId = userMessage.getPartyInfo().getFrom().getFromPartyId();
         } else {
             partyIdPath = "PartyInfo/To/PartyId";
             partyRole = "Receiver";
-            messageCode = DomibusMessageCode.BUS_RECEIVER_PARTY_ID_FOUND;
+            successMessageCode = DomibusMessageCode.BUS_RECEIVER_PARTY_ID_FOUND;
+            errorMessageCode = DomibusMessageCode.BUS_RECEIVER_PARTY_ID_NOT_FOUND;
             errorMessage = "Mandatory field To PartyId is not provided.";
             partyId = userMessage.getPartyInfo().getTo().getToPartyId();
         }
@@ -373,9 +376,9 @@ public abstract class PModeProvider {
         String party;
         try {
             party = findPartyName(partyId);
-            LOG.businessInfo(messageCode, party, partyId);
+            LOG.businessInfo(successMessageCode, party, partyId);
         } catch (EbMS3Exception exc) {
-            LOG.businessError(messageCode, partyId);
+            LOG.businessError(errorMessageCode, partyId);
             exc.setErrorDetail(partyRole + " party could not be found for the value  " + partyId);
             throw exc;
         }

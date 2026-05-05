@@ -397,6 +397,9 @@ public class CorePropertyMetadataManagerImpl implements DomibusPropertyMetadataM
             new DomibusPropertyMetadata(DOMIBUS_MESSAGES_STUCK_MAX_COUNT, Type.NUMERIC, Usage.DOMAIN, true),
             new DomibusPropertyMetadata(DOMIBUS_MESSAGE_NOTIFY_RESPONSE_SENT_MIN_DELAY, Type.NUMERIC, Usage.DOMAIN, true),
             new DomibusPropertyMetadata(DOMIBUS_MESSAGE_NOTIFY_RESPONSE_SENT_MAX_DELAY, Type.NUMERIC, Usage.DOMAIN, true),
+
+            new DomibusPropertyMetadata(DOMIBUS_DISPATCH_ASYNC_ENABLED, Type.BOOLEAN, Usage.DOMAIN, true),
+
     }).collect(Collectors.toMap(x -> x.getName(), x -> x));
 
     /**

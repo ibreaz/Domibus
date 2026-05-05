@@ -2,6 +2,7 @@ package eu.domibus.core.ebms3.sender.interceptor;
 
 import eu.domibus.api.pmode.PModeConstants;
 import eu.domibus.api.property.DomibusConfigurationService;
+import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.Party;
@@ -38,6 +39,9 @@ public class SetPolicyOutInterceptor extends AbstractSoapInterceptor {
 
     @Autowired
     private PModeProvider pModeProvider;
+
+    @Autowired
+    private DomibusPropertyProvider domibusPropertyProvider;
 
     @Autowired
     private PolicyService policyService;

@@ -5,6 +5,7 @@ import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.message.validation.UserMessageValidatorSpiService;
+import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.api.util.TsidUtil;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.core.ebms3.EbMS3Exception;
@@ -86,6 +87,12 @@ public class PartInfoServiceImplTest {
     @Injectable
     protected UserMessageValidatorSpiService userMessageValidatorSpiService;
 
+    @Injectable
+    protected XMLUtil xmlUtil;
+
+    @Injectable
+    protected FileServiceUtil fileServiceUtil;
+    
     @Test
     void getPayloadFolder() {
         long databasePartitionHighValue = 717316581557796723L;

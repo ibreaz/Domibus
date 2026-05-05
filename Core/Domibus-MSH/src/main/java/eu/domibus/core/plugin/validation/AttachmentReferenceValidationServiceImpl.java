@@ -1,5 +1,7 @@
 package eu.domibus.core.plugin.validation;
 
+import eu.domibus.logging.DomibusLogger;
+import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.ext.services.AttachmentReferenceValidationExtService;
 import eu.domibus.plugin.Submission;
 import eu.domibus.plugin.validation.SubmissionValidationException;
@@ -18,6 +20,8 @@ import java.util.Set;
 @Service
 public class AttachmentReferenceValidationServiceImpl implements AttachmentReferenceValidationExtService {
 
+    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(AttachmentReferenceValidationServiceImpl.class);
+
     private static final String FILE_PROTOCOL = "file";
     private static final String FILE_SCHEME_PREFIX = FILE_PROTOCOL + ":";
     private static final String CANONICAL_FILE_URI_PREFIX = "file:///";
@@ -25,6 +29,7 @@ public class AttachmentReferenceValidationServiceImpl implements AttachmentRefer
     @Override
     public void validateUniqueAttachmentContentIds(Collection<String> contentIds) throws SubmissionValidationException {
         if (contentIds == null) {
+            LOG.debug("Skipping unique attachment content_id validation because contentIds collection is null");
             return;
         }
 
@@ -39,7 +44,17 @@ public class AttachmentReferenceValidationServiceImpl implements AttachmentRefer
 
     @Override
     public void validateAttachmentReference(String contentId, String contentRef) throws SubmissionValidationException {
-        if (StringUtils.isBlank(contentRef) || !StringUtils.startsWithIgnoreCase(contentRef, FILE_SCHEME_PREFIX)) {
+        if (contentRef == null) {
+            LOG.debug("Skipping attachment reference validation for contentId [{}] because contentRef is null", contentId);
+            return;
+        }
+
+        if (StringUtils.isBlank(contentRef)) {
+            throw invalidAttachmentReference(contentId, contentRef, null);
+        }
+
+        if (!StringUtils.startsWithIgnoreCase(contentRef, FILE_SCHEME_PREFIX)) {
+            LOG.debug("Skipping attachment reference URI validation for contentId [{}] because contentRef [{}] is not a file URI", contentId, contentRef);
             return;
         }
 
@@ -51,6 +66,7 @@ public class AttachmentReferenceValidationServiceImpl implements AttachmentRefer
         }
 
         if (!FILE_PROTOCOL.equalsIgnoreCase(url.getProtocol())) {
+            LOG.debug("Skipping attachment reference URI validation for contentId [{}] because protocol [{}] is not [{}]", contentId, url.getProtocol(), FILE_PROTOCOL);
             return;
         }
 
@@ -75,7 +91,13 @@ public class AttachmentReferenceValidationServiceImpl implements AttachmentRefer
 
     @Override
     public void validateSubmissionPayloadReferences(Submission submission) throws SubmissionValidationException {
-        if (submission == null || submission.getPayloads() == null) {
+        if (submission == null) {
+            LOG.debug("Skipping submission payload reference validation because submission is null");
+            return;
+        }
+
+        if (submission.getPayloads() == null) {
+            LOG.debug("Skipping submission payload reference validation because submission payloads are null");
             return;
         }
 

@@ -7,6 +7,7 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.message.validation.UserMessageValidatorSpiService;
 import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.api.util.TsidUtil;
+import eu.domibus.api.util.xml.XMLUtil;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;

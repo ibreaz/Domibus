@@ -69,4 +69,12 @@ public class FileServiceUtilImplTest {
         Assertions.assertEquals(BASE_FILE_NAME, sanitizedFileName);
     }
 
+    @Test
+    public void test_isXmlMimeType() {
+        Assertions.assertTrue(fileServiceUtil.isXmlMimeType("text/xml"));
+        Assertions.assertTrue(fileServiceUtil.isXmlMimeType("application/soap+xml"));
+        Assertions.assertFalse(fileServiceUtil.isXmlMimeType("application/pdf"));
+        Assertions.assertFalse(fileServiceUtil.isXmlMimeType(" "));
+    }
+
 }

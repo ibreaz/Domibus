@@ -129,4 +129,11 @@ public class MetricsConfiguration {
         }
     }
 
+    @Bean
+    public AsyncAppenderMonitorRegistrar asyncAppenderMonitorRegistrar() {
+        AsyncAppenderMonitorRegistrar registrar = new AsyncAppenderMonitorRegistrar();
+        registrar.register();
+        return registrar;
+    }
+
 }

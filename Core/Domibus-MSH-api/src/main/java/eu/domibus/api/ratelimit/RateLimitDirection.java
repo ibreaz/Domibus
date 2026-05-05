@@ -2,10 +2,10 @@ package eu.domibus.api.ratelimit;
 
 /**
  * Rate limiter enforcement point.
- * */
+ */
 public enum RateLimitDirection {
+    SUBMISSION("submission"),
     SENDING("sending"),
-    DISPATCHER("dispatcher"),
     RECEIVING("receiving");
 
     private final String key;

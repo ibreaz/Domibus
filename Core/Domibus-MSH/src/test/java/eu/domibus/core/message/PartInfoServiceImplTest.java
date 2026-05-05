@@ -6,6 +6,7 @@ import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.message.validation.UserMessageValidatorSpiService;
 import eu.domibus.api.util.TsidUtil;
+import eu.domibus.api.util.xml.XMLUtil;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
@@ -85,6 +86,9 @@ public class PartInfoServiceImplTest {
 
     @Injectable
     protected UserMessageValidatorSpiService userMessageValidatorSpiService;
+
+    @Injectable
+    protected XMLUtil xmlUtil;
 
     @Test
     void getPayloadFolder() {

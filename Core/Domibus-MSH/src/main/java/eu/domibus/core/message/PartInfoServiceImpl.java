@@ -12,6 +12,8 @@ import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.payload.encryption.PayloadEncryptionService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.spring.SpringContextProvider;
+import eu.domibus.api.util.xml.XMLUtil;
+import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.api.message.validation.UserMessageValidatorSpiService;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.LegConfiguration;
@@ -50,8 +52,11 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.zip.GZIPInputStream;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import javax.xml.stream.XMLStreamException;
+import javax.xml.stream.XMLStreamReader;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_SPLIT_AND_JOIN_PAYLOADS_SCHEDULE_THRESHOLD;
 
@@ -86,6 +91,8 @@ public class PartInfoServiceImpl implements PartInfoService {
     private final ErrorLogService errorLogService;
     private final PartInfoNotificationHelper partInfoNotificationHelper;
     private final UserMessageValidatorSpiService userMessageValidatorSpiService;
+    private final XMLUtil xmlUtil;
+    private final FileServiceUtil fileServiceUtil;
 
     public PartInfoServiceImpl(
             PartInfoDao partInfoDao,
@@ -101,7 +108,9 @@ public class PartInfoServiceImpl implements PartInfoService {
             UserMessageLogDefaultService userMessageLogService,
             ErrorLogService errorLogService,
             PartInfoNotificationHelper partInfoNotificationHelper,
-            UserMessageValidatorSpiService userMessageValidatorSpiService) {
+            UserMessageValidatorSpiService userMessageValidatorSpiService,
+            XMLUtil xmlUtil,
+            FileServiceUtil fileServiceUtil) {
         this.partInfoDao = partInfoDao;
         this.domainContextProvider = domainContextProvider;
         this.domibusPropertyProvider = domibusPropertyProvider;
@@ -116,6 +125,8 @@ public class PartInfoServiceImpl implements PartInfoService {
         this.errorLogService = errorLogService;
         this.partInfoNotificationHelper = partInfoNotificationHelper;
         this.userMessageValidatorSpiService = userMessageValidatorSpiService;
+        this.xmlUtil = xmlUtil;
+        this.fileServiceUtil = fileServiceUtil;
     }
 
     @Override
@@ -362,6 +373,46 @@ public class PartInfoServiceImpl implements PartInfoService {
         createPayloadDataHandler(partInfo, dataSource);
     }
 
+    private boolean requiresEarlyXmlValidation(PayloadType payloadType) {
+        return payloadType == PayloadType.REFERENCE || payloadType == PayloadType.MANUAL_UPLOAD;
+    }
+
+    private void validateStoredXmlPayloadForSend(PartInfo partInfo, PayloadType payloadType, LegConfiguration legConfiguration) {
+        if (!requiresEarlyXmlValidation(payloadType) || !fileServiceUtil.isXmlMimeType(partInfo.getMime())) {
+            return;
+        }
+
+        // Validate the same stored/reloaded representation that the send path will sign.
+        loadBinaryData(partInfo);
+        if (partInfo.getPayloadDatahandler() == null) {
+            throw new DomibusPayloadException(String.format(
+                    "Payload [%s] is declared as [%s] but its stored content is not available for XML validation",
+                    partInfo.getHref(), partInfo.getMime()));
+        }
+
+        try (InputStream rawPayloadStream = partInfo.getPayloadDatahandler().getInputStream();
+             InputStream payloadStream = shouldDecompressForXmlValidation(partInfo, legConfiguration)
+                     ? new GZIPInputStream(rawPayloadStream)
+                     : rawPayloadStream) {
+            XMLStreamReader streamReader = xmlUtil.getXmlInputFactory().createXMLStreamReader(payloadStream);
+            try {
+                while (streamReader.hasNext()) {
+                    streamReader.next();
+                }
+            } finally {
+                streamReader.close();
+            }
+        } catch (XMLStreamException | IOException e) {
+            throw new DomibusPayloadException(String.format(
+                    "Payload [%s] is declared as [%s] but content is not well-formed XML",
+                    partInfo.getHref(), partInfo.getMime()), e);
+        }
+    }
+
+    private boolean shouldDecompressForXmlValidation(PartInfo partInfo, LegConfiguration legConfiguration) {
+        return legConfiguration != null && legConfiguration.isCompressPayloads() && BooleanUtils.isNotTrue(partInfo.getCompressed());
+    }
+
     @Override
     public void deleteAllPayloadFromFileSystem(List<DatabasePartition> toDeletePartition) {
         LOG.debug("delete All Payload From partitions [{}] present in the File System", toDeletePartition);
@@ -571,6 +622,7 @@ public class PartInfoServiceImpl implements PartInfoService {
                     messageEntityId,
                     cid);
             payloadPersistence.storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, pluginPayloadType);
+            validateStoredXmlPayloadForSend(partInfo, payloadType, legConfiguration);
 
             PayloadProcessingSupport.apply(partInfo, payloadType, PayloadProcessingState.COMPLETED);
 
@@ -615,7 +667,7 @@ public class PartInfoServiceImpl implements PartInfoService {
 
         boolean skipFailureTransition = applyFailedStateWithGuard(partInfo, payloadType, messageEntityId, cid, exception.getMessage());
         if (!skipFailureTransition) {
-            createUploadFailureEvidence(userMessage, userMessageLog, legConfiguration, messageEntityId, cid, exception.getMessage());
+            createPayloadFailureEvidence(userMessage, userMessageLog, legConfiguration, payloadType, messageEntityId, cid, exception.getMessage());
         }
     }
 
@@ -638,26 +690,28 @@ public class PartInfoServiceImpl implements PartInfoService {
         return false;
     }
 
-    private void createUploadFailureEvidence(UserMessage userMessage,
-                                             UserMessageLog userMessageLog,
-                                             LegConfiguration legConfiguration,
-                                             Long messageEntityId,
-                                             String cid,
-                                             String errorMessage) {
+    private void createPayloadFailureEvidence(UserMessage userMessage,
+                                              UserMessageLog userMessageLog,
+                                              LegConfiguration legConfiguration,
+                                              PayloadType payloadType,
+                                              Long messageEntityId,
+                                              String cid,
+                                              String errorMessage) {
         try {
             if (userMessageLog == null) {
                 return;
             }
 
-            String errorDetail = String.format("Failed to upload attachment [contentId=%s]: %s", cid, errorMessage);
+            String operation = payloadType == PayloadType.REFERENCE ? "download" : "upload";
+            String errorDetail = String.format("Failed to %s attachment [contentId=%s]: %s", operation, cid, errorMessage);
             errorLogService.createErrorLog(userMessage.getMessageId(), ErrorCode.EBMS_0004, errorDetail,
                     userMessageLog.getMshRole().getRole(), userMessage);
 
             boolean asyncNotif = legConfiguration != null && BooleanUtils.toBoolean(legConfiguration.isAsyncNotification());
-            partInfoNotificationHelper.sendPayloadUploadFailedEvent(userMessage, cid, userMessageLog.getBackend(), errorMessage, asyncNotif);
+            partInfoNotificationHelper.sendPayloadProcessingFailedEvent(userMessage, cid, payloadType, userMessageLog.getBackend(), errorMessage, asyncNotif);
         } catch (RuntimeException ex) {
-            LOG.warn("Failed to create error log entry for upload failure of messageEntityId=[{}], cid=[{}]: {}",
-                    messageEntityId, cid, ex.getMessage());
+            LOG.warn("Failed to create error log entry for payloadType=[{}] failure of messageEntityId=[{}], cid=[{}]: {}",
+                    payloadType, messageEntityId, cid, ex.getMessage());
         }
     }
 

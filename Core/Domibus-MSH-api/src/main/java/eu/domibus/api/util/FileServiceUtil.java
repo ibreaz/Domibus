@@ -26,6 +26,11 @@ public interface FileServiceUtil {
      */
     String getExtension(String mime);
 
+    /**
+     * Returns true when the MIME type identifies XML content.
+     */
+    boolean isXmlMimeType(String mimeType);
+
     byte[] getContentFromFile(String location, String name) throws IOException;
 
     /**

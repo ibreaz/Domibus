@@ -85,12 +85,12 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
                                             String certificateCn,
                                             X509Certificate x509Certificate,
                                             DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
-        dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(finalRecipientValue, finalRecipientUrl, partyName, partyType, partyProcessNames, certificateCn, x509Certificate, dynamicDiscoveryValueSource);
-
         if (finalRecipientValue == null) {
             LOG.debug("Final recipient value is null for party [{}] when using Dynamic Discovery Value Source [{}]. Skipping final recipient URL [{}] caching in afterDynamicDiscoveryLookup", partyName, dynamicDiscoveryValueSource, finalRecipientUrl);
             return;
         }
+
+        dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(finalRecipientValue, finalRecipientUrl, partyName, partyType, partyProcessNames, certificateCn, x509Certificate, dynamicDiscoveryValueSource);
 
         //update the final recipient URL cache
         finalRecipientAccessPointUrls.put(finalRecipientValue, finalRecipientUrl);

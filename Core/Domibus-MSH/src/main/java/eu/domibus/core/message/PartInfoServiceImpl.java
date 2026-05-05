@@ -13,6 +13,7 @@ import eu.domibus.api.payload.encryption.PayloadEncryptionService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.spring.SpringContextProvider;
 import eu.domibus.api.util.xml.XMLUtil;
+import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.api.message.validation.UserMessageValidatorSpiService;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.LegConfiguration;
@@ -91,6 +92,7 @@ public class PartInfoServiceImpl implements PartInfoService {
     private final PartInfoNotificationHelper partInfoNotificationHelper;
     private final UserMessageValidatorSpiService userMessageValidatorSpiService;
     private final XMLUtil xmlUtil;
+    private final FileServiceUtil fileServiceUtil;
 
     public PartInfoServiceImpl(
             PartInfoDao partInfoDao,
@@ -107,7 +109,8 @@ public class PartInfoServiceImpl implements PartInfoService {
             ErrorLogService errorLogService,
             PartInfoNotificationHelper partInfoNotificationHelper,
             UserMessageValidatorSpiService userMessageValidatorSpiService,
-            XMLUtil xmlUtil) {
+            XMLUtil xmlUtil,
+            FileServiceUtil fileServiceUtil) {
         this.partInfoDao = partInfoDao;
         this.domainContextProvider = domainContextProvider;
         this.domibusPropertyProvider = domibusPropertyProvider;
@@ -123,6 +126,7 @@ public class PartInfoServiceImpl implements PartInfoService {
         this.partInfoNotificationHelper = partInfoNotificationHelper;
         this.userMessageValidatorSpiService = userMessageValidatorSpiService;
         this.xmlUtil = xmlUtil;
+        this.fileServiceUtil = fileServiceUtil;
     }
 
     @Override
@@ -369,20 +373,12 @@ public class PartInfoServiceImpl implements PartInfoService {
         createPayloadDataHandler(partInfo, dataSource);
     }
 
-    private boolean isXmlMimeType(String mimeType) {
-        if (StringUtils.isBlank(mimeType)) {
-            return false;
-        }
-        String normalizedMimeType = mimeType.toLowerCase();
-        return normalizedMimeType.contains("xml") || normalizedMimeType.contains("+xml");
-    }
-
     private boolean requiresEarlyXmlValidation(PayloadType payloadType) {
         return payloadType == PayloadType.REFERENCE || payloadType == PayloadType.MANUAL_UPLOAD;
     }
 
     private void validateStoredXmlPayloadForSend(PartInfo partInfo, PayloadType payloadType, LegConfiguration legConfiguration) {
-        if (!requiresEarlyXmlValidation(payloadType) || !isXmlMimeType(partInfo.getMime())) {
+        if (!requiresEarlyXmlValidation(payloadType) || !fileServiceUtil.isXmlMimeType(partInfo.getMime())) {
             return;
         }
 

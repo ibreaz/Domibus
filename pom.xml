@@ -198,7 +198,6 @@
         <jackson-annotations.version>2.21</jackson-annotations.version>
         <jackson-databind-nullable.version>0.2.10</jackson-databind-nullable.version>
 
-
         <skip.license.copy>true</skip.license.copy>
     </properties>
 
@@ -1774,10 +1773,13 @@
                             |Eclipse Public License 1.0
                         </licenseMerge>
                         <licenseMerge>EDL-1.0
+                            |EDL 1.0
                             |Eclipse Distribution License - v 1.0
                             |Eclipse Distribution License v. 1.0
                         </licenseMerge>
                         <licenseMerge>EPL-2.0
+                            |Eclipse Public License 2.0
+                            |Eclipse Public License v. 2.0
                             |EPL 2.0
                             |Eclipse Public License - v 2.0
                             |Eclipse Public License v2.0
@@ -1793,6 +1795,7 @@
                             |CDDL 1.1
                         </licenseMerge>
                         <licenseMerge>CDDL+GPLv2-with-classpath-exception
+                            |GNU General Public License, version 2 with the GNU Classpath Exception
                             |CDDL + GPLv2 with classpath exception
                             |CDDL/GPLv2+CE
                             |GPL2 w/ CPE
@@ -2077,28 +2080,19 @@
                             <licenseName>eupl-1.2</licenseName>
                             <licenseResolver>${project.baseUri}license</licenseResolver>
                             <organizationName>European Commission</organizationName>
-                            <inceptionYear>2025</inceptionYear>
+                            <inceptionYear>2024</inceptionYear>
+
                             <extendedInfo>true</extendedInfo>
                             <cleanLicensesOutputDirectory>false</cleanLicensesOutputDirectory>
                             <removeOrphanLicenseFiles>true</removeOrphanLicenseFiles>
                             <excludedGroups>^(eu.domibus.*)|(eu.europa.ec.digit.commons.*)|(com.smartbear.*)
                             </excludedGroups>
-                            <excludedModules>domibus-msh-test,domibus-msh-test-common,domibus-default-ws-plugin-backend-ws-test</excludedModules>
-                            <excludedScopes>system,test,provided</excludedScopes>
-                            <includeTransitiveDependencies>true</includeTransitiveDependencies>
-                            <excludeTransitiveDependencies>false</excludeTransitiveDependencies>
+                            <excludeTransitiveDependencies>true</excludeTransitiveDependencies>
+                            <excludedScopes>system,test,provided,runtime</excludedScopes>
+                            <includeTransitiveDependencies>false</includeTransitiveDependencies>
                             <sortArtifactByName>true</sortArtifactByName>
                             <overrideUrl>${project.baseUri}license/override-THIRD-PARTY.properties</overrideUrl>
                             <licenseMerges>
-                                <licenseMerge>
-                                    BSD-2-Clause
-                                    |The BSD 2-Clause License
-                                    |BSD 3-clause New License
-                                </licenseMerge>
-                                <licenseMerge>
-                                    CPL
-                                    |common public license 1
-                                </licenseMerge>
                                 <licenseMerge>
                                     MPL-1.1
                                     |MPL 1.1
@@ -2108,8 +2102,6 @@
                                     |MPL 2.0
                                 </licenseMerge>
                                 <licenseMerge>Apache-2.0
-                                    |Apache License Version 2.0
-                                    |Apache License, version 2.0
                                     |Apache License, Version 2.0
                                     |Apache Software Licenses
                                     |Apache Software License - Version 2.0
@@ -2117,7 +2109,6 @@
                                     |Apache 2.0
                                     |Apache License
                                     |The Apache Software License, Version 2.0
-                                    |The Apache Software License, version 2.0
                                     |Apache Public License 2.0
                                     |Apache 2
                                     |The Apache License, Version 2.0
@@ -2133,7 +2124,6 @@
                                     |Eclipse Public License 1.0
                                 </licenseMerge>
                                 <licenseMerge>EDL-1.0
-                                    |EDL 1.0
                                     |Eclipse Distribution License - v 1.0
                                     |Eclipse Distribution License v. 1.0
                                 </licenseMerge>
@@ -2141,8 +2131,6 @@
                                     |EPL 2.0
                                     |Eclipse Public License - v 2.0
                                     |Eclipse Public License v2.0
-                                    |Eclipse Public License v. 2.0
-                                    |Eclipse Public License 2.0
                                 </licenseMerge>
                                 <licenseMerge>BCL
                                     |Bouncy Castle Licence
@@ -2150,7 +2138,6 @@
                                 <licenseMerge>MIT
                                     |The MIT License
                                     |MIT License
-                                    |MIT-0
                                 </licenseMerge>
                                 <licenseMerge>CDDL+GPLv2
                                     |CDDL 1.1
@@ -2176,11 +2163,6 @@
                             <failOnMissing>true</failOnMissing>
                             <failOnBlacklist>true</failOnBlacklist>
                             <includedLicenses>
-                                BIL|
-                                jdom2|
-                                BSD-2-Clause|
-                                BSD-3-Clause|
-                                CPL|
                                 Apache-2.0|
                                 EPL-1.0|
                                 EDL-1.0|
@@ -2197,9 +2179,15 @@
                                 BCL|
                                 WTFPL|
                                 EUPL-1.2|
+                                BSD 3-clause New License|
                             </includedLicenses>
                             <useMissingFile>false</useMissingFile>
-                            <excludedArtifacts>spring-test|wiremock|mockito|junit-jupiter-api</excludedArtifacts>
+                            <excludeTransitiveDependencies>true</excludeTransitiveDependencies>
+                            <!--                            dynamic-discovery-client is ignored because of the SNAPSHOT version TODO 27/11/2024 5.2 : revert for release -->
+                            <!-- commons-ip2 has no license declared in its POM (LGPL-3.0) -->
+                            <excludedArtifacts>
+                                dynamic-discovery-client|spring-test|h2|wiremock|mockito|junit-jupiter-api|domibus-msh-test-common|commons-ip2
+                            </excludedArtifacts>
                             <excludedLicenses>
                                 <excludedLicense>Unknown license</excludedLicense>
                             </excludedLicenses>
@@ -2246,7 +2234,7 @@
                                             -->
                                             <name>IncludeLicenses</name>
                                             <value>
-                                                BIL,jdom2,BSD-2-Clause,BSD-3-Clause,CPL,Apache-2.0,BCL,CDDL+GPLv2,CDDL+GPLv2-with-classpath-exception,CDDL-1.0,EDL-1.0,EPL-1.0,EPL-2.0,GPL-2.0-or-later,LGPL-2.1+,LGPL-3.0,MIT,MPL-1.1,MPL-2.0,Plexus,WTFPL
+                                                Apache-2.0,BCL,CDDL+GPLv2,CDDL+GPLv2-with-classpath-exception,CDDL-1.0,EDL-1.0,EPL-1.0,EPL-2.0,GPL-2.0-or-later,LGPL-2.1+,LGPL-3.0,MIT,MPL-1.1,MPL-2.0,Plexus,WTFPL
                                             </value>
                                         </parameter>
                                     </parameters>
@@ -2290,12 +2278,12 @@
                                     <rules>
                                         <requireActiveProfile>
                                             <profiles>
-                                                weblogic-ecas,sample-configuration,weblogic,distribution,default-plugins
+                                                tomcat,sample-configuration,wildfly,distribution,default-plugins
                                             </profiles>
-<!--                                            database,UI presence are checked in Core-->
+                                            <!--                                            database,UI presence are checked in Core-->
                                             <all>true</all>
                                             <message>
-                                                override-licenses-process requires weblogic-ecas sample-configuration weblogic distribution default-plugins database UI
+                                                override-licenses-process requires tomcat sample-configuration wildfly distribution default-plugins database UI
                                             </message>
                                         </requireActiveProfile>
                                     </rules>
@@ -2307,50 +2295,6 @@
                         <artifactId>maven-antrun-plugin</artifactId>
                         <inherited>false</inherited>
                         <executions>
-                            <execution>
-                                <id>print-file</id>
-                                <phase>process-resources</phase>
-                                <goals>
-                                    <goal>run</goal>
-                                </goals>
-                                <configuration>
-                                    <target>
-                                        <echo message="Printing file THIRD-PARTY.txt generated:"/>
-                                        <exec executable="cat" osfamily="unix" failonerror="false">
-                                            <arg value="${project.build.directory}/generated-sources/license/THIRD-PARTY.txt"/>
-                                        </exec>
-                                        <exec executable="cmd" osfamily="windows" failonerror="false">
-                                            <arg value="/c"/>
-                                            <arg value="type"/>
-                                            <arg value="${project.build.directory}\generated-sources\license\THIRD-PARTY.txt"/>
-                                        </exec>
-                                    </target>
-                                </configuration>
-                            </execution>
-                            <execution>
-                                <id>compare-files</id>
-                                <phase>process-resources</phase>
-                                <goals>
-                                    <goal>run</goal>
-                                </goals>
-                                <configuration>
-                                    <target>
-                                        <skip>${skip.license.copy}</skip>
-                                        <echo message="check THIRD-PARTY.txt changes"/>
-                                        <echo message="${project.basedir}/THIRD-PARTY.txt"/>
-                                        <echo message="${project.build.directory}/generated-sources/license/THIRD-PARTY.txt"/>
-                                        <fail message="Changes.">
-                                            <condition>
-                                                <not>
-                                                    <filesmatch file1="${project.basedir}/THIRD-PARTY.txt"
-                                                                file2="${project.basedir}/target/generated-sources/license/THIRD-PARTY.txt"/>
-                                                </not>
-                                            </condition>
-                                        </fail>
-                                    </target>
-                                </configuration>
-                            </execution>
-
                             <execution>
                                 <id>normalize-generated-third-party-line-endings</id>
                                 <phase>process-resources</phase>

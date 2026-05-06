@@ -70,17 +70,27 @@ public class WSS4JInInterceptorTest {
     private Cipher mockCipher;
 
 
+    /**
+     * Given a C3 that receives a push message from C2, with security profiles enabled for RSA signing and encrypting
+     * when the RSA-OAEP decryption is performed by WSS4J (WSS4JInInterceptor.handleMessage)
+     * then the Cipher to perform this operation does a decryption, not an unwrapping
+     * in order to be compatible with HSM LunaProvider (see WSS4J fork at https://ec.europa.eu/digital-building-blocks/code/scm/edelivery/domibus-custom-wss4j.git)
+     */
     @Test
     void testWss4jEncryptedKeyProcessorIsCustomized() throws Exception {
         //Given
         EncryptedKeyProcessor encryptedKeyProcessor = new EncryptedKeyProcessor();
+
+        //initialize the xml element containing the EncryptedKey from a Soap message received by C3,
+        //with RSA security profiles enabled, with signing and encryption
         SOAPMessage soapMessage = read("payload_SubmitMessage_EncryptedKey.xml");
         SoapMessage csfSoapMessage = toSoapMessage(soapMessage);
-
         Element elem = (Element) soapMessage
                 .getSOAPHeader()
                 .getElementsByTagNameNS(XMLENC_URI, "EncryptedKey")
                 .item(0);
+
+        //initialize the request context data as it would be initialized by WSS4JInInterceptor
         RequestData reqData = new CXFRequestData();
         reqData.setWssConfig((WSSConfig)csfSoapMessage.getContextualProperty(WSSConfig.class.getName()));
         reqData.setMsgContext(csfSoapMessage);
@@ -100,8 +110,8 @@ public class WSS4JInInterceptorTest {
         reqData.setDecCrypto(crypto);
         CallbackHandler callbackHandler = mock(CallbackHandler.class);
         reqData.setCallbackHandler(callbackHandler);
-        Init.init();
 
+        //mock the components involved in the decryption
         try (
                 MockedConstruction<EncryptedKeySTRParser> strParserMockedConstruction = Mockito.mockConstruction(EncryptedKeySTRParser.class, (mock, context) -> {
                     STRParserResult parserResult = mock(STRParserResult.class);
@@ -135,7 +145,7 @@ public class WSS4JInInterceptorTest {
                     any(Document.class), any(WSDocInfo.class), eq(ELEMENT_ID))
             ).thenReturn(encryptedData.item(0));
 
-            //when
+            //When
             encryptedKeyProcessor.handleToken(elem, reqData);
 
             //Then

@@ -1,5 +1,6 @@
 package eu.domibus.web.security;
 
+import jakarta.xml.soap.*;
 import org.apache.commons.io.IOUtils;
 import org.apache.cxf.binding.soap.Soap12;
 import org.apache.cxf.binding.soap.SoapMessage;
@@ -39,7 +40,6 @@ import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.OAEPParameterSpec;
 import javax.security.auth.callback.CallbackHandler;
-import javax.xml.soap.*;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -141,7 +141,7 @@ public class WSS4JInInterceptorTest {
             ).thenReturn(mock(WSDataRef.class));
             NodeList encryptedData = soapMessage.getSOAPHeader().getElementsByTagNameNS(XMLENC_URI, "EncryptedData");
             mockedEncryptionUtils.when(() -> EncryptionUtils.findEncryptedDataElement(
-                    any(Document.class), any(WSDocInfo.class), eq(ELEMENT_ID))
+                    any(WSDocInfo.class), eq(ELEMENT_ID))
             ).thenReturn(encryptedData.item(0));
 
             //When

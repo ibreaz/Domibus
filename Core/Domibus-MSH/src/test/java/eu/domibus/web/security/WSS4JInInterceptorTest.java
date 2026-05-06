@@ -1,4 +1,4 @@
-package eu.domibus.plugin.ws;
+package eu.domibus.web.security;
 
 import org.apache.commons.io.IOUtils;
 import org.apache.cxf.binding.soap.Soap12;
@@ -23,7 +23,6 @@ import org.apache.wss4j.dom.str.STRParser;
 import org.apache.wss4j.dom.str.STRParserResult;
 import org.apache.wss4j.dom.util.EncryptionUtils;
 import org.apache.wss4j.dom.util.WSSecurityUtil;
-import org.apache.xml.security.Init;
 import org.apache.xml.security.encryption.Serializer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -83,7 +82,7 @@ public class WSS4JInInterceptorTest {
 
         //initialize the xml element containing the EncryptedKey from a Soap message received by C3,
         //with RSA security profiles enabled, with signing and encryption
-        SOAPMessage soapMessage = read("payload_SubmitMessage_EncryptedKey.xml");
+        SOAPMessage soapMessage = read("dataset/as4/SubmitMessageWithEncryptedKey.xml");
         SoapMessage csfSoapMessage = toSoapMessage(soapMessage);
         Element elem = (Element) soapMessage
                 .getSOAPHeader()

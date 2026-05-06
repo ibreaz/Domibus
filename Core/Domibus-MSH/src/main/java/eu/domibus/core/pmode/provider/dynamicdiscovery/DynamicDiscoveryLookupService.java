@@ -85,7 +85,13 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
                                             String certificateCn,
                                             X509Certificate x509Certificate,
                                             DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
+        if (finalRecipientValue == null) {
+            LOG.debug("Final recipient value is null for party [{}] when using Dynamic Discovery Value Source [{}]. Skipping final recipient URL [{}] caching in afterDynamicDiscoveryLookup", partyName, dynamicDiscoveryValueSource, finalRecipientUrl);
+            return;
+        }
+
         dynamicDiscoveryLookupHelper.saveDynamicDiscoveryLookupTime(finalRecipientValue, finalRecipientUrl, partyName, partyType, partyProcessNames, certificateCn, x509Certificate, dynamicDiscoveryValueSource);
+
         //update the final recipient URL cache
         finalRecipientAccessPointUrls.put(finalRecipientValue, finalRecipientUrl);
 
@@ -189,7 +195,10 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
             return;
         }
 
-        final List<String> finalRecipients = dynamicDiscoveryLookupEntities.stream().map(discoveryLookupEntity -> discoveryLookupEntity.getFinalRecipientValue()).collect(Collectors.toList());
+        final List<String> finalRecipients = dynamicDiscoveryLookupEntities.stream()
+                .map(discoveryLookupEntity -> discoveryLookupEntity.getFinalRecipientValue())
+                .filter(java.util.Objects::nonNull)
+                .collect(Collectors.toList());
 
         //removing from the URL cache the final recipients value and signal to delete it also from the other members from the cluster
         deleteFinalRecipientsFromCache(finalRecipients);

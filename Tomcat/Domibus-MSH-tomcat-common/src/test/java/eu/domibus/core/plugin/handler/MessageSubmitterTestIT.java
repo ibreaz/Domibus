@@ -666,10 +666,10 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
 
         Submission submission = submissionUtil.createSubmission();
         submission.setProcessingType(ProcessingType.PUSH);
-        
+
         // Get the original payload properties
         Submission.Payload originalPayload = submission.getPayloads().iterator().next();
-        
+
         // Create payload with external file reference - simulates REST Plugin behavior
         // REST Plugin sets: dataHandler=null, payloadSize=-1, filepath=external URL
         Submission.Payload externalPayload = new Submission.Payload(
@@ -681,7 +681,7 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
             "file:///tmp/external-attachment.pdf"  // External file reference
         );
         externalPayload.setPayloadSize(-1);  // Mark as missing - will trigger CREATED status
-        
+
         submission.getPayloads().clear();
         submission.getPayloads().add(externalPayload);
 
@@ -698,7 +698,7 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
             UserMessage userMessage = userMessageDao.findByMessageId(messageId, MSHRole.SENDING);
             Assertions.assertNotNull(userMessage);
             assertEquals(messageId, userMessage.getMessageId());
-            
+
             // Verify async download would be scheduled (payload should have length=-1)
             // This tests the schedulePayloadDownloads method integration
         } finally {
@@ -717,10 +717,10 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
 
         Submission submission = submissionUtil.createSubmission();
         submission.setProcessingType(ProcessingType.PUSH);
-        
+
         // Get the original payload properties
         Submission.Payload originalPayload = submission.getPayloads().iterator().next();
-        
+
         // Create payload with external HTTP reference
         Submission.Payload externalPayload = new Submission.Payload(
             originalPayload.getContentId(),
@@ -731,7 +731,7 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
             "http://example.com/external-attachment.xml"  // HTTP external reference
         );
         externalPayload.setPayloadSize(-1);  // Mark as missing
-        
+
         submission.getPayloads().clear();
         submission.getPayloads().add(externalPayload);
 
@@ -764,10 +764,10 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
 
         Submission submission = submissionUtil.createSubmission();
         submission.setProcessingType(ProcessingType.PUSH);
-        
+
         // Get the original payload properties
         Submission.Payload originalPayload = submission.getPayloads().iterator().next();
-        
+
         // Create payload representing declared attachment without content
         // This simulates REST Plugin scenario: POST /messages with attachment metadata,
         // content will be uploaded later via PUT /messages/{messageId}/attachments/{cid}
@@ -780,7 +780,7 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
             null  // No filepath - content will be uploaded separately
         );
         declaredPayload.setPayloadSize(-1);  // Mark as missing
-        
+
         submission.getPayloads().clear();
         submission.getPayloads().add(declaredPayload);
 
@@ -797,7 +797,7 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
             UserMessage userMessage = userMessageDao.findByMessageId(messageId, MSHRole.SENDING);
             Assertions.assertNotNull(userMessage);
             assertEquals(messageId, userMessage.getMessageId());
-            
+
             // In real REST Plugin flow, next step would be:
             // PUT /api/messages/{messageId}/attachments/cid:message with actual content
             // This would update the PartInfo with DataHandler and length, then trigger transition to SEND_ENQUEUED

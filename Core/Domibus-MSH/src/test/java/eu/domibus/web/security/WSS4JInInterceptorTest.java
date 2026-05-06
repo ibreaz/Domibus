@@ -51,6 +51,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static eu.domibus.core.ebms3.receiver.interceptor.TrustSenderInterceptor.DECRYPT_FLAG;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -84,6 +85,7 @@ public class WSS4JInInterceptorTest {
         //with RSA security profiles enabled, with signing and encryption
         SOAPMessage soapMessage = read("dataset/as4/SubmitMessageWithEncryptedKey.xml");
         SoapMessage csfSoapMessage = toSoapMessage(soapMessage);
+        csfSoapMessage.put(DECRYPT_FLAG, true);
         Element elem = (Element) soapMessage
                 .getSOAPHeader()
                 .getElementsByTagNameNS(XMLENC_URI, "EncryptedKey")

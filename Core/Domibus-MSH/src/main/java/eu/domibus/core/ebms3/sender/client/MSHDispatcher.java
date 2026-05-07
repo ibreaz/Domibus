@@ -17,7 +17,9 @@ import eu.domibus.core.metrics.Timer;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import jakarta.xml.soap.SOAPMessage;
+import jakarta.xml.ws.AsyncHandler;
 import jakarta.xml.ws.Dispatch;
+import jakarta.xml.ws.Response;
 import jakarta.xml.ws.WebServiceException;
 import org.apache.cxf.binding.soap.SoapFault;
 import org.apache.cxf.message.Message;
@@ -30,6 +32,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Future;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_CACHEABLE;
 
@@ -84,8 +87,11 @@ public class MSHDispatcher {
 
         final SOAPMessage result;
         try {
+            LOG.info("Start sync dispatch");
             result = dispatch.invoke(soapMessage);
+            LOG.info("Completed sync dispatch");
         } catch (final WebServiceException e) {
+            LOG.warn("Error sync dispatch: [{}]", e.getMessage());
             Exception exception = e;
             if (e.getCause() instanceof ConnectException) {
                 exception = new WebServiceException("Error dispatching message to [" + endpoint + "]: possible reason is that the receiver is not available", e);
@@ -107,6 +113,61 @@ public class MSHDispatcher {
                     .build();
         }
         return result;
+    }
+
+    @Timer(clazz = MSHDispatcher.class, value = "dispatchAsync2")
+    @Counter(clazz = MSHDispatcher.class, value = "dispatchAsync2")
+    public Future<?> dispatchAsync2(final SOAPMessage soapMessage,
+                                    String endpoint,
+                                    boolean hasAttachments,
+                                    final SecurityProfileConfiguration securityProfileConfiguration,
+                                    final LegConfiguration legConfiguration,
+                                    final String pModeKey,
+                                    final AsyncHandler<SOAPMessage> asyncHandler) throws EbMS3Exception {
+        LOG.debug("Dispatching async message with handler to endpoint [{}]", endpoint);
+
+        boolean cacheable = isDispatchClientCacheActivated();
+        Domain domain = domainContextProvider.getCurrentDomain();
+        final Dispatch<SOAPMessage> dispatch = dispatchClientProvider.getClient(
+                domain.getCode(),
+                endpoint,
+                hasAttachments,
+                securityProfileConfiguration,
+                pModeKey,
+                cacheable).get();
+
+        try {
+            if (hasAttachments) {
+                dispatch.getRequestContext().put("MSHDispatcher.hasAttachments", true); // this is ugly but works; we'll try to find a nicer way if this goes beyond a POC
+            }
+
+            LOG.info("Start async dispatch");
+            return dispatch.invokeAsync(soapMessage, soapResult -> {
+                LOG.info("Completed async dispatch");
+                asyncHandler.handleResponse(soapResult);
+            });
+        } catch (final WebServiceException e) {
+            LOG.warn("Error async dispatch: [{}]", e.getMessage());
+            Exception exception = e;
+            if (e.getCause() instanceof ConnectException) {
+                exception = new WebServiceException("Error dispatching message to [" + endpoint + "]: possible reason is that the receiver is not available", e);
+            }
+            if (e.getCause() instanceof SoapFault &&
+                    e.getCause().getCause() instanceof WSSecurityException) {
+                throw EbMS3ExceptionBuilder.getInstance()
+                        .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0103)
+                        .message("Security Error dispatching message to " + endpoint)
+                        .cause(exception)
+                        .mshRole(MSHRole.SENDING)
+                        .build();
+            }
+            throw EbMS3ExceptionBuilder.getInstance()
+                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0005)
+                    .message("Error dispatching message to " + endpoint)
+                    .cause(exception)
+                    .mshRole(MSHRole.SENDING)
+                    .build();
+        }
     }
 
     public SOAPMessage dispatchLocal(final UserMessage userMessage, final SOAPMessage soapMessage, LegConfiguration legConfiguration) throws EbMS3Exception {

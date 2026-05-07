@@ -81,6 +81,8 @@ public class DispatchClientDefaultProvider implements DispatchClientProvider {
 
     public DispatchClientDefaultProvider(TLSMshCertificateManager tlsMshCertificateManager,
                                          @Qualifier("taskExecutor") Executor executor,
+                                         // TODO: inject here the mshTaskExecutor and use it to execute the dispatch, but control with a property which executor to use
+                                         // for now, we keep using the generic domibus taskExecutor (also used by the jms listeners)
                                          DomibusPropertyProvider domibusPropertyProvider,
                                          @Qualifier("domibusProxyService") DomibusProxyService domibusProxyService,
                                          ProxyCxfUtil proxyUtil,

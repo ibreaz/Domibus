@@ -1,7 +1,10 @@
 package eu.domibus.core.ebms3.sender.interceptor;
 
+import eu.domibus.api.pki.SecurityProfileProvider;
 import eu.domibus.api.pki.SecurityProfileService;
 import eu.domibus.api.pmode.PModeConstants;
+import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
+import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.CertificatePurpose;
 import eu.domibus.api.security.SecurityProfileConfiguration;
 import eu.domibus.common.model.configuration.Party;
@@ -41,6 +44,9 @@ public class SetPolicyOutInterceptor extends AbstractSoapInterceptor {
 
     @Autowired
     private PModeProvider pModeProvider;
+
+    @Autowired
+    private DomibusPropertyProvider domibusPropertyProvider;
 
     @Autowired
     protected SecurityProfileHelper securityProfileHelper;
@@ -98,7 +104,28 @@ public class SetPolicyOutInterceptor extends AbstractSoapInterceptor {
         final boolean soapBodyEncryptionEnabled = securityProfileHelper.isSoapBodyEncryptionEnabled(securityProfileConfiguration.getEncryptionOutEncryptionParts());
 
         //message has attachments if either write.attachments or messageHasAttachments is true
-        return writeAttachments || messageHasAttachments || soapBodyEncryptionEnabled;
+        final boolean result = writeAttachments || messageHasAttachments || soapBodyEncryptionEnabled;
+
+        if (!result) {
+            //for pushed messages, when using async dispatch, the "write.attachments" contextual property is not yet set
+            if (domibusPropertyProvider.getBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCH_ASYNC_ENABLED)) {
+                if (message.getContextualProperty("MSHDispatcher.hasAttachments") != null) {
+                    LOG.debug("Message has attachments based on MSHDispatcher.hasAttachments property check");
+                    return true;
+                }
+                // if (message.g)
+                if (securityProfileConfiguration.isEncryptionEnabled()) { // we're doing this alternative check for attachments only if we care about them, i.e. we'll need to encrypt them; otherwise, we can skip the check and avoid the performance overhead of checking for attachments in case of no encryption
+                    SOAPMessage soapMessage = message.getContent(SOAPMessage.class);
+                    if (soapMessage != null && soapMessage.countAttachments() > 0) {
+                        LOG.debug("Message has attachments based on SOAPMessage.countAttachments() check");
+                        return true;
+                    }
+                }
+            }
+        }
+
+        LOG.debug("Message has attachments: write.attachments [{}], messageHasAttachments [{}], soapBodyEncryptionEnabled [{}], final result [{}]", writeAttachments, messageHasAttachments, soapBodyEncryptionEnabled, result);
+        return result;
     }
 
 

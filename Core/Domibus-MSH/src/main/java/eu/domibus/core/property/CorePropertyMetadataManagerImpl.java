@@ -550,6 +550,8 @@ public class CorePropertyMetadataManagerImpl implements DomibusPropertyMetadataM
 
             new DomibusPropertyMetadata(DOMIBUS_SECURITY_CLIENT_DETERMINE_INCOMING_SECURITY_PROFILE, Type.BOOLEAN, true, Usage.DOMAIN, true),
 
+            new DomibusPropertyMetadata(DOMIBUS_DISPATCH_ASYNC_ENABLED, Type.BOOLEAN, Usage.DOMAIN, true),
+
     }).collect(Collectors.toMap(x -> x.getName(), x -> x));
 
     /**

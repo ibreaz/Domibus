@@ -306,7 +306,7 @@ public class TrustSenderInterceptor extends WSS4JInInterceptor {
 
         SAAJInInterceptor.INSTANCE.handleMessage(msg);
         try {
-            if (isHsmDomain()) {
+            if (crypto.isHsmDomain()) {
                 msg.put(DECRYPT_FLAG, true);
             }
             requestData.setMsgContext(msg);
@@ -342,11 +342,6 @@ public class TrustSenderInterceptor extends WSS4JInInterceptor {
         } catch (SOAPException | URISyntaxException soapEx) {
             throw new SoapFault("SOAPException", soapEx, version.getSender());
         }
-    }
-
-    private boolean isHsmDomain() {
-        return domibusPropertyProvider.getBooleanProperty(DOMIBUS_EXTENSION_IAM_PKCS11_ENABLED)
-                && KEYSTORE_PERSISTENCE_TYPE_PKCS11.equals(domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_KEYSTORE_PERSISTENCE_TYPE));
     }
 
     private void addSerializedCertificateToMessage(SoapMessage msg, final List<? extends Certificate> certificateChain, CertificateExchangeType binarySecurityToken) {

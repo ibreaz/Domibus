@@ -203,6 +203,7 @@
         <edelivery-vault.version>1.0</edelivery-vault.version>
 
         <skip.license.copy>true</skip.license.copy>
+        <velocity-tools.version>2.0</velocity-tools.version>
     </properties>
 
     <scm>
@@ -1596,7 +1597,7 @@
                             <groupId>org.apache.velocity</groupId>
                             <artifactId>velocity-tools</artifactId>
                             <!-- TODO: remove when license-maven plugin is updated and uses a higher version of velocity-tools( > 2.0), which does not bring the vulnerable struts-core 1.3.8 transitive dependency -->
-                            <version>2.0</version>
+                            <version>${velocity-tools.version}</version>
                             <exclusions>
                                 <exclusion>
                                     <groupId>org.apache.struts</groupId>
@@ -1666,7 +1667,7 @@
                     <dependency>
                         <groupId>org.apache.velocity</groupId>
                         <artifactId>velocity-tools</artifactId>
-                        <version>2.0</version>
+                        <version>${velocity-tools.version}</version>
                         <exclusions>
                             <exclusion>
                                 <groupId>org.apache.struts</groupId>

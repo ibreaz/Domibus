@@ -9,4 +9,6 @@ public interface AsyncAppenderMonitorMBean {
     long getTotalAppendedCount();
     long getSoftDroppedCount();
     long getHardDroppedCount();
+    long getBlockingOnQueueFullCount();
+
 }

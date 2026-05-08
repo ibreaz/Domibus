@@ -93,7 +93,7 @@ public class PartInfoServiceImplTest {
 
     @Injectable
     protected FileServiceUtil fileServiceUtil;
-    
+
     @Test
     void getPayloadFolder() {
         long databasePartitionHighValue = 717316581557796723L;

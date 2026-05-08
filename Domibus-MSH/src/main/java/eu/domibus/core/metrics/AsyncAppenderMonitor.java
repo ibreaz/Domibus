@@ -46,4 +46,9 @@ public class AsyncAppenderMonitor implements AsyncAppenderMonitorMBean {
     public long getHardDroppedCount() {
         return appender.getHardDroppedCount();
     }
+
+    @Override
+    public long getBlockingOnQueueFullCount() {
+        return appender.getBlockingOnQueueFullCount();
+    }
 }

@@ -15,6 +15,7 @@ public class MonitoringAsyncAppender extends AsyncAppender {
     private final AtomicLong totalAppended = new AtomicLong(0);
     private final AtomicLong softDropped = new AtomicLong(0);
     private final AtomicLong hardDropped = new AtomicLong(0);
+    private final AtomicLong blockingOnQueueFull = new AtomicLong(0);
 
     @Override
     protected void append(ILoggingEvent eventObject) {
@@ -35,6 +36,13 @@ public class MonitoringAsyncAppender extends AsyncAppender {
             return;
         }
 
+        // async appender queue saturation causing caller blocking: queue full + neverBlock=false
+        if (!isNeverBlock() && getRemainingCapacity() == 0) {
+            blockingOnQueueFull.incrementAndGet();
+            LOG.warn("Blocking on queue full {}", eventObject.getFormattedMessage());
+            return;
+        }
+
         super.append(eventObject);
     }
 
@@ -48,5 +56,9 @@ public class MonitoringAsyncAppender extends AsyncAppender {
 
     public long getHardDroppedCount() {
         return hardDropped.get();
+    }
+
+    public long getBlockingOnQueueFullCount() {
+        return blockingOnQueueFull.get();
     }
 }

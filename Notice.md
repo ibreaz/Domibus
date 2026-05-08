@@ -1029,14 +1029,14 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2004 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache WSS4J Team
 
-***org.apache.wss4j:wss4j-ws-security-common:4.0.1-hsm*** 
+***org.apache.wss4j:wss4j-ws-security-common:4.0.1-hsm.1*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2004 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache WSS4J Team
 
-***org.apache.wss4j:wss4j-ws-security-dom:4.0.1-hsm*** 
+***org.apache.wss4j:wss4j-ws-security-dom:4.0.1-hsm.1*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt

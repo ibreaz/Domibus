@@ -750,12 +750,13 @@ public class PartInfoServiceImpl implements PartInfoService {
                 throw new DomibusPayloadException("Leg configuration is missing for message [" + messageEntityId + "] and payload [" + cid + "]");
             }
 
-            // Validate payload profile and set maxSize from PMode
-            List<PartInfo> singlePartInfo = Collections.singletonList(partInfo);
-            backendMessageValidator.validatePayloadProfile(userMessage, singlePartInfo, legConfiguration);
+            // Validate payload profile against the full message payload set so required
+            // payloads already present on the message are not treated as missing.
+            List<PartInfo> messagePartInfos = findPartInfo(userMessage);
+            backendMessageValidator.validatePayloadProfile(userMessage, messagePartInfos, legConfiguration);
 
             // Run SPI validation only for the newly available payload
-            userMessageValidatorSpiService.validate(userMessage, singlePartInfo);
+            userMessageValidatorSpiService.validate(userMessage, Collections.singletonList(partInfo));
 
             LOG.debug("Payload profile applied: cid=[{}], maxSize set to [{}]",
                     cid, partInfo.getMaxSize());

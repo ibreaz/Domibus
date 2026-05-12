@@ -152,6 +152,23 @@ class PayloadProfileValidatorTest {
                 () -> payloadProfileValidator.validate(userMessage, Collections.singletonList(partInfo), getLegConfiguration(payloadProfile)));
     }
 
+    @Test
+    void validatePayloadProfileNotMatchingMimeTypeForMissingManualUpload(@Injectable PayloadProfile payloadProfile) {
+        new Expectations() {{
+            payloadProfile.getPayloads();
+            Payload payload = getPayload("", "otherMimeType");
+            result = Collections.singleton(payload);
+
+            partInfoService.hasMissingContent((PartInfo) any);
+            result = true;
+        }};
+
+        PartInfo partInfo = buildPartInfo();
+
+        Assertions.assertThrows(EbMS3Exception.class,
+                () -> payloadProfileValidator.validate(userMessage, Collections.singletonList(partInfo), getLegConfiguration(payloadProfile)));
+    }
+
     private LegConfiguration getLegConfiguration(PayloadProfile payloadProfile) {
         LegConfiguration legConfiguration = new LegConfiguration();
         legConfiguration.setCompressPayloads(true);

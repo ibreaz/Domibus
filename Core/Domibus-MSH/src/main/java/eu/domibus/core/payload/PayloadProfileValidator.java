@@ -171,18 +171,21 @@ public class PayloadProfileValidator {
         String mimeFromProfile = profiled.getMimeType();
         boolean missingPayloadContent = isMissingPayloadContent(partInfo);
         boolean referencePayload = StringUtils.isNotBlank(partInfo.getFileName());
+        boolean hasDeclaredMimeType = StringUtils.isNotBlank(mimeFromPartInfo);
 
         if(LOG.isDebugEnabled()) {
             LOG.debug("DEBUG validatePayloadProfiling: href=[{}], expected MimeType=[{}], actual MimeType from property=[{}], DataHandler contentType=[{}]", partInfo.getHref(), mimeFromProfile, mimeFromPartInfo,
                     partInfo.getPayloadDatahandler() != null ? partInfo.getPayloadDatahandler().getContentType() : "null");
         }
 
-        boolean mimeMismatch = (!missingPayloadContent || referencePayload) && mimeFromProfile != null && !match(mimeFromProfile, mimeFromPartInfo);
+        boolean mimeMismatch = (!missingPayloadContent || referencePayload || hasDeclaredMimeType)
+            && mimeFromProfile != null
+            && !match(mimeFromProfile, mimeFromPartInfo);
         boolean inBodyMismatch = partInfo.isInBody() != profiled.isInBody();
 
-        if (missingPayloadContent && !referencePayload) {
-            LOG.debug("Skipping MIME payload profile validation for manual-upload placeholder with missing content: href=[{}], expected MimeType=[{}], actual MimeType=[{}]",
-                    partInfo.getHref(), mimeFromProfile, mimeFromPartInfo);
+        if (missingPayloadContent && !referencePayload && !hasDeclaredMimeType) {
+            LOG.debug("Skipping MIME payload profile validation for manual-upload placeholder with missing content and no declared MimeType: href=[{}], expected MimeType=[{}], actual MimeType=[{}]",
+                partInfo.getHref(), mimeFromProfile, mimeFromPartInfo);
         }
 
         if (mimeMismatch || inBodyMismatch) {

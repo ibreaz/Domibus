@@ -29,7 +29,11 @@ import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
 import org.springframework.test.context.support.AnnotationConfigContextLoader;
 
 import javax.servlet.Filter;
+import javax.servlet.FilterChain;
 import java.lang.reflect.Field;
+
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 
 /**
  * @author furcalu
@@ -58,6 +62,30 @@ public class AbstractWebSecurityConfigurerAdapterIT {
         boolean shouldWriteHeadersEagerly = (boolean) shouldWriteHeadersEagerlyField.get(headerWriterFilter);
 
         Assert.assertTrue("HeaderWriterFilter must be configured to write headers eagerly (CVE-2026-22732 fix)", shouldWriteHeadersEagerly);
+    }
+
+    @Test
+    public void configure_shouldWriteSecurityHeadersEagerly() throws Exception {
+        HeaderWriterFilter headerWriterFilter = findHeaderWriterFilter();
+        Assert.assertNotNull("HeaderWriterFilter must be present in the security filter chain", headerWriterFilter);
+
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/test");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        // Simulate a downstream chain that commits the response early (the CVE-2026-22732 scenario)
+        FilterChain commitEarlyChain = (req, resp) -> {
+            resp.getWriter().write("error body");
+            resp.flushBuffer();
+        };
+
+        headerWriterFilter.doFilter(request, response, commitEarlyChain);
+
+        Assert.assertEquals("DENY", response.getHeader("X-Frame-Options"));
+        Assert.assertEquals("nosniff", response.getHeader("X-Content-Type-Options"));
+        Assert.assertNotNull("X-XSS-Protection header must be present", response.getHeader("X-XSS-Protection"));
+        Assert.assertTrue("Content-Security-Policy header must be present",
+                response.getHeader("Content-Security-Policy").startsWith("default-src 'self'"));
+        Assert.assertNotNull("Server header must be present", response.getHeader("Server"));
     }
 
     private HeaderWriterFilter findHeaderWriterFilter() {

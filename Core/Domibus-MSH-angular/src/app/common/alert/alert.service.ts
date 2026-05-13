@@ -164,7 +164,10 @@ export class AlertService {
         return null;
       } else {
         if (response.error) {
-          if (instanceOfvalidationIssuesResponse(response.error)) {
+          const binaryErrorMessage = this.tryExtractBinaryErrorMessage(response.error);
+          if (binaryErrorMessage) {
+            errMsg = binaryErrorMessage;
+          } else if (instanceOfvalidationIssuesResponse(response.error)) {
             errMsg = this.processMultipleItemsResponse(response.error);
           } else if (response.error.message) {
             errMsg = this.escapeHtml(response.error.message);
@@ -182,6 +185,39 @@ export class AlertService {
     }
 
     return errMsg;
+  }
+
+  private tryExtractBinaryErrorMessage(error: any): string | null {
+    let rawMessage: string = null;
+
+    if (error instanceof ArrayBuffer) {
+      rawMessage = new TextDecoder('utf-8').decode(new Uint8Array(error));
+    } else if (ArrayBuffer.isView(error)) {
+      rawMessage = new TextDecoder('utf-8').decode(error);
+    }
+
+    if (!rawMessage) {
+      return null;
+    }
+
+    const normalizedMessage = rawMessage.replace(/^\)\]\}',\s*/, '').trim();
+    if (!normalizedMessage) {
+      return null;
+    }
+
+    try {
+      const parsedError = JSON.parse(normalizedMessage);
+      if (instanceOfvalidationIssuesResponse(parsedError)) {
+        return this.processMultipleItemsResponse(parsedError);
+      }
+      if (parsedError && parsedError.message) {
+        return this.escapeHtml(parsedError.message);
+      }
+    } catch (_error) {
+      // Fall back to the decoded payload as plain text.
+    }
+
+    return this.escapeHtml(normalizedMessage);
   }
 
   private processMultipleItemsResponse(response: ValidationResponseRO) {

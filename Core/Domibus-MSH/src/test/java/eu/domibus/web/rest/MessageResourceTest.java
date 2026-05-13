@@ -1,5 +1,6 @@
 package eu.domibus.web.rest;
 
+import eu.domibus.api.messaging.MessagingException;
 import eu.domibus.api.messaging.MessageNotFoundException;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.property.DomibusPropertyProvider;
@@ -108,11 +109,11 @@ public class MessageResourceTest {
         String messageId = "messageId";
         new Expectations() {{
             userMessageService.getMessageEnvelopesAsZip(messageId, MSHRole.SENDING);
-            result = new byte[]{};
+            result = new MessagingException("Message envelopes are not available for download for message id: " + messageId, null);
         }};
 
-        ResponseEntity<ByteArrayResource> result = messageResource.getByteArrayResourceResponseEntity(messageId, MSHRole.SENDING);
-        Assertions.assertEquals(HttpStatus.NO_CONTENT, result.getStatusCode());
+        Assertions.assertThrows(MessagingException.class,
+                () -> messageResource.getByteArrayResourceResponseEntity(messageId, MSHRole.SENDING));
     }
 
     @Test

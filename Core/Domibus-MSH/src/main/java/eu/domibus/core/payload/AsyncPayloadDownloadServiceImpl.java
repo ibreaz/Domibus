@@ -53,6 +53,7 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
     private final UserMessageLogDao userMessageLogDao;
     private final ErrorLogService errorLogService;
     private final ExternalPayloadStreamProvider externalPayloadStreamProvider;
+    private final PayloadFailureMessageSanitizer payloadFailureMessageSanitizer;
     private final ConcurrentMap<String, AtomicInteger> inFlightDownloadsByDomain;
 
     public AsyncPayloadDownloadServiceImpl(PartInfoService partInfoService,
@@ -64,7 +65,8 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
                                            UserMessageService userMessageService,
                                            UserMessageLogDao userMessageLogDao,
                                            ErrorLogService errorLogService,
-                                           ExternalPayloadStreamProvider externalPayloadStreamProvider) {
+                                           ExternalPayloadStreamProvider externalPayloadStreamProvider,
+                                           PayloadFailureMessageSanitizer payloadFailureMessageSanitizer) {
         this.partInfoService = partInfoService;
         this.domibusTaskExecutor = domibusTaskExecutor;
         this.domainContextProvider = domainContextProvider;
@@ -75,6 +77,7 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
         this.userMessageLogDao = userMessageLogDao;
         this.errorLogService = errorLogService;
         this.externalPayloadStreamProvider = externalPayloadStreamProvider;
+        this.payloadFailureMessageSanitizer = payloadFailureMessageSanitizer;
 
         this.inFlightDownloadsByDomain = new ConcurrentHashMap<>();
     }
@@ -293,17 +296,18 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
             }
 
         } catch (Exception e) {
+                String businessErrorMessage = payloadFailureMessageSanitizer.toBusinessMessage(e);
             LOG.error("Failed to download payload from URL=[{}] for messageId=[{}], contentId=[{}], messageEntityId=[{}], attachmentEntityId=[{}]",
                     sourceUrl, messageId, contentId, messageEntityId, attachmentEntityId, e);
 
                 partInfoService.updatePayloadProcessingState(messageEntityId, contentId, PayloadType.REFERENCE, PayloadProcessingState.FAILED,
-                    e.getMessage());
+                    businessErrorMessage);
 
-            String errorDetail = String.format("Failed to download attachment from URL [%s]: %s", sourceUrl, e.getMessage());
+            String errorDetail = String.format("Failed to download attachment from URL [%s]: %s", sourceUrl, businessErrorMessage);
             createDownloadErrorLog(messageId, messageEntityId, sourceUrl, errorDetail, userMessage);
 
             // Send PayloadProcessedEvent with errorMessage for FAILURE case
-            sendPayloadDownloadFailedEvent(messageId, contentId, messageEntityId, e.getMessage(), userMessage);
+            sendPayloadDownloadFailedEvent(messageId, contentId, messageEntityId, businessErrorMessage, userMessage);
         }
     }
 

@@ -427,4 +427,33 @@ public class MessageDaoTestUtil {
     public UserMessageLog createDraftMessageWithAttachments(String msgId, Date received, List<String> attachments) {
         return createUserMessageWithAttachments(msgId, received, MSHRole.SENDING, MessageStatus.CREATED, attachments);
     }
+
+    /**
+     * Creates a draft message whose attachments are explicitly not yet uploaded.
+     * This models the REST-plugin CREATED state where manual-upload payloads still
+     * need to be provided before download becomes available.
+     */
+    @Transactional
+    public UserMessageLog createDraftMessageWithUnavailableAttachments(String msgId, Date received, List<String> attachments) {
+        UserMessageLog userMessageLog = createUserMessageAndUserMessageLog(msgId, received, MSHRole.SENDING, MessageStatus.CREATED, "sender1", "recipient1");
+
+        UserMessage userMessage = userMessageLog.getUserMessage();
+
+        for (String cid : attachments) {
+            PartInfo partInfo = new PartInfo();
+            partInfo.setHref("cid:" + cid);
+            partInfo.setUserMessage(userMessage);
+            partInfo.setMime("application/octet-stream");
+            partInfo.setInBody(false);
+            partInfo.setType(eu.domibus.api.model.PayloadType.MANUAL_UPLOAD);
+            partInfo.setProcessingState(eu.domibus.api.model.PayloadProcessingState.NOT_STARTED);
+
+            PartProperty mimeTypeProp = partPropertyDao.findOrCreateProperty("MimeType", "application/octet-stream", null);
+            partInfo.setPartProperties(new HashSet<>(Arrays.asList(mimeTypeProp)));
+
+            partInfoDao.create(partInfo);
+        }
+
+        return userMessageLog;
+    }
 }

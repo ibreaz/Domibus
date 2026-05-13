@@ -17,6 +17,7 @@ import org.mapstruct.MappingTarget;
 public interface PartInfoStorageFieldsMapper {
 
     @BeanMapping(ignoreByDefault = true)
+    @Mapping(target = "compressed", expression = "java(Boolean.TRUE.equals(sourcePartInfo.getCompressed()))")
     @Mapping(target = "length", source = "length")
     @Mapping(target = "encrypted", expression = "java(Boolean.TRUE.equals(sourcePartInfo.getEncrypted()))")
     @Mapping(target = "payloadManagerSPI", source = "payloadManagerSPI")

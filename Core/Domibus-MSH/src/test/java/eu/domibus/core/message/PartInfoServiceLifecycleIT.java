@@ -9,6 +9,7 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.api.util.xml.XMLUtil;
 import eu.domibus.core.error.ErrorLogService;
+import eu.domibus.core.payload.PayloadFailureMessageSanitizer;
 import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
 import eu.domibus.core.payload.persistence.PayloadPersistence;
 import eu.domibus.core.payload.persistence.PayloadPersistenceHelper;
@@ -60,7 +61,8 @@ public class PartInfoServiceLifecycleIT {
                     Mockito.mock(PartInfoNotificationHelper.class),
                     Mockito.mock(UserMessageValidatorSpiService.class),
                     Mockito.mock(XMLUtil.class),
-                    Mockito.mock(FileServiceUtil.class)
+                    Mockito.mock(FileServiceUtil.class),
+                    new PayloadFailureMessageSanitizer()
             );
             return new PartInfoLifecycleFixture(partInfoService, partInfoDao);
         }

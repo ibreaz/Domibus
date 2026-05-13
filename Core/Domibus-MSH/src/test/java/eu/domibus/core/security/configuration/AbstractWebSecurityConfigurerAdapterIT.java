@@ -37,7 +37,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 /**
- * @author furcalu
+ * @author Lucian Furca
  * @since 5.1.11
  */
 @ExtendWith(SpringExtension.class)

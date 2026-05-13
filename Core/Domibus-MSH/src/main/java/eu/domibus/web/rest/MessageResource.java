@@ -136,17 +136,12 @@ public class MessageResource {
     public ResponseEntity<ByteArrayResource> downloadUserMessage(@RequestParam(value = "messageId", required = true) String messageId,
                                                                  @RequestParam(value = "mshRole") MSHRole mshRole)
             throws MessageNotFoundException, IOException {
-        try {
-            byte[] zip = userMessageService.getMessageWithAttachmentsAsZip(messageId, mshRole);
+        byte[] zip = userMessageService.getMessageWithAttachmentsAsZip(messageId, mshRole);
 
-            return ResponseEntity.ok()
-                    .contentType(MediaType.parseMediaType("application/zip"))
-                    .header("content-disposition", "attachment; filename=" + messageId + ".zip")
-                    .body(new ByteArrayResource(zip));
-        } catch (Exception ex) {
-            LOG.warn("Could not get content for user message [{}]; returning empty.", messageId, ex);
-            return ResponseEntity.noContent().build();
-        }
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("application/zip"))
+                .header("content-disposition", "attachment; filename=" + messageId + ".zip")
+                .body(new ByteArrayResource(zip));
     }
 
     @RequestMapping(value = "/internal/user/message/exists", method = RequestMethod.GET)
@@ -163,10 +158,6 @@ public class MessageResource {
 
     protected ResponseEntity<ByteArrayResource> getByteArrayResourceResponseEntity(String messageId, MSHRole mshRole) {
         byte[] zip = userMessageService.getMessageEnvelopesAsZip(messageId, mshRole);
-
-        if (ArrayUtils.isEmpty(zip)) {
-            return ResponseEntity.noContent().build();
-        }
 
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType("application/zip"))

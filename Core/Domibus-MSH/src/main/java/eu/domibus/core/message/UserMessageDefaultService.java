@@ -778,6 +778,10 @@ public class UserMessageDefaultService implements UserMessageService {
 
         for (PartInfo pInfo : partInfos) {
             if (pInfo.getPayloadDatahandler() == null) {
+                LOG.debug("PayloadDatahandler missing for attachment [{}]; reloading persisted payload content", pInfo.getHref());
+                partInfoService.loadBinaryData(pInfo);
+            }
+            if (pInfo.getPayloadDatahandler() == null) {
                 try {
                     messageStream.close();
                 } catch (IOException e) {

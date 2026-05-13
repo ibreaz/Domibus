@@ -1,6 +1,5 @@
 package eu.domibus.core.security;
 
-import com.google.common.collect.Lists;
 import eu.domibus.api.authorization.AuthorizationService;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.pki.CertificateService;
@@ -19,6 +18,8 @@ import org.springframework.stereotype.Component;
 import jakarta.xml.soap.SOAPException;
 import jakarta.xml.soap.SOAPMessage;
 import java.security.cert.X509Certificate;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SENDER_TRUST_VALIDATION_ONRECEIVING;
@@ -82,8 +83,15 @@ public class AuthorizationServiceImpl {
     private CertificateTrust getCertificateTrust(SOAPMessage request) {
         final List<X509Certificate> x509Certificates = getCertificatesFromSoapMessage(request);
         X509Certificate leafCertificate = (X509Certificate) certificateService.extractLeafCertificateFromChain(x509Certificates);
-        final List<X509Certificate> signingCertificateTrustChain = Lists.newArrayList(x509Certificates);
+        if (leafCertificate == null) {
+            LOG.warn("Could not extract the leaf certificate from the certificate chain");
+            return new CertificateTrust(null, Collections.emptyList());
+        }
+        final List<X509Certificate> signingCertificateTrustChain = new ArrayList<>(x509Certificates);
         signingCertificateTrustChain.remove(leafCertificate);
+        if (signingCertificateTrustChain.isEmpty()) {
+            LOG.debug("No trust chain available, only the signing certificate is present");
+        }
         return new CertificateTrust(leafCertificate, signingCertificateTrustChain);
     }
 

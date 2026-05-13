@@ -548,6 +548,9 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         //clean up
         cleanBeforeLookup();
 
+        // Reset the lookup counter for the party
+        DynamicDiscoveryServicePEPPOLConfigurationMockup.resetLookupCounter(partyName);
+
         //when performing dynamic discovery based on PartyTo, the final recipient is not used; it can be present in the UserMessage but it is not used in the dynamic discovery lookup;
         final String finalRecipient1 = null;
         final UserMessage userMessage = buildUserMessage(finalRecipient1);
@@ -564,10 +567,6 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         //id adds in the PMode the discovered party and it adds in the truststore the certificate of the discovered party
         assertNotNull(multiDomainPModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO));
 
-        final DynamicDiscoveryLookupEntity dynamicDiscoveryLookupEntity = dynamicDiscoveryLookupDao.findByPartyName(partyName);
-        assertNotNull(dynamicDiscoveryLookupEntity);
-        final Date firstDynamicDiscoveryTime = dynamicDiscoveryLookupEntity.getDynamicDiscoveryTime();
-
         //refresh the PMode so that the receiver party is removed from the PMode cache memory
         refreshPmode();
 
@@ -579,13 +578,11 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         }
 
         //it should not trigger a dynamic discovery because the receiver party is not missing from the Pmode this time as it was persistet in the db the first time it was found;
-        // to verify if dynamic discovery lookup in SMP is not triggered again, we check the dynamic discovery time of the final recipient entity; if the dynamic discovery time is changed,
-        //it means that the SMP lookup was performed again; as a reminder, each time an SMP lookup is done for a final recipient, we update the dynamic discovery time of the final recipient entity)
-        assertNotNull(multiDomainPModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
+        // to verify if dynamic discovery lookup in SMP is not triggered again, we check the counter
+        assertNotNull(multiDomainPModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO));
 
-        //verify that the dynamic discovery was triggered again
-        final Date dynamicDiscoveryTimeLatest = dynamicDiscoveryLookupDao.findByPartyName(partyName).getDynamicDiscoveryTime();
-        assertEquals(firstDynamicDiscoveryTime, dynamicDiscoveryTimeLatest);
+        //verify that the dynamic discovery was triggered again (should be 2 invocations)
+        assertEquals(1, DynamicDiscoveryServicePEPPOLConfigurationMockup.getLookupCounter(partyName));
     }
 
     @Test
@@ -650,7 +647,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                 .andReturn();
 
         String content = result.getResponse().getContentAsString();
-        List<PartyResponseRo> partyResponseRoList = objectMapper.readValue(content, new TypeReference<List<PartyResponseRo>>() {});
+        List<PartyResponseRo> partyResponseRoList = objectMapper.readValue(content, new TypeReference<List<PartyResponseRo>>() {
+        });
         return partyResponseRoList;
     }
 

@@ -1,5 +1,6 @@
 package eu.domibus.core.payload.persistence;
 
+import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.payload.encryption.PayloadEncryptionService;
 import eu.domibus.api.property.DomibusConfigurationService;

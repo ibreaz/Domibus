@@ -1,7 +1,10 @@
 package eu.domibus.core.payload;
 
 import eu.domibus.core.payload.persistence.InvalidPayloadSizeException;
+import eu.domibus.logging.DomibusLogger;
+import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.springframework.stereotype.Service;
 
 import java.util.HashSet;
@@ -10,6 +13,8 @@ import java.util.regex.Pattern;
 
 @Service
 public class PayloadFailureMessageSanitizer {
+
+    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(PayloadFailureMessageSanitizer.class);
 
     private static final String GENERIC_FAILURE_MESSAGE = "Attachment content processing failed";
     private static final String OVERSIZED_STORAGE_FAILURE_MESSAGE = "Attachment content is too large for the configured payload storage limit";
@@ -21,7 +26,11 @@ public class PayloadFailureMessageSanitizer {
             return OVERSIZED_STORAGE_FAILURE_MESSAGE;
         }
 
-        InvalidPayloadSizeException invalidPayloadSizeException = findCause(throwable, InvalidPayloadSizeException.class);
+        InvalidPayloadSizeException invalidPayloadSizeException = ExceptionUtils.getThrowableList(throwable).stream()
+                .filter(InvalidPayloadSizeException.class::isInstance)
+                .map(InvalidPayloadSizeException.class::cast)
+                .findFirst()
+                .orElse(null);
         if (invalidPayloadSizeException != null) {
             return sanitizeMessage(invalidPayloadSizeException.getMessage());
         }
@@ -54,18 +63,6 @@ public class PayloadFailureMessageSanitizer {
         return null;
     }
 
-    private <T extends Throwable> T findCause(Throwable throwable, Class<T> causeType) {
-        Set<Throwable> visited = new HashSet<>();
-        Throwable current = throwable;
-        while (current != null && visited.add(current)) {
-            if (causeType.isInstance(current)) {
-                return causeType.cast(current);
-            }
-            current = current.getCause();
-        }
-        return null;
-    }
-
     private String sanitizeMessage(String message) {
         if (StringUtils.isBlank(message)) {
             return GENERIC_FAILURE_MESSAGE;
@@ -82,6 +79,7 @@ public class PayloadFailureMessageSanitizer {
 
     private boolean isOversizedPayloadStorageMessage(String message) {
         if (StringUtils.isBlank(message)) {
+            LOG.trace("Skipping oversized payload storage detection because the exception message is blank");
             return false;
         }
 

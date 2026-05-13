@@ -139,7 +139,7 @@ class MessageResourceIT extends BaseResourceIT {
     @Test
     void checkCanDownload_createdMessageWithMissingAttachment_returnsExplicitError() throws Exception {
         String draftMessageId = UUID.randomUUID() + "@domibus.eu";
-        messageDaoTestUtil.createDraftMessageWithAttachments(draftMessageId, new Date(), List.of("message2"));
+        messageDaoTestUtil.createDraftMessageWithUnavailableAttachments(draftMessageId, new Date(), List.of("message2"));
 
         try {
             MvcResult result = mockMvc.perform(get("/rest/internal/user/message/exists")
@@ -161,7 +161,7 @@ class MessageResourceIT extends BaseResourceIT {
     @Test
     void downloadUserMessage_createdMessageWithMissingAttachment_returnsExplicitError() throws Exception {
         String draftMessageId = UUID.randomUUID() + "@domibus.eu";
-        messageDaoTestUtil.createDraftMessageWithAttachments(draftMessageId, new Date(), List.of("message2"));
+        messageDaoTestUtil.createDraftMessageWithUnavailableAttachments(draftMessageId, new Date(), List.of("message2"));
 
         try {
             MvcResult result = mockMvc.perform(get("/rest/internal/user/message/download")
@@ -202,7 +202,7 @@ class MessageResourceIT extends BaseResourceIT {
     @Test
     void downloadEnvelopes_createdMessageWithMissingAttachment_returnsExplicitError() throws Exception {
         String draftMessageId = UUID.randomUUID() + "@domibus.eu";
-        messageDaoTestUtil.createDraftMessageWithAttachments(draftMessageId, new Date(), List.of("message2"));
+        messageDaoTestUtil.createDraftMessageWithUnavailableAttachments(draftMessageId, new Date(), List.of("message2"));
 
         try {
             MvcResult result = mockMvc.perform(get("/rest/internal/user/message/envelopes")

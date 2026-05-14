@@ -4,6 +4,7 @@ import eu.domibus.api.model.*;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.core.message.MessageStatusDao;
+import eu.domibus.core.message.PartInfoDao;
 import eu.domibus.core.message.ReceiptDao;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageLogDao;
@@ -83,6 +84,12 @@ public class MessageDaoTestUtil {
 
     @Autowired
     UserMessageRawEnvelopeDao userMessageRawEnvelopeDao;
+
+    @Autowired
+    PartInfoDao partInfoDao;
+
+    @Autowired
+    PartPropertyDao partPropertyDao;
 
     @PersistenceContext(unitName = JPAConstants.PERSISTENCE_UNIT_NAME)
     protected EntityManager em;

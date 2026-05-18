@@ -17,6 +17,10 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.Set;
 
+/**
+ * @author Ion Perpegel
+ * @since 5.2.1
+ */
 @Service
 public class AttachmentReferenceValidationServiceImpl implements AttachmentReferenceValidationExtService {
 

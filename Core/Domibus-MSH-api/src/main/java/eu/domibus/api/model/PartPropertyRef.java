@@ -53,22 +53,21 @@ public class PartPropertyRef implements Serializable {
     public boolean equals(Object o) {
         if (this == o) return true;
 
-        if (o == null || getClass() != o.getClass()) return false;
+        if (o == null || !(o instanceof PartPropertyRef)) return false;
 
         PartPropertyRef partPropertyRef = (PartPropertyRef) o;
 
         return new EqualsBuilder()
-                .appendSuper(super.equals(o))
-                .append(partInfo, partPropertyRef.partInfo)
-                .append(propertyId, partPropertyRef.propertyId)
+                .append(getPartInfo(), partPropertyRef.getPartInfo())
+                .append(getPropertyId(), partPropertyRef.getPropertyId())
                 .isEquals();
     }
 
     @Override
     public int hashCode() {
         return new HashCodeBuilder(17, 37)
-                .append(partInfo)
-                .append(propertyId)
+                .append(getPartInfo())
+                .append(getPropertyId())
                 .toHashCode();
     }
 

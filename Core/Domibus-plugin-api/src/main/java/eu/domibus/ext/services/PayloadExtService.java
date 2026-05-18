@@ -25,4 +25,33 @@ public interface PayloadExtService {
     PartInfoDTO getPayload(Long messageEntityId, String cid) throws PayloadExtException;
 
     PartInfoDTO getPayload(String messageId, MSHRole role, String cid) throws PayloadExtException;
+
+    /**
+     * Store payload content for an existing PartInfo using an InputStream.
+     * Preferred method for handling large files to avoid memory issues.
+     *
+     * @param messageEntityId The internal Domibus message entity ID
+     * @param cid             The content ID (href) of the attachment
+     * @param content         The payload content as InputStream
+     * @param mimeType        The MIME type of the payload
+     * @throws PayloadExtException if the payload cannot be stored
+     * @since 5.3
+     */
+    void storePayloadContent(Long messageEntityId, String cid, InputStream content, String mimeType) throws PayloadExtException;
+
+    /**
+     * Check if all payloads for a message are ready and schedule sending if so.
+     * This method is called after each payload content is stored or after a referenced
+     * payload (file://, http://) is downloaded.
+     * 
+     * If all payloads have content and the message is in CREATED status, it transitions
+     * the message to SEND_ENQUEUED (for push) or READY_TO_PULL (for pull) and schedules
+     * the message for sending.
+     *
+     * @param messageEntityId The internal Domibus message entity ID
+     * @return true if the message was scheduled for sending, false if payloads are still missing
+     * @throws PayloadExtException if the check fails
+     * @since 5.2
+     */
+    boolean scheduleIfAllPayloadsReady(Long messageEntityId) throws PayloadExtException;
 }

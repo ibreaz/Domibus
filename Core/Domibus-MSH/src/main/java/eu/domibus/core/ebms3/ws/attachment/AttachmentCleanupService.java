@@ -3,6 +3,7 @@ package eu.domibus.core.ebms3.ws.attachment;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.cxf.attachment.AttachmentDataSource;
+import org.apache.cxf.attachment.DelegatingInputStream;
 import org.apache.cxf.message.Attachment;
 import org.springframework.stereotype.Service;
 
@@ -73,6 +74,10 @@ public class AttachmentCleanupService {
         if (ds instanceof AttachmentDataSource) {
             InputStream is = ds.getInputStream();
             // close will delete resource(etc: temporary file) held by the input stream;
+            if (is instanceof DelegatingInputStream && ((DelegatingInputStream)is).getInputStream() == null) {
+                LOG.debug("Input stream was not initialised");
+                return;
+            }
             is.close();
             LOG.debug("Input stream successfully closed");
         } else {

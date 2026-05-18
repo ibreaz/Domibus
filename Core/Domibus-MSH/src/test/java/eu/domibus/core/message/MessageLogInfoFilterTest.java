@@ -1,6 +1,7 @@
 package eu.domibus.core.message;
 
 import com.google.common.collect.ImmutableMap;
+import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.api.util.TsidUtil;
 import eu.domibus.core.audit.model.Audit;
 import eu.domibus.core.message.dictionary.*;
@@ -156,6 +157,16 @@ public class MessageLogInfoFilterTest {
         Assertions.assertTrue(filterQueryString.contains("log.mshRole = :mshRole"));
 
         Assertions.assertTrue(filterQueryString.contains("log.messageStatus asc"));
+    }
+
+    @Test
+    public void testFilterQueryWithStatusListUsesInOperator() {
+        HashMap<String, Object> filters = returnFilters();
+        filters.put("messageStatus", Arrays.asList("MESSAGESTATUS1", "MESSAGESTATUS2"));
+
+        StringBuilder filterQuery = messageLogInfoFilter.filterQuery("select * from table where z = 1", "messageStatus", true, filters);
+
+        Assertions.assertTrue(filterQuery.toString().contains("log.messageStatus IN :messageStatus"));
     }
 
     @Test

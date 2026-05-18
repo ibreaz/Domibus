@@ -1,7 +1,7 @@
 package eu.domibus.ext.delegate.services.message;
 
+
 import eu.domibus.api.exceptions.DomibusDateTimeException;
-import eu.domibus.api.message.UserMessageException;
 import eu.domibus.api.message.UserMessageSecurityService;
 import eu.domibus.api.message.attempt.MessageAttempt;
 import eu.domibus.api.message.attempt.MessageAttemptService;
@@ -10,6 +10,7 @@ import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.pmode.PModeException;
 import eu.domibus.api.pull.PullRequestSenderService;
 import eu.domibus.api.security.AuthUtils;
+import eu.domibus.api.security.OutOfScopeMessageAccessException;
 import eu.domibus.api.usermessage.RestoreFailedMessagesResponse;
 import eu.domibus.api.usermessage.UserMessageRestoreService;
 import eu.domibus.api.usermessage.UserMessageService;
@@ -19,6 +20,7 @@ import eu.domibus.ext.domain.RestoreFailedMessagesResponseDTO;
 import eu.domibus.ext.exceptions.AuthenticationExtException;
 import eu.domibus.ext.exceptions.DomibusDateTimeExtException;
 import eu.domibus.ext.exceptions.MessageMonitorExtException;
+import eu.domibus.ext.exceptions.OutOfScopeMessageAccessExtException;
 import eu.domibus.ext.exceptions.UserMessageExtException;
 import eu.domibus.ext.services.MessageMonitorExtService;
 import eu.domibus.logging.DomibusLogger;
@@ -79,29 +81,34 @@ public class MessageMonitoringServiceDelegate implements MessageMonitorExtServic
 
     @Override
     public Long getFailedMessageInterval(String messageId) throws AuthenticationExtException, MessageMonitorExtException {
-        userMessageSecurityService.checkMessageAuthorization(messageId, MSHRole.SENDING);
+        checkMessageAuthorization(messageId, MSHRole.SENDING);
         return userMessageService.getFailedMessageElapsedTime(messageId);
     }
 
     @Override
     public void restoreFailedMessage(String messageId) throws AuthenticationExtException, MessageMonitorExtException {
-        userMessageSecurityService.checkMessageAuthorization(messageId, MSHRole.SENDING);
+        checkMessageAuthorization(messageId, MSHRole.SENDING);
         restoreService.restoreFailedMessage(messageId);
     }
 
     @Override
     public void sendWaitingMessage(String messageId) throws AuthenticationExtException, MessageMonitorExtException {
-        userMessageSecurityService.checkMessageAuthorization(messageId, MSHRole.SENDING);
+        checkMessageAuthorization(messageId, MSHRole.SENDING);
         userMessageService.sendWaitingMessage(messageId);
     }
 
     @Override
     public void sendEnqueuedMessage(String messageId) throws AuthenticationExtException, MessageMonitorExtException {
-        userMessageSecurityService.checkMessageAuthorization(messageId, MSHRole.SENDING);
+        checkMessageAuthorization(messageId, MSHRole.SENDING);
         userMessageService.sendEnqueuedMessage(messageId);
     }
 
     @Override
+    public void resendMessage(String messageId) throws AuthenticationExtException, MessageMonitorExtException {
+        checkMessageAuthorization(messageId, MSHRole.SENDING);
+        restoreService.resendEnqueuedFailedOrWaitingMessage(messageId);
+    }
+
     public RestoreFailedMessagesResponseDTO restoreFailedMessagesDuringPeriod(String failedStartDate, String failedEndDate,
                                                                               String fromPartyId, String toPartyId, String processingType) {
         String originalUser = getOriginalUserOrNullIfAdmin();
@@ -123,20 +130,20 @@ public class MessageMonitoringServiceDelegate implements MessageMonitorExtServic
 
     @Override
     public void deleteFailedMessage(String messageId) throws AuthenticationExtException, MessageMonitorExtException {
-        userMessageSecurityService.checkMessageAuthorization(messageId, MSHRole.SENDING);
+        checkMessageAuthorization(messageId, MSHRole.SENDING);
         userMessageService.deleteFailedMessage(messageId);
     }
 
     @Override
     public List<MessageAttemptDTO> getAttemptsHistory(String messageId) throws AuthenticationExtException, MessageMonitorExtException {
-        userMessageSecurityService.checkMessageAuthorization(messageId, MSHRole.SENDING);
+        checkMessageAuthorization(messageId, MSHRole.SENDING);
         final List<MessageAttempt> attemptsHistory = messageAttemptService.getAttemptsHistory(messageId);
         return messageExtMapper.messageAttemptToMessageAttemptDTO(attemptsHistory);
     }
 
     @Override
     public void deleteMessageInFinalStatus(String messageId) throws AuthenticationExtException, MessageMonitorExtException {
-        userMessageSecurityService.checkMessageAuthorization(messageId);
+        checkMessageAuthorization(messageId);
         try {
             userMessageService.deleteMessageInFinalStatus(messageId, MSHRole.SENDING);
         } catch (MessageNotFoundException ex) {
@@ -153,13 +160,13 @@ public class MessageMonitoringServiceDelegate implements MessageMonitorExtServic
             return;
         }
         eu.domibus.api.model.MSHRole mshRole = eu.domibus.api.model.MSHRole.valueOf(role.name());
-        userMessageSecurityService.checkMessageAuthorization(messageId, mshRole);
+        checkMessageAuthorization(messageId, mshRole);
         userMessageService.deleteMessageInFinalStatus(messageId, mshRole);
     }
 
     @Override
     public void deleteMessageNotInFinalStatus(String messageId) throws AuthenticationExtException, MessageMonitorExtException {
-        userMessageSecurityService.checkMessageAuthorization(messageId);
+        checkMessageAuthorization(messageId);
         try {
             userMessageService.deleteMessageNotInFinalStatus(messageId, MSHRole.SENDING);
         } catch (MessageNotFoundException ex) {
@@ -176,7 +183,7 @@ public class MessageMonitoringServiceDelegate implements MessageMonitorExtServic
             return;
         }
         eu.domibus.api.model.MSHRole mshRole = eu.domibus.api.model.MSHRole.valueOf(role.name());
-        userMessageSecurityService.checkMessageAuthorization(messageId, mshRole);
+        checkMessageAuthorization(messageId, mshRole);
         userMessageService.deleteMessageNotInFinalStatus(messageId, mshRole);
     }
 
@@ -194,5 +201,21 @@ public class MessageMonitoringServiceDelegate implements MessageMonitorExtServic
 
     private String getOriginalUserOrNullIfAdmin() {
         return authUtils.getOriginalUserOrNullIfAdmin();
+    }
+
+    private void checkMessageAuthorization(String messageId) {
+        try {
+            userMessageSecurityService.checkMessageAuthorization(messageId);
+        } catch (OutOfScopeMessageAccessException e) {
+            throw new OutOfScopeMessageAccessExtException(e.getMessage(), e);
+        }
+    }
+
+    private void checkMessageAuthorization(String messageId, MSHRole mshRole) {
+        try {
+            userMessageSecurityService.checkMessageAuthorization(messageId, mshRole);
+        } catch (OutOfScopeMessageAccessException e) {
+            throw new OutOfScopeMessageAccessExtException(e.getMessage(), e);
+        }
     }
 }

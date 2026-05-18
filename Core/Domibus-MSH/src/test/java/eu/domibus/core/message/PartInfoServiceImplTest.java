@@ -4,7 +4,10 @@ import eu.domibus.api.model.*;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.message.validation.UserMessageValidatorSpiService;
+import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.api.util.TsidUtil;
+import eu.domibus.api.util.xml.XMLUtil;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
@@ -55,13 +58,48 @@ public class PartInfoServiceImplTest {
     @Injectable
     private TsidUtil tsidUtil;
 
+    @Injectable
+    private UserMessageDao userMessageDao;
+
+    @Injectable
+    protected eu.domibus.core.pmode.provider.PModeProvider pModeProvider;
+
+    @Injectable
+    protected eu.domibus.core.plugin.handler.BackendMessageValidator backendMessageValidator;
+
+    @Injectable
+    protected eu.domibus.core.plugin.notification.BackendNotificationService backendNotificationService;
+
+    @Injectable
+    protected eu.domibus.core.message.UserMessageLogDao userMessageLogDao;
+
+    @Injectable
+    protected eu.domibus.core.payload.persistence.PayloadPersistence payloadPersistence;
+
+    @Injectable
+    protected eu.domibus.core.message.UserMessageLogDefaultService userMessageLogDefaultService;
+
+    @Injectable
+    protected eu.domibus.core.error.ErrorLogService errorLogService;
+
+    @Injectable
+    protected eu.domibus.core.message.PartInfoNotificationHelper partInfoNotificationHelper;
+
+    @Injectable
+    protected UserMessageValidatorSpiService userMessageValidatorSpiService;
+
+    @Injectable
+    protected XMLUtil xmlUtil;
+
+    @Injectable
+    protected FileServiceUtil fileServiceUtil;
+    
     @Test
     void getPayloadFolder() {
         long databasePartitionHighValue = 717316581557796723L;
         new Expectations() {{
-            tsidUtil.getZonedDateTimeFromTsid(databasePartitionHighValue);
-            result = new TsidUtilImpl().getZonedDateTimeFromTsid(databasePartitionHighValue);
-
+            payloadPersistenceHelper.getPayloadFolder(databasePartitionHighValue);
+            result = "2025/06/02/09/payload";
         }};
         assertThat(partInfoService.getPayloadFolder(databasePartitionHighValue), CoreMatchers.containsString("2025/06/02/09/"));
     }
@@ -113,8 +151,8 @@ public class PartInfoServiceImplTest {
             fileSystemPayloadManagerSpi.arePayloadsStoredInDomibusDatabase();
             result = false;
 
-            tsidUtil.getZonedDateTimeFromTsid(p123.getHighValue());
-            result = new TsidUtilImpl().getZonedDateTimeFromTsid(p123.getHighValue());
+            payloadPersistenceHelper.getPayloadFolder(p123.getHighValue());
+            result = "2025/03/18/14/";
 
             domainContextProvider.getCurrentDomain();
             result = DEFAULT_DOMAIN;
@@ -201,6 +239,133 @@ public class PartInfoServiceImplTest {
 
         new Verifications() {
         };
+    }
+
+    @Test
+    void areAllPayloadsUploaded_returnsFalse_forExternalReferencePlaceholder() {
+        new Expectations() {{
+            partInfoDao.countMissingContentByUserMessageEntityId(1L);
+            result = 1L;
+        }};
+
+        boolean uploaded = partInfoService.areAllPayloadsUploaded(1L);
+
+        Assertions.assertFalse(uploaded);
+    }
+
+    @Test
+    void areAllPayloadsUploaded_returnsFalse_whenOnePayloadStillMissing() {
+        new Expectations() {{
+            partInfoDao.countMissingContentByUserMessageEntityId(2L);
+            result = 1L;
+        }};
+
+        boolean uploaded = partInfoService.areAllPayloadsUploaded(2L);
+
+        Assertions.assertFalse(uploaded);
+    }
+
+    @Test
+    void areAllPayloadsUploaded_returnsTrue_whenAllPayloadsHaveContent() {
+        new Expectations() {{
+            partInfoDao.countMissingContentByUserMessageEntityId(3L);
+            result = 0L;
+        }};
+
+        boolean uploaded = partInfoService.areAllPayloadsUploaded(3L);
+
+        Assertions.assertTrue(uploaded);
+    }
+
+    @Test
+    void hasMissingContent_returnsTrue_forDeferredPayload_whenNotStarted() {
+        PartInfo partInfo = new PartInfo();
+        partInfo.setType(PayloadType.MANUAL_UPLOAD);
+        partInfo.setProcessingState(PayloadProcessingState.NOT_STARTED);
+
+        Assertions.assertTrue(partInfoService.hasMissingContent(partInfo));
+    }
+
+    @Test
+    void hasMissingContent_returnsTrue_forInlinePayload_whenStateMissing() {
+        PartInfo partInfo = new PartInfo();
+        partInfo.setType(PayloadType.INLINE);
+        partInfo.setProcessingState(null);
+        partInfo.setLength(-1);
+
+        Assertions.assertTrue(partInfoService.hasMissingContent(partInfo));
+    }
+
+    @Test
+    void hasMissingContent_returnsFalse_forDeferredPayload_whenSucceeded() {
+        PartInfo partInfo = new PartInfo();
+        partInfo.setType(PayloadType.REFERENCE);
+        partInfo.setProcessingState(PayloadProcessingState.COMPLETED);
+        partInfo.setLength(-1);
+
+        Assertions.assertFalse(partInfoService.hasMissingContent(partInfo));
+    }
+
+    @Test
+    void hasMissingContent_returnsTrue_whenStateMissing_forNonInlinePayload() {
+        PartInfo partInfo = new PartInfo();
+        partInfo.setType(PayloadType.MANUAL_UPLOAD);
+        partInfo.setProcessingState(null);
+        partInfo.setLength(123);
+
+        Assertions.assertTrue(partInfoService.hasMissingContent(partInfo));
+    }
+
+    @Test
+    void payloadLifecycleProgressiveFlow_fileReference_positiveAndNegative() {
+        PartInfo partInfo = new PartInfo();
+
+        PayloadProcessingSupport.apply(partInfo, PayloadType.REFERENCE, PayloadProcessingState.NOT_STARTED);
+        Assertions.assertEquals(PayloadType.REFERENCE, partInfo.getType());
+        Assertions.assertEquals(PayloadProcessingState.NOT_STARTED, partInfo.getProcessingState());
+        Assertions.assertEquals("Waiting for file-reference processing", partInfo.getProcessingDetail());
+        Assertions.assertTrue(partInfoService.hasMissingContent(partInfo));
+
+        PayloadProcessingSupport.apply(partInfo, PayloadType.REFERENCE, PayloadProcessingState.IN_PROGRESS);
+        Assertions.assertEquals(PayloadProcessingState.IN_PROGRESS, partInfo.getProcessingState());
+        Assertions.assertEquals("File reference download started", partInfo.getProcessingDetail());
+        Assertions.assertTrue(partInfoService.hasMissingContent(partInfo));
+
+        PayloadProcessingSupport.apply(partInfo, PayloadType.REFERENCE, PayloadProcessingState.COMPLETED);
+        Assertions.assertEquals(PayloadProcessingState.COMPLETED, partInfo.getProcessingState());
+        Assertions.assertEquals("Payload processed successfully", partInfo.getProcessingDetail());
+        Assertions.assertFalse(partInfoService.hasMissingContent(partInfo));
+
+        PayloadProcessingSupport.apply(partInfo, PayloadType.REFERENCE, PayloadProcessingState.FAILED, "Reference download failed");
+        Assertions.assertEquals(PayloadProcessingState.FAILED, partInfo.getProcessingState());
+        Assertions.assertEquals("Reference download failed", partInfo.getProcessingDetail());
+        Assertions.assertTrue(partInfoService.hasMissingContent(partInfo));
+    }
+
+    @Test
+    void payloadLifecycleProgressiveFlow_manualUpload_positiveAndNegative() {
+        PartInfo partInfo = new PartInfo();
+
+        PayloadProcessingSupport.apply(partInfo, PayloadType.MANUAL_UPLOAD, PayloadProcessingState.NOT_STARTED);
+        Assertions.assertEquals(PayloadType.MANUAL_UPLOAD, partInfo.getType());
+        Assertions.assertEquals(PayloadProcessingState.NOT_STARTED, partInfo.getProcessingState());
+        Assertions.assertEquals("Waiting for attachment upload", partInfo.getProcessingDetail());
+        Assertions.assertTrue(partInfoService.hasMissingContent(partInfo));
+
+        PayloadProcessingSupport.apply(partInfo, PayloadType.MANUAL_UPLOAD, PayloadProcessingState.IN_PROGRESS);
+        Assertions.assertEquals(PayloadProcessingState.IN_PROGRESS, partInfo.getProcessingState());
+        Assertions.assertEquals("Attachment upload in progress", partInfo.getProcessingDetail());
+        Assertions.assertTrue(partInfoService.hasMissingContent(partInfo));
+
+        PayloadProcessingSupport.apply(partInfo, PayloadType.MANUAL_UPLOAD, PayloadProcessingState.COMPLETED);
+        Assertions.assertEquals(PayloadProcessingState.COMPLETED, partInfo.getProcessingState());
+        Assertions.assertEquals("Payload processed successfully", partInfo.getProcessingDetail());
+        Assertions.assertFalse(partInfoService.hasMissingContent(partInfo));
+
+        PayloadProcessingSupport.apply(partInfo, PayloadType.MANUAL_UPLOAD, PayloadProcessingState.FAILED, "Manual upload failed");
+        Assertions.assertEquals(PayloadProcessingState.FAILED, partInfo.getProcessingState());
+        Assertions.assertEquals("Manual upload failed", partInfo.getProcessingDetail());
+        Assertions.assertTrue(partInfoService.hasMissingContent(partInfo));
     }
 
     private PartInfo getPartInfo(String name, String value) {

@@ -24,6 +24,7 @@ import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.test.context.support.AnnotationConfigContextLoader;
@@ -40,10 +41,11 @@ import static org.mockito.Mockito.when;
 public class PartInfoServiceLifecycleIT {
 
     @Configuration
+    @Import(PayloadFailureMessageSanitizer.class)
     static class ContextConfiguration {
 
         @Bean
-        public PartInfoLifecycleFixture fixture() {
+        public PartInfoLifecycleFixture fixture(PayloadFailureMessageSanitizer payloadFailureMessageSanitizer) {
             PartInfoDao partInfoDao = Mockito.mock(PartInfoDao.class);
             PartInfoServiceImpl partInfoService = new PartInfoServiceImpl(
                     partInfoDao,
@@ -62,7 +64,7 @@ public class PartInfoServiceLifecycleIT {
                     Mockito.mock(UserMessageValidatorSpiService.class),
                     Mockito.mock(XMLUtil.class),
                     Mockito.mock(FileServiceUtil.class),
-                    new PayloadFailureMessageSanitizer()
+                    payloadFailureMessageSanitizer
             );
             return new PartInfoLifecycleFixture(partInfoService, partInfoDao);
         }

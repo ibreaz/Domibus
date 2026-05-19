@@ -1,12 +1,13 @@
 package eu.domibus.core.plugin.handler;
 
-import eu.domibus.api.ebms3.Ebms3Constants;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.message.UserMessageSecurityService;
+import eu.domibus.api.message.validation.PayloadValidationMode;
 import eu.domibus.api.message.validation.UserMessageValidatorSpiService;
 import eu.domibus.api.model.*;
 import eu.domibus.api.model.splitandjoin.MessageFragmentEntity;
+import eu.domibus.api.payload.AsyncPayloadDownloadService;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.plugin.BackendConnectorService;
 import eu.domibus.api.pmode.PModeException;
@@ -14,7 +15,6 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.AuthUtils;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.LegConfiguration;
-import eu.domibus.common.model.configuration.Mpc;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.error.ErrorLogService;
@@ -23,17 +23,13 @@ import eu.domibus.core.exception.MessagingExceptionFactory;
 import eu.domibus.core.generator.id.MessageIdGenerator;
 import eu.domibus.core.message.*;
 import eu.domibus.core.message.compression.CompressionException;
-import eu.domibus.core.message.dictionary.MpcDictionaryService;
-import eu.domibus.core.message.pull.MpcService;
 import eu.domibus.core.message.splitandjoin.SplitAndJoinConfigurationService;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
-import eu.domibus.core.payload.persistence.InvalidPayloadSizeException;
 import eu.domibus.core.plugin.transformer.SubmissionAS4Transformer;
 import eu.domibus.core.pmode.PModeDefaultService;
 import eu.domibus.core.pmode.provider.PModeProvider;
-import eu.domibus.core.spi.payload.DomibusPayloadManagerSpi;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
@@ -51,7 +47,6 @@ import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -59,7 +54,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MESSAGE_SUBMISSION_DIAGNOSTICS_ENABLED;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PMODE_LEGCONFIGURATION_MPC_ENABLED;
 import static eu.domibus.logging.DomibusLogger.*;
 import static eu.domibus.logging.DomibusMessageCode.MANDATORY_MESSAGE_HEADER_METADATA_MISSING;
 import static org.apache.commons.lang3.StringUtils.isBlank;
@@ -105,8 +99,6 @@ public class MessageSubmitterImpl implements MessageSubmitter {
 
     protected MessageFragmentDao messageFragmentDao;
 
-    protected MpcDictionaryService mpcDictionaryService;
-
     protected UserMessageValidatorSpiService userMessageValidatorSpiService;
 
     protected UserMessageSecurityService userMessageSecurityService;
@@ -121,7 +113,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
 
     protected DomibusPropertyProvider domibusPropertyProvider;
 
-    private MpcService mpcService;
+    protected AsyncPayloadDownloadService asyncPayloadDownloadService;
 
     public MessageSubmitterImpl() {
     }
@@ -140,14 +132,14 @@ public class MessageSubmitterImpl implements MessageSubmitter {
                                 BackendMessageValidator backendMessageValidator,
                                 MessageExchangeService messageExchangeService,
                                 MessageFragmentDao messageFragmentDao,
-                                MpcDictionaryService mpcDictionaryService,
                                 UserMessageValidatorSpiService userMessageValidatorSpiService,
                                 UserMessageSecurityService userMessageSecurityService,
                                 PartInfoService partInfoService,
                                 MessageSubmitterHelper messageSubmitterHelper,
                                 TestMessageValidator testMessageValidator,
                                 BackendConnectorService backendConnectorService,
-                                DomibusPropertyProvider domibusPropertyProvider, MpcService mpcService) {
+                                DomibusPropertyProvider domibusPropertyProvider,
+                                AsyncPayloadDownloadService asyncPayloadDownloadService) {
         this.authUtils = authUtils;
         this.splitAndJoinConfigurationService = splitAndJoinConfigurationService;
         this.pModeDefaultService = pModeDefaultService;
@@ -161,7 +153,6 @@ public class MessageSubmitterImpl implements MessageSubmitter {
         this.backendMessageValidator = backendMessageValidator;
         this.messageExchangeService = messageExchangeService;
         this.messageFragmentDao = messageFragmentDao;
-        this.mpcDictionaryService = mpcDictionaryService;
         this.userMessageValidatorSpiService = userMessageValidatorSpiService;
         this.userMessageSecurityService = userMessageSecurityService;
         this.partInfoService = partInfoService;
@@ -169,7 +160,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
         this.testMessageValidator = testMessageValidator;
         this.backendConnectorService = backendConnectorService;
         this.domibusPropertyProvider = domibusPropertyProvider;
-        this.mpcService = mpcService;
+        this.asyncPayloadDownloadService = asyncPayloadDownloadService;
     }
 
     @Timer(clazz = MessageSubmitterImpl.class, value = "submitMessage")
@@ -180,7 +171,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
             throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, String.format("Backend connector [%s] is not enabled; Cancelling submit", backendName));
         }
 
-        fillMDC(submission);
+        messageSubmitterHelper.fillMDC(submission);
         LOG.debug("Preparing to submit message");
 
         if (!authUtils.isUnsecureLoginAllowed()) {
@@ -192,17 +183,20 @@ public class MessageSubmitterImpl implements MessageSubmitter {
             backendMessageValidator.validateSubmissionSending(submission);
 
             UserMessage userMessage = transformer.transformFromSubmission(submission);
-
             if (userMessage == null) {
-                LOG.businessError(MANDATORY_MESSAGE_HEADER_METADATA_MISSING, "UserMessage");
-                throw new MessageNotFoundException(USER_MESSAGE_IS_NULL);
+            LOG.businessError(MANDATORY_MESSAGE_HEADER_METADATA_MISSING, "UserMessage");
+            throw new MessageNotFoundException(USER_MESSAGE_IS_NULL);
             }
 
-            fillDefaultMpcIfApplicable(userMessage);
+            messageSubmitterHelper.fillDefaultMpcIfApplicable(userMessage);
 
             List<PartInfo> partInfos = transformer.generatePartInfoList(submission);
 
-            userMessageValidatorSpiService.validate(userMessage, partInfos);
+            // Filter payloads with available content for validation
+            // Draft messages may have some payloads missing (DataHandler null) that will be uploaded later
+            List<PartInfo> partInfosWithContent = partInfos.stream()
+                    .filter(partInfo -> messageSubmitterHelper.hasContent(partInfo))
+                    .toList();
 
             populateMessageIdIfNotPresent(userMessage);
             messageId = userMessage.getMessageId();
@@ -220,38 +214,59 @@ public class MessageSubmitterImpl implements MessageSubmitter {
                 processingType = eu.domibus.api.model.ProcessingType.valueOf(submission.getProcessingType().name());
             }
 
+            // Determine initial status early
+            MessageStatus messageStatus = messageSubmitterHelper.determineInitialStatus(submission, partInfos, processingType);
+
+            if (messageStatus == MessageStatus.CREATED) {
+                // Draft flow: validate against the full declared payload metadata set.
+                // This preserves payload identity/cardinality checks even when content is uploaded later.
+                userMessageValidatorSpiService.validate(userMessage, partInfos, PayloadValidationMode.DRAFT);
+            } else {
+                // Non-draft flow: validate only payloads that already contain content.
+                userMessageValidatorSpiService.validate(userMessage, partInfosWithContent);
+            }
+
             final DynamicDiscoveryValueSource dynamicDiscoveryValueSource = getDynamicDiscoveryValueSource(submission.getDynamicDiscoveryValueSource());
 
             // this call has the side effect of setting the partTo field in the userMessage, when dynamic discovery is used
             final MessageExchangeConfiguration exchangeConfig =
                     pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, processingType, null, dynamicDiscoveryValueSource);
 
-            handleComplexMpc(userMessage, processingType);
+            messageSubmitterHelper.handleComplexMpc(userMessage, processingType);
 
-            messageValidations(userMessage, partInfos, exchangeConfig, backendName);
+            // Validate message using only payloads with content
+            messageValidations(userMessage, partInfosWithContent, backendName);
 
             LegConfiguration legConfiguration = pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg());
 
-            fillMpcIfNull(userMessage, legConfiguration);
+            messageSubmitterHelper.fillMpcIfNull(userMessage, legConfiguration);
 
-            backendMessageValidator.validatePayloadProfile(userMessage, partInfos, legConfiguration);
-            backendMessageValidator.validatePropertyProfile(userMessage, legConfiguration);
+                // For draft creation (CREATED), validate against the full payload metadata set.
+                // This allows declared placeholders (content_status=MISSING) to satisfy required payload identity checks
+                // while actual content strictness is enforced when transitioning out of CREATED.
+                List<PartInfo> partInfosForProfileValidation =
+                    messageStatus == MessageStatus.CREATED ? partInfos : partInfosWithContent;
+                backendMessageValidator.validateProfilesForNonDraft(userMessage, partInfosForProfileValidation, legConfiguration);
 
             final boolean splitAndJoin = splitAndJoinConfigurationService.useSplitAndJoin(legConfiguration);
             if (splitAndJoin) {
-                validateSplitAndJoinSubmission(userMessage, processingType);
+                backendMessageValidator.validateSplitAndJoinSubmission(userMessage, processingType);
             }
             userMessage.setSourceMessage(splitAndJoin);
 
             final Boolean testMessage = testMessageValidator.checkTestMessage(userMessage.getServiceValue(), userMessage.getActionValue());
             userMessage.setTestMessage(testMessage);
 
-            final MessageStatus messageStatus = messageExchangeService.getMessageStatusForProcessingType(processingType).getMessageStatus();
             if (splitAndJoin) {
-                saveSplitAndJoinMessage(backendName, messageId, userMessage, partInfos, messageStatus, processingType, legConfiguration);
+                saveSplitAndJoinMessage(backendName, messageId, userMessage, partInfos, messageStatus, processingType, legConfiguration, submission.getAutoSendIfComplete());
             } else {
-                saveMessage(backendName, messageId, userMessage, partInfos, messageStatus, processingType, legConfiguration, dynamicDiscoveryValueSource);
+                saveMessage(backendName, messageId, userMessage, partInfos, messageStatus, processingType, legConfiguration, submission.getAutoSendIfComplete(), dynamicDiscoveryValueSource);
             }
+
+            // Schedule payload downloads AFTER transaction commit to ensure UserMessage exists in DB
+            boolean asyncNotif = legConfiguration != null && BooleanUtils.toBoolean(legConfiguration.isAsyncNotification());
+            asyncPayloadDownloadService.schedulePayloadsDownload(userMessage, partInfos, asyncNotif);
+
             LOG.info("Message with id: [{}] submitted", messageId);
 
             return createMessageSubmitResult(messageStatus, messageId, userMessage.getEntityId(), partInfos);
@@ -273,30 +288,6 @@ public class MessageSubmitterImpl implements MessageSubmitter {
             return null;
         }
         return DynamicDiscoveryValueSource.valueOf(dynamicDiscoveryValueSource.name());
-    }
-
-    private void validateSplitAndJoinSubmission(UserMessage userMessage, eu.domibus.api.model.ProcessingType processingType) throws EbMS3Exception {
-        if (processingType == eu.domibus.api.model.ProcessingType.PULL) {
-            // TODO: remove this validation when implementing split&join for PULL messages - EDELIVERY-4092
-            LOG.error("SplitAndJoin feature does not work with PULL processing type");
-            throw EbMS3ExceptionBuilder.getInstance()
-                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0002)
-                    .message("SplitAndJoin feature supports only PUSH processing type")
-                    .refToMessageId(userMessage.getMessageId())
-                    .mshRole(MSHRole.SENDING)
-                    .build();
-        }
-
-        final DomibusPayloadManagerSpi domibusPayloadManagerSpiForCurrentDomain = domibusPayloadManagerSpiProvider.getDomibusPayloadManagerSpiForCurrentDomain();
-        if (domibusPayloadManagerSpiForCurrentDomain.arePayloadsStoredInDomibusDatabase()) {
-            LOG.error("SplitAndJoin feature needs payload storage on the file system");
-            throw EbMS3ExceptionBuilder.getInstance()
-                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0002)
-                    .message("SplitAndJoin feature needs payload storage on the file system")
-                    .refToMessageId(userMessage.getMessageId())
-                    .mshRole(MSHRole.SENDING)
-                    .build();
-        }
     }
 
     protected MessageSubmitResult createMessageSubmitResult(MessageStatus messageStatus, String as4MessageId, Long messageEntityId, List<PartInfo> payloads) {
@@ -355,21 +346,21 @@ public class MessageSubmitterImpl implements MessageSubmitter {
         LOG.putMDC(DomibusLogger.MDC_MESSAGE_ROLE, MSHRole.SENDING.name());
 
         try {
-            // handle if the messageId is unique.
             backendMessageValidator.validateMessageIsUnique(messageId, userMessage.getMshRole().getRole());
 
-            eu.domibus.api.model.ProcessingType processingType = eu.domibus.api.model.ProcessingType.PUSH; // FIXME: split and join with pull - EDELIVERY-4092
+            // FIXME: split and join with pull - EDELIVERY-4092
+            eu.domibus.api.model.ProcessingType processingType = eu.domibus.api.model.ProcessingType.PUSH;
 
             MessageExchangeConfiguration exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, processingType);
 
             List<PartInfo> partInfos = new ArrayList<>();
             partInfos.add(partInfo);
 
-            messageValidations(userMessage, partInfos, exchangeConfig, backendName);
+            messageValidations(userMessage, partInfos, backendName);
 
             LegConfiguration legConfiguration = pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg());
 
-            fillMpcIfNull(userMessage, legConfiguration);
+            messageSubmitterHelper.fillMpcIfNull(userMessage, legConfiguration);
 
             saveMessageFragment(userMessage, messageFragmentEntity, backendName, messageId, partInfos, legConfiguration);
             MessageStatusEntity messageStatus = messageExchangeService.getMessageStatusForProcessingType(processingType);
@@ -402,7 +393,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
     private void saveMessageFragment(UserMessage userMessage, MessageFragmentEntity messageFragmentEntity, String backendName, String messageId, List<PartInfo> partInfos, LegConfiguration legConfiguration) throws EbMS3Exception {
         try {
             messagingService.storeMessagePayloads(userMessage, partInfos, MSHRole.SENDING, legConfiguration, backendName);
-            messagingService.saveUserMessageAndPayloads(userMessage, partInfos);
+            messagingService.saveUserMessageAndPayloads(userMessage, partInfos, MSHRole.SENDING);
             messageFragmentEntity.setUserMessage(userMessage);
             messageFragmentDao.create(messageFragmentEntity);
         } catch (CompressionException exc) {
@@ -423,38 +414,12 @@ public class MessageSubmitterImpl implements MessageSubmitter {
                                          List<PartInfo> partInfos,
                                          MessageStatus messageStatus,
                                          eu.domibus.api.model.ProcessingType processingType,
-                                         LegConfiguration legConfiguration) throws EbMS3Exception {
-        try {
-            //we save first the UserMessage and the payloads; the payloads are saved on disk asynchronously in a different thread
-            //we update the PartInfo size and encryption fields after the payloads are saved on disk
-            messageSubmitterHelper.persistSentMessage(userMessage, messageStatus, partInfos, processingType, legConfiguration, backendName, null);
+                                         LegConfiguration legConfiguration,
+                                         Boolean autoSendIfComplete) throws EbMS3Exception {
+        messageSubmitterHelper.executeSaveMessage(() -> {
+            messageSubmitterHelper.persistSentMessage(userMessage, messageStatus, partInfos, processingType, legConfiguration, backendName, autoSendIfComplete, null);
             messagingService.storeMessagePayloads(userMessage, partInfos, MSHRole.SENDING, legConfiguration, backendName);
-        } catch (CompressionException exc) {
-            LOG.businessError(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_COMPRESSION_FAILURE, messageId);
-            throw EbMS3ExceptionBuilder.getInstance()
-                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0303)
-                    .message(exc.getMessage())
-                    .refToMessageId(messageId)
-                    .cause(exc)
-                    .mshRole(MSHRole.SENDING)
-                    .build();
-        } catch (InvalidPayloadSizeException e) {
-            final DomibusPayloadManagerSpi domibusPayloadManagerSpiForCurrentDomain = domibusPayloadManagerSpiProvider.getDomibusPayloadManagerSpiForCurrentDomain();
-
-            if (!domibusPayloadManagerSpiForCurrentDomain.arePayloadsStoredInDomibusDatabase() && !e.isPayloadSavedAsync()) {
-                //in case of Split&Join async payloads saving - PartInfo.getFileName will not point
-                //to internal storage folder so we will not delete them
-                partInfoService.clearFileSystemPayloadsPartInfo(partInfos);
-            }
-            LOG.businessError(DomibusMessageCode.BUS_PAYLOAD_INVALID_SIZE, legConfiguration.getPayloadProfile().getMaxSize(), legConfiguration.getPayloadProfile().getName());
-            throw EbMS3ExceptionBuilder.getInstance()
-                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0010)
-                    .message(e.getMessage())
-                    .refToMessageId(messageId)
-                    .cause(e)
-                    .mshRole(MSHRole.SENDING)
-                    .build();
-        }
+        }, backendName, messageId, legConfiguration, partInfos);
     }
 
     private void saveMessage(String backendName,
@@ -464,46 +429,13 @@ public class MessageSubmitterImpl implements MessageSubmitter {
                              MessageStatus messageStatus,
                              eu.domibus.api.model.ProcessingType processingType,
                              LegConfiguration legConfiguration,
+                             Boolean autoSendIfComplete,
                              DynamicDiscoveryValueSource dynamicDiscoveryValueSource) throws EbMS3Exception {
-        try {
+        messageSubmitterHelper.executeSaveMessage(() -> {
             //we save first the payloads so that the payload size and the encryption fields are set before saving
             messagingService.storeMessagePayloads(userMessage, partInfos, MSHRole.SENDING, legConfiguration, backendName);
-            messageSubmitterHelper.persistSentMessage(userMessage, messageStatus, partInfos, processingType, legConfiguration, backendName, dynamicDiscoveryValueSource);
-        } catch (CompressionException exc) {
-            LOG.businessError(DomibusMessageCode.BUS_MESSAGE_PAYLOAD_COMPRESSION_FAILURE, messageId);
-            throw EbMS3ExceptionBuilder.getInstance()
-                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0303)
-                    .message(exc.getMessage())
-                    .refToMessageId(messageId)
-                    .cause(exc)
-                    .mshRole(MSHRole.SENDING)
-                    .build();
-        } catch (InvalidPayloadSizeException e) {
-            final DomibusPayloadManagerSpi domibusPayloadManagerSpiForCurrentDomain = domibusPayloadManagerSpiProvider.getDomibusPayloadManagerSpiForCurrentDomain();
-
-            if (!domibusPayloadManagerSpiForCurrentDomain.arePayloadsStoredInDomibusDatabase() && !e.isPayloadSavedAsync()) {
-                //in case of Split&Join async payloads saving - PartInfo.getFileName will not point
-                //to internal storage folder so we will not delete them
-                partInfoService.clearFileSystemPayloadsPartInfo(partInfos);
-            }
-            LOG.businessError(DomibusMessageCode.BUS_PAYLOAD_INVALID_SIZE, legConfiguration.getPayloadProfile().getMaxSize(), legConfiguration.getPayloadProfile().getName());
-            throw EbMS3ExceptionBuilder.getInstance()
-                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0010)
-                    .message(e.getMessage())
-                    .refToMessageId(messageId)
-                    .cause(e)
-                    .mshRole(MSHRole.SENDING)
-                    .build();
-        } catch (DataIntegrityViolationException e) {
-            LOG.error("Could not persist message [{}]", messageId, e);
-            throw EbMS3ExceptionBuilder.getInstance()
-                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0004)
-                    .message("Could not persist message [" + messageId + "]. It could be that you are submitting a message with an id which already exists.")
-                    .refToMessageId(messageId)
-                    .cause(e)
-                    .mshRole(MSHRole.SENDING)
-                    .build();
-        }
+            messageSubmitterHelper.persistSentMessage(userMessage, messageStatus, partInfos, processingType, legConfiguration, backendName, autoSendIfComplete, dynamicDiscoveryValueSource);
+        }, backendName, messageId, legConfiguration, partInfos);
     }
 
     private void populateMessageIdIfNotPresent(UserMessage userMessage) {
@@ -516,62 +448,12 @@ public class MessageSubmitterImpl implements MessageSubmitter {
         }
     }
 
-    protected void messageValidations(UserMessage userMessage, List<PartInfo> partInfos, MessageExchangeConfiguration exchangeConfig, String backendName) throws EbMS3Exception, MessagingProcessingException {
+    protected void messageValidations(UserMessage userMessage, List<PartInfo> partInfos, String backendName) throws EbMS3Exception, MessagingProcessingException {
         try {
             backendMessageValidator.validateMessageFromSubmission(userMessage, partInfos);
         } catch (IllegalArgumentException runTimeEx) {
             LOG.error(ERROR_SUBMITTING_THE_MESSAGE_STR + userMessage.getMessageId() + TO_STR + backendName + "]", runTimeEx);
             throw MessagingExceptionFactory.transform(runTimeEx, ErrorCode.EBMS_0003);
-        }
-    }
-
-    private void handleComplexMpc(UserMessage userMessage, eu.domibus.api.model.ProcessingType processingType) {
-        if (processingType != eu.domibus.api.model.ProcessingType.PULL) {
-            LOG.debug("Not a PULL message, no special handling required for MPC [{}]", userMessage.getMpcValue());
-            return;
-        }
-        if (!mpcService.containsInitiatorParty(userMessage.getMpcValue())) {
-            LOG.debug("MPC [{}] does not contain initiator party, no special handling required", userMessage.getMpcValue());
-            return;
-        }
-        // TAXUD PULL scenario, with mpc concatenated wth partyId
-        String mpcToPartyId = mpcService.extractInitiator(userMessage.getMpcValue());
-        String umToPartyId = userMessage.getPartyInfo().getToParty();
-        if (!StringUtils.equals(mpcToPartyId, umToPartyId)) {
-            LOG.warn("The To party [{}] is different than the initiator party extracted from the mpc [{}]",
-                    umToPartyId, userMessage.getMpcValue());
-        }
-    }
-
-    private void fillDefaultMpcIfApplicable(UserMessage userMessage) {
-        // we need to call this before calling findUserMessageExchangeContext because the mpc is used there
-        boolean defaultMpcFromLegEnabled = domibusPropertyProvider.getBooleanProperty(DOMIBUS_PMODE_LEGCONFIGURATION_MPC_ENABLED);
-        // when the mpc is missing, use Ebms3Constants.DEFAULT_MPC unless Domibus is configured to extract the mpc value from the matching leg configuration
-        if (userMessage.getMpc() == null && !defaultMpcFromLegEnabled) {
-            userMessage.setMpc(mpcDictionaryService.findOrCreateMpc(Ebms3Constants.DEFAULT_MPC));
-        }
-    }
-
-    private void fillMpcIfNull(UserMessage userMessage, LegConfiguration legConfiguration) {
-        if (userMessage.getMpc() != null) {
-            LOG.debug("MPC already set on UserMessage, not overwriting it");
-            return;
-        }
-
-        // use mpc from leg, if possible; use default mpc in other cases
-        // we do not read the property DOMIBUS_PMODE_LEGCONFIGURATION_MPC_ENABLED here because it is read in fillDefaultMpcIfApplicable
-        Mpc legMpc = legConfiguration.getDefaultMpc();
-        String mpc = legMpc != null ? legMpc.getQualifiedName() : Ebms3Constants.DEFAULT_MPC;
-        MpcEntity mpcEntity = mpcDictionaryService.findOrCreateMpc(mpc);
-
-        userMessage.setMpc(mpcEntity);
-    }
-
-    private void fillMDC(Submission submission) {
-        if (StringUtils.isNotEmpty(submission.getMessageId())) {
-            LOG.putMDC(DomibusLogger.MDC_MESSAGE_ID, submission.getMessageId());
-            LOG.debug("Add message ID to LOG MDC [{}]", submission.getMessageId());
-            LOG.putMDC(DomibusLogger.MDC_MESSAGE_ROLE, MSHRole.SENDING.name());
         }
     }
 }

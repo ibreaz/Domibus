@@ -579,5 +579,5 @@
         </createTable>
         <addUniqueConstraint columnNames="NODE_ID" constraintName="UK_CLUSTER_NODE_ID" tableName="TB_CLUSTER_NODE_ID"/>
     </changeSet>
-    
+
 </databaseChangeLog>

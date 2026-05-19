@@ -3,6 +3,7 @@ package eu.domibus.core.generator.id;
 
 import com.fasterxml.uuid.NoArgGenerator;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.ext.services.MessageIdGeneratorExtService;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -13,7 +14,7 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
  * @author Christian Koch, Stefan Mueller
  */
 @Service("messageIdGenerator")
-public class MessageIdGenerator {
+public class MessageIdGenerator implements MessageIdGeneratorExtService {
 
     @Autowired
     protected DomibusPropertyProvider domibusPropertyProvider;

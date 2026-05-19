@@ -325,6 +325,12 @@ class StubDtoTransformerTest {
                 return "application/octet-stream";
             }
 
+            @Override
+            public boolean isXmlMimeType(String mimeType) {
+                return StringUtils.containsIgnoreCase(mimeType, "xml");
+            }
+
+            @Override
             public byte[] getContentFromFile(String location, String name) throws IOException {
                 return "".getBytes();
             }

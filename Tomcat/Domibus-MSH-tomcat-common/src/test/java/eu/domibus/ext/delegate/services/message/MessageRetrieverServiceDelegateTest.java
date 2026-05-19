@@ -7,7 +7,6 @@ import eu.domibus.api.security.AuthenticationException;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.common.MessageStatus;
 import eu.domibus.messaging.DuplicateMessageException;
-import eu.domibus.messaging.MessageConstants;
 import eu.domibus.messaging.MessageNotFoundException;
 import eu.domibus.plugin.handler.MessageRetriever;
 import mockit.Expectations;
@@ -20,6 +19,9 @@ import org.junit.jupiter.api.Test;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 public class MessageRetrieverServiceDelegateTest {
     private static final String MESS_ID = UUID.randomUUID().toString();
@@ -40,30 +42,35 @@ public class MessageRetrieverServiceDelegateTest {
     private UserMessageService userMessageService;
 
     @Test
-    public void testDownloadMessageAuthUserNok(@Injectable UserMessage userMessage, @Injectable String messageId) {
+    public void testDownloadMessageAuthUserNok() {
+        UserMessage userMessage = new UserMessage();
+        String messageId = "message-id";
+        MessageRetriever messageRetriever = mock(MessageRetriever.class);
+        AuthUtils authUtils = mock(AuthUtils.class);
+        UserMessageService userMessageService = mock(UserMessageService.class);
+        MessageRetrieverServiceDelegate delegate = new MessageRetrieverServiceDelegate(
+                messageRetriever,
+                mock(UserMessageSecurityService.class),
+                authUtils,
+                userMessageService
+        ) {
+            @Override
+            protected void checkMessageAuthorization(UserMessage userMessage) {
+                throw new AuthenticationException("You are not allowed to handle this message");
+            }
+        };
 
-        String originalUser = "urn:oasis:names:tc:ebcore:partyid-type:unregistered:C1";
-        new Expectations(messageRetrieverServiceDelegate) {{
-            authUtils.isUnsecureLoginAllowed();
-            result = false;
-
-            userMessageService.getByMessageId(messageId);
-            result = userMessage;
-
-            userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(userMessage, MessageConstants.FINAL_RECIPIENT);
-            result = new AuthenticationException("You are not allowed to handle this message");
-        }};
+        when(authUtils.isUnsecureLoginAllowed()).thenReturn(false);
+        when(userMessageService.getByMessageId(messageId)).thenReturn(userMessage);
 
         try {
-            messageRetrieverServiceDelegate.checkMessageAuthorization(messageId);
+            delegate.checkMessageAuthorization(messageId);
             Assertions.fail("It should throw AuthenticationException");
         } catch (AuthenticationException adEx) {
             assertTrue(adEx.getMessage().contains("You are not allowed to handle this message"));
         }
 
-        new Verifications() {{
-            authUtils.checkHasAdminRoleOrUserRoleWithOriginalUser();
-        }};
+        verify(authUtils).checkHasAdminRoleOrUserRoleWithOriginalUser();
 
     }
 

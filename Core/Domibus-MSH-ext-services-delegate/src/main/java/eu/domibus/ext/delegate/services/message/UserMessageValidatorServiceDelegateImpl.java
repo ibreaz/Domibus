@@ -1,5 +1,6 @@
 package eu.domibus.ext.delegate.services.message;
 
+import eu.domibus.api.message.validation.PayloadValidationMode;
 import eu.domibus.api.message.validation.UserMessageValidatorServiceDelegate;
 import eu.domibus.core.spi.validation.UserMessageValidatorSpi;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
@@ -42,16 +43,27 @@ public class UserMessageValidatorServiceDelegateImpl implements UserMessageValid
 
     @Override
     public void validate(eu.domibus.api.usermessage.domain.UserMessage userMessage) {
+        validate(userMessage, PayloadValidationMode.COMPLETE);
+    }
+
+    @Override
+    public void validate(eu.domibus.api.usermessage.domain.UserMessage userMessage, PayloadValidationMode validationMode) {
         if (!isUserMessageValidatorActive()) {
             LOG.debug("Validation skipped: validator SPI is not active");
             return;
         }
-        LOG.debug("Validating user message");
+
+        PayloadValidationMode mode = validationMode != null ? validationMode : PayloadValidationMode.COMPLETE;
+        LOG.debug("Validating user message in mode [{}]", mode);
 
         final UserMessageDTO userMessageDto = domibusExtMapper.userMessageToUserMessageDTO(userMessage);
-        userMessageValidatorSpi.validateUserMessage(userMessageDto);
+        if (mode == PayloadValidationMode.DRAFT) {
+            userMessageValidatorSpi.validateDraftUserMessage(userMessageDto);
+        } else {
+            userMessageValidatorSpi.validateUserMessage(userMessageDto);
+        }
 
-        LOG.debug("Finished validating user message");
+        LOG.debug("Finished validating user message in mode [{}]", mode);
     }
 
     @Override

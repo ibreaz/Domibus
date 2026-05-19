@@ -415,8 +415,8 @@ public class MessageDaoTestUtil {
     public UserMessageLog createDraftMessageWithUnavailableAttachments(String msgId, Date received, List<String> attachments) {
         return createUserMessageWithConfiguredAttachments(msgId, received, MSHRole.SENDING, MessageStatus.CREATED, attachments,
                 (partInfo, index) -> {
-                    partInfo.setType(PayloadType.MANUAL_UPLOAD);
-                    partInfo.setProcessingState(PayloadProcessingState.NOT_STARTED);
+                    partInfo.setType(eu.domibus.api.model.PayloadType.MANUAL_UPLOAD);
+                    partInfo.setProcessingState(eu.domibus.api.model.PayloadProcessingState.NOT_STARTED);
                 });
     }
 

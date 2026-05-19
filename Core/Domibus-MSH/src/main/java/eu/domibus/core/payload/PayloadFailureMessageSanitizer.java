@@ -1,6 +1,7 @@
 package eu.domibus.core.payload;
 
 import eu.domibus.api.model.PartInfo;
+import eu.domibus.core.property.PropertyUtils;
 import eu.domibus.core.payload.persistence.InvalidPayloadSizeException;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -144,25 +145,12 @@ public class PayloadFailureMessageSanitizer {
             return null;
         }
 
-        Long actualBytes = parseLong(matcher.group(1));
-        Long limitBytes = parseLong(matcher.group(2));
+        Long actualBytes = PropertyUtils.parseLongOrNull(matcher.group(1));
+        Long limitBytes = PropertyUtils.parseLongOrNull(matcher.group(2));
         if (actualBytes == null || limitBytes == null) {
             return null;
         }
         return new StorageLimitDetails(actualBytes, limitBytes);
-    }
-
-    private Long parseLong(String numericValue) {
-        if (StringUtils.isBlank(numericValue)) {
-            return null;
-        }
-
-        try {
-            return Long.parseLong(numericValue.replace(",", ""));
-        } catch (NumberFormatException e) {
-            LOG.debug("Could not parse numeric storage limit value [{}]", numericValue, e);
-            return null;
-        }
     }
 
     private boolean containsOversizedPayloadStorageFailure(Throwable throwable) {

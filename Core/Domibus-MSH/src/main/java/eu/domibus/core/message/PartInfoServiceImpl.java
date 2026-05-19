@@ -678,9 +678,7 @@ public class PartInfoServiceImpl implements PartInfoService {
     }
 
     private String buildStorePayloadExceptionMessage(Exception exception, String businessErrorMessage) {
-        if (StringUtils.isNotBlank(businessErrorMessage)
-                && businessErrorMessage.contains("Payload size [")
-                && businessErrorMessage.contains("greater than the maximum value defined")) {
+        if (StringUtils.isNotBlank(businessErrorMessage)) {
             return businessErrorMessage;
         }
 

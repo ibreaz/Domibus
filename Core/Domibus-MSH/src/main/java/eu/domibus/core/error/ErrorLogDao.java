@@ -6,17 +6,17 @@ import eu.domibus.api.model.UserMessage;
 import eu.domibus.core.dao.ListDao;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import org.apache.commons.collections4.CollectionUtils;
-import org.apache.commons.lang3.time.DateUtils;
-import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Transactional;
-
 import javax.persistence.Query;
 import javax.persistence.TypedQuery;
 import javax.persistence.criteria.CriteriaBuilder;
 import javax.persistence.criteria.Join;
 import javax.persistence.criteria.Predicate;
 import javax.persistence.criteria.Root;
+import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.time.DateUtils;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Date;
@@ -58,6 +58,23 @@ public class ErrorLogDao extends ListDao<ErrorLogEntry> {
     public List<ErrorLogEntry> getErrorsForMessage(Long messageEntityId) {
         final TypedQuery<ErrorLogEntry> query = this.em.createNamedQuery("ErrorLogEntry.findErrorsByMessageEntityId", ErrorLogEntry.class);
         query.setParameter(STR_MESSAGE_ENTITY_ID, messageEntityId);
+
+        return initializeChildren(query.getResultList());
+    }
+
+    /**
+     * Get errors for multiple messages in a single batch query.
+     * 
+     * @param messageEntityIds list of message entity IDs
+     * @return list of all error log entries for the given messages
+     */
+    public List<ErrorLogEntry> getErrorsForMessages(List<Long> messageEntityIds) {
+        if (CollectionUtils.isEmpty(messageEntityIds)) {
+            return new ArrayList<>();
+        }
+        
+        final TypedQuery<ErrorLogEntry> query = this.em.createNamedQuery("ErrorLogEntry.findErrorsByMessageEntityIds", ErrorLogEntry.class);
+        query.setParameter("MESSAGE_ENTITY_IDS", messageEntityIds);
 
         return initializeChildren(query.getResultList());
     }
@@ -116,6 +133,17 @@ public class ErrorLogDao extends ListDao<ErrorLogEntry> {
         int result = deleteQuery.executeUpdate();
         LOG.trace("deleteErrorLogsByMessageIdInError result [{}]", result);
         return result;
+    }
+
+    /**
+     * Delete error log entries for the given message entity IDs.
+     * Alias for deleteErrorLogsByMessageIdInError for consistency with named query.
+     * 
+     * @param messageEntityIds list of message entity IDs
+     * @return number of deleted entries
+     */
+    public int deleteByMessageEntityIdsInError(List<Long> messageEntityIds) {
+        return deleteErrorLogsByMessageIdInError(messageEntityIds);
     }
 
     public int deleteErrorLogsWithoutUserMessageOlderThan(int days, int batchSize) {

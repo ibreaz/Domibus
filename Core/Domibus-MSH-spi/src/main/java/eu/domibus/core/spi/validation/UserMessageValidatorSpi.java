@@ -23,6 +23,23 @@ public interface UserMessageValidatorSpi {
     void validateUserMessage(UserMessageDTO userMessage) throws UserMessageValidatorSpiException;
 
     /**
+     * Validates draft (CREATED) UserMessages before Domibus saves the message into the database.
+     *
+     * <p>
+     * Default behavior delegates to {@link #validateUserMessage(UserMessageDTO)} in order to preserve
+     * backward compatibility for existing SPI implementations.
+     * Custom validators may override this method when draft payload placeholders should be treated
+     * differently from non-draft flows.
+     * </p>
+     *
+     * @param userMessage The draft UserMessage to be validated
+     * @throws UserMessageValidatorSpiException in case the validation does not pass
+     */
+    default void validateDraftUserMessage(UserMessageDTO userMessage) throws UserMessageValidatorSpiException {
+        validateUserMessage(userMessage);
+    }
+
+    /**
      * Validates the incoming UserMessage before Domibus saves the message into the database.
      *
      * @param request The incoming SOAPMessage containing the UserMessage

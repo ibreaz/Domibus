@@ -1,5 +1,6 @@
 package eu.domibus.core.spring;
 
+import eu.domibus.api.property.DomibusPropertyException;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 
@@ -32,6 +33,9 @@ public class HsmInitializer {
         Provider provider = Security.getProvider(providerName);
         if (provider == null) {
             LOG.info("The HSM provider was not created yet. Registering a new [{}] HSM provider based on [{}] at the last position in the list of security providers.", SUN_PKCS_11, pkcs11ConfigPath);
+            if (pkcs11ConfigPath == null) {
+                throw new DomibusPropertyException("To configure a new HSM provider the PKCS#11 configuration filepath is required");
+            }
             provider = Security.getProvider(SUN_PKCS_11);
             provider = provider.configure(pkcs11ConfigPath);
             if (Security.addProvider(provider) == PROVIDER_WAS_ALREADY_CONFIGURED) {

@@ -1,9 +1,10 @@
 package eu.domibus.core.message;
 
+import eu.domibus.api.earchive.EArchiveBatchUserMessage;
+import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.api.messaging.DuplicateMessageFoundException;
 import eu.domibus.api.model.*;
 import eu.domibus.api.util.DateUtil;
-import eu.domibus.api.earchive.EArchiveBatchUserMessage;
 import eu.domibus.core.message.dictionary.MpcDao;
 import eu.domibus.core.message.dictionary.MshRoleDao;
 import eu.domibus.core.message.dictionary.NotificationStatusDao;
@@ -14,6 +15,10 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import eu.domibus.logging.MDCKey;
+import javax.persistence.*;
+import javax.persistence.criteria.CriteriaBuilder;
+import javax.persistence.criteria.Predicate;
+import javax.persistence.criteria.Root;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.hibernate.procedure.ProcedureOutputs;
@@ -22,10 +27,6 @@ import org.springframework.dao.support.DataAccessUtils;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
-import javax.persistence.*;
-import javax.persistence.criteria.CriteriaBuilder;
-import javax.persistence.criteria.Predicate;
-import javax.persistence.criteria.Root;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.util.*;
@@ -363,20 +364,41 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
         query.setMaxResults(expiredMessagesLimit);
         return query.getResultList();
     }
+
     public List<UserMessageLogDto> getSentUserMessagesOlderThan(Date date, String mpc, Integer expiredSentMessagesLimit, boolean eArchiveIsActive) {
-            List<MessageStatusEntity> msgStatuses = messageStatusDao.getEntitiesOf(Arrays.asList(MessageStatus.ACKNOWLEDGED, MessageStatus.SEND_FAILURE));
-            return getMessagesOlderThan(date, mpcDao.findMpc(mpc), expiredSentMessagesLimit, "UserMessageLog.findSentUserMessagesOlderThan", eArchiveIsActive, msgStatuses);
+        List<MessageStatusEntity> msgStatuses = messageStatusDao.getEntitiesOf(Arrays.asList(MessageStatus.ACKNOWLEDGED, MessageStatus.SEND_FAILURE));
+        return getMessagesOlderThan(date, mpcDao.findMpc(mpc), expiredSentMessagesLimit, "UserMessageLog.findSentUserMessagesOlderThan", eArchiveIsActive, msgStatuses);
 
     }
 
     public List<UserMessageLogDto> getSentSuccessUserMessagesOlderThan(Date date, String mpc, Integer expiredSentMessagesLimit, boolean eArchiveIsActive) {
-            MessageStatusEntity msgStatus = messageStatusDao.getEntity(MessageStatus.ACKNOWLEDGED);
-            return getMessagesOlderThanWithStatus(date, mpcDao.findMpc(mpc), expiredSentMessagesLimit, "UserMessageLog.findSentSuccessUserMessagesOlderThan", eArchiveIsActive, msgStatus);
+        MessageStatusEntity msgStatus = messageStatusDao.getEntity(MessageStatus.ACKNOWLEDGED);
+        return getMessagesOlderThanWithStatus(date, mpcDao.findMpc(mpc), expiredSentMessagesLimit, "UserMessageLog.findSentSuccessUserMessagesOlderThan", eArchiveIsActive, msgStatus);
     }
 
     public List<UserMessageLogDto> getSentFailureUserMessagesOlderThan(Date date, String mpc, Integer expiredSentMessagesLimit, boolean eArchiveIsActive) {
-            MessageStatusEntity msgStatus = messageStatusDao.getEntity(MessageStatus.SEND_FAILURE);
-            return getMessagesOlderThanWithStatus(date, mpcDao.findMpc(mpc), expiredSentMessagesLimit, "UserMessageLog.findSentFailureUserMessagesOlderThan", eArchiveIsActive, msgStatus);
+        MessageStatusEntity msgStatus = messageStatusDao.getEntity(MessageStatus.SEND_FAILURE);
+        return getMessagesOlderThanWithStatus(date, mpcDao.findMpc(mpc), expiredSentMessagesLimit, "UserMessageLog.findSentFailureUserMessagesOlderThan", eArchiveIsActive, msgStatus);
+    }
+
+    /**
+     * Get CREATED messages older than the specified date.
+     * Used by retention job to clean up orphaned draft messages that were never sent.
+     * CREATED messages are not filtered by MPC or eArchive status (they are drafts that haven't been sent).
+     *
+     * @param date                 the threshold date - messages created before this will be returned
+     * @param expiredMessagesLimit maximum number of messages to return
+     * @return list of CREATED messages older than the specified date
+     */
+    public List<UserMessageLogDto> getCreatedUserMessagesOlderThan(Date date, Integer expiredMessagesLimit) {
+        MessageStatusEntity msgStatus = messageStatusDao.getEntity(MessageStatus.CREATED);
+
+        // CREATED messages use a simplified query without MPC/eArchive filters
+        Query query = em.createNamedQuery("UserMessageLog.findCreatedUserMessagesOlderThan");
+        query.setParameter("DATE", date);
+        query.setParameter("MSG_STATUS", msgStatus);
+        query.setMaxResults(expiredMessagesLimit);
+        return query.getResultList();
     }
 
     public List<UserMessageLogDto> getAllMessages() {
@@ -508,9 +530,9 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
     }
 
     @Override
-    public List<MessageLogInfo> findAllInfoPaged(int from, int max, String column, boolean asc, Map<String, Object> filters, List<String> fields) {
+    public List<MessageLogInfo> findAllInfoPaged(int from, int maxResults, String column, boolean asc, Map<String, Object> filters, List<String> fields) {
         if (LOG.isDebugEnabled()) {
-            LOG.debug("Retrieving messages for parameters from [{}] max [{}] column [{}] asc [{}]", from, max, column, asc);
+            LOG.debug("Retrieving messages for parameters from [{}] max [{}] column [{}] asc [{}]", from, maxResults, column, asc);
             for (Map.Entry<String, Object> stringObjectEntry : filters.entrySet()) {
                 if (stringObjectEntry.getValue() != null) {
                     LOG.debug("Setting parameters for query ");
@@ -524,7 +546,7 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
             startTime = System.currentTimeMillis();
         }
 
-        final List<MessageLogInfo> resultList = super.findAllInfoPaged(from, max, column, asc, filters, fields);
+        final List<MessageLogInfo> resultList = super.findAllInfoPaged(from, maxResults, column, asc, filters, fields);
 
         if (LOG.isDebugEnabled()) {
             final long endTime = System.currentTimeMillis();

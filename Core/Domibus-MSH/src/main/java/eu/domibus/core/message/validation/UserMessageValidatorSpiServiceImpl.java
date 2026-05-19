@@ -1,6 +1,7 @@
 package eu.domibus.core.message.validation;
 
 import eu.domibus.api.message.compression.DecompressionDataSource;
+import eu.domibus.api.message.validation.PayloadValidationMode;
 import eu.domibus.api.message.validation.UserMessageValidatorSpiService;
 import eu.domibus.api.message.validation.UserMessageValidatorServiceDelegate;
 import eu.domibus.api.model.PartInfo;
@@ -53,9 +54,14 @@ public class UserMessageValidatorSpiServiceImpl implements UserMessageValidatorS
 
     @Override
     public void validate(UserMessage userMessage, List<PartInfo> partInfoList) {
+        validate(userMessage, partInfoList, PayloadValidationMode.COMPLETE);
+    }
+
+    @Override
+    public void validate(UserMessage userMessage, List<PartInfo> partInfoList, PayloadValidationMode validationMode) {
         final eu.domibus.api.usermessage.domain.UserMessage userMessageModel = convertUserMessage(userMessage, partInfoList);
 
-        userMessageValidatorServiceDelegate.validate(userMessageModel);
+        userMessageValidatorServiceDelegate.validate(userMessageModel, validationMode);
     }
 
     protected PayloadInfo createPayloadInfo(List<PartInfo> partInfoList) {
@@ -74,6 +80,10 @@ public class UserMessageValidatorSpiServiceImpl implements UserMessageValidatorS
     protected void handleDecompression(eu.domibus.api.usermessage.domain.PartInfo partInfo) {
         if (!isCompressed(partInfo)) {
             LOG.debug("PartInfo [{}] is not compressed", partInfo.getHref());
+            return;
+        }
+        if (partInfo.getPayloadDatahandler() == null || partInfo.getPayloadDatahandler().getDataSource() == null) {
+            LOG.debug("PartInfo [{}] is compressed but has no payload content available; skipping decompression", partInfo.getHref());
             return;
         }
         LOG.debug("Handling decompression for PartInfo [{}]", partInfo.getHref());

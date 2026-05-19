@@ -650,23 +650,23 @@ public class PartInfoServiceImpl implements PartInfoService {
             handleStorePayloadFailure(userMessage, partInfo, payloadType, userMessageLog, legConfiguration, messageEntityId, cid, e);
             throw e;
         } catch (EbMS3Exception | IOException e) {
-            handleStorePayloadFailure(userMessage, partInfo, payloadType, userMessageLog, legConfiguration, messageEntityId, cid, e);
-            throw new DomibusPayloadException("Failed to store payload content: " + e.getMessage(), e);
+            String businessErrorMessage = handleStorePayloadFailure(userMessage, partInfo, payloadType, userMessageLog, legConfiguration, messageEntityId, cid, e);
+            throw new DomibusPayloadException(buildStorePayloadExceptionMessage(e, businessErrorMessage), e);
         } catch (RuntimeException e) {
-            handleStorePayloadFailure(userMessage, partInfo, payloadType, userMessageLog, legConfiguration, messageEntityId, cid, e);
-            throw new DomibusPayloadException("Failed to store payload content: " + e.getMessage(), e);
+            String businessErrorMessage = handleStorePayloadFailure(userMessage, partInfo, payloadType, userMessageLog, legConfiguration, messageEntityId, cid, e);
+            throw new DomibusPayloadException(buildStorePayloadExceptionMessage(e, businessErrorMessage), e);
         }
     }
 
-    private void handleStorePayloadFailure(UserMessage userMessage,
-                                           PartInfo partInfo,
-                                           PayloadType payloadType,
-                                           UserMessageLog userMessageLog,
-                                           LegConfiguration legConfiguration,
-                                           Long messageEntityId,
-                                           String cid,
-                                           Exception exception) {
-        String businessErrorMessage = payloadFailureMessageSanitizer.toBusinessMessage(exception);
+    private String handleStorePayloadFailure(UserMessage userMessage,
+                                             PartInfo partInfo,
+                                             PayloadType payloadType,
+                                             UserMessageLog userMessageLog,
+                                             LegConfiguration legConfiguration,
+                                             Long messageEntityId,
+                                             String cid,
+                                             Exception exception) {
+        String businessErrorMessage = payloadFailureMessageSanitizer.toBusinessMessage(exception, partInfo);
         LOG.error("Failed to store payload content for messageEntityId=[{}], cid=[{}]: {}",
                 messageEntityId, cid, exception.getMessage(), exception);
 
@@ -674,6 +674,15 @@ public class PartInfoServiceImpl implements PartInfoService {
         if (!skipFailureTransition) {
             createPayloadFailureEvidence(userMessage, userMessageLog, legConfiguration, payloadType, messageEntityId, cid, businessErrorMessage);
         }
+        return businessErrorMessage;
+    }
+
+    private String buildStorePayloadExceptionMessage(Exception exception, String businessErrorMessage) {
+        if (StringUtils.isNotBlank(businessErrorMessage)) {
+            return businessErrorMessage;
+        }
+
+        return "Failed to store payload content: " + exception.getMessage();
     }
 
     private boolean applyFailedStateWithGuard(PartInfo partInfo,

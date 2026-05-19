@@ -20,6 +20,7 @@ import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.error.ErrorLogService;
+import eu.domibus.core.payload.PayloadFailureMessageSanitizer;
 import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
 import eu.domibus.core.payload.persistence.PayloadPersistence;
 import eu.domibus.core.payload.persistence.PayloadPersistenceHelper;
@@ -93,6 +94,7 @@ public class PartInfoServiceImpl implements PartInfoService {
     private final UserMessageValidatorSpiService userMessageValidatorSpiService;
     private final XMLUtil xmlUtil;
     private final FileServiceUtil fileServiceUtil;
+    private final PayloadFailureMessageSanitizer payloadFailureMessageSanitizer;
 
     public PartInfoServiceImpl(
             PartInfoDao partInfoDao,
@@ -110,7 +112,8 @@ public class PartInfoServiceImpl implements PartInfoService {
             PartInfoNotificationHelper partInfoNotificationHelper,
             UserMessageValidatorSpiService userMessageValidatorSpiService,
             XMLUtil xmlUtil,
-            FileServiceUtil fileServiceUtil) {
+            FileServiceUtil fileServiceUtil,
+            PayloadFailureMessageSanitizer payloadFailureMessageSanitizer) {
         this.partInfoDao = partInfoDao;
         this.domainContextProvider = domainContextProvider;
         this.domibusPropertyProvider = domibusPropertyProvider;
@@ -127,6 +130,7 @@ public class PartInfoServiceImpl implements PartInfoService {
         this.userMessageValidatorSpiService = userMessageValidatorSpiService;
         this.xmlUtil = xmlUtil;
         this.fileServiceUtil = fileServiceUtil;
+        this.payloadFailureMessageSanitizer = payloadFailureMessageSanitizer;
     }
 
     @Override
@@ -646,29 +650,39 @@ public class PartInfoServiceImpl implements PartInfoService {
             handleStorePayloadFailure(userMessage, partInfo, payloadType, userMessageLog, legConfiguration, messageEntityId, cid, e);
             throw e;
         } catch (EbMS3Exception | IOException e) {
-            handleStorePayloadFailure(userMessage, partInfo, payloadType, userMessageLog, legConfiguration, messageEntityId, cid, e);
-            throw new DomibusPayloadException("Failed to store payload content: " + e.getMessage(), e);
+            String businessErrorMessage = handleStorePayloadFailure(userMessage, partInfo, payloadType, userMessageLog, legConfiguration, messageEntityId, cid, e);
+            throw new DomibusPayloadException(buildStorePayloadExceptionMessage(e, businessErrorMessage), e);
         } catch (RuntimeException e) {
-            handleStorePayloadFailure(userMessage, partInfo, payloadType, userMessageLog, legConfiguration, messageEntityId, cid, e);
-            throw new DomibusPayloadException("Failed to store payload content: " + e.getMessage(), e);
+            String businessErrorMessage = handleStorePayloadFailure(userMessage, partInfo, payloadType, userMessageLog, legConfiguration, messageEntityId, cid, e);
+            throw new DomibusPayloadException(buildStorePayloadExceptionMessage(e, businessErrorMessage), e);
         }
     }
 
-    private void handleStorePayloadFailure(UserMessage userMessage,
-                                           PartInfo partInfo,
-                                           PayloadType payloadType,
-                                           UserMessageLog userMessageLog,
-                                           LegConfiguration legConfiguration,
-                                           Long messageEntityId,
-                                           String cid,
-                                           Exception exception) {
+    private String handleStorePayloadFailure(UserMessage userMessage,
+                                             PartInfo partInfo,
+                                             PayloadType payloadType,
+                                             UserMessageLog userMessageLog,
+                                             LegConfiguration legConfiguration,
+                                             Long messageEntityId,
+                                             String cid,
+                                             Exception exception) {
+        String businessErrorMessage = payloadFailureMessageSanitizer.toBusinessMessage(exception, partInfo);
         LOG.error("Failed to store payload content for messageEntityId=[{}], cid=[{}]: {}",
                 messageEntityId, cid, exception.getMessage(), exception);
 
-        boolean skipFailureTransition = applyFailedStateWithGuard(partInfo, payloadType, messageEntityId, cid, exception.getMessage());
+        boolean skipFailureTransition = applyFailedStateWithGuard(partInfo, payloadType, messageEntityId, cid, businessErrorMessage);
         if (!skipFailureTransition) {
-            createPayloadFailureEvidence(userMessage, userMessageLog, legConfiguration, payloadType, messageEntityId, cid, exception.getMessage());
+            createPayloadFailureEvidence(userMessage, userMessageLog, legConfiguration, payloadType, messageEntityId, cid, businessErrorMessage);
         }
+        return businessErrorMessage;
+    }
+
+    private String buildStorePayloadExceptionMessage(Exception exception, String businessErrorMessage) {
+        if (StringUtils.isNotBlank(businessErrorMessage)) {
+            return businessErrorMessage;
+        }
+
+        return "Failed to store payload content: " + exception.getMessage();
     }
 
     private boolean applyFailedStateWithGuard(PartInfo partInfo,
@@ -750,12 +764,13 @@ public class PartInfoServiceImpl implements PartInfoService {
                 throw new DomibusPayloadException("Leg configuration is missing for message [" + messageEntityId + "] and payload [" + cid + "]");
             }
 
-            // Validate payload profile and set maxSize from PMode
-            List<PartInfo> singlePartInfo = Collections.singletonList(partInfo);
-            backendMessageValidator.validatePayloadProfile(userMessage, singlePartInfo, legConfiguration);
+            // Validate payload profile against the full message payload set so required
+            // payloads already present on the message are not treated as missing.
+            List<PartInfo> messagePartInfos = findPartInfo(userMessage);
+            backendMessageValidator.validatePayloadProfile(userMessage, messagePartInfos, legConfiguration);
 
             // Run SPI validation only for the newly available payload
-            userMessageValidatorSpiService.validate(userMessage, singlePartInfo);
+            userMessageValidatorSpiService.validate(userMessage, Collections.singletonList(partInfo));
 
             LOG.debug("Payload profile applied: cid=[{}], maxSize set to [{}]",
                     cid, partInfo.getMaxSize());

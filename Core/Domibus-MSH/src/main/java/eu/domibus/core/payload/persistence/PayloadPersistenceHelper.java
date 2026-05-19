@@ -81,6 +81,20 @@ public class PayloadPersistenceHelper {
         }
     }
 
+    public void validatePayloadSize(@NotNull PartInfo partInfo, long length, boolean isPayloadSavedAsync) throws InvalidPayloadSizeException {
+        Long maxSize = partInfo.getMaxSize();
+
+        if (maxSize == null || maxSize < 0) {
+            LOG.debug("No validation will be made for payload [{}] as maxSize has the value [{}]", partInfo.getHref(), maxSize);
+            return;
+        }
+
+        if (length > maxSize * 1000) {
+            throw new InvalidPayloadSizeException("Payload size [" + length + " b] is greater than the maximum value " +
+                    "defined [" + maxSize + " kb] for payload [" + partInfo.getHref() + "]", isPayloadSavedAsync);
+        }
+    }
+
     public String getPayloadFolder(long databasePartitionHighValue) {
         ZonedDateTime currentDate = tsidUtil.getZonedDateTimeFromTsid(databasePartitionHighValue).minusHours(1L);
         return getPayloadFolder(currentDate);

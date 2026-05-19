@@ -10,6 +10,7 @@ import eu.domibus.api.util.TsidUtil;
 import eu.domibus.api.util.xml.XMLUtil;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.core.ebms3.EbMS3Exception;
+import eu.domibus.core.payload.PayloadFailureMessageSanitizer;
 import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
 import eu.domibus.core.payload.persistence.FileSystemPayloadManagerSpi;
 import eu.domibus.core.payload.persistence.PayloadPersistenceHelper;
@@ -93,7 +94,10 @@ public class PartInfoServiceImplTest {
 
     @Injectable
     protected FileServiceUtil fileServiceUtil;
-    
+
+    @Injectable
+    protected PayloadFailureMessageSanitizer payloadFailureMessageSanitizer;
+
     @Test
     void getPayloadFolder() {
         long databasePartitionHighValue = 717316581557796723L;

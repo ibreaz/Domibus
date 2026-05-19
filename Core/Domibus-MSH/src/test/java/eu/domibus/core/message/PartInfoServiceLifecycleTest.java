@@ -9,6 +9,7 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.api.util.xml.XMLUtil;
 import eu.domibus.core.error.ErrorLogService;
+import eu.domibus.core.payload.PayloadFailureMessageSanitizer;
 import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
 import eu.domibus.core.payload.persistence.PayloadPersistence;
 import eu.domibus.core.payload.persistence.PayloadPersistenceHelper;
@@ -18,14 +19,7 @@ import eu.domibus.core.pmode.provider.PModeProvider;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mockito;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.context.junit.jupiter.SpringExtension;
-import org.springframework.test.context.support.AnnotationConfigContextLoader;
 
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.atLeastOnce;
@@ -34,40 +28,35 @@ import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-@ExtendWith(SpringExtension.class)
-@ContextConfiguration(loader = AnnotationConfigContextLoader.class)
-public class PartInfoServiceLifecycleIT {
+class PartInfoServiceLifecycleTest {
 
-    @Configuration
-    static class ContextConfiguration {
-
-        @Bean
-        public PartInfoLifecycleFixture fixture() {
-            PartInfoDao partInfoDao = Mockito.mock(PartInfoDao.class);
-            PartInfoServiceImpl partInfoService = new PartInfoServiceImpl(
-                    partInfoDao,
-                    Mockito.mock(DomainContextProvider.class),
-                    Mockito.mock(DomibusPropertyProvider.class),
-                    Mockito.mock(DomibusPayloadManagerSpiProviderImpl.class),
-                    Mockito.mock(PayloadPersistenceHelper.class),
-                    Mockito.mock(PModeProvider.class),
-                    Mockito.mock(BackendMessageValidator.class),
-                    Mockito.mock(BackendNotificationService.class),
-                    Mockito.mock(UserMessageLogDao.class),
-                    Mockito.mock(PayloadPersistence.class),
-                    Mockito.mock(UserMessageLogDefaultService.class),
-                    Mockito.mock(ErrorLogService.class),
-                    Mockito.mock(PartInfoNotificationHelper.class),
-                    Mockito.mock(UserMessageValidatorSpiService.class),
-                    Mockito.mock(XMLUtil.class),
-                    Mockito.mock(FileServiceUtil.class)
-            );
-            return new PartInfoLifecycleFixture(partInfoService, partInfoDao);
-        }
-    }
-
-    @Autowired
     private PartInfoLifecycleFixture fixture;
+
+    @BeforeEach
+    void setup() {
+        PartInfoDao partInfoDao = Mockito.mock(PartInfoDao.class);
+        PartInfoServiceImpl partInfoService = new PartInfoServiceImpl(
+                partInfoDao,
+                Mockito.mock(DomainContextProvider.class),
+                Mockito.mock(DomibusPropertyProvider.class),
+                Mockito.mock(DomibusPayloadManagerSpiProviderImpl.class),
+                Mockito.mock(PayloadPersistenceHelper.class),
+                Mockito.mock(PModeProvider.class),
+                Mockito.mock(BackendMessageValidator.class),
+                Mockito.mock(BackendNotificationService.class),
+                Mockito.mock(UserMessageLogDao.class),
+                Mockito.mock(PayloadPersistence.class),
+                Mockito.mock(UserMessageLogDefaultService.class),
+                Mockito.mock(ErrorLogService.class),
+                Mockito.mock(PartInfoNotificationHelper.class),
+                Mockito.mock(UserMessageValidatorSpiService.class),
+                Mockito.mock(XMLUtil.class),
+                Mockito.mock(FileServiceUtil.class),
+                new PayloadFailureMessageSanitizer()
+        );
+        fixture = new PartInfoLifecycleFixture(partInfoService, partInfoDao);
+        reset(fixture.partInfoDao);
+    }
 
     static class PartInfoLifecycleFixture {
         private final PartInfoServiceImpl partInfoService;
@@ -77,11 +66,6 @@ public class PartInfoServiceLifecycleIT {
             this.partInfoService = partInfoService;
             this.partInfoDao = partInfoDao;
         }
-    }
-
-    @BeforeEach
-    void setup() {
-        reset(fixture.partInfoDao);
     }
 
     @Test

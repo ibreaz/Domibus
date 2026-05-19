@@ -93,7 +93,8 @@ public class PayloadFailureMessageSanitizer {
     private boolean isExplicitPayloadSizeMessage(String message) {
         return StringUtils.isNotBlank(message)
                 && message.contains("Payload size [")
-                && message.contains("greater than the maximum value defined");
+                && (message.contains("greater than the maximum value defined")
+                || message.contains("greater than the maximum technical limit"));
     }
 
     private String toOversizedPayloadStorageMessage(Throwable throwable, PartInfo partInfo) {
@@ -109,10 +110,10 @@ public class PayloadFailureMessageSanitizer {
 
         String payloadHref = partInfo != null ? partInfo.getHref() : null;
         if (StringUtils.isBlank(payloadHref)) {
-            return "Payload size [" + actualSize + " b] is greater than the maximum value defined [" + details.limitBytes + " b]";
+            return "Payload size [" + actualSize + " b] is greater than the maximum technical limit [" + details.limitBytes + " b]";
         }
 
-        return "Payload size [" + actualSize + " b] is greater than the maximum value defined [" + details.limitBytes + " b] for payload [" + payloadHref + "]";
+        return "Payload size [" + actualSize + " b] is greater than the maximum technical limit [" + details.limitBytes + " b] for payload [" + payloadHref + "]";
     }
 
     private Long resolveActualSize(PartInfo partInfo, Long actualBytes) {

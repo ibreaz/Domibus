@@ -21,7 +21,7 @@ class PayloadFailureMessageSanitizerTest {
         String businessMessage = sanitizer.toBusinessMessage(exception, partInfo);
 
         Assertions.assertEquals(
-                "Payload size [49470540 b] is greater than the maximum value defined [12582912 b] for payload [cid:message]",
+                "Payload size [49470540 b] is greater than the maximum technical limit [12582912 b] for payload [cid:message]",
                 businessMessage
         );
     }
@@ -29,14 +29,14 @@ class PayloadFailureMessageSanitizerTest {
     @Test
     void toBusinessMessage_preservesExplicitPayloadSizeMessageEvenWhenCauseContainsPacketLimit() {
         RuntimeException exception = new RuntimeException(
-                "Payload size [49470540 b] is greater than the maximum value defined [12582912 b] for payload [cid:message]",
+                "Payload size [49470540 b] is greater than the maximum technical limit [12582912 b] for payload [cid:message]",
                 new RuntimeException("Packet for query is too large (49,470,540 > 12,582,912).")
         );
 
         String businessMessage = sanitizer.toBusinessMessage(exception);
 
         Assertions.assertEquals(
-                "Payload size [49470540 b] is greater than the maximum value defined [12582912 b] for payload [cid:message]",
+                "Payload size [49470540 b] is greater than the maximum technical limit [12582912 b] for payload [cid:message]",
                 businessMessage
         );
     }

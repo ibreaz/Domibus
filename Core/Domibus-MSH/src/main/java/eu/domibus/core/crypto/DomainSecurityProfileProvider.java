@@ -18,6 +18,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
+import static eu.domibus.core.crypto.DefaultDomainCryptoServiceSpiImpl.CERTIFICATE_SUFFIX_FOR_HSM;
 
 /**
  * @author Cosmin Baciu
@@ -281,11 +282,16 @@ public class DomainSecurityProfileProvider {
         result.securityProfile(securityProfile);
 
         final Boolean signatureEnabled = domibusPropertyProvider.getBooleanProperty(domain, DOMIBUS_SECURITY_SIGNATURE_ENABLED);
+        String keyPrivateAlias = domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS);
+        if (securityProfileHelper.areSecurityProfilesDisabled() && securityProfileHelper.isHsmDomain()) {
+            //the alias of private keys in PKCS11 is ignored and replaced by the alias of the certificate associated to the key
+            keyPrivateAlias += CERTIFICATE_SUFFIX_FOR_HSM;
+        }
         if (signatureEnabled) {
             LOG.debug("Signature is enabled for the default profile");
             result
                     .signatureEnabled(true)
-                    .signaturePrivateKeyAlias(domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS))
+                    .signaturePrivateKeyAlias(keyPrivateAlias)
                     .signaturePrivateKeyPassword(domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_KEY_PRIVATE_PASSWORD))
                     .signatureOutKeyIdentifier(domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_SIGNATURE_KEY_IDENTIFIER))
                     .pkiPath(domibusPropertyProvider.getBooleanProperty(domain, DOMIBUS_SECURITY_SIGNATURE_PKI_PATH))
@@ -305,7 +311,7 @@ public class DomainSecurityProfileProvider {
 
             result
                     .encryptionEnabled(true)
-                    .encryptionPrivateKeyAlias(domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS))
+                    .encryptionPrivateKeyAlias(keyPrivateAlias)
                     .encryptionPrivateKeyPassword(domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_KEY_PRIVATE_PASSWORD))
                     .encryptionOutKeyIdentifier(domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_ENCRYPTION_KEY_IDENTIFIER))
                     .encryptionOutSymAlgorithm(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".out.encryption.symAlgorithm"))

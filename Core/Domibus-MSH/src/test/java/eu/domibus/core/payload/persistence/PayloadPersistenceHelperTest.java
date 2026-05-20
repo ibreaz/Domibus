@@ -38,7 +38,7 @@ class PayloadPersistenceHelperTest {
     @Mock
     protected PayloadEncryptionService payloadEncryptionService;
 
-    @Injectable
+    @Mock
     protected eu.domibus.api.util.TsidUtil tsidUtil;
 
     @Test

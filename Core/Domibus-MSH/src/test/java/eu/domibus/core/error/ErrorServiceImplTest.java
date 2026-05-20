@@ -30,6 +30,8 @@ import java.util.List;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_ERRORLOG_CLEANER_BATCH_SIZE;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_ERRORLOG_CLEANER_OLDER_DAYS;
+import org.mockito.ArgumentCaptor;
+
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -57,7 +59,7 @@ public class ErrorServiceImplTest {
     @Mock
     protected MshRoleDao mshRoleDao;
 
-    @Injectable
+    @Mock
     protected UserMessageDao userMessageDao;
 
     @Test
@@ -121,23 +123,18 @@ public class ErrorServiceImplTest {
         Ebms3Messaging ebms3Messaging = new Ebms3Messaging();
         ebms3Messaging.setSignalMessage(signalMessage);
 
-        new Expectations() {{
-            mshRoleDao.findOrCreate(MSHRole.RECEIVING);
-            result = mshRole;
-
-            errorLogEntryTruncateUtil.truncate((ErrorLogEntry) any);
-        }};
+        when(mshRoleDao.findOrCreate(MSHRole.RECEIVING)).thenReturn(mshRole);
+        // errorLogEntryTruncateUtil.truncate is void — Mockito does nothing by default, no stub needed
 
         errorService.createErrorLog(ebms3Messaging, MSHRole.RECEIVING, userMessage);
 
-        new FullVerifications() {{
-            ErrorLogEntry capturedEntry;
-            errorLogDao.create(capturedEntry = withCapture());
-            Assertions.assertSame(userMessage, capturedEntry.getUserMessage());
-            Assertions.assertEquals("receiver root cause", capturedEntry.getErrorDetail());
-            Assertions.assertEquals("msg-in-error", capturedEntry.getMessageInErrorId());
-            Assertions.assertEquals("signal-id", capturedEntry.getErrorSignalMessageId());
-            Assertions.assertEquals(MSHRole.RECEIVING, capturedEntry.getMshRole());
-        }};
+        ArgumentCaptor<ErrorLogEntry> capturedEntryCaptor = ArgumentCaptor.forClass(ErrorLogEntry.class);
+        verify(errorLogDao).create(capturedEntryCaptor.capture());
+        ErrorLogEntry capturedEntry = capturedEntryCaptor.getValue();
+        Assertions.assertSame(userMessage, capturedEntry.getUserMessage());
+        Assertions.assertEquals("receiver root cause", capturedEntry.getErrorDetail());
+        Assertions.assertEquals("msg-in-error", capturedEntry.getMessageInErrorId());
+        Assertions.assertEquals("signal-id", capturedEntry.getErrorSignalMessageId());
+        Assertions.assertEquals(MSHRole.RECEIVING, capturedEntry.getMshRole());
     }
 }

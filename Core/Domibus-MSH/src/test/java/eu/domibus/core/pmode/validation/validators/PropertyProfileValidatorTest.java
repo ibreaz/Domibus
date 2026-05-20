@@ -87,29 +87,20 @@ public class PropertyProfileValidatorTest {
     }
 
     @Test
-    public void validateRejectsAutoSendPropertyWhenNotProfiled(@Injectable UserMessage userMessage,
-                                                                @Injectable eu.domibus.api.model.MessageProperty autoSendProperty,
-                                                                @Injectable LegConfiguration legConfiguration,
-                                                                @Injectable PropertySet propertySet) {
+    public void validateRejectsAutoSendPropertyWhenNotProfiled(@Mock UserMessage userMessage,
+                                                                @Mock eu.domibus.api.model.MessageProperty autoSendProperty,
+                                                                @Mock LegConfiguration legConfiguration,
+                                                                @Mock PropertySet propertySet) {
         Set<eu.domibus.api.model.MessageProperty> messageProperties = new HashSet<>();
         messageProperties.add(autoSendProperty);
 
         Set<eu.domibus.common.model.configuration.Property> properties = new HashSet<>();
         properties.add(createProperty(MessageConstants.ORIGINAL_SENDER));
 
-        new Expectations() {{
-            autoSendProperty.getName();
-            result = "autoSendIfComplete";
-
-            legConfiguration.getPropertySet();
-            result = propertySet;
-
-            propertySet.getProperties();
-            result = properties;
-
-            userMessage.getMessageProperties();
-            result = messageProperties;
-        }};
+        when(autoSendProperty.getName()).thenReturn("autoSendIfComplete");
+        when(legConfiguration.getPropertySet()).thenReturn(propertySet);
+        when(propertySet.getProperties()).thenReturn(properties);
+        when(userMessage.getMessageProperties()).thenReturn(messageProperties);
 
         EbMS3Exception e = Assertions.assertThrows(EbMS3Exception.class,
             () -> propertyProfileValidator.validate(userMessage, legConfiguration));

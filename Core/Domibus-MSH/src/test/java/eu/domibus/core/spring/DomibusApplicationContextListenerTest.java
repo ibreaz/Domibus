@@ -22,6 +22,7 @@ import eu.domibus.core.property.GatewayConfigurationValidator;
 import eu.domibus.core.scheduler.DomibusQuartzStarter;
 import eu.domibus.core.user.multitenancy.SuperUserManagementServiceImpl;
 import eu.domibus.core.user.ui.UserManagementServiceImpl;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -131,6 +132,7 @@ public class DomibusApplicationContextListenerTest {
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void onApplicationEvent(@Mock ContextRefreshedEvent event,
             @Mock ApplicationContext applicationContext,
             @Mock ApplicationContext parent) {

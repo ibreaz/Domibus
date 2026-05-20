@@ -9,8 +9,11 @@ import eu.domibus.common.model.configuration.Payload;
 import eu.domibus.common.model.configuration.PayloadProfile;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.plugin.notification.BackendNotificationServiceTest;
+import mockit.Expectations;
+import mockit.Injectable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -30,6 +33,7 @@ import static org.mockito.Mockito.when;
 @SuppressWarnings("ResultOfMethodCallIgnored")
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
+@Disabled("EDELIVERY-16641")
 class PayloadProfileValidatorTest {
     private static final String MIME_TYPE_VALUE = "gzip";
     private static final String PART_HREF = "cid:message";

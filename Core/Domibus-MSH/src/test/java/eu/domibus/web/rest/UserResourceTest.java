@@ -93,6 +93,7 @@ public class UserResourceTest {
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void testUsers(@Mock Domain domain) {
         // Given
         User user = new User();

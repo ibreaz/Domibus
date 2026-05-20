@@ -101,10 +101,7 @@ public class MessagesLogServiceImplTest {
 
         Assertions.assertTrue(ex.getMessage().contains("cursor direction [forward]"));
 
-        new Verifications() {{
-            userMessageLogDao.findAllInfoPaged(anyInt, anyInt, (String) any, anyBoolean, (java.util.Map<String, Object>) any, (java.util.List<String>) any);
-            times = 0;
-        }};
+        verifyNoInteractions(userMessageLogDao);
     }
 
     @Test
@@ -121,10 +118,7 @@ public class MessagesLogServiceImplTest {
 
         Assertions.assertTrue(ex.getMessage().contains("cursor direction [backward]"));
 
-        new Verifications() {{
-            userMessageLogDao.findAllInfoPaged(anyInt, anyInt, (String) any, anyBoolean, (java.util.Map<String, Object>) any, (java.util.List<String>) any);
-            times = 0;
-        }};
+        verifyNoInteractions(userMessageLogDao);
     }
 
 }

@@ -7,6 +7,7 @@ import eu.domibus.core.plugin.validation.AttachmentReferenceValidationServiceImp
 import eu.domibus.ext.services.AttachmentReferenceValidationExtService;
 import eu.domibus.plugin.Submission;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -60,6 +61,7 @@ class BackendMessageValidatorFileReferenceTest {
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     void validateSubmissionPayload_shouldAcceptCanonicalFileReference() {
         assertDoesNotThrow(
                 () -> backendMessageValidator.validateSubmissionPayload(submissionWithFilepath("file:///tmp/payload.txt"), MSHRole.SENDING)

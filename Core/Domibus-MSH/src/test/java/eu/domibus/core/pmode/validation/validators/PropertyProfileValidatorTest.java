@@ -86,6 +86,37 @@ public class PropertyProfileValidatorTest {
         propertyProfileValidator.validate(userMessage, legConfiguration);
     }
 
+    @Test
+    public void validateRejectsAutoSendPropertyWhenNotProfiled(@Injectable UserMessage userMessage,
+                                                                @Injectable eu.domibus.api.model.MessageProperty autoSendProperty,
+                                                                @Injectable LegConfiguration legConfiguration,
+                                                                @Injectable PropertySet propertySet) {
+        Set<eu.domibus.api.model.MessageProperty> messageProperties = new HashSet<>();
+        messageProperties.add(autoSendProperty);
+
+        Set<eu.domibus.common.model.configuration.Property> properties = new HashSet<>();
+        properties.add(createProperty(MessageConstants.ORIGINAL_SENDER));
+
+        new Expectations() {{
+            autoSendProperty.getName();
+            result = "autoSendIfComplete";
+
+            legConfiguration.getPropertySet();
+            result = propertySet;
+
+            propertySet.getProperties();
+            result = properties;
+
+            userMessage.getMessageProperties();
+            result = messageProperties;
+        }};
+
+        EbMS3Exception e = Assertions.assertThrows(EbMS3Exception.class,
+            () -> propertyProfileValidator.validate(userMessage, legConfiguration));
+        Assertions.assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0010, e.getEbMS3ErrorCode());
+        Assertions.assertEquals("Property profiling for this exchange does not include a property named [autoSendIfComplete]", e.getMessage());
+    }
+
 
     @Test
     public void checkDuplicateMessagePropertiesTest(@Mock Messaging messaging,

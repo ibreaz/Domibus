@@ -1,5 +1,7 @@
 package eu.domibus.core.message;
 
+import eu.domibus.api.exceptions.RequestValidationException;
+import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.api.model.MessageType;
 import eu.domibus.core.converter.MessageCoreMapper;
 import eu.domibus.core.message.nonrepudiation.NonRepudiationService;
@@ -83,6 +85,46 @@ public class MessagesLogServiceImplTest {
         verify(messagesLogServiceImpl).getMessageLogDao(messageType);
 
         Assertions.assertEquals(resultList.size(), res.getMessageLogEntries().size());
+    }
+
+    @Test
+    public void findMessages_withForwardCursorAndDescendingSort_shouldThrow() {
+        RequestValidationException ex = Assertions.assertThrows(RequestValidationException.class,
+                () -> messagesLogServiceImpl.findMessages(
+                        MessageType.USER_MESSAGE,
+                        100L,
+                        10,
+                        Collections.emptyMap(),
+                        Collections.emptyList(),
+                        "entityId",
+                        false));
+
+        Assertions.assertTrue(ex.getMessage().contains("cursor direction [forward]"));
+
+        new Verifications() {{
+            userMessageLogDao.findAllInfoPaged(anyInt, anyInt, (String) any, anyBoolean, (java.util.Map<String, Object>) any, (java.util.List<String>) any);
+            times = 0;
+        }};
+    }
+
+    @Test
+    public void findMessagesBefore_withBackwardCursorAndAscendingSort_shouldThrow() {
+        RequestValidationException ex = Assertions.assertThrows(RequestValidationException.class,
+                () -> messagesLogServiceImpl.findMessagesBefore(
+                        MessageType.USER_MESSAGE,
+                        100L,
+                        10,
+                        Collections.emptyMap(),
+                        Collections.emptyList(),
+                        "entityId",
+                        true));
+
+        Assertions.assertTrue(ex.getMessage().contains("cursor direction [backward]"));
+
+        new Verifications() {{
+            userMessageLogDao.findAllInfoPaged(anyInt, anyInt, (String) any, anyBoolean, (java.util.Map<String, Object>) any, (java.util.List<String>) any);
+            times = 0;
+        }};
     }
 
 }

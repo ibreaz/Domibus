@@ -111,6 +111,9 @@ public class AbstractUserMessageSenderTest {
     SmartRetryService smartRetryService;
 
     @Mock
+    eu.domibus.api.payload.PartInfoService partInfoService;
+
+    @Mock
     protected SignalMessageSoapEnvelopeSpiDelegate signalMessageSoapEnvelopeSpiDelegate;
 
     private final String messageId = UUID.randomUUID().toString();

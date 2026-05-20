@@ -93,7 +93,7 @@ public class IncomingUserMessageReceiptHandlerTest {
         final MessageExchangeConfiguration messageConfiguration = new MessageExchangeConfiguration("OAE", "blue_gw", "red_gw", "service", "action", "leg");
         when(userMessageDao.findByEntityId(userMessageLog.getEntityId())).thenReturn(userMessage);
         when(pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH)).thenReturn(messageConfiguration);
-        when(pModeProvider.getLegConfigurationByName("leg")).thenReturn(legConfiguration);
+        when(pModeProvider.getLegConfiguration(userMessage, MSHRole.SENDING, ProcessingType.PUSH)).thenReturn(legConfiguration);
         when(responseHandler.verifyResponse(request, messageId)).thenReturn(responseResult);
         when(incomingUserMessageReceiptHandler.getSourceMessageReliability()).thenReturn(reliability);
         when(incomingUserMessageReceiptHandler.getSoapMessage(legConfiguration, userMessage)).thenReturn(soapMessage);
@@ -128,7 +128,7 @@ public class IncomingUserMessageReceiptHandlerTest {
         final MessageExchangeConfiguration messageConfiguration = new MessageExchangeConfiguration("OAE", "blue_gw", "red_gw", "service", "action", "leg");
         when(userMessageDao.findByEntityId(userMessageLog.getEntityId())).thenReturn(userMessage);
         when(pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH)).thenReturn(messageConfiguration);
-        when(pModeProvider.getLegConfigurationByName(anyString())).thenReturn(legConfiguration);
+        when(pModeProvider.getLegConfiguration(userMessage, MSHRole.SENDING, ProcessingType.PUSH)).thenReturn(legConfiguration);
         when(responseHandler.verifyResponse(request, messageId)).thenThrow(EbMS3ExceptionBuilder
                 .getInstance()
                 .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0001)

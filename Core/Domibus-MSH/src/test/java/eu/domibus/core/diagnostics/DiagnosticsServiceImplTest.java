@@ -7,7 +7,7 @@ import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
-import eu.domibus.core.alerts.model.common.AlertCriteria;
+import eu.domibus.core.message.MessagesLogInternalService;
 import eu.domibus.core.property.DomibusVersionService;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Disabled;
@@ -49,7 +49,7 @@ public class DiagnosticsServiceImplTest {
     private eu.domibus.core.alerts.service.AlertService alertService;
 
     @Mock
-    private eu.domibus.core.message.MessagesLogService messagesLogService;
+    private MessagesLogInternalService messagesLogService;
 
     @Mock
     private DomainContextProvider domainContextProvider;

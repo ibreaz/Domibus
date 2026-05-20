@@ -8,9 +8,9 @@ import eu.domibus.api.model.NotificationStatus;
 import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.DateUtil;
+import eu.domibus.api.message.MessageLogInfo;
+import eu.domibus.core.message.MessagesLogInternalService;
 import eu.domibus.core.csv.CsvServiceImpl;
-import eu.domibus.core.message.MessageLogInfo;
-import eu.domibus.core.message.MessagesLogService;
 import eu.domibus.core.message.testservice.TestService;
 import eu.domibus.core.rest.validators.FieldBlacklistValidator;
 import eu.domibus.core.util.DateUtilImpl;
@@ -60,7 +60,7 @@ class MessageLogResourceParamTest {
     CsvServiceImpl csvServiceImpl;
 
     @Mock
-    private MessagesLogService messagesLogService;
+    private MessagesLogInternalService messagesLogService;
 
     @Mock
     private DomibusConfigurationService domibusConfigurationService;
@@ -219,10 +219,10 @@ class MessageLogResourceParamTest {
      */
     private List<MessageLogInfo> getMessageList(Date date, Boolean testMessage) {
         List<MessageLogInfo> result = new ArrayList<>();
-        MessageLogInfo messageLog = new MessageLogInfo("messageId", 1L, 1L, 1L,
+        MessageLogInfo messageLog = new MessageLogInfo(1L, "messageId", 1L, 1L, 1L,
                 date, date, 1, 5, date, 1L,
-                "conversationId", 1L, 1L, "originalSender", "finalRecipient",
-                "refToMessageId", date, date, testMessage, false, false, 1L, 1L,
+                "conversationId", 1L, 1L, 1L, 1L, "originalSender", "finalRecipient",
+            "refToMessageId", date, date, testMessage, false, false, true, 1L, 1L,
                 "pluginType", 1L, date, date, date, date,null, "rsa", date);
         result.add(messageLog);
         return result;

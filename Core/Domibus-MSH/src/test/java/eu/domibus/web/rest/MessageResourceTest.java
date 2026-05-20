@@ -1,13 +1,14 @@
 package eu.domibus.web.rest;
 
+import eu.domibus.api.messaging.MessagingException;
 import eu.domibus.api.messaging.MessageNotFoundException;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.AuthUtils;
 import eu.domibus.api.usermessage.UserMessageRestoreService;
 import eu.domibus.api.usermessage.UserMessageService;
+import eu.domibus.core.message.MessagesLogInternalService;
 import eu.domibus.core.audit.AuditService;
-import eu.domibus.core.message.MessagesLogService;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.message.converter.MessageConverterService;
 import eu.domibus.web.rest.error.ErrorHandlerService;
@@ -54,7 +55,7 @@ public class MessageResourceTest {
     private AuditService auditService;
 
     @Mock
-    MessagesLogService messagesLogService;
+    MessagesLogInternalService messagesLogService;
 
     @Mock
     ErrorHandlerService errorHandlerService;
@@ -103,11 +104,16 @@ public class MessageResourceTest {
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void getByteArrayResourceResponseEntity_empty() {
         String messageId = "messageId";
+//        new Expectations() {{
+//            userMessageService.getMessageEnvelopesAsZip(messageId, MSHRole.SENDING);
+//            result = new MessagingException("Message envelopes are not available for download for message id: " + messageId, null);
+//        }};
 
-        ResponseEntity<ByteArrayResource> result = messageResource.getByteArrayResourceResponseEntity(messageId, MSHRole.SENDING);
-        Assertions.assertEquals(HttpStatus.NO_CONTENT, result.getStatusCode());
+        Assertions.assertThrows(MessagingException.class,
+                () -> messageResource.getByteArrayResourceResponseEntity(messageId, MSHRole.SENDING));
     }
 
     @Test

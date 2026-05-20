@@ -48,7 +48,7 @@ public class SignalMessageLogInfoFilterTest {
     @Mock
     private ActionDao actionDao;
 
-    public static final String QUERY = "select new eu.domibus.core.message.MessageLogInfo(log, partyFrom.value, partyTo.value, propsFrom.value, propsTo.value, info.refToMessageId) from SignalMessageLog log, " +
+    public static final String QUERY = "select new eu.domibus.api.message.MessageLogInfo(log, partyFrom.value, partyTo.value, propsFrom.value, propsTo.value, info.refToMessageId) from SignalMessageLog log, " +
             "SignalMessage message " +
             "left join log.messageInfo info " +
             "left join message.messageProperties.property propsFrom " +

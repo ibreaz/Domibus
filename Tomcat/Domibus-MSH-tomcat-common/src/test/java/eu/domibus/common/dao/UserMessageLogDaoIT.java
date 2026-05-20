@@ -6,7 +6,7 @@ import eu.domibus.api.model.*;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.api.util.TsidUtil;
 import eu.domibus.common.MessageDaoTestUtil;
-import eu.domibus.core.message.MessageLogInfo;
+import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.core.message.UserMessageLogDefaultService;
 import eu.domibus.core.message.dictionary.MpcDao;
 import eu.domibus.core.message.dictionary.NotificationStatusDao;
@@ -14,6 +14,7 @@ import eu.domibus.core.plugin.BackendConnectorProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.MessagingProcessingException;
+import org.apache.commons.lang3.time.DateUtils;
 import org.hamcrest.CoreMatchers;
 import org.hamcrest.MatcherAssert;
 import org.junit.jupiter.api.*;
@@ -770,5 +771,109 @@ public class UserMessageLogDaoIT extends AbstractTomcatTestIT {
                 not(hasItem("not_found2")),
                 not(hasItem("not_found3")),
                 not(hasItem("not_found4"))));
+    }
+
+    /**
+     * Test that messages with CREATED status are NOT selected for retry.
+     * CREATED status is used by REST plugin for draft messages awaiting attachments or explicit send request.
+     */
+    @Test
+    @Transactional
+    public void findRetryMessages_excludesCreatedStatus() {
+        messageDaoTestUtil.clear();
+
+        String finalRecipient = "finalRecipient";
+        String originalSender = "originalSender";
+
+        // Create a message with CREATED status - should NOT be selected for retry
+        UserMessageLog createdMsg = messageDaoTestUtil.createUserMessageAndUserMessageLog(
+                "created_msg_" + randomUUID(), new Date(), MSHRole.SENDING, MessageStatus.CREATED, finalRecipient, originalSender);
+        // Set nextAttempt to past (simulating retry conditions)
+        createdMsg.setNextAttempt(DateUtils.addMinutes(new Date(), -10));
+        createdMsg.setSendAttempts(1);
+        createdMsg.setSendAttemptsMax(5);
+
+        // Create a message with WAITING_FOR_RETRY status - should be selected for retry
+        UserMessageLog waitingMsg = messageDaoTestUtil.createUserMessageAndUserMessageLog(
+                "waiting_msg_" + randomUUID(), new Date(), MSHRole.SENDING, MessageStatus.WAITING_FOR_RETRY, finalRecipient, originalSender);
+        waitingMsg.setNextAttempt(DateUtils.addMinutes(new Date(), -10));
+        waitingMsg.setSendAttempts(1);
+        waitingMsg.setSendAttemptsMax(5);
+
+        em.flush();
+
+        List<Long> retryMessages = userMessageLogDao.findRetryMessages(0, 999999999999999999L, 1000);
+
+        // Only the WAITING_FOR_RETRY message should be selected, not the CREATED one
+        assertThat(retryMessages, hasItem(waitingMsg.getEntityId()));
+        assertThat(retryMessages, not(hasItem(createdMsg.getEntityId())));
+    }
+
+    /**
+     * Test that messages with CREATED status are NOT selected for archiving.
+     * CREATED messages are draft messages that should not be archived.
+     */
+    @Test
+    @Transactional
+    public void findMessagesForArchivingAsc_excludesCreatedStatus() {
+        messageDaoTestUtil.clear();
+
+        // Create a message with CREATED status - should NOT be selected for archiving
+        // Using overload with archived=null so messages are eligible for archiving query
+        messageDaoTestUtil.createUserMessageAndUserMessageLog(
+                "created_msg_" + randomUUID(), new Date(), MSHRole.SENDING, MessageStatus.CREATED, true, MPC, null);
+
+        // Create a message with ACKNOWLEDGED status - should be selected for archiving
+        UserMessageLog acknowledgedMsg = messageDaoTestUtil.createUserMessageAndUserMessageLog(
+                "acknowledged_msg_" + randomUUID(), new Date(), MSHRole.SENDING, MessageStatus.ACKNOWLEDGED, true, MPC, null);
+
+        em.flush();
+
+        List<EArchiveBatchUserMessage> archiveMessages = userMessageLogDao.findMessagesForArchivingAsc(0, 999999999999999999L, 1000);
+
+        // Only successful messages (ACKNOWLEDGED) should be selected for archiving
+        List<Long> archiveEntityIds = archiveMessages.stream()
+                .map(EArchiveBatchUserMessage::getUserMessageEntityId)
+                .collect(Collectors.toList());
+
+        assertThat(archiveEntityIds, hasItem(acknowledgedMsg.getEntityId()));
+        // CREATED is not in getSuccessfulStates(), so it won't be archived
+        assertEquals(1, archiveMessages.size());
+    }
+
+    /**
+     * Test that messages with CREATED status ARE included in "not final" messages.
+     * This is used for monitoring/alerting purposes.
+     */
+    @Test
+    @Transactional
+    public void findMessagesNotFinalAsc_includesCreatedStatus() {
+        messageDaoTestUtil.clear();
+
+        // Create a message with CREATED status - should be included in not-final
+        // Using overload with archived=null so messages are eligible for archiving query
+        UserMessageLog createdMsg = messageDaoTestUtil.createUserMessageAndUserMessageLog(
+                "created_msg_" + randomUUID(), new Date(), MSHRole.SENDING, MessageStatus.CREATED, true, MPC, null);
+
+        // Create a message with ACKNOWLEDGED status - should NOT be in not-final (it's final)
+        messageDaoTestUtil.createUserMessageAndUserMessageLog(
+                "acknowledged_msg_" + randomUUID(), new Date(), MSHRole.SENDING, MessageStatus.ACKNOWLEDGED, true, MPC, null);
+
+        // Create a message with SEND_ENQUEUED status - should be included in not-final
+        UserMessageLog enqueuedMsg = messageDaoTestUtil.createUserMessageAndUserMessageLog(
+                "enqueued_msg_" + randomUUID(), new Date(), MSHRole.SENDING, MessageStatus.SEND_ENQUEUED, true, MPC, null);
+
+        em.flush();
+
+        List<EArchiveBatchUserMessage> notFinalMessages = userMessageLogDao.findMessagesNotFinalAsc(0, 999999999999999999L);
+
+        List<Long> notFinalEntityIds = notFinalMessages.stream()
+                .map(EArchiveBatchUserMessage::getUserMessageEntityId)
+                .collect(Collectors.toList());
+
+        // CREATED and SEND_ENQUEUED should be in not-final states
+        assertThat(notFinalEntityIds, hasItem(createdMsg.getEntityId()));
+        assertThat(notFinalEntityIds, hasItem(enqueuedMsg.getEntityId()));
+        assertEquals(2, notFinalMessages.size());
     }
 }

@@ -74,6 +74,17 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
             partInfoList.add(partInfoFromFragment);
         }
 
+        // Collect SOAP attachments into a list (iterator can only be consumed once)
+        // Only do this if we have partInfos to process
+        List<AttachmentPart> soapAttachments = null;
+        if (!partInfoList.isEmpty()) {
+            soapAttachments = new ArrayList<>();
+            Iterator<AttachmentPart> attachmentIterator = request.getAttachments();
+            while (attachmentIterator.hasNext()) {
+                soapAttachments.add(attachmentIterator.next());
+            }
+        }
+
         boolean bodyloadFound = false;
         for (final PartInfo partInfo : partInfoList) {
             final String cid = partInfo.getHref();
@@ -99,7 +110,7 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
                 partInfo.setInBody(true);
             }
             if (!payloadFound) {
-                payloadFound = findPayloadInAttachment(partInfo, request.getAttachments(), cid);
+                payloadFound = findPayloadInAttachment(partInfo, soapAttachments.iterator(), cid);
             }
             if (!payloadFound) {
                 LOG.businessError(DomibusMessageCode.BUS_MESSAGE_ATTACHMENT_NOT_FOUND, cid);
@@ -111,8 +122,6 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
                         .build();
             }
         }
-
-        LOG.debug("Finished handling payloads");
 
         return partInfoList;
     }
@@ -126,7 +135,8 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
             attachmentPart.setContentId(AttachmentUtil.cleanContentId(attachmentPart.getContentId()));
             LOG.debug("comparing with: [{}]", attachmentPart.getContentId());
             if (attachmentPart.getContentId().equals(AttachmentUtil.cleanContentId(cid))) {
-                partInfo.setPayloadDatahandler(attachmentPart.getDataHandler());
+                DataHandler dh = attachmentPart.getDataHandler();
+                partInfo.setPayloadDatahandler(dh);
                 partInfo.setInBody(false);
                 return true;
             }
@@ -138,7 +148,6 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
         List<PartInfo> result = new ArrayList<>();
 
         if (ebms3Messaging.getUserMessage().getPayloadInfo() == null) {
-            LOG.trace("UserMessage has no payload info");
             return result;
         }
         final List<Ebms3PartInfo> ebms3PartInfos = ebms3Messaging.getUserMessage().getPayloadInfo().getPartInfo();

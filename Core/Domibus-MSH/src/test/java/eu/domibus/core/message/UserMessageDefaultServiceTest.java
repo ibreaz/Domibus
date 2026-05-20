@@ -17,11 +17,15 @@ import eu.domibus.core.audit.AuditService;
 import eu.domibus.core.converter.DomibusCoreMapper;
 import eu.domibus.core.converter.MessageCoreMapper;
 import eu.domibus.core.jms.DispatchMessageCreator;
+import eu.domibus.core.message.MessageExchangeService;
 import eu.domibus.core.message.converter.MessageConverterService;
+import eu.domibus.core.message.pull.PullMessageService;
 import eu.domibus.core.message.nonrepudiation.NonRepudiationService;
 import eu.domibus.core.message.signal.SignalMessageDao;
 import eu.domibus.core.message.signal.SignalMessageLogDao;
+import eu.domibus.core.plugin.handler.MessageSubmitterHelper;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
+import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.plugin.routing.RoutingService;
 import eu.domibus.core.scheduler.ReprogrammableService;
 import eu.domibus.logging.DomibusLogger;
@@ -133,6 +137,18 @@ public class UserMessageDefaultServiceTest {
 
     @Injectable
     private DomibusStringUtil domibusStringUtil;
+
+    @Injectable
+    private MessageExchangeService messageExchangeService;
+
+    @Injectable
+    private PModeProvider pModeProvider;
+
+    @Injectable
+    private PullMessageService pullMessageService;
+
+    @Injectable
+    private MessageSubmitterHelper messageSubmitterHelper;
 
     @Test
     void testGetFinalRecipient(@Injectable final UserMessage userMessage) {
@@ -907,9 +923,51 @@ public class UserMessageDefaultServiceTest {
             result = existingMessage;
             existingMessage.getDeleted();
             result = null;
+            partInfoService.findPartInfoTotalLength(existingMessage.getEntityId());
+            result = 1L;
+            domibusPropertyProvider.getIntegerProperty(DOMIBUS_MESSAGE_DOWNLOAD_MAX_SIZE);
+            result = 10;
+            partInfoService.areAllPayloadsUploaded(existingMessage.getEntityId());
+            result = true;
         }};
 
         userMessageDefaultService.checkCanGetMessageContent("messageId", MSHRole.RECEIVING);
+    }
+
+    @Test
+    void test_checkCanDownloadWithUnavailableAttachments(@Injectable UserMessageLog existingMessage) {
+        String messageId = "messageId";
+
+        new Expectations(userMessageDefaultService) {{
+            userMessageLogService.findByMessageId(anyString, (MSHRole) any);
+            result = existingMessage;
+            existingMessage.getDeleted();
+            result = null;
+            partInfoService.findPartInfoTotalLength(existingMessage.getEntityId());
+            result = 1L;
+            domibusPropertyProvider.getIntegerProperty(DOMIBUS_MESSAGE_DOWNLOAD_MAX_SIZE);
+            result = 10;
+            partInfoService.areAllPayloadsUploaded(existingMessage.getEntityId());
+            result = false;
+        }};
+
+        MessagingException ex = assertThrows(MessagingException.class,
+                () -> userMessageDefaultService.checkCanGetMessageContent(messageId, MSHRole.RECEIVING));
+        Assertions.assertEquals("[DOM_001]:Message attachments are not available for download for message id: " + messageId, ex.getMessage());
+    }
+
+    @Test
+    void test_getMessageEnvelopesAsZipWhenUnavailable() {
+        String messageId = "messageId";
+
+        new Expectations(userMessageDefaultService) {{
+            nonRepudiationService.getMessageEnvelopes(messageId, MSHRole.RECEIVING);
+            result = Collections.emptyMap();
+        }};
+
+        MessagingException ex = assertThrows(MessagingException.class,
+                () -> userMessageDefaultService.getMessageEnvelopesAsZip(messageId, MSHRole.RECEIVING));
+        Assertions.assertEquals("[DOM_001]:Message envelopes are not available for download for message id: " + messageId, ex.getMessage());
     }
 
     @Test

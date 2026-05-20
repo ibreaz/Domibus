@@ -42,3 +42,4 @@ dependency-reduced-pom.xml
 /.idea/
 /out/*
 **/.angular/cache/
+*.log.txt

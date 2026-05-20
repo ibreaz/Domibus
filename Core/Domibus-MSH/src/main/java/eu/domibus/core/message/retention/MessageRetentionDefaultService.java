@@ -111,6 +111,8 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
         for (final String mpc : mpcs) {
             deleteExpiredMessages(mpc, expiredDownloadedMessagesLimit, expiredNotDownloadedMessagesLimit, expiredSentMessagesLimit, expiredPayloadDeletedMessagesLimit, eArchiveIsActive);
         }
+        deleteExpiredCreatedMessagesGlobal();
+
         if (databaseUtil.isPartitionable()) {
             List<DatabasePartition> allPartitionNames = retentionPartitionsService.getAllPartitionNames();
             if (!allPartitionNames.isEmpty()) {
@@ -301,6 +303,68 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
         final List<UserMessageLogDto> messagesToClean = userMessageLogDao.getDeletedUserMessagesOlderThan(messageRetentionDate,
                 mpc, deleteMessagesLimit, eArchiveIsActive);
         deleteMessageMetadataAndPayload(mpc, messagesToClean);
+    }
+
+    /**
+     * Deletes expired CREATED (draft) messages globally.
+     * <p>
+     * CREATED messages are selected once at global level (without MPC/eArchive filtering),
+     * then grouped by the real message MPC and deleted per MPC in order to preserve
+     * existing per-MPC deletion behavior (metadata+payload vs scheduled delete and batch size).
+     */
+    protected void deleteExpiredCreatedMessagesGlobal() {
+        LOG.debug("RETENTION CREATED: Starting global deletion of expired CREATED messages (drafts)");
+        
+        // Get retention hours from properties (default: 72 hours = 3 days)
+        final Integer retentionHours = domibusPropertyProvider.getIntegerProperty(DOMIBUS_RETENTION_CREATED_HOURS);
+        if (retentionHours == null || retentionHours <= 0) {
+            LOG.debug("RETENTION CREATED: Skipping - retention hours not configured or <= 0 (value: [{}])", retentionHours);
+            return;
+        }
+
+        // Get max delete limit from properties (default: 100)
+        final Integer deleteMessagesLimit = domibusPropertyProvider.getIntegerProperty(DOMIBUS_RETENTION_CREATED_MAX_DELETE);
+        if (deleteMessagesLimit == null || deleteMessagesLimit <= 0) {
+            LOG.debug("RETENTION CREATED: Skipping - max delete limit not configured or <= 0 (value: [{}])", deleteMessagesLimit);
+            return;
+        }
+
+        LOG.debug("RETENTION CREATED: Configuration - retentionHours=[{}], deleteMessagesLimit=[{}]",
+                retentionHours, deleteMessagesLimit);
+
+        // Calculate threshold date: messages older than this will be deleted
+        Date messageRetentionDate = DateUtils.addHours(new Date(), -retentionHours);
+        LOG.debug("RETENTION CREATED: Deleting CREATED messages older than [{}] (all MPCs - drafts not filtered by MPC)", messageRetentionDate);
+
+        // Query CREATED messages older than threshold (no MPC/eArchive filter - these are drafts)
+        final List<UserMessageLogDto> messagesToClean = userMessageLogDao.getCreatedUserMessagesOlderThan(
+                messageRetentionDate, deleteMessagesLimit);
+
+        LOG.debug("RETENTION CREATED: Found [{}] CREATED messages to delete (limit: [{}])",
+                messagesToClean != null ? messagesToClean.size() : 0, deleteMessagesLimit);
+
+        if (CollectionUtils.isEmpty(messagesToClean)) {
+            LOG.debug("RETENTION CREATED: Completed deletion of [0] CREATED messages");
+            return;
+        }
+
+        final Map<String, List<UserMessageLogDto>> createdMessagesPerMpc = new LinkedHashMap<>();
+        for (UserMessageLogDto messageToClean : messagesToClean) {
+            final UserMessage userMessage = userMessageDao.findByEntityId(messageToClean.getEntityId());
+            if (userMessage == null || userMessage.getMpcValue() == null) {
+            LOG.warn("RETENTION CREATED: Skipping CREATED message [{}]/[{}] because its MPC could not be resolved",
+                messageToClean.getEntityId(), messageToClean.getMessageId());
+            continue;
+            }
+            createdMessagesPerMpc
+                .computeIfAbsent(userMessage.getMpcValue(), ignored -> new ArrayList<>())
+                .add(messageToClean);
+        }
+
+        createdMessagesPerMpc.forEach(this::deleteMessageMetadataAndPayload);
+
+        LOG.debug("RETENTION CREATED: Completed deletion of [{}] CREATED messages grouped in [{}] MPC buckets",
+            messagesToClean.size(), createdMessagesPerMpc.size());
     }
 
     private void deleteMessagePayload(List<UserMessageLogDto> messagesToClean) {

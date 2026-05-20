@@ -1,12 +1,18 @@
 package eu.domibus.core.error;
 
+import eu.domibus.api.ebms3.model.Ebms3Error;
+import eu.domibus.api.ebms3.model.Ebms3MessageInfo;
+import eu.domibus.api.ebms3.model.Ebms3Messaging;
+import eu.domibus.api.ebms3.model.Ebms3SignalMessage;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.MSHRoleEntity;
+import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.ErrorResult;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
+import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.dictionary.MshRoleDao;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Disabled;
@@ -19,6 +25,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_ERRORLOG_CLEANER_BATCH_SIZE;
@@ -49,6 +56,9 @@ public class ErrorServiceImplTest {
 
     @Mock
     protected MshRoleDao mshRoleDao;
+
+    @Injectable
+    protected UserMessageDao userMessageDao;
 
     @Test
     @Disabled("EDELIVERY-16641")
@@ -86,5 +96,48 @@ public class ErrorServiceImplTest {
         Assertions.assertEquals(1, result.size());
         Assertions.assertEquals(errorLogEntry.getErrorCode(), result.get(0).getErrorCode().getErrorCodeName());
         Assertions.assertEquals(errorLogEntry.getErrorDetail(), result.get(0).getErrorDetail());
+    }
+
+    @Test
+    public void createErrorLogFromEbms3MessagingKeepsUserMessageAssociation() {
+        MSHRoleEntity mshRole = new MSHRoleEntity();
+        mshRole.setRole(MSHRole.RECEIVING);
+        UserMessage userMessage = new UserMessage();
+        userMessage.setEntityId(99L);
+
+        Ebms3Error ebms3Error = new Ebms3Error();
+        ebms3Error.setErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0003.getCode().getErrorCode().getErrorCodeName());
+        ebms3Error.setRefToMessageInError("msg-in-error");
+        ebms3Error.setErrorDetail("receiver root cause");
+
+        Ebms3MessageInfo messageInfo = new Ebms3MessageInfo();
+        messageInfo.setMessageId("signal-id");
+        messageInfo.setTimestamp(new Date());
+
+        Ebms3SignalMessage signalMessage = new Ebms3SignalMessage();
+        signalMessage.setMessageInfo(messageInfo);
+        signalMessage.getError().add(ebms3Error);
+
+        Ebms3Messaging ebms3Messaging = new Ebms3Messaging();
+        ebms3Messaging.setSignalMessage(signalMessage);
+
+        new Expectations() {{
+            mshRoleDao.findOrCreate(MSHRole.RECEIVING);
+            result = mshRole;
+
+            errorLogEntryTruncateUtil.truncate((ErrorLogEntry) any);
+        }};
+
+        errorService.createErrorLog(ebms3Messaging, MSHRole.RECEIVING, userMessage);
+
+        new FullVerifications() {{
+            ErrorLogEntry capturedEntry;
+            errorLogDao.create(capturedEntry = withCapture());
+            Assertions.assertSame(userMessage, capturedEntry.getUserMessage());
+            Assertions.assertEquals("receiver root cause", capturedEntry.getErrorDetail());
+            Assertions.assertEquals("msg-in-error", capturedEntry.getMessageInErrorId());
+            Assertions.assertEquals("signal-id", capturedEntry.getErrorSignalMessageId());
+            Assertions.assertEquals(MSHRole.RECEIVING, capturedEntry.getMshRole());
+        }};
     }
 }

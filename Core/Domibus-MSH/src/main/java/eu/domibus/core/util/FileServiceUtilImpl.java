@@ -63,6 +63,15 @@ public class FileServiceUtilImpl implements FileServiceUtil {
         }
     }
 
+    @Override
+    public boolean isXmlMimeType(String mimeType) {
+        if (StringUtils.isBlank(mimeType)) {
+            return false;
+        }
+        String normalizedMimeType = mimeType.toLowerCase();
+        return normalizedMimeType.contains("xml") || normalizedMimeType.contains("+xml");
+    }
+
     public byte[] getContentFromFile(String location, String name) throws IOException {
         final DomibusConfigurationManagerSpi domibusConfigurationProvider = DomibusConfigurationManagerSpiProvider.getConfigurationProvider();
         final DomibusResource domibusResource = domibusConfigurationProvider.getResource(location, name);

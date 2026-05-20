@@ -15,9 +15,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Arrays;
 
 import static org.mockito.Mockito.*;
 
@@ -29,7 +31,7 @@ import static org.mockito.Mockito.*;
 @MockitoSettings(strictness = Strictness.WARN)
 public class UserMessageLogInfoFilterTest {
 
-    private static final String QUERY = "select new eu.domibus.core.message.MessageLogInfo(log, message.collaborationInfo.conversationId, partyFrom.value, partyTo.value, propsFrom.value, propsTo.value, info.refToMessageId) from UserMessageLog log, " +
+    private static final String QUERY = "select new eu.domibus.api.message.MessageLogInfo(log, message.collaborationInfo.conversationId, partyFrom.value, partyTo.value, propsFrom.value, propsTo.value, info.refToMessageId) from UserMessageLog log, " +
             "UserMessage message " +
             "left join log.messageInfo info " +
             "left join message.messageProperties.property propsFrom " +
@@ -110,6 +112,16 @@ public class UserMessageLogInfoFilterTest {
         Assertions.assertTrue(resultQueryString.contains("message.partyInfo.to.toPartyId IN :toPartyId"));
         Assertions.assertTrue(resultQueryString.contains("log.mshRole = :mshRole"));
         Assertions.assertTrue(resultQueryString.contains("order by message.messageId asc"));
+    }
+
+    @Test
+    public void testFilterQueryWithStatusList() {
+        HashMap<String, Object> filters = MessageLogInfoFilterTest.returnFilters();
+        filters.put("messageStatus", Arrays.asList("CREATED", "SEND_ENQUEUED"));
+
+        StringBuilder resultQuery = userMessageLogInfoFilter.filterQuery("select * from table where column = ''", "messageId", true, filters);
+
+        Assertions.assertTrue(resultQuery.toString().contains("log.messageStatus IN :messageStatus"));
     }
 
     @Test

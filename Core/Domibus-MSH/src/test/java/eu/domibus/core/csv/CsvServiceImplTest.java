@@ -10,7 +10,7 @@ import eu.domibus.api.routing.RoutingCriteria;
 import eu.domibus.api.util.DomibusStringUtil;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.core.csv.serializer.*;
-import eu.domibus.core.message.MessageLogInfo;
+import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.web.rest.ro.ErrorLogRO;
 import mockit.Expectations;
 import mockit.FullVerifications;
@@ -206,10 +206,10 @@ public class CsvServiceImplTest {
 
     private List<MessageLogInfo> getMessageList(Date date, Boolean testMessage) {
         List<MessageLogInfo> result = new ArrayList<>();
-        MessageLogInfo messageLog = new MessageLogInfo("messageId", 1L, 1L, 1L,
+        MessageLogInfo messageLog = new MessageLogInfo(1L, "messageId", 1L, 1L, 1L,
                 date, date, 1, 5, date, 1L,
-                "conversationId", 1L, 1L, "originalSender", "finalRecipient",
-                "refToMessageId", date, date, testMessage, false, false, 1L, 1L,
+                "conversationId", 1L, 1L, 1L, 1L, "originalSender", "finalRecipient",
+            "refToMessageId", date, date, testMessage, false, false, true, 1L, 1L,
                 "pluginType", 1L, date, date, date, date, ProcessingType.PUSH, "rsa", date);
         result.add(messageLog);
         return result;

@@ -15,6 +15,8 @@ import eu.domibus.core.message.UserMessageDefaultService;
 import eu.domibus.core.message.UserMessageLogDefaultService;
 import eu.domibus.messaging.DuplicateMessageException;
 import eu.domibus.messaging.MessageNotFoundException;
+import mockit.Expectations;
+import mockit.Verifications;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
@@ -72,9 +74,24 @@ class MessageRetrieverImplTest {
         when(userMessageLogService.findById(anyLong())).thenReturn(userMessageLog);
 
         when(userMessageLog.getMessageStatus()).thenReturn(MessageStatus.RECEIVED);
+//        new Expectations() {{
+//            userMessageService.getByMessageId(MESS_ID, MSHRole.RECEIVING);
+//            result = userMessage;
+//            userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(userMessage);
+//            userMessageLogService.findById(anyLong);
+//            result = userMessageLog;
+//            userMessageLog.getMessageStatus();
+//            result = MessageStatus.RECEIVED;
+//        }};
 
         messageRetriever.downloadMessage(MESS_ID);
         verify(userMessageLogService).setMessageAsDownloaded(userMessage, userMessageLog);
+
+//        new Verifications() {{
+//            userMessageLogService.setMessageAsDownloaded(userMessage, userMessageLog);
+//            userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(userMessage);
+//            times = 1;
+//        }};
     }
 
     @Test
@@ -87,9 +104,25 @@ class MessageRetrieverImplTest {
         when(userMessageLogService.findById(anyLong())).thenReturn(messageLog);
 
         when(messageLog.getMessageStatus()).thenReturn(MessageStatus.RECEIVED);
-
+//        new Expectations(messageRetriever) {{
+//            userMessageService.getByMessageId(MESS_ID, MSHRole.RECEIVING);
+//            result = userMessage;
+//            userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(userMessage);
+//
+//            userMessageLogService.findById(anyLong);
+//            result = messageLog;
+//
+//            messageLog.getMessageStatus();
+//            result = MessageStatus.RECEIVED;
+//
+//        }};
         messageRetriever.downloadMessage(MESS_ID);
         verify(userMessageLogService).setMessageAsDownloaded(userMessage, messageLog);
+//        new Verifications() {{
+//            userMessageLogService.setMessageAsDownloaded(userMessage, messageLog);
+//            userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(userMessage);
+//            times = 1;
+//        }};
     }
 
     @Test

@@ -21,6 +21,8 @@ import eu.domibus.core.ebms3.sender.client.MSHDispatcher;
 import eu.domibus.core.error.ErrorLogDao;
 import eu.domibus.core.message.MessageStatusDao;
 import eu.domibus.core.message.MessagesLogServiceImpl;
+import eu.domibus.core.message.attempt.MessageAttemptDao;
+import eu.domibus.core.message.attempt.MessageAttemptEntity;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.message.reliability.ReliabilityChecker;
@@ -48,6 +50,8 @@ import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.xml.sax.SAXException;
 
+import jakarta.activation.DataHandler;
+import jakarta.mail.util.ByteArrayDataSource;
 import javax.xml.parsers.ParserConfigurationException;
 import jakarta.xml.soap.SOAPException;
 import jakarta.xml.soap.SOAPMessage;
@@ -113,6 +117,9 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
 
     @Autowired
     ErrorLogDao errorLogDao;
+
+    @Autowired
+    MessageAttemptDao messageAttemptDao;
 
     @Autowired
     protected MessageStatusDao messageStatusDao;
@@ -566,5 +573,275 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
                 () -> messageSubmitter.submitMessage(submission, BackendConnectorMock.BACKEND_CONNECTOR_NAME));
         Assertions.assertTrue(messagingProcessingException.getMessage().contains("No matching dynamic discovery processes found for message."));
     }
-    
+
+    @Test
+    void submitWithInvalidInBodyXmlPayload() throws Exception {
+        savedJmsManagerField = itTestsService.prepareMocksForSendingMessage("validAS4Response.xml", "123", ReliabilityChecker.CheckResult.OK);
+
+        Submission submission = submissionUtil.createSubmission();
+        submission.setProcessingType(ProcessingType.PUSH);
+
+        Submission.Payload originalPayload = submission.getPayloads().iterator().next();
+        submission.getPayloads().clear();
+        submission.addPayload(new Submission.Payload(
+                originalPayload.getContentId(),
+                new DataHandler(new ByteArrayDataSource("<invoice><broken>".getBytes(), "text/xml")),
+                originalPayload.getPayloadProperties(),
+                true,
+                originalPayload.getDescription(),
+                originalPayload.getSchemaLocation()));
+
+        uploadPMode();
+        domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, "true");
+
+        MessageSubmitResult submitResult = messageSubmitter.submitMessage(submission, BackendConnectorMock.BACKEND_CONNECTOR_NAME);
+
+        try {
+            UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(submitResult.getMessageEntityId());
+            userMessageLog.setMessageStatus(messageStatusDao.findOrCreate(MessageStatus.SEND_ENQUEUED));
+
+            messageSenderListener.onMessage(itTestsService.getActiveMQTextMessage("default", submitResult.getMessageEntityId() + "", submitResult.getAs4MessageId()));
+
+            domainContextProvider.setCurrentDomainWithValidation("default");
+
+            UserMessageLog updatedUserMessageLog = userMessageLogDao.findByEntityId(submitResult.getMessageEntityId());
+            Assertions.assertEquals(MessageStatus.WAITING_FOR_RETRY, updatedUserMessageLog.getMessageStatus());
+
+            List<MessageAttemptEntity> attempts = messageAttemptDao.findByMessageId(submitResult.getAs4MessageId(), MSHRole.SENDING);
+            Assertions.assertTrue(attempts.stream().anyMatch(attempt ->
+                    attempt.getStatus() == eu.domibus.api.message.attempt.MessageAttemptStatus.ERROR &&
+                            attempt.getError() != null &&
+                            attempt.getError().contains("Payload in body must be valid XML")));
+
+                Mockito.verify(backendConnector, Mockito.atLeastOnce()).messageStatusChanged(Mockito.argThat(event ->
+                    event != null &&
+                        submitResult.getAs4MessageId().equals(event.getMessageId()) &&
+                        event.getToStatus() == eu.domibus.common.MessageStatus.WAITING_FOR_RETRY));
+        } finally {
+            itTestsService.resetBackJmsManager(savedJmsManagerField);
+            itTestsService.deleteAllMessages(submitResult.getAs4MessageId());
+        }
+    }
+
+    /**
+     * Test that a draft message (with defer_processing=true) is created with CREATED status
+     * and payload/property profile validation is skipped.
+     * This tests the validateProfilesForNonDraft method logic.
+     */
+    @Test
+    void submitDraftMessageWithDeferProcessing() throws Exception {
+        uploadPMode();
+
+        Submission submission = submissionUtil.createSubmission();
+        submission.setAutoSendIfComplete(false);
+        submission.setProcessingType(ProcessingType.PUSH);
+
+        final MessageSubmitResult messageSubmitResult = messageSubmitter.submitMessage(submission, BackendConnectorMock.BACKEND_CONNECTOR_NAME);
+        final String messageId = messageSubmitResult.getAs4MessageId();
+
+        try {
+            // Assert message was created with CREATED status
+            final UserMessageLog userMessageLog = itTestsService.findByMessageId(messageId, MSHRole.SENDING);
+            assertEquals(MessageStatus.CREATED, userMessageLog.getMessageStatus());
+            assertEquals(eu.domibus.common.MessageStatus.CREATED, messageSubmitResult.getMessageStatus());
+
+            // Verify the message exists in database
+            UserMessage userMessage = userMessageDao.findByMessageId(messageId, MSHRole.SENDING);
+            Assertions.assertNotNull(userMessage);
+            assertEquals(messageId, userMessage.getMessageId());
+        } finally {
+            itTestsService.deleteAllMessages(messageId);
+        }
+    }
+
+    /**
+     * Test message submission with external file reference (file:// URL).
+     * The message should be created with CREATED status because the payload content
+     * will be downloaded asynchronously, and SPI validation is skipped for draft messages.
+     * This simulates REST Plugin's external reference feature where content is downloaded async.
+     */
+    @Test
+    void submitMessageWithExternalFileReference() throws Exception {
+        uploadPMode();
+
+        Submission submission = submissionUtil.createSubmission();
+        submission.setProcessingType(ProcessingType.PUSH);
+        
+        // Get the original payload properties
+        Submission.Payload originalPayload = submission.getPayloads().iterator().next();
+        
+        // Create payload with external file reference - simulates REST Plugin behavior
+        // REST Plugin sets: dataHandler=null, payloadSize=-1, filepath=external URL
+        Submission.Payload externalPayload = new Submission.Payload(
+            originalPayload.getContentId(),
+            null,  // NO DataHandler - simulates REST Plugin external reference
+            originalPayload.getPayloadProperties(),
+            originalPayload.isInBody(),
+            null,
+            "file:///tmp/external-attachment.pdf"  // External file reference
+        );
+        externalPayload.setPayloadSize(-1);  // Mark as missing - will trigger CREATED status
+        
+        submission.getPayloads().clear();
+        submission.getPayloads().add(externalPayload);
+
+        final MessageSubmitResult messageSubmitResult = messageSubmitter.submitMessage(submission, BackendConnectorMock.BACKEND_CONNECTOR_NAME);
+        final String messageId = messageSubmitResult.getAs4MessageId();
+
+        try {
+            // Assert message was created with CREATED status (draft until download completes)
+            final UserMessageLog userMessageLog = itTestsService.findByMessageId(messageId, MSHRole.SENDING);
+            assertEquals(MessageStatus.CREATED, userMessageLog.getMessageStatus());
+            assertEquals(eu.domibus.common.MessageStatus.CREATED, messageSubmitResult.getMessageStatus());
+
+            // Verify the message exists
+            UserMessage userMessage = userMessageDao.findByMessageId(messageId, MSHRole.SENDING);
+            Assertions.assertNotNull(userMessage);
+            assertEquals(messageId, userMessage.getMessageId());
+            
+            // Verify async download would be scheduled (payload should have length=-1)
+            // This tests the schedulePayloadDownloads method integration
+        } finally {
+            itTestsService.deleteAllMessages(messageId);
+        }
+    }
+
+    /**
+     * Test message submission with external HTTP reference.
+     * Similar to file:// reference but uses HTTP protocol.
+     * SPI validation is skipped for draft messages with missing payload content.
+     */
+    @Test
+    void submitMessageWithExternalHttpReference() throws Exception {
+        uploadPMode();
+
+        Submission submission = submissionUtil.createSubmission();
+        submission.setProcessingType(ProcessingType.PUSH);
+        
+        // Get the original payload properties
+        Submission.Payload originalPayload = submission.getPayloads().iterator().next();
+        
+        // Create payload with external HTTP reference
+        Submission.Payload externalPayload = new Submission.Payload(
+            originalPayload.getContentId(),
+            null,  // NO DataHandler - will be downloaded async
+            originalPayload.getPayloadProperties(),
+            originalPayload.isInBody(),
+            null,
+            "http://example.com/external-attachment.xml"  // HTTP external reference
+        );
+        externalPayload.setPayloadSize(-1);  // Mark as missing
+        
+        submission.getPayloads().clear();
+        submission.getPayloads().add(externalPayload);
+
+        final MessageSubmitResult messageSubmitResult = messageSubmitter.submitMessage(submission, BackendConnectorMock.BACKEND_CONNECTOR_NAME);
+        final String messageId = messageSubmitResult.getAs4MessageId();
+
+        try {
+            // Assert message was created with CREATED status (draft)
+            final UserMessageLog userMessageLog = itTestsService.findByMessageId(messageId, MSHRole.SENDING);
+            assertEquals(MessageStatus.CREATED, userMessageLog.getMessageStatus());
+            assertEquals(eu.domibus.common.MessageStatus.CREATED, messageSubmitResult.getMessageStatus());
+
+            // Verify the message exists
+            UserMessage userMessage = userMessageDao.findByMessageId(messageId, MSHRole.SENDING);
+            Assertions.assertNotNull(userMessage);
+            assertEquals(messageId, userMessage.getMessageId());
+        } finally {
+            itTestsService.deleteAllMessages(messageId);
+        }
+    }
+
+    /**
+     * Test message submission with declared but not uploaded payload (separate upload scenario).
+     * In REST Plugin, clients can POST message metadata with attachment declarations
+     * but upload the actual content later via PUT. SPI validation is skipped for draft messages.
+     */
+    @Test
+    void submitMessageWithSeparateUploadPayload() throws Exception {
+        uploadPMode();
+
+        Submission submission = submissionUtil.createSubmission();
+        submission.setProcessingType(ProcessingType.PUSH);
+        
+        // Get the original payload properties
+        Submission.Payload originalPayload = submission.getPayloads().iterator().next();
+        
+        // Create payload representing declared attachment without content
+        // This simulates REST Plugin scenario: POST /messages with attachment metadata,
+        // content will be uploaded later via PUT /messages/{messageId}/attachments/{cid}
+        Submission.Payload declaredPayload = new Submission.Payload(
+            originalPayload.getContentId(),
+            null,  // NO DataHandler - content not yet uploaded
+            originalPayload.getPayloadProperties(),
+            originalPayload.isInBody(),
+            null,
+            null  // No filepath - content will be uploaded separately
+        );
+        declaredPayload.setPayloadSize(-1);  // Mark as missing
+        
+        submission.getPayloads().clear();
+        submission.getPayloads().add(declaredPayload);
+
+        final MessageSubmitResult messageSubmitResult = messageSubmitter.submitMessage(submission, BackendConnectorMock.BACKEND_CONNECTOR_NAME);
+        final String messageId = messageSubmitResult.getAs4MessageId();
+
+        try {
+            // Assert message was created with CREATED status (draft until content is uploaded)
+            final UserMessageLog userMessageLog = itTestsService.findByMessageId(messageId, MSHRole.SENDING);
+            assertEquals(MessageStatus.CREATED, userMessageLog.getMessageStatus());
+            assertEquals(eu.domibus.common.MessageStatus.CREATED, messageSubmitResult.getMessageStatus());
+
+            // Verify the message exists
+            UserMessage userMessage = userMessageDao.findByMessageId(messageId, MSHRole.SENDING);
+            Assertions.assertNotNull(userMessage);
+            assertEquals(messageId, userMessage.getMessageId());
+            
+            // In real REST Plugin flow, next step would be:
+            // PUT /api/messages/{messageId}/attachments/cid:message with actual content
+            // This would update the PartInfo with DataHandler and length, then trigger transition to SEND_ENQUEUED
+        } finally {
+            itTestsService.deleteAllMessages(messageId);
+        }
+    }
+
+
+
+    /**
+     * Test that a complete message (with all payload content available) goes through normal validation
+     * and is created with SEND_ENQUEUED status for PUSH mode.
+     * This verifies that validation is NOT skipped for complete messages.
+     */
+    @Test
+    void submitCompleteMessageWithValidation() throws Exception {
+        uploadPMode();
+        savedJmsManagerField = itTestsService.prepareMocksForSendingMessage("validAS4Response.xml", "123", ReliabilityChecker.CheckResult.OK);
+
+        try {
+            Submission submission = submissionUtil.createSubmission();
+            submission.setProcessingType(ProcessingType.PUSH);
+            submission.setAutoSendIfComplete(true);
+
+            final MessageSubmitResult messageSubmitResult = messageSubmitter.submitMessage(submission, BackendConnectorMock.BACKEND_CONNECTOR_NAME);
+            final String messageId = messageSubmitResult.getAs4MessageId();
+
+            try {
+                // Assert message was created with SEND_ENQUEUED status (complete, ready to send)
+                final UserMessageLog userMessageLog = itTestsService.findByMessageId(messageId, MSHRole.SENDING);
+                assertEquals(MessageStatus.ACKNOWLEDGED, userMessageLog.getMessageStatus());
+                assertEquals(eu.domibus.common.MessageStatus.SEND_ENQUEUED, messageSubmitResult.getMessageStatus());
+
+                // Verify the message exists and was validated
+                UserMessage userMessage = userMessageDao.findByMessageId(messageId, MSHRole.SENDING);
+                Assertions.assertNotNull(userMessage);
+                assertEquals(messageId, userMessage.getMessageId());
+            } finally {
+                itTestsService.deleteAllMessages(messageId);
+            }
+        } finally {
+            itTestsService.resetBackJmsManager(savedJmsManagerField);
+        }
+    }
+
 }

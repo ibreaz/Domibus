@@ -15,6 +15,11 @@ import org.springframework.web.context.WebApplicationContext;
 import java.io.File;
 import java.io.FileWriter;
 
+import org.springframework.boot.autoconfigure.web.WebProperties;
+import org.springframework.boot.autoconfigure.web.servlet.WebMvcProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -33,6 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebAppConfiguration
 @ContextConfiguration(classes = {
         OpenApiConfig.class,
+        OpenApiGeneratorTest.TestConfig.class,
 })
 public class OpenApiGeneratorTest {
     public static String sourcePath = "./target/generated-sources";
@@ -44,6 +50,19 @@ public class OpenApiGeneratorTest {
     public void setUp() {
         mockMvc = MockMvcBuilders.webAppContextSetup(webAppContext)
                 .build();
+    }
+
+    @Configuration
+    static class TestConfig {
+        @Bean
+        WebProperties webProperties() {
+            return new WebProperties();
+        }
+
+        @Bean
+        WebMvcProperties webMvcProperties() {
+            return new WebMvcProperties();
+        }
     }
 
     @Test

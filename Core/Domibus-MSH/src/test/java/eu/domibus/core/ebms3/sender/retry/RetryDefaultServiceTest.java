@@ -119,8 +119,7 @@ public class RetryDefaultServiceTest {
         when(updateRetryLoggingService.failIfExpired(userMessage, userMessageLog, legConfiguration)).thenReturn(true);
         when(userMessageLogDao.findByEntityId(messageEntityId)).thenReturn(userMessageLog);
         when(userMessageLog.getProcessingType()).thenReturn(processingType);
-        when(pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, processingType)).thenReturn(new MessageExchangeConfiguration("OAE", "blue_gw", "red_gw", "service", "action", "leg"));
-        when(pModeProvider.getLegConfigurationByName("leg")).thenReturn(legConfiguration);
+        when(pModeProvider.getLegConfiguration(userMessage, MSHRole.SENDING, processingType)).thenReturn(legConfiguration);
         when(userMessageLog.getScheduled()).thenReturn(null);
 
         retryService.doEnqueueMessage(messageEntityId);
@@ -142,8 +141,7 @@ public class RetryDefaultServiceTest {
         when(updateRetryLoggingService.failIfExpired(userMessage, userMessageLog, legConfiguration)).thenReturn(false);
         when(userMessageLogDao.findByEntityId(messageEntityId)).thenReturn(userMessageLog);
         when(userMessageLog.getProcessingType()).thenReturn(ProcessingType.PUSH);
-        when(pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH)).thenReturn(new MessageExchangeConfiguration("OAE", "blue_gw", "red_gw", "service", "action", "leg"));
-        when(pModeProvider.getLegConfigurationByName("leg")).thenReturn(legConfiguration);
+        when(pModeProvider.getLegConfiguration(userMessage, MSHRole.SENDING, ProcessingType.PUSH)).thenReturn(legConfiguration);
         when(userMessageLog.getScheduled()).thenReturn(null);
 
         retryService.doEnqueueMessage(messageEntityId);

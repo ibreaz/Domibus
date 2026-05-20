@@ -60,6 +60,6 @@ public class SchemaValidationEnabledChangeListenerTest {
         Assertions.assertEquals("true", propBag.get("schema-validation-enabled"));
         Assertions.assertEquals("true", propBagDeprecated.get("schema-validation-enabled"));
 
-        new FullVerifications(){};
+        new FullVerifications() {{}};
     }
 }

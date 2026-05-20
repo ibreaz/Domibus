@@ -2,26 +2,29 @@ package eu.domibus.core.plugin;
 
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.plugin.BackendConnector;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.ArrayList;
 
 import static java.util.Arrays.asList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.Mockito.when;
 
 /**
  * @author Cosmin Baciu
  * @since 4.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class BackendConnectorServiceTest {
 
-    @Injectable
+    @Mock
     DomainService domainService;
 
     @Test
@@ -34,22 +37,14 @@ public class BackendConnectorServiceTest {
     }
 
     @Test
-    public void getBackendConnector(@Injectable BackendConnector<?, ?> b1,
-                                    @Injectable BackendConnector<?, ?> b2,
-                                    @Injectable BackendConnector<?, ?> b3) {
+    public void getBackendConnector(@Mock BackendConnector<?, ?> b1,
+            @Mock BackendConnector<?, ?> b2,
+            @Mock BackendConnector<?, ?> b3) {
         BackendConnectorProviderImpl backendConnectorProvider = new BackendConnectorProviderImpl(asList(b1, b2, b3), domainService);
         String backendName = "mybackend";
-
-        new Expectations() {{
-            b1.getName();
-            result = "b1";
-
-            b2.getName();
-            result = "b2";
-
-            b3.getName();
-            result = backendName;
-        }};
+        when(b1.getName()).thenReturn("b1");
+        when(b2.getName()).thenReturn("b2");
+        when(b3.getName()).thenReturn(backendName);
 
         BackendConnector<?, ?> backendConnector = backendConnectorProvider.getBackendConnector(backendName);
 

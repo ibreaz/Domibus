@@ -8,63 +8,61 @@ import eu.domibus.api.security.AuthRole;
 import eu.domibus.api.security.AuthUtils;
 import eu.domibus.api.util.DatabaseUtil;
 import eu.domibus.core.message.MessageExchangeService;
-import mockit.FullVerifications;
-import mockit.Injectable;
-import mockit.Mocked;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.quartz.JobExecutionContext;
 import org.quartz.JobExecutionException;
 
 import java.util.function.BooleanSupplier;
 
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.verify;
+
 /**
  * @author Soumya Chandran
  * @since 5.0
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class MessagePullerJobTest {
 
-    @Tested
+    @InjectMocks
     MessagePullerJob messagePullerJob;
 
-    @Injectable
+    @Mock
     private MessageExchangeService messageExchangeService;
 
-    @Injectable
+    @Mock
     private AuthUtils authUtils;
 
-    @Injectable
+    @Mock
     private DomainService domainService;
 
-    @Injectable
+    @Mock
     private DomainContextProvider domainContextProvider;
 
-    @Injectable
+    @Mock
     private DatabaseUtil databaseUtil;
 
-    @Injectable
+    @Mock
     private DomibusQuartzStatusService domibusQuartzStatusService;
 
     @Test
-    public void executeJob(@Mocked JobExecutionContext context, @Mocked Domain domain) throws JobExecutionException {
+    public void executeJob(@Mock JobExecutionContext context, @Mock Domain domain) throws JobExecutionException {
 
         messagePullerJob.executeJob(context, domain);
-
-        new FullVerifications() {{
-            messageExchangeService.initiatePullRequests((BooleanSupplier)any);
-        }};
+        verify(messageExchangeService).initiatePullRequests(any(BooleanSupplier.class));
     }
 
     @Test
     public void setQuartzJobSecurityContext() {
 
         messagePullerJob.setQuartzJobSecurityContext();
-
-        new FullVerifications() {{
-            authUtils.setAuthenticationToSecurityContext("retry_user", "retry_password", AuthRole.ROLE_AP_ADMIN);
-        }};
+        verify(authUtils).setAuthenticationToSecurityContext("retry_user", "retry_password", AuthRole.ROLE_AP_ADMIN);
     }
 }

@@ -106,8 +106,7 @@ class UserMessagePayloadServiceTest {
 
         userMessagePayloadService.handlePayloads(soapRequestMessage, ebms3Messaging, null);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
 
@@ -149,8 +148,7 @@ class UserMessagePayloadServiceTest {
             Assertions.assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0003, e.getEbMS3ErrorCode());
         }
 
-        new Verifications() {
-        };
+        new Verifications() {{}};
     }
 
     @Test
@@ -185,8 +183,7 @@ class UserMessagePayloadServiceTest {
 
         userMessagePayloadService.handlePayloads(soapRequestMessage, ebms3Messaging, null);
 
-        new Verifications() {
-        };
+        new Verifications() {{}};
     }
 
     private AttachmentPartImpl getAttachmentPart(String contentId, DataHandler dataHandler) {

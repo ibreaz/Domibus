@@ -20,6 +20,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.w3c.dom.Element;
 
@@ -37,6 +39,7 @@ import static org.mockito.Mockito.when;
  * @since 5.2.2
  */
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 class SetPolicyInClientInterceptorTest {
     private static final byte[] SOAP_ENVELOPE_BYTES = "<soap/>".getBytes(StandardCharsets.UTF_8);
 

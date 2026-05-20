@@ -9,69 +9,64 @@ import eu.domibus.api.security.AuthRole;
 import eu.domibus.api.security.AuthUtils;
 import eu.domibus.api.util.DatabaseUtil;
 import eu.domibus.core.crypto.MultiDomainCryptoServiceImpl;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.quartz.JobExecutionContext;
 
 import java.security.KeyStore;
 import java.util.function.BooleanSupplier;
 
+import static org.mockito.Mockito.*;
+
 /**
  * @author Soumya Chandran
  * @since 5.0
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class SaveCertificateAndLogRevocationJobTest {
-    @Tested
+    @InjectMocks
     SaveCertificateAndLogRevocationJob saveCertificateAndLogRevocationJob;
 
-    @Injectable
+    @Mock
     private CertificateService certificateService;
 
-    @Injectable
+    @Mock
     private AuthUtils authUtils;
 
-    @Injectable
+    @Mock
     private DomainService domainService;
 
-    @Injectable
+    @Mock
     private DomainContextProvider domainContextProvider;
 
-    @Injectable
+    @Mock
     private DatabaseUtil databaseUtil;
 
-    @Injectable
+    @Mock
     private MultiDomainCryptoServiceImpl multiDomainCertificateProvider;
 
-    @Injectable
+    @Mock
     private DomibusQuartzStatusService domibusQuartzStatusService;
 
     @Test
-    public void executeJob(@Mocked JobExecutionContext context, @Mocked Domain domain, @Mocked KeyStore trustStore, @Mocked KeyStore keyStore) {
-
-        new Expectations() {{
-            multiDomainCertificateProvider.getTrustStore(domain);
-            result = trustStore;
-            multiDomainCertificateProvider.getKeyStore(domain);
-            result = keyStore;
-        }};
+    public void executeJob(@Mock JobExecutionContext context, @Mock Domain domain, @Mock KeyStore trustStore, @Mock KeyStore keyStore) {
+        when(multiDomainCertificateProvider.getTrustStore(domain)).thenReturn(trustStore);
+        when(multiDomainCertificateProvider.getKeyStore(domain)).thenReturn(keyStore);
         saveCertificateAndLogRevocationJob.executeJob(context, domain);
-
-        new FullVerifications() {{
-            certificateService.saveCertificateAndLogRevocation(trustStore, keyStore, (BooleanSupplier)any);
-            certificateService.sendCertificateAlerts((BooleanSupplier)any);
-        }};
+        verify(certificateService).saveCertificateAndLogRevocation(eq(trustStore), eq(keyStore), any(BooleanSupplier.class));
+        verify(certificateService).sendCertificateAlerts(any(BooleanSupplier.class));
     }
 
     @Test
     public void setQuartzJobSecurityContext() {
 
         saveCertificateAndLogRevocationJob.setQuartzJobSecurityContext();
-
-        new FullVerifications() {{
-            authUtils.setAuthenticationToSecurityContext("domibus-quartz", "domibus-quartz", AuthRole.ROLE_AP_ADMIN);
-        }};
+        verify(authUtils).setAuthenticationToSecurityContext("domibus-quartz", "domibus-quartz", AuthRole.ROLE_AP_ADMIN);
     }
 }

@@ -5,48 +5,45 @@ import eu.domibus.api.util.AOPUtil;
 import eu.domibus.ext.domain.MessageAcknowledgementDTO;
 import eu.domibus.ext.exceptions.DomibusErrorCode;
 import eu.domibus.ext.exceptions.MessageAcknowledgeExtException;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+
+import static org.mockito.Mockito.when;
 
 /**
  * @author Cosmin Baciu
  * @since 3.3
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class MessageAcknowledgeServiceInterceptorTest {
 
-    @Tested
+    @InjectMocks
     MessageAcknowledgeServiceInterceptor messageAcknowledgeServiceInterceptor;
 
-    @Injectable
+    @Mock
     AOPUtil aopUtil;
 
     @Test
-    public void testIntercept(@Injectable final ProceedingJoinPoint joinPoint) throws Throwable {
+    public void testIntercept(@Mock final ProceedingJoinPoint joinPoint) throws Throwable {
         final MessageAcknowledgementDTO messageAcknowledgementDTO = new MessageAcknowledgementDTO();
-
-        new Expectations() {{
-            joinPoint.proceed();
-            result = messageAcknowledgementDTO;
-        }};
+        when(joinPoint.proceed()).thenReturn(messageAcknowledgementDTO);
 
         final Object targetResult = messageAcknowledgeServiceInterceptor.intercept(joinPoint);
         Assertions.assertEquals(messageAcknowledgementDTO, targetResult);
     }
 
     @Test
-    public void testInterceptWhenExtExceptionIsRaised(@Injectable final ProceedingJoinPoint joinPoint) throws Throwable {
+    public void testInterceptWhenExtExceptionIsRaised(@Mock final ProceedingJoinPoint joinPoint) throws Throwable {
         final MessageAcknowledgeExtException messageAcknowledgeException = new MessageAcknowledgeExtException(DomibusErrorCode.DOM_001, "test");
-        new Expectations() {{
-            joinPoint.proceed();
-            result = messageAcknowledgeException;
-        }};
+        when(joinPoint.proceed()).thenThrow(messageAcknowledgeException);
 
         try {
             messageAcknowledgeServiceInterceptor.intercept(joinPoint);
@@ -57,12 +54,9 @@ public class MessageAcknowledgeServiceInterceptorTest {
     }
 
     @Test
-    public void testInterceptWhenCoreExceptionIsRaised(@Injectable final ProceedingJoinPoint joinPoint) throws Throwable {
+    public void testInterceptWhenCoreExceptionIsRaised(@Mock final ProceedingJoinPoint joinPoint) throws Throwable {
         final eu.domibus.api.message.acknowledge.MessageAcknowledgeException messageAcknowledgeException = new eu.domibus.api.message.acknowledge.MessageAcknowledgeException(DomibusCoreErrorCode.DOM_001, "test");
-        new Expectations() {{
-            joinPoint.proceed();
-            result = messageAcknowledgeException;
-        }};
+        when(joinPoint.proceed()).thenThrow(messageAcknowledgeException);
 
         try {
             messageAcknowledgeServiceInterceptor.intercept(joinPoint);

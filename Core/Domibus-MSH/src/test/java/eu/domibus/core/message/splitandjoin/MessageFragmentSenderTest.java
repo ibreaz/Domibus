@@ -24,157 +24,146 @@ import eu.domibus.core.message.reliability.ReliabilityChecker;
 import eu.domibus.core.message.reliability.ReliabilityService;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.util.SoapUtil;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+
+import static org.mockito.Mockito.when;
 
 /**
  * @author Cosmin Baciu
  * @since 4.1
  */
 @SuppressWarnings("ResultOfMethodCallIgnored")
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class MessageFragmentSenderTest {
 
     public static final Long ENTITY_ID = 1L;
-    @Tested
+    @InjectMocks
     MessageFragmentSender messageFragmentSender;
 
-    @Injectable
+    @Mock
     protected PModeProvider pModeProvider;
 
-    @Injectable
+    @Mock
     protected SoapUtil soapUtil;
 
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     protected ErrorLogService errorLogService;
 
-    @Injectable
+    @Mock
     protected MSHDispatcher mshDispatcher;
 
-    @Injectable
+    @Mock
     protected EbMS3MessageBuilder messageBuilder;
 
-    @Injectable
+    @Mock
     protected ReliabilityChecker reliabilityChecker;
 
-    @Injectable
+    @Mock
     protected ResponseHandler responseHandler;
 
-    @Injectable
+    @Mock
     protected MessageAttemptService messageAttemptService;
 
-    @Injectable
+    @Mock
     protected MessageExchangeService messageExchangeService;
 
-    @Injectable
+    @Mock
     protected PolicyService policyService;
 
-    @Injectable
+    @Mock
     PModeService pModeService;
 
-    @Injectable
+    @Mock
     protected ReliabilityService reliabilityService;
 
-    @Injectable
+    @Mock
     protected UserMessageLogDao userMessageLogDao;
 
-    @Injectable
+    @Mock
     protected MessageGroupDao messageGroupDao;
 
-    @Injectable
+    @Mock
     protected ErrorLogDao errorLogDao;
 
-    @Injectable
+    @Mock
     protected NonRepudiationService nonRepudiationService;
 
-    @Injectable
+    @Mock
     protected MessageFragmentDao messageFragmentDao;
 
-    @Injectable
+    @Mock
     protected PartInfoDao partInfoDao;
 
-    @Injectable
+    @Mock
     public MshRoleDao mshRoleDao;
 
-    @Injectable
+    @Mock
     UserMessage userMessage;
 
-    @Injectable
+    @Mock
     MessageGroupEntity groupEntity;
 
-    @Injectable
+    @Mock
     protected UserMessageSoapEnvelopeSpiDelegate userMessageSoapEnvelopeSpiDelegate;
 
-    @Injectable
+    @Mock
     protected UserMessageServiceHelper userMessageServiceHelper;
 
-    @Injectable
+    @Mock
     MessageSenderService messageSenderService;
 
-    @Injectable
+    @Mock
     DomainContextProvider domainContextProvider;
 
-    @Injectable
+    @Mock
     SignalMessageSoapEnvelopeSpiDelegate signalMessageSoapEnvelopeSpiDelegate;
 
-    @Injectable
+    @Mock
     SecurityProfileProviderImpl securityProfileProvider;
 
-    @Injectable
+    @Mock
     SmartRetryService smartRetryService;
 
     @Test
     public void validateBeforeSendingSuccessful() {
-        new Expectations() {{
-            userMessage.getEntityId();
-            result = ENTITY_ID;
 
-            messageGroupDao.findByUserMessageEntityId(ENTITY_ID);
-            result = groupEntity;
-        }};
+        when(userMessage.getEntityId()).thenReturn(ENTITY_ID);
+
+        when(messageGroupDao.findByUserMessageEntityId(ENTITY_ID)).thenReturn(groupEntity);
 
         messageFragmentSender.validateBeforeSending(userMessage);
     }
 
     @Test
     public void validateBeforeSendingExpiredGroup() {
-        new Expectations() {{
-            userMessage.getEntityId();
-            result = ENTITY_ID;
-
-            messageGroupDao.findByUserMessageEntityId(ENTITY_ID);
-            result = groupEntity;
-
-            groupEntity.getExpired();
-            result = true;
-        }};
+        when(userMessage.getEntityId()).thenReturn(ENTITY_ID);
+        when(messageGroupDao.findByUserMessageEntityId(ENTITY_ID)).thenReturn(groupEntity);
+        when(groupEntity.getExpired()).thenReturn(true);
         Assertions.assertThrows(SplitAndJoinException.class,
                 () -> messageFragmentSender.validateBeforeSending(userMessage));
     }
 
     @Test
-    public void validateBeforeSendingRejectedGroup(   ) {
-        new Expectations() {{
-            userMessage.getEntityId();
-            result = ENTITY_ID;
+    public void validateBeforeSendingRejectedGroup() {
 
-            messageGroupDao.findByUserMessageEntityId(ENTITY_ID);
-            result = groupEntity;
+        when(userMessage.getEntityId()).thenReturn(ENTITY_ID);
 
-            groupEntity.getExpired();
-            result = false;
+        when(messageGroupDao.findByUserMessageEntityId(ENTITY_ID)).thenReturn(groupEntity);
 
-            groupEntity.getRejected();
-            result = true;
-        }};
+        when(groupEntity.getExpired()).thenReturn(false);
+
+        when(groupEntity.getRejected()).thenReturn(true);
 
         Assertions.assertThrows(SplitAndJoinException.class,
                 () -> messageFragmentSender.validateBeforeSending(userMessage));

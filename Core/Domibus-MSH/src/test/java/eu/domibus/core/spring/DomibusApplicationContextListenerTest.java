@@ -22,136 +22,127 @@ import eu.domibus.core.property.GatewayConfigurationValidator;
 import eu.domibus.core.scheduler.DomibusQuartzStarter;
 import eu.domibus.core.user.multitenancy.SuperUserManagementServiceImpl;
 import eu.domibus.core.user.ui.UserManagementServiceImpl;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.event.ContextRefreshedEvent;
 
 import jakarta.xml.ws.Endpoint;
 
+import static org.mockito.Mockito.*;
+
 /**
  * @author Cosmin Baciu
  * @since 4.1.1
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class DomibusApplicationContextListenerTest {
 
-    @Tested
+    @InjectMocks
     DomibusApplicationContextListener domibusApplicationContextListener;
 
-    @Injectable
+    @Mock
     protected BackendFilterInitializerService backendFilterInitializerService;
 
-    @Injectable
+    @Mock
     protected EncryptionService encryptionService;
 
-    @Injectable
+    @Mock
     PModeInitializer pModeInitializer;
 
-    @Injectable
+    @Mock
     DomibusPayloadManagerSpiProviderImpl domibusPayloadManagerSpiProvider;
 
-    @Injectable
+    @Mock
     protected MessageListenerContainerInitializer messageListenerContainerInitializer;
 
-    @Injectable
+    @Mock
     protected JmsQueueCountSetScheduler jmsQueueCountSetScheduler;
 
-    @Injectable
+    @Mock
     PayloadPersistence payloadPersistence;
 
-    @Injectable
+    @Mock
     protected RoutingService routingService;
 
-    @Injectable
+    @Mock
     protected DomibusQuartzStarter domibusQuartzStarter;
 
-    @Injectable
+    @Mock
     protected EArchiveFileStorageProvider eArchiveFileStorageProvider;
 
-    @Injectable
+    @Mock
     protected PluginInitializerProvider pluginInitializerProvider;
 
-    @Injectable
+    @Mock
     protected StaticDictionaryService staticDictionaryService;
 
-    @Injectable
+    @Mock
     protected DomibusTaskExecutor domainTaskExecutor;
 
-    @Injectable
+    @Mock
     protected DomibusConfigurationService domibusConfigurationService;
 
-    @Injectable
+    @Mock
     GatewayConfigurationValidator gatewayConfigurationValidator;
 
-    @Injectable
+    @Mock
     MultiDomainCryptoService multiDomainCryptoService;
 
-    @Injectable
+    @Mock
     TLSMshCertificateManager tlsMshCertificateManager;
 
-    @Injectable
+    @Mock
     UserManagementServiceImpl userManagementService;
 
-    @Injectable
+    @Mock
     DomibusPropertyValidatorService domibusPropertyValidatorService;
 
-    @Injectable
+    @Mock
     BackendConnectorService backendConnectorService;
 
-    @Injectable
+    @Mock
     SuperUserManagementServiceImpl superUserManagementService;
 
-    @Injectable
+    @Mock
     Endpoint mshEndpoint;
 
-    @Injectable
+    @Mock
     ClusterNodeIdentifierService clusterNodeIdentifierService;
 
     @Test
-    public void onApplicationEventThatShouldBeDiscarded(@Injectable ContextRefreshedEvent event,
-                                                        @Injectable ApplicationContext applicationContext) {
-        new Expectations() {{
-            event.getApplicationContext();
-            result = applicationContext;
+    public void onApplicationEventThatShouldBeDiscarded(@Mock ContextRefreshedEvent event,
+            @Mock ApplicationContext applicationContext) {
 
-            applicationContext.getParent();
-            result = null;
-        }};
+        when(event.getApplicationContext()).thenReturn(applicationContext);
+
+        when(applicationContext.getParent()).thenReturn(null);
 
         domibusApplicationContextListener.onApplicationEvent(event);
+        verify(encryptionService, never()).initEncryption();
 
-        new FullVerifications() {{
-            encryptionService.initEncryption();
-            times = 0;
-
-            backendFilterInitializerService.updateMessageFilters();
-            times = 0;
-        }};
+        verify(backendFilterInitializerService, never()).updateMessageFilters();
     }
 
     @Test
-    public void onApplicationEvent(@Injectable ContextRefreshedEvent event,
-                                   @Injectable ApplicationContext applicationContext,
-                                   @Injectable ApplicationContext parent) {
+    public void onApplicationEvent(@Mock ContextRefreshedEvent event,
+            @Mock ApplicationContext applicationContext,
+            @Mock ApplicationContext parent) {
 
         domibusApplicationContextListener.executeSynchronized(true);
+        verify(userManagementService).createDefaultUserIfApplicable();
 
-        new Verifications() {{
-            userManagementService.createDefaultUserIfApplicable();
-            times = 1;
+        verify(staticDictionaryService).createStaticDictionaryEntries();
 
-            staticDictionaryService.createStaticDictionaryEntries();
-            times = 1;
+        verify(encryptionService).initEncryption();
 
-            encryptionService.initEncryption();
-            times = 1;
-
-            backendFilterInitializerService.updateMessageFilters();
-            times = 1;
-        }};
+        verify(backendFilterInitializerService).updateMessageFilters();
     }
 
 }

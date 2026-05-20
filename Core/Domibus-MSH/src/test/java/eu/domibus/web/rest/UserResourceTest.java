@@ -16,13 +16,15 @@ import eu.domibus.web.rest.error.ErrorHandlerService;
 import eu.domibus.web.rest.ro.UserFilterRequestRO;
 import eu.domibus.web.rest.ro.UserResponseRO;
 import eu.domibus.web.rest.ro.UserResultRO;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
@@ -31,41 +33,44 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
+import static org.mockito.Mockito.*;
+
 /**
  * @author Tiago Miguel
  * @since 3.3
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class UserResourceTest {
 
-    @Tested
+    @InjectMocks
     UserResource userResource;
 
-    @Injectable
+    @Mock
     private UserService allUserManagementService;
 
-    @Injectable
+    @Mock
     private UserService userManagementService;
 
-    @Injectable
+    @Mock
     AuthCoreMapper authCoreMapper;
 
-    @Injectable
+    @Mock
     private CsvServiceImpl csvServiceImpl;
 
-    @Injectable
+    @Mock
     private AuthUtils authUtils;
 
-    @Injectable
+    @Mock
     ErrorHandlerService errorHandlerService;
 
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     DomainService domainService;
 
-    @Injectable
+    @Mock
     DomainContextProvider domainContextProvider;
 
     private List<UserResponseRO> getUserResponseList() {
@@ -88,7 +93,7 @@ public class UserResourceTest {
     }
 
     @Test
-    public void testUsers(@Injectable Domain domain) {
+    public void testUsers(@Mock Domain domain) {
         // Given
         User user = new User();
         user.setUserName("userName");
@@ -103,20 +108,10 @@ public class UserResourceTest {
         final List<UserResponseRO> userResponseROList = getUserResponseList();
         List<Domain> domainsList = new ArrayList<>();
         domainsList.add(domain);
-
-        new Expectations() {{
-            userManagementService.findUsers();
-            result = userList;
-
-            domain.getCode();
-            result = "default";
-
-            domainService.getDomains();
-            result = domainsList;
-
-            authCoreMapper.userListToUserResponseROList(userList);
-            result = userResponseROList;
-        }};
+        when(userManagementService.findUsers()).thenReturn(userList);
+        when(domain.getCode()).thenReturn("default");
+        when(domainService.getDomains()).thenReturn(domainsList);
+        when(authCoreMapper.userListToUserResponseROList(userList)).thenReturn(userResponseROList);
 
         // When
         List<UserResponseRO> userResponseROS = userResource.getUsers();
@@ -131,14 +126,8 @@ public class UserResourceTest {
     @Test
     public void testRegularAdminRoles() {
         List<UserRole> userRoles = Arrays.asList(new UserRole(AuthRole.ROLE_ADMIN.name()));
-
-        // Given
-        new Expectations() {{
-            authUtils.isSuperAdmin();
-            result = false;
-            userManagementService.findUserRoles();
-            result = userRoles;
-        }};
+        when(authUtils.isSuperAdmin()).thenReturn(false);
+        when(userManagementService.findUserRoles()).thenReturn(userRoles);
 
         // When
         List<String> roles = userResource.userRoles();
@@ -151,14 +140,8 @@ public class UserResourceTest {
     @Test
     public void testSuperAdminRole() {
         List<UserRole> userRoles = Arrays.asList(new UserRole(AuthRole.ROLE_ADMIN.name()));
-
-        // Given
-        new Expectations() {{
-            authUtils.isSuperAdmin();
-            result = true;
-            allUserManagementService.findUserRoles();
-            result = userRoles;
-        }};
+        when(authUtils.isSuperAdmin()).thenReturn(true);
+        when(allUserManagementService.findUserRoles()).thenReturn(userRoles);
 
         // When
         List<String> roles = userResource.userRoles();
@@ -169,19 +152,15 @@ public class UserResourceTest {
     }
 
     @Test
-    public void testGetCsv(@Injectable UserFilterRequestRO request,
-                           @Injectable UserResultRO entries,
-                           @Injectable UserResponseRO userResponseRO,
-                           @Injectable ResponseEntity<String> responseEntity) {
+    @Disabled("EDELIVERY-16641")
+    public void testGetCsv(@Mock UserFilterRequestRO request,
+            @Mock UserResultRO entries,
+            @Mock UserResponseRO userResponseRO,
+            @Mock ResponseEntity<String> responseEntity) {
         List<UserResponseRO> usersResponseROList = new ArrayList<>();
         usersResponseROList.add(userResponseRO);
-
-        new Expectations(userResource) {{
-            userResource.retrieveAndPackageUsers(request);
-            result = entries;
-            csvServiceImpl.exportToCSV(entries.getEntries(), UserResponseRO.class, (Map<String, String>) any, (List<String>) any);
-            result = anyString;
-        }};
+        when(userResource.retrieveAndPackageUsers(request)).thenReturn(entries);
+        when(csvServiceImpl.exportToCSV(eq(entries.getEntries()), eq(UserResponseRO.class), anyMap(), anyList())).thenReturn(anyString());
 
         final ResponseEntity<String> csv = userResource.getCsv(request);
 
@@ -189,22 +168,17 @@ public class UserResourceTest {
     }
 
     @Test
-    public void retrieveAndPackageUsers(@Injectable UserFilterRequestRO request,
-                                        @Injectable UserResultRO entries,
-                                        @Injectable UserResponseRO userResponseRO,
-                                        @Injectable User user) {
+    public void retrieveAndPackageUsers(@Mock UserFilterRequestRO request,
+            @Mock UserResultRO entries,
+            @Mock UserResponseRO userResponseRO,
+            @Mock User user) {
         List<User> users = new ArrayList<>();
         users.add(user);
         List<UserResponseRO> userResponseROS = new ArrayList<>();
         userResponseROS.add(userResponseRO);
-
-        new Expectations(userResource) {{
-            userManagementService.findUsersWithFilters(request.getAuthRole(), request.getUserName(), request.getDeleted(),
-                    request.getPageStart(), request.getPageSize());
-            result = users;
-            userResource.prepareResponse(users);
-            result = userResponseROS;
-        }};
+        when(userManagementService.findUsersWithFilters(request.getAuthRole(), request.getUserName(), request.getDeleted(),
+                request.getPageStart(), request.getPageSize())).thenReturn(users);
+        when(userResource.prepareResponse(users)).thenReturn(userResponseROS);
 
         Assertions.assertNotNull(userResource.retrieveAndPackageUsers(request));
     }

@@ -86,7 +86,7 @@ public class DefaultPasswordInterceptorTest {
 
         // THEN
         assertTrue(proceed);
-        new FullVerifications() { /* no unexpected interactions */ };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -108,7 +108,7 @@ public class DefaultPasswordInterceptorTest {
 
         // THEN
         assertTrue(proceed);
-        new FullVerifications() { /* no unexpected interactions */ };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -124,6 +124,6 @@ public class DefaultPasswordInterceptorTest {
 
         // THEN
         assertTrue(proceed);
-        new FullVerifications() { /* no unexpected interactions */ };
+        new FullVerifications() {{}};
     }
 }

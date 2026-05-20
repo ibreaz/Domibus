@@ -39,6 +39,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import jakarta.jms.Queue;
 import java.util.ArrayList;
@@ -53,6 +55,7 @@ import static org.mockito.Mockito.*;
  * @since 3.3
  */
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class MessageExchangeServiceImplTest {
 
     @Mock
@@ -206,7 +209,7 @@ public class MessageExchangeServiceImplTest {
 
         ArgumentCaptor<JmsMessage> mapArgumentCaptor = ArgumentCaptor.forClass(JmsMessage.class);
         messageExchangeService.initiatePullRequests(() -> false);
-        verify(pModeProvider, times(1)).getGatewayParty();
+        verify(pModeProvider).getGatewayParty();
         verify(jmsManager, times(25)).sendMapMessageToQueue(mapArgumentCaptor.capture(), any(Queue.class));
         String pModeKeyResult = "party1" + PModeConstants.PMODEKEY_SEPARATOR +
                 "responder" + PModeConstants.PMODEKEY_SEPARATOR +
@@ -232,7 +235,7 @@ public class MessageExchangeServiceImplTest {
     public void testInitiatePullRequestWithoutConfiguration() throws Exception {
         when(pModeProvider.isConfigurationLoaded()).thenReturn(false);
         messageExchangeService.initiatePullRequests(() -> false);
-        verify(pModeProvider, times(0)).findPullProcessesByInitiator(any(Party.class));
+        verify(pModeProvider, never()).findPullProcessesByInitiator(any(Party.class));
     }
 
 
@@ -247,7 +250,7 @@ public class MessageExchangeServiceImplTest {
         List<Process> processes = Lists.newArrayList(process);
         lenient().when(pModeProvider.findPullProcessesByInitiator(correctParty)).thenReturn(processes);
         messageExchangeService.initiatePullRequests(() -> false);
-        verify(jmsManager, times(0)).sendMessageToQueue(any(JmsMessage.class), any(Queue.class));
+        verify(jmsManager, never()).sendMessageToQueue(any(JmsMessage.class), any(Queue.class));
     }
 
     @Test

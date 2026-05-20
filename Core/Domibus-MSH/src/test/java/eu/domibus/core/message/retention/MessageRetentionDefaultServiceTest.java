@@ -12,13 +12,13 @@ import eu.domibus.core.message.*;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.pmode.provider.RetentionPModeHelper;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.beans.factory.annotation.Qualifier;
 
 import jakarta.jms.Queue;
@@ -29,43 +29,45 @@ import java.util.stream.Collectors;
 
 import static eu.domibus.core.message.retention.PartitionService.DEFAULT_PARTITION;
 import static eu.domibus.jms.spi.InternalJMSConstants.RETENTION_MESSAGE_QUEUE;
+import static org.mockito.Mockito.*;
 
 /**
  * @author soumya chandran
  * @since 5.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class MessageRetentionDefaultServiceTest {
     public static final DatabasePartition DB_PARTITION_DEFAULT = new DatabasePartition(DEFAULT_PARTITION, 220000000000000000L);
     public static final DatabasePartition DB_PARTITION_MESSAGES_BEFORE_PARTIONING = new DatabasePartition("P123", 230701090000000000L);
     public static final DatabasePartition DB_PARTITION_UNTIL_NOW_MINUS_1H = new DatabasePartition("SYS_P111", 230702080000000000L);
 
-    @Tested
+    @InjectMocks
     MessageRetentionDefaultService messageRetentionDefaultService;
-    @Injectable
+    @Mock
     RetentionPModeHelper retentionPModeHelper;
-    @Injectable
+    @Mock
     UserMessageDao userMessageDao;
-    @Injectable
+    @Mock
     MessageRetentionPartitionsService retentionPartitionsService;
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
-    @Injectable
+    @Mock
     UserMessageLogDao userMessageLogDao;
-    @Injectable
+    @Mock
     JMSManager jmsManager;
-    @Injectable
+    @Mock
     @Qualifier(RETENTION_MESSAGE_QUEUE)
     Queue retentionMessageQueue;
-    @Injectable
+    @Mock
     UserMessageDeletionService deletionService;
-    @Injectable
+    @Mock
     UserMessageServiceHelper userMessageServiceHelper;
-    @Injectable
+    @Mock
     PartInfoService partInfoService;
-    @Injectable
+    @Mock
     BackendNotificationService backendNotificationService;
-    @Injectable
+    @Mock
     DatabaseUtil databaseUtil;
 
     @Test
@@ -86,36 +88,16 @@ public class MessageRetentionDefaultServiceTest {
 
         List<String> emptyPartitions = new ArrayList<>();
         emptyPartitions.add("P123");
-
-        new Expectations(messageRetentionDefaultService) {{
-            retentionPModeHelper.getRetentionDownloadedByMpcURI("mpc1");
-            result = 1200;
-
-            retentionPModeHelper.getRetentionDownloadedByMpcURI("mpc2");
-            result = 1440;
-
-            retentionPModeHelper.getMpcURIList();
-            result = mpcs;
-
-            databaseUtil.isPartitionable();
-            result = true;
-
-            retentionPartitionsService.getAllPartitionNames();
-            result = allPartitionNames;
-
-            retentionPartitionsService.getExpiredPartitionNames(allPartitionNames);
-            result = expiredPartitionNames;
-
-            messageRetentionDefaultService.getEmptyPartitionNames(expiredPartitionNames.stream().map(DatabasePartition::getPartitionName).collect(Collectors.toList()));
-            result = emptyPartitions;
-        }};
+        when(retentionPModeHelper.getRetentionDownloadedByMpcURI("mpc1")).thenReturn(1200);
+        when(retentionPModeHelper.getRetentionDownloadedByMpcURI("mpc2")).thenReturn(1440);
+        when(retentionPModeHelper.getMpcURIList()).thenReturn(mpcs);
+        when(databaseUtil.isPartitionable()).thenReturn(true);
+        when(retentionPartitionsService.getAllPartitionNames()).thenReturn(allPartitionNames);
+        when(retentionPartitionsService.getExpiredPartitionNames(allPartitionNames)).thenReturn(expiredPartitionNames);
+        when(messageRetentionDefaultService.getEmptyPartitionNames(expiredPartitionNames.stream().map(DatabasePartition::getPartitionName).collect(Collectors.toList()))).thenReturn(emptyPartitions);
 
         messageRetentionDefaultService.deleteExpiredMessages();
-
-        new Verifications() {{
-            userMessageDao.dropPartitions("P123");
-            times = 1;
-        }};
+        verify(userMessageDao).dropPartitions("P123");
     }
 
     @Test
@@ -126,28 +108,17 @@ public class MessageRetentionDefaultServiceTest {
 
         List<DatabasePartition> allPartitionNames = new ArrayList<>();
 
-        new Expectations(messageRetentionDefaultService) {{
-            retentionPModeHelper.getRetentionDownloadedByMpcURI("mpc1");
-            result = 1200;
+        when(retentionPModeHelper.getRetentionDownloadedByMpcURI("mpc1")).thenReturn(1200);
 
-            retentionPModeHelper.getRetentionDownloadedByMpcURI("mpc2");
-            result = 1440;
+        when(retentionPModeHelper.getRetentionDownloadedByMpcURI("mpc2")).thenReturn(1440);
 
-            retentionPModeHelper.getMpcURIList();
-            result = mpcs;
+        when(retentionPModeHelper.getMpcURIList()).thenReturn(mpcs);
 
-            databaseUtil.isPartitionable();
-            result = true;
+        when(databaseUtil.isPartitionable()).thenReturn(true);
 
-            retentionPartitionsService.getAllPartitionNames();
-            result = allPartitionNames;
-        }};
+        when(retentionPartitionsService.getAllPartitionNames()).thenReturn(allPartitionNames);
 
         messageRetentionDefaultService.deleteExpiredMessages();
-
-        new Verifications() {{
-            userMessageDao.dropPartitions(anyString);
-            times = 0;
-        }};
+        verify(userMessageDao, never()).dropPartitions(anyString());
     }
 }

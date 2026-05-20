@@ -164,8 +164,7 @@ public class BackendNotificationServiceTest {
 
         backendNotificationService.notify(messageEvent, backendName, notificationType, null);
 
-        new Verifications() {
-        };
+        new Verifications() {{}};
     }
 
 
@@ -194,8 +193,7 @@ public class BackendNotificationServiceTest {
 
         backendNotificationService.notify(messageEvent, BACKEND_NAME, NotificationType.MESSAGE_RECEIVED, null);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
 
@@ -232,8 +230,7 @@ public class BackendNotificationServiceTest {
 
         backendNotificationService.notify(messageEvent, BACKEND_NAME, NotificationType.MESSAGE_RECEIVED, null);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -267,8 +264,7 @@ public class BackendNotificationServiceTest {
 
         backendNotificationService.notify(messageEvent, BACKEND_NAME, NotificationType.MESSAGE_RECEIVED, null);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -287,8 +283,7 @@ public class BackendNotificationServiceTest {
 
         backendNotificationService.notify(messageEvent, BACKEND_NAME, NotificationType.MESSAGE_RECEIVED, null);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -301,8 +296,7 @@ public class BackendNotificationServiceTest {
 
         backendNotificationService.notify(deliverMessageEvent, BACKEND_NAME, NotificationType.MESSAGE_RECEIVED, null);
 
-        new Verifications() {
-        };
+        new Verifications() {{}};
     }
 
     @Test
@@ -326,8 +320,7 @@ public class BackendNotificationServiceTest {
 
         backendNotificationService.notify(deliverMessageEvent, BACKEND_NAME, NotificationType.MESSAGE_RECEIVED, null);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -344,8 +337,7 @@ public class BackendNotificationServiceTest {
 
         backendNotificationService.notifyOfMessageStatusChange(messageLog, status, TIMESTAMP, false);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
 
@@ -575,8 +567,7 @@ public class BackendNotificationServiceTest {
         assertEquals(messageIdOne, result.get(0).getMessageId());
         assertEquals(messageIdTwo, result.get(1).getMessageId());
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -608,8 +599,7 @@ public class BackendNotificationServiceTest {
         assertEquals("o1", result.getProps().get(ORIGINAL_SENDER));
         assertEquals(METADATA_AND_PAYLOAD.name(), result.getProps().get(MESSAGE_DELETE_SCOPE));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -639,8 +629,7 @@ public class BackendNotificationServiceTest {
 
         backendNotificationService.notifyMessageBatchDeleted(userMessageDeletionDtos);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -666,8 +655,7 @@ public class BackendNotificationServiceTest {
 
         backendNotificationService.notifyMessageBatchDeleted(userMessageLogDtos);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -688,8 +676,7 @@ public class BackendNotificationServiceTest {
 
         backendNotificationService.notifyMessageBatchDeleted(userMessageLogDtos);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -727,8 +714,7 @@ public class BackendNotificationServiceTest {
         assertEquals(1, calls.size());
         assertEquals(2, calls.get(0).size());
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -760,8 +746,7 @@ public class BackendNotificationServiceTest {
 
         backendNotificationService.notifyMessageBatchDeleted(userMessageLogDtos);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -809,8 +794,7 @@ public class BackendNotificationServiceTest {
         assertEquals(serviceType, propertiesList.get(MessageConstants.SERVICE_TYPE));
         assertEquals(action, propertiesList.get(MessageConstants.ACTION));
 
-        new Verifications() {
-        };
+        new Verifications() {{}};
     }
 
     private UserMessage getUserMessage(ServiceEntity serviceEntity, String action) {
@@ -856,8 +840,7 @@ public class BackendNotificationServiceTest {
 
         backendNotificationService.notifyMessageReceivedFailure(userMessage, errorResult, false);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -869,8 +852,7 @@ public class BackendNotificationServiceTest {
         boolean pluginNotificationDisabled = backendNotificationService.isPluginNotificationDisabled();
         assertFalse(pluginNotificationDisabled);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -883,8 +865,7 @@ public class BackendNotificationServiceTest {
             result = false;
         }};
         backendNotificationService.notifyOfSendSuccess(userMessage, userMessageLog, false);
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -911,8 +892,7 @@ public class BackendNotificationServiceTest {
             times = 1;
         }};
         backendNotificationService.notifyOfSendSuccess(userMessage, userMessageLog, false);
-        new Verifications() {
-        };
+        new Verifications() {{}};
     }
 
     @Test
@@ -939,8 +919,7 @@ public class BackendNotificationServiceTest {
         }};
 
         backendNotificationService.notifyOfSendSuccess(userMessage, userMessageLog, false);
-        new Verifications() {
-        };
+        new Verifications() {{}};
     }
 
     @Test
@@ -959,8 +938,7 @@ public class BackendNotificationServiceTest {
 
         backendNotificationService.notifyMessageReceived(matchingBackendFilter, userMessage, false);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -978,8 +956,7 @@ public class BackendNotificationServiceTest {
 
         backendNotificationService.notifyMessageReceived(matchingBackendFilter, userMessage, false);
 
-        new Verifications() {
-        };
+        new Verifications() {{}};
     }
 
     @Test
@@ -994,8 +971,7 @@ public class BackendNotificationServiceTest {
 
         backendNotificationService.notifyMessageReceived(matchingBackendFilter, userMessage, false);
 
-        new Verifications() {
-        };
+        new Verifications() {{}};
     }
 
     @Test
@@ -1028,8 +1004,7 @@ public class BackendNotificationServiceTest {
 
         backendNotificationService.notifyPayloadSubmitted(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME, false);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
 
         assertEquals(1, valueHolderForMultipleInvocations.size());
         assertEquals(HREF, valueHolderForMultipleInvocations.get(0).getCid());
@@ -1044,8 +1019,7 @@ public class BackendNotificationServiceTest {
 
         backendNotificationService.notifyPayloadSubmitted(getUserMessage(), ORIGINAL_FILENAME, partInfo, BACKEND_NAME, false);
 
-        new Verifications() {
-        };
+        new Verifications() {{}};
     }
 
     @Test
@@ -1081,8 +1055,7 @@ public class BackendNotificationServiceTest {
 
         backendNotificationService.notifyPayloadProcessed(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME, false);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
 
         assertEquals(1, payloadList.size());
         assertEquals(HREF, payloadList.get(0).getCid());
@@ -1108,8 +1081,7 @@ public class BackendNotificationServiceTest {
 
         backendNotificationService.notifyPayloadProcessed(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME, false);
 
-        new Verifications() {
-        };
+        new Verifications() {{}};
 
     }
 
@@ -1169,8 +1141,7 @@ public class BackendNotificationServiceTest {
 
         backendNotificationService.notifyOfIncoming(messageEvent, matchingBackendFilter, MESSAGE_RECEIVED, null);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
 
@@ -1183,8 +1154,7 @@ public class BackendNotificationServiceTest {
             result = "FSPlugin";
         }};
         backendNotificationService.notifyOfSendFailure(userMessage, userMessageLog, false);
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -1253,8 +1223,7 @@ public class BackendNotificationServiceTest {
         }};
 
         backendNotificationService.notifyMessageDeleted(userMessage, userMessageLog, false, null);
-        new Verifications() {
-        };
+        new Verifications() {{}};
 
     }
 
@@ -1278,8 +1247,7 @@ public class BackendNotificationServiceTest {
 
         backendNotificationService.notifyMessageDeleted(userMessage, userMessageLog, false, null);
 
-        new Verifications() {
-        };
+        new Verifications() {{}};
     }
 
     @Test
@@ -1317,8 +1285,7 @@ public class BackendNotificationServiceTest {
 
         backendNotificationService.notifyMessageDeleted(userMessage, userMessageLog, false, null);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -1353,8 +1320,7 @@ public class BackendNotificationServiceTest {
         long messageEntityId = 1L;
         backendNotificationService.notifyAsync(messageEvent, asyncNotificationConfiguration, MSHRole.SENDING, notificationType, properties);
 
-        new Verifications() {
-        };
+        new Verifications() {{}};
     }
 
     @Test
@@ -1374,8 +1340,7 @@ public class BackendNotificationServiceTest {
 
         backendNotificationService.notifySync(messageEvent, backendConnector, notificationType);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test

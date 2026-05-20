@@ -1,14 +1,20 @@
 package eu.domibus.api.ebms3.adapter;
 
 import eu.domibus.api.ebms3.adapter.EmptyStringAdapter;
-import mockit.Tested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class EmptyStringAdapterTest {
 
-    @Tested
+    @InjectMocks
     EmptyStringAdapter emptyStringAdapter;
 
     @Test

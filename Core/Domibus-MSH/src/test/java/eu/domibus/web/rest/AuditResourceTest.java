@@ -13,17 +13,21 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.Date;
 import java.util.List;
 
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * @author Thomas Dussart
  * @since 4.0
  */
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class AuditResourceTest {
 
     @Mock
@@ -48,7 +52,7 @@ public class AuditResourceTest {
                 auditCriteria.getStart(),
                 auditCriteria.getMax(), true)).thenReturn(result);
         auditResource.listAudits(auditCriteria);
-        verify(auditService, Mockito.times(1)).listAudit(
+        verify(auditService).listAudit(
                 auditCriteria.getAuditTargetName(),
                 Sets.newHashSet(ModificationType.ADD.name()),
                 auditCriteria.getUser(),
@@ -56,14 +60,14 @@ public class AuditResourceTest {
                 auditCriteria.getTo(),
                 auditCriteria.getStart(),
                 auditCriteria.getMax(), true);
-        verify(auditLogCoreMapper, times(1)).auditLogListToAuditResponseRoList(eq(result));
+        verify(auditLogCoreMapper).auditLogListToAuditResponseRoList(result);
     }
 
     @Test
     public void countAudits() {
         AuditFilterRequestRO auditCriteria = buildCriteria();
         auditResource.countAudits(auditCriteria);
-        verify(auditService, Mockito.times(1)).countAudit(
+        verify(auditService).countAudit(
                 auditCriteria.getAuditTargetName(),
                 Sets.newHashSet(ModificationType.ADD.name()),
                 auditCriteria.getUser(),
@@ -91,7 +95,7 @@ public class AuditResourceTest {
     @Test
     public void auditTargets() throws Exception {
         auditResource.auditTargets();
-        verify(auditService, times(1)).listAuditTarget();
+        verify(auditService).listAuditTarget();
     }
 
 }

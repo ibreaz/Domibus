@@ -15,100 +15,94 @@ import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.pmode.provider.PModeProviderFactoryImpl;
 import eu.domibus.core.pmode.validation.PModeValidationHelper;
 import eu.domibus.core.pmode.validation.PModeValidationService;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import jakarta.persistence.EntityManager;
 import jakarta.xml.bind.JAXBContext;
 import java.util.HashMap;
 import java.util.Map;
 
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class MultiDomainPModeProviderTest {
 
     protected volatile Map<Domain, PModeProvider> providerMap = new HashMap<>();
 
-    @Injectable
+    @Mock
     protected DomainContextProvider domainContextProvider;
 
-    @Injectable
+    @Mock
     protected PModeProviderFactoryImpl pModeProviderFactory;
 
-    @Injectable
+    @Mock
     protected ConfigurationDAO configurationDAO;
 
-    @Injectable
+    @Mock
     protected ConfigurationRawDAO configurationRawDAO;
 
-    @Injectable
+    @Mock
     protected EntityManager entityManager;
 
-    @Injectable
+    @Mock
     SecurityProfileHelper securityProfileHelper;
 
 
-    @Injectable
+    @Mock
     private JAXBContext jaxbContextConfig;
 
-    @Injectable
+    @Mock
     XMLUtil xmlUtil;
 
-    @Injectable
+    @Mock
     PModeValidationService pModeValidationService;
 
 
-    @Injectable
+    @Mock
     protected SignalService signalService;
 
-    @Injectable
+    @Mock
     protected MpcService mpcService;
 
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     private DomibusLocalCacheService domibusLocalCacheService;
 
-    @Injectable
+    @Mock
     DomainContextProvider domainProvider;
 
-    @Injectable
+    @Mock
     PModeValidationHelper pModeValidationHelper;
 
-    @Injectable
+    @Mock
     SecurityProfileProviderImpl securityProfileProvider;
 
-    @Tested
+    @InjectMocks
     MultiDomainPModeProvider multiDomainPModeProvider;
 
     @Test
-    public void testGetCurrentPModeProvider(@Injectable Domain currentDomain, @Injectable PModeProvider pModeProvider) {
+    public void testGetCurrentPModeProvider(@Mock Domain currentDomain, @Mock PModeProvider pModeProvider) {
         multiDomainPModeProvider.providerMap = providerMap;
-
-        new Expectations() {{
-            domainContextProvider.getCurrentDomain();
-            result = currentDomain;
-
-            pModeProviderFactory.createDomainPModeProvider(currentDomain);
-            result = pModeProvider;
-        }};
+        when(domainContextProvider.getCurrentDomain()).thenReturn(currentDomain);
+        when(pModeProviderFactory.createDomainPModeProvider(currentDomain)).thenReturn(pModeProvider);
 
         multiDomainPModeProvider.getCurrentPModeProvider();
         Assertions.assertTrue(providerMap.containsKey(currentDomain));
 
         multiDomainPModeProvider.getCurrentPModeProvider();
-
-        new Verifications() {{
-            pModeProviderFactory.createDomainPModeProvider(currentDomain);
-            times = 1;
-        }};
+        verify(pModeProviderFactory).createDomainPModeProvider(currentDomain);
 
 
     }

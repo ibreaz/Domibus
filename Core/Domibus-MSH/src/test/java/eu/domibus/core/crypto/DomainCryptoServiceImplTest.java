@@ -13,6 +13,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import static org.mockito.Mockito.*;
 
@@ -22,6 +24,7 @@ import static org.mockito.Mockito.*;
  */
 
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class DomainCryptoServiceImplTest {
 
     @Mock
@@ -55,8 +58,8 @@ public class DomainCryptoServiceImplTest {
 
         domainCryptoService.init();
 
-        verify(dssSpi, times(1)).setDomain(new DomainSpi("DEF", "DEFAULT"));
-        verify(dssSpi, times(1)).init();
+        verify(dssSpi).setDomain(new DomainSpi("DEF", "DEFAULT"));
+        verify(dssSpi).init();
     }
 
 
@@ -100,8 +103,8 @@ public class DomainCryptoServiceImplTest {
 
         domainCryptoService.init();
 
-        verify(dssSpi, times(1)).setDomain(new DomainSpi("DEF", "DEFAULT"));
-        verify(dssSpi, times(1)).init();
+        verify(dssSpi).setDomain(new DomainSpi("DEF", "DEFAULT"));
+        verify(dssSpi).init();
     }
 }
 

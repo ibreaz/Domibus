@@ -11,13 +11,14 @@ import eu.domibus.core.user.ui.User;
 import eu.domibus.core.user.ui.UserDao;
 import eu.domibus.core.user.ui.UserRole;
 import eu.domibus.web.security.DomibusUserDetailsImpl;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
@@ -28,52 +29,48 @@ import java.util.List;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PASSWORD_POLICY_CHECK_DEFAULT_PASSWORD;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.mockito.Mockito.when;
 
 /**
  * @author Thomas Dussart
  * @since 3.3
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class DomibusUserDetailsImplServiceTest {
 
-    @Injectable
+    @Mock
     private UserDao userDao;
 
-    @Injectable
+    @Mock
     private DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     private UserService userManagementService;
 
-    @Injectable
+    @Mock
     private DomainService domainService;
 
-    @Injectable
+    @Mock
     private UserDomainService userDomainService;
 
-    @Injectable
+    @Mock
     private BCryptPasswordEncoder bCryptPasswordEncoder;
 
-    @Tested
+    @InjectMocks
     private UserDetailServiceImpl userDetailService;
 
     @Test
     public void loadUserByUsernameSuccessfully() {
-        User user = new User() {{
-            setUserName("admin");
-            setPassword("whateverdifferentthandefaultpasswordhash");
-        }};
-
-        new Expectations() {{
-            userDao.loadActiveUserByUsername("admin");
-            result = user;
-
-            domibusPropertyProvider.getProperty(DOMIBUS_PASSWORD_POLICY_CHECK_DEFAULT_PASSWORD);
-            result = "true";
-
-            userManagementService.getDaysTillExpiration("admin");
-            result = 90;
-        }};
+        User user = new User() {
+            {
+                setUserName("admin");
+                setPassword("whateverdifferentthandefaultpasswordhash");
+            }
+        };
+        when(userDao.loadActiveUserByUsername("admin")).thenReturn(user);
+        when(domibusPropertyProvider.getProperty(DOMIBUS_PASSWORD_POLICY_CHECK_DEFAULT_PASSWORD)).thenReturn("true");
+        when(userManagementService.getDaysTillExpiration("admin")).thenReturn(90);
 
 
         DomibusUserDetailsImpl admin = (DomibusUserDetailsImpl) userDetailService.loadUserByUsername("admin");
@@ -85,21 +82,15 @@ public class DomibusUserDetailsImplServiceTest {
 
     @Test
     public void loadUserByUsernameSuccessfullyUsingDefaultPassword() {
-        User user = new User() {{
-            setUserName("user");
-            setPassword("$2a$10$5uKS72xK2ArGDgb2CwjYnOzQcOmB7CPxK6fz2MGcDBM9vJ4rUql36");
-        }};
-
-        new Expectations() {{
-            userDao.loadActiveUserByUsername("admin");
-            result = user;
-
-            domibusPropertyProvider.getProperty(DOMIBUS_PASSWORD_POLICY_CHECK_DEFAULT_PASSWORD);
-            result = "true";
-
-            userManagementService.getDaysTillExpiration("admin");
-            result = 90;
-        }};
+        User user = new User() {
+            {
+                setUserName("user");
+                setPassword("$2a$10$5uKS72xK2ArGDgb2CwjYnOzQcOmB7CPxK6fz2MGcDBM9vJ4rUql36");
+            }
+        };
+        when(userDao.loadActiveUserByUsername("admin")).thenReturn(user);
+        when(domibusPropertyProvider.getProperty(DOMIBUS_PASSWORD_POLICY_CHECK_DEFAULT_PASSWORD)).thenReturn("true");
+        when(userManagementService.getDaysTillExpiration("admin")).thenReturn(90);
 
         DomibusUserDetailsImpl admin = (DomibusUserDetailsImpl) userDetailService.loadUserByUsername("admin");
 
@@ -109,21 +100,15 @@ public class DomibusUserDetailsImplServiceTest {
 
     @Test
     public void loadUserByUsernameSuccessfullyUsingDefaultPasswordWarningDisabled() {
-        User user = new User() {{
-            setUserName("user");
-            setPassword("$2a$10$5uKS72xK2ArGDgb2CwjYnOzQcOmB7CPxK6fz2MGcDBM9vJ4rUql36");
-        }};
-
-        new Expectations() {{
-            userDao.loadActiveUserByUsername("admin");
-            result = user;
-
-            domibusPropertyProvider.getProperty(DOMIBUS_PASSWORD_POLICY_CHECK_DEFAULT_PASSWORD);
-            result = "false";
-
-            userManagementService.getDaysTillExpiration("admin");
-            result = 90;
-        }};
+        User user = new User() {
+            {
+                setUserName("user");
+                setPassword("$2a$10$5uKS72xK2ArGDgb2CwjYnOzQcOmB7CPxK6fz2MGcDBM9vJ4rUql36");
+            }
+        };
+        when(userDao.loadActiveUserByUsername("admin")).thenReturn(user);
+        when(domibusPropertyProvider.getProperty(DOMIBUS_PASSWORD_POLICY_CHECK_DEFAULT_PASSWORD)).thenReturn("false");
+        when(userManagementService.getDaysTillExpiration("admin")).thenReturn(90);
 
         DomibusUserDetailsImpl admin = (DomibusUserDetailsImpl) userDetailService.loadUserByUsername("admin");
 
@@ -134,24 +119,22 @@ public class DomibusUserDetailsImplServiceTest {
 
     @Test
     public void loadUserByUsername_AllDomainsAvailableToSuperAdminUsers() {
-        User superAdmin = new User() {{
-            setUserName("super");
-            setPassword("$2a$10$5uKS72xK2ArGDgb2CwjYnOzQcOmB7CPxK6fz2MGcDBM9vJ4rUql36");
-            addRole(new UserRole(AuthRole.ROLE_AP_ADMIN.name()));
-        }};
+        User superAdmin = new User() {
+            {
+                setUserName("super");
+                setPassword("$2a$10$5uKS72xK2ArGDgb2CwjYnOzQcOmB7CPxK6fz2MGcDBM9vJ4rUql36");
+                addRole(new UserRole(AuthRole.ROLE_AP_ADMIN.name()));
+            }
+        };
 
         final List<Domain> domains = Arrays.asList(
                 new Domain("red", "Ro"),
                 new Domain("yellow", "Ma"),
                 new Domain("blue", "Nia"));
 
-        new Expectations() {{
-            userDao.loadActiveUserByUsername("super");
-            result = superAdmin;
+        when(userDao.loadActiveUserByUsername("super")).thenReturn(superAdmin);
 
-            domainService.getDomains();
-            this.result = domains;
-        }};
+        when(domainService.getDomains()).thenReturn(domains);
 
         DomibusUserDetailsImpl admin = (DomibusUserDetailsImpl) userDetailService.loadUserByUsername("super");
 
@@ -160,19 +143,15 @@ public class DomibusUserDetailsImplServiceTest {
 
     @Test
     public void loadUserByUsername_DomainsAvailableToNormalUsers() {
-        User superAdmin = new User() {{
-            setUserName("admin");
-            setPassword("$2a$10$5uKS72xK2ArGDgb2CwjYnOzQcOmB7CPxK6fz2MGcDBM9vJ4rUql36");
-            addRole(new UserRole(AuthRole.ROLE_USER.name()));
-        }};
-
-        new Expectations() {{
-            userDao.loadActiveUserByUsername("admin");
-            result = superAdmin;
-
-            userDomainService.getDomainForUser("admin");
-            this.result = "red";
-        }};
+        User superAdmin = new User() {
+            {
+                setUserName("admin");
+                setPassword("$2a$10$5uKS72xK2ArGDgb2CwjYnOzQcOmB7CPxK6fz2MGcDBM9vJ4rUql36");
+                addRole(new UserRole(AuthRole.ROLE_USER.name()));
+            }
+        };
+        when(userDao.loadActiveUserByUsername("admin")).thenReturn(superAdmin);
+        when(userDomainService.getDomainForUser("admin")).thenReturn("red");
 
         DomibusUserDetailsImpl admin = (DomibusUserDetailsImpl) userDetailService.loadUserByUsername("admin");
 
@@ -181,12 +160,10 @@ public class DomibusUserDetailsImplServiceTest {
 
     @Test
     void testUserNotFound() {
-        new Expectations() {{
-            userDao.loadActiveUserByUsername("adminNotInThere");
-            result = null;
-        }};
 
-        Assertions.assertThrows(UsernameNotFoundException. class,() -> userDetailService.loadUserByUsername("adminNotInThere"));
+        when(userDao.loadActiveUserByUsername("adminNotInThere")).thenReturn(null);
+
+        Assertions.assertThrows(UsernameNotFoundException. class, () -> userDetailService.loadUserByUsername("adminNotInThere"));
     }
 
 }

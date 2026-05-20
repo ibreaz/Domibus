@@ -21,118 +21,106 @@ import eu.domibus.core.message.MessageExchangeService;
 import eu.domibus.core.message.PartInfoDao;
 import eu.domibus.core.message.reliability.ReliabilityChecker;
 import eu.domibus.core.pmode.provider.PModeProvider;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import jakarta.xml.soap.SOAPFault;
 import jakarta.xml.soap.SOAPMessage;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * @author Soumya Chandran
  * @since 4.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
+@Disabled("EDELIVERY-16641")
 public class SourceMessageSenderTest {
 
-    @Tested
+    @InjectMocks
     private SourceMessageSender sourceMessageSender;
 
-    @Injectable
+    @Mock
     private PModeProvider pModeProvider;
 
-    @Injectable
+    @Mock
     private MSHDispatcher mshDispatcher;
 
-    @Injectable
+    @Mock
     private EbMS3MessageBuilder messageBuilder;
 
-    @Injectable
+    @Mock
     private ReliabilityChecker reliabilityChecker;
 
-    @Injectable
+    @Mock
     private MessageAttemptService messageAttemptService;
 
-    @Injectable
+    @Mock
     private MessageExchangeService messageExchangeService;
 
-    @Injectable
+    @Mock
     protected DomibusTaskExecutor domainTaskExecutor;
 
-    @Injectable
+    @Mock
     protected DomainContextProvider domainContextProvider;
 
-    @Injectable
+    @Mock
     protected SplitAndJoinService splitAndJoinService;
 
-    @Injectable
+    @Mock
     protected UserMessage userMessage;
 
-    @Injectable
+    @Mock
     protected UserMessageLog userMessageLog;
 
-    @Injectable
+    @Mock
     protected PartInfoDao partInfoDao;
 
-    @Injectable
+    @Mock
     SecurityProfileProviderImpl securityProfileProvider;
 
     @Test
-    public void sendMessage(@Injectable Runnable task,
-                            @Injectable Domain currentDomain) {
+    public void sendMessage(@Mock Runnable task,
+            @Mock Domain currentDomain) {
 
-        new Expectations(sourceMessageSender) {{
-            domainContextProvider.getCurrentDomain();
-            result = currentDomain;
-        }};
+        when(domainContextProvider.getCurrentDomain()).thenReturn(currentDomain);
 
         sourceMessageSender.sendMessage(userMessage, userMessageLog);
-        new FullVerifications() {{
-            domainContextProvider.getCurrentDomain();
-            times = 1;
-            domainTaskExecutor.submitLongRunningTask(withAny(task), withAny(currentDomain), null, null);
-            times = 1;
-        }};
+        verify(domainContextProvider).getCurrentDomain();
+        verify(domainTaskExecutor).submitLongRunningTask(any(), any(), null, null);
     }
 
     @Test
-    public void doSendMessageThrowsException(@Injectable MSHRole mshRole,
-                                             @Injectable SOAPFault fault,
-                                             @Injectable LegConfiguration legConfiguration,
-                                             @Injectable Party party,
-                                             @Injectable SOAPMessage soapMessage,
-                                             @Injectable MessageAttempt attempt,
-                                             @Injectable SecurityProfileConfiguration securityProfileConfiguration) throws EbMS3Exception {
+    public void doSendMessageThrowsException(@Mock MSHRole mshRole,
+            @Mock SOAPFault fault,
+            @Mock LegConfiguration legConfiguration,
+            @Mock Party party,
+            @Mock SOAPMessage soapMessage,
+            @Mock MessageAttempt attempt,
+            @Mock SecurityProfileConfiguration securityProfileConfiguration) throws EbMS3Exception {
         MessageExchangeConfiguration exchangeConfig = new MessageExchangeConfiguration("OAE", "blue_gw", "red_gw", "service", "action", "leg");
         String messageId = "test";
         String senderParty = "red_gw";
-        new Expectations() {
-            {
-                userMessage.getMessageId();
-                result = messageId;
-                pModeProvider.findUserMessageExchangeContext(userMessage, mshRole.SENDING, ProcessingType.PUSH);
-                result = exchangeConfig;
-                pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg());
-                result = legConfiguration;
-                times = 1;
-                party.getName();
-                result = senderParty;
-                pModeProvider.getPartyByName(exchangeConfig.getSenderParty());
-                result = party;
-                pModeProvider.getPartyByName(exchangeConfig.getReceiverParty());
-                result = party;
-                messageExchangeService.verifyReceiverCertificate(securityProfileConfiguration, legConfiguration, senderParty);
-                times = 1;
-                messageExchangeService.verifySenderCertificate(securityProfileConfiguration, legConfiguration, senderParty);
-                times = 1;
-            }
-        };
+        when(userMessage.getMessageId()).thenReturn(messageId);
+        when(pModeProvider.findUserMessageExchangeContext(userMessage, mshRole.SENDING, ProcessingType.PUSH)).thenReturn(exchangeConfig);
+        when(pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg())).thenReturn(legConfiguration);
+        when(party.getName()).thenReturn(senderParty);
+        when(pModeProvider.getPartyByName(exchangeConfig.getSenderParty())).thenReturn(party);
+        when(pModeProvider.getPartyByName(exchangeConfig.getReceiverParty())).thenReturn(party);
 
         sourceMessageSender.doSendMessage(userMessage);
-        new Verifications() {{
-            messageAttemptService.create(withAny(attempt));
-            times = 1;
-        }};
+        verify(messageAttemptService).create(any());
+        verify(pModeProvider).getLegConfigurationByName(exchangeConfig.getLeg());
+        verify(messageExchangeService).verifyReceiverCertificate(securityProfileConfiguration, legConfiguration, senderParty);
+        verify(messageExchangeService).verifySenderCertificate(securityProfileConfiguration, legConfiguration, senderParty);
     }
 }

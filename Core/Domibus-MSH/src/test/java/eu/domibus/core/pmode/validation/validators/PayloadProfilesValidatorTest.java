@@ -70,8 +70,7 @@ class PayloadProfilesValidatorTest {
         List<ValidationIssue> validate = payloadProfilesValidator.validate(configuration);
         Assertions.assertEquals(0, validate.size());
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -87,8 +86,7 @@ class PayloadProfilesValidatorTest {
         List<ValidationIssue> validationIssues = payloadProfilesValidator.validatePayloadProfile(payloadProfile, new HashSet<>());
         Assertions.assertEquals(0, validationIssues.size());
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -140,8 +138,7 @@ class PayloadProfilesValidatorTest {
 
         Assertions.assertEquals(0, validationIssues.size());
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -163,8 +160,7 @@ class PayloadProfilesValidatorTest {
         List<ValidationIssue> validationIssues = payloadProfilesValidator.validatePayloadProfile(payloadProfile, validPayloads);
 
         Assertions.assertEquals(0, validationIssues.size());
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -192,8 +188,7 @@ class PayloadProfilesValidatorTest {
 
         Assertions.assertEquals(2, validationIssues.size());
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     private PayloadProfile getPayloadProfile(Long value) {

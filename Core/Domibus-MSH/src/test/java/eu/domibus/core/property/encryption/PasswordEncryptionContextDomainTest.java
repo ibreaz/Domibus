@@ -6,50 +6,51 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.property.encryption.PasswordEncryptionService;
 import eu.domibus.core.property.DomibusRawPropertyProvider;
 import eu.domibus.core.property.GlobalPropertyMetadataManager;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * @author Cosmin Baciu
  * @since 4.1.1
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class PasswordEncryptionContextDomainTest {
 
-    @Injectable
+    @Mock
     private Domain domain;
 
-    @Injectable
+    @Mock
     private PasswordEncryptionService passwordEncryptionService;
 
-    @Injectable
+    @Mock
     private DomibusRawPropertyProvider domibusRawPropertyProvider;
 
-    @Injectable
+    @Mock
     private DomibusConfigurationService domibusConfigurationService;
-    @Injectable
+    @Mock
     private DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     private GlobalPropertyMetadataManager globalPropertyMetadataManager;
 
-    @Tested
+    @InjectMocks
     private PasswordEncryptionContextDomain passwordEncryptionContextDomain;
 
     @Test
     public void isPasswordEncryptionActive() {
-        new Expectations() {{
-            domibusPropertyProvider.getBooleanProperty(domain, DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE);
-            result = true;
-        }};
+
+        when(domibusPropertyProvider.getBooleanProperty(domain, DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE)).thenReturn(true);
 
         Assertions.assertTrue(passwordEncryptionContextDomain.isPasswordEncryptionActive());
     }
@@ -58,20 +59,13 @@ public class PasswordEncryptionContextDomainTest {
     public void getProperty() {
         String myProperty = "myProperty";
         passwordEncryptionContextDomain.getProperty(myProperty);
-
-        new Verifications() {{
-            domibusRawPropertyProvider.getRawPropertyValue(domain, myProperty);
-        }};
+        verify(domibusRawPropertyProvider).getRawPropertyValue(domain, myProperty);
     }
 
     @Test
     public void getConfigurationFileName() {
         String myConfFile = "myConfFile";
-
-        new Expectations() {{
-            domibusConfigurationService.getConfigurationFileName(domain);
-            result = myConfFile;
-        }};
+        when(domibusConfigurationService.getConfigurationFileName(domain)).thenReturn(myConfFile);
 
         Assertions.assertEquals(myConfFile, passwordEncryptionContextDomain.getConfigurationFileName());
     }

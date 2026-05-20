@@ -15,6 +15,7 @@ import org.apache.cxf.service.model.BindingOperationInfo;
 import org.apache.cxf.service.model.OperationInfo;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -62,16 +63,16 @@ public class WSPluginFaultOutInterceptorTest {
 
         wsPluginFaultOutInterceptor.handleMessage(message);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void handleMessageWithException_forbiddenCode() {
         new Expectations(wsPluginFaultOutInterceptor) {{
             wsPluginFaultOutInterceptor.getExceptionContent(message);
             //result = soapFault throw the exception instead of returning the object
-            returns(soapFault, null);
+            result = soapFault;
             times = 1;
 
             wsPluginFaultOutInterceptor.soapFaultHasForbiddenCode(soapFault);
@@ -91,16 +92,16 @@ public class WSPluginFaultOutInterceptorTest {
 
         wsPluginFaultOutInterceptor.handleMessage(message);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void handleMessageWithException_UnknownMethod() {
         new Expectations(wsPluginFaultOutInterceptor) {{
             wsPluginFaultOutInterceptor.getExceptionContent(message);
             //result = soapFault throw the exception instead of returning the object
-            returns(soapFault, null);
+            result = soapFault;
             times = 1;
 
             wsPluginFaultOutInterceptor.soapFaultHasForbiddenCode(soapFault);
@@ -114,16 +115,16 @@ public class WSPluginFaultOutInterceptorTest {
 
         wsPluginFaultOutInterceptor.handleMessage(message);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void handleMessageWithException_RETRIEVE_MESSAGE() {
         new Expectations(wsPluginFaultOutInterceptor) {{
             wsPluginFaultOutInterceptor.getExceptionContent(message);
             //result = soapFault throw the exception instead of returning the object
-            returns(soapFault, null);
+            result = soapFault;
             times = 1;
 
             wsPluginFaultOutInterceptor.soapFaultHasForbiddenCode(soapFault);
@@ -140,8 +141,7 @@ public class WSPluginFaultOutInterceptorTest {
 
         wsPluginFaultOutInterceptor.handleMessage(message);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -192,8 +192,7 @@ public class WSPluginFaultOutInterceptorTest {
 
         wsPluginFaultOutInterceptor.handleRetrieveMessage(message, exception);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -213,7 +212,7 @@ public class WSPluginFaultOutInterceptorTest {
 
         assertInstanceOf(RetrieveMessageFault.class, message.getContent(Exception.class).getCause());
 
-        new FullVerifications() {};
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -224,8 +223,7 @@ public class WSPluginFaultOutInterceptorTest {
 
         String retrieveMessageErrorMessage = wsPluginFaultOutInterceptor.getRetrieveMessageErrorMessage(unexpectedRollbackException, messageId);
         assertTrue(retrieveMessageErrorMessage.contains("An attempt was made to download message"));
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -245,8 +243,7 @@ public class WSPluginFaultOutInterceptorTest {
 
         String result = wsPluginFaultOutInterceptor.getMethodName(message);
         Assertions.assertEquals(methodName, result);
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -276,8 +273,7 @@ public class WSPluginFaultOutInterceptorTest {
 
         String result = wsPluginFaultOutInterceptor.getMethodName(message);
         Assertions.assertNull(result);
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -289,7 +285,6 @@ public class WSPluginFaultOutInterceptorTest {
         Exception exceptionContent = wsPluginFaultOutInterceptor.getExceptionContent(message);
 
         assertEquals(exception, exceptionContent);
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 }

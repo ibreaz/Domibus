@@ -52,7 +52,7 @@ public class X509CertificateServiceImplTest {
 
         securityX509CertificateServiceImpl.validateClientX509Certificates(certificates);
 
-        new FullVerifications() {};
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -67,7 +67,7 @@ public class X509CertificateServiceImplTest {
         Assertions.assertThrows(AuthenticationException. class,
         () -> securityX509CertificateServiceImpl.validateClientX509Certificates(certificates));
 
-        new FullVerifications() {};
+        new FullVerifications() {{}};
     }
 
     @Test

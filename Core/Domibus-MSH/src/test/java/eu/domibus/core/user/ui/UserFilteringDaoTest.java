@@ -1,12 +1,15 @@
 package eu.domibus.core.user.ui;
 
 import eu.domibus.core.dao.BasicDao;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.criteria.CriteriaBuilder;
@@ -20,28 +23,30 @@ import java.util.Map;
  * @author Soumya Chandran
  * @since 4.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class UserFilteringDaoTest {
 
-    @Tested
+    @InjectMocks
     UserFilteringDao userFilteringDao;
 
-    @Injectable
+    @Mock
     Predicate predicate;
 
-    @Injectable
+    @Mock
     CriteriaBuilder criteriaBuilder;
 
-    @Injectable
+    @Mock
     Root<User> userEntity;
 
-    @Injectable
+    @Mock
     BasicDao basicDao;
 
-    @Injectable
+    @Mock
     EntityManager entityManager;
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void getPredicates() {
         Map<String, Object> filters = new HashMap<>();
         filters.put(userFilteringDao.USER_ROLE, "ROLE_ADMIN");

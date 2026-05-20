@@ -77,7 +77,7 @@ public class ProxyCxfUtilTest {
 
         proxyCxfUtil.configureProxy(httpClientPolicy, httpConduit);
 
-        new FullVerifications() {};
+        new FullVerifications() {{}};
     }
 
 }

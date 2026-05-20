@@ -247,7 +247,7 @@ public class JMSManagerImplTest {
 
         jmsManager.retrieveDomainFromJMSMessage(sourceQueue, jmsMessageID);
 
-        new FullVerifications(jmsManager) {};
+        new FullVerifications(jmsManager) {{}};
     }
 
     @Test
@@ -266,8 +266,7 @@ public class JMSManagerImplTest {
 
         Assertions.assertEquals(selector, jmsManager.getDomainSelector(selector));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -289,8 +288,7 @@ public class JMSManagerImplTest {
 
         Assertions.assertEquals(selector + " AND DOMAIN ='digit'", jmsManager.getDomainSelector(selector));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -309,8 +307,7 @@ public class JMSManagerImplTest {
 
         Assertions.assertEquals("DOMAIN ='digit1'", jmsManager.getDomainSelector(null));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -436,7 +433,7 @@ public class JMSManagerImplTest {
 
         jmsManager.listPendingMessages(queueName);
 
-        new FullVerifications() {};
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -485,7 +482,7 @@ public class JMSManagerImplTest {
 
         jmsManager.removeFromPending(queueName, messageId);
 
-        new FullVerifications() {};
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -504,8 +501,7 @@ public class JMSManagerImplTest {
             //do nothing
         }
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -524,8 +520,7 @@ public class JMSManagerImplTest {
             //do nothing
         }
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -544,8 +539,7 @@ public class JMSManagerImplTest {
             //do nothing
         }
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -563,8 +557,7 @@ public class JMSManagerImplTest {
 
         assertThrows(RequestValidationException.class, ()-> jmsManager.validateMessagesMove(source, queue1, messageIds));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -593,8 +586,7 @@ public class JMSManagerImplTest {
 
         assertThrows(RequestValidationException.class, () -> jmsManager.validateMessagesMove(source, queue1, messageIds));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test

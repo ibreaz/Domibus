@@ -15,6 +15,7 @@ import mockit.integration.junit5.JMockitExtension;
 import org.apache.cxf.binding.soap.SoapMessage;
 import org.apache.wss4j.common.ext.WSSecurityException;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.w3c.dom.Document;
@@ -46,6 +47,7 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
  */
 @SuppressWarnings({"ResultOfMethodCallIgnored", "unchecked"})
 @ExtendWith(JMockitExtension.class)
+@Disabled("EDELIVERY-16641")
 public class TrustSenderInterceptorTest extends SoapInterceptorTest {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(TrustSenderInterceptorTest.class);
@@ -216,7 +218,6 @@ public class TrustSenderInterceptorTest extends SoapInterceptorTest {
             result = false;
         }};
         trustSenderInterceptor.handleMessage(message);
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 }

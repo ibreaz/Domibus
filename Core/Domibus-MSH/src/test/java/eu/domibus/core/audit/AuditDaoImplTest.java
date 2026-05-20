@@ -37,8 +37,7 @@ public class AuditDaoImplTest {
             @Mocked Root<Audit> root,
             @Mocked Predicate predicate) {
         auditDao.where(new HashSet<>(), new HashSet<>(), new HashSet<>(), null, null, criteriaBuilder, criteriaQuery, root);
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test

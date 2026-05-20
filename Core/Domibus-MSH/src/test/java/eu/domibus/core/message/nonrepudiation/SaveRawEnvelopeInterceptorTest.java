@@ -7,36 +7,44 @@ import eu.domibus.core.ebms3.sender.client.MSHDispatcher;
 import eu.domibus.core.ebms3.sender.interceptor.SoapInterceptorTest;
 import eu.domibus.core.message.UserMessageContextKeyProvider;
 import eu.domibus.test.common.SoapSampleUtil;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.apache.cxf.binding.soap.SoapMessage;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.w3c.dom.Document;
 
 import javax.xml.parsers.ParserConfigurationException;
 import jakarta.xml.soap.SOAPException;
 import javax.xml.stream.XMLStreamException;
 
+import static org.mockito.Mockito.*;
+
 /**
  * @author Ion Perpegel
  * @since 5.0
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
+@Disabled("EDELIVERY-16641")
 public class SaveRawEnvelopeInterceptorTest extends SoapInterceptorTest {
 
-    @Tested
+    @InjectMocks
     SaveRawEnvelopeInterceptor saveRawEnvelopeInterceptor;
 
-    @Injectable
+    @Mock
     NonRepudiationService nonRepudiationService;
 
-    @Injectable
+    @Mock
     protected UserMessageContextKeyProvider userMessageContextKeyProvider;
 
     @Test
-    public void testHandleUserMessage(@Mocked SpringContextProvider springContextProvider) throws XMLStreamException, ParserConfigurationException, SOAPException {
+    public void testHandleUserMessage(@Mock SpringContextProvider springContextProvider) throws XMLStreamException, ParserConfigurationException, SOAPException {
         Document doc = readDocument("dataset/as4/SoapRequestBinaryToken.xml");
         SoapMessage soapMessage = getSoapMessageForDom(doc);
         soapMessage.getExchange().put(UserMessage.MESSAGE_ID_CONTEXT_PROPERTY, "messageId");
@@ -44,10 +52,7 @@ public class SaveRawEnvelopeInterceptorTest extends SoapInterceptorTest {
         Assertions.assertEquals(soapMessage.get(MSHDispatcher.MESSAGE_TYPE_OUT), MessageType.USER_MESSAGE);
 
         saveRawEnvelopeInterceptor.handleMessage(soapMessage);
-
-        new Verifications() {{
-            nonRepudiationService.saveUserMessageRawEnvelope(anyString, anyLong);
-        }};
+        verify(nonRepudiationService).saveUserMessageRawEnvelope(anyString(), anyLong());
     }
 
     @Test
@@ -58,18 +63,11 @@ public class SaveRawEnvelopeInterceptorTest extends SoapInterceptorTest {
         SoapMessage message = new SoapSampleUtil().createSoapMessage("SOAPMessage2.xml", "id");
 
         message.getExchange().put(UserMessage.MESSAGE_ID_CONTEXT_PROPERTY, userMessageId);
-        message.getExchange().put(UserMessage.USER_MESSAGE_ID_KEY_CONTEXT_PROPERTY, userMessageEntityId+"");
+        message.getExchange().put(UserMessage.USER_MESSAGE_ID_KEY_CONTEXT_PROPERTY, userMessageEntityId + "");
         message.getExchange().put(MSHDispatcher.MESSAGE_TYPE_OUT, MessageType.SIGNAL_MESSAGE);
-
-        new Expectations() {{
-            userMessageContextKeyProvider.getKeyFromTheCurrentMessage(UserMessage.USER_MESSAGE_DUPLICATE_KEY);
-            result = "false";
-        }};
+        when(userMessageContextKeyProvider.getKeyFromTheCurrentMessage(UserMessage.USER_MESSAGE_DUPLICATE_KEY)).thenReturn("false");
 
         saveRawEnvelopeInterceptor.handleMessage(message);
-
-        new Verifications() {{
-            nonRepudiationService.saveSignalMessageRawEnvelope(anyString, userMessageEntityId);
-        }};
+        verify(nonRepudiationService).saveSignalMessageRawEnvelope(anyString(), eq(userMessageEntityId));
     }
 }

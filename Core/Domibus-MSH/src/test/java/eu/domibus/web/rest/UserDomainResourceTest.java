@@ -58,7 +58,7 @@ public class UserDomainResourceTest {
         domainsResource.getDomains();
 
         // THEN
-        new FullVerifications() {};
+        new FullVerifications() {{}};
     }
 
 
@@ -101,8 +101,7 @@ public class UserDomainResourceTest {
         final List<DomainRO> result = domainsResource.getDomains();
 
         // THEN
-        new FullVerifications() { /* no unexpected interactions */
-        };
+        new FullVerifications() {{}};
         assertEquals(domainROEntries, result);
     }
 }

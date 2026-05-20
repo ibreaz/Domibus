@@ -5,40 +5,40 @@ import eu.domibus.api.util.AOPUtil;
 import eu.domibus.ext.domain.monitoring.MonitoringInfoDTO;
 import eu.domibus.ext.exceptions.DomibusErrorCode;
 import eu.domibus.ext.exceptions.DomibusMonitoringExtException;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+
+import static org.mockito.Mockito.when;
 
 /**
  * @author Soumya Chandran
  * @since 4.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class DomibusMonitoringEbms3ServiceInterceptorTest {
 
-    @Tested
+    @InjectMocks
     DomibusMonitoringServiceInterceptor domibusMonitoringServiceInterceptor;
 
-    @Injectable
+    @Mock
     DomibusMonitoringService domibusMonitoringService;
 
-    @Injectable
+    @Mock
     AOPUtil aopUtil;
 
     @Test
-    public void testIntercept(@Injectable final ProceedingJoinPoint joinPoint) throws Throwable {
+    public void testIntercept(@Mock final ProceedingJoinPoint joinPoint) throws Throwable {
         // Given
         final MonitoringInfoDTO monitoringInfoDTO = new MonitoringInfoDTO();
-
-        new Expectations() {{
-            joinPoint.proceed();
-            result = monitoringInfoDTO;
-        }};
+        when(joinPoint.proceed()).thenReturn(monitoringInfoDTO);
 
         // When
         final Object interceptedResult = domibusMonitoringServiceInterceptor.intercept(joinPoint);
@@ -48,14 +48,10 @@ public class DomibusMonitoringEbms3ServiceInterceptorTest {
     }
 
     @Test
-    public void testInterceptWhenExtExceptionIsRaised(@Injectable final ProceedingJoinPoint joinPoint) throws Throwable {
+    public void testInterceptWhenExtExceptionIsRaised(@Mock final ProceedingJoinPoint joinPoint) throws Throwable {
         // Given
         final DomibusMonitoringExtException domibusMonitoringExtException = new DomibusMonitoringExtException(DomibusErrorCode.DOM_001, "test");
-
-        new Expectations() {{
-            joinPoint.proceed();
-            result = domibusMonitoringExtException;
-        }};
+        when(joinPoint.proceed()).thenThrow(domibusMonitoringExtException);
 
         // When
         try {
@@ -69,14 +65,10 @@ public class DomibusMonitoringEbms3ServiceInterceptorTest {
     }
 
     @Test
-    public void testInterceptWhenCoreExceptionIsRaised(@Injectable final ProceedingJoinPoint joinPoint) throws Throwable {
+    public void testInterceptWhenCoreExceptionIsRaised(@Mock final ProceedingJoinPoint joinPoint) throws Throwable {
         // Given
         final DomibusMonitoringExtException domibusMonitoringExtException = new DomibusMonitoringExtException(DomibusErrorCode.DOM_001, "test");
-
-        new Expectations() {{
-            joinPoint.proceed();
-            result = domibusMonitoringExtException;
-        }};
+        when(joinPoint.proceed()).thenThrow(domibusMonitoringExtException);
 
         // When
         try {

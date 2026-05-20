@@ -9,17 +9,23 @@ import eu.domibus.web.rest.ro.ErrorRO;
 import eu.domibus.web.rest.ro.LoggingFilterRequestRO;
 import eu.domibus.web.rest.ro.LoggingLevelRO;
 import eu.domibus.web.rest.ro.LoggingLevelResultRO;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
 import java.util.ArrayList;
 import java.util.List;
+
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * JUnit for {@link LoggingResource}
@@ -28,19 +34,20 @@ import java.util.List;
  * @since 4.1
  */
 @SuppressWarnings("ResultOfMethodCallIgnored")
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class LoggingResourceTest {
 
-    @Tested
+    @InjectMocks
     LoggingResource loggingResource;
 
-    @Injectable
+    @Mock
     private DomibusCoreMapper coreMapper;
 
-    @Injectable
+    @Mock
     private LoggingService loggingService;
 
-    @Injectable
+    @Mock
     protected ErrorHandlerService errorHandlerService;
 
     @BeforeEach
@@ -68,23 +75,18 @@ public class LoggingResourceTest {
         loggingLevelRO3.setLevel("INFO");
         loggingLevelRO3.setName("eu.domibus.common.model");
         loggingLevelROList.add(loggingLevelRO3);
-
-        new Expectations(loggingResource) {{
-            loggingService.getLoggingLevel(name, showClasses);
-            result = loggingEntryList;
-
-            coreMapper.loggingEntryListToLoggingLevelROList(loggingEntryList);
-            result = loggingLevelROList;
-
-        }};
+        when(loggingService.getLoggingLevel(name, showClasses)).thenReturn(loggingEntryList);
+        when(coreMapper.loggingEntryListToLoggingLevelROList(loggingEntryList)).thenReturn(loggingLevelROList);
 
         final ResponseEntity<LoggingLevelResultRO> result =
-                loggingResource.getLogLevel(new LoggingFilterRequestRO() {{
-                    setLoggerName(name);
-                    setShowClasses(showClasses);
-                    setPageSize(2);
-                    setAsc(false);
-                }});
+                loggingResource.getLogLevel(new LoggingFilterRequestRO() {
+                    {
+                        setLoggerName(name);
+                        setShowClasses(showClasses);
+                        setPageSize(2);
+                        setAsc(false);
+                    }
+                });
 
         Assertions.assertNotNull(result.getBody());
         Assertions.assertNotNull(result.getBody().getLoggingEntries());
@@ -98,10 +100,7 @@ public class LoggingResourceTest {
 
         //tested method
         loggingResource.resetLogging();
-
-        new Verifications() {{
-            loggingService.resetLogging();
-        }};
+        verify(loggingService).resetLogging();
 
     }
 
@@ -110,10 +109,7 @@ public class LoggingResourceTest {
 
         final LoggingException loggingException = new LoggingException("error while setting log level");
 
-        new Expectations(loggingResource) {{
-            errorHandlerService.createResponse(loggingException, HttpStatus.BAD_REQUEST);
-            result = new ResponseEntity<>(new ErrorRO("[DOM_001]:error while setting log level"), null, HttpStatus.BAD_REQUEST);
-        }};
+        when(errorHandlerService.createResponse(loggingException, HttpStatus.BAD_REQUEST)).thenReturn(new ResponseEntity<>(new ErrorRO("[DOM_001]:error while setting log level"), null, HttpStatus.BAD_REQUEST));
 
         //tested method
         final ResponseEntity<ErrorRO> result = loggingResource.handleLoggingException(loggingException);

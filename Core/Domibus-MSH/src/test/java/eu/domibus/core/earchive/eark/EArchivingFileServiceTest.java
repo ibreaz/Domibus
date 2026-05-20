@@ -97,8 +97,7 @@ public class EArchivingFileServiceTest {
 
         Map<String, ArchivingFileDTO> archivingFiles = eArchivingFileService.getArchivingFiles(entityId);
 
-        new Verifications() {
-        };
+        new Verifications() {{}};
 
         assertThat(IOUtils.toString(archivingFiles.get(EArchivingFileService.SOAP_ENVELOPE_XML).getInputStream(), StandardCharsets.UTF_8), is(RAW_ENVELOPE_CONTENT));
         assertThat(archivingFiles.get(MESSAGE + ".attachment.xml").getInputStream(), is(inputStream));
@@ -133,8 +132,7 @@ public class EArchivingFileServiceTest {
 
         Map<String, ArchivingFileDTO> archivingFiles = eArchivingFileService.getArchivingFiles(entityId);
 
-        new Verifications() {
-        };
+        new Verifications() {{}};
 
         assertThat(IOUtils.toString(archivingFiles.get(EArchivingFileService.SOAP_ENVELOPE_XML).getInputStream(), StandardCharsets.UTF_8), is(RAW_ENVELOPE_CONTENT));
         assertThat(archivingFiles.get(MESSAGE + ".attachment.xml").getInputStream(), is(inputStream));
@@ -175,8 +173,7 @@ public class EArchivingFileServiceTest {
             //ok
         }
 
-        new Verifications() {
-        };
+        new Verifications() {{}};
     }
 
     @Test
@@ -220,8 +217,7 @@ public class EArchivingFileServiceTest {
             //ok
         }
 
-        new Verifications() {
-        };
+        new Verifications() {{}};
     }
 
     @Test
@@ -248,8 +244,7 @@ public class EArchivingFileServiceTest {
 
         assertNotNull( file,"message.attachment.xml");
 
-        new Verifications() {
-        };
+        new Verifications() {{}};
     }
 
     @Test
@@ -274,8 +269,7 @@ public class EArchivingFileServiceTest {
             assertTrue(StringUtils.contains(e.getMessage(), "partInfoMessageId"));
         }
 
-        new Verifications() {
-        };
+        new Verifications() {{}};
     }
 
     private byte[] getCompressedBytes(String rawEnvelopeContent) throws IOException {

@@ -94,7 +94,7 @@ public class GlobalPropertyMetadataManagerImplTest {
             result = new DomibusPropertyMetadata();
         }};
         globalPropertyMetadataManager.getPropertyMetadata(propertyName);
-        new FullVerifications() {};
+        new FullVerifications() {{}};
     }
 
     @Test

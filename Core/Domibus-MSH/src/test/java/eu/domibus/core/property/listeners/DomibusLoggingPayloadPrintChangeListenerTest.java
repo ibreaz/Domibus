@@ -1,24 +1,27 @@
 package eu.domibus.core.property.listeners;
 
 import eu.domibus.core.logging.cxf.DomibusLoggingEventSender;
-import mockit.FullVerifications;
-import mockit.Mocked;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_LOGGING_PAYLOAD_PRINT;
+import static org.mockito.Mockito.verify;
 
 /**
  * @author François Gautier
  * @since 5.0
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class DomibusLoggingPayloadPrintChangeListenerTest {
 
-    @Mocked
+    @Mock
     private DomibusLoggingEventSender loggingSender;
 
     protected DomibusLoggingPayloadPrintChangeListener listener;
@@ -41,11 +44,7 @@ public class DomibusLoggingPayloadPrintChangeListenerTest {
     @Test
     public void propertyValueChanged() {
         listener.propertyValueChanged("default", DOMIBUS_LOGGING_PAYLOAD_PRINT, "true");
-
-        new FullVerifications() {{
-            loggingSender.setPrintPayload(true);
-            times = 1;
-        }};
+        verify(loggingSender).setPrintPayload(true);
     }
 
     /**
@@ -54,10 +53,6 @@ public class DomibusLoggingPayloadPrintChangeListenerTest {
     @Test
     public void propertyValueChanged_invalid() {
         listener.propertyValueChanged("default", DOMIBUS_LOGGING_PAYLOAD_PRINT, "nope");
-
-        new FullVerifications() {{
-            loggingSender.setPrintPayload(false);
-            times = 1;
-        }};
+        verify(loggingSender).setPrintPayload(false);
     }
 }

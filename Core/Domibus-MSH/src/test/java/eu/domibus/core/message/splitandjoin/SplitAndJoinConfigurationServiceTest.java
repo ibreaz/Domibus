@@ -2,27 +2,29 @@ package eu.domibus.core.message.splitandjoin;
 
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.Splitting;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
-@ExtendWith(JMockitExtension.class)
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 
 public class SplitAndJoinConfigurationServiceTest {
 
-    @Tested
+    @InjectMocks
     SplitAndJoinConfigurationService splitAndJoinConfigurationService;
 
     @Test
-    public void useSplitAndJoin(@Injectable LegConfiguration legConfiguration, @Injectable Splitting splitting) {
-        new Expectations() {{
-            legConfiguration.getSplitting();
-            result = splitting;
-        }};
+    public void useSplitAndJoin(@Mock LegConfiguration legConfiguration, @Mock Splitting splitting) {
+
+        when(legConfiguration.getSplitting()).thenReturn(splitting);
 
         Assertions.assertTrue(splitAndJoinConfigurationService.useSplitAndJoin(legConfiguration));
     }

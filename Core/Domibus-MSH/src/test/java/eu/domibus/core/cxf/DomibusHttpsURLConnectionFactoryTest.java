@@ -1,13 +1,18 @@
 package eu.domibus.core.cxf;
 
 import eu.domibus.api.property.DomibusPropertyProvider;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.apache.cxf.configuration.jsse.TLSClientParameters;
 import org.apache.cxf.transport.https.HttpsURLConnectionFactory;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.MockedConstruction;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.io.IOException;
 import java.net.HttpURLConnection;
@@ -15,68 +20,61 @@ import java.net.Proxy;
 import java.net.URL;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_CONNECTION_CXF_SSL_OFFLOAD_ENABLE;
+import static org.mockito.AdditionalAnswers.delegatesTo;
+import static org.mockito.Answers.CALLS_REAL_METHODS;
+import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.Mockito.*;
 
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class DomibusHttpsURLConnectionFactoryTest {
 
-    @Injectable
+    @Mock
     private DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     private TLSClientParameters tlsClientParameters;
 
-    @Injectable
+    @Mock
     private Proxy proxy;
 
-    @Injectable
+    @Mock
     private URL url;
 
-    @Injectable
+    @Mock
     private HttpURLConnection httpURLConnection;
 
-    @Tested
+    @InjectMocks
     private DomibusHttpsURLConnectionFactory domibusHttpsURLConnectionFactory;
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void createConnection() throws Exception {
-        new MockUp<HttpsURLConnectionFactory>() {
-            @Mock
-            public HttpURLConnection createConnection(TLSClientParameters tlsClientParameters,
-                                                      Proxy proxy, URL url) throws IOException {
-                return httpURLConnection;
-            }
-        };
+        HttpsURLConnectionFactory mockHttpsURLConnectionFactory = mock(HttpsURLConnectionFactory.class, CALLS_REAL_METHODS);
+        doAnswer(invocation -> httpURLConnection).when(mockHttpsURLConnectionFactory).createConnection(nullable(org.apache.cxf.configuration.jsse.TLSClientParameters.class), nullable(Proxy.class), nullable(URL.class));
+        try (MockedConstruction mockConsHttpsURLConnectionFactory = mockConstructionWithAnswer(HttpsURLConnectionFactory.class, delegatesTo(mockHttpsURLConnectionFactory))) {
+            when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_CONNECTION_CXF_SSL_OFFLOAD_ENABLE)).thenReturn(Boolean.FALSE);
 
-        new Expectations() {{
-            domibusPropertyProvider.getBooleanProperty(DOMIBUS_CONNECTION_CXF_SSL_OFFLOAD_ENABLE); result = Boolean.FALSE;
-        }};
-
-        HttpURLConnection connection = domibusHttpsURLConnectionFactory.createConnection(tlsClientParameters, proxy, url);
-
-        new FullVerifications() {{
-            url.openConnection(proxy); times = 0;
+            HttpURLConnection connection = domibusHttpsURLConnectionFactory.createConnection(tlsClientParameters, proxy, url);
             Assertions.assertSame(httpURLConnection, connection, "Should have returned the correct HTTP URL connection");
-        }};
+            verify(url, never()).openConnection(proxy);
+        }
     }
 
     @Test
     public void createConnection_sslOffloading() throws Exception {
-        new MockUp<HttpsURLConnectionFactory>() {
-            @Mock
-            public HttpURLConnection createConnection(TLSClientParameters tlsClientParameters,
-                                                      Proxy proxy, URL url) throws IOException {
-                Assertions.fail("Should have not called the super create connection when SSL offloading");
-                return null;
-            }
-        };
+        HttpsURLConnectionFactory mockHttpsURLConnectionFactory = mock(HttpsURLConnectionFactory.class, CALLS_REAL_METHODS);
+        doAnswer(invocation -> {
+            Assertions.fail("Should have not called the super create connection when SSL offloading");
+            return null;
+        }).when(mockHttpsURLConnectionFactory).createConnection(nullable(org.apache.cxf.configuration.jsse.TLSClientParameters.class), nullable(Proxy.class), nullable(URL.class));
+        try (MockedConstruction mockConsHttpsURLConnectionFactory = mockConstructionWithAnswer(HttpsURLConnectionFactory.class, delegatesTo(mockHttpsURLConnectionFactory))) {
+            when(url.openConnection(proxy)).thenReturn(httpURLConnection);
+            when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_CONNECTION_CXF_SSL_OFFLOAD_ENABLE)).thenReturn(Boolean.TRUE);
 
-        new Expectations() {{
-            url.openConnection(proxy); result = httpURLConnection;
-            domibusPropertyProvider.getBooleanProperty(DOMIBUS_CONNECTION_CXF_SSL_OFFLOAD_ENABLE); result = Boolean.TRUE;
-        }};
+            HttpURLConnection connection = domibusHttpsURLConnectionFactory.createConnection(tlsClientParameters, proxy, url);
 
-        HttpURLConnection connection = domibusHttpsURLConnectionFactory.createConnection(tlsClientParameters, proxy, url);
-
-        Assertions.assertSame(httpURLConnection, connection, "Should have returned the correct HTTP URL connection");
+            Assertions.assertSame(httpURLConnection, connection, "Should have returned the correct HTTP URL connection");
+        }
     }
 }

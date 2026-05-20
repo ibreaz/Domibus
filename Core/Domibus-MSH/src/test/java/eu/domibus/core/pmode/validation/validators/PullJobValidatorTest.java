@@ -4,36 +4,35 @@ import eu.domibus.api.pmode.ValidationIssue;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.common.model.configuration.Configuration;
 import eu.domibus.core.pmode.validation.PModeValidationHelperImpl;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.List;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_PULL_CRON;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.when;
 
 /**
  * @author François Gautier
  * @since 5.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 class PullJobValidatorTest extends AbstractValidatorTest {
 
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
 
     @Test
     void validate() throws Exception {
         PullJobValidator validator = new PullJobValidator(new PModeValidationHelperImpl(), domibusPropertyProvider);
-
-        new Expectations(){{
-            domibusPropertyProvider.getProperty(DOMIBUS_MSH_PULL_CRON);
-            result = "0 */10 * * * ?";
-        }};
+        when(domibusPropertyProvider.getProperty(DOMIBUS_MSH_PULL_CRON)).thenReturn("0 */10 * * * ?");
 
         Configuration configuration = newConfiguration("PullJobConfiguration.json");
         final List<ValidationIssue> results = validator.validate(configuration);

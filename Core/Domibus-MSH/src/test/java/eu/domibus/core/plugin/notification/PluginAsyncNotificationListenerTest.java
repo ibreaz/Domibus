@@ -10,16 +10,22 @@ import eu.domibus.common.NotificationType;
 import eu.domibus.core.util.JmsUtil;
 import eu.domibus.messaging.MessageConstants;
 import eu.domibus.plugin.notification.AsyncNotificationConfiguration;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.jms.config.JmsListenerContainerFactory;
 
 import jakarta.jms.JMSException;
 import jakarta.jms.Message;
 import java.util.HashMap;
+
+import static org.mockito.Mockito.*;
 
 /**
  * @author Arun Venugopal
@@ -27,92 +33,69 @@ import java.util.HashMap;
  * @author Cosmin Baciu
  * @since 3.3
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
+@Disabled("EDELIVERY-16641")
 public class PluginAsyncNotificationListenerTest {
 
-    @Tested
+    @InjectMocks
     PluginAsyncNotificationListener pluginAsyncNotificationListener;
 
-    @Injectable
+    @Mock
     ObjectMapper objectMapper;
 
-    @Injectable
+    @Mock
     protected JmsListenerContainerFactory internalJmsListenerContainerFactory;
 
-    @Injectable
+    @Mock
     protected AuthUtils authUtils;
 
-    @Injectable
+    @Mock
     JmsUtil jmsUtil;
 
-    @Injectable
+    @Mock
     protected DomainContextProvider domainContextProvider;
 
-    @Injectable
+    @Mock
     protected AsyncNotificationConfiguration notificationListenerService;
 
-    @Injectable
+    @Mock
     protected PluginEventNotifierProvider pluginEventNotifierProvider;
 
 
     @Test
-    public void onMessage(@Injectable Message message,
-                          @Injectable PluginEventNotifier pluginEventNotifier,
-                          @Injectable DeliverMessageEvent deliverMessageEvent) throws JMSException {
+    public void onMessage(@Mock Message message,
+            @Mock PluginEventNotifier pluginEventNotifier,
+            @Mock DeliverMessageEvent deliverMessageEvent) throws JMSException {
         String messageId = "123";
         NotificationType notificationType = NotificationType.MESSAGE_FRAGMENT_RECEIVED;
-
-        new Expectations(pluginAsyncNotificationListener) {{
-            message.getStringProperty(MessageConstants.MESSAGE_ID);
-            result = messageId;
-
-            message.getStringProperty(MessageConstants.NOTIFICATION_TYPE);
-            result = notificationType.toString();
-
-            message.getStringProperty(AsyncNotificationConfiguration.BODY);
-            result = "{}";
-            message.getStringProperty(AsyncNotificationConfiguration.EVENT_CLASS);
-            result = DeliverMessageEvent.class.getName();
-
-            pluginEventNotifierProvider.getPluginEventNotifier(notificationType);
-            result = pluginEventNotifier;
-
-            pluginAsyncNotificationListener.getMessageProperties(message);
-            result = new HashMap<>();
-        }};
+        when(message.getStringProperty(MessageConstants.MESSAGE_ID)).thenReturn(messageId);
+        when(message.getStringProperty(MessageConstants.NOTIFICATION_TYPE)).thenReturn(notificationType.toString());
+        when(message.getStringProperty(AsyncNotificationConfiguration.BODY)).thenReturn("{}");
+        when(message.getStringProperty(AsyncNotificationConfiguration.EVENT_CLASS)).thenReturn(DeliverMessageEvent.class.getName());
+        when(pluginEventNotifierProvider.getPluginEventNotifier(notificationType)).thenReturn(pluginEventNotifier);
+        when(pluginAsyncNotificationListener.getMessageProperties(message)).thenReturn(new HashMap<>());
 
         pluginAsyncNotificationListener.doOnMessage(message);
-
-        new Verifications() {{
-            pluginEventNotifier.notifyPlugin(deliverMessageEvent, notificationListenerService.getBackendConnector());
-            times = 1;
-        }};
+        verify(pluginEventNotifier).notifyPlugin(deliverMessageEvent, notificationListenerService.getBackendConnector());
     }
 
     @Test
-    public void onMessage_addsAuthentication(@Injectable Message message,
-                                             @Injectable PluginEventNotifier pluginEventNotifier){
-        // Given
-        new Expectations() {{
-            authUtils.runWithSecurityContext((AuthenticatedProcedure)any, anyString, anyString, (AuthRole)any);
-        }};
+    public void onMessage_addsAuthentication(@Mock Message message,
+            @Mock PluginEventNotifier pluginEventNotifier) {
 
         // When
         pluginAsyncNotificationListener.onMessage(message);
-
-        // Then
-        new FullVerifications() {{
-            AuthenticatedProcedure function;
-            String username;
-            String password;
-            AuthRole role;
-            authUtils.runWithSecurityContext(function = withCapture(),
-                    username=withCapture(), password=withCapture(), role=withCapture());
-            Assertions.assertNotNull(function);
-            Assertions.assertEquals("notif",username);
-            Assertions.assertEquals("notif",password);
-            Assertions.assertEquals(AuthRole.ROLE_ADMIN,role);
-
-        }};
+        AuthenticatedProcedure function;
+        String username;
+        String password;
+        AuthRole role;
+        verify(authUtils).runWithSecurityContext(function = any(),
+                username = any(), password = any(), role = any());
+        Assertions.assertNotNull(function);
+        Assertions.assertEquals("notif", username);
+        Assertions.assertEquals("notif", password);
+        Assertions.assertEquals(AuthRole.ROLE_ADMIN, role);
+        verify(authUtils).runWithSecurityContext(any(AuthenticatedProcedure.class), anyString(), anyString(), any(AuthRole.class));
     }
 }

@@ -168,7 +168,7 @@ public class CRLRevocationCheckStrategyIT {
     @Test
     public void test_isCertificateRevoked_withCrlByCertCache() {
         //given
-        when(domibusPropertyProvider.getBooleanProperty(eq(DOMIBUS_CRL_BY_CERT_CACHE_ENABLED))).thenReturn(true);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_CRL_BY_CERT_CACHE_ENABLED)).thenReturn(true);
         when(cacheManager.getCache(CRL_BY_CERT)).thenReturn(new ConcurrentMapCache(CRL_BY_CERT));
         CRLRevocationCheckStrategy spy = (CRLRevocationCheckStrategy) spy(crlCheckStrategy);
 
@@ -179,13 +179,13 @@ public class CRLRevocationCheckStrategyIT {
         result = spy.isCertificateRevoked(certificate);
 
         //then
-        verify(spy, times(1)).isCertificateRevokedInternal(any(X509Certificate.class));
+        verify(spy).isCertificateRevokedInternal(any(X509Certificate.class));
     }
 
     @Test
     public void test_isCertificateRevoked_withoutCrlByCertCache() {
         //given
-        when(domibusPropertyProvider.getBooleanProperty(eq(DOMIBUS_CRL_BY_CERT_CACHE_ENABLED))).thenReturn(false);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_CRL_BY_CERT_CACHE_ENABLED)).thenReturn(false);
         when(cacheManager.getCache(CRL_BY_CERT)).thenReturn(new ConcurrentMapCache(CRL_BY_CERT));
         CRLRevocationCheckStrategy spy = (CRLRevocationCheckStrategy) spy(crlCheckStrategy);
 

@@ -438,8 +438,7 @@ public class UserMessageHandlerServiceImplTest {
         messaging1.setUserMessage(userMessage1);
         Assertions.assertTrue(userMessageHandlerService.checkDuplicate(userMessage1), "Expecting match in duplicate check");
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -455,8 +454,7 @@ public class UserMessageHandlerServiceImplTest {
         messaging2.setUserMessage(userMessage2);
         Assertions.assertFalse(userMessageHandlerService.checkDuplicate(userMessage2), "Expecting not duplicate result");
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     protected UserMessage createSampleUserMessage() {
@@ -793,8 +791,7 @@ public class UserMessageHandlerServiceImplTest {
             Assertions.assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0002, e.getEbMS3ErrorCode());
         }
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -821,8 +818,7 @@ public class UserMessageHandlerServiceImplTest {
             Assertions.assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0002, e.getEbMS3ErrorCode());
         }
 
-        new Verifications() {
-        };
+        new Verifications() {{}};
     }
 
     @Test
@@ -854,8 +850,7 @@ public class UserMessageHandlerServiceImplTest {
             Assertions.assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0040, e.getEbMS3ErrorCode());
         }
 
-        new Verifications() {
-        };
+        new Verifications() {{}};
     }
 
     @Test
@@ -884,8 +879,7 @@ public class UserMessageHandlerServiceImplTest {
             Assertions.assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0051, e.getEbMS3ErrorCode());
         }
 
-        new Verifications() {
-        };
+        new Verifications() {{}};
     }
 
     @Test
@@ -907,8 +901,7 @@ public class UserMessageHandlerServiceImplTest {
 
         userMessageHandlerService.validateUserMessageFragment(userMessage, null, ebms3MessageFragmentType, legConfiguration);
 
-        new Verifications() {
-        };
+        new Verifications() {{}};
     }
 
     @Test
@@ -936,8 +929,7 @@ public class UserMessageHandlerServiceImplTest {
 
         userMessageHandlerService.validateUserMessageFragment(userMessage, messageGroupEntity, ebms3MessageFragmentType, legConfiguration);
 
-        new Verifications() {
-        };
+        new Verifications() {{}};
     }
 
     @Test
@@ -978,8 +970,7 @@ public class UserMessageHandlerServiceImplTest {
             Assertions.assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0048, e.getEbMS3ErrorCode());
         }
 
-        new Verifications() {
-        };
+        new Verifications() {{}};
     }
 
     @Test

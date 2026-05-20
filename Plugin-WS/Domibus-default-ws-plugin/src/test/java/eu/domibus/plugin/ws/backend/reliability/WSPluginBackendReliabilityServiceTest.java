@@ -200,8 +200,7 @@ public class WSPluginBackendReliabilityServiceTest {
         WSBackendMessageLogEntity backendMessageLogEntity = new WSBackendMessageLogEntity();
         reliabilityService.setFailed(backendMessageLogEntity);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
         Assertions.assertNotNull(backendMessageLogEntity.getFailed());
         Assertions.assertEquals(WSBackendMessageStatus.SEND_FAILURE, backendMessageLogEntity.getBackendMessageStatus());
     }
@@ -357,7 +356,6 @@ public class WSPluginBackendReliabilityServiceTest {
 
         Assertions.assertEquals("ruleName - finalRecipient - endpoint - retry - [SEND_FAILURE, SUBMIT_MESSAGE] - messageId - originalSender - ACKNOWLEDGED - DELETED", result);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 }

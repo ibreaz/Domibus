@@ -10,12 +10,13 @@ import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.messaging.MessageConstants;
 import jakarta.jms.Topic;
-import mockit.Mocked;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -29,6 +30,7 @@ import static org.mockito.Mockito.verify;
  * @since 4.1
  */
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class SignalServiceImplTest {
 
     @Mock
@@ -51,7 +53,7 @@ public class SignalServiceImplTest {
     SignalServiceImpl signalService;
 
     @Test
-    public void testSignalTrustStoreUpdate_NoException_MessageSent(final @Mocked Domain domain) {
+    public void testSignalTrustStoreUpdate_NoException_MessageSent(final @Mock Domain domain) {
         //tested method
         signalService.signalTrustStoreUpdate(domain);
         signalService.tlsMshCertificateListeners = new ArrayList<>();

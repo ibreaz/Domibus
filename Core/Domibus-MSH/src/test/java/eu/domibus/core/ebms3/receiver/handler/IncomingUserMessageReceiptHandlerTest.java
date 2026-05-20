@@ -90,10 +90,7 @@ public class IncomingUserMessageReceiptHandlerTest {
             userMessageDao.findByEntityId(userMessageLog.getEntityId());
             result = userMessage;
 
-            pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH);
-            result = messageConfiguration;
-
-            pModeProvider.getLegConfigurationByName("leg");
+            pModeProvider.getLegConfiguration(userMessage, MSHRole.SENDING, ProcessingType.PUSH);
             result = legConfiguration;
 
             responseHandler.verifyResponse(request, messageId);
@@ -146,10 +143,7 @@ public class IncomingUserMessageReceiptHandlerTest {
             userMessageDao.findByEntityId(userMessageLog.getEntityId());
             result = userMessage;
 
-            pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH);
-            result = messageConfiguration;
-
-            pModeProvider.getLegConfigurationByName(anyString);
+            pModeProvider.getLegConfiguration(userMessage, MSHRole.SENDING, ProcessingType.PUSH);
             result = legConfiguration;
 
             responseHandler.verifyResponse(request, messageId);

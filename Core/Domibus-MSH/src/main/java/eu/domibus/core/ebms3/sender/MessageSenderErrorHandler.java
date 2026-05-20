@@ -65,8 +65,7 @@ public class MessageSenderErrorHandler implements ErrorHandler {
 
         final LegConfiguration legConfiguration;
         try {
-            MessageExchangeConfiguration exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH);
-            legConfiguration = pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg());
+            legConfiguration = pModeProvider.getLegConfiguration(userMessage, MSHRole.SENDING, ProcessingType.PUSH);
         } catch (final EbMS3Exception e) {
             LOG.error("Could not get the pMode key for message [{}]", messageId, e);
             return;

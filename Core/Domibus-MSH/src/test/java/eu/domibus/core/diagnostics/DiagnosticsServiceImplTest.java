@@ -7,6 +7,7 @@ import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.core.message.MessagesLogInternalService;
 import eu.domibus.core.property.DomibusVersionService;
 import mockit.Expectations;
 import mockit.Injectable;
@@ -44,7 +45,7 @@ public class DiagnosticsServiceImplTest {
     private eu.domibus.core.alerts.service.AlertService alertService;
 
     @Injectable
-    private eu.domibus.core.message.MessagesLogService messagesLogService;
+    private MessagesLogInternalService messagesLogService;
 
     @Injectable
     private DomainContextProvider domainContextProvider;

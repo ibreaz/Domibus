@@ -3,20 +3,11 @@ package eu.domibus.core.util;
 import eu.domibus.api.pki.DomibusCertificateException;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo;
-import org.bouncycastle.openssl.PEMParser;
-import org.bouncycastle.openssl.jcajce.JcaPEMKeyConverter;
 import org.springframework.stereotype.Service;
 
-import javax.crypto.BadPaddingException;
-import javax.crypto.Cipher;
-import javax.crypto.IllegalBlockSizeException;
-import javax.crypto.NoSuchPaddingException;
-import java.io.IOException;
-import java.io.StringReader;
-import java.nio.charset.StandardCharsets;
-import java.security.*;
-import java.util.Base64;
+import java.security.KeyStore;
+import java.security.KeyStoreException;
+import java.security.cert.Certificate;
 import java.util.Enumeration;
 
 /**
@@ -50,7 +41,11 @@ public class SecurityUtilImpl {
                     LOG.debug("Different keystores: [{}] alias is not found in both", alias);
                     return false;
                 }
-                if (!store1.getCertificate(alias).equals(store2.getCertificate(alias))) {
+                Certificate store1Certificate = store1.getCertificate(alias);
+                if (store1Certificate == null) {
+                    throw new DomibusCertificateException("Certificate for keystore entry [" + alias + "] cannot be loaded");
+                }
+                if (!store1Certificate.equals(store2.getCertificate(alias))) {
                     LOG.debug("Different keystores: [{}] certificate is different", alias);
                     return false;
                 }

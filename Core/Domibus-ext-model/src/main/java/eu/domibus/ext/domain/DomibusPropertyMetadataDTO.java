@@ -240,6 +240,8 @@ public class DomibusPropertyMetadataDTO {
      * Metadata being used by third-party modules, here we added the type just as a string and not an enum
      */
     public class Type {
+        public static final String POSITIVE_INTEGER = "POSITIVE_INTEGER";
+        public static final String POSITIVE_DECIMAL = "POSITIVE_DECIMAL";
         public static final String NUMERIC = "NUMERIC";
         public static final String BOOLEAN = "BOOLEAN";
         public static final String STRING = "STRING";

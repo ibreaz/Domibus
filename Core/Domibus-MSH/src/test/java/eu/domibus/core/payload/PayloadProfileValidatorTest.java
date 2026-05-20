@@ -3,6 +3,7 @@ package eu.domibus.core.payload;
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.PartProperty;
 import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.Payload;
 import eu.domibus.common.model.configuration.PayloadProfile;
@@ -32,6 +33,9 @@ class PayloadProfileValidatorTest {
 
     @Tested
     PayloadProfileValidator payloadProfileValidator;
+
+    @Injectable
+    PartInfoService partInfoService;
 
     UserMessage userMessage;
 
@@ -123,6 +127,42 @@ class PayloadProfileValidatorTest {
             Payload payload = getPayload("", "otherMimeType");
             result = Collections.singleton(payload);
         }};
+        PartInfo partInfo = buildPartInfo();
+        partInfo.setLength(1);
+
+        Assertions.assertThrows(EbMS3Exception.class,
+                () -> payloadProfileValidator.validate(userMessage, Collections.singletonList(partInfo), getLegConfiguration(payloadProfile)));
+    }
+
+    @Test
+    void validatePayloadProfileNotMatchingMimeTypeForReferencePayloadWithPendingDownload(@Injectable PayloadProfile payloadProfile) {
+        new Expectations() {{
+            payloadProfile.getPayloads();
+            Payload payload = getPayload("", "otherMimeType");
+            result = Collections.singleton(payload);
+
+            partInfoService.hasMissingContent((PartInfo) any);
+            result = true;
+        }};
+
+        PartInfo partInfo = buildPartInfo();
+        partInfo.setFileName("file:///tmp/payload.txt");
+
+        Assertions.assertThrows(EbMS3Exception.class,
+                () -> payloadProfileValidator.validate(userMessage, Collections.singletonList(partInfo), getLegConfiguration(payloadProfile)));
+    }
+
+    @Test
+    void validatePayloadProfileNotMatchingMimeTypeForMissingManualUpload(@Injectable PayloadProfile payloadProfile) {
+        new Expectations() {{
+            payloadProfile.getPayloads();
+            Payload payload = getPayload("", "otherMimeType");
+            result = Collections.singleton(payload);
+
+            partInfoService.hasMissingContent((PartInfo) any);
+            result = true;
+        }};
+
         PartInfo partInfo = buildPartInfo();
 
         Assertions.assertThrows(EbMS3Exception.class,

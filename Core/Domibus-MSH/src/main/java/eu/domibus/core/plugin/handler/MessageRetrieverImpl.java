@@ -9,6 +9,8 @@ import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.security.AuthUtils;
 import eu.domibus.api.usermessage.UserMessageDownloadEvent;
 import eu.domibus.common.ErrorResult;
+import eu.domibus.api.exceptions.DomibusCoreErrorCode;
+import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.core.error.ErrorLogEntry;
 import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.core.message.MessagingService;
@@ -19,7 +21,6 @@ import eu.domibus.core.metrics.Timer;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.DuplicateMessageException;
-import eu.domibus.messaging.MessageConstants;
 import eu.domibus.messaging.MessageNotFoundException;
 import eu.domibus.plugin.Submission;
 import eu.domibus.plugin.handler.MessageRetriever;
@@ -272,7 +273,8 @@ public class MessageRetrieverImpl implements MessageRetriever {
         try {
             markMessageAsDownloaded(userMessage);
         } catch (MessageNotFoundException e) {
-            throw new RuntimeException(e);
+            throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001,
+                    "Could not mark message [" + messageId + "] as downloaded", e);
         }
     }
 
@@ -333,7 +335,7 @@ public class MessageRetrieverImpl implements MessageRetriever {
         checkUserRoleWithUnsecuredLoginAllowed();
 
         final UserMessage userMessage = messageGetter.get();
-        userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(userMessage, MessageConstants.FINAL_RECIPIENT);
+        userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(userMessage);
         return userMessage;
     }
 

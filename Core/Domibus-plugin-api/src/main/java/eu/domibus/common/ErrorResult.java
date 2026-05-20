@@ -22,9 +22,19 @@ public interface ErrorResult {
     MSHRole getMshRole();
 
     /**
+     * @return the unique ID of the error log entry
+     */
+    Long getEntityId();
+
+    /**
      * @return the internal ID of the erroneous message
      */
     String getMessageInErrorId();
+
+    /**
+     * @return the message ID of the signal message carrying the error
+     */
+    String getErrorSignalMessageId();
 
     /**
      * @return the ebMS3 error code

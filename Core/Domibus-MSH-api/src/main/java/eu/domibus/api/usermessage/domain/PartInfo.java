@@ -42,6 +42,11 @@ public class PartInfo {
     protected String mime;
 
     /**
+     * Payload length in bytes
+     */
+    protected long length = -1;
+
+    /**
      * Payload Data Handler detailed info {@link DataHandler}
      */
     protected DataHandler payloadDatahandler;
@@ -143,6 +148,22 @@ public class PartInfo {
     }
 
     /**
+     * Gets payload length in bytes
+     * @return Payload length in bytes, or -1 if unknown
+     */
+    public long getLength() {
+        return length;
+    }
+
+    /**
+     * Sets payload length in bytes
+     * @param length Payload length in bytes
+     */
+    public void setLength(long length) {
+        this.length = length;
+    }
+
+    /**
      * Gets Payload Data Handler detailed info
      * @return Payload Data Handler detailed info {@link DataHandler}
      */
@@ -168,6 +189,7 @@ public class PartInfo {
 
         return new EqualsBuilder()
                 .append(inBody, partInfo.inBody)
+                .append(length, partInfo.length)
                 .append(schema, partInfo.schema)
                 .append(description, partInfo.description)
                 .append(partProperties, partInfo.partProperties)
@@ -185,6 +207,7 @@ public class PartInfo {
                 .append(href)
                 .append(inBody)
                 .append(mime)
+                .append(length)
                 .toHashCode();
     }
 }

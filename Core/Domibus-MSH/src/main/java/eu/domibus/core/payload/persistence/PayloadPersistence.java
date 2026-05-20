@@ -1,5 +1,6 @@
 package eu.domibus.core.payload.persistence;
 
+import eu.domibus.common.PayloadType;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.api.model.PartInfo;
@@ -20,4 +21,6 @@ public interface PayloadPersistence {
     void storeIncomingPayload(PartInfo partInfo, UserMessage userMessage, LegConfiguration legConfiguration) throws IOException;
 
     void storeOutgoingPayload(PartInfo partInfo, UserMessage userMessage, final LegConfiguration legConfiguration, String backendName) throws IOException, EbMS3Exception;
+    
+    void storeOutgoingPayload(PartInfo partInfo, UserMessage userMessage, final LegConfiguration legConfiguration, String backendName, PayloadType payloadType) throws IOException, EbMS3Exception;
 }

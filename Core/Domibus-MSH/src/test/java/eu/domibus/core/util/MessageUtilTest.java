@@ -689,7 +689,7 @@ public class MessageUtilTest {
         new Expectations(messageUtil) {{
             domibusDomUtil.getFirstChild(errorNode, DESCRIPTION);
             result = description;
-            messageUtil.getAttribute(errorNode, LANG);
+            messageUtil.getAttribute(description, LANG);
             result = "English";
             domibusDomUtil.getTextContent(description);
             result = textContent;

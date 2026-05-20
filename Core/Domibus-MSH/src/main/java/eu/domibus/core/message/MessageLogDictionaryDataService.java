@@ -1,5 +1,6 @@
 package eu.domibus.core.message;
 
+import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.api.model.*;
 import eu.domibus.core.message.dictionary.*;
 import eu.domibus.core.time.TimezoneOffsetDao;
@@ -34,6 +35,8 @@ public class MessageLogDictionaryDataService {
 
     private final PartyIdDao partyIdDao;
 
+    private final PartyRoleDao partyRoleDao;
+
     private final TimezoneOffsetDao timezoneOffsetDao;
 
     private static final List<String> ALL_FIELDS = Arrays.asList(
@@ -48,13 +51,14 @@ public class MessageLogDictionaryDataService {
 
     public MessageLogDictionaryDataService(MessageStatusDao messageStatusDao, MshRoleDao mshRoleDao,
                                            NotificationStatusDao notificationStatusDao, ActionDao actionDao,
-                                           ServiceDao serviceDao, PartyIdDao partyIdDao, TimezoneOffsetDao timezoneOffsetDao) {
+                                           ServiceDao serviceDao, PartyIdDao partyIdDao, PartyRoleDao partyRoleDao, TimezoneOffsetDao timezoneOffsetDao) {
         this.messageStatusDao = messageStatusDao;
         this.mshRoleDao = mshRoleDao;
         this.notificationStatusDao = notificationStatusDao;
         this.actionDao = actionDao;
         this.serviceDao = serviceDao;
         this.partyIdDao = partyIdDao;
+        this.partyRoleDao = partyRoleDao;
         this.timezoneOffsetDao = timezoneOffsetDao;
     }
 
@@ -123,6 +127,8 @@ public class MessageLogDictionaryDataService {
             return;
         }
         msgInfo.setToPartyId(entity.getValue());
+        msgInfo.setToPartyIdType(entity.getType());
+        addToRole(msgInfo);
     }
 
     private void addFromParty(MessageLogInfo msgInfo) {
@@ -138,6 +144,36 @@ public class MessageLogDictionaryDataService {
             return;
         }
         msgInfo.setFromPartyId(entity.getValue());
+        msgInfo.setFromPartyIdType(entity.getType());
+        addFromRole(msgInfo);
+    }
+
+    private void addFromRole(MessageLogInfo msgInfo) {
+        Long fromRoleId = msgInfo.getFromRoleId();
+        if (fromRoleId == null || fromRoleId <= 0) {
+            LOG.debug("FromRoleId is null");
+            return;
+        }
+        PartyRole entity = partyRoleDao.read(fromRoleId);
+        if (entity == null) {
+            LOG.warn("Could not find PartyRole with id [{}]", fromRoleId);
+            return;
+        }
+        msgInfo.setFromRole(entity.getValue());
+    }
+
+    private void addToRole(MessageLogInfo msgInfo) {
+        Long toRoleId = msgInfo.getToRoleId();
+        if (toRoleId == null || toRoleId <= 0) {
+            LOG.debug("ToRoleId is null");
+            return;
+        }
+        PartyRole entity = partyRoleDao.read(toRoleId);
+        if (entity == null) {
+            LOG.warn("Could not find PartyRole with id [{}]", toRoleId);
+            return;
+        }
+        msgInfo.setToRole(entity.getValue());
     }
 
     private void addService(List<String> fields, MessageLogInfo msgInfo) {

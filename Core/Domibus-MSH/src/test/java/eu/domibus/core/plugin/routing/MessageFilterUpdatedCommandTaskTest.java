@@ -2,26 +2,32 @@ package eu.domibus.core.plugin.routing;
 
 import eu.domibus.api.cluster.Command;
 import eu.domibus.api.multitenancy.DomainContextProvider;
-import mockit.FullVerifications;
-import mockit.Injectable;
-import mockit.Tested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.verify;
 
 /**
  * @author Cosmin Baciu
  * @since 4.2
  */
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class MessageFilterUpdatedCommandTaskTest {
 
-    @Tested
+    @InjectMocks
     MessageFilterUpdatedCommandTask messageFilterUpdatedCommandTask;
 
-    @Injectable
+    @Mock
     protected DomainContextProvider domainContextProvider;
 
-    @Injectable
+    @Mock
     protected RoutingService routingService;
 
     @Test
@@ -32,10 +38,7 @@ public class MessageFilterUpdatedCommandTaskTest {
     @Test
     public void execute() {
         messageFilterUpdatedCommandTask.execute(null);
-
-        new FullVerifications() {{
-            routingService.invalidateBackendFiltersCache();
-        }};
+        verify(routingService).invalidateBackendFiltersCache();
 
     }
 }

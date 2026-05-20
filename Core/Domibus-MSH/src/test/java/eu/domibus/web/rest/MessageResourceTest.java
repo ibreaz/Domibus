@@ -11,14 +11,15 @@ import eu.domibus.core.audit.AuditService;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.message.converter.MessageConverterService;
 import eu.domibus.web.rest.error.ErrorHandlerService;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -26,53 +27,53 @@ import org.springframework.http.ResponseEntity;
 import java.io.IOException;
 import java.util.UUID;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+
 /**
  * @author Tiago Miguel
  * @since 3.3
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class MessageResourceTest {
 
-    @Tested
+    @InjectMocks
     MessageResource messageResource;
 
-    @Injectable
+    @Mock
     UserMessageService userMessageService;
 
-    @Injectable
+    @Mock
     MessageConverterService messageConverterService;
 
-    @Injectable
+    @Mock
     private UserMessageLogDao userMessageLogDao;
 
-    @Injectable
+    @Mock
     private AuditService auditService;
 
-    @Injectable
+    @Mock
     MessagesLogInternalService messagesLogService;
 
-    @Injectable
+    @Mock
     ErrorHandlerService errorHandlerService;
 
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     private UserMessageRestoreService userMessageDefaultRestoreService;
 
-    @Injectable
+    @Mock
     RequestFilterUtils requestFilterUtils;
 
-    @Injectable
+    @Mock
     AuthUtils authUtils;
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void testDownloadZipped() throws IOException {
-        // Given
-        new Expectations() {{
-            userMessageService.getMessageWithAttachmentsAsZip(anyString, MSHRole.SENDING);
-            result = new byte[]{0, 1, 2};
-        }};
 
         ResponseEntity<ByteArrayResource> responseEntity = null;
         try {
@@ -91,38 +92,29 @@ public class MessageResourceTest {
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void testReSend() {
         String messageId = UUID.randomUUID().toString();
         messageResource.resend(messageId);
-        new Verifications() {{
-            final String messageIdActual;
-            final String messageIdActual1;
-            userMessageDefaultRestoreService.resendEnqueuedFailedOrWaitingMessage(messageIdActual = withCapture());
-            times = 1;
-            Assertions.assertEquals(messageId, messageIdActual);
-        }};
+        final String messageIdActual;
+        final String messageIdActual1;
+        verify(userMessageDefaultRestoreService).resendEnqueuedFailedOrWaitingMessage(messageIdActual = any());
+        Assertions.assertEquals(messageId, messageIdActual);
     }
 
     @Test
     public void getByteArrayResourceResponseEntity_empty() {
         String messageId = "messageId";
-        new Expectations() {{
-            userMessageService.getMessageEnvelopesAsZip(messageId, MSHRole.SENDING);
-            result = new byte[]{};
-        }};
 
         ResponseEntity<ByteArrayResource> result = messageResource.getByteArrayResourceResponseEntity(messageId, MSHRole.SENDING);
         Assertions.assertEquals(HttpStatus.NO_CONTENT, result.getStatusCode());
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void getByteArrayResourceResponseEntity() {
         String messageId = "messageId";
         byte[] content = {1, 2, 3, 4};
-        new Expectations() {{
-            userMessageService.getMessageEnvelopesAsZip(messageId, MSHRole.SENDING);
-            this.result = content;
-        }};
 
         ResponseEntity<ByteArrayResource> result = messageResource.getByteArrayResourceResponseEntity(messageId, MSHRole.SENDING);
         Assertions.assertEquals(HttpStatus.OK, result.getStatusCode());

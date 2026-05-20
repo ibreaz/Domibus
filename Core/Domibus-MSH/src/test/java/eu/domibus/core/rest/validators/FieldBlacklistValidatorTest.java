@@ -2,34 +2,38 @@ package eu.domibus.core.rest.validators;
 
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.validators.CustomWhiteListed;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
-
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import java.lang.annotation.Annotation;
 import java.util.stream.Stream;
 
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class FieldBlacklistValidatorTest {
 
-    @Tested
+    @InjectMocks
     FieldBlacklistValidator fieldBlacklistValidator;
 
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
     @ParameterizedTest
     @CsvSource(value = {"abc.,true", "abc%,false", "EMPTY,true"}, emptyValue = "EMPTY")
     void shouldValidateWithEmptyWhitelistWhenBlacklistIsDefined(String testedValue, boolean expectedIsValid) {
-        new Expectations(fieldBlacklistValidator) {{
-            domibusPropertyProvider.getProperty(FieldBlacklistValidator.BLACKLIST_PROPERTY);
-            result = "%'\\/";
-        }};
+
+        when(domibusPropertyProvider.getProperty(FieldBlacklistValidator.BLACKLIST_PROPERTY)).thenReturn("%'\\/");
 
         fieldBlacklistValidator.initialize(null);
 
@@ -40,10 +44,8 @@ public class FieldBlacklistValidatorTest {
 
     @Test
     void shouldValidateWithEmptyWhitelistWhenBlacklistIsEmpty() {
-        new Expectations(fieldBlacklistValidator) {{
-            domibusPropertyProvider.getProperty(FieldBlacklistValidator.BLACKLIST_PROPERTY);
-            result = "";
-        }};
+
+        when(domibusPropertyProvider.getProperty(FieldBlacklistValidator.BLACKLIST_PROPERTY)).thenReturn("");
 
         fieldBlacklistValidator.initialize(null);
 
@@ -56,10 +58,8 @@ public class FieldBlacklistValidatorTest {
     @ParameterizedTest
     @CsvSource(value = {"abc.,false", "abc%,true"})
     void shouldThrowWhenInvalid(String testedValue, boolean expectedToThrow) {
-        new Expectations(fieldBlacklistValidator) {{
-            domibusPropertyProvider.getProperty(FieldBlacklistValidator.BLACKLIST_PROPERTY);
-            result = "%'\\/";
-        }};
+
+        when(domibusPropertyProvider.getProperty(FieldBlacklistValidator.BLACKLIST_PROPERTY)).thenReturn("%'\\/");
 
         fieldBlacklistValidator.init();
 
@@ -98,10 +98,8 @@ public class FieldBlacklistValidatorTest {
     @ParameterizedTest
     @MethodSource("provideWhiteListValidateWithEmptyWhitelistArguments")
     void whiteListValidateWithEmptyWhitelist(String testedValue, CustomWhiteListed whiteListed, boolean expectedIsValid) {
-        new Expectations(fieldBlacklistValidator) {{
-            domibusPropertyProvider.getProperty(FieldBlacklistValidator.WHITELIST_PROPERTY);
-            result = "^[\\w\\-\\.: @]*$";
-        }};
+
+        when(domibusPropertyProvider.getProperty(FieldBlacklistValidator.WHITELIST_PROPERTY)).thenReturn("^[\\w\\-\\.: @]*$");
 
         fieldBlacklistValidator.initialize(null);
 

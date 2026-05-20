@@ -5,8 +5,6 @@ import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.logging.cxf.DomibusLoggingEventHelperImpl;
 import eu.domibus.core.util.SoapUtil;
 import eu.domibus.core.util.xml.XMLUtilImpl;
-import mockit.Injectable;
-import mockit.integration.junit5.JMockitExtension;
 import org.apache.commons.io.IOUtils;
 import org.apache.wss4j.dom.WSConstants;
 import org.hamcrest.MatcherAssert;
@@ -18,6 +16,10 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.core.io.ClassPathResource;
 
 import javax.xml.soap.MessageFactory;
@@ -33,12 +35,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * @author Cosmin Baciu
  * @since 3.3.1
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class NonRepudiationCheckerImplTest {
 
     NonRepudiationCheckerImpl nonRepudiationChecker = new NonRepudiationCheckerImpl();
 
-    @Injectable
+    @Mock
     private DomibusPropertyProvider domibusPropertyProvider;
 
     static MessageFactory messageFactory = null;

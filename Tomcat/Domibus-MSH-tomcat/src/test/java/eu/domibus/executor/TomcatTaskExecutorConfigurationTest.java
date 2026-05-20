@@ -3,44 +3,42 @@ package eu.domibus.executor;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.executor.tomcat.TomcatTaskExecutorConfiguration;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.scheduling.quartz.SimpleThreadPoolTaskExecutor;
+
+import static org.mockito.Mockito.when;
 
 /**
  * @author Cosmin Baciu
  * @since 4.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class TomcatTaskExecutorConfigurationTest {
 
-    @Tested
+    @InjectMocks
     TomcatTaskExecutorConfiguration tomcatTaskExecutorConfiguration;
 
     @Test
-    public void simpleThreadPoolTaskExecutor(@Injectable DomibusPropertyProvider domibusPropertyProvider) {
+    public void simpleThreadPoolTaskExecutor(@Mock DomibusPropertyProvider domibusPropertyProvider) {
         int threadCount = 20;
-
-        new Expectations() {{
-            domibusPropertyProvider.getIntegerProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_TASK_EXECUTOR_THREAD_COUNT);
-            result = threadCount;
-        }};
+        when(domibusPropertyProvider.getIntegerProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_TASK_EXECUTOR_THREAD_COUNT)).thenReturn(threadCount);
 
         final SimpleThreadPoolTaskExecutor simpleThreadPoolTaskExecutor = tomcatTaskExecutorConfiguration.simpleThreadPoolTaskExecutor(domibusPropertyProvider);
         Assertions.assertEquals(threadCount, simpleThreadPoolTaskExecutor.getThreadCount());
     }
 
     @Test
-    public void simpleThreadPoolMshTaskExecutor(@Injectable DomibusPropertyProvider domibusPropertyProvider) {
+    public void simpleThreadPoolMshTaskExecutor(@Mock DomibusPropertyProvider domibusPropertyProvider) {
         int threadCount = 35;
-
-        new Expectations() {{
-            domibusPropertyProvider.getIntegerProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_TASK_EXECUTOR_THREAD_COUNT);
-            result = threadCount;
-        }};
+        when(domibusPropertyProvider.getIntegerProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_TASK_EXECUTOR_THREAD_COUNT)).thenReturn(threadCount);
 
         final SimpleThreadPoolTaskExecutor simpleThreadPoolTaskExecutor = tomcatTaskExecutorConfiguration.simpleThreadPoolMshTaskExecutor(domibusPropertyProvider);
         Assertions.assertEquals(threadCount, simpleThreadPoolTaskExecutor.getThreadCount());

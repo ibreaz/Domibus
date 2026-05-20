@@ -1,9 +1,11 @@
 package eu.domibus.common.model.configuration;
 
-import mockit.integration.junit5.JMockitExtension;
 import org.hibernate.collection.internal.PersistentSet;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.HashSet;
@@ -16,7 +18,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * @author  Joze Ritharsic
  * @since 4.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class ProcessTest {
 
     @Test
@@ -29,7 +32,7 @@ public class ProcessTest {
         Party partyThree = new Party();
         partyThree.setName("partyThree");
 
-        PersistentSet  initiatorParties = new PersistentSet();
+        PersistentSet initiatorParties = new PersistentSet();
         PersistentSet  responderParties = new PersistentSet();
         ReflectionTestUtils.setField(initiatorParties,"initialized",true);
         ReflectionTestUtils.setField(responderParties,"initialized",true);

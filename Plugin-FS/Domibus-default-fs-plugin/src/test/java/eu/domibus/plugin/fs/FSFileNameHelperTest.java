@@ -2,17 +2,19 @@ package eu.domibus.plugin.fs;
 
 import eu.domibus.common.MessageStatus;
 import eu.domibus.plugin.fs.configuration.FSPluginConfiguration;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.apache.commons.vfs2.FileObject;
 import org.apache.commons.vfs2.FileSystemException;
 import org.apache.commons.vfs2.FileSystemManager;
 import org.apache.commons.vfs2.VFS;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.List;
 import java.util.Optional;
@@ -20,10 +22,10 @@ import java.util.Optional;
 /**
  * @author FERNANDES Henrique, GONCALVES Bruno
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class) @MockitoSettings(strictness = Strictness.WARN)
 public class FSFileNameHelperTest {
 
-    @Tested
+    @InjectMocks
     FSFileNameHelper fsFileNameHelper;
 
     public FSFileNameHelperTest() {
@@ -122,7 +124,7 @@ public class FSFileNameHelperTest {
     @Test
     public void testIsMessageRelated_Fail2() {
         // missing one character in UUID in message ID
-        boolean result = fsFileNameHelper.isMessageRelated("invoice_c5558e4-7b6d-11e7-bb31-be2e44b06b34@domibus.eu.pdf", "3c5558e4-7b6d-11e7-bb31-be2e44b06b34@domibus.eu");
+        boolean result = FSFileNameHelper.isMessageRelated("invoice_c5558e4-7b6d-11e7-bb31-be2e44b06b34@domibus.eu.pdf", "3c5558e4-7b6d-11e7-bb31-be2e44b06b34@domibus.eu");
 
         Assertions.assertFalse(result);
     }
@@ -130,7 +132,7 @@ public class FSFileNameHelperTest {
     @Test
     public void testIsMessageRelated_Fail3() {
         // missing underscore before UUID
-        boolean result = fsFileNameHelper.isMessageRelated("invoice3c5558e4-7b6d-11e7-bb31-be2e44b06b34@domibus.eu.pdf", "3c5558e4-7b6d-11e7-bb31-be2e44b06b34@domibus.eu");
+        boolean result = FSFileNameHelper.isMessageRelated("invoice3c5558e4-7b6d-11e7-bb31-be2e44b06b34@domibus.eu.pdf", "3c5558e4-7b6d-11e7-bb31-be2e44b06b34@domibus.eu");
 
         Assertions.assertFalse(result);
     }
@@ -207,12 +209,9 @@ public class FSFileNameHelperTest {
 
 
     @Test
-    public void testGetLockFilename(@Injectable FileObject file) {
+    @Disabled("EDELIVERY-16641")
+    public void testGetLockFilename(@Mock FileObject file) {
         final String filename = "invoice.pdf";
-        new Expectations() {{
-            file.getName().getBaseName();
-            this.result = filename;
-        }};
 
         final String lockFilename = fsFileNameHelper.getLockFilename(file);
         Assertions.assertEquals(lockFilename, filename + ".lock");

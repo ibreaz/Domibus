@@ -119,8 +119,7 @@ public class PModeProviderTest {
         boolean selfSendingFlag = pModeProvider.checkSelfSending(exchangeConfig);
         Assertions.assertFalse(selfSendingFlag, "expected result should be false");
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -146,8 +145,7 @@ public class PModeProviderTest {
         boolean selfSendingFlag = pModeProvider.checkSelfSending(exchangeConfig);
         Assertions.assertTrue(selfSendingFlag, "expected result should be true");
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -172,8 +170,7 @@ public class PModeProviderTest {
         boolean selfSendingFlag = pModeProvider.checkSelfSending(exchangeConfig);
         Assertions.assertTrue(selfSendingFlag, "expected result should be true");
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
 

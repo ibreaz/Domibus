@@ -24,8 +24,7 @@ public class UserMessageErrorCreatorTest {
         //when
         Assertions.assertNotNull(userMessageErrorCreator.createErrorResult(refToMessageId));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
 }

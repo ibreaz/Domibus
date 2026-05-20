@@ -300,8 +300,7 @@ class BackendMessageValidatorTest {
 
         Assertions.assertEquals(gatewayParty, from);
 
-        new Verifications() {
-        };
+        new Verifications() {{}};
 
     }
 

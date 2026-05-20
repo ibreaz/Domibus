@@ -10,38 +10,45 @@ import eu.domibus.core.alerts.model.common.EventType;
 import eu.domibus.core.alerts.service.EventService;
 import eu.domibus.core.util.JmsUtil;
 import eu.domibus.messaging.MessageConstants;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import javax.jms.Message;
 import java.util.UUID;
+
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * @author François Gautier
  * @since 5.0
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 class EArchiveNotificationDlqListenerTest {
 
-    @Tested
+    @InjectMocks
     private EArchiveNotificationDlqListener eArchiveNotificationDlqListener;
 
-    @Injectable
+    @Mock
     private DatabaseUtil databaseUtil;
 
-    @Injectable
+    @Mock
     private JmsUtil jmsUtil;
 
-    @Injectable
+    @Mock
     private DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     private EventService eventService;
 
-    @Injectable
+    @Mock
     AlertConfigurationService alertConfigurationService;
 
     private final long entityId = 1L;
@@ -49,53 +56,37 @@ class EArchiveNotificationDlqListenerTest {
     private final String batchId = UUID.randomUUID().toString();
 
     @Test
-    void onMessageExported_ok(final @Mocked Message message,
-                                     @Injectable EArchiveBatchEntity eArchiveBatch,
-                                     @Injectable AlertModuleConfiguration alertConfiguration) {
+    void onMessageExported_ok(final @Mock Message message,
+            @Mock EArchiveBatchEntity eArchiveBatch,
+            @Mock AlertModuleConfiguration alertConfiguration) {
 
-        new Expectations() {{
-            databaseUtil.getDatabaseUserName();
-            result = "test";
+        when(databaseUtil.getDatabaseUserName()).thenReturn("test");
 
-            jmsUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID);
-            result = batchId;
+        when(jmsUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID)).thenReturn(batchId);
 
-            jmsUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID);
-            result = entityId;
+        when(jmsUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID)).thenReturn(entityId);
 
-            jmsUtil.getStringPropertySafely(message, MessageConstants.NOTIFICATION_TYPE);
-            result = "EXPORTED";
-        }};
+        when(jmsUtil.getStringPropertySafely(message, MessageConstants.NOTIFICATION_TYPE)).thenReturn("EXPORTED");
 
         eArchiveNotificationDlqListener.onMessage(message);
     }
 
     @Test
-    void onMessageExported_NotificationTypeUnknown(final @Mocked Message message,
-                                                   @Injectable EArchiveBatchEntity eArchiveBatch,
-                                                   @Injectable AlertModuleConfiguration alertConfiguration
+    void onMessageExported_NotificationTypeUnknown(final @Mock Message message,
+            @Mock EArchiveBatchEntity eArchiveBatch,
+            @Mock AlertModuleConfiguration alertConfiguration
     ) {
 
-        new Expectations() {{
-            databaseUtil.getDatabaseUserName();
-            result = "test";
+        when(databaseUtil.getDatabaseUserName()).thenReturn("test");
 
-            jmsUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID);
-            result = batchId;
+        when(jmsUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID)).thenReturn(batchId);
 
-            jmsUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID);
-            result = entityId;
+        when(jmsUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID)).thenReturn(entityId);
 
-            jmsUtil.getStringPropertySafely(message, MessageConstants.NOTIFICATION_TYPE);
-            result = "UNKNOWN";
-
-        }};
+        when(jmsUtil.getStringPropertySafely(message, MessageConstants.NOTIFICATION_TYPE)).thenReturn("UNKNOWN");
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> eArchiveNotificationDlqListener.onMessage(message));
-
-        new FullVerifications() {{
-            jmsUtil.setCurrentDomainFromMessage(message);
-        }};
+        verify(jmsUtil).setCurrentDomainFromMessage(message);
 
     }
 }

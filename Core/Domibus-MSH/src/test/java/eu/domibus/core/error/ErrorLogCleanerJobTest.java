@@ -6,49 +6,50 @@ import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.scheduler.DomibusQuartzStatusService;
 import eu.domibus.api.security.AuthUtils;
 import eu.domibus.api.util.DatabaseUtil;
-import mockit.FullVerifications;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.quartz.JobExecutionContext;
+
+import static org.mockito.Mockito.verify;
 
 /**
  * @since 5.0
  * @author Catalin Enache
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class ErrorLogCleanerJobTest {
 
-    @Tested
+    @InjectMocks
     ErrorLogCleanerJob errorLogCleanerJob;
 
-    @Injectable
+    @Mock
     private ErrorLogService errorLogService;
 
-    @Injectable
+    @Mock
     private DomainService domainService;
 
-    @Injectable
+    @Mock
     private DatabaseUtil databaseUtil;
 
-    @Injectable
+    @Mock
     private DomainContextProvider domainContextProvider;
 
-    @Injectable
+    @Mock
     private AuthUtils authUtils;
 
-    @Injectable
+    @Mock
     private DomibusQuartzStatusService domibusQuartzStatusService;
 
     @Test
-    public void executeJob(@Injectable JobExecutionContext context, @Injectable Domain domain) throws  Exception {
+    public void executeJob(@Mock JobExecutionContext context, @Mock Domain domain) throws Exception {
 
         errorLogCleanerJob.executeJob(context, domain);
-
-        new FullVerifications() {{
-            errorLogService.deleteErrorLogWithoutMessageIds();
-        }};
+        verify(errorLogService).deleteErrorLogWithoutMessageIds();
     }
 }

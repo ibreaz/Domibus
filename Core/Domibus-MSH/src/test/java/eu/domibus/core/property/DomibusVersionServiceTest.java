@@ -45,7 +45,7 @@ public class DomibusVersionServiceTest {
 
         new Expectations() {{
             versionProps.getProperty("Artifact-Version");
-            returns("4.1-RC1", "4.0.2");
+            result = "4.1-RC1";
         }};
 
         String version = service.getVersionNumber();

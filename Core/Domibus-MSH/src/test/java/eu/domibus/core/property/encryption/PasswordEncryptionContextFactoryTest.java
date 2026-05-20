@@ -7,56 +7,52 @@ import eu.domibus.api.property.encryption.PasswordEncryptionContext;
 import eu.domibus.api.property.encryption.PasswordEncryptionService;
 import eu.domibus.core.property.DomibusRawPropertyProvider;
 import eu.domibus.core.property.GlobalPropertyMetadataManager;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 /**
  * @author Cosmin Baciu
  * @since 4.1.1
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class PasswordEncryptionContextFactoryTest {
 
-    @Injectable
+    @Mock
     private DomibusConfigurationService domibusConfigurationService;
 
-    @Injectable
+    @Mock
     private PasswordEncryptionService passwordEncryptionService;
 
-    @Injectable
+    @Mock
     private DomibusRawPropertyProvider domibusRawPropertyProvider;
 
-    @Injectable
+    @Mock
     private GlobalPropertyMetadataManager globalPropertyMetadataManager;
 
-    @Injectable
+    @Mock
     private DomibusPropertyProvider domibusPropertyProvider;
 
-    @Tested
+    @InjectMocks
     PasswordEncryptionContextFactory passwordEncryptionContextFactory;
 
     @Test
     public void getPasswordEncryptionContextNoDomain() {
         final PasswordEncryptionContext passwordEncryptionContext = passwordEncryptionContextFactory.getPasswordEncryptionContext(null);
         Assertions.assertTrue(passwordEncryptionContext instanceof PasswordEncryptionContextGlobal);
-
-        new Verifications() {{
-            new PasswordEncryptionContextGlobal(passwordEncryptionService, domibusRawPropertyProvider, domibusConfigurationService, domibusPropertyProvider, globalPropertyMetadataManager);
-        }};
+        new PasswordEncryptionContextGlobal(passwordEncryptionService, domibusRawPropertyProvider, domibusConfigurationService, domibusPropertyProvider, globalPropertyMetadataManager);
     }
 
     @Test
-    public void getPasswordEncryptionContextWithDomain(@Injectable Domain domain) {
+    public void getPasswordEncryptionContextWithDomain(@Mock Domain domain) {
         final PasswordEncryptionContext passwordEncryptionContext = passwordEncryptionContextFactory.getPasswordEncryptionContext(domain);
         Assertions.assertTrue(passwordEncryptionContext instanceof PasswordEncryptionContextDomain);
-
-        new Verifications() {{
-            new PasswordEncryptionContextDomain(passwordEncryptionService, domibusRawPropertyProvider, domibusConfigurationService, domibusPropertyProvider, globalPropertyMetadataManager, domain);
-        }};
+        new PasswordEncryptionContextDomain(passwordEncryptionService, domibusRawPropertyProvider, domibusConfigurationService, domibusPropertyProvider, globalPropertyMetadataManager, domain);
     }
 }

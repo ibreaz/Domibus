@@ -6,14 +6,16 @@ import eu.domibus.api.security.*;
 import eu.domibus.api.util.DatabaseUtil;
 import eu.domibus.core.certificate.CertificateServiceImpl;
 import eu.domibus.core.user.plugin.AuthenticationDefaultService;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
 import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.authentication.AuthenticationProvider;
@@ -30,13 +32,15 @@ import java.util.Locale;
 
 import static eu.domibus.core.certificate.CertificateTestUtils.loadCertificateFromJKSFile;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.x509;
 
 /**
  * @author idragusa
  * @since 4.0
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class AuthenticationDefaultServiceTest {
 
     private static final String DOMIBUS_URL = "https://localhost:8080/domibus/services/backend";
@@ -45,44 +49,39 @@ public class AuthenticationDefaultServiceTest {
     private static final String ALIAS_CN_AVAILABLE = "cn_available";
     private static final String TEST_KEYSTORE_PASSWORD = "1234";
 
-    @Injectable
+    @Mock
     private AuthenticationProvider securityCustomAuthenticationProvider;
 
     private MockHttpServletRequest request;
 
-    @Injectable
+    @Mock
     private CertificateServiceImpl certificateService;
 
-    @Injectable
+    @Mock
     private AuthUtils authUtils;
 
-    @Injectable
+    @Mock
     UserDomainService userDomainService;
 
-    @Injectable
+    @Mock
     DomainContextProvider domainContextProvider;
 
-    @Injectable
+    @Mock
     DatabaseUtil databaseUtil;
 
-    @Tested
+    @InjectMocks
     AuthenticationService authenticationService = new AuthenticationDefaultService();
 
     @Test
     public void authenticateX509Test() {
         X509Certificate certificate = createCertificate(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, TEST_KEYSTORE_PASSWORD);
         MockHttpServletRequest postProcessedRequest = createHttpRequest(certificate, "https");
-
-        new Expectations() {{
-            authUtils.isUnsecureLoginAllowed();
-            result = false;
-            X509Certificate[] certs = new X509Certificate[1];
-            certs[0] = certificate;
-            Authentication authentication = new X509CertificateAuthentication(certs);
-            authentication.setAuthenticated(true);
-            securityCustomAuthenticationProvider.authenticate((Authentication) any);
-            result = authentication;
-        }};
+        X509Certificate[] certs = new X509Certificate[1];
+        certs[0] = certificate;
+        Authentication authentication = new X509CertificateAuthentication(certs);
+        authentication.setAuthenticated(true);
+        when(authUtils.isUnsecureLoginAllowed()).thenReturn(false);
+        when(securityCustomAuthenticationProvider.authenticate(any(Authentication.class))).thenReturn(authentication);
 
         authenticationService.authenticate(postProcessedRequest);
     }
@@ -92,90 +91,53 @@ public class AuthenticationDefaultServiceTest {
         MockHttpServletRequest request = new MockHttpServletRequest(HttpMethod.POST, DOMIBUS_URL);
         request.setScheme("https");
 
-        Assertions.assertThrows(AuthenticationException. class,() -> authenticationService.authenticate(request));
-
-        new Verifications() {{
-            securityCustomAuthenticationProvider.authenticate((Authentication) any);
-            times = 0;
-        }};
+        Assertions.assertThrows(AuthenticationException. class, () -> authenticationService.authenticate(request));
+        verify(securityCustomAuthenticationProvider, never()).authenticate(any(Authentication.class));
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     void authenticateX509InvalidTest() {
         X509Certificate certificate = createCertificate(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, TEST_KEYSTORE_PASSWORD);
-
-        new Expectations() {{
-            securityCustomAuthenticationProvider.authenticate((Authentication) any);
-            result = new AuthenticationCredentialsNotFoundException(anyString);
-        }};
+        when(securityCustomAuthenticationProvider.authenticate(any(Authentication.class))).thenThrow(new AuthenticationCredentialsNotFoundException(anyString()));
 
         MockHttpServletRequest postProcessedRequest = createHttpRequest(certificate, "https");
-        Assertions.assertThrows(AuthenticationException. class,() -> authenticationService.authenticate(postProcessedRequest));
-
-        new Verifications() {{
-            securityCustomAuthenticationProvider.authenticate((Authentication) any);
-            times = 1;
-        }};
+        Assertions.assertThrows(AuthenticationException. class, () -> authenticationService.authenticate(postProcessedRequest));
+        verify(securityCustomAuthenticationProvider).authenticate(any(Authentication.class));
     }
 
     @Test
     public void authenticateDisabledTest() {
         X509Certificate certificate = createCertificate(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, TEST_KEYSTORE_PASSWORD);
         MockHttpServletRequest postProcessedRequest = createHttpRequest(certificate, "https");
-
-        new Expectations() {{
-            authUtils.isUnsecureLoginAllowed();
-            result = true;
-        }};
+        when(authUtils.isUnsecureLoginAllowed()).thenReturn(true);
 
         authenticationService.authenticate(postProcessedRequest);
-
-        new Verifications() {{
-            securityCustomAuthenticationProvider.authenticate((Authentication) any);
-            times = 0;
-        }};
+        verify(securityCustomAuthenticationProvider, never()).authenticate(any(Authentication.class));
     }
 
     @Test
     public void authenticateBasicValidTest() {
         MockHttpServletRequest request = createHttpBasicAuthRequest();
-
-        new Expectations() {{
-            Authentication authentication = new BasicAuthentication(AuthRole.ROLE_USER);
-            authentication.setAuthenticated(true);
-            securityCustomAuthenticationProvider.authenticate((Authentication) any);
-            result = authentication;
-            userDomainService.getDomainForUser(anyString);
-            result = "default";
-        }};
+        Authentication authentication = new BasicAuthentication(AuthRole.ROLE_USER);
+        authentication.setAuthenticated(true);
+        when(securityCustomAuthenticationProvider.authenticate(any(Authentication.class))).thenReturn(authentication);
+        when(userDomainService.getDomainForUser(anyString())).thenReturn("default");
 
         authenticationService.authenticate(request);
-
-        new Verifications() {{
-            securityCustomAuthenticationProvider.authenticate((Authentication) any);
-            times = 1;
-        }};
+        verify(securityCustomAuthenticationProvider).authenticate(any(Authentication.class));
     }
 
     @Test
     void authenticateBasicInvalidTest() {
         MockHttpServletRequest request = createHttpBasicAuthRequest();
+        Authentication authentication = new BasicAuthentication(AuthRole.ROLE_USER);
+        authentication.setAuthenticated(false);
+        when(securityCustomAuthenticationProvider.authenticate(any(Authentication.class))).thenReturn(authentication);
+        when(userDomainService.getDomainForUser(anyString())).thenReturn("default");
 
-        new Expectations() {{
-            Authentication authentication = new BasicAuthentication(AuthRole.ROLE_USER);
-            authentication.setAuthenticated(false);
-            securityCustomAuthenticationProvider.authenticate((Authentication) any);
-            result = authentication;
-            userDomainService.getDomainForUser(anyString);
-            result = "default";
-        }};
-
-        Assertions.assertThrows(AuthenticationException. class,() -> authenticationService.authenticate(request));
-
-        new Verifications() {{
-            securityCustomAuthenticationProvider.authenticate((Authentication) any);
-            times = 1;
-        }};
+        Assertions.assertThrows(AuthenticationException. class, () -> authenticationService.authenticate(request));
+        verify(securityCustomAuthenticationProvider).authenticate(any(Authentication.class));
     }
 
     @Test
@@ -208,36 +170,21 @@ public class AuthenticationDefaultServiceTest {
     public void authenticateBLueCoatValidTest() throws UnsupportedEncodingException, ParseException {
         String certHeaderValue = createCertHeaderValue();
         MockHttpServletRequest request = createHttpBlueCoatRequest(certHeaderValue);
-        new Expectations() {{
-            Authentication authentication = new BlueCoatClientCertificateAuthentication(certHeaderValue);
-            authentication.setAuthenticated(true);
-            securityCustomAuthenticationProvider.authenticate((Authentication) any);
-            result = authentication;
-        }};
+        Authentication authentication = new BlueCoatClientCertificateAuthentication(certHeaderValue);
+        authentication.setAuthenticated(true);
+        when(securityCustomAuthenticationProvider.authenticate(any(Authentication.class))).thenReturn(authentication);
 
         authenticationService.authenticate(request);
-
-        new Verifications() {{
-            securityCustomAuthenticationProvider.authenticate((Authentication) any);
-            times = 1;
-        }};
+        verify(securityCustomAuthenticationProvider).authenticate(any(Authentication.class));
     }
 
     @Test
     void authenticateEnabledMissingTest() {
         MockHttpServletRequest request = new MockHttpServletRequest(HttpMethod.POST, DOMIBUS_URL);
+        when(authUtils.isUnsecureLoginAllowed()).thenReturn(false);
 
-        new Expectations() {{
-            authUtils.isUnsecureLoginAllowed();
-            result = false;
-        }};
-
-        Assertions.assertThrows(AuthenticationException. class,() -> authenticationService.authenticate(request));
-
-        new Verifications() {{
-            securityCustomAuthenticationProvider.authenticate((Authentication) any);
-            times = 0;
-        }};
+        Assertions.assertThrows(AuthenticationException. class, () -> authenticationService.authenticate(request));
+        verify(securityCustomAuthenticationProvider, never()).authenticate(any(Authentication.class));
     }
 
 

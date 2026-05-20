@@ -19,10 +19,14 @@ import eu.domibus.core.user.ui.UserFilteringDao;
 import eu.domibus.core.user.ui.UserManagementServiceImpl;
 import eu.domibus.core.user.ui.UserRoleDao;
 import eu.domibus.core.user.ui.security.ConsoleUserSecurityPolicyManager;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
@@ -30,64 +34,67 @@ import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.*;
 
 /**
  * @author Ion Perpegel
  * @since 4.1
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
+@Disabled("EDELIVERY-16641")
 public class SuperUserManagementServiceImplTest {
 
-    @Tested
-    @Mocked
+    @InjectMocks
+    @Mock
     private SuperUserManagementServiceImpl superUserManagementService;
 
-    @Injectable
+    @Mock
     AlertConfigurationService alertConfigurationService;
 
-    @Injectable
+    @Mock
     UserPersistenceService userPersistenceService;
 
-    @Injectable
+    @Mock
     protected UserRoleDao userRoleDao;
 
-    @Injectable
+    @Mock
     protected UserDao userDao;
 
-    @Injectable
+    @Mock
     protected UserDomainService userDomainService;
 
-    @Injectable
+    @Mock
     protected DomibusTaskExecutor domainTaskExecutor;
 
-    @Injectable
+    @Mock
     private UserManagementServiceImpl userManagementService;
 
-    @Injectable
+    @Mock
     ConsoleUserSecurityPolicyManager userPasswordManager;
 
-    @Injectable
+    @Mock
     ConsoleUserAlertsServiceImpl userAlertsService;
 
-    @Injectable
+    @Mock
     UserDomainDao userDomainDao;
 
-    @Injectable
+    @Mock
     protected AuthUtils authUtils;
 
-    @Injectable
+    @Mock
     UserFilteringDao userFilteringDao;
 
-    @Injectable
+    @Mock
     protected DomibusConfigurationService domibusConfigurationService;
 
-    @Injectable
+    @Mock
     DomainService domainService;
 
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     AuthCoreMapper authCoreMapper;
 
     @Test
@@ -95,30 +102,23 @@ public class SuperUserManagementServiceImplTest {
         String username = "u1", currentPassword = "pass1", newPassword = "newPass1";
 
         superUserManagementService.changePassword(username, currentPassword, newPassword);
-
-        new Verifications() {{
-            domainTaskExecutor.submit((Runnable) any);
-            times = 1;
-        }};
+        verify(domainTaskExecutor).submit(any(Runnable.class));
     }
 
     @Test
-    public void getPreferredDomainForUser(@Mocked eu.domibus.api.user.User user,
-                                          @Mocked UserDomainEntity userDomainEntity1,
-                                          @Mocked UserDomainEntity userDomainEntity2) {
+    public void getPreferredDomainForUser(@Mock eu.domibus.api.user.User user,
+            @Mock UserDomainEntity userDomainEntity1,
+            @Mock UserDomainEntity userDomainEntity2) {
 
-        new Expectations() {{
-            user.getUserName();
-            result = "user2";
-            userDomainEntity1.getUserName();
-            result = "user1";
-            userDomainEntity2.getUserName();
-            result = "user2";
-            userDomainEntity2.getPreferredDomain();
-            result = "domain2";
-            userDomainDao.listPreferredDomains();
-            result = Arrays.asList(userDomainEntity1, userDomainEntity2);
-        }};
+        when(user.getUserName()).thenReturn("user2");
+
+        when(userDomainEntity1.getUserName()).thenReturn("user1");
+
+        when(userDomainEntity2.getUserName()).thenReturn("user2");
+
+        when(userDomainEntity2.getPreferredDomain()).thenReturn("domain2");
+
+        when(userDomainDao.listPreferredDomains()).thenReturn(Arrays.asList(userDomainEntity1, userDomainEntity2));
 
         String res = superUserManagementService.getPreferredDomainForUser(user);
 

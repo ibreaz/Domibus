@@ -726,8 +726,7 @@ public class MessageUtilTest {
 
         assertThat(messageUtil.getAttribute(referenceNode, attributeName), is(RESULT));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -741,8 +740,7 @@ public class MessageUtilTest {
 
         assertNull(messageUtil.getAttribute(referenceNode, attributeName));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -759,8 +757,7 @@ public class MessageUtilTest {
 
         messageUtil.getAttribute(referenceNode, attributeName);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -806,8 +803,7 @@ public class MessageUtilTest {
 
         assertThat(messageUtil.getNonRepudiationInformationFromReceipt(receiptNode), is(NON_REPUDIATION_INFORMATION));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -821,8 +817,7 @@ public class MessageUtilTest {
 
         assertNull(messageUtil.getNonRepudiationInformationFromReceipt(receiptNode));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -838,8 +833,7 @@ public class MessageUtilTest {
 
         Assertions.assertThrows(SOAPException.class, () -> messageUtil.getNonRepudiationInformationFromReceipt(receiptNode));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -855,8 +849,7 @@ public class MessageUtilTest {
 
         assertThat(messageUtil.getUserMessageFromReceipt(receiptNode), is(USER_MESSAGE));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -869,8 +862,7 @@ public class MessageUtilTest {
 
         assertNull(messageUtil.getUserMessageFromReceipt(receiptNode));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -886,8 +878,7 @@ public class MessageUtilTest {
 
         Assertions.assertThrows(SOAPException.class, () -> messageUtil.getUserMessageFromReceipt(receiptNode));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -903,8 +894,7 @@ public class MessageUtilTest {
         }};
 
         assertNotNull(messageUtil.createPullRequest(signalNode));
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -917,8 +907,7 @@ public class MessageUtilTest {
         }};
 
         assertNull(messageUtil.createPullRequest(signalNode));
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -946,8 +935,7 @@ public class MessageUtilTest {
 
         assertNotNull(messageUtil.createMessageInfo(signalNode));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -959,8 +947,7 @@ public class MessageUtilTest {
         }};
 
         assertNull(messageUtil.createMessageInfo(signalNode));
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -1003,8 +990,7 @@ public class MessageUtilTest {
 
         assertNull(messageUtil.getMessageFragment(soapMessage));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -1024,8 +1010,7 @@ public class MessageUtilTest {
             // Nothing to check
         }
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -1039,8 +1024,7 @@ public class MessageUtilTest {
 
         assertThrows(MessagingException.class, () -> messageUtil.getMessage(request));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
 
     }
 
@@ -1055,8 +1039,7 @@ public class MessageUtilTest {
 
         assertNotNull(messageUtil.getMessage(request));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
 

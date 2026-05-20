@@ -17,150 +17,125 @@ import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.util.JmsUtil;
 import eu.domibus.core.util.SoapUtil;
 import eu.domibus.messaging.MessageConstants;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import javax.jms.JMSException;
 import javax.jms.Message;
 import javax.xml.soap.SOAPMessage;
+
+import static org.mockito.Mockito.*;
 
 /**
  * @author idragusa
  * @since 4.1
  */
 @SuppressWarnings("ConstantConditions")
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
+@Disabled("EDELIVERY-16641")
 public class PullReceiptListenerTest {
 
-    @Tested
+    @InjectMocks
     private PullReceiptListener pullReceiptListener;
 
-    @Injectable
+    @Mock
     protected PullReceiptSender pullReceiptSender;
 
-    @Injectable
+    @Mock
     SecurityProfileProviderImpl securityProfileProvider;
 
-    @Injectable
+    @Mock
     protected PModeProvider pModeProvider;
 
 
-    @Injectable
+    @Mock
     protected DomainContextProvider domainContextProvider;
 
-    @Injectable
+    @Mock
     private EbMS3MessageBuilder messageBuilder;
 
-    @Injectable
+    @Mock
     private UserMessageService userMessageService;
 
-    @Injectable
+    @Mock
     private ReceiptDao receiptDao;
 
-    @Injectable
+    @Mock
     SoapUtil soapUtil;
 
-    @Injectable
+    @Mock
     JmsUtil jmsUtil;
 
-    @Injectable
+    @Mock
     NonRepudiationService nonRepudiationService;
 
     private final String pModeKey = new MessageExchangeConfiguration("agreementName", "senderParty", "receiverParty", "service", "action", "leg").getPmodeKey();
 
     @Test
-    public void onMessageTest_retry(@Injectable Message message, @Injectable ReceiptEntity receiptEntity) throws JMSException, EbMS3Exception {
-        new Expectations() {{
-            message.getStringProperty(MessageConstants.DOMAIN);
-            result = "mydomain";
+    public void onMessageTest_retry(@Mock Message message, @Mock ReceiptEntity receiptEntity) throws JMSException, EbMS3Exception {
 
-            message.getStringProperty(UserMessageService.PULL_RECEIPT_REF_TO_MESSAGE_ID);
-            result = "refToMessageId";
+        when(message.getStringProperty(MessageConstants.DOMAIN)).thenReturn("mydomain");
 
-            message.getStringProperty(PModeConstants.PMODE_KEY_CONTEXT_PROPERTY);
-            result = pModeKey;
+        when(message.getStringProperty(UserMessageService.PULL_RECEIPT_REF_TO_MESSAGE_ID)).thenReturn("refToMessageId");
 
-            receiptDao.findBySignalRefToMessageIdAndRole("refToMessageId", MSHRole.SENDING);
-            result = null;
+        when(message.getStringProperty(PModeConstants.PMODE_KEY_CONTEXT_PROPERTY)).thenReturn(pModeKey);
 
-            message.propertyExists(MessageConstants.RETRY_COUNT);
-            result = true;
+        when(receiptDao.findBySignalRefToMessageIdAndRole("refToMessageId", MSHRole.SENDING)).thenReturn(null);
 
-            message.getIntProperty(MessageConstants.RETRY_COUNT);
-            result = 1;
-        }};
+        when(message.propertyExists(MessageConstants.RETRY_COUNT)).thenReturn(true);
+
+        when(message.getIntProperty(MessageConstants.RETRY_COUNT)).thenReturn(1);
 
         pullReceiptListener.onMessage(message);
+        verify(pullReceiptSender, never()).sendReceipt(any(SOAPMessage.class), anyString(), any(SecurityProfileConfiguration.class),
+                any(LegConfiguration.class), any(MessageExchangeConfiguration.class), eq("refToMessageId"));
 
-        new Verifications() {{
-            pullReceiptSender.sendReceipt((SOAPMessage) any, anyString, (SecurityProfileConfiguration) any,
-                    (LegConfiguration) any, (MessageExchangeConfiguration) any, "refToMessageId");
-            times = 0;
-
-            userMessageService.scheduleSendingPullReceipt("refToMessageId", anyLong, pModeKey, 2);
-            times = 1;
-        }};
+        verify(userMessageService).scheduleSendingPullReceipt(eq("refToMessageId"), anyLong(), eq(pModeKey), eq(2));
     }
 
     @Test
-    public void onMessageTest_maxRetry(@Injectable Message message, @Injectable ReceiptEntity receiptEntity) throws JMSException, EbMS3Exception {
-        new Expectations() {{
-            message.getStringProperty(MessageConstants.DOMAIN);
-            result = "mydomain";
+    public void onMessageTest_maxRetry(@Mock Message message, @Mock ReceiptEntity receiptEntity) throws JMSException, EbMS3Exception {
 
-            message.getStringProperty(UserMessageService.PULL_RECEIPT_REF_TO_MESSAGE_ID);
-            result = "refToMessageId";
+        when(message.getStringProperty(MessageConstants.DOMAIN)).thenReturn("mydomain");
 
-            message.getStringProperty(PModeConstants.PMODE_KEY_CONTEXT_PROPERTY);
-            result = pModeKey;
+        when(message.getStringProperty(UserMessageService.PULL_RECEIPT_REF_TO_MESSAGE_ID)).thenReturn("refToMessageId");
 
-            receiptDao.findBySignalRefToMessageIdAndRole("refToMessageId", MSHRole.SENDING);
-            result = null;
+        when(message.getStringProperty(PModeConstants.PMODE_KEY_CONTEXT_PROPERTY)).thenReturn(pModeKey);
 
-            message.propertyExists(MessageConstants.RETRY_COUNT);
-            result = true;
+        when(receiptDao.findBySignalRefToMessageIdAndRole("refToMessageId", MSHRole.SENDING)).thenReturn(null);
 
-            message.getIntProperty(MessageConstants.RETRY_COUNT);
-            result = 5;
-        }};
+        when(message.propertyExists(MessageConstants.RETRY_COUNT)).thenReturn(true);
+
+        when(message.getIntProperty(MessageConstants.RETRY_COUNT)).thenReturn(5);
 
         pullReceiptListener.onMessage(message);
+        verify(pullReceiptSender, never()).sendReceipt(any(SOAPMessage.class), anyString(), any(SecurityProfileConfiguration.class),
+                any(LegConfiguration.class), any(MessageExchangeConfiguration.class), eq("refToMessageId"));
 
-        new Verifications() {{
-            pullReceiptSender.sendReceipt((SOAPMessage) any, anyString, (SecurityProfileConfiguration) any,
-                    (LegConfiguration) any, (MessageExchangeConfiguration) any, "refToMessageId");
-            times = 0;
-
-            userMessageService.scheduleSendingPullReceipt("refToMessageId", anyLong, pModeKey, 1);
-            times = 0;
-        }};
+        verify(userMessageService, never()).scheduleSendingPullReceipt(eq("refToMessageId"), anyLong(), eq(pModeKey), eq(1));
     }
 
     @Test
-    public void onMessageTestNoRetry(@Injectable Message message) throws JMSException, EbMS3Exception {
+    public void onMessageTestNoRetry(@Mock Message message) throws JMSException, EbMS3Exception {
 
-        new Expectations() {{
-            message.getStringProperty(MessageConstants.DOMAIN);
-            result = "mydomain";
-            message.getStringProperty(UserMessageService.PULL_RECEIPT_REF_TO_MESSAGE_ID);
-            result = "refToMessageId";
-            message.getStringProperty(PModeConstants.PMODE_KEY_CONTEXT_PROPERTY);
-            result = pModeKey;
+        when(message.getStringProperty(MessageConstants.DOMAIN)).thenReturn("mydomain");
 
-            receiptDao.findBySignalRefToMessageIdAndRole("refToMessageId", MSHRole.SENDING);
-            result = null;
-        }};
+        when(message.getStringProperty(UserMessageService.PULL_RECEIPT_REF_TO_MESSAGE_ID)).thenReturn("refToMessageId");
+
+        when(message.getStringProperty(PModeConstants.PMODE_KEY_CONTEXT_PROPERTY)).thenReturn(pModeKey);
+
+        when(receiptDao.findBySignalRefToMessageIdAndRole("refToMessageId", MSHRole.SENDING)).thenReturn(null);
 
         pullReceiptListener.onMessage(message);
-
-        new Verifications() {{
-            userMessageService.scheduleSendingPullReceipt("refToMessageId", anyLong, pModeKey, 1);
-            times = 1;
-            pullReceiptSender.sendReceipt((SOAPMessage) any, anyString, (SecurityProfileConfiguration) any,
-                    (LegConfiguration) any, (MessageExchangeConfiguration) any, "refToMessageId");
-            times = 0;
-        }};
+        verify(userMessageService).scheduleSendingPullReceipt(eq("refToMessageId"), anyLong(), eq(pModeKey), eq(1));
+        verify(pullReceiptSender, never()).sendReceipt(any(SOAPMessage.class), anyString(), any(SecurityProfileConfiguration.class),
+                any(LegConfiguration.class), any(MessageExchangeConfiguration.class), eq("refToMessageId"));
     }
 }

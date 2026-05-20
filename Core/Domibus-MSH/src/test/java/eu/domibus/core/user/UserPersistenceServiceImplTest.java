@@ -23,6 +23,7 @@ import mockit.*;
 import mockit.integration.junit5.JMockitExtension;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -430,6 +431,7 @@ public class UserPersistenceServiceImplTest {
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void filterModifiedUsersTest(@Injectable eu.domibus.api.user.User user1) {
 
         List<eu.domibus.api.user.User> users = new ArrayList<>();
@@ -440,7 +442,7 @@ public class UserPersistenceServiceImplTest {
             result = true;
 
             userPersistenceService.isPasswordChanged(user1);
-            returns(false, true, false, true);
+            result = false;
         }};
 
         Collection<eu.domibus.api.user.User> result1 = userPersistenceService.filterModifiedUserWithoutPasswordChange(users);

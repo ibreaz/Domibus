@@ -6,49 +6,50 @@ import eu.domibus.api.scheduler.DomibusQuartzStatusService;
 import eu.domibus.api.util.DatabaseUtil;
 import eu.domibus.core.alerts.service.AlertService;
 import eu.domibus.core.alerts.service.EventService;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.quartz.JobExecutionContext;
+
+import static org.mockito.Mockito.verify;
 
 /**
  * @author Soumya Chandran
  * @since 4.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class AlertCleanerSuperJobTest {
-    @Tested
+    @InjectMocks
     AlertCleanerSuperJob alertCleanerSuperJob;
 
-    @Injectable
+    @Mock
     private AlertService alertService;
 
-    @Injectable
+    @Mock
     private EventService eventService;
 
-    @Injectable
+    @Mock
     private DomainService domainService;
 
-    @Injectable
+    @Mock
     private DatabaseUtil databaseUtil;
 
-    @Injectable
+    @Mock
     private DomainContextProvider domainContextProvider;
 
-    @Injectable
+    @Mock
     private DomibusQuartzStatusService domibusQuartzStatusService;
 
     @Test
-    public void executeJob(@Injectable JobExecutionContext context) {
+    public void executeJob(@Mock JobExecutionContext context) {
 
         alertCleanerSuperJob.executeJob(context);
-
-        new Verifications() {{
-            alertService.cleanAlerts();
-            eventService.cleanEvents();
-        }};
+        verify(alertService).cleanAlerts();
+        verify(eventService).cleanEvents();
     }
 }

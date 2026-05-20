@@ -2,41 +2,44 @@ package eu.domibus.plugin.fs.worker;
 
 import eu.domibus.ext.services.DomainContextExtService;
 import eu.domibus.ext.services.DomainExtService;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.VerificationsInOrder;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.quartz.JobExecutionContext;
 
 import java.util.function.BooleanSupplier;
 
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.any;
+
 /**
  * @author FERNANDES Henrique, GONCALVES Bruno
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class) @MockitoSettings(strictness = Strictness.WARN)
 public class FSSendMessagesWorkerTest {
 
-    @Injectable
+    @Mock
     private FSSendMessagesService sendMessagesService;
 
-    @Injectable
+    @Mock
     private DomainExtService domainExtService;
 
-    @Injectable
+    @Mock
     private DomainContextExtService domainContextExtService;
 
-    @Tested
+    @InjectMocks
     private FSSendMessagesWorker sendMessagesWorker;
 
     @Test
-    public void testExecuteJob(@Injectable final JobExecutionContext context) {
+    public void testExecuteJob(@Mock final JobExecutionContext context) {
         sendMessagesWorker.executeJob(context, null);
-
-        new VerificationsInOrder(){{
-            sendMessagesService.sendMessages((BooleanSupplier)any);
-        }};
+        InOrder inOrder = inOrder(sendMessagesService);
+        inOrder.verify(sendMessagesService).sendMessages(any(BooleanSupplier.class));
     }
 
 }

@@ -80,8 +80,7 @@ public class WSPluginMessageBuilderTest {
 
         assertEquals(MessageStatusChange.class, jaxbElement.getClass());
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -98,8 +97,7 @@ public class WSPluginMessageBuilderTest {
 
         assertEquals(SendSuccess.class, jaxbElement.getClass());
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -116,8 +114,7 @@ public class WSPluginMessageBuilderTest {
 
         assertEquals(DeleteBatch.class, jaxbElement.getClass());
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     public void getJaxbElement_delete(@Injectable WSBackendMessageLogEntity messageLogEntity) {
@@ -133,8 +130,7 @@ public class WSPluginMessageBuilderTest {
 
         assertEquals(Delete.class, jaxbElement.getClass());
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -151,8 +147,7 @@ public class WSPluginMessageBuilderTest {
 
         assertEquals(ReceiveSuccess.class, jaxbElement.getClass());
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -169,8 +164,7 @@ public class WSPluginMessageBuilderTest {
 
         assertEquals(ReceiveFailure.class, jaxbElement.getClass());
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -187,8 +181,7 @@ public class WSPluginMessageBuilderTest {
 
         assertEquals(SendFailure.class, jaxbElement.getClass());
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -199,8 +192,7 @@ public class WSPluginMessageBuilderTest {
         }};
         SendSuccess sendSuccess = wsPluginMessageBuilder.getSendSuccess(messageLogEntity);
         assertEquals(MESSAGE_ID, sendSuccess.getMessageID());
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -211,8 +203,7 @@ public class WSPluginMessageBuilderTest {
         }};
         Delete delete = wsPluginMessageBuilder.getDelete(messageLogEntity);
         assertEquals(MESSAGE_ID, delete.getMessageID());
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -223,8 +214,7 @@ public class WSPluginMessageBuilderTest {
         }};
         DeleteBatch sendSuccess = wsPluginMessageBuilder.getDeleteBatch(messageLogEntity);
         assertEquals(MESSAGE_ID, sendSuccess.getMessageIds().get(0));
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -244,8 +234,7 @@ public class WSPluginMessageBuilderTest {
         }};
         SendFailure sendFailure = wsPluginMessageBuilder.getSendFailure(messageLogEntity);
         assertEquals(MESSAGE_ID, sendFailure.getMessageID());
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -263,8 +252,7 @@ public class WSPluginMessageBuilderTest {
 
         Assertions.assertThrows(WSPluginException. class,() -> wsPluginMessageBuilder.buildSOAPMessageSubmit(messageLogEntity));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -275,8 +263,7 @@ public class WSPluginMessageBuilderTest {
         }};
         ReceiveFailure sendFailure = wsPluginMessageBuilder.getReceiveFailure(messageLogEntity);
         assertEquals(MESSAGE_ID, sendFailure.getMessageID());
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -287,8 +274,7 @@ public class WSPluginMessageBuilderTest {
         }};
         ReceiveSuccess sendFailure = wsPluginMessageBuilder.getReceiveSuccess(messageLogEntity);
         assertEquals(MESSAGE_ID, sendFailure.getMessageID());
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -302,8 +288,7 @@ public class WSPluginMessageBuilderTest {
         }};
         wsPluginMessageBuilder.fillInfoPartsForLargeFiles(submitMessage, userMessage);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -317,8 +302,7 @@ public class WSPluginMessageBuilderTest {
         }};
         wsPluginMessageBuilder.fillInfoPartsForLargeFiles(submitMessage, userMessage);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -332,8 +316,7 @@ public class WSPluginMessageBuilderTest {
         }};
         wsPluginMessageBuilder.fillInfoPartsForLargeFiles(submitMessage, userMessage);
 
-        new FullVerifications(wsPluginMessageBuilder) {
-        };
+        new FullVerifications(wsPluginMessageBuilder) {{}};
     }
 
     @Test
@@ -347,8 +330,7 @@ public class WSPluginMessageBuilderTest {
         }};
         wsPluginMessageBuilder.fillInfoPartsForLargeFiles(submitMessage, userMessage);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -369,8 +351,7 @@ public class WSPluginMessageBuilderTest {
 
         wsPluginMessageBuilder.fillInfoPartsForLargeFiles(submitMessage, userMessage);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -436,8 +417,7 @@ public class WSPluginMessageBuilderTest {
         }};
         wsPluginMessageBuilder.fillInfoPart(submitMessage, partInfo);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
 
         assertEquals(1, largePayloadTypes.size());
         assertEquals(dataHandler, largePayloadTypes.get(0).getValue());
@@ -456,8 +436,7 @@ public class WSPluginMessageBuilderTest {
         }};
         String anyPropertyValue = wsPluginMessageBuilder.getAnyPropertyValue(extPartInfo, mimeType);
         assertNull(anyPropertyValue);
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -482,8 +461,7 @@ public class WSPluginMessageBuilderTest {
         }};
         String anyPropertyValue = wsPluginMessageBuilder.getAnyPropertyValue(extPartInfo, MIME_TYPE);
         assertEquals(VALUE_FOUND, anyPropertyValue);
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -540,8 +518,7 @@ public class WSPluginMessageBuilderTest {
 
         Assertions.assertThrows(WSPluginException. class,() -> wsPluginMessageBuilder.createSOAPMessage(sendSuccess, null));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
 
     }
 

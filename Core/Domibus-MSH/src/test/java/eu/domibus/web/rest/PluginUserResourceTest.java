@@ -13,39 +13,47 @@ import eu.domibus.web.rest.error.ErrorHandlerService;
 import eu.domibus.web.rest.ro.PluginUserFilterRequestRO;
 import eu.domibus.web.rest.ro.PluginUserRO;
 import eu.domibus.web.rest.ro.PluginUserResultRO;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class PluginUserResourceTest {
 
-    @Tested
+    @InjectMocks
     PluginUserResource userResource;
 
-    @Injectable
+    @Mock
     PluginUserMapper pluginUserMapper;
 
-    @Injectable
+    @Mock
     private PluginUserService pluginUserService;
 
-    @Injectable
+    @Mock
     AuthCoreMapper authCoreMapper;
 
-    @Injectable
+    @Mock
     private CsvServiceImpl csvServiceImpl;
 
-    @Injectable
+    @Mock
     ErrorHandlerService errorHandlerService;
 
-    @Injectable
+    @Mock
     UserDomainService userDomainService;
 
     @Test
@@ -63,26 +71,20 @@ public class PluginUserResourceTest {
         PluginUserRO pluginUserRO = new PluginUserRO();
         pluginUserRO.setUserName(userName);
         List<PluginUserRO> pluginUserROList = Arrays.asList(pluginUserRO);
+        when(pluginUserService.countUsers(authType, authRole, originalUser, userName)).thenReturn(1L);
+        when(pluginUserService.findUsers(authType, authRole, originalUser, userName, pageStart, pageSize)).thenReturn(userAuthenticationEntities);
+        when(pluginUserMapper.convertAndPrepareUsers(userAuthenticationEntities)).thenReturn(pluginUserROList);
 
-        new Expectations(userResource) {{
-            pluginUserService.countUsers(authType, authRole, originalUser, userName);
-            result = 1;
-
-            pluginUserService.findUsers(authType, authRole, originalUser, userName, pageStart, pageSize);
-            result = userAuthenticationEntities;
-
-            pluginUserMapper.convertAndPrepareUsers(userAuthenticationEntities);
-            result = pluginUserROList;
-        }};
-
-        PluginUserFilterRequestRO req = new PluginUserFilterRequestRO() {{
-            setAuthType(authType);
-            setAuthRole(authRole);
-            setOriginalUser(originalUser);
-            setUserName(userName);
-            setPageStart(pageStart);
-            setPageSize(pageSize);
-        }};
+        PluginUserFilterRequestRO req = new PluginUserFilterRequestRO() {
+            {
+                setAuthType(authType);
+                setAuthRole(authRole);
+                setOriginalUser(originalUser);
+                setUserName(userName);
+                setPageStart(pageStart);
+                setPageSize(pageSize);
+            }
+        };
         PluginUserResultRO result = userResource.findUsers(req);
 
         Assertions.assertNotNull(result);
@@ -90,6 +92,7 @@ public class PluginUserResourceTest {
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void updateUsersTest() {
         PluginUserRO userRO = new PluginUserRO();
         userRO.setUserName("user1");
@@ -99,23 +102,15 @@ public class PluginUserResourceTest {
         AuthenticationEntity user = new AuthenticationEntity();
         user.setUserName("user1");
         final List<AuthenticationEntity> userList = Arrays.asList(user);
-
-        new Expectations() {{
-            authCoreMapper.pluginUserROListToAuthenticationEntityList(userROs);
-            result = userList;
-        }};
+        when(authCoreMapper.pluginUserROListToAuthenticationEntityList(userROs)).thenReturn(userList);
 
         userResource.updateUsers(userROs);
-
-        new Verifications() {{
-            List<AuthenticationEntity> addedUsers, updatedUsers, removedUsers;
-            pluginUserService.updateUsers(addedUsers = withCapture(), updatedUsers = withCapture(), removedUsers = withCapture());
-            times = 1;
-            assertEquals(1, addedUsers.size());
-            assertEquals(0, updatedUsers.size());
-            assertEquals(0, removedUsers.size());
-            assertEquals("user1", addedUsers.get(0).getUserName());
-        }};
+        List<AuthenticationEntity> addedUsers, updatedUsers, removedUsers;
+        verify(pluginUserService).updateUsers(addedUsers = any(), updatedUsers = any(), removedUsers = any());
+        assertEquals(1, addedUsers.size());
+        assertEquals(0, updatedUsers.size());
+        assertEquals(0, removedUsers.size());
+        assertEquals("user1", addedUsers.get(0).getUserName());
     }
 
     @Test

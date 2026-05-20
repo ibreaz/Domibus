@@ -1,20 +1,23 @@
 package eu.domibus.core.csv.serializer;
 
 import eu.domibus.api.exceptions.DomibusCoreException;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class CsvSerializerMapTest {
 
-    @Tested
+    @InjectMocks
     CsvSerializerMap cvsSerializerMap;
 
     @Test

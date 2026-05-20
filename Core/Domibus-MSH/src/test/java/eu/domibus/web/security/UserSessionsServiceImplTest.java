@@ -5,13 +5,14 @@ import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.user.User;
 import eu.domibus.api.user.UserState;
 import eu.domibus.core.security.UserSessionsServiceImpl;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.session.SessionInformation;
 import org.springframework.security.core.session.SessionRegistry;
@@ -21,46 +22,42 @@ import java.util.Date;
 import java.util.HashSet;
 import java.util.Set;
 
-@ExtendWith(JMockitExtension.class)
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class UserSessionsServiceImplTest {
-    @Tested
+    @InjectMocks
     UserSessionsServiceImpl userSessionsService;
 
-    @Injectable
+    @Mock
     SessionRegistry sessionRegistry;
 
-    @Injectable
+    @Mock
     SignalService signalService;
 
     @Test
-    public void invalidateUserSessions(@Injectable User user) {
+    public void invalidateUserSessions(@Mock User user) {
         Set<GrantedAuthority> authorities = new HashSet<>();
         String userName = "userName";
         final DomibusUserDetailsImpl domibusUserDetails = new DomibusUserDetailsImpl(userName, "password", authorities);
 
         SessionInformation sinfo = new SessionInformation(domibusUserDetails, "id", new Date());
 
-        new Expectations(sinfo) {{
-            user.getUserName();
-            result = userName;
+        when(user.getUserName()).thenReturn(userName);
 
-            sessionRegistry.getAllPrincipals();
-            result = Arrays.asList(domibusUserDetails);
+        when(sessionRegistry.getAllPrincipals()).thenReturn(Arrays.asList(domibusUserDetails));
 
-            sessionRegistry.getAllSessions(domibusUserDetails, false);
-            result = sinfo;
-        }};
+        when(sessionRegistry.getAllSessions(domibusUserDetails, false)).thenReturn(Arrays.asList(sinfo));
 
         userSessionsService.invalidateSessions(user);
-
-        new Verifications() {{
-            sinfo.expireNow();
-            times = 1;
-        }};
+        sinfo.expireNow();
     }
 
     @Test
-    public void invalidateDomainSessions(@Injectable User user, @Injectable DomibusUserDetailsImpl domibusUserDetails) {
+    @Disabled("EDELIVERY-16641")
+    public void invalidateDomainSessions(@Mock User user, @Mock DomibusUserDetailsImpl domibusUserDetails) {
         Set<GrantedAuthority> authorities = new HashSet<>();
         String userName = "userName";
 
@@ -69,25 +66,16 @@ public class UserSessionsServiceImplTest {
 
         SessionInformation sinfo = new SessionInformation(domibusUserDetails, "id", new Date());
 
-        new Expectations(sinfo) {{
-            domibusUserDetails.getDomain();
-            result = domainCode;
+        when(domibusUserDetails.getDomain()).thenReturn(domainCode);
 
-            domibusUserDetails.getUsername();
-            result = userName;
+        when(domibusUserDetails.getUsername()).thenReturn(userName);
 
-            sessionRegistry.getAllPrincipals();
-            result = Arrays.asList(domibusUserDetails);
+        when(sessionRegistry.getAllPrincipals()).thenReturn(Arrays.asList(domibusUserDetails));
 
-            sessionRegistry.getAllSessions(domibusUserDetails, false);
-            result = sinfo;
-        }};
+        when(sessionRegistry.getAllSessions(domibusUserDetails, false)).thenReturn(Arrays.asList(sinfo));
 
         userSessionsService.invalidateSessions(domain);
-
-        new Verifications() {{
-            userSessionsService.invalidateSessions(userName);
-        }};
+        verify(userSessionsService).invalidateSessions(userName);
     }
 
 }

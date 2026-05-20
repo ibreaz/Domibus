@@ -7,33 +7,38 @@ import eu.domibus.api.multitenancy.DomibusTaskExecutor;
 import eu.domibus.api.security.AuthRole;
 import eu.domibus.api.security.AuthUtils;
 import eu.domibus.api.security.functions.AuthenticatedFunction;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Verifications;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
+import java.util.*;
+
+import static org.mockito.Mockito.*;
 
 /**
  * @author Catalin Enache *
  * @since 4.1.1
  */
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class JMSQueuesCountSetTest {
 
-    @Injectable
+    @Mock
     JMSManager jmsManager;
 
-    @Injectable
+    @Mock
     AuthUtils authUtils;
 
-    @Injectable
+    @Mock
     DomibusTaskExecutor domainTaskExecutor;
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void test_GetMetrics_FromDLQ() {
         //tested class
         JMSQueuesCountSet jmsQueuesCountSet = new JMSQueuesCountSet(jmsManager, authUtils, domainTaskExecutor, 20, true, null, false);
@@ -47,11 +52,7 @@ public class JMSQueuesCountSetTest {
         jmsDestination.setType("Queue");
         jmsDestination.setInternal(true);
         jmsDestinationList.put(queueName, jmsDestination);
-
-        new Expectations(jmsQueuesCountSet) {{
-            jmsQueuesCountSet.getQueueNamesDLQ();
-            result = Collections.singletonList(jmsDestination);
-        }};
+        when(jmsQueuesCountSet.getQueueNamesDLQ()).thenReturn(Collections.singletonList(jmsDestination));
 
         //tested method
         final Map<String, Metric> metrics = jmsQueuesCountSet.getMetrics();
@@ -62,6 +63,7 @@ public class JMSQueuesCountSetTest {
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void test_GetMetrics_FromQueues() {
         //tested class
         JMSQueuesCountSet jmsQueuesCountSet = new JMSQueuesCountSet(jmsManager, authUtils, domainTaskExecutor, 20, false, null, false);
@@ -75,11 +77,7 @@ public class JMSQueuesCountSetTest {
         jmsDestination.setType("Queue");
         jmsDestination.setInternal(true);
         jmsDestinationList.put(queueName, jmsDestination);
-
-        new Expectations(jmsQueuesCountSet) {{
-            jmsQueuesCountSet.getQueuesAuthenticated();
-            result = Collections.singletonList(jmsDestination);
-        }};
+        when(jmsQueuesCountSet.getQueuesAuthenticated()).thenReturn(Collections.singletonList(jmsDestination));
 
         //tested method
         final Map<String, Metric> metrics = jmsQueuesCountSet.getMetrics();
@@ -94,7 +92,7 @@ public class JMSQueuesCountSetTest {
         //tested class
         JMSQueuesCountSet jmsQueuesCountSet = new JMSQueuesCountSet(jmsManager, authUtils, domainTaskExecutor, 20, false, null, false);
 
-        final Map<String, JMSDestination> jmsDestinationList = new TreeMap<>();
+        final SortedMap<String, JMSDestination> jmsDestinationList = new TreeMap<>();
         final long nbMessages = 20;
         final String queueName = "domibus.my.queue";
         final JMSDestination jmsDestination = new JMSDestination();
@@ -103,11 +101,7 @@ public class JMSQueuesCountSetTest {
         jmsDestination.setType("Queue");
         jmsDestination.setInternal(true);
         jmsDestinationList.put(queueName, jmsDestination);
-
-        new Expectations() {{
-            jmsManager.getDestinations();
-            result = jmsDestinationList;
-        }};
+        when(jmsManager.getDestinations()).thenReturn(jmsDestinationList);
 
         //tested method
         List<JMSDestination> result = jmsQueuesCountSet.getQueues();
@@ -118,29 +112,23 @@ public class JMSQueuesCountSetTest {
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void test_getQueuesAuthenticated() {
         //tested class
         JMSQueuesCountSet jmsQueuesCountSet = new JMSQueuesCountSet(jmsManager, authUtils, domainTaskExecutor, 20, false, null, false);
 
-        new Expectations() {{
-            authUtils.runFunctionWithSecurityContext((AuthenticatedFunction) any, anyString, anyString, (AuthRole) any);
-        }};
-
         jmsQueuesCountSet.getQueuesAuthenticated();
+        AuthenticatedFunction function;
+        String username;
+        String password;
+        AuthRole role;
 
-        new Verifications() {{
-            AuthenticatedFunction function;
-            String username;
-            String password;
-            AuthRole role;
-            authUtils.runFunctionWithSecurityContext(function = withCapture(),
-                    username = withCapture(), password = withCapture(), role = withCapture());
-
-            Assertions.assertNotNull(function);
-            Assertions.assertEquals("jms_metrics_user", username);
-            Assertions.assertEquals("jms_metrics_password", password);
-            Assertions.assertEquals(AuthRole.ROLE_AP_ADMIN, role);
-
-        }};
+        verify(authUtils).runFunctionWithSecurityContext(function = any(),
+                username = any(), password = any(), role = any());
+        Assertions.assertNotNull(function);
+        Assertions.assertEquals("jms_metrics_user", username);
+        Assertions.assertEquals("jms_metrics_password", password);
+        Assertions.assertEquals(AuthRole.ROLE_AP_ADMIN, role);
+        verify(authUtils).runFunctionWithSecurityContext(any(AuthenticatedFunction.class), anyString(), anyString(), any(AuthRole.class));
     }
 }

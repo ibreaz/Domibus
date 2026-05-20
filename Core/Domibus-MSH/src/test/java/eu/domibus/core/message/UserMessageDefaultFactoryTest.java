@@ -141,7 +141,7 @@ public class UserMessageDefaultFactoryTest {
 
         userMessageDefaultFactory.cloneUserMessageFragment(userMessageFragment);
 
-        new Verifications() {};
+        new Verifications() {{}};
 
     }
 

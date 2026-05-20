@@ -85,8 +85,7 @@ public class CsvServiceImplTest {
 
         assertThat(pageSizeForExport, Is.is(2));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -226,8 +225,7 @@ public class CsvServiceImplTest {
 
         Assertions.assertThrows(RequestValidationException.class, () -> csvServiceImpl.validateMaxRows(5000));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
 
     }
 
@@ -239,8 +237,7 @@ public class CsvServiceImplTest {
 
         csvServiceImpl.validateMaxRows(5000);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -261,8 +258,7 @@ public class CsvServiceImplTest {
             Assertions.assertTrue(ex.getMessage().contains(actualCount + ""), "Row count present in message");
         }
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -292,8 +288,7 @@ public class CsvServiceImplTest {
 
         Assertions.assertEquals("{\"key1\":\"value1\",\"key2\":\"value2\"}", s);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -309,8 +304,7 @@ public class CsvServiceImplTest {
 
         Assertions.assertEquals("2020-01-01 12:59:00GMT+0000", s);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -326,8 +320,7 @@ public class CsvServiceImplTest {
 
         Assertions.assertEquals("2020-01-01 12:59:00GMT+0000", s);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -343,8 +336,7 @@ public class CsvServiceImplTest {
 
         Assertions.assertEquals("TEST", s);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -361,8 +353,7 @@ public class CsvServiceImplTest {
                 () -> csvServiceImpl.createCSVContents(Collections.singletonList(o), null, Collections.singletonList(declaredField)))
         ;
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test

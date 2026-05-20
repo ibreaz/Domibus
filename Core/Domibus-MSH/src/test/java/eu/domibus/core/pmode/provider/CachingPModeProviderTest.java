@@ -841,8 +841,7 @@ public class CachingPModeProviderTest {
             result = initiatorRole;
         }};
         assertEquals(cachingPModeProvider.findSenderRole(userMessage), initiatorRole);
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -870,8 +869,7 @@ public class CachingPModeProviderTest {
 
         assertEquals(cachingPModeProvider.findReceiverRole(userMessage), responderRole);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -896,8 +894,7 @@ public class CachingPModeProviderTest {
         LegConfigurationPerMpc allLegConfigurations = cachingPModeProvider.getAllLegConfigurations();
         assertEquals(1, allLegConfigurations.entrySet().size());
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test

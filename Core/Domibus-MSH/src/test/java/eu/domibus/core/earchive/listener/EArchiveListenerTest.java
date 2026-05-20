@@ -83,8 +83,7 @@ class EArchiveListenerTest {
         }};
         eArchiveListener.onMessage(message);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test

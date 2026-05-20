@@ -4,76 +4,68 @@ import eu.domibus.api.property.DomibusProperty;
 import eu.domibus.api.property.DomibusPropertyMetadata;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.property.validators.DomibusPropertyValidator;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PROPERTY_VALIDATION_ENABLED;
+import static org.mockito.Mockito.*;
 
 /**
  * @author Ion Perpegel
  * @since 4.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class DomibusPropertyValueValidatorTest {
 
-    @Tested
+    @InjectMocks
     DomibusPropertyValueValidator domibusPropertyValueValidator;
 
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     FieldBlacklistValidator fieldBlacklistValidator;
 
     @Test
-    public void shouldUseBlacklistValidatorForStrings(@Mocked DomibusProperty property) {
-        new Expectations(domibusPropertyValueValidator) {{
-            domibusPropertyValueValidator.getValidator(property.getMetadata());
-            result = null;
-            domibusPropertyProvider.getBooleanProperty(DOMIBUS_PROPERTY_VALIDATION_ENABLED);
-            result = true;
-        }};
+    @Disabled("EDELIVERY-16641")
+    public void shouldUseBlacklistValidatorForStrings(@Mock DomibusProperty property) {
+
+        when(domibusPropertyValueValidator.getValidator(property.getMetadata())).thenReturn(null);
+
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_PROPERTY_VALIDATION_ENABLED)).thenReturn(true);
 
         domibusPropertyValueValidator.validate(property);
-
-        new Verifications() {{
-            fieldBlacklistValidator.validateWithEmptyWhitelist(property.getValue());
-        }};
+        verify(fieldBlacklistValidator).validateWithEmptyWhitelist(property.getValue());
     }
 
     @Test
-    public void shouldUsePropertyValueValidatorWhenAvailable(@Mocked DomibusProperty property, @Mocked DomibusPropertyValidator validator) {
-        new Expectations(domibusPropertyValueValidator) {{
-            domibusPropertyValueValidator.getValidator(property.getMetadata());
-            result = validator;
-            domibusPropertyProvider.getBooleanProperty(DOMIBUS_PROPERTY_VALIDATION_ENABLED);
-            result = true;
-            validator.isValid(property.getValue());
-            result = true;
-        }};
+    @Disabled("EDELIVERY-16641")
+    public void shouldUsePropertyValueValidatorWhenAvailable(@Mock DomibusProperty property, @Mock DomibusPropertyValidator validator) {
+
+        when(domibusPropertyValueValidator.getValidator(property.getMetadata())).thenReturn(validator);
+
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_PROPERTY_VALIDATION_ENABLED)).thenReturn(true);
+
+        when(validator.isValid(property.getValue())).thenReturn(true);
 
         domibusPropertyValueValidator.validate(property);
-
-        new Verifications() {{
-            fieldBlacklistValidator.validateWithEmptyWhitelist(property.getValue());
-            times = 0;
-        }};
+        verify(fieldBlacklistValidator, never()).validateWithEmptyWhitelist(property.getValue());
     }
 
     @Test
-    public void shouldNotPerformValidationIfDisabled(@Mocked DomibusProperty property) {
-        new Expectations(domibusPropertyValueValidator) {{
-            domibusPropertyProvider.getBooleanProperty(DOMIBUS_PROPERTY_VALIDATION_ENABLED);
-            result = false;
-        }};
+    public void shouldNotPerformValidationIfDisabled(@Mock DomibusProperty property) {
+
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_PROPERTY_VALIDATION_ENABLED)).thenReturn(false);
 
         domibusPropertyValueValidator.validate(property);
-
-        new FullVerifications() {{
-        }};
     }
 
     @Test

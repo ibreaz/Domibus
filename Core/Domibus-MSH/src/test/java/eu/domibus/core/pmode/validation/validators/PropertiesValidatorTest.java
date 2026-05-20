@@ -31,6 +31,6 @@ public class PropertiesValidatorTest extends AbstractValidatorTest {
         assertEquals(1, issues.size());
         assertThat(issues.get(0).getMessage(), is("PropertyRef [propertyRefNotDefined] is not defined in properties"));
         assertThat(issues.get(0).getLevel(), is(ValidationIssue.Level.ERROR));
-        new FullVerifications() {};
+        new FullVerifications() {{}};
     }
 }

@@ -115,8 +115,7 @@ public class PartInfoServiceImplTest {
 
         partInfoService.clearPayloadData(1L);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @SuppressWarnings("squid:S2699")
@@ -133,8 +132,7 @@ public class PartInfoServiceImplTest {
         }};
         partInfoService.deleteAllPayloadFromFileSystem(List.of(new DatabasePartition("P123", 230701090000000000L)));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @SuppressWarnings("squid:S2699")
@@ -162,8 +160,7 @@ public class PartInfoServiceImplTest {
         }};
         partInfoService.deleteAllPayloadFromFileSystem(List.of(p123));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -183,8 +180,7 @@ public class PartInfoServiceImplTest {
 
         partInfoService.clearPayloadData(1L);
 
-        new Verifications() {
-        };
+        new Verifications() {{}};
     }
 
     @Test
@@ -207,8 +203,7 @@ public class PartInfoServiceImplTest {
         final boolean scheduleSourceMessagePayloads = partInfoService.scheduleSourceMessagePayloads(partInfos);
         Assertions.assertTrue(scheduleSourceMessagePayloads);
 
-        new Verifications() {
-        };
+        new Verifications() {{}};
     }
 
     @Test
@@ -218,8 +213,7 @@ public class PartInfoServiceImplTest {
         final boolean scheduleSourceMessagePayloads = partInfoService.scheduleSourceMessagePayloads(null);
         Assertions.assertFalse(scheduleSourceMessagePayloads);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -237,8 +231,7 @@ public class PartInfoServiceImplTest {
         EbMS3Exception e = assertThrows(EbMS3Exception.class, () -> partInfoService.checkPartInfoCharset(userMessage, Collections.singletonList(partInfo)));
         Assertions.assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0003, e.getEbMS3ErrorCode());
 
-        new Verifications() {
-        };
+        new Verifications() {{}};
     }
 
     @Test

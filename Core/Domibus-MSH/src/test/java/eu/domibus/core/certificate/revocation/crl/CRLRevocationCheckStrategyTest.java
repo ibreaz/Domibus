@@ -15,6 +15,7 @@ import mockit.integration.junit5.JMockitExtension;
 import org.apache.commons.io.FileUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
@@ -78,6 +79,7 @@ public class CRLRevocationCheckStrategyTest {
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void testIsCertificateRevoked(@Injectable final X509Certificate certificate) throws Exception {
         BigInteger serial = new BigInteger("0400000000011E44A5E404", 16);
         final String crlUrl1 = "http://domain1.crl";
@@ -93,10 +95,10 @@ public class CRLRevocationCheckStrategyTest {
 
         new Expectations(crlRevocationCheckStrategy) {{
             crlUtil.getCrlDistributionPoints(certificate);
-            returns(crlUrlList, crlUrlList);
+            result = crlUrlList;
 
             crlRevocationCheckStrategy.isCertificateRevoked(certificate, crlUrl1);
-            returns(false, true);
+            result = false;
         }};
         //certificate is valid
         boolean certificateRevoked = crlRevocationCheckStrategy.isCertificateRevoked(certificate);

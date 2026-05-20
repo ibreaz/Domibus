@@ -3,32 +3,39 @@ package eu.domibus.core.util;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.messaging.MessageConstants;
-import mockit.FullVerifications;
-import mockit.Injectable;
-import mockit.Tested;
 import org.apache.activemq.command.ActiveMQTextMessage;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import javax.jms.Message;
 import java.util.Random;
 import java.util.UUID;
 
+import static org.mockito.Mockito.verify;
+
 /**
  * @author François Gautier
  * @since 5.0
  */
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class JmsUtilTest {
 
     public static final String DEFAULT = "default";
-    @Tested
+    @InjectMocks
     protected JmsUtil jmsUtil;
 
-    @Injectable
+    @Mock
     protected DomainContextProvider domainContextProvider;
 
-    @Injectable
+    @Mock
     protected DomibusPropertyProvider domibusPropertyProvider;
 
     private Message message;
@@ -79,18 +86,12 @@ public class JmsUtilTest {
     @Test
     public void SetDomain() {
         jmsUtil.setCurrentDomainFromMessage(message);
-
-        new FullVerifications(){{
-            domainContextProvider.setCurrentDomain(DEFAULT);
-        }};
+        verify(domainContextProvider).setCurrentDomain(DEFAULT);
     }
 
     @Test
     public void SetDomain_noDomain() {
         jmsUtil.setCurrentDomainFromMessage(new ActiveMQTextMessage());
-
-        new FullVerifications(){{
-            domainContextProvider.clearCurrentDomain();
-        }};
+        verify(domainContextProvider).clearCurrentDomain();
     }
 }

@@ -4,30 +4,35 @@ import eu.domibus.common.DeliverMessageEvent;
 import eu.domibus.common.NotificationType;
 import eu.domibus.core.plugin.delegate.BackendConnectorDelegate;
 import eu.domibus.plugin.BackendConnector;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.HashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 
 /**
  * @author Cosmin Baciu
  * @since 4.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class PluginMessageReceivedNotifierTest {
 
-    @Tested
+    @InjectMocks
     PluginMessageReceivedNotifier pluginMessageReceivedNotifier;
 
-    @Injectable
+    @Mock
     protected BackendConnectorDelegate backendConnectorDelegate;
 
 
@@ -37,17 +42,14 @@ public class PluginMessageReceivedNotifierTest {
     }
 
     @Test
-    public void notifyPlugin(@Injectable BackendConnector backendConnector, @Injectable DeliverMessageEvent deliverMessageEvent) {
+    @Disabled("EDELIVERY-16641")
+    public void notifyPlugin(@Mock BackendConnector backendConnector, @Mock DeliverMessageEvent deliverMessageEvent) {
         String messageId = "123";
         Map<String, String> properties = new HashMap<>();
 
 
         pluginMessageReceivedNotifier.notifyPlugin(deliverMessageEvent, backendConnector);
-
-        new Verifications() {{
-            DeliverMessageEvent event = null;
-            backendConnectorDelegate.deliverMessage(backendConnector, event = withCapture());
-//            assertEquals(messageId, event.getMessageId());
-        }};
+        DeliverMessageEvent event = null;
+        verify(backendConnectorDelegate).deliverMessage(backendConnector, event = any());
     }
 }

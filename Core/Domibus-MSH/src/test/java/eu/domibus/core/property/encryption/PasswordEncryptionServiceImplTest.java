@@ -224,8 +224,7 @@ public class PasswordEncryptionServiceImplTest {
 
         passwordEncryptionService.encryptPasswords(passwordEncryptionContext);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -287,8 +286,7 @@ public class PasswordEncryptionServiceImplTest {
 
         passwordEncryptionService.encryptPasswords(passwordEncryptionContext);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -306,8 +304,7 @@ public class PasswordEncryptionServiceImplTest {
 
         passwordEncryptionService.encryptPasswords(passwordEncryptionContext);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -322,8 +319,7 @@ public class PasswordEncryptionServiceImplTest {
 
         passwordEncryptionService.encryptPasswords(passwordEncryptionContext);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -356,8 +352,7 @@ public class PasswordEncryptionServiceImplTest {
         final List<PasswordEncryptionResult> passwordEncryptionResults = passwordEncryptionService.encryptProperties(passwordEncryptionContext, propertiesToEncrypt, secretKey, secretKeySpec);
         assertEquals(2, passwordEncryptionResults.size());
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -391,8 +386,7 @@ public class PasswordEncryptionServiceImplTest {
         assertEquals(propertyValue, passwordEncryptionResult.getPropertyValue());
         assertEquals("ENC(myBase64Value)", passwordEncryptionResult.getFormattedBase64EncryptedValue());
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -484,8 +478,7 @@ public class PasswordEncryptionServiceImplTest {
 
         assertThrows(DomibusEncryptionException.class, () -> passwordEncryptionService.replacePropertiesInFile(passwordEncryptionContext, encryptedProperties));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -523,8 +516,7 @@ public class PasswordEncryptionServiceImplTest {
 
         passwordEncryptionService.replacePropertiesInFile(passwordEncryptionContext, encryptedProperties);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -792,8 +784,7 @@ public class PasswordEncryptionServiceImplTest {
 
         assertEquals(expected, actual);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -827,8 +818,7 @@ public class PasswordEncryptionServiceImplTest {
 
         assertThrows(DomibusEncryptionException.class, () -> passwordEncryptionService.encryptProperty(domain, "", ""));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -853,8 +843,7 @@ public class PasswordEncryptionServiceImplTest {
             //ok
         }
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test

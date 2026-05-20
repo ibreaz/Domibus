@@ -2,12 +2,13 @@ package eu.domibus.web.rest.error;
 
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.web.rest.ro.ErrorRO;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -18,19 +19,21 @@ import java.util.Iterator;
 import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.when;
 
 /**
  * @author Ion Perpegel
  * @since 4.1
  */
 @SuppressWarnings("ResultOfMethodCallIgnored")
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class Ebms3ErrorHandlerEbms3ServiceTest {
 
-    @Tested
+    @InjectMocks
     ErrorHandlerService errorHandlerService;
 
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
     @Test
@@ -38,10 +41,7 @@ public class Ebms3ErrorHandlerEbms3ServiceTest {
         HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR;
         String errorMessage = "Mock error occurred";
         Exception ex = new Exception(errorMessage);
-        new Expectations() {{
-            domibusPropertyProvider.getBooleanProperty("domibus.exceptions.rest.enable");
-            result = true;
-        }};
+        when(domibusPropertyProvider.getBooleanProperty("domibus.exceptions.rest.enable")).thenReturn(true);
 
         ResponseEntity<ErrorRO> result = errorHandlerService.createResponse(ex, status);
 
@@ -54,10 +54,7 @@ public class Ebms3ErrorHandlerEbms3ServiceTest {
     public void testCreateResponse() {
         String errorMessage = "Mock error occurred";
         Exception ex = new Exception(errorMessage);
-        new Expectations() {{
-            domibusPropertyProvider.getBooleanProperty("domibus.exceptions.rest.enable");
-            result = true;
-        }};
+        when(domibusPropertyProvider.getBooleanProperty("domibus.exceptions.rest.enable")).thenReturn(true);
 
         ResponseEntity<ErrorRO> result = errorHandlerService.createResponse(ex);
 
@@ -67,14 +64,10 @@ public class Ebms3ErrorHandlerEbms3ServiceTest {
     }
 
     @Test
-    public void getLast(@Injectable Path propertyPath, @Injectable Path.Node pn1, @Injectable Path.Node pn2) {
-        Iterator<Path.Node> it = Arrays.asList(pn1,pn2).iterator();
-        new Expectations() {{
-            propertyPath.iterator();
-            result = it;
-            pn2.toString();
-            result = "pn2_value";
-        }};
+    public void getLast(@Mock Path propertyPath, @Mock Path.Node pn1, @Mock Path.Node pn2) {
+        Iterator<Path.Node> it = Arrays.asList(pn1, pn2).iterator();
+        when(propertyPath.iterator()).thenReturn(it);
+        when(pn2.toString()).thenReturn("pn2_value");
         String res = errorHandlerService.getLast(propertyPath);
         assertEquals("pn2_value", res);
     }

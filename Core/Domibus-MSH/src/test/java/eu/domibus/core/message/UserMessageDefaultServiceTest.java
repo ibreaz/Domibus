@@ -244,8 +244,7 @@ public class UserMessageDefaultServiceTest {
 
         userMessageDefaultService.scheduleSending(userMessage, userMessageLog);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
 
     }
 

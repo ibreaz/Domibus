@@ -52,8 +52,7 @@ class SubmissionValidatorEbms3ServiceTest {
         Assertions.assertThrows(SubmissionValidationException.class,
                 () -> submissionValidatorService.validateSubmission(userMessage, null, backendName));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -96,7 +95,6 @@ class SubmissionValidatorEbms3ServiceTest {
 
         submissionValidatorService.validateSubmission(userMessage, null, backendName);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 }

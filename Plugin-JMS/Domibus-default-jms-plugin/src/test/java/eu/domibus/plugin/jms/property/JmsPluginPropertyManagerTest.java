@@ -7,37 +7,40 @@ import eu.domibus.ext.exceptions.DomibusPropertyExtException;
 import eu.domibus.ext.services.DomainExtService;
 import eu.domibus.ext.services.DomibusConfigurationExtService;
 import eu.domibus.ext.services.DomibusPropertyExtService;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.Map;
 
 import static eu.domibus.plugin.jms.JMSMessageConstants.JMSPLUGIN_DOMAIN_ENABLED;
+import static org.mockito.Mockito.when;
 
 /**
  * @author Ion Perpegel
  * @author Cosmin Baciu
  * @since 4.1.1
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class JmsPluginPropertyManagerTest {
 
-    @Tested
+    @InjectMocks
     JmsPluginPropertyManager jmsPluginPropertyManager;
 
-    @Injectable
+    @Mock
     protected DomibusPropertyExtService domibusPropertyExtService;
 
-    @Injectable
+    @Mock
     protected DomainExtService domainExtService;
 
-    @Injectable
+    @Mock
     DomibusConfigurationExtService domibusConfigurationExtService;
 
     private final String jmsProperty = "jmsplugin.fromPartyId";
@@ -46,10 +49,8 @@ public class JmsPluginPropertyManagerTest {
 
     @Test
     public void setKnownPropertyValue() {
-        new Expectations() {{
-            domibusPropertyExtService.getProperty(jmsProperty);
-            returns("old-value", testValue);
-        }};
+
+        when(domibusPropertyExtService.getProperty(jmsProperty)).thenReturn("old-value", testValue);
 
         final String oldValue = jmsPluginPropertyManager.getKnownPropertyValue(jmsProperty);
         jmsPluginPropertyManager.setKnownPropertyValue(jmsProperty, testValue);

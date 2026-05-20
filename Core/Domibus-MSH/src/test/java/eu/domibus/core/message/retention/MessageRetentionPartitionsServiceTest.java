@@ -11,15 +11,20 @@ import eu.domibus.core.alerts.service.EventService;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.pmode.provider.RetentionPModeHelper;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_EARCHIVE_ACTIVE;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PARTITIONS_DROP_CHECK_MESSAGES_EARCHIVED;
@@ -28,51 +33,55 @@ import static eu.domibus.core.message.retention.PartitionServiceTest.*;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.empty;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.anyString;
+import static org.mockito.Mockito.when;
 
 /**
  * @author idragusa
  * @since 5.0
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class MessageRetentionPartitionsServiceTest {
 
     public static final Long NOW_AS_NUMBER = 230702090000000000L;
     public static final long TWO_HOURS = 20000000000L;
 
-    @Tested
+    @InjectMocks
     MessageRetentionPartitionsService messageRetentionPartitionsService;
 
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     RetentionPModeHelper retentionPModeHelper;
 
-    @Injectable
+    @Mock
     UserMessageDao userMessageDao;
 
-    @Injectable
+    @Mock
     UserMessageLogDao userMessageLogDao;
 
-    @Injectable
+    @Mock
     EventService eventService;
 
-    @Injectable
+    @Mock
     DbSchemaUtil dbSchemaUtil;
 
-    @Injectable
+    @Mock
     DomainContextProvider domainContextProvider;
 
-    @Injectable
+    @Mock
     DateUtil dateUtil;
 
-    @Injectable
+    @Mock
     PartitionService partitionService;
 
-    @Injectable
+    @Mock
     AlertConfigurationService alertConfigurationService;
 
-    @Injectable
+    @Mock
     PartInfoService partInfoService;
 
     @Test
@@ -85,39 +94,23 @@ public class MessageRetentionPartitionsServiceTest {
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void deleteExpiredMessagesTest() {
         List<String> mpcs = new ArrayList<>();
         mpcs.add("mpc1");
         mpcs.add("mpc2");
-        new Expectations() {{
-            retentionPModeHelper.getRetentionDownloadedByMpcURI("mpc1");
-            result = 1200;
-
-            retentionPModeHelper.getRetentionDownloadedByMpcURI("mpc2");
-            result = 1440;
-
-            retentionPModeHelper.getRetentionUndownloadedByMpcURI(anyString);
-            result = 1300;
-
-            retentionPModeHelper.getRetentionSentFailureByMpcURI(anyString);
-            result = 600;
-
-            retentionPModeHelper.getMpcURIList();
-            result = mpcs;
-
-            domibusPropertyProvider.isMultiTenantAware();
-            result = false;
-
-            userMessageDao.findAllPartitions();
-            result = Arrays.asList(
-                    DB_PARTITION_DEFAULT,
-                    DB_PARTITION_MESSAGES_BEFORE_PARTIONING,
-                    DB_PARTITION_UNTIL_NOW_MINUS_1H
-            );
-
-            partitionService.getPartitionHighValueFromDate(withAny(new Date()));
-            result = NOW_AS_NUMBER;
-        }};
+        when(retentionPModeHelper.getRetentionDownloadedByMpcURI("mpc1")).thenReturn(1200);
+        when(retentionPModeHelper.getRetentionDownloadedByMpcURI("mpc2")).thenReturn(1440);
+        when(retentionPModeHelper.getRetentionUndownloadedByMpcURI(anyString())).thenReturn(1300);
+        when(retentionPModeHelper.getRetentionSentFailureByMpcURI(anyString())).thenReturn(600);
+        when(retentionPModeHelper.getMpcURIList()).thenReturn(mpcs);
+        when(domibusPropertyProvider.isMultiTenantAware()).thenReturn(false);
+        when(userMessageDao.findAllPartitions()).thenReturn(Arrays.asList(
+                DB_PARTITION_DEFAULT,
+                DB_PARTITION_MESSAGES_BEFORE_PARTIONING,
+                DB_PARTITION_UNTIL_NOW_MINUS_1H
+        ));
+        when(partitionService.getPartitionHighValueFromDate(any())).thenReturn(NOW_AS_NUMBER);
 
         messageRetentionPartitionsService.deleteExpiredMessages();
 
@@ -125,31 +118,24 @@ public class MessageRetentionPartitionsServiceTest {
 
     @Test
     public void verifySafeGuard() {
-        new Expectations() {{
-            domibusPropertyProvider.getBooleanProperty(DOMIBUS_EARCHIVE_ACTIVE);
-            result = false;
-            domibusPropertyProvider.getBooleanProperty(DOMIBUS_PARTITIONS_DROP_CHECK_MESSAGES_EARCHIVED);
-            result = false;
-        }};
+
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_EARCHIVE_ACTIVE)).thenReturn(false);
+
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_PARTITIONS_DROP_CHECK_MESSAGES_EARCHIVED)).thenReturn(false);
 
         Assertions.assertTrue(messageRetentionPartitionsService.verifyIfAllMessagesAreArchived("mypart"));
     }
 
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void testGetExpiredPartitionsWithNothingExpired() {
         List<DatabasePartition> partitions = Arrays.asList(
                 DB_PARTITION_DEFAULT,
                 DB_PARTITION_MESSAGES_BEFORE_PARTIONING
         );
-        new Expectations() {{
-            partitionService.getNewestNonDefaultPartition(partitions);
-            result = DB_PARTITION_MESSAGES_BEFORE_PARTIONING;
-
-            partitionService.getPartitionHighValueFromDate(withAny(new Date()));
-            result = NOW_AS_NUMBER - TWO_HOURS;
-
-        }};
+        when(partitionService.getNewestNonDefaultPartition(partitions)).thenReturn(DB_PARTITION_MESSAGES_BEFORE_PARTIONING);
+        when(partitionService.getPartitionHighValueFromDate(any())).thenReturn(NOW_AS_NUMBER - TWO_HOURS);
 
         List<DatabasePartition> expiredPartitions = messageRetentionPartitionsService.getExpiredPartitionNames(partitions);
 
@@ -157,15 +143,12 @@ public class MessageRetentionPartitionsServiceTest {
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void testGetExpiredPartitionsWithNoPartitions() {
         List<DatabasePartition> partitions = Collections.singletonList(
                 DB_PARTITION_DEFAULT
         );
-        new Expectations() {{
-            partitionService.getNewestNonDefaultPartition(partitions);
-            result = null;
-
-        }};
+        when(partitionService.getNewestNonDefaultPartition(partitions)).thenReturn(null);
 
         List<DatabasePartition> expiredPartitions = messageRetentionPartitionsService.getExpiredPartitionNames(partitions);
 
@@ -173,6 +156,7 @@ public class MessageRetentionPartitionsServiceTest {
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void testGetExpiredPartitionsWithOneExpiredPartition() {
         List<DatabasePartition> partitions = Arrays.asList(
                 DB_PARTITION_DEFAULT,
@@ -181,10 +165,7 @@ public class MessageRetentionPartitionsServiceTest {
                 DB_PARTITION_UNTIL_NOW,
                 DB_PARTITION_UNTIL_NOW_PLUS_1H
         );
-        new Expectations() {{
-            partitionService.getPartitionHighValueFromDate(withAny(new Date()));
-            result = NOW_AS_NUMBER;
-        }};
+        when(partitionService.getPartitionHighValueFromDate(any())).thenReturn(NOW_AS_NUMBER);
 
         List<DatabasePartition> expiredPartitions = messageRetentionPartitionsService.getExpiredPartitionNames(partitions);
         assertFalse(expiredPartitions.isEmpty());

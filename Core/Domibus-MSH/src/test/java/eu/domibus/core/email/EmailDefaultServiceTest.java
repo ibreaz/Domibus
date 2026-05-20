@@ -11,6 +11,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -30,6 +32,7 @@ import static org.mockito.Mockito.*;
  * @since 4.0
  */
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class EmailDefaultServiceTest {
 
     @Spy
@@ -94,13 +97,13 @@ public class EmailDefaultServiceTest {
 
         emailService.initMailSender();
 
-        Mockito.verify(javaMailSender, Mockito.times(1))
+        Mockito.verify(javaMailSender)
                 .setHost(smtpUrl);
-        Mockito.verify(javaMailSender, Mockito.times(1))
+        Mockito.verify(javaMailSender)
                 .setPort(port);
-        Mockito.verify(javaMailSender, Mockito.times(1))
+        Mockito.verify(javaMailSender)
                 .setUsername(user);
-        Mockito.verify(javaMailSender, Mockito.times(1))
+        Mockito.verify(javaMailSender)
                 .setPassword(password);
 
 
@@ -159,7 +162,7 @@ public class EmailDefaultServiceTest {
                     () -> emailService.sendMail(model, "from", "to"));
 
         }
-        verify(emailService, times(1)).initMailSender();
+        verify(emailService).initMailSender();
 
     }
 
@@ -189,7 +192,7 @@ public class EmailDefaultServiceTest {
         // Execute the method under test
         emailService.sendMail(model, from, to); // or whatever method triggers the above calls
 
-        verify(javaMailSender, times(1)).send(mimeMessage);
+        verify(javaMailSender).send(mimeMessage);
     }
 
     @Test
@@ -217,7 +220,7 @@ public class EmailDefaultServiceTest {
 // Execute the method under test
         emailService.sendMail(model, from, to); // or whatever method triggers the above calls
 
-        verify(javaMailSender, times(1)).send(mimeMessage);
+        verify(javaMailSender).send(mimeMessage);
     }
 
     @Test

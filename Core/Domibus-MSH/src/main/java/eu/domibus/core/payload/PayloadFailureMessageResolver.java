@@ -17,22 +17,10 @@ import java.util.regex.Pattern;
  * explicit payload-size validation messages, normalize wrapped exceptions, and avoid
  * leaking low-level persistence details directly to plugin-facing error responses.</p>
  */
-public class PayloadFailureMessageSanitizer {
+public class PayloadFailureMessageResolver {
 
-    /**
-     * Fallback message returned when no meaningful failure detail can be extracted.
-     */
     private static final String GENERIC_FAILURE_MESSAGE = "Attachment content processing failed";
-
-    /**
-     * Generic business-safe message used when the payload exceeds the active storage limit
-     * but an exact size/limit pair cannot be resolved from the exception chain.
-     */
     private static final Pattern DOMIBUS_CODE_PREFIX = Pattern.compile("^(\\[[A-Z_]+_\\d+]:\\s*)+");
-
-    /**
-     * Prefix added by storage wrappers before the underlying technical failure message.
-     */
     private static final String STORE_PAYLOAD_PREFIX = "Failed to store payload content:";
 
     public String toBusinessMessage(Throwable throwable) {

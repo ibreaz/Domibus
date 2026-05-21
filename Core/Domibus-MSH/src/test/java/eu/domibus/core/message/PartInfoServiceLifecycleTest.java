@@ -9,7 +9,7 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.api.util.xml.XMLUtil;
 import eu.domibus.core.error.ErrorLogService;
-import eu.domibus.core.payload.PayloadFailureMessageSanitizer;
+import eu.domibus.core.payload.PayloadFailureMessageResolver;
 import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
 import eu.domibus.core.payload.persistence.PayloadPersistence;
 import eu.domibus.core.payload.persistence.PayloadStorageExceptionMapper;
@@ -53,7 +53,7 @@ class PartInfoServiceLifecycleTest {
                 Mockito.mock(UserMessageValidatorSpiService.class),
                 Mockito.mock(XMLUtil.class),
                 Mockito.mock(FileServiceUtil.class),
-                new PayloadFailureMessageSanitizer(),
+                new PayloadFailureMessageResolver(),
                 Mockito.mock(PayloadStorageExceptionMapper.class)
         );
         fixture = new PartInfoLifecycleFixture(partInfoService, partInfoDao);

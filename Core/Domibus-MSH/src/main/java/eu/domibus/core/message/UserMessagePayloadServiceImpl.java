@@ -1,6 +1,8 @@
 package eu.domibus.core.message;
 
 import eu.domibus.api.ebms3.model.*;
+import eu.domibus.api.exceptions.DomibusCoreErrorCode;
+import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.ebms3.model.mf.Ebms3MessageFragmentType;
 import eu.domibus.api.model.Description;
 import eu.domibus.api.model.MSHRole;
@@ -232,7 +234,8 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
         for (PartInfo partInfo : partInfos) {
             boolean updated = partInfoDao.updatePayloadStorageFields(partInfo);
             if (!updated) {
-                throw new IllegalStateException("Failed to persist payload storage metadata for partInfoEntityId [" + partInfo.getEntityId() + "]");
+                throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001,
+                        "Failed to persist payload storage metadata for partInfoEntityId [" + partInfo.getEntityId() + "]");
             }
             try {
                 partInfoDao.flush();

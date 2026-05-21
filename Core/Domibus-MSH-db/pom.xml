@@ -39,6 +39,9 @@
                         <configuration>
                             <target>
                                 <mkdir dir="target/sql-scripts"/>
+                                <!-- Delete Liquibase offline tracking files so updateSQL always regenerates the full SQL,
+                                     even on incremental CI builds that reuse the workspace without mvn clean -->
+                                <delete quiet="true" includeEmptyDirs="true" dir="target/liquibase"/>
                             </target>
                         </configuration>
                         <goals>

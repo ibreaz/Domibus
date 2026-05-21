@@ -52,6 +52,7 @@ variables:
 # CI/CD -> Schedules with your preferred interval.
 # ─────────────────────────────────────────────────────────────────────────────
 workflow:
+  name: "Domibus $CI_COMMIT_BRANCH - $CI_COMMIT_SHORT_SHA"
   rules:
     # Automatic trigger on every push to the target branch
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "bugfix/5.2.2-JEE-10"'

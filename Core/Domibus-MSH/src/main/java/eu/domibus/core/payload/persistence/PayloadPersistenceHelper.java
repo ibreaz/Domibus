@@ -21,6 +21,7 @@ import java.time.ZonedDateTime;
 public class PayloadPersistenceHelper {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(PayloadPersistenceHelper.class);
+    private static final String KILOBYTES_UNIT = "kb";
 
     protected final TsidUtil tsidUtil;
 
@@ -52,8 +53,7 @@ public class PayloadPersistenceHelper {
         }
 
         if (totalLength > payloadProfileMaxSize * 1000) {
-            throw new InvalidPayloadSizeException("Payload size [" + totalLength + " B] is greater than the maximum value " +
-                    "defined [" + payloadProfileMaxSize + " kB] for profile [" + payloadProfileName + "]", isPayloadSavedAsync);
+            throw new InvalidPayloadSizeException(buildProfilePayloadSizeMessage(totalLength, payloadProfileMaxSize, payloadProfileName), isPayloadSavedAsync);
         }
     }
 
@@ -76,8 +76,7 @@ public class PayloadPersistenceHelper {
         }
 
         if (length > maxSize * 1000) {
-            throw new InvalidPayloadSizeException("Payload size [" + length + " b] is greater than the maximum value " +
-                    "defined [" + maxSize + " kb] for payload [" + partInfo.getHref() + "]", isPayloadSavedAsync);
+            throw new InvalidPayloadSizeException(buildPayloadSizeMessage(length, maxSize, partInfo.getHref()), isPayloadSavedAsync);
         }
     }
 
@@ -90,9 +89,22 @@ public class PayloadPersistenceHelper {
         }
 
         if (length > maxSize * 1000) {
-            throw new InvalidPayloadSizeException("Payload size [" + length + " b] is greater than the maximum value " +
-                    "defined [" + maxSize + " kb] for payload [" + partInfo.getHref() + "]", isPayloadSavedAsync);
+            throw new InvalidPayloadSizeException(buildPayloadSizeMessage(length, maxSize, partInfo.getHref()), isPayloadSavedAsync);
         }
+    }
+
+    private String buildProfilePayloadSizeMessage(long payloadLengthBytes, long payloadProfileMaxSize, String payloadProfileName) {
+        return "Payload size [" + toDisplayedKilobytes(payloadLengthBytes) + " " + KILOBYTES_UNIT + "] is greater than the maximum value " +
+                "defined [" + payloadProfileMaxSize + " " + KILOBYTES_UNIT + "] for profile [" + payloadProfileName + "]";
+    }
+
+    private String buildPayloadSizeMessage(long payloadLengthBytes, long maxSizeKilobytes, String payloadHref) {
+        return "Payload size [" + toDisplayedKilobytes(payloadLengthBytes) + " " + KILOBYTES_UNIT + "] is greater than the maximum value " +
+                "defined [" + maxSizeKilobytes + " " + KILOBYTES_UNIT + "] for payload [" + payloadHref + "]";
+    }
+
+    private long toDisplayedKilobytes(long bytes) {
+        return (long) Math.ceil(bytes / 1024d);
     }
 
     public String getPayloadFolder(long databasePartitionHighValue) {

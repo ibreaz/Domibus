@@ -53,7 +53,7 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
     private final UserMessageLogDao userMessageLogDao;
     private final ErrorLogService errorLogService;
     private final ExternalPayloadStreamProvider externalPayloadStreamProvider;
-    private final PayloadFailureMessageSanitizer payloadFailureMessageSanitizer;
+    private final PayloadFailureMessageResolver payloadFailureMessageResolver;
     private final ConcurrentMap<String, AtomicInteger> inFlightDownloadsByDomain;
 
     public AsyncPayloadDownloadServiceImpl(PartInfoService partInfoService,
@@ -66,7 +66,7 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
                                            UserMessageLogDao userMessageLogDao,
                                            ErrorLogService errorLogService,
                                            ExternalPayloadStreamProvider externalPayloadStreamProvider,
-                                           PayloadFailureMessageSanitizer payloadFailureMessageSanitizer) {
+                                           PayloadFailureMessageResolver payloadFailureMessageResolver) {
         this.partInfoService = partInfoService;
         this.domibusTaskExecutor = domibusTaskExecutor;
         this.domainContextProvider = domainContextProvider;
@@ -77,7 +77,7 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
         this.userMessageLogDao = userMessageLogDao;
         this.errorLogService = errorLogService;
         this.externalPayloadStreamProvider = externalPayloadStreamProvider;
-        this.payloadFailureMessageSanitizer = payloadFailureMessageSanitizer;
+        this.payloadFailureMessageResolver = payloadFailureMessageResolver;
 
         this.inFlightDownloadsByDomain = new ConcurrentHashMap<>();
     }
@@ -296,7 +296,7 @@ public class AsyncPayloadDownloadServiceImpl implements AsyncPayloadDownloadServ
             }
 
         } catch (Exception e) {
-                String businessErrorMessage = payloadFailureMessageSanitizer.toBusinessMessage(e);
+                String businessErrorMessage = payloadFailureMessageResolver.toBusinessMessage(e);
             LOG.error("Failed to download payload from URL=[{}] for messageId=[{}], contentId=[{}], messageEntityId=[{}], attachmentEntityId=[{}]",
                     sourceUrl, messageId, contentId, messageEntityId, attachmentEntityId, e);
 

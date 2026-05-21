@@ -20,8 +20,9 @@ import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.error.ErrorLogService;
-import eu.domibus.core.payload.PayloadFailureMessageSanitizer;
+import eu.domibus.core.payload.PayloadFailureMessageResolver;
 import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
+import eu.domibus.core.payload.persistence.PayloadStorageExceptionMapper;
 import eu.domibus.core.payload.persistence.PayloadPersistence;
 import eu.domibus.core.payload.persistence.PayloadPersistenceHelper;
 import eu.domibus.core.plugin.handler.BackendMessageValidator;
@@ -94,7 +95,8 @@ public class PartInfoServiceImpl implements PartInfoService {
     private final UserMessageValidatorSpiService userMessageValidatorSpiService;
     private final XMLUtil xmlUtil;
     private final FileServiceUtil fileServiceUtil;
-    private final PayloadFailureMessageSanitizer payloadFailureMessageSanitizer;
+    private final PayloadFailureMessageResolver payloadFailureMessageResolver;
+    private final PayloadStorageExceptionMapper payloadStorageExceptionMapper;
 
     public PartInfoServiceImpl(
             PartInfoDao partInfoDao,
@@ -113,7 +115,8 @@ public class PartInfoServiceImpl implements PartInfoService {
             UserMessageValidatorSpiService userMessageValidatorSpiService,
             XMLUtil xmlUtil,
             FileServiceUtil fileServiceUtil,
-            PayloadFailureMessageSanitizer payloadFailureMessageSanitizer) {
+            PayloadFailureMessageResolver payloadFailureMessageResolver,
+            PayloadStorageExceptionMapper payloadStorageExceptionMapper) {
         this.partInfoDao = partInfoDao;
         this.domainContextProvider = domainContextProvider;
         this.domibusPropertyProvider = domibusPropertyProvider;
@@ -130,7 +133,8 @@ public class PartInfoServiceImpl implements PartInfoService {
         this.userMessageValidatorSpiService = userMessageValidatorSpiService;
         this.xmlUtil = xmlUtil;
         this.fileServiceUtil = fileServiceUtil;
-        this.payloadFailureMessageSanitizer = payloadFailureMessageSanitizer;
+        this.payloadFailureMessageResolver = payloadFailureMessageResolver;
+        this.payloadStorageExceptionMapper = payloadStorageExceptionMapper;
     }
 
     @Override
@@ -630,7 +634,12 @@ public class PartInfoServiceImpl implements PartInfoService {
 
             PayloadProcessingSupport.apply(partInfo, payloadType, PayloadProcessingState.COMPLETED);
 
-            boolean payloadStorageMetadataUpdated = partInfoDao.updatePayloadStorageFields(partInfo);
+            boolean payloadStorageMetadataUpdated;
+            try {
+                payloadStorageMetadataUpdated = partInfoDao.updatePayloadStorageFields(partInfo);
+            } catch (RuntimeException exception) {
+                throw payloadStorageExceptionMapper.map(partInfo, exception);
+            }
             if (!payloadStorageMetadataUpdated) {
                 throw new DomibusPayloadException("Failed to persist payload storage metadata for partInfoEntityId [" + partInfo.getEntityId() + "]");
             }
@@ -666,7 +675,7 @@ public class PartInfoServiceImpl implements PartInfoService {
                                              Long messageEntityId,
                                              String cid,
                                              Exception exception) {
-        String businessErrorMessage = payloadFailureMessageSanitizer.toBusinessMessage(exception, partInfo);
+        String businessErrorMessage = payloadFailureMessageResolver.toBusinessMessage(exception);
         LOG.error("Failed to store payload content for messageEntityId=[{}], cid=[{}]: {}",
                 messageEntityId, cid, exception.getMessage(), exception);
 

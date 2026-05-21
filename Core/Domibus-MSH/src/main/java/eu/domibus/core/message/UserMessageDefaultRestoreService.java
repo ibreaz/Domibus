@@ -19,8 +19,8 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.quartz.SchedulerException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -155,6 +155,12 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
             userMessageLog.setRestored(currentDate);
             userMessageLog.setFailed(null);
             userMessageLog.setNextAttempt(currentDate);
+            // For PULL restores, a fresh READY_TO_PULL window must start from now.
+            // The expiration logic prefers scheduled over restored for PULL, so we must
+            // refresh scheduled here to avoid reusing a stale anchor from the previous window.
+            if (processingType == ProcessingType.PULL) {
+                userMessageLog.setScheduled(currentDate);
+            }
 
             int newMaxAttempts = userMessageLog.getSendAttemptsMax() + 1;
             LOG.debug("Increasing the max attempts for message [{}] from [{}] to [{}]", messageId, userMessageLog.getSendAttemptsMax(), newMaxAttempts);

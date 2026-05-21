@@ -6,10 +6,10 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
-public class PayloadFailureMessageSanitizerIT extends AbstractTomcatTestIT {
+public class PayloadFailureMessageResolverIT extends AbstractTomcatTestIT {
 
     @Autowired
-    private PayloadFailureMessageSanitizer payloadFailureMessageSanitizer;
+    private PayloadFailureMessageResolver payloadFailureMessageResolver;
 
     @Test
     void toBusinessMessage_stripsDomibusCodesAndStorePayloadPrefixFromInvalidPayloadSizeMessage() {
@@ -17,14 +17,14 @@ public class PayloadFailureMessageSanitizerIT extends AbstractTomcatTestIT {
                 "[DOM_001]: Failed to store payload content: [DOM_007]: Payload size is too large",
                 false);
 
-        String businessMessage = payloadFailureMessageSanitizer.toBusinessMessage(new RuntimeException(invalidPayloadSizeException));
+        String businessMessage = payloadFailureMessageResolver.toBusinessMessage(new RuntimeException(invalidPayloadSizeException));
 
         Assertions.assertEquals("Payload size is too large", businessMessage);
     }
 
     @Test
     void toBusinessMessage_returnsGenericMessageWhenSanitizedMessageIsBlank() {
-        String businessMessage = payloadFailureMessageSanitizer.toBusinessMessage(new RuntimeException("   "));
+        String businessMessage = payloadFailureMessageResolver.toBusinessMessage(new RuntimeException("   "));
 
         Assertions.assertEquals("Attachment content processing failed", businessMessage);
     }

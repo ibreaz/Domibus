@@ -19,6 +19,8 @@ import jakarta.jms.Message;
 
 import static org.mockito.Mockito.*;
 
+import static org.mockito.Mockito.*;
+
 /**
  * @author Ion Perpegel
  * @since 4.2

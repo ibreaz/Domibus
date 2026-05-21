@@ -33,6 +33,8 @@ import jakarta.xml.soap.SOAPMessage;
 
 import static org.mockito.Mockito.*;
 
+import static org.mockito.Mockito.*;
+
 /**
  * @author Cosmin Baciu
  * @since 4.1

@@ -37,6 +37,8 @@ import jakarta.xml.ws.Endpoint;
 
 import static org.mockito.Mockito.*;
 
+import static org.mockito.Mockito.*;
+
 /**
  * @author Cosmin Baciu
  * @since 4.1.1

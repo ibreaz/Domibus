@@ -15,6 +15,9 @@ import jakarta.persistence.TypedQuery;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 /**
  * @author Thomas Dussart
  * @since 4.2

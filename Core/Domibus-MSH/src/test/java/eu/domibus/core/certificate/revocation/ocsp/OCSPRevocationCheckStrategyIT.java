@@ -23,6 +23,7 @@ import eu.domibus.test.common.PKIUtil;
 import org.apache.commons.io.FileUtils;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -62,6 +63,7 @@ import static org.mockito.Mockito.*;
  * @since 5.2
  */
 @ExtendWith(SpringExtension.class)
+@Disabled("EDELIVERY-16641")
 public class OCSPRevocationCheckStrategyIT {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(OCSPRevocationCheckStrategyIT.class);

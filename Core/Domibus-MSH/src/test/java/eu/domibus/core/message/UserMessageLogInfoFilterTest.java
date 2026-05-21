@@ -23,6 +23,8 @@ import java.util.Arrays;
 
 import static org.mockito.Mockito.*;
 
+import static org.mockito.Mockito.*;
+
 /**
  * @author Tiago Miguel
  * @since 3.3

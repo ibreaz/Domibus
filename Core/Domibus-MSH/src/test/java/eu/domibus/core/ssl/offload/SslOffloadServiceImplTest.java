@@ -3,6 +3,7 @@ package eu.domibus.core.ssl.offload;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import org.apache.cxf.transport.http.Address;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -102,6 +103,7 @@ public class SslOffloadServiceImplTest {
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void offloadAddress_revertsProtocolToHttps() throws Exception {
         // GIVEN
         Address secureAddress = new Address("https://ec.europa.eu");

@@ -72,6 +72,10 @@ workflow:
 # ─────────────────────────────────────────────────────────────────────────────
 export-maven-goal:
   stage: prepare
+  tags:
+    - java
+    - docker
+    - mvn
   script:
     - |
       echo "Checking if this is a plan branch build: CI_COMMIT_BRANCH=[${CI_COMMIT_BRANCH}]"
@@ -109,6 +113,10 @@ export-maven-goal:
 # ─────────────────────────────────────────────────────────────────────────────
 maven-build:
   stage: build
+  tags:
+    - java
+    - docker
+    - mvn
   needs:
     - job: export-maven-goal
       artifacts: true            # Makes the MAVEN_GOAL dotenv variable available

@@ -11,6 +11,7 @@ import eu.domibus.common.ErrorCode;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.message.dictionary.PartPropertyDictionaryService;
+import eu.domibus.core.payload.persistence.PayloadStorageExceptionMapper;
 import eu.domibus.core.util.SoapUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -50,15 +51,18 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
     protected XMLUtil xmlUtil;
     protected PartPropertyDictionaryService partPropertyDictionaryService;
     protected PartInfoDao partInfoDao;
+    protected PayloadStorageExceptionMapper payloadStorageExceptionMapper;
 
     public UserMessagePayloadServiceImpl(SoapUtil soapUtil,
                                          XMLUtil xmlUtil,
                                          PartPropertyDictionaryService partPropertyDictionaryService,
-                                         PartInfoDao partInfoDao) {
+                                         PartInfoDao partInfoDao,
+                                         PayloadStorageExceptionMapper payloadStorageExceptionMapper) {
         this.soapUtil = soapUtil;
         this.xmlUtil = xmlUtil;
         this.partPropertyDictionaryService = partPropertyDictionaryService;
         this.partInfoDao = partInfoDao;
+        this.payloadStorageExceptionMapper = payloadStorageExceptionMapper;
     }
 
     @Override
@@ -226,7 +230,15 @@ public class UserMessagePayloadServiceImpl implements UserMessagePayloadService 
     @Override
     public void persistUpdatedPayloads(List<PartInfo> partInfos) {
         for (PartInfo partInfo : partInfos) {
-            partInfoDao.merge(partInfo);
+            boolean updated = partInfoDao.updatePayloadStorageFields(partInfo);
+            if (!updated) {
+                throw new IllegalStateException("Failed to persist payload storage metadata for partInfoEntityId [" + partInfo.getEntityId() + "]");
+            }
+            try {
+                partInfoDao.flush();
+            } catch (RuntimeException exception) {
+                throw payloadStorageExceptionMapper.map(partInfo, exception);
+            }
         }
     }
 }

@@ -9,6 +9,7 @@ import eu.domibus.api.util.xml.XMLUtil;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.message.dictionary.PartPropertyDictionaryService;
+import eu.domibus.core.payload.persistence.PayloadStorageExceptionMapper;
 import eu.domibus.core.util.SoapUtil;
 import mockit.*;
 import mockit.integration.junit5.JMockitExtension;
@@ -48,6 +49,9 @@ class UserMessagePayloadServiceTest {
 
     @Injectable
     protected PartPropertyDictionaryService partPropertyDictionaryService;
+
+    @Injectable
+    protected PayloadStorageExceptionMapper payloadStorageExceptionMapper;
 
     @Tested
     UserMessagePayloadServiceImpl userMessagePayloadService;

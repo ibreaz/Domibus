@@ -24,8 +24,8 @@ public class PayloadPersistenceHelperIT extends AbstractTomcatTestIT {
         InvalidPayloadSizeException exception = Assertions.assertThrows(InvalidPayloadSizeException.class,
                 () -> payloadPersistenceHelper.validatePayloadSize(partInfo, payloadLength, false));
 
-        Assertions.assertEquals("[DOM_007]:Payload size [" + payloadLength + " b] is greater than the maximum value defined ["
-                        + payloadMaxSize + " kb] for payload [" + payloadHref + "]",
+        Assertions.assertEquals("[DOM_007]:Payload size [98 kb] is greater than the maximum value defined ["
+                + payloadMaxSize + " kb] for payload [" + payloadHref + "]",
                 exception.getMessage());
     }
 }

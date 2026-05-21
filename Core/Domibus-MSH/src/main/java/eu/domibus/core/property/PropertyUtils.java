@@ -102,4 +102,16 @@ public class PropertyUtils {
             return defaultValue;
         }
     }
+
+    public static Long parseLongOrNull(String value) {
+        if (StringUtils.isBlank(value)) {
+            return null;
+        }
+        try {
+            return Long.parseLong(value.replace(",", StringUtils.EMPTY));
+        } catch (NumberFormatException ex) {
+            LOG.debug("Wrong long format for value [{}]. Returning null.", value, ex);
+            return null;
+        }
+    }
 }

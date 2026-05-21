@@ -71,7 +71,7 @@ public class SecurityProfileHelper {
 
     }
 
-    private String getSecurityProfilePropertyNamePrefix(String securityProfileCode) {
+    public String getSecurityProfilePropertyNamePrefix(String securityProfileCode) {
         return DOMIBUS_SECURITY_PROFILE + "." + securityProfileCode;
     }
 
@@ -169,10 +169,5 @@ public class SecurityProfileHelper {
             result += " " + ConfigurationConstants.ENCRYPTION;
         }
         return result;
-    }
-
-    public boolean isHsmDomain() {
-        return domibusPropertyProvider.getBooleanProperty(DOMIBUS_EXTENSION_IAM_PKCS11_ENABLED)
-                && KEYSTORE_PERSISTENCE_TYPE_PKCS11.equals(domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_KEYSTORE_PERSISTENCE_TYPE));
     }
 }

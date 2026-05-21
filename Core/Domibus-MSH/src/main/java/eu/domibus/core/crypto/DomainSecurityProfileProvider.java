@@ -213,7 +213,7 @@ public class DomainSecurityProfileProvider {
         result.securityProfile(definedSecurityProfile);
         result.domain(domain);
 
-        final String securityProfilePropertyName = getSecurityProfilePropertyName(definedSecurityProfile.getCode());
+        final String securityProfilePropertyName = securityProfileHelper.getSecurityProfilePropertyNamePrefix(definedSecurityProfile.getCode());
 
         final String matchExpressionValue = domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".expression");
         final Map<String, String> matchExpresionToMap = domibusStringUtil.keyValuesToMap(matchExpressionValue, ";");
@@ -222,10 +222,14 @@ public class DomainSecurityProfileProvider {
         final boolean signatureEnabled = BooleanUtils.toBoolean(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".signature.enabled"));
         if (signatureEnabled) {
             LOG.debug("Signature is enabled for security profile [{}]", definedSecurityProfile.getCode());
+            String privateKeyAlias = domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".key.private.sign.alias");
+            if (StringUtils.isNotBlank(privateKeyAlias) && domibusPropertyProvider.isHsmDomain()) {
+                privateKeyAlias += CERTIFICATE_SUFFIX_FOR_HSM;
+            }
             result
                     .signatureEnabled(true)
                     .pkiPath(BooleanUtils.toBoolean(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".out.signature.pkipath")))
-                    .signaturePrivateKeyAlias(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".key.private.sign.alias"))
+                    .signaturePrivateKeyAlias(privateKeyAlias)
                     .signaturePrivateKeyPassword(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".key.private.sign.password"))
                     .signatureOutKeyIdentifier(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".out.signature.keyIdentifier"))
                     .signatureOutSignedParts(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".out.signature.parts"))
@@ -243,9 +247,13 @@ public class DomainSecurityProfileProvider {
         if (encryptionEnabled) {
             LOG.debug("Encryption is enabled for security profile [{}]", definedSecurityProfile.getCode());
 
+            String privateKeyAlias = domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".key.private.decrypt.alias");
+            if (StringUtils.isNotBlank(privateKeyAlias) && domibusPropertyProvider.isHsmDomain()) {
+                privateKeyAlias += CERTIFICATE_SUFFIX_FOR_HSM;
+            }
             result
                     .encryptionEnabled(true)
-                    .encryptionPrivateKeyAlias(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".key.private.decrypt.alias"))
+                    .encryptionPrivateKeyAlias(privateKeyAlias)
                     .encryptionPrivateKeyPassword(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".key.private.decrypt.password"))
                     .encryptionOutKeyIdentifier(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".out.encryption.keyIdentifier"))
                     .encryptionOutSymAlgorithm(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".out.encryption.symAlgorithm"))
@@ -276,14 +284,14 @@ public class DomainSecurityProfileProvider {
         result.domain(domain);
 
         //for the default profile we get the default values from the default RSA profile configuration
-        final String securityProfilePropertyName = getSecurityProfilePropertyName(SecurityProfile.RSA);
+        final String securityProfilePropertyName = securityProfileHelper.getSecurityProfilePropertyNamePrefix(SecurityProfile.RSA);
         final String securityProfileDescription = domibusPropertyProvider.getProperty(domain, securityProfilePropertyName);
         final SecurityProfile securityProfile = new SecurityProfile(SecurityProfile.RSA, securityProfileDescription, 1);
         result.securityProfile(securityProfile);
 
         final Boolean signatureEnabled = domibusPropertyProvider.getBooleanProperty(domain, DOMIBUS_SECURITY_SIGNATURE_ENABLED);
         String keyPrivateAlias = domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS);
-        if (securityProfileHelper.areSecurityProfilesDisabled() && securityProfileHelper.isHsmDomain()) {
+        if (domibusPropertyProvider.isHsmDomain()) {
             //the alias of private keys in PKCS11 is ignored and replaced by the alias of the certificate associated to the key
             keyPrivateAlias += CERTIFICATE_SUFFIX_FOR_HSM;
         }
@@ -328,10 +336,6 @@ public class DomainSecurityProfileProvider {
         }
         securityProfileValidatorService.validateSecurityProfileConfiguration(result);
         return result;
-    }
-
-    private String getSecurityProfilePropertyName(String securityProfileCode) {
-        return DOMIBUS_SECURITY_PROFILE + "." + securityProfileCode;
     }
 
     private void addSecurityProfileAliasConfiguration(final SecurityProfileConfiguration configuration) {

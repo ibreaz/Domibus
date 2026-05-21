@@ -14,6 +14,7 @@ import eu.domibus.core.payload.PayloadFailureMessageSanitizer;
 import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
 import eu.domibus.core.payload.persistence.FileSystemPayloadManagerSpi;
 import eu.domibus.core.payload.persistence.PayloadPersistenceHelper;
+import eu.domibus.core.payload.persistence.PayloadStorageExceptionMapper;
 import eu.domibus.core.spi.util.DeleteFolderResult;
 import eu.domibus.core.util.TsidUtilImpl;
 import mockit.*;
@@ -97,6 +98,9 @@ public class PartInfoServiceImplTest {
 
     @Injectable
     protected PayloadFailureMessageSanitizer payloadFailureMessageSanitizer;
+
+    @Injectable
+    protected PayloadStorageExceptionMapper payloadStorageExceptionMapper;
 
     @Test
     void getPayloadFolder() {

@@ -500,7 +500,7 @@ public class UpdateRetryLoggingServiceTest {
         boolean result = updateRetryLoggingService.failIfExpired(userMessage, userMessageLog, legConfiguration);
         Assertions.assertFalse(result);
 
-        new FullVerifications() {};
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -520,8 +520,7 @@ public class UpdateRetryLoggingServiceTest {
 
         updateRetryLoggingService.setSourceMessageAsFailed(userMessage);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test

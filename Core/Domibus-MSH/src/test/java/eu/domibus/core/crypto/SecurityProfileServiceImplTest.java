@@ -5,27 +5,30 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.CertificatePurpose;
 import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.core.ebms3.SoapElementsExtractorUtilImpl;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class SecurityProfileServiceImplTest {
-    @Injectable
+    @Mock
     SoapElementsExtractorUtilImpl soapElementsExtractorUtil;
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
-    @Injectable
+    @Mock
     SecurityProfileHelper securityProfileHelper;
-    @Tested
+    @InjectMocks
     SecurityProfileServiceImpl securityProfileService;
 
     @ParameterizedTest

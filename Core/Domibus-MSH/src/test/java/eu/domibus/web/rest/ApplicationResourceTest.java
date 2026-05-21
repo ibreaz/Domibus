@@ -10,58 +10,59 @@ import eu.domibus.core.converter.DomibusCoreMapper;
 import eu.domibus.core.property.DomibusVersionService;
 import eu.domibus.web.rest.ro.DomibusInfoRO;
 import eu.domibus.web.rest.ro.SupportTeamInfoRO;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+
+import static org.mockito.Mockito.when;
 
 /**
  * @author Tiago Miguel, Catalin Enache
  * @since 3.3
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class ApplicationResourceTest {
 
     private static final String DOMIBUS_VERSION = "Domibus Unit Tests";
     private static final String DOMIBUS_CUSTOMIZED_NAME = "Domibus Customized Name";
 
-    @Tested
+    @InjectMocks
     ApplicationResource applicationResource;
 
-    @Injectable
+    @Mock
     DomibusVersionService domibusVersionService;
 
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     DomainService domainService;
 
-    @Injectable
+    @Mock
     DomibusCoreMapper coreMapper;
 
-    @Injectable
+    @Mock
     DomainContextProvider domainContextProvider;
 
-    @Injectable
+    @Mock
     AuthUtils authUtils;
 
-    @Injectable
+    @Mock
     DomibusTaskExecutor domainTaskExecutor;
 
-    @Injectable
+    @Mock
     DomibusLocalCacheService domibusLocalCacheService;
 
     @Test
     public void testGetDomibusInfo() {
-        // Given
-        new Expectations() {{
-            domibusVersionService.getDisplayVersion();
-            result = DOMIBUS_VERSION;
-        }};
+
+        when(domibusVersionService.getDisplayVersion()).thenReturn(DOMIBUS_VERSION);
 
         // When
         DomibusInfoRO domibusInfo = applicationResource.getDomibusInfo();
@@ -72,11 +73,8 @@ public class ApplicationResourceTest {
     }
 
     public void testDomibusName(String name) {
-        // Given
-        new Expectations(applicationResource) {{
-            domibusPropertyProvider.getProperty(DomainService.DEFAULT_DOMAIN, ApplicationResource.DOMIBUS_CUSTOM_NAME);
-            result = name;
-        }};
+
+        when(domibusPropertyProvider.getProperty(DomainService.DEFAULT_DOMAIN, ApplicationResource.DOMIBUS_CUSTOM_NAME)).thenReturn(name);
 
         // When
         final String domibusName = applicationResource.getDomibusName();
@@ -97,11 +95,8 @@ public class ApplicationResourceTest {
 
     @Test
     public void testGetMultiTenancy() {
-        // Given
-        new Expectations(applicationResource) {{
-            domibusPropertyProvider.isMultiTenantAware();
-            result = true;
-        }};
+
+        when(domibusPropertyProvider.isMultiTenantAware()).thenReturn(true);
 
         // When
         final Boolean isMultiTenancy = applicationResource.getMultiTenancy();
@@ -114,13 +109,8 @@ public class ApplicationResourceTest {
     public void testGetSupportTeamInfo() {
         final String supportTeamName = "The Avengers";
         final String supportTeamEmail = "ironman@avengers.com";
-        new Expectations() {{
-            domibusPropertyProvider.getProperty(ApplicationResource.SUPPORT_TEAM_NAME_KEY);
-            result = supportTeamName;
-
-            domibusPropertyProvider.getProperty(ApplicationResource.SUPPORT_TEAM_EMAIL_KEY);
-            result = supportTeamEmail;
-        }};
+        when(domibusPropertyProvider.getProperty(ApplicationResource.SUPPORT_TEAM_NAME_KEY)).thenReturn(supportTeamName);
+        when(domibusPropertyProvider.getProperty(ApplicationResource.SUPPORT_TEAM_EMAIL_KEY)).thenReturn(supportTeamEmail);
 
         //tested method
         SupportTeamInfoRO supportTeamInfoRO = applicationResource.getSupportTeamInfo();

@@ -3,44 +3,46 @@ package eu.domibus.core.property;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.property.DomibusPropertyException;
 import eu.domibus.api.property.DomibusPropertyMetadata;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.core.env.ConfigurableEnvironment;
 
 import java.util.Properties;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.Mockito.*;
 
 /**
  * @author Ion Perpegel
  * @since 5.0
  */
 @SuppressWarnings("ConstantConditions")
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 @Disabled("EDELIVERY-6896")
 public class PropertyRetrieveManagerTest {
 
-    @Tested
+    @InjectMocks
     PropertyRetrieveManager propertyRetrieveManager;
 
-    @Injectable
+    @Mock
     protected Properties domibusDefaultProperties;
 
-    @Injectable
+    @Mock
     GlobalPropertyMetadataManager globalPropertyMetadataManager;
 
-    @Injectable
+    @Mock
     ConfigurableEnvironment environment;
 
-    @Injectable
+    @Mock
     private PropertyProviderHelper propertyProviderHelper;
 
     private final String propertyName = "domibus.property.name";
@@ -50,273 +52,134 @@ public class PropertyRetrieveManagerTest {
     @Test
     public void getPropertyOnlyGlobal() {
         DomibusPropertyMetadata global = DomibusPropertyMetadata.getReadOnlyGlobalProperty(propertyName);
-
-        new Expectations(propertyRetrieveManager) {{
-            globalPropertyMetadataManager.getPropertyMetadata(propertyName);
-            result = global;
-
-            propertyRetrieveManager.getGlobalProperty(global, null);
-            result = propertyValue;
-        }};
+        when(globalPropertyMetadataManager.getPropertyMetadata(propertyName)).thenReturn(global);
+        when(propertyRetrieveManager.getGlobalProperty(global, null)).thenReturn(propertyValue);
 
         String result = propertyRetrieveManager.getInternalProperty(propertyName);
         assertEquals(propertyValue, result);
-
-        new Verifications() {{
-            propertyRetrieveManager.getGlobalProperty(global, null);
-            times = 1;
-            propertyProviderHelper.isMultiTenantAware();
-            times = 0;
-        }};
+        verify(propertyRetrieveManager).getGlobalProperty(global, null);
+        verify(propertyProviderHelper, never()).isMultiTenantAware();
     }
 
     @Test
     public void getPropertySingleTenancy() {
         DomibusPropertyMetadata prop = new DomibusPropertyMetadata(propertyName, DomibusPropertyMetadata.Usage.GLOBAL_AND_DOMAIN, false);
-
-        new Expectations(propertyRetrieveManager) {{
-            globalPropertyMetadataManager.getPropertyMetadata(propertyName);
-            result = prop;
-
-            propertyProviderHelper.isMultiTenantAware();
-            result = false;
-
-            propertyRetrieveManager.getGlobalProperty(prop, null);
-            result = propertyValue;
-        }};
+        when(globalPropertyMetadataManager.getPropertyMetadata(propertyName)).thenReturn(prop);
+        when(propertyProviderHelper.isMultiTenantAware()).thenReturn(false);
+        when(propertyRetrieveManager.getGlobalProperty(prop, null)).thenReturn(propertyValue);
 
         String result = propertyRetrieveManager.getInternalProperty(propertyName);
         assertEquals(propertyValue, result);
-
-        new Verifications() {{
-            propertyRetrieveManager.getGlobalProperty(prop, null);
-            times = 1;
-            propertyProviderHelper.isMultiTenantAware();
-            times = 1;
-        }};
+        verify(propertyRetrieveManager).getGlobalProperty(prop, null);
+        verify(propertyProviderHelper).isMultiTenantAware();
     }
 
     @Test
     public void getProperty_MultiTenancy_Domain() {
         DomibusPropertyMetadata prop = new DomibusPropertyMetadata(propertyName, DomibusPropertyMetadata.Usage.DOMAIN_AND_SUPER, true);
-
-        new Expectations(propertyRetrieveManager) {{
-            globalPropertyMetadataManager.getPropertyMetadata(propertyName);
-            result = prop;
-
-            propertyProviderHelper.isMultiTenantAware();
-            result = true;
-
-            propertyProviderHelper.getCurrentDomain();
-            result = domain;
-
-            propertyRetrieveManager.getDomainOrDefaultValue(prop, domain);
-            result = propertyValue;
-        }};
+        when(globalPropertyMetadataManager.getPropertyMetadata(propertyName)).thenReturn(prop);
+        when(propertyProviderHelper.isMultiTenantAware()).thenReturn(true);
+        when(propertyProviderHelper.getCurrentDomain()).thenReturn(domain);
+        when(propertyRetrieveManager.getDomainOrDefaultValue(prop, domain)).thenReturn(propertyValue);
 
         String result = propertyRetrieveManager.getInternalProperty(propertyName);
         assertEquals(propertyValue, result);
-
-        new Verifications() {{
-            propertyRetrieveManager.getGlobalProperty(prop, null);
-            times = 0;
-            propertyProviderHelper.isMultiTenantAware();
-
-            times = 1;
-            propertyRetrieveManager.getDomainOrDefaultValue(prop, domain);
-            times = 1;
-        }};
+        verify(propertyRetrieveManager, never()).getGlobalProperty(prop, null);
+        verify(propertyProviderHelper).isMultiTenantAware();
+        verify(propertyRetrieveManager).getDomainOrDefaultValue(prop, domain);
     }
 
     @Test
     void getProperty_MultiTenancy_NotDomainProp() {
         DomibusPropertyMetadata prop = new DomibusPropertyMetadata(propertyName, DomibusPropertyMetadata.Usage.SUPER, true);
-
-        new Expectations(propertyRetrieveManager) {{
-            globalPropertyMetadataManager.getPropertyMetadata(propertyName);
-            result = prop;
-
-            propertyProviderHelper.isMultiTenantAware();
-            result = true;
-
-            propertyProviderHelper.getCurrentDomain();
-            result = domain;
-        }};
+        when(globalPropertyMetadataManager.getPropertyMetadata(propertyName)).thenReturn(prop);
+        when(propertyProviderHelper.isMultiTenantAware()).thenReturn(true);
+        when(propertyProviderHelper.getCurrentDomain()).thenReturn(domain);
 
         Assertions.assertThrows(DomibusPropertyException.class, () -> propertyRetrieveManager.getInternalProperty(propertyName));
-
-
-        new Verifications() {{
-            propertyRetrieveManager.getGlobalProperty(prop, null);
-            times = 0;
-            propertyProviderHelper.isMultiTenantAware();
-            times = 1;
-            propertyRetrieveManager.getDomainOrDefaultValue(prop, domain);
-            times = 0;
-        }};
+        verify(propertyRetrieveManager, never()).getGlobalProperty(prop, null);
+        verify(propertyProviderHelper).isMultiTenantAware();
+        verify(propertyRetrieveManager, never()).getDomainOrDefaultValue(prop, domain);
     }
 
     @Test
     public void getProperty_MultiTenancy_NullDomain_GlobalProp() {
         DomibusPropertyMetadata prop = new DomibusPropertyMetadata(propertyName, DomibusPropertyMetadata.Usage.GLOBAL_AND_DOMAIN, true);
-
-        new Expectations(propertyRetrieveManager) {{
-            globalPropertyMetadataManager.getPropertyMetadata(propertyName);
-            result = prop;
-
-            propertyProviderHelper.isMultiTenantAware();
-            result = true;
-
-            propertyProviderHelper.getCurrentDomain();
-            result = null;
-
-            propertyRetrieveManager.getGlobalProperty(prop, null);
-            result = propertyValue;
-        }};
+        when(globalPropertyMetadataManager.getPropertyMetadata(propertyName)).thenReturn(prop);
+        when(propertyProviderHelper.isMultiTenantAware()).thenReturn(true);
+        when(propertyProviderHelper.getCurrentDomain()).thenReturn(null);
+        when(propertyRetrieveManager.getGlobalProperty(prop, null)).thenReturn(propertyValue);
 
         String result = propertyRetrieveManager.getInternalProperty(propertyName);
         assertEquals(propertyValue, result);
-
-        new Verifications() {{
-            propertyRetrieveManager.getGlobalProperty(prop, null);
-            times = 1;
-            propertyProviderHelper.isMultiTenantAware();
-            times = 1;
-            propertyRetrieveManager.getDomainOrDefaultValue(prop, domain);
-            times = 0;
-        }};
+        verify(propertyRetrieveManager).getGlobalProperty(prop, null);
+        verify(propertyProviderHelper).isMultiTenantAware();
+        verify(propertyRetrieveManager, never()).getDomainOrDefaultValue(prop, domain);
     }
 
     @Test
     public void getProperty_MultiTenancy_NullDomain_SuperProp() {
         DomibusPropertyMetadata prop = new DomibusPropertyMetadata(propertyName, DomibusPropertyMetadata.Usage.DOMAIN_AND_SUPER, true);
-
-        new Expectations(propertyRetrieveManager) {{
-            globalPropertyMetadataManager.getPropertyMetadata(propertyName);
-            result = prop;
-
-            propertyProviderHelper.isMultiTenantAware();
-            result = true;
-
-            propertyProviderHelper.getCurrentDomain();
-            result = null;
-
-            propertyRetrieveManager.getSuperOrDefaultValue(prop);
-            result = propertyValue;
-        }};
+        when(globalPropertyMetadataManager.getPropertyMetadata(propertyName)).thenReturn(prop);
+        when(propertyProviderHelper.isMultiTenantAware()).thenReturn(true);
+        when(propertyProviderHelper.getCurrentDomain()).thenReturn(null);
+        when(propertyRetrieveManager.getSuperOrDefaultValue(prop)).thenReturn(propertyValue);
 
         String result = propertyRetrieveManager.getInternalProperty(propertyName);
         assertEquals(propertyValue, result);
-
-        new Verifications() {{
-            propertyRetrieveManager.getGlobalProperty(prop, null);
-            times = 0;
-            propertyProviderHelper.isMultiTenantAware();
-            times = 1;
-            propertyRetrieveManager.getSuperOrDefaultValue(prop);
-            times = 1;
-        }};
+        verify(propertyRetrieveManager, never()).getGlobalProperty(prop, null);
+        verify(propertyProviderHelper).isMultiTenantAware();
+        verify(propertyRetrieveManager).getSuperOrDefaultValue(prop);
     }
 
     @Test
     void getProperty_MultiTenancy_NullDomain_DomainProp() {
         DomibusPropertyMetadata prop = new DomibusPropertyMetadata(propertyName, DomibusPropertyMetadata.Usage.DOMAIN, true);
-
-        new Expectations(propertyRetrieveManager) {{
-            globalPropertyMetadataManager.getPropertyMetadata(propertyName);
-            result = prop;
-
-            propertyProviderHelper.isMultiTenantAware();
-            result = true;
-
-            propertyProviderHelper.getCurrentDomain();
-            result = null;
-        }};
+        when(globalPropertyMetadataManager.getPropertyMetadata(propertyName)).thenReturn(prop);
+        when(propertyProviderHelper.isMultiTenantAware()).thenReturn(true);
+        when(propertyProviderHelper.getCurrentDomain()).thenReturn(null);
 
         Assertions.assertThrows(DomibusPropertyException.class, () -> propertyRetrieveManager.getInternalProperty(propertyName));
-
-        new Verifications() {{
-            propertyRetrieveManager.getGlobalProperty(prop, null);
-            times = 0;
-            propertyProviderHelper.isMultiTenantAware();
-            times = 1;
-            propertyRetrieveManager.getSuperOrDefaultValue(prop);
-            times = 0;
-        }};
+        verify(propertyRetrieveManager, never()).getGlobalProperty(prop, null);
+        verify(propertyProviderHelper).isMultiTenantAware();
+        verify(propertyRetrieveManager, never()).getSuperOrDefaultValue(prop);
     }
 
     @Test
     public void getDomainProperty_SingleTenancy() {
         DomibusPropertyMetadata prop = new DomibusPropertyMetadata(propertyName, DomibusPropertyMetadata.Usage.DOMAIN, true);
-
-        new Expectations(propertyRetrieveManager) {{
-            globalPropertyMetadataManager.getPropertyMetadata(propertyName);
-            result = prop;
-
-            propertyProviderHelper.isMultiTenantAware();
-            result = false;
-
-            propertyRetrieveManager.getGlobalProperty(prop, null);
-            result = propertyValue;
-        }};
+        when(globalPropertyMetadataManager.getPropertyMetadata(propertyName)).thenReturn(prop);
+        when(propertyProviderHelper.isMultiTenantAware()).thenReturn(false);
+        when(propertyRetrieveManager.getGlobalProperty(prop, null)).thenReturn(propertyValue);
 
         String result = propertyRetrieveManager.getInternalProperty(domain, propertyName);
         assertEquals(propertyValue, result);
-        new Verifications() {{
-            propertyRetrieveManager.getGlobalProperty(prop, null);
-            times = 1;
-            propertyProviderHelper.isMultiTenantAware();
-            times = 1;
-        }};
+        verify(propertyRetrieveManager).getGlobalProperty(prop, null);
+        verify(propertyProviderHelper).isMultiTenantAware();
     }
 
     @Test
     void getDomainProperty_MultiTenancy_NoDomainProp() {
         DomibusPropertyMetadata prop = new DomibusPropertyMetadata(propertyName, DomibusPropertyMetadata.Usage.GLOBAL, true);
-
-        new Expectations(propertyRetrieveManager) {{
-            globalPropertyMetadataManager.getPropertyMetadata(propertyName);
-            result = prop;
-
-            propertyProviderHelper.isMultiTenantAware();
-            result = true;
-        }};
+        when(globalPropertyMetadataManager.getPropertyMetadata(propertyName)).thenReturn(prop);
+        when(propertyProviderHelper.isMultiTenantAware()).thenReturn(true);
 
         Assertions.assertThrows(DomibusPropertyException.class, () -> propertyRetrieveManager.getInternalProperty(domain, propertyName));
-
-        new Verifications() {{
-            propertyProviderHelper.isMultiTenantAware();
-
-            times = 1;
-            propertyRetrieveManager.getGlobalProperty(prop, null);
-            times = 0;
-        }};
+        verify(propertyProviderHelper).isMultiTenantAware();
+        verify(propertyRetrieveManager, never()).getGlobalProperty(prop, null);
     }
 
     @Test
     public void getDomainProperty_MultiTenancy_DomainProp() {
         DomibusPropertyMetadata prop = new DomibusPropertyMetadata(propertyName, DomibusPropertyMetadata.Usage.DOMAIN, true);
-
-        new Expectations(propertyRetrieveManager) {{
-            globalPropertyMetadataManager.getPropertyMetadata(propertyName);
-            result = prop;
-
-            propertyProviderHelper.isMultiTenantAware();
-            result = true;
-
-            propertyRetrieveManager.getDomainOrDefaultValue(prop, domain);
-            result = propertyValue;
-        }};
+        when(globalPropertyMetadataManager.getPropertyMetadata(propertyName)).thenReturn(prop);
+        when(propertyProviderHelper.isMultiTenantAware()).thenReturn(true);
+        when(propertyRetrieveManager.getDomainOrDefaultValue(prop, domain)).thenReturn(propertyValue);
 
         String result = propertyRetrieveManager.getInternalProperty(domain, propertyName);
         assertEquals(propertyValue, result);
-
-        new Verifications() {{
-            propertyProviderHelper.isMultiTenantAware();
-            times = 1;
-            propertyRetrieveManager.getDomainOrDefaultValue(prop, domain);
-            times = 1;
-        }};
+        verify(propertyProviderHelper).isMultiTenantAware();
+        verify(propertyRetrieveManager).getDomainOrDefaultValue(prop, domain);
     }
 
     @Test
@@ -324,21 +187,15 @@ public class PropertyRetrieveManagerTest {
         DomibusPropertyMetadata prop = new DomibusPropertyMetadata(propertyName, DomibusPropertyMetadata.Usage.DOMAIN, true);
 
         String propertyKey = domain.getCode() + "." + propertyName;
-        new Expectations(propertyRetrieveManager) {{
-            propertyProviderHelper.getPropertyKeyForDomain(domain, prop.getName());
-            result = propertyKey;
-            propertyRetrieveManager.getPropertyValue(propertyKey, null, prop);
-            result = propertyValue;
-        }};
+
+        when(propertyProviderHelper.getPropertyKeyForDomain(domain, prop.getName())).thenReturn(propertyKey);
+
+        when(propertyRetrieveManager.getPropertyValue(propertyKey, null, prop)).thenReturn(propertyValue);
 
         String res = propertyRetrieveManager.getDomainOrDefaultValue(prop, domain);
 
         assertEquals(propertyValue, res);
-
-        new Verifications() {{
-            propertyRetrieveManager.getPropertyValue(prop.getName(), null, prop);
-            times = 0;
-        }};
+        verify(propertyRetrieveManager, never()).getPropertyValue(prop.getName(), null, prop);
     }
 
     @Test
@@ -346,23 +203,17 @@ public class PropertyRetrieveManagerTest {
         DomibusPropertyMetadata prop = new DomibusPropertyMetadata(propertyName, DomibusPropertyMetadata.Usage.DOMAIN, true);
 
         String propertyKey = domain.getCode() + "." + propertyName;
-        new Expectations(propertyRetrieveManager) {{
-            propertyProviderHelper.getPropertyKeyForDomain(domain, prop.getName());
-            result = propertyKey;
-            propertyRetrieveManager.getPropertyValue(propertyKey, null, prop);
-            result = null;
-            propertyRetrieveManager.getPropertyValue(prop.getName(), null, prop);
-            result = propertyValue;
-        }};
+
+        when(propertyProviderHelper.getPropertyKeyForDomain(domain, prop.getName())).thenReturn(propertyKey);
+
+        when(propertyRetrieveManager.getPropertyValue(propertyKey, null, prop)).thenReturn(null);
+
+        when(propertyRetrieveManager.getPropertyValue(prop.getName(), null, prop)).thenReturn(propertyValue);
 
         String res = propertyRetrieveManager.getDomainOrDefaultValue(prop, domain);
 
         assertEquals(propertyValue, res);
-
-        new Verifications() {{
-            propertyRetrieveManager.getPropertyValue(prop.getName(), null, prop);
-            times = 1;
-        }};
+        verify(propertyRetrieveManager).getPropertyValue(prop.getName(), null, prop);
     }
 
     @Test
@@ -370,21 +221,15 @@ public class PropertyRetrieveManagerTest {
         DomibusPropertyMetadata prop = new DomibusPropertyMetadata(propertyName, DomibusPropertyMetadata.Usage.DOMAIN, false);
 
         String propertyKey = domain.getCode() + "." + propertyName;
-        new Expectations(propertyRetrieveManager) {{
-            propertyProviderHelper.getPropertyKeyForDomain(domain, prop.getName());
-            result = propertyKey;
-            propertyRetrieveManager.getPropertyValue(propertyKey, null, prop);
-            result = null;
-        }};
+
+        when(propertyProviderHelper.getPropertyKeyForDomain(domain, prop.getName())).thenReturn(propertyKey);
+
+        when(propertyRetrieveManager.getPropertyValue(propertyKey, null, prop)).thenReturn(null);
 
         String res = propertyRetrieveManager.getDomainOrDefaultValue(prop, domain);
 
         assertNull(res);
-
-        new Verifications() {{
-            propertyRetrieveManager.getPropertyValue(prop.getName(), null, prop);
-            times = 0;
-        }};
+        verify(propertyRetrieveManager, never()).getPropertyValue(prop.getName(), null, prop);
     }
 
 }

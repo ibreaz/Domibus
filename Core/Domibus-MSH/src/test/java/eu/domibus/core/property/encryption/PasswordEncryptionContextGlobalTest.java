@@ -6,63 +6,59 @@ import eu.domibus.api.property.encryption.PasswordEncryptionContextAbstract;
 import eu.domibus.api.property.encryption.PasswordEncryptionService;
 import eu.domibus.core.property.DomibusRawPropertyProvider;
 import eu.domibus.core.property.GlobalPropertyMetadataManager;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.io.File;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PASSWORD_ENCRYPTION_KEY_LOCATION;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * @author Cosmin Baciu
  * @since 4.1.1
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class PasswordEncryptionContextGlobalTest {
 
-    @Injectable
+    @Mock
     private DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     private DomibusConfigurationService domibusConfigurationService;
 
-    @Injectable
+    @Mock
     private PasswordEncryptionService passwordEncryptionService;
 
-    @Injectable
+    @Mock
     private DomibusRawPropertyProvider domibusRawPropertyProvider;
 
-    @Injectable
+    @Mock
     private GlobalPropertyMetadataManager globalPropertyMetadataManager;
 
-    @Tested
+    @InjectMocks
     private PasswordEncryptionContextGlobal passwordEncryptionContextGlobal;
 
     @Test
     public void getProperty() {
         String myProperty = "myProperty";
         passwordEncryptionContextGlobal.getProperty(myProperty);
-
-        new Verifications() {{
-            domibusRawPropertyProvider.getRawPropertyValue(myProperty);
-        }};
+        verify(domibusRawPropertyProvider).getRawPropertyValue(myProperty);
     }
 
     @Test
     public void getConfigurationFileName() {
         String myConfFile = "myConfFile";
-
-        new Expectations() {{
-            domibusConfigurationService.getConfigurationFileName();
-            result = myConfFile;
-        }};
+        when(domibusConfigurationService.getConfigurationFileName()).thenReturn(myConfFile);
 
         Assertions.assertEquals(myConfFile, passwordEncryptionContextGlobal.getConfigurationFileName());
     }
@@ -70,24 +66,16 @@ public class PasswordEncryptionContextGlobalTest {
     @Test
     public void getEncryptedKeyLocation() {
         String encryptionKeyLocation = "home" + File.separator + "location";
-
-        new Expectations(passwordEncryptionContextGlobal) {{
-            passwordEncryptionContextGlobal.getProperty(DOMIBUS_PASSWORD_ENCRYPTION_KEY_LOCATION);
-            result = encryptionKeyLocation;
-        }};
+        when(passwordEncryptionContextGlobal.getProperty(DOMIBUS_PASSWORD_ENCRYPTION_KEY_LOCATION)).thenReturn(encryptionKeyLocation);
 
         final String encryptedKeyLocation = passwordEncryptionContextGlobal.getEncryptedKeyLocation();
-        assertEquals(encryptionKeyLocation + "/"+PasswordEncryptionContextAbstract.ENCRYPTED_KEY, encryptedKeyLocation);
+        assertEquals(encryptionKeyLocation + "/" + PasswordEncryptionContextAbstract.ENCRYPTED_KEY, encryptedKeyLocation);
     }
 
     @Test
     public void getEncryptedKeyFile() {
         String encryptionKeyLocation = "home" + File.separator + "location";
-
-        new Expectations(passwordEncryptionContextGlobal) {{
-            passwordEncryptionContextGlobal.getProperty(DOMIBUS_PASSWORD_ENCRYPTION_KEY_LOCATION);
-            result = encryptionKeyLocation;
-        }};
+        when(passwordEncryptionContextGlobal.getProperty(DOMIBUS_PASSWORD_ENCRYPTION_KEY_LOCATION)).thenReturn(encryptionKeyLocation);
 
         final File encryptedKeyFile = passwordEncryptionContextGlobal.getEncryptedKeyFile();
         assertEquals(PasswordEncryptionContextAbstract.ENCRYPTED_KEY, encryptedKeyFile.getName());

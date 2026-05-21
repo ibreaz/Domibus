@@ -4,38 +4,41 @@ import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.logging.DomibusLoggerFactory;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import static eu.domibus.ext.services.DomibusPropertyManagerExt.DOMAINS_HOME;
+import static org.mockito.Mockito.when;
 
 /**
  * @author Cosmin Baciu
  * @since 4.1.1
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class DefaultDomibusConfigurationServiceTest {
     
     protected static final String FILE_SEPARATOR = "/";
 
-    @Injectable
+    @Mock
     protected DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     PropertyRetrieveManager propertyRetrieveManager;
 
-    @Injectable
+    @Mock
     PrimitivePropertyTypesManager primitivePropertyTypesManager;
 
-    @Injectable
+    @Mock
     DomibusLoggerFactory domibusLoggerFactory;
 
-    @Tested
+    @InjectMocks
     DefaultDomibusConfigurationService defaultDomibusConfigurationService;
 
     @Test
@@ -61,12 +64,9 @@ public class DefaultDomibusConfigurationServiceTest {
     }
 
     @Test
-    public void getDomainConfigurationFileName(@Injectable Domain domain) {
+    public void getDomainConfigurationFileName(@Mock Domain domain) {
         String myDomain = "myDomain";
-        new Expectations() {{
-            domain.getCode();
-            result = myDomain;
-        }};
+        when(domain.getCode()).thenReturn(myDomain);
 
         final String domainConfigurationFileName = defaultDomibusConfigurationService.getDomainConfigurationFileName(domain);
         Assertions.assertEquals(DOMAINS_HOME + FILE_SEPARATOR + "myDomain" + FILE_SEPARATOR + "myDomain-" + DomibusPropertyProvider.DOMIBUS_PROPERTY_FILE, domainConfigurationFileName);

@@ -263,8 +263,7 @@ public class UserManagementServiceImplTest {
         }};
         userManagementService.ensureAtLeastOneActiveAdmin();
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -447,6 +446,6 @@ public class UserManagementServiceImplTest {
         userManagementService.createDefaultUserIfApplicable();
 
         // THEN
-        new FullVerifications() {};
+        new FullVerifications() {{}};
     }
 }

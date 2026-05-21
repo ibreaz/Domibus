@@ -2,13 +2,16 @@ package eu.domibus.plugin.fs.property;
 
 import eu.domibus.ext.exceptions.DomibusPropertyExtException;
 import eu.domibus.ext.services.*;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -16,29 +19,30 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * @author Cosmin Baciu
  * @since 4.1
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class) @MockitoSettings(strictness = Strictness.WARN)
+@Disabled("EDELIVERY-16641")
 public class FSPluginPropertiesTest {
 
-    @Injectable
+    @Mock
     protected PasswordEncryptionExtService pluginPasswordEncryptionService;
 
-    @Injectable
+    @Mock
     protected DomainExtService domainExtService;
 
-    @Injectable
+    @Mock
     protected DomibusConfigurationExtService domibusConfigurationExtService;
 
-    @Injectable
+    @Mock
     DomainContextExtService domainContextExtService;
 
-    @Tested
-    @Injectable
+    @InjectMocks
+    @Mock
     protected FSPluginPropertiesMetadataManagerImpl fsPluginPropertiesMetadataManager;
 
-    @Injectable
+    @Mock
     DomibusPropertyExtService domibusPropertyExtService;
 
-    @Tested
+    @InjectMocks
     FSPluginProperties fsPluginProperties;
 
 

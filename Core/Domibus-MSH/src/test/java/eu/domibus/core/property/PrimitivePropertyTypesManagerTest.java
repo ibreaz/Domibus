@@ -55,7 +55,7 @@ public class PrimitivePropertyTypesManagerTest {
         Integer defaultVal = 23;
         new Expectations(primitivePropertyTypesManager) {{
             primitivePropertyTypesManager.getDefaultIntegerValue(propertyName);
-            returns(defaultVal, defaultVal);
+            result = defaultVal;
         }};
 
         Integer res1 = primitivePropertyTypesManager.getIntegerValue(propertyName, null);
@@ -82,7 +82,7 @@ public class PrimitivePropertyTypesManagerTest {
         Long defaultVal = 23L;
         new Expectations(primitivePropertyTypesManager) {{
             primitivePropertyTypesManager.getDefaultLongValue(propertyName);
-            returns(defaultVal, defaultVal);
+            result = defaultVal;
         }};
 
         Long res1 = primitivePropertyTypesManager.getLongValue(propertyName, null);
@@ -109,7 +109,7 @@ public class PrimitivePropertyTypesManagerTest {
         Boolean defaultVal = false;
         new Expectations(primitivePropertyTypesManager) {{
             primitivePropertyTypesManager.getDefaultBooleanValue(propertyName);
-            returns(defaultVal, defaultVal);
+            result = defaultVal;
         }};
 
         Boolean res1 = primitivePropertyTypesManager.getBooleanValue(propertyName, null);

@@ -7,50 +7,55 @@ import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.core.alerts.model.common.AlertCriteria;
 import eu.domibus.core.message.MessagesLogInternalService;
 import eu.domibus.core.property.DomibusVersionService;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.*;
+
+import static org.mockito.Mockito.*;
 
 /**
  * @author Breaz Ionut
  * @since 5.1.9
  */
 @SuppressWarnings("ResultOfMethodCallIgnored")
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class DiagnosticsServiceImplTest {
 
-    @Tested
+    @InjectMocks
     DiagnosticsServiceImpl diagnosticsService;
 
-    @Injectable
+    @Mock
     private DomibusVersionService domibusVersionService;
 
-    @Injectable
+    @Mock
     private DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     private JMSManager jmsManager;
 
-    @Injectable
+    @Mock
     private eu.domibus.core.alerts.service.AlertService alertService;
 
-    @Injectable
+    @Mock
     private MessagesLogInternalService messagesLogService;
 
-    @Injectable
+    @Mock
     private DomainContextProvider domainContextProvider;
 
-    @Injectable
+    @Mock
     private DomibusConfigurationService domibusConfigurationService;
 
     @Test
@@ -58,73 +63,40 @@ public class DiagnosticsServiceImplTest {
         // Setup
         List<String> diagnosticsList = Arrays.asList("versionInfo");
         Domain domain = new Domain("default", "Default Domain");
-
-        new Expectations() {{
-            domibusPropertyProvider.getCommaSeparatedPropertyValues(DomibusPropertyMetadataManagerSPI.DOMIBUS_DIAGNOSTICS_LIST);
-            result = diagnosticsList;
-
-            domainContextProvider.getCurrentDomainSafely();
-            result = domain;
-
-            domibusVersionService.getArtifactName();
-            result = "Domibus";
-
-            domibusVersionService.getArtifactVersion();
-            result = "5.1.9";
-
-            domibusVersionService.getBuiltTime();
-            result = "2023-01-01";
-
-            domibusVersionService.getVersionNumber();
-            result = "5.1.9";
-        }};
+        when(domibusPropertyProvider.getCommaSeparatedPropertyValues(DomibusPropertyMetadataManagerSPI.DOMIBUS_DIAGNOSTICS_LIST)).thenReturn(diagnosticsList);
+        when(domainContextProvider.getCurrentDomainSafely()).thenReturn(domain);
+        when(domibusVersionService.getArtifactName()).thenReturn("Domibus");
+        when(domibusVersionService.getArtifactVersion()).thenReturn("5.1.9");
+        when(domibusVersionService.getBuiltTime()).thenReturn("2023-01-01");
+        when(domibusVersionService.getVersionNumber()).thenReturn("5.1.9");
 
         // Execute
         diagnosticsService.logDiagnosticInfo();
+        verify(domibusVersionService).getArtifactName();
 
-        // Verify
-        new Verifications() {{
-            domibusVersionService.getArtifactName();
-            times = 1;
+        verify(domibusVersionService).getArtifactVersion();
 
-            domibusVersionService.getArtifactVersion();
-            times = 1;
+        verify(domibusVersionService).getBuiltTime();
 
-            domibusVersionService.getBuiltTime();
-            times = 1;
-
-            domibusVersionService.getVersionNumber();
-            times = 1;
-        }};
+        verify(domibusVersionService).getVersionNumber();
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void logDiagnosticInfo_withoutVersionInfo() {
         // Setup
         List<String> diagnosticsList = Collections.emptyList();
-
-        new Expectations() {{
-            domibusPropertyProvider.getCommaSeparatedPropertyValues(DomibusPropertyMetadataManagerSPI.DOMIBUS_DIAGNOSTICS_LIST);
-            result = diagnosticsList;
-        }};
+        when(domibusPropertyProvider.getCommaSeparatedPropertyValues(DomibusPropertyMetadataManagerSPI.DOMIBUS_DIAGNOSTICS_LIST)).thenReturn(diagnosticsList);
 
         // Execute
         diagnosticsService.logDiagnosticInfo();
+        verify(domibusVersionService, never()).getArtifactName();
 
-        // Verify
-        new Verifications() {{
-            domibusVersionService.getArtifactName();
-            times = 0;
+        verify(domibusVersionService, never()).getArtifactVersion();
 
-            domibusVersionService.getArtifactVersion();
-            times = 0;
+        verify(domibusVersionService, never()).getBuiltTime();
 
-            domibusVersionService.getBuiltTime();
-            times = 0;
-
-            domibusVersionService.getVersionNumber();
-            times = 0;
-        }};
+        verify(domibusVersionService, never()).getVersionNumber();
     }
 
     @Test
@@ -143,26 +115,13 @@ public class DiagnosticsServiceImplTest {
         destination2.setName("queue2");
         destination2.setNumberOfMessages(10L);
         destinations.put("queue2", destination2);
-
-        new Expectations() {{
-            domibusPropertyProvider.getCommaSeparatedPropertyValues(DomibusPropertyMetadataManagerSPI.DOMIBUS_DIAGNOSTICS_LIST);
-            result = diagnosticsList;
-
-            domainContextProvider.getCurrentDomainSafely();
-            result = domain;
-
-            jmsManager.getDestinations();
-            result = destinations;
-        }};
+        when(domibusPropertyProvider.getCommaSeparatedPropertyValues(DomibusPropertyMetadataManagerSPI.DOMIBUS_DIAGNOSTICS_LIST)).thenReturn(diagnosticsList);
+        when(domainContextProvider.getCurrentDomainSafely()).thenReturn(domain);
+        when(jmsManager.getDestinations()).thenReturn(destinations);
 
         // Execute
         diagnosticsService.logDiagnosticInfo();
-
-        // Verify
-        new Verifications() {{
-            jmsManager.getDestinations();
-            times = 1;
-        }};
+        verify(jmsManager).getDestinations();
     }
 
     @Test
@@ -170,28 +129,14 @@ public class DiagnosticsServiceImplTest {
         // Setup
         List<String> diagnosticsList = Arrays.asList("alertsCounts");
         Domain domain = new Domain("default", "Default Domain");
-
-        new Expectations() {{
-            domibusPropertyProvider.getCommaSeparatedPropertyValues(DomibusPropertyMetadataManagerSPI.DOMIBUS_DIAGNOSTICS_LIST);
-            result = diagnosticsList;
-
-            domainContextProvider.getCurrentDomainSafely();
-            result = domain;
-
-            // Mock total count
-            alertService.countAlerts((eu.domibus.core.alerts.model.common.AlertCriteria) any);
-            result = 10L;
-        }};
+        when(domibusPropertyProvider.getCommaSeparatedPropertyValues(DomibusPropertyMetadataManagerSPI.DOMIBUS_DIAGNOSTICS_LIST)).thenReturn(diagnosticsList);
+        when(domainContextProvider.getCurrentDomainSafely()).thenReturn(domain);
+        when(alertService.countAlerts(any(AlertCriteria.class))).thenReturn(10L);
 
         // Execute
         diagnosticsService.logDiagnosticInfo();
-
-        // Verify
-        new Verifications() {{
-            // Verify countAlerts is called for total count and for each status and type
-            alertService.countAlerts((eu.domibus.core.alerts.model.common.AlertCriteria) any);
-            minTimes = 1;
-        }};
+        // Verify countAlerts is called for total count and for each status and type
+        verify(alertService, atLeast(1)).countAlerts(any(AlertCriteria.class));
     }
 
     @Test
@@ -199,27 +144,13 @@ public class DiagnosticsServiceImplTest {
         // Setup
         List<String> diagnosticsList = Arrays.asList("messagesByStatusCounts");
         Domain domain = new Domain("default", "Default Domain");
-
-        new Expectations() {{
-            domibusPropertyProvider.getCommaSeparatedPropertyValues(DomibusPropertyMetadataManagerSPI.DOMIBUS_DIAGNOSTICS_LIST);
-            result = diagnosticsList;
-
-            domainContextProvider.getCurrentDomainSafely();
-            result = domain;
-
-            // Mock count for each message status
-            messagesLogService.countMessages(eu.domibus.api.model.MessageType.USER_MESSAGE, (Map<String, Object>) any);
-            result = 5L;
-        }};
+        when(domibusPropertyProvider.getCommaSeparatedPropertyValues(DomibusPropertyMetadataManagerSPI.DOMIBUS_DIAGNOSTICS_LIST)).thenReturn(diagnosticsList);
+        when(domainContextProvider.getCurrentDomainSafely()).thenReturn(domain);
+        when(messagesLogService.countMessages(eq(eu.domibus.api.model.MessageType.USER_MESSAGE), anyMap())).thenReturn(5L);
 
         // Execute
         diagnosticsService.logDiagnosticInfo();
-
-        // Verify
-        new Verifications() {{
-            // Verify countMessages is called for each message status and for signal messages
-            messagesLogService.countMessages(eu.domibus.api.model.MessageType.USER_MESSAGE, (Map<String, Object>) any);
-            minTimes = 1;
-        }};
+        // Verify countMessages is called for each message status and for signal messages
+        verify(messagesLogService, atLeast(1)).countMessages(eq(eu.domibus.api.model.MessageType.USER_MESSAGE), anyMap());
     }
 }

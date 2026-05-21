@@ -2,44 +2,44 @@ package eu.domibus.core.message.splitandjoin;
 
 import eu.domibus.api.model.splitandjoin.MessageGroupEntity;
 import eu.domibus.core.message.UserMessageDao;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * @author Cosmin Baciu
  * @since
  */
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class MessageGroupDefaultServiceTest {
 
-    @Injectable
+    @Mock
     protected MessageGroupDao messageGroupDao;
 
-    @Injectable
+    @Mock
     protected UserMessageDao userMessageDao;
 
-    @Tested
+    @InjectMocks
     MessageGroupDefaultService messageGroupDefaultService;
 
 
     @Test
-    public void setSourceMessageId(@Injectable final MessageGroupEntity messageGroupEntity) {
+    public void setSourceMessageId(@Mock final MessageGroupEntity messageGroupEntity) {
         String sourceMessageId = "123";
         String groupId = sourceMessageId;
-
-        new Expectations() {{
-            messageGroupDao.findByGroupId(groupId);
-            result = messageGroupEntity;
-        }};
+        when(messageGroupDao.findByGroupId(groupId)).thenReturn(messageGroupEntity);
 
         messageGroupDefaultService.setSourceMessageId(sourceMessageId, groupId);
-
-        new Verifications() {{
 //            messageGroupEntity.setSourceMessageId(sourceMessageId);
-            messageGroupDao.update(messageGroupEntity);
-        }};
+        verify(messageGroupDao).update(messageGroupEntity);
 
 
     }

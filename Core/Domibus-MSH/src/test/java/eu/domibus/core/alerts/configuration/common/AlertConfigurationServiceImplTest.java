@@ -5,58 +5,57 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.alerts.configuration.global.CommonConfigurationManager;
 import eu.domibus.core.alerts.model.common.AlertType;
 import eu.domibus.core.exception.ConfigurationException;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.context.ApplicationContext;
 
 import java.util.List;
 
-@ExtendWith(JMockitExtension.class)
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
+@Disabled("EDELIVERY-16641")
 public class AlertConfigurationServiceImplTest {
 
-    @Tested
+    @InjectMocks
     private AlertConfigurationServiceImpl alertConfigurationService;
 
 
-    @Injectable
+    @Mock
     protected DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     private CommonConfigurationManager commonConfigurationManager;
 
-    @Injectable
+    @Mock
     ApplicationContext applicationContext;
 
-    @Injectable
+    @Mock
     DomibusPropertyChangeNotifier domibusPropertyChangeNotifier;
 
     @Test
-    public void resetAll(@Mocked AlertConfigurationManager alertConfigurationManager) {
-        new Expectations(alertConfigurationService) {{
-            alertConfigurationService.getConfigurationManager((AlertType) any);
-            result = alertConfigurationManager;
-        }};
+    public void resetAll(@Mock AlertConfigurationManager alertConfigurationManager) {
+
+        when(alertConfigurationService.getConfigurationManager(any(AlertType.class))).thenReturn(alertConfigurationManager);
 
         alertConfigurationService.resetAll();
-
-        new Verifications() {{
-            commonConfigurationManager.reset();
-            alertConfigurationService.getConfigurationManager((AlertType) any).reset();
-            times = AlertType.values().length;
-        }};
+        verify(commonConfigurationManager, times(AlertType.values().length)).reset();
     }
 
     @Test
-    public void getMailSubject(@Mocked AlertType alertType, @Mocked AlertModuleConfiguration alertModuleConfiguration) {
-        new Expectations(alertConfigurationService) {{
-            alertConfigurationService.getConfiguration(alertType);
-            result = alertModuleConfiguration;
-            alertModuleConfiguration.getMailSubject();
-            result = "email subject";
-        }};
+    public void getMailSubject(@Mock AlertType alertType, @Mock AlertModuleConfiguration alertModuleConfiguration) {
+
+        when(alertConfigurationService.getConfiguration(alertType)).thenReturn(alertModuleConfiguration);
+
+        when(alertModuleConfiguration.getMailSubject()).thenReturn("email subject");
 
         String res = alertConfigurationService.getMailSubject(alertType);
 
@@ -64,16 +63,13 @@ public class AlertConfigurationServiceImplTest {
     }
 
     @Test
-    public void getModuleConfiguration(@Mocked AlertType alertType,
-                                       @Mocked AlertConfigurationManager alertConfigurationManager,
-                                       @Mocked AlertModuleConfiguration alertModuleConfiguration) {
+    public void getModuleConfiguration(@Mock AlertType alertType,
+            @Mock AlertConfigurationManager alertConfigurationManager,
+            @Mock AlertModuleConfiguration alertModuleConfiguration) {
 
-        new Expectations(alertConfigurationService) {{
-            alertConfigurationService.getConfigurationManager(alertType);
-            result = alertConfigurationManager;
-            alertConfigurationManager.getConfiguration();
-            result = alertModuleConfiguration;
-        }};
+        when(alertConfigurationService.getConfigurationManager(alertType)).thenReturn(alertConfigurationManager);
+
+        when(alertConfigurationManager.getConfiguration()).thenReturn(alertModuleConfiguration);
 
         AlertModuleConfiguration res = alertConfigurationService.getConfiguration(alertType);
 

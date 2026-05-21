@@ -13,54 +13,60 @@ import eu.domibus.core.user.ui.UserDao;
 import eu.domibus.core.user.ui.UserRole;
 import eu.domibus.core.user.ui.security.ConsoleUserSecurityPolicyManager;
 import eu.domibus.core.user.ui.security.password.ConsoleUserPasswordHistoryDao;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import static eu.domibus.core.user.ui.security.ConsoleUserSecurityPolicyManager.LOGIN_SUSPENSION_TIME;
 import static eu.domibus.core.user.ui.security.ConsoleUserSecurityPolicyManager.MAXIMUM_LOGIN_ATTEMPT;
+import static org.mockito.Mockito.when;
 
 /**
  * @author Ion Perpegel
  * @since 4.1
  */
 
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class ConsoleUserSecurityPolicyManagerTest {
 
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     ConsoleUserPasswordHistoryDao userPasswordHistoryDao;
 
-    @Injectable
+    @Mock
     UserDao userDao;
 
-    @Injectable
+    @Mock
     BCryptPasswordEncoder bcryptEncoder;
 
-    @Injectable
+    @Mock
     ConsoleUserAlertsServiceImpl userAlertsService;
 
-    @Injectable
+    @Mock
     UserDomainService userDomainService;
 
-    @Injectable
+    @Mock
     DomainService domainService;
 
-    @Injectable
+    @Mock
     DomainContextProvider domainContextProvider;
 
-    @Injectable
+    @Mock
     DomibusConfigurationService domibusConfigurationService;
 
-    @Injectable
+    @Mock
     UserSessionsService userSessionsService;
 
-    @Tested
+    @InjectMocks
     ConsoleUserSecurityPolicyManager userSecurityPolicyManager;
 
     @Test
@@ -98,10 +104,7 @@ public class ConsoleUserSecurityPolicyManagerTest {
         User user = new User();
         user.setUserName("user1");
         user.addRole(new UserRole(AuthRole.ROLE_AP_ADMIN.name()));
-        new Expectations() {{
-            domibusPropertyProvider.getIntegerProperty(MAXIMUM_LOGIN_ATTEMPT);
-            result = 20;
-        }};
+        when(domibusPropertyProvider.getIntegerProperty(MAXIMUM_LOGIN_ATTEMPT)).thenReturn(20);
 
         int result = userSecurityPolicyManager.getMaxAttemptAmount(user);
 
@@ -111,10 +114,7 @@ public class ConsoleUserSecurityPolicyManagerTest {
     @Test
     public void getCurrentOrDefaultDomainForUserTest() {
 
-        new Expectations() {{
-            domibusPropertyProvider.getIntegerProperty(LOGIN_SUSPENSION_TIME);
-            result = 3600;
-        }};
+        when(domibusPropertyProvider.getIntegerProperty(LOGIN_SUSPENSION_TIME)).thenReturn(3600);
 
         int result = userSecurityPolicyManager.getSuspensionInterval();
 

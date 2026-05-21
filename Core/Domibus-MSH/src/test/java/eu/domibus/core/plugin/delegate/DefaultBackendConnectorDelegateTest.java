@@ -8,63 +8,57 @@ import eu.domibus.core.plugin.BackendConnectorProvider;
 import eu.domibus.core.plugin.notification.AsyncNotificationConfigurationService;
 import eu.domibus.core.plugin.routing.RoutingService;
 import eu.domibus.plugin.BackendConnector;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * @author Cosmin Baciu
  * @since 3.2.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class DefaultBackendConnectorDelegateTest {
 
-    @Injectable
+    @Mock
     ClassUtil classUtil;
 
-    @Injectable
+    @Mock
     protected RoutingService routingService;
 
-    @Injectable
+    @Mock
     protected BackendConnectorProvider backendConnectorProvider;
 
-    @Injectable
+    @Mock
     protected BackendConnectorHelper backendConnectorHelper;
 
-    @Injectable
+    @Mock
     protected AsyncNotificationConfigurationService asyncNotificationConfigurationService;
 
-    @Tested
+    @InjectMocks
     DefaultBackendConnectorDelegate defaultBackendConnectorDelegate;
 
     @Test
-    public void testMessageReceive(@Injectable final BackendConnector backendConnector,
-                                   @Injectable final MessageReceiveFailureEvent event) throws Exception {
+    public void testMessageReceive(@Mock final BackendConnector backendConnector,
+            @Mock final MessageReceiveFailureEvent event) throws Exception {
         defaultBackendConnectorDelegate.messageReceiveFailed(backendConnector, event);
-
-        new Verifications() {{
-            backendConnector.messageReceiveFailed(event);
-        }};
+        verify(backendConnector).messageReceiveFailed(event);
     }
 
     @Test
-    public void messageDeletedBatchEvent(@Injectable MessageDeletedBatchEvent event,
-                                         @Injectable BackendConnector backendConnector) {
+    public void messageDeletedBatchEvent(@Mock MessageDeletedBatchEvent event,
+            @Mock BackendConnector backendConnector) {
         String backend = "mybackend";
-
-        new Expectations(defaultBackendConnectorDelegate) {{
-            backendConnectorProvider.getBackendConnector(backend);
-            result = backendConnector;
-        }};
+        when(backendConnectorProvider.getBackendConnector(backend)).thenReturn(backendConnector);
 
         defaultBackendConnectorDelegate.messageDeletedBatchEvent(backend, event);
-
-        new Verifications() {{
-            backendConnector.messageDeletedBatchEvent(event);
-        }};
+        verify(backendConnector).messageDeletedBatchEvent(event);
     }
 }

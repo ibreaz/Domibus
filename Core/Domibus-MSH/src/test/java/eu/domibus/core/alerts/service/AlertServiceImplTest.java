@@ -339,8 +339,7 @@ public class AlertServiceImplTest {
 
         alertService.handleAlertStatus(alert);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test

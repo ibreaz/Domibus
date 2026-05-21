@@ -3,15 +3,17 @@ package eu.domibus.core.ebms3.sender.interceptor;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.api.spring.SpringContextProvider;
-import mockit.Mocked;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.apache.cxf.binding.soap.SoapMessage;
 import org.apache.cxf.ws.security.SecurityConstants;
 import org.apache.wss4j.policy.SPConstants;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.w3c.dom.Document;
 
 import javax.xml.bind.JAXBException;
@@ -27,15 +29,16 @@ import java.security.cert.CertificateException;
  * @author idragusa
  * @since 4.0
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class SetSignatureAlgorithmInInterceptorTest extends SoapInterceptorTest {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(SetSignatureAlgorithmInInterceptorTest.class);
 
-    @Tested
+    @InjectMocks
     SetSignatureAlgorithmInInterceptor setSignatureAlgorithmInInterceptor;
 
     @Test
-    public void testHandleMessage(@Mocked SpringContextProvider springContextProvider) throws XMLStreamException, ParserConfigurationException, JAXBException, IOException, CertificateException, NoSuchAlgorithmException, KeyStoreException, SOAPException {
+    public void testHandleMessage(@Mock SpringContextProvider springContextProvider) throws XMLStreamException, ParserConfigurationException, JAXBException, IOException, CertificateException, NoSuchAlgorithmException, KeyStoreException, SOAPException {
         Document doc = readDocument("dataset/as4/SoapRequestBinaryToken.xml");
         SoapMessage soapMessage = getSoapMessageForDom(doc);
         setSignatureAlgorithmInInterceptor.handleMessage(soapMessage);

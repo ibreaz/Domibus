@@ -365,8 +365,7 @@ public class DefaultAuthorizationServiceSpiImplTest {
 
         defaultAuthorizationServiceSpi.authorizeAgainstTruststoreAlias(signingCertificate, "nobodywho");
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test

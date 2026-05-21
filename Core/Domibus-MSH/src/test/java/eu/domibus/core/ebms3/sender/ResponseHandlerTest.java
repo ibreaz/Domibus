@@ -87,8 +87,7 @@ public class ResponseHandlerTest {
         Assertions.assertNotNull(responseResult);
         assertThat(responseResult.getResponseStatus(), is(responseStatus));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -109,7 +108,6 @@ public class ResponseHandlerTest {
            assertThat(e.getCause(), is(CAUSE));
         }
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 }

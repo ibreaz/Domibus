@@ -1,9 +1,11 @@
 package eu.domibus.core.plugin.routing.operation;
 
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -12,10 +14,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * @author Cosmin Baciu
  * @since 3.2.5
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class OrOperationTest {
 
-    @Tested
+    @InjectMocks
     OrOperation orOperation;
 
     @Test

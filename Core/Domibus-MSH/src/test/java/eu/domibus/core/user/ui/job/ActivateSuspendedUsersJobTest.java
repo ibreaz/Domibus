@@ -8,60 +8,59 @@ import eu.domibus.api.security.AuthRole;
 import eu.domibus.api.security.AuthUtils;
 import eu.domibus.api.util.DatabaseUtil;
 import eu.domibus.core.user.UserService;
-import mockit.FullVerifications;
-import mockit.Injectable;
-import mockit.Mocked;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.quartz.JobExecutionContext;
 
 import java.util.function.BooleanSupplier;
+
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.verify;
 
 /**
  * @author François Gautier
  * @since 5.0
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class ActivateSuspendedUsersJobTest {
 
-    @Tested
+    @InjectMocks
     ActivateSuspendedUsersJob activateSuspendedUsersJob;
 
-    @Injectable
+    @Mock
     private UserService userManagementService;
 
-    @Injectable
+    @Mock
     private DomainService domainService;
 
-    @Injectable
+    @Mock
     private DatabaseUtil databaseUtil;
 
-    @Injectable
+    @Mock
     private DomainContextProvider domainContextProvider;
 
-    @Injectable
+    @Mock
     protected AuthUtils authUtils;
 
-    @Injectable
+    @Mock
     private DomibusQuartzStatusService domibusQuartzStatusService;
 
     @Test
-    public void executeJob(@Mocked JobExecutionContext context, @Mocked Domain domain) {
+    public void executeJob(@Mock JobExecutionContext context, @Mock Domain domain) {
 
         activateSuspendedUsersJob.executeJob(context, domain);
-
-        new FullVerifications() {{
-            userManagementService.reactivateSuspendedUsers((BooleanSupplier)any);
-        }};
+        verify(userManagementService).reactivateSuspendedUsers(any(BooleanSupplier.class));
     }
 
     @Test
     public void setQuartzJobSecurityContext() {
         activateSuspendedUsersJob.setQuartzJobSecurityContext();
-        new FullVerifications() {{
-            authUtils.setAuthenticationToSecurityContext( "domibus-quartz",  "domibus-quartz", AuthRole.ROLE_AP_ADMIN);
-        }};
+        verify(authUtils).setAuthenticationToSecurityContext("domibus-quartz", "domibus-quartz", AuthRole.ROLE_AP_ADMIN);
     }
 }

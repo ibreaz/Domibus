@@ -6,36 +6,36 @@ import eu.domibus.api.util.AOPUtil;
 import eu.domibus.ext.domain.UserMessageDTO;
 import eu.domibus.ext.exceptions.DomibusErrorCode;
 import eu.domibus.ext.exceptions.UserMessageExtException;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
-@ExtendWith(JMockitExtension.class)
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class UserMessageServiceInterceptorTest {
 
-    @Tested
+    @InjectMocks
     UserMessageServiceInterceptor userMessageServiceInterceptor;
 
-    @Injectable
+    @Mock
     UserMessageService userMessageService;
 
-    @Injectable
+    @Mock
     AOPUtil aopUtil;
 
     @Test
-    public void testIntercept(@Injectable final ProceedingJoinPoint joinPoint) throws Throwable {
+    public void testIntercept(@Mock final ProceedingJoinPoint joinPoint) throws Throwable {
         // Given
         final UserMessageDTO userMessageDTO = new UserMessageDTO();
-
-        new Expectations() {{
-           joinPoint.proceed();
-           result = userMessageDTO;
-        }};
+        when(joinPoint.proceed()).thenReturn(userMessageDTO);
 
         // When
         final Object interceptedResult = userMessageServiceInterceptor.intercept(joinPoint);
@@ -45,19 +45,15 @@ public class UserMessageServiceInterceptorTest {
     }
 
     @Test
-    public void testInterceptWhenExtExceptionIsRaised(@Injectable final ProceedingJoinPoint joinPoint) throws Throwable {
+    public void testInterceptWhenExtExceptionIsRaised(@Mock final ProceedingJoinPoint joinPoint) throws Throwable {
         // Given
         final UserMessageExtException userMessageExtException = new UserMessageExtException(DomibusErrorCode.DOM_001, "test");
-
-        new Expectations() {{
-           joinPoint.proceed();
-           result = userMessageExtException;
-        }};
+        when(joinPoint.proceed()).thenThrow(userMessageExtException);
 
         // When
         try {
             userMessageServiceInterceptor.intercept(joinPoint);
-        } catch(UserMessageExtException e) {
+        } catch (UserMessageExtException e) {
             // Then
             Assertions.assertTrue(userMessageExtException == e);
             return;
@@ -66,14 +62,10 @@ public class UserMessageServiceInterceptorTest {
     }
 
     @Test
-    public void testInterceptWhenCoreExceptionIsRaised(@Injectable final ProceedingJoinPoint joinPoint) throws Throwable {
+    public void testInterceptWhenCoreExceptionIsRaised(@Mock final ProceedingJoinPoint joinPoint) throws Throwable {
         // Given
         final eu.domibus.api.message.UserMessageException userMessageException = new eu.domibus.api.message.UserMessageException(DomibusCoreErrorCode.DOM_001, "test");
-
-        new Expectations() {{
-           joinPoint.proceed();
-           result = userMessageException;
-        }};
+        when(joinPoint.proceed()).thenThrow(userMessageException);
 
         // When
         try {

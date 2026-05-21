@@ -1,19 +1,22 @@
 package eu.domibus.core.plugin.routing.operation;
 
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 /**
  * @author Cosmin Baciu
  * @since 3.2.5
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class LogicalOperationFactoryTest {
 
-    @Tested
+    @InjectMocks
     LogicalOperationFactory logicalOperationFactory;
 
 

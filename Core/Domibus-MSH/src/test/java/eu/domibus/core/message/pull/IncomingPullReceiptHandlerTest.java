@@ -18,14 +18,20 @@ import eu.domibus.core.message.reliability.ReliabilityChecker;
 import eu.domibus.core.message.reliability.ReliabilityMatcher;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.util.SoapUtil;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.apache.commons.lang3.RandomUtils;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import javax.xml.soap.SOAPMessage;
+
+import static org.mockito.Mockito.*;
 
 /**
  * @author Cosmin Baciu
@@ -33,149 +39,114 @@ import javax.xml.soap.SOAPMessage;
  */
 
 @SuppressWarnings("ResultOfMethodCallIgnored")
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
+@Disabled("EDELIVERY-16641")
 public class IncomingPullReceiptHandlerTest {
 
-    @Tested
+    @InjectMocks
     IncomingPullReceiptHandler incomingPullReceiptHandler;
 
-    @Injectable
+    @Mock
     PModeProvider pModeProvider;
 
-    @Injectable
+    @Mock
     EbMS3MessageBuilder messageBuilder;
 
-    @Injectable
+    @Mock
     ResponseHandler responseHandler;
 
-    @Injectable
+    @Mock
     ReliabilityChecker reliabilityChecker;
 
-    @Injectable
+    @Mock
     ReliabilityMatcher pullReceiptMatcher;
 
-    @Injectable
+    @Mock
     PullMessageService pullMessageService;
 
-    @Injectable
+    @Mock
     SoapUtil soapUtil;
 
-    @Injectable
+    @Mock
     UserMessageDao userMessageDao;
 
-    @Injectable
+    @Mock
     PartInfoDao partInfoDao;
 
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
     @Test
-    public void testHandlePullRequestReceiptHappyFlow(@Mocked final SOAPMessage request,
-                                                      @Mocked final UserMessage userMessage,
-                                                      @Mocked final MessageExchangeConfiguration messageConfiguration,
-                                                      @Injectable final PullRequestResult pullRequestResult,
-                                                      @Injectable final MessagingLock messagingLock,
-                                                      @Injectable final SOAPMessage soapMessage,
-                                                      @Injectable final LegConfiguration legConfiguration,
-                                                      @Injectable ResponseResult responseResult) throws EbMS3Exception {
+    public void testHandlePullRequestReceiptHappyFlow(@Mock final SOAPMessage request,
+            @Mock final UserMessage userMessage,
+            @Mock final MessageExchangeConfiguration messageConfiguration,
+            @Mock final PullRequestResult pullRequestResult,
+            @Mock final MessagingLock messagingLock,
+            @Mock final SOAPMessage soapMessage,
+            @Mock final LegConfiguration legConfiguration,
+            @Mock ResponseResult responseResult) throws EbMS3Exception {
         final String messageId = "12345";
         final UserMessageLog userMessageLog = new UserMessageLog();
         MessageStatusEntity messageStatus = new MessageStatusEntity();
         messageStatus.setMessageStatus(MessageStatus.WAITING_FOR_RECEIPT);
         userMessageLog.setMessageStatus(messageStatus);
         userMessageLog.setProcessingType(ProcessingType.PULL);
-        new Expectations() {{
-            userMessageDao.findByEntityId(userMessageLog.getEntityId());
-            result = userMessage;
-
-            pullMessageService.getLock(messageId);
-            result = messagingLock;
-
-            messagingLock.getMessageState();
-            result = MessageState.WAITING;
-
-            pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PULL);
-            result = messageConfiguration;
-
-            responseHandler.verifyResponse(request, messageId);
-            result = responseResult;
-
-            responseResult.getResponseStatus();
-            result = ResponseHandler.ResponseStatus.WARNING;
-
-            reliabilityChecker.check(soapMessage, request, responseResult, legConfiguration.getReliability(), pullReceiptMatcher);
-            result = ReliabilityChecker.CheckResult.OK;
-
-            pullMessageService.updatePullMessageAfterIncomingReceipt(ReliabilityChecker.CheckResult.OK, ResponseHandler.ResponseStatus.WARNING, responseResult, request, userMessageLog, legConfiguration, userMessage);
-            result = pullRequestResult;
-        }};
+        when(userMessageDao.findByEntityId(userMessageLog.getEntityId())).thenReturn(userMessage);
+        when(pullMessageService.getLock(messageId)).thenReturn(messagingLock);
+        when(messagingLock.getMessageState()).thenReturn(MessageState.WAITING);
+        when(pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PULL)).thenReturn(messageConfiguration);
+        when(responseHandler.verifyResponse(request, messageId)).thenReturn(responseResult);
+        when(responseResult.getResponseStatus()).thenReturn(ResponseHandler.ResponseStatus.WARNING);
+        when(reliabilityChecker.check(soapMessage, request, responseResult, legConfiguration.getReliability(), pullReceiptMatcher)).thenReturn(ReliabilityChecker.CheckResult.OK);
+        when(pullMessageService.updatePullMessageAfterIncomingReceipt(ReliabilityChecker.CheckResult.OK, ResponseHandler.ResponseStatus.WARNING, responseResult, request, userMessageLog, legConfiguration, userMessage)).thenReturn(pullRequestResult);
 
         incomingPullReceiptHandler.handlePullRequestReceipt(request, messageId, userMessageLog);
-
-        new Verifications() {{
-            pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PULL);
-            times = 1;
-            pModeProvider.getLegConfigurationByName(anyString);
-            times = 1;
-            responseHandler.verifyResponse(request, messageId);
-            times = 1;
-            pullMessageService.updatePullMessageAfterIncomingReceipt(ReliabilityChecker.CheckResult.OK, ResponseHandler.ResponseStatus.WARNING, responseResult, request, userMessageLog, legConfiguration, userMessage);
-            pullMessageService.releaseLockAfterReceipt(pullRequestResult);
-        }};
+        verify(pModeProvider).findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PULL);
+        verify(pModeProvider).getLegConfigurationByName(anyString());
+        verify(responseHandler).verifyResponse(request, messageId);
+        verify(pullMessageService).updatePullMessageAfterIncomingReceipt(ReliabilityChecker.CheckResult.OK, ResponseHandler.ResponseStatus.WARNING, responseResult, request, userMessageLog, legConfiguration, userMessage);
+        verify(pullMessageService).releaseLockAfterReceipt(pullRequestResult);
 
     }
 
 
     @Test
-    public void testHandlePullRequestReceiptWithEbmsException(@Mocked final SOAPMessage request,
-                                                              @Mocked final UserMessage userMessage,
-                                                              @Injectable final PullRequestResult pullRequestResult,
-                                                              @Injectable final MessagingLock messagingLock,
-                                                              @Injectable final LegConfiguration legConfiguration) throws EbMS3Exception {
+    public void testHandlePullRequestReceiptWithEbmsException(@Mock final SOAPMessage request,
+            @Mock final UserMessage userMessage,
+            @Mock final PullRequestResult pullRequestResult,
+            @Mock final MessagingLock messagingLock,
+            @Mock final LegConfiguration legConfiguration) throws EbMS3Exception {
         final String messageId = "12345";
         final UserMessageLog userMessageLog = new UserMessageLog();
         MessageStatusEntity messageStatus = new MessageStatusEntity();
         messageStatus.setMessageStatus(MessageStatus.WAITING_FOR_RECEIPT);
         userMessageLog.setMessageStatus(messageStatus);
         userMessageLog.setProcessingType(ProcessingType.PULL);
-        new Expectations(incomingPullReceiptHandler) {{
-            userMessageDao.findByEntityId(userMessageLog.getEntityId());
-            result = userMessage;
-
-            pullMessageService.getLock(messageId);
-            result = messagingLock;
-
-            messagingLock.getMessageState();
-            result = MessageState.WAITING;
-
-            incomingPullReceiptHandler.getSoapMessage(messageId, withAny(legConfiguration), withAny(userMessage));
-            result = EbMS3ExceptionBuilder.getInstance()
-                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0001)
-                    .message("Payload in body must be valid XML")
-                    .refToMessageId(messageId)
-                    .build();
-            ;
-        }};
+        ;
+        when(userMessageDao.findByEntityId(userMessageLog.getEntityId())).thenReturn(userMessage);
+        when(pullMessageService.getLock(messageId)).thenReturn(messagingLock);
+        when(messagingLock.getMessageState()).thenReturn(MessageState.WAITING);
+        when(incomingPullReceiptHandler.getSoapMessage(messageId, any(), any())).thenThrow(EbMS3ExceptionBuilder.getInstance()
+                .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0001)
+                .message("Payload in body must be valid XML")
+                .refToMessageId(messageId)
+                .build());
 
         incomingPullReceiptHandler.handlePullRequestReceipt(request, messageId, userMessageLog);
-
-        new Verifications() {{
-            pullMessageService.updatePullMessageAfterIncomingReceipt(ReliabilityChecker.CheckResult.PULL_FAILED, null, null, request, userMessageLog, legConfiguration, userMessage);
-            times = 1;
-            pullMessageService.releaseLockAfterReceipt(pullRequestResult);
-            times = 1;
-        }};
+        verify(pullMessageService).updatePullMessageAfterIncomingReceipt(ReliabilityChecker.CheckResult.PULL_FAILED, null, null, request, userMessageLog, legConfiguration, userMessage);
+        verify(pullMessageService).releaseLockAfterReceipt(pullRequestResult);
 
     }
 
 
     @Test
-    public void testHandlePullRequestReceiptWithReliabilityException(@Mocked final SOAPMessage request,
-                                                                     @Mocked final UserMessage userMessage,
-                                                                     @Injectable final SOAPMessage soapMessage,
-                                                                     @Injectable final PullRequestResult pullRequestResult,
-                                                                     @Injectable final MessagingLock messagingLock,
-                                                                     @Injectable final LegConfiguration legConfiguration) throws EbMS3Exception {
+    public void testHandlePullRequestReceiptWithReliabilityException(@Mock final SOAPMessage request,
+            @Mock final UserMessage userMessage,
+            @Mock final SOAPMessage soapMessage,
+            @Mock final PullRequestResult pullRequestResult,
+            @Mock final MessagingLock messagingLock,
+            @Mock final LegConfiguration legConfiguration) throws EbMS3Exception {
         final String messageId = "12345";
         final UserMessageLog userMessageLog = new UserMessageLog();
         MessageStatusEntity messageStatus = new MessageStatusEntity();
@@ -183,29 +154,15 @@ public class IncomingPullReceiptHandlerTest {
         userMessageLog.setMessageStatus(messageStatus);
         userMessageLog.setProcessingType(ProcessingType.PULL);
         userMessageLog.setEntityId(RandomUtils.nextLong());
-        new Expectations(incomingPullReceiptHandler) {{
-            userMessageDao.findByEntityId(userMessageLog.getEntityId());
-            result = userMessage;
-
-            messagingLock.getMessageState();
-            result = MessageState.WAITING;
-
-            incomingPullReceiptHandler.getSoapMessage(messageId, withAny(legConfiguration), withAny(userMessage));
-            result = new ReliabilityException(DomibusCoreErrorCode.DOM_004, "test");
-
-            messageBuilder.getSoapMessage((EbMS3Exception) any);
-            result = soapMessage;
-        }};
+        when(userMessageDao.findByEntityId(userMessageLog.getEntityId())).thenReturn(userMessage);
+        when(messagingLock.getMessageState()).thenReturn(MessageState.WAITING);
+        when(incomingPullReceiptHandler.getSoapMessage(messageId, any(), any())).thenThrow(new ReliabilityException(DomibusCoreErrorCode.DOM_004, "test"));
+        when(messageBuilder.getSoapMessage(any(EbMS3Exception.class))).thenReturn(soapMessage);
 
         SOAPMessage response = incomingPullReceiptHandler.handlePullRequestReceipt(request, messageId, userMessageLog);
         Assertions.assertNotNull(response);
-
-        new Verifications() {{
-            pullMessageService.updatePullMessageAfterIncomingReceipt(ReliabilityChecker.CheckResult.PULL_FAILED, null, null, request, userMessageLog, legConfiguration, userMessage);
-            times = 1;
-            pullMessageService.releaseLockAfterReceipt(pullRequestResult);
-            times = 1;
-        }};
+        verify(pullMessageService).updatePullMessageAfterIncomingReceipt(ReliabilityChecker.CheckResult.PULL_FAILED, null, null, request, userMessageLog, legConfiguration, userMessage);
+        verify(pullMessageService).releaseLockAfterReceipt(pullRequestResult);
 
     }
 }

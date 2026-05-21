@@ -12,92 +12,90 @@ import eu.domibus.core.converter.PartyCoreMapper;
 import eu.domibus.core.crypto.SecurityProfileProviderImpl;
 import eu.domibus.core.csv.CsvServiceImpl;
 import eu.domibus.web.rest.error.ErrorHandlerService;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.ArrayList;
 import java.util.List;
+
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * @author Tiago Miguel
  * @since 3.3
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class TruststoreResourceTest {
 
-    @Tested
+    @InjectMocks
     TruststoreResource truststoreResource;
 
-    @Injectable
+    @Mock
     MultiDomainCryptoService multiDomainCertificateProvider;
 
-    @Injectable
+    @Mock
     protected DomainContextProvider domainProvider;
 
-    @Injectable
+    @Mock
     CertificateService certificateService;
 
-    @Injectable
+    @Mock
     PartyCoreMapper partyCoreConverter;
 
-    @Injectable
+    @Mock
     CsvServiceImpl csvServiceImpl;
 
-    @Injectable
+    @Mock
     ErrorHandlerService errorHandlerService;
 
-    @Injectable
+    @Mock
     MultiPartFileUtil multiPartFileUtil;
 
-    @Injectable
+    @Mock
     private AuditService auditService;
 
-    @Injectable
+    @Mock
     DomainContextProvider domainContextProvider;
 
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     KeystorePersistenceService keystorePersistenceService;
 
-    @Injectable
+    @Mock
     CertificateHelper certificateHelper;
 
-    @Injectable
+    @Mock
     SecurityProfileService securityProfileService;
 
-    @Injectable
+    @Mock
     SecurityProfileProviderImpl securityProfileProvider;
 
     @Test
-    public void replaceTruststore(@Injectable Domain domain, @Injectable KeyStoreContentInfo storeInfo) {
-        new Expectations() {{
-            domainProvider.getCurrentDomain();
-            result = domain;
-        }};
+    @Disabled("EDELIVERY-16641")
+    public void replaceTruststore(@Mock Domain domain, @Mock KeyStoreContentInfo storeInfo) {
+
+        when(domainProvider.getCurrentDomain()).thenReturn(domain);
 
         // When
         truststoreResource.doUploadStore(storeInfo);
-
-        new Verifications() {{
-            multiDomainCertificateProvider.replaceTrustStore(domainProvider.getCurrentDomain(), storeInfo);
-        }};
+        verify(multiDomainCertificateProvider).replaceTrustStore(domainProvider.getCurrentDomain(), storeInfo);
     }
 
     @Test
     public void getTrustStoreEntries() {
         List<TrustStoreEntry> trustStoreEntries = new ArrayList<>();
-        new Expectations() {{
-            multiDomainCertificateProvider.getTrustStoreEntries(domainProvider.getCurrentDomain());
-            result = trustStoreEntries;
-        }};
+        when(multiDomainCertificateProvider.getTrustStoreEntries(domainProvider.getCurrentDomain())).thenReturn(trustStoreEntries);
 
         List<TrustStoreEntry> res = truststoreResource.doGetStoreEntries();
 

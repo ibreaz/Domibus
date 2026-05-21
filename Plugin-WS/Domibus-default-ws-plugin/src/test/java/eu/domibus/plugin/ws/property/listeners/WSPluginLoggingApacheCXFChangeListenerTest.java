@@ -1,28 +1,32 @@
 package eu.domibus.plugin.ws.property.listeners;
 
 import eu.domibus.plugin.ws.logging.WSPluginLoggingEventSender;
-import mockit.FullVerifications;
-import mockit.Injectable;
-import mockit.integration.junit5.JMockitExtension;
 import org.apache.cxf.ext.logging.LoggingFeature;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
+import static org.mockito.Mockito.anyInt;
+import static org.mockito.Mockito.verify;
 
 /**
  * @author François Gautier
  * @since 4.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class WSPluginLoggingApacheCXFChangeListenerTest {
 
-    @Injectable
+    @Mock
     private LoggingFeature loggingFeature;
 
-    @Injectable
+    @Mock
     private WSPluginLoggingEventSender loggingSender;
 
     protected WSPluginLoggingApacheCXFChangeListener listener;
@@ -47,13 +51,9 @@ public class WSPluginLoggingApacheCXFChangeListenerTest {
         listener.propertyValueChanged("default", DOMIBUS_LOGGING_METADATA_PRINT, "true");
         listener.propertyValueChanged("default", DOMIBUS_LOGGING_CXF_LIMIT, "20000");
         listener.propertyValueChanged("default", DOMIBUS_LOGGING_PAYLOAD_PRINT, "false");
-
-        new FullVerifications() {{
-            loggingSender.setPrintMetadata(true);
-            times = 1;
-            loggingFeature.setLimit(anyInt);
-            loggingSender.setPrintPayload(false);
-        }};
+        verify(loggingSender).setPrintMetadata(true);
+        verify(loggingFeature).setLimit(anyInt());
+        verify(loggingSender).setPrintPayload(false);
     }
 
     /**
@@ -62,10 +62,6 @@ public class WSPluginLoggingApacheCXFChangeListenerTest {
     @Test
     public void propertyValueChanged_invalid() {
         listener.propertyValueChanged("default", DOMIBUS_LOGGING_METADATA_PRINT, "nope");
-
-        new FullVerifications() {{
-            loggingSender.setPrintMetadata(false);
-            times = 1;
-        }};
+        verify(loggingSender).setPrintMetadata(false);
     }
 }

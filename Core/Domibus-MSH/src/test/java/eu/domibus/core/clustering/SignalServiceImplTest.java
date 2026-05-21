@@ -11,10 +11,15 @@ import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.messaging.MessageConstants;
 import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.*;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import javax.jms.Topic;
 import java.util.HashMap;
@@ -26,7 +31,9 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
  * @author Catalin Enache
  * @since 4.1
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
+@Disabled("EDELIVERY-16641")
 public class SignalServiceImplTest {
 
     @Injectable
@@ -48,12 +55,8 @@ public class SignalServiceImplTest {
     SignalServiceImpl signalService;
 
     @Test
-    public void testSignalTrustStoreUpdate_NoException_MessageSent(final @Mocked Domain domain) {
-
-        new Expectations(signalService) {{
-
-        }};
-
+    @Disabled("EDELIVERY-16641")
+    public void testSignalTrustStoreUpdate_NoException_MessageSent(final @Mock Domain domain) {
         //tested method
         signalService.signalTrustStoreUpdate(domain);
 

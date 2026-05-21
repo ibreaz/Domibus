@@ -178,8 +178,7 @@ public class PasswordDecryptionServiceImplTest {
 
         assertEquals(encryptedFormatValue, actual);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test

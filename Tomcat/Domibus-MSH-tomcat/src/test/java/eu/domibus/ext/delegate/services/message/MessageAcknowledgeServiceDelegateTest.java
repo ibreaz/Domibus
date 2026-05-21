@@ -6,10 +6,13 @@ import eu.domibus.api.message.acknowledge.MessageAcknowledgement;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.ext.delegate.mapper.MessageExtMapper;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.sql.Timestamp;
 import java.util.ArrayList;
@@ -17,30 +20,34 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 /**
  * @author  migueti, Cosmin Baciu
  * @since 3.3
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class MessageAcknowledgeServiceDelegateTest {
 
-    @Tested
+    @InjectMocks
     MessageAcknowledgeServiceDelegate messageAcknowledgeServiceDelegate;
 
-    @Injectable
+    @Mock
     MessageAcknowledgeService messageAcknowledgeService;
 
-    @Injectable
+    @Mock
     MessageExtMapper messageExtMapper;
 
-    @Injectable
+    @Mock
     UserMessageService userMessageService;
 
-    @Injectable
+    @Mock
     UserMessageSecurityService userMessageSecurityService;
 
     @Test
-    public void testAcknowledgeMessageDelivered()  {
+    public void testAcknowledgeMessageDelivered() {
         final String messageId = "1";
         final Timestamp acknowledgeTimestamp = new Timestamp(System.currentTimeMillis());
         final Map<String, String> properties = new HashMap<>();
@@ -48,30 +55,20 @@ public class MessageAcknowledgeServiceDelegateTest {
 
         final MessageAcknowledgement messageAcknowledgement = new MessageAcknowledgement();
 
-        new Expectations(messageAcknowledgeServiceDelegate) {{
-            messageAcknowledgeService.acknowledgeMessageDelivered(messageId, acknowledgeTimestamp, properties, true);
-            result = messageAcknowledgement;
-
-        }};
+        when(messageAcknowledgeService.acknowledgeMessageDelivered(messageId, acknowledgeTimestamp, properties, true)).thenReturn(messageAcknowledgement);
 
         messageAcknowledgeServiceDelegate.acknowledgeMessageDelivered(messageId, acknowledgeTimestamp, properties);
-
-        new Verifications() {{
-            messageAcknowledgeService.acknowledgeMessageDelivered(messageId, acknowledgeTimestamp, properties, true);
-            messageExtMapper.messageAcknowledgementToMessageAcknowledgementDTO(messageAcknowledgement);
-        }};
+        verify(messageAcknowledgeService).acknowledgeMessageDelivered(messageId, acknowledgeTimestamp, properties, true);
+        verify(messageExtMapper).messageAcknowledgementToMessageAcknowledgementDTO(messageAcknowledgement);
     }
 
     @Test
-    public void testAcknowledgeMessageDeliveredWithNoProperties()  {
+    public void testAcknowledgeMessageDeliveredWithNoProperties() {
         final String messageId = "1";
         final Timestamp acknowledgeTimestamp = new Timestamp(System.currentTimeMillis());
 
-        new Expectations(messageAcknowledgeServiceDelegate) {{
-            messageAcknowledgeService.acknowledgeMessageDelivered(messageId, acknowledgeTimestamp, null, true);
-        }};
-
         messageAcknowledgeServiceDelegate.acknowledgeMessageDeliveredWithUnsecureLoginAllowed(messageId, acknowledgeTimestamp, true);
+        verify(messageAcknowledgeService).acknowledgeMessageDelivered(messageId, acknowledgeTimestamp, null, true);
     }
 
     @Test
@@ -80,19 +77,10 @@ public class MessageAcknowledgeServiceDelegateTest {
         final List<MessageAcknowledgement> messageAcknowledgements = new ArrayList<>();
         messageAcknowledgements.add(new MessageAcknowledgement());
         messageAcknowledgements.add(new MessageAcknowledgement());
-
-
-        new Expectations() {{
-            messageAcknowledgeService.getAcknowledgedMessages(messageId);
-            result = messageAcknowledgements;
-
-        }};
+        when(messageAcknowledgeService.getAcknowledgedMessages(messageId)).thenReturn(messageAcknowledgements);
 
         messageAcknowledgeServiceDelegate.getAcknowledgedMessages(messageId);
-
-        new FullVerifications() {{
-            userMessageSecurityService.checkMessageAuthorization(messageId, MSHRole.RECEIVING);
-            messageExtMapper.messageAcknowledgementToMessageAcknowledgementDTO(messageAcknowledgements);
-        }};
+        verify(userMessageSecurityService).checkMessageAuthorization(messageId, MSHRole.RECEIVING);
+        verify(messageExtMapper).messageAcknowledgementToMessageAcknowledgementDTO(messageAcknowledgements);
     }
 }

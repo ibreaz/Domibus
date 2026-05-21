@@ -8,6 +8,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mockito;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -25,6 +27,7 @@ import static org.mockito.Mockito.doNothing;
  * @since 5.2
  */
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class EmailServiceDelegateIT extends AbstractTomcatTestIT {
 
     @Autowired
@@ -50,7 +53,7 @@ public class EmailServiceDelegateIT extends AbstractTomcatTestIT {
                 "<html><body></body></html>",
                 List.of(getEmailAttachmentDTO()));
 
-        Mockito.verify(javaMailSender,  Mockito.times(1)).send(Mockito.any(MimeMessage.class));
+        Mockito.verify(javaMailSender).send(Mockito.any(MimeMessage.class));
         domibusPropertyProvider.setProperty(DOMIBUS_ALERT_MAIL_SENDING_ACTIVE, "false");
     }
 

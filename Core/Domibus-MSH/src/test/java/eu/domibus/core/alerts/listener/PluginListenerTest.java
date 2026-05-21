@@ -6,63 +6,59 @@ import eu.domibus.core.alerts.model.service.Alert;
 import eu.domibus.core.alerts.model.service.Event;
 import eu.domibus.core.alerts.service.AlertService;
 import eu.domibus.core.alerts.service.EventService;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * @author Thomas Dussart
  * @since 4.0
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class PluginListenerTest {
 
-    @Tested
+    @InjectMocks
     private PluginEvenListener pluginListener;
 
-    @Injectable
+    @Mock
     private EventService eventService;
 
-    @Injectable
+    @Mock
     private DomainContextProvider domainContextProvider;
 
-    @Injectable
+    @Mock
     private AlertService alertService;
 
-    @Injectable
+    @Mock
     private DatabaseUtil databaseUtil;
 
     @Test
-    public void onPluginEvent_noDomain(@Injectable final Event event, @Injectable final Alert alert) {
-        new Expectations(){{
-            databaseUtil.getDatabaseUserName();
-            result = "userName";
-        }};
+    public void onPluginEvent_noDomain(@Mock final Event event, @Mock final Alert alert) {
+
+        when(databaseUtil.getDatabaseUserName()).thenReturn("userName");
 
         pluginListener.onPluginEvent(event, null);
-
-        new Verifications(){{
-            domainContextProvider.clearCurrentDomain();
-            eventService.persistEvent(event);
-            alertService.createAndEnqueueAlertOnPluginEvent(event);
-        }};
+        verify(domainContextProvider).clearCurrentDomain();
+        verify(eventService).persistEvent(event);
+        verify(alertService).createAndEnqueueAlertOnPluginEvent(event);
     }
 
     @Test
-    public void onPluginEvent(@Injectable final Event event, @Injectable final Alert alert) {
+    public void onPluginEvent(@Mock final Event event, @Mock final Alert alert) {
         final String domain = "domain";
-        new Expectations(){{
-            databaseUtil.getDatabaseUserName();
-            result = "userName";
-        }};
+        when(databaseUtil.getDatabaseUserName()).thenReturn("userName");
 
         pluginListener.onPluginEvent(event, domain);
-
-        new Verifications(){{
-            domainContextProvider.setCurrentDomain(domain);times=1;
-            eventService.persistEvent(event);
-            alertService.createAndEnqueueAlertOnPluginEvent(event);
-        }};
+        verify(domainContextProvider).setCurrentDomain(domain);
+        verify(eventService).persistEvent(event);
+        verify(alertService).createAndEnqueueAlertOnPluginEvent(event);
     }
 }

@@ -55,7 +55,7 @@ public class ProxyUtilTest {
         CredentialsProvider credentialsProvider = proxyUtil.getConfiguredCredentialsProvider();
         Assertions.assertEquals("someuser",credentialsProvider.getCredentials(AuthScope.ANY).getUserPrincipal().getName());
 
-        new FullVerifications() {};
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -68,7 +68,7 @@ public class ProxyUtilTest {
         CredentialsProvider credentialsProvider = proxyUtil.getConfiguredCredentialsProvider();
         Assertions.assertNull(credentialsProvider);
 
-        new FullVerifications() {};
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -84,7 +84,7 @@ public class ProxyUtilTest {
         CredentialsProvider credentialsProvider = proxyUtil.getConfiguredCredentialsProvider();
         Assertions.assertNull(credentialsProvider);
 
-        new FullVerifications() {};
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -101,7 +101,7 @@ public class ProxyUtilTest {
         Assertions.assertEquals(8280, httpHost.getPort());
         Assertions.assertEquals("somehost", httpHost.getHostName());
 
-        new FullVerifications() {};
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -114,7 +114,7 @@ public class ProxyUtilTest {
         HttpHost httpHost = proxyUtil.getConfiguredProxy();
         Assertions.assertNull(httpHost);
 
-        new FullVerifications() {};
+        new FullVerifications() {{}};
     }
 
 }

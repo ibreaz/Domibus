@@ -75,8 +75,7 @@ public class JmsResourceTest {
         Assertions.assertNotNull(destinations);
         Assertions.assertEquals(dests, destinations.getJmsDestinations());
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -95,8 +94,7 @@ public class JmsResourceTest {
             //do nothing
         }
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -179,8 +177,7 @@ public class JmsResourceTest {
             //Do nothing
         }
         // Then
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
 }

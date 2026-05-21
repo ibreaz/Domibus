@@ -67,8 +67,7 @@ public class AuthUtilsImplTest {
             result = "authenticationName";
         }};
         assertEquals(STRING, authUtilsImpl.getOriginalUserWithUnsecureLoginAllowed());
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -94,8 +93,7 @@ public class AuthUtilsImplTest {
             result = "authenticationName";
         }};
         assertNull(authUtilsImpl.getOriginalUserWithUnsecureLoginAllowed());
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -122,8 +120,7 @@ public class AuthUtilsImplTest {
             result = "authenticationName";
         }};
         assertNull(authUtilsImpl.getOriginalUserWithUnsecureLoginAllowed());
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -142,8 +139,7 @@ public class AuthUtilsImplTest {
             result = null;
         }};
         Assertions.assertThrows(AuthenticationException.class, () -> authUtilsImpl.getOriginalUserWithUnsecureLoginAllowed());
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -160,8 +156,7 @@ public class AuthUtilsImplTest {
 
         }};
         Assertions.assertThrows(AuthenticationException.class, () -> authUtilsImpl.getOriginalUserWithUnsecureLoginAllowed());
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -171,8 +166,7 @@ public class AuthUtilsImplTest {
             result = true;
         }};
         assertNull(authUtilsImpl.getOriginalUserWithUnsecureLoginAllowed());
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -188,8 +182,7 @@ public class AuthUtilsImplTest {
             result = null;
         }};
         assertNull(authUtilsImpl.getUserDetails());
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -201,8 +194,7 @@ public class AuthUtilsImplTest {
             }
         };
         assertNull(authUtilsImpl.getUserDetails());
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -223,8 +215,7 @@ public class AuthUtilsImplTest {
             result = null;
         }};
         assertNull(authUtilsImpl.getUserDetails());
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -246,8 +237,7 @@ public class AuthUtilsImplTest {
             result = userDetails;
         }};
         assertEquals(userDetails, authUtilsImpl.getUserDetails());
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -257,8 +247,7 @@ public class AuthUtilsImplTest {
             result = null;
         }};
         assertNull(authUtilsImpl.getAuthenticatedUser());
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -268,8 +257,7 @@ public class AuthUtilsImplTest {
             result = null;
         }};
         assertNull(authUtilsImpl.getAuthenticatedUser());
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -281,8 +269,7 @@ public class AuthUtilsImplTest {
             result = true;
         }};
         assertTrue(authUtilsImpl.isUnsecureLoginAllowed());
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -292,8 +279,7 @@ public class AuthUtilsImplTest {
             result = true;
         }};
         assertFalse(authUtilsImpl.isUnsecureLoginAllowed());
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
 
@@ -305,8 +291,7 @@ public class AuthUtilsImplTest {
             times = 1;
         }};
         assertTrue(authUtilsImpl.isSuperAdmin());
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -317,8 +302,7 @@ public class AuthUtilsImplTest {
             times = 1;
         }};
         assertTrue(authUtilsImpl.isAdmin());
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -335,8 +319,7 @@ public class AuthUtilsImplTest {
 
         authUtilsImpl.checkHasAdminRoleOrUserRoleWithOriginalUser();
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -353,8 +336,7 @@ public class AuthUtilsImplTest {
 
         Assertions.assertThrows(AuthenticationException.class, () -> authUtilsImpl.checkHasAdminRoleOrUserRoleWithOriginalUser());
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -369,8 +351,7 @@ public class AuthUtilsImplTest {
 
         authUtilsImpl.checkHasAdminRoleOrUserRoleWithOriginalUser();
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -383,8 +364,7 @@ public class AuthUtilsImplTest {
 
         authUtilsImpl.checkHasAdminRoleOrUserRoleWithOriginalUser();
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -441,8 +421,7 @@ public class AuthUtilsImplTest {
 
         assertFalse(authUtilsImpl.checkAdminRights(AuthRole.ROLE_USER));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -460,8 +439,7 @@ public class AuthUtilsImplTest {
 
         assertFalse(authUtilsImpl.checkAdminRights(AuthRole.ROLE_USER));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -484,8 +462,7 @@ public class AuthUtilsImplTest {
 
         assertTrue(authUtilsImpl.checkAdminRights(AuthRole.ROLE_USER));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -503,8 +480,7 @@ public class AuthUtilsImplTest {
 
         assertFalse(authUtilsImpl.checkAdminRights(AuthRole.ROLE_USER));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -519,8 +495,7 @@ public class AuthUtilsImplTest {
 
         assertTrue(authUtilsImpl.isAPAdmin());
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -535,8 +510,7 @@ public class AuthUtilsImplTest {
 
         assertTrue(authUtilsImpl.isAPAdmin());
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -650,8 +624,7 @@ public class AuthUtilsImplTest {
         }};
         authUtilsImpl.clearSecurityContext();
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test

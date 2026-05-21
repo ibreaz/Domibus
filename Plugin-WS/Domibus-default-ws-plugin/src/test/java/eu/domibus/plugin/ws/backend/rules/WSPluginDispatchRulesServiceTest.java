@@ -95,8 +95,7 @@ public class WSPluginDispatchRulesServiceTest {
         List<WSPluginDispatchRule> wsPluginDispatchRules = rulesService.generateRules();
         assertEquals(0, wsPluginDispatchRules.size());
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -188,8 +187,7 @@ public class WSPluginDispatchRulesServiceTest {
         LOG.putMDC(DomibusLogger.MDC_DOMAIN, "test1");
         assertEquals(1, rulesService.getRules().size());
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
 
     }
 

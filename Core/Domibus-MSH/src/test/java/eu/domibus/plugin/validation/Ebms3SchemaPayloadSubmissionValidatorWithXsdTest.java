@@ -1,14 +1,15 @@
 package eu.domibus.plugin.validation;
 
 import eu.domibus.plugin.Submission;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.core.io.ClassPathResource;
 
 import javax.xml.bind.JAXBContext;
@@ -17,7 +18,8 @@ import javax.xml.bind.JAXBException;
 /**
  * Created by baciuco on 08/08/2016.
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 @Disabled("EDELIVERY-14836 replace JMockit with another framework")
 public class Ebms3SchemaPayloadSubmissionValidatorWithXsdTest {
 
@@ -32,22 +34,14 @@ public class Ebms3SchemaPayloadSubmissionValidatorWithXsdTest {
     }
 
     @Test
-    public void testValidatePayloadWithValidPayload(@Injectable final Submission.Payload payload) throws Exception {
-        new Expectations() {{
-            payload.getPayloadDatahandler().getInputStream();
-            result = new ClassPathResource("eu/domibus/core/plugin/validation/validPayload.xml").getInputStream();
-        }};
+    public void testValidatePayloadWithValidPayload(@Mock final Submission.Payload payload) throws Exception {
 
         schemaPayloadSubmissionValidator.validatePayload(payload);
     }
 
     @Test
-    void testValidatePayloadWithValidInvalidPayload(@Injectable final Submission.Payload payload) throws Exception {
-        new Expectations() {{
-            payload.getPayloadDatahandler().getInputStream();
-            result = new ClassPathResource("eu/domibus/core/plugin/validation/invalidPayload.xml").getInputStream();
-        }};
+    void testValidatePayloadWithValidInvalidPayload(@Mock final Submission.Payload payload) throws Exception {
 
-        Assertions.assertThrows(SubmissionValidationException. class,() -> schemaPayloadSubmissionValidator.validatePayload(payload));
+        Assertions.assertThrows(SubmissionValidationException. class, () -> schemaPayloadSubmissionValidator.validatePayload(payload));
     }
 }

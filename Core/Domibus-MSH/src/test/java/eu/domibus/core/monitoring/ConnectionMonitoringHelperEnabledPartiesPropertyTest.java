@@ -8,37 +8,44 @@ import eu.domibus.common.model.configuration.Party;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
+import static org.mockito.Mockito.when;
+
 /**
  * @author Ion Perpegel
  * @since 4.2
  */
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 class ConnectionMonitoringHelperEnabledPartiesPropertyTest {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(ConnectionMonitoringHelperEnabledPartiesPropertyTest.class);
 
-    @Tested
+    @InjectMocks
     ConnectionMonitoringHelper connectionMonitoringHelper;
 
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     PartyService partyService;
 
-    @Injectable
+    @Mock
     PModeProvider pModeProvider;
 
     @BeforeEach
@@ -55,15 +62,9 @@ class ConnectionMonitoringHelperEnabledPartiesPropertyTest {
         List<Party> knownParties = Arrays.asList(party1, party2, party3);
         List<String> testablePartyIds = Arrays.asList("domibus-blue", "domibus-red");
         List<String> senderPartyIds = Collections.singletonList("domibus-blue");
-
-        new Expectations() {{
-            pModeProvider.findAllParties();
-            result = knownParties;
-            partyService.findPushToPartyNamesForTest();
-            result = testablePartyIds;
-            partyService.getGatewayPartyIdentifiers();
-            result = senderPartyIds;
-        }};
+        when(pModeProvider.findAllParties()).thenReturn(knownParties);
+        when(partyService.findPushToPartyNamesForTest()).thenReturn(testablePartyIds);
+        when(partyService.getGatewayPartyIdentifiers()).thenReturn(senderPartyIds);
     }
 
     @ParameterizedTest

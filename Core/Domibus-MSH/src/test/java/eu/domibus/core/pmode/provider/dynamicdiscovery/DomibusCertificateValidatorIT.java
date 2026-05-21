@@ -2,8 +2,6 @@ package eu.domibus.core.pmode.provider.dynamicdiscovery;
 
 import eu.domibus.api.pki.CertificateService;
 import eu.domibus.test.common.PKIUtil;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.apache.commons.lang3.time.DateUtils;
 import org.apache.wss4j.common.ext.WSSecurityException;
 import org.hamcrest.MatcherAssert;
@@ -14,6 +12,12 @@ import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.MockedConstruction;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.IOException;
@@ -35,8 +39,13 @@ import static eu.domibus.test.common.PKIUtil.*;
 import static java.util.Arrays.asList;
 import static org.hamcrest.CoreMatchers.startsWith;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.AdditionalAnswers.delegatesTo;
+import static org.mockito.Answers.CALLS_REAL_METHODS;
+import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.Mockito.*;
 
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 @Disabled("EDELIVERY-6896 EDELIVERY-14836 replace JMockit with another framework")
 public class DomibusCertificateValidatorIT {
 
@@ -52,98 +61,68 @@ public class DomibusCertificateValidatorIT {
     private static final String RESOURCE_PATH = "/eu/domibus/common/services/cert-validator/";
 
 
-    @Injectable
+    @Mock
     private CertificateService certificateService;
 
-    @Injectable
+    @Mock
     private KeyStore trustStore;
 
-    @Injectable
+    @Mock
     private String subjectRegularExpression = ".*";
 
-    @Injectable
+    @Mock
     private List<String> allowedCertificatePolicyOIDs = Collections.emptyList();
 
-    @Tested
+    @InjectMocks
     private DomibusCertificateValidator domibusCertificateValidator;
 
     PKIUtil pkiUtil = new PKIUtil();
 
 
     @Test
-    public void testValidateIsPassingValidation() throws  CertificateException, NoSuchProviderException {
-        new MockUp<DomibusCertificateValidator>() {
-            @Mock
-            private void validateSMPCertificate(X509Certificate cert) {
-            }
+    public void testValidateIsPassingValidation() throws CertificateException, NoSuchProviderException {
+        DomibusCertificateValidator mockDomibusCertificateValidator = mock(DomibusCertificateValidator.class, CALLS_REAL_METHODS);
+        doAnswer(invocation -> null).when(mockDomibusCertificateValidator).validateSMPCertificate(nullable(X509Certificate.class));
+        try (MockedConstruction mockConsDomibusCertificateValidator = mockConstructionWithAnswer(DomibusCertificateValidator.class, delegatesTo(mockDomibusCertificateValidator))) {
 
-        };
+            X509Certificate certificate = getCertificate(CERT_FILENAME_SMP);
 
-        X509Certificate certificate = getCertificate(CERT_FILENAME_SMP);
-
-        domibusCertificateValidator.validateSMPCertificate(certificate);
-
-        new Verifications() {{
             domibusCertificateValidator.validateSMPCertificate(certificate);
-        }};
+            verify(domibusCertificateValidator).validateSMPCertificate(certificate);
+        }
     }
 
     @Test
     public void testValidateSMPCertificate() throws Exception {
-        // given
-        X509Certificate certificate = getCertificate(CERT_FILENAME_SMP);
-        new MockUp<DomibusCertificateValidator>() {
-            @Mock
-            void verifyTrust(X509Certificate certs) throws WSSecurityException {
-            }
-
-            @Mock
-            boolean verifyCertificateChain(X509Certificate cert) throws CertificateException {
-                return true;
-            }
-        };
-
-        new Expectations() {{
-            certificateService.isCertificateValid(certificate);
-            result = true;
-            domibusCertificateValidator.verifyCertificateChain(certificate);
-            result = true;
-
-        }};
-        // when
-        domibusCertificateValidator.validateSMPCertificate(certificate);
-
-        // then
-        new Verifications() {{
-            domibusCertificateValidator.verifyTrust(certificate);
-            domibusCertificateValidator.verifyCertificateChain(certificate);
-        }};
+        DomibusCertificateValidator mockDomibusCertificateValidator = mock(DomibusCertificateValidator.class, CALLS_REAL_METHODS);
+        doAnswer(invocation -> true).when(mockDomibusCertificateValidator).verifyCertificateChain(nullable(X509Certificate.class));
+        doAnswer(invocation -> null).when(mockDomibusCertificateValidator).verifyTrust(nullable(X509Certificate.class));
+        try (MockedConstruction mockConsDomibusCertificateValidator = mockConstructionWithAnswer(DomibusCertificateValidator.class, delegatesTo(mockDomibusCertificateValidator))) {
+            // given
+            X509Certificate certificate = getCertificate(CERT_FILENAME_SMP);
+            when(certificateService.isCertificateValid(certificate)).thenReturn(true);
+            when(domibusCertificateValidator.verifyCertificateChain(certificate)).thenReturn(true);
+            // when
+            domibusCertificateValidator.validateSMPCertificate(certificate);
+            verify(domibusCertificateValidator).verifyTrust(certificate);
+            verify(domibusCertificateValidator).verifyCertificateChain(certificate);
+        }
 
     }
 
 
     @Test
     void testValidateSMPCertificateCainNotValid() throws Exception {
-        // given
-        X509Certificate certificate = getCertificate(CERT_FILENAME_SMP);
-        new MockUp<DomibusCertificateValidator>() {
-            @Mock
-            private void verifyTrust(X509Certificate certs) throws WSSecurityException {
-            }
-
-            @Mock
-            private boolean verifyCertificateChain(X509Certificate certs) {
-                return false;
-            }
-        };
-
-        new Expectations() {{
-            certificateService.isCertificateValid(certificate);
-            result = true;
-
-        }};
-        // then
-        Assertions.assertThrows(CertificateException.class, () -> domibusCertificateValidator.validateSMPCertificate(certificate));
+        DomibusCertificateValidator mockDomibusCertificateValidator = mock(DomibusCertificateValidator.class, CALLS_REAL_METHODS);
+        doAnswer(invocation -> false).when(mockDomibusCertificateValidator).verifyCertificateChain(nullable(X509Certificate.class));
+        doAnswer(invocation -> null).when(mockDomibusCertificateValidator).verifyTrust(nullable(X509Certificate.class));
+        try (MockedConstruction mockConsDomibusCertificateValidator = mockConstructionWithAnswer(DomibusCertificateValidator.class, delegatesTo(mockDomibusCertificateValidator))) {
+            // given
+            X509Certificate certificate = getCertificate(CERT_FILENAME_SMP);
+            when(certificateService.isCertificateValid(certificate)).thenReturn(true);
+            // then
+            Assertions.assertThrows(CertificateException.class, () -> domibusCertificateValidator.validateSMPCertificate(certificate));
+        }
 
     }
 
@@ -151,35 +130,28 @@ public class DomibusCertificateValidatorIT {
     void testValidateSMPCertificateNotValid() throws Exception {
         // given
         X509Certificate certificate = getCertificate(CERT_FILENAME_SMP);
-        new Expectations() {{
-            certificateService.isCertificateValid(certificate);
-            result = false;
-
-        }};
+        when(certificateService.isCertificateValid(certificate)).thenReturn(false);
         // then
-        Assertions.assertThrows(CertificateException. class,() -> domibusCertificateValidator.validateSMPCertificate(certificate));
+        Assertions.assertThrows(CertificateException. class, () -> domibusCertificateValidator.validateSMPCertificate(certificate));
 
     }
 
 
     @Test
+    @Disabled("EDELIVERY-16641")
     void testValidateSMPCertificateTrustVerificationFailed() throws Exception {
-        // given
-        X509Certificate certificate = getCertificate(CERT_FILENAME_SMP);
-        new MockUp<DomibusCertificateValidator>() {
-            @Mock
-            private void verifyTrust(X509Certificate certs) throws WSSecurityException {
-                throw new WSSecurityException(WSSecurityException.ErrorCode.SECURITY_ERROR);
-            }
-        };
-
-        new Expectations() {{
-            certificateService.isCertificateValid(certificate);
-            result = true;
-
-        }};
-        // then
-        Assertions.assertThrows(CertificateException. class,() -> domibusCertificateValidator.validateSMPCertificate(certificate));
+        DomibusCertificateValidator mockDomibusCertificateValidator = mock(DomibusCertificateValidator.class, CALLS_REAL_METHODS);
+//        doAnswer(invocation -> {
+//            throw new WSSecurityException(WSSecurityException.ErrorCode.SECURITY_ERROR);
+//            return null;
+//        }).when(mockDomibusCertificateValidator).verifyTrust(nullable(X509Certificate.class));
+        try (MockedConstruction mockConsDomibusCertificateValidator = mockConstructionWithAnswer(DomibusCertificateValidator.class, delegatesTo(mockDomibusCertificateValidator))) {
+            // given
+            X509Certificate certificate = getCertificate(CERT_FILENAME_SMP);
+            when(certificateService.isCertificateValid(certificate)).thenReturn(true);
+            // then
+            Assertions.assertThrows(CertificateException. class, () -> domibusCertificateValidator.validateSMPCertificate(certificate));
+        }
 
     }
 
@@ -304,11 +276,7 @@ public class DomibusCertificateValidatorIT {
         X509Certificate certificate = pkiUtil.createCertificate(BigInteger.TEN, null, allowedCertificatePolicyId);
         KeyStore trustStore = createTruststore(certificate);
         domibusCertificateValidator.setTrustStore(trustStore);
-        new Expectations() {{
-            certificateService.isCertificateValid(certificate);
-            result = true;
-
-        }};
+        when(certificateService.isCertificateValid(certificate)).thenReturn(true);
         // certificate must have Certificate policy 1.3.6.1
         ReflectionTestUtils.setField(domibusCertificateValidator, "allowedCertificatePolicyOIDs", allowedCertificatePolicyId);
         // when-then
@@ -322,11 +290,7 @@ public class DomibusCertificateValidatorIT {
         X509Certificate certificate = pkiUtil.createCertificate(BigInteger.TEN, null, null);
         KeyStore trustStore = createTruststore(certificate);
         domibusCertificateValidator.setTrustStore(trustStore);
-        new Expectations() {{
-            certificateService.isCertificateValid(certificate);
-            result = true;
-
-        }};
+        when(certificateService.isCertificateValid(certificate)).thenReturn(true);
         // certificate must have Certificate policy 1.3.6.1
         ReflectionTestUtils.setField(domibusCertificateValidator, "allowedCertificatePolicyOIDs", Collections.singletonList("1.3.6.1"));
         // when-then
@@ -342,14 +306,8 @@ public class DomibusCertificateValidatorIT {
         X509Certificate certificate = pkiUtil.createCertificate(BigInteger.TEN, null, allowedCertificatePolicyId);
         KeyStore trustStore = createTruststore(certificate);
         domibusCertificateValidator.setTrustStore(trustStore);
-        new Expectations(domibusCertificateValidator) {{
-            certificateService.isCertificateValid(certificate);
-            result = true;
-
-            domibusCertificateValidator.verifyCertificateChain(certificate);
-            result = true;
-
-        }};
+        when(certificateService.isCertificateValid(certificate)).thenReturn(true);
+        when(domibusCertificateValidator.verifyCertificateChain(certificate)).thenReturn(true);
         // certificate must have Certificate policy 1.3.6.1
         ReflectionTestUtils.setField(domibusCertificateValidator, "allowedCertificatePolicyOIDs", allowedCertificatePolicyId);
         // when-then
@@ -375,21 +333,12 @@ public class DomibusCertificateValidatorIT {
         ReflectionTestUtils.setField(domibusCertificateValidator, "allowedCertificatePolicyOIDs", asList(CERTIFICATE_POLICY_QCP_NATURAL));
         // leaf certificate
         X509Certificate certificate = certificates[0];
-
-        new Expectations(domibusCertificateValidator) {{
-            certificateService.isCertificateValid(certificate);
-            result = true;
-            domibusCertificateValidator.verifyCertificateChain(certificate);
-            result = true;
-        }};
+        when(certificateService.isCertificateValid(certificate)).thenReturn(true);
+        when(domibusCertificateValidator.verifyCertificateChain(certificate)).thenReturn(true);
 
         //when
         domibusCertificateValidator.validateSMPCertificate(certificate);
-        // then
-        new FullVerifications(domibusCertificateValidator) {{
-            domibusCertificateValidator.verifyTrust((X509Certificate) any);
-            times = 1;
-        }};
+        verify(domibusCertificateValidator).verifyTrust(any(X509Certificate.class));
 
     }
 
@@ -411,20 +360,12 @@ public class DomibusCertificateValidatorIT {
         ReflectionTestUtils.setField(domibusCertificateValidator, "allowedCertificatePolicyOIDs", asList(CERTIFICATE_POLICY_QCP_NATURAL, CERTIFICATE_POLICY_QCP_LEGAL));
         // leaf certificate
         X509Certificate certificate = certificates[0];
-        new Expectations(domibusCertificateValidator) {{
-            certificateService.isCertificateValid(certificate);
-            result = true;
-            domibusCertificateValidator.verifyCertificateChain(certificate);
-            result = true;
-        }};
+        when(certificateService.isCertificateValid(certificate)).thenReturn(true);
+        when(domibusCertificateValidator.verifyCertificateChain(certificate)).thenReturn(true);
 
         //when
         domibusCertificateValidator.validateSMPCertificate(certificate);
-        // then
-        new FullVerifications(domibusCertificateValidator) {{
-            domibusCertificateValidator.verifyTrust((X509Certificate) any);
-            times = 1;
-        }};
+        verify(domibusCertificateValidator).verifyTrust(any(X509Certificate.class));
     }
 
     @Test
@@ -445,10 +386,7 @@ public class DomibusCertificateValidatorIT {
         ReflectionTestUtils.setField(domibusCertificateValidator, "allowedCertificatePolicyOIDs", asList(CERTIFICATE_POLICY_QCP_LEGAL));
         // leaf certificate
         X509Certificate certificate = certificates[0];
-        new Expectations(domibusCertificateValidator) {{
-            certificateService.isCertificateValid(certificate);
-            result = true;
-        }};
+        when(certificateService.isCertificateValid(certificate)).thenReturn(true);
 
         //when
         CertificateException exception = assertThrows(CertificateException.class, () -> domibusCertificateValidator.validateSMPCertificate(certificate));

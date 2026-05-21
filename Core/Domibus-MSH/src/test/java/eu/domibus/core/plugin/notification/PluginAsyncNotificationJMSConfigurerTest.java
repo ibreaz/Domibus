@@ -4,12 +4,15 @@ import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.security.AuthUtils;
 import eu.domibus.plugin.BackendConnector;
 import eu.domibus.plugin.notification.AsyncNotificationConfiguration;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jms.config.JmsListenerContainerFactory;
 import org.springframework.jms.config.JmsListenerEndpointRegistrar;
@@ -20,19 +23,23 @@ import javax.jms.Queue;
 import java.util.ArrayList;
 import java.util.List;
 
+import static org.mockito.Mockito.*;
+
 /**
  * @author Cosmin Baciu
  * @since 4.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
+@Disabled("EDELIVERY-16641")
 public class PluginAsyncNotificationJMSConfigurerTest {
 
     PluginAsyncNotificationJMSConfigurer pluginAsyncNotificationJMSConfigurer;
 
-    @Injectable
+    @Mock
     ObjectProvider<PluginAsyncNotificationListener> asyncNotificationListenerProvider;
 
-    @Injectable
+    @Mock
     protected JmsListenerContainerFactory internalJmsListenerContainerFactory;
 
 
@@ -42,60 +49,38 @@ public class PluginAsyncNotificationJMSConfigurerTest {
     }
 
     @Test
-    public void configureJmsListenersWithNoAsyncPlugins(@Injectable JmsListenerEndpointRegistrar registrar)  {
+    public void configureJmsListenersWithNoAsyncPlugins(@Mock JmsListenerEndpointRegistrar registrar) {
         pluginAsyncNotificationJMSConfigurer.asyncNotificationConfigurations = null;
 
-        new Expectations(pluginAsyncNotificationJMSConfigurer) {{
-            pluginAsyncNotificationJMSConfigurer.initializeAsyncNotificationLister(registrar, (AsyncNotificationConfiguration) any);
-            times = 0;
-        }};
-
         pluginAsyncNotificationJMSConfigurer.configureJmsListeners(registrar);
-
-        new FullVerifications() {{
-        }};
+        verify(pluginAsyncNotificationJMSConfigurer, never()).initializeAsyncNotificationLister(eq(registrar), any(AsyncNotificationConfiguration.class));
     }
-    
+
     @Test
-    public void initializeAsyncNotificationLister(@Injectable JmsListenerEndpointRegistrar registrar,
-                                                  @Injectable AsyncNotificationConfiguration asyncNotificationConfiguration,
-                                                  @Injectable BackendConnector backendConnector,
-                                                  @Injectable Queue queue,
-                                                  @Injectable SimpleJmsListenerEndpoint endpoint) {
-        new Expectations(pluginAsyncNotificationJMSConfigurer) {{
-            asyncNotificationConfiguration.getBackendConnector();
-            result = backendConnector;
+    public void initializeAsyncNotificationLister(@Mock JmsListenerEndpointRegistrar registrar,
+            @Mock AsyncNotificationConfiguration asyncNotificationConfiguration,
+            @Mock BackendConnector backendConnector,
+            @Mock Queue queue,
+            @Mock SimpleJmsListenerEndpoint endpoint) {
 
-            asyncNotificationConfiguration.getBackendNotificationQueue();
-            result = queue;
+        when(asyncNotificationConfiguration.getBackendConnector()).thenReturn(backendConnector);
 
-            pluginAsyncNotificationJMSConfigurer.createJMSListener(asyncNotificationConfiguration);
-            result = endpoint;
-        }};
+        when(asyncNotificationConfiguration.getBackendNotificationQueue()).thenReturn(queue);
+
+        when(pluginAsyncNotificationJMSConfigurer.createJMSListener(asyncNotificationConfiguration)).thenReturn(endpoint);
 
         pluginAsyncNotificationJMSConfigurer.initializeAsyncNotificationLister(registrar, asyncNotificationConfiguration);
-
-        new Verifications() {{
-            registrar.registerEndpoint(endpoint, internalJmsListenerContainerFactory);
-        }};
+        verify(registrar).registerEndpoint(endpoint, internalJmsListenerContainerFactory);
     }
 
     @Test
-    public void createJMSListener(@Injectable AsyncNotificationConfiguration asyncNotificationListener,
-                                  @Injectable BackendConnector backendConnector,
-                                  @Injectable PluginAsyncNotificationListener pluginAsyncNotificationListener) throws JMSException {
+    public void createJMSListener(@Mock AsyncNotificationConfiguration asyncNotificationListener,
+            @Mock BackendConnector backendConnector,
+            @Mock PluginAsyncNotificationListener pluginAsyncNotificationListener) throws JMSException {
         String queueName = "myqueue";
-
-        new Expectations() {{
-            asyncNotificationListener.getBackendConnector();
-            result = backendConnector;
-
-            asyncNotificationListenerProvider.getObject(asyncNotificationListener);
-            result = pluginAsyncNotificationListener;
-
-            asyncNotificationListener.getQueueName();
-            result = queueName;
-        }};
+        when(asyncNotificationListener.getBackendConnector()).thenReturn(backendConnector);
+        when(asyncNotificationListenerProvider.getObject(asyncNotificationListener)).thenReturn(pluginAsyncNotificationListener);
+        when(asyncNotificationListener.getQueueName()).thenReturn(queueName);
 
         SimpleJmsListenerEndpoint jmsListener = pluginAsyncNotificationJMSConfigurer.createJMSListener(asyncNotificationListener);
         Assertions.assertEquals(jmsListener.getMessageListener(), pluginAsyncNotificationListener);

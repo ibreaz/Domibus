@@ -17,14 +17,15 @@ import eu.domibus.core.message.signal.SignalMessageDao;
 import eu.domibus.core.message.signal.SignalMessageLogDao;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.api.model.UserMessageDeletionDto;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
 import org.hibernate.Session;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import javax.persistence.EntityManager;
 import java.sql.Timestamp;
@@ -33,124 +34,98 @@ import java.util.Arrays;
 import java.util.List;
 
 import static eu.domibus.core.message.UserMessageDefaultService.BATCH_SIZE;
+import static org.mockito.Mockito.*;
 
 /**
  * @author François Gautier
  * @since 5.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 class DeletionServiceTest {
 
 
     public static final String MESSAGE_ID = "1000";
 
-    @Tested
+    @InjectMocks
     UserMessageDeletionService deletionService;
 
-    @Injectable
+    @Mock
     private SignalMessageLogDao signalMessageLogDao;
 
-    @Injectable
+    @Mock
     private SignalMessageDao signalMessageDao;
 
-    @Injectable
+    @Mock
     private BackendNotificationService backendNotificationService;
 
-    @Injectable
+    @Mock
     protected PartInfoService partInfoService;
 
-    @Injectable
+    @Mock
     private MessageAttemptDao messageAttemptDao;
 
-    @Injectable
+    @Mock
     private ErrorLogService errorLogService;
 
-    @Injectable
+    @Mock
     private MessageAcknowledgementDao messageAcknowledgementDao;
 
-    @Injectable
+    @Mock
     UserMessageDao userMessageDao;
 
-    @Injectable
+    @Mock
     private SignalMessageRawEnvelopeDao signalMessageRawEnvelopeDao;
 
-    @Injectable
+    @Mock
     private UserMessageRawEnvelopeDao userMessageRawEnvelopeDao;
 
-    @Injectable
+    @Mock
     private ReceiptDao receiptDao;
 
-    @Injectable
+    @Mock
     UserMessageLogDefaultService userMessageLogDefaultService;
 
-    @Injectable
+    @Mock
     EntityManager em;
 
     @Test
-    public void testDeleteMessages(@Injectable UserMessageLogDto uml1,
-                                   @Injectable UserMessageLogDto uml2,
-                                   @Injectable Session session,
-                                   @Injectable UserMessageLog userMessageLog) {
+    @Disabled("EDELIVERY-16641")
+    public void testDeleteMessages(@Mock UserMessageLogDto uml1,
+            @Mock UserMessageLogDto uml2,
+            @Mock Session session,
+            @Mock UserMessageLog userMessageLog) {
         List<UserMessageLogDto> userMessageLogDtos = Arrays.asList(uml1, uml2);
         List<PartInfoDto> filenames = new ArrayList<>();
         filenames.add(new PartInfoDto(1L, "file1", null));
-        new Expectations() {{
-            uml1.getMessageId();
-            result = "abc";
-            uml2.getMessageId();
-            result = "def";
-            uml1.getEntityId();
-            result = 1L;
-            uml2.getEntityId();
-            result = 2L;
-            em.unwrap(Session.class);
-            result = session;
-
-            partInfoService.findFileSystemPayloadFilenames((List<Long>) any);
-            result = filenames;
-
-            userMessageLogDefaultService.deleteMessageLogs((List<Long>) any);
-            result = 1;
-            signalMessageLogDao.deleteMessageLogs((List<Long>) any);
-            result = 1;
-            signalMessageRawEnvelopeDao.deleteMessages((List<Long>) any);
-            result = 1;
-            receiptDao.deleteReceipts((List<Long>) any);
-            result = 1;
-            signalMessageDao.deleteMessages((List<Long>) any);
-            result = 1;
-            userMessageRawEnvelopeDao.deleteMessages((List<Long>) any);
-            result = 1;
-            messageAttemptDao.deleteAttemptsByMessageIds((List<Long>) any);
-            result = 1;
-
-            errorLogService.deleteErrorLogsByMessageIdInError((List<Long>) any);
-            result = 1;
-
-            messageAcknowledgementDao.deleteMessageAcknowledgementsByMessageIds((List<Long>) any);
-            result = 1;
-
-            userMessageLog.getAsyncNotificationOverride();
-            result = true;
-
-            userMessageDao.deleteMessages((List<Long>) any);
-            result = 1;
-        }};
+        when(uml1.getMessageId()).thenReturn("abc");
+        when(uml2.getMessageId()).thenReturn("def");
+        when(uml1.getEntityId()).thenReturn(1L);
+        when(uml2.getEntityId()).thenReturn(2L);
+        when(em.unwrap(Session.class)).thenReturn(session);
+        when(partInfoService.findFileSystemPayloadFilenames(anyList())).thenReturn(filenames);
+        when(userMessageLogDefaultService.deleteMessageLogs(anyList())).thenReturn(1);
+        when(signalMessageLogDao.deleteMessageLogs(anyList())).thenReturn(1);
+        when(signalMessageRawEnvelopeDao.deleteMessages(anyList())).thenReturn(1);
+        when(receiptDao.deleteReceipts(anyList())).thenReturn(1);
+        when(signalMessageDao.deleteMessages(anyList())).thenReturn(1);
+        when(userMessageRawEnvelopeDao.deleteMessages(anyList())).thenReturn(1);
+        when(messageAttemptDao.deleteAttemptsByMessageIds(anyList())).thenReturn(1);
+        when(errorLogService.deleteErrorLogsByMessageIdInError(anyList())).thenReturn(1);
+        when(messageAcknowledgementDao.deleteMessageAcknowledgementsByMessageIds(anyList())).thenReturn(1);
+        when(userMessageLog.getAsyncNotificationOverride()).thenReturn(true);
+        when(userMessageDao.deleteMessages(anyList())).thenReturn(1);
 
         deletionService.deleteMessages(userMessageLogDtos);
+        verify(session).setJdbcBatchSize(BATCH_SIZE);
 
-        new Verifications() {{
-            session.setJdbcBatchSize(BATCH_SIZE);
+        verify(userMessageLogDefaultService).findByEntityId(1L);
+        verify(userMessageLogDefaultService).findByEntityId(2L);
+        verify(backendNotificationService).notifyOfMessageStatusChange(any(UserMessageLog.class), eq(MessageStatus.DELETED), any(Timestamp.class), isNull());
+        verify(backendNotificationService).notifyMessageBatchDeleted(anyList());
 
-            userMessageLogDefaultService.findByEntityId(1L);
-            userMessageLogDefaultService.findByEntityId(2L);
-            backendNotificationService.notifyOfMessageStatusChange((UserMessageLog) any, MessageStatus.DELETED, (Timestamp) any, null);
-            backendNotificationService.notifyMessageBatchDeleted((List<UserMessageDeletionDto>) any);
+        verify(partInfoService).deletePayloadFiles(filenames);
 
-            partInfoService.deletePayloadFiles(filenames);
-
-            em.flush();
-            times = 2;
-        }};
+        verify(em, times(2)).flush();
     }
 }

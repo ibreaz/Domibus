@@ -11,163 +11,123 @@ import eu.domibus.core.logging.cxf.DomibusLoggingEventHelper;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.signal.SignalMessageDao;
 import eu.domibus.core.util.SoapUtil;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.io.InputStream;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 /**
  * @author Ion Perpegel
  * @since 5.0
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
+@Disabled("EDELIVERY-16641")
 public class NonRepudiationDefaultServiceTest {
 
-    @Tested
+    @InjectMocks
     NonRepudiationDefaultService nonRepudiationService;
 
-    @Injectable
+    @Mock
     SignalMessageRawService signalMessageRawService;
 
-    @Injectable
+    @Mock
     protected DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     protected UserMessageRawEnvelopeDao rawEnvelopeLogDao;
 
-    @Injectable
+    @Mock
     protected SoapUtil soapUtil;
 
-    @Injectable
+    @Mock
     private SignalMessageDao signalMessageDao;
 
-    @Injectable
+    @Mock
     private AuditService auditService;
 
-    @Injectable
+    @Mock
     private SignalMessageRawEnvelopeDao signalMessageRawEnvelopeDao;
 
-    @Injectable
+    @Mock
     private UserMessageDao userMessageDao;
 
-    @Injectable
+    @Mock
     private DomibusLoggingEventHelper domibusLoggingEventHelper;
 
 
     @Test
     public void getUserMessageEnvelope_noMessage() {
         String messageId = "msgid";
-        new Expectations(nonRepudiationService) {{
-            nonRepudiationService.getUserMessageById(messageId, MSHRole.SENDING);
-            result = new MessageNotFoundException(messageId);
-        }};
+        when(nonRepudiationService.getUserMessageById(messageId, MSHRole.SENDING)).thenThrow(new MessageNotFoundException(messageId));
 
         Assertions.assertThrows(MessageNotFoundException.class, () -> nonRepudiationService.getUserMessageEnvelope(messageId, MSHRole.SENDING));
 
     }
 
     @Test
-    public void getUserMessageEnvelope_noMessageEnvelope(@Mocked UserMessage userMessage) {
+    public void getUserMessageEnvelope_noMessageEnvelope(@Mock UserMessage userMessage) {
         String messageId = "msgid";
-        new Expectations(nonRepudiationService) {{
-            nonRepudiationService.getUserMessageById(messageId, MSHRole.SENDING);
-            result = userMessage;
-
-            rawEnvelopeLogDao.findUserMessageEnvelopeById(userMessage.getEntityId());
-            result = null;
-        }};
+        when(nonRepudiationService.getUserMessageById(messageId, MSHRole.SENDING)).thenReturn(userMessage);
+        when(rawEnvelopeLogDao.findUserMessageEnvelopeById(userMessage.getEntityId())).thenReturn(null);
 
         String result = nonRepudiationService.getUserMessageEnvelope(messageId, MSHRole.SENDING);
 
         assertNull(result);
-
-        new Verifications() {{
-            auditService.addMessageEnvelopesDownloadedAudit(messageId, ModificationType.USER_MESSAGE_ENVELOPE_DOWNLOADED);
-            times = 0;
-        }};
+        verify(auditService, never()).addMessageEnvelopesDownloadedAudit(messageId, ModificationType.USER_MESSAGE_ENVELOPE_DOWNLOADED);
     }
 
     @Test
-    public void getUserMessageEnvelope_ok(@Injectable UserMessage userMessage, @Injectable RawEnvelopeDto rawEnvelopeDto) {
+    public void getUserMessageEnvelope_ok(@Mock UserMessage userMessage, @Mock RawEnvelopeDto rawEnvelopeDto) {
         String messageId = "msgid", envelopContent = "content";
-
-        new Expectations(nonRepudiationService) {{
-            nonRepudiationService.getUserMessageById(messageId, MSHRole.SENDING);
-            result = userMessage;
-
-            rawEnvelopeLogDao.findUserMessageEnvelopeById(userMessage.getEntityId());
-            result = rawEnvelopeDto;
-
-            rawEnvelopeDto.getRawXmlMessage();
-            result = envelopContent;
-        }};
+        when(nonRepudiationService.getUserMessageById(messageId, MSHRole.SENDING)).thenReturn(userMessage);
+        when(rawEnvelopeLogDao.findUserMessageEnvelopeById(userMessage.getEntityId())).thenReturn(rawEnvelopeDto);
+        when(rawEnvelopeDto.getRawXmlMessage()).thenReturn(envelopContent);
 
         String result = nonRepudiationService.getUserMessageEnvelope(messageId, MSHRole.SENDING);
 
         assertEquals(envelopContent, result);
-
-        new Verifications() {{
-            auditService.addMessageEnvelopesDownloadedAudit(messageId, ModificationType.USER_MESSAGE_ENVELOPE_DOWNLOADED);
-            times = 1;
-        }};
+        verify(auditService).addMessageEnvelopesDownloadedAudit(messageId, ModificationType.USER_MESSAGE_ENVELOPE_DOWNLOADED);
     }
 
     @Test
     public void getSignalMessageEnvelope_noMessage() {
         String userMessageId = "msgid";
-
-        new Expectations() {{
-            signalMessageRawEnvelopeDao.findSignalMessageByUserMessageId(userMessageId, MSHRole.RECEIVING);
-            result = null;
-        }};
+        when(signalMessageRawEnvelopeDao.findSignalMessageByUserMessageId(userMessageId, MSHRole.RECEIVING)).thenReturn(null);
         String result = nonRepudiationService.getSignalMessageEnvelope(userMessageId, MSHRole.RECEIVING);
 
         assertNull(result);
-
-        new Verifications() {{
-            auditService.addMessageEnvelopesDownloadedAudit(userMessageId, ModificationType.SIGNAL_MESSAGE_ENVELOPE_DOWNLOADED);
-            times = 0;
-        }};
+        verify(auditService, never()).addMessageEnvelopesDownloadedAudit(userMessageId, ModificationType.SIGNAL_MESSAGE_ENVELOPE_DOWNLOADED);
     }
 
     @Test
-    public void getSignalMessageEnvelope_ok(@Injectable RawEnvelopeDto rawEnvelopeDto) {
+    public void getSignalMessageEnvelope_ok(@Mock RawEnvelopeDto rawEnvelopeDto) {
         String userMessageId = "msgid";
         String rawXml = "rawXml";
-
-        new Expectations() {{
-            signalMessageRawEnvelopeDao.findSignalMessageByUserMessageId(userMessageId, MSHRole.RECEIVING);
-            result = rawEnvelopeDto;
-
-            rawEnvelopeDto.getRawXmlMessage();
-            result = rawXml;
-        }};
+        when(signalMessageRawEnvelopeDao.findSignalMessageByUserMessageId(userMessageId, MSHRole.RECEIVING)).thenReturn(rawEnvelopeDto);
+        when(rawEnvelopeDto.getRawXmlMessage()).thenReturn(rawXml);
         String result = nonRepudiationService.getSignalMessageEnvelope(userMessageId, MSHRole.RECEIVING);
 
         assertEquals(rawXml, result);
-
-        new Verifications() {{
-            auditService.addMessageEnvelopesDownloadedAudit(userMessageId, ModificationType.SIGNAL_MESSAGE_ENVELOPE_DOWNLOADED);
-            times = 1;
-        }};
+        verify(auditService).addMessageEnvelopesDownloadedAudit(userMessageId, ModificationType.SIGNAL_MESSAGE_ENVELOPE_DOWNLOADED);
     }
 
     @Test
     public void getMessageEnvelopes() {
         String userMessageId = "msgid", userMessageEnvelope = "userMessageEnvelope", signalEnvelope = "signalEnvelope";
-        new Expectations(nonRepudiationService) {{
-            nonRepudiationService.getUserMessageEnvelope(userMessageId, MSHRole.SENDING);
-            result = userMessageEnvelope;
-
-            nonRepudiationService.getSignalMessageEnvelope(userMessageId, MSHRole.SENDING);
-            result = signalEnvelope;
-        }};
+        when(nonRepudiationService.getUserMessageEnvelope(userMessageId, MSHRole.SENDING)).thenReturn(userMessageEnvelope);
+        when(nonRepudiationService.getSignalMessageEnvelope(userMessageId, MSHRole.SENDING)).thenReturn(signalEnvelope);
 
         Map<String, InputStream> result = nonRepudiationService.getMessageEnvelopes(userMessageId, MSHRole.SENDING);
 

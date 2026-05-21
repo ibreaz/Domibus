@@ -118,8 +118,7 @@ public class PullMessageStateServiceImplTest {
 
         pullMessageStateService.sendFailed(null, messageId);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test

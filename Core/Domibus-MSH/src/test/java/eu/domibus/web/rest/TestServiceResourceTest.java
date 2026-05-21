@@ -9,48 +9,52 @@ import eu.domibus.core.plugin.handler.MessageSubmitterImpl;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.messaging.MessagingProcessingException;
 import eu.domibus.web.rest.ro.TestServiceRequestRO;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+
+import static org.mockito.Mockito.when;
 
 
 /**
  * @author Tiago Miguel
  * @since 4.0
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class TestServiceResourceTest {
 
-    @Tested
+    @InjectMocks
     TestingResource testServiceResource;
 
-    @Injectable
+    @Mock
     TestService testService;
 
-    @Injectable
+    @Mock
     PartyService partyService;
 
-    @Injectable
+    @Mock
     MessageSubmitterImpl messageSubmitter;
 
-    @Injectable
+    @Mock
     PModeProvider pModeProvider;
 
-    @Injectable
+    @Mock
     ConnectionMonitoringService connectionMonitoringService;
 
-    @Injectable
+    @Mock
     PartyCoreMapper partyCoreMapper;
 
-    @Injectable
+    @Mock
     MessageExchangeService messageExchangeService;
 
     @Test
@@ -59,11 +63,7 @@ public class TestServiceResourceTest {
         List<String> testPartiesList = new ArrayList<>();
         testPartiesList.add("testParty1");
         testPartiesList.add("testParty2");
-
-        new Expectations() {{
-            partyService.findPushToPartyNamesForTest();
-            result = testPartiesList;
-        }};
+        when(partyService.findPushToPartyNamesForTest()).thenReturn(testPartiesList);
 
         // When
         List<String> testParties = testServiceResource.getTestParties();
@@ -78,11 +78,7 @@ public class TestServiceResourceTest {
         TestServiceRequestRO testServiceRequestRO = new TestServiceRequestRO();
         testServiceRequestRO.setSender("sender");
         testServiceRequestRO.setReceiver("receiver");
-
-        new Expectations() {{
-            testService.submitTest(testServiceRequestRO.getSender(), testServiceRequestRO.getReceiver());
-            result = "test";
-        }};
+        when(testService.submitTest(testServiceRequestRO.getSender(), testServiceRequestRO.getReceiver())).thenReturn("test");
 
         // When
         String submitTest = testServiceResource.submitTest(testServiceRequestRO);
@@ -99,11 +95,7 @@ public class TestServiceResourceTest {
         testServiceRequestRO.setReceiver("receiver");
         testServiceRequestRO.setReceiverType("receiverType");
         testServiceRequestRO.setServiceType("servicetype");
-
-        new Expectations() {{
-            testService.submitTestDynamicDiscovery(testServiceRequestRO.getSender(), testServiceRequestRO.getReceiver(), testServiceRequestRO.getReceiverType());
-            result = "dynamicdiscovery";
-        }};
+        when(testService.submitTestDynamicDiscovery(testServiceRequestRO.getSender(), testServiceRequestRO.getReceiver(), testServiceRequestRO.getReceiverType())).thenReturn("dynamicdiscovery");
 
         // When
         String submitTestDynamicDiscovery = testServiceResource.submitTestDynamicDiscovery(testServiceRequestRO);

@@ -75,8 +75,7 @@ public class DomainResourceTest {
         List<DomainRO> result = domainsResource.getDomains(activeFlag);
 
         // THEN
-        new FullVerifications() { /* no unexpected interactions */
-        };
+        new FullVerifications() {{}};
         assertEquals(domainROEntries, result);
     }
 

@@ -201,4 +201,6 @@ public interface DomibusPropertyProvider {
     boolean isMultiTenantAware();
 
     boolean isSingleTenantAware();
+
+    boolean isHsmDomain();
 }

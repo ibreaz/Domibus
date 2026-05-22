@@ -155,5 +155,5 @@ maven-build:
     paths:
       - "target/dependency-check-report*"
       - "**/THIRD-PARTY.txt"
-      - "$DOMIBUS_DISTRIBUTION/**"
+      - "Core/Domibus-MSH-distribution/target/**"
       - "maven-build.log"

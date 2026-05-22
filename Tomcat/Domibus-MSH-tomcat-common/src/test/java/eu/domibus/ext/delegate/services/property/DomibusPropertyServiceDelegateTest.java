@@ -5,13 +5,14 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.common.NotificationType;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
 import eu.domibus.ext.services.DomainContextExtService;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.util.CollectionUtils;
 
 import java.util.Arrays;
@@ -19,27 +20,29 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.when;
 
 /**
  * @author Cosmin Baciu
  * @since 4.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class DomibusPropertyServiceDelegateTest {
 
-    @Tested
+    @InjectMocks
     DomibusPropertyServiceDelegate domibusPropertyServiceDelegate;
 
-    @Injectable
+    @Mock
     protected DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     protected DomainService domainService;
 
-    @Injectable
+    @Mock
     protected DomibusExtMapper domibusExtMapper;
 
-    @Injectable
+    @Mock
     DomainContextExtService domainContextService;
 
     @Test
@@ -47,11 +50,7 @@ public class DomibusPropertyServiceDelegateTest {
         String propertyName = "messages.notifications";
         List<NotificationType> expectedTypes = Arrays.asList(NotificationType.MESSAGE_RECEIVED, NotificationType.MESSAGE_SEND_SUCCESS);
         String propertyValue = StringUtils.join(expectedTypes.stream().map(Enum::toString).collect(Collectors.toList()), ",");
-
-        new Expectations(domibusPropertyServiceDelegate) {{
-            domibusPropertyServiceDelegate.getProperty(propertyName);
-            result = propertyValue;
-        }};
+        when(domibusPropertyServiceDelegate.getProperty(propertyName)).thenReturn(propertyValue);
 
         List<NotificationType> configuredNotifications = domibusPropertyServiceDelegate.getConfiguredNotifications(propertyName);
         assertEquals(expectedTypes, configuredNotifications);
@@ -61,11 +60,7 @@ public class DomibusPropertyServiceDelegateTest {
     public void getConfiguredNotificationsWithInvalidValues() {
         String propertyName = "messages.notifications";
         String propertyValue = "invalid notif type,,";
-
-        new Expectations(domibusPropertyServiceDelegate) {{
-            domibusPropertyServiceDelegate.getProperty(propertyName);
-            result = propertyValue;
-        }};
+        when(domibusPropertyServiceDelegate.getProperty(propertyName)).thenReturn(propertyValue);
 
         List<NotificationType> configuredNotifications = domibusPropertyServiceDelegate.getConfiguredNotifications(propertyName);
         assertTrue(CollectionUtils.isEmpty(configuredNotifications));

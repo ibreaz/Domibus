@@ -69,8 +69,8 @@ class ChangeListenersTestIT extends AbstractFSPluginTestIT {
         triggerChangeListener.propertyValueChanged("default", SEND_WORKER_INTERVAL, "3000");
         triggerChangeListener.propertyValueChanged("default", SENT_PURGE_WORKER_CRONEXPRESSION, "0 0/15 * * * ?");
 
-        Mockito.verify(domibusSchedulerExt, Mockito.times(1)).rescheduleJob("default", "fsPluginSendMessagesWorkerJob", 3000);
-        Mockito.verify(domibusSchedulerExt, Mockito.times(1)).rescheduleJob("default", "fsPluginPurgeSentWorkerJob", "0 0/15 * * * ?");
+        Mockito.verify(domibusSchedulerExt).rescheduleJob("default", "fsPluginSendMessagesWorkerJob", 3000);
+        Mockito.verify(domibusSchedulerExt).rescheduleJob("default", "fsPluginPurgeSentWorkerJob", "0 0/15 * * * ?");
     }
 
     @Test
@@ -82,7 +82,7 @@ class ChangeListenersTestIT extends AbstractFSPluginTestIT {
         DomainDTO aDefault = domainExtService.getDomain("default");
 
         outQueueConcurrencyChangeListener.propertyValueChanged("default", OUT_QUEUE_CONCURRENCY, "1-2");
-        Mockito.verify(messageListenerContainer, Mockito.times(1)).updateMessageListenerContainerConcurrency(aDefault, "1-2");
+        Mockito.verify(messageListenerContainer).updateMessageListenerContainerConcurrency(aDefault, "1-2");
     }
 
     @Test

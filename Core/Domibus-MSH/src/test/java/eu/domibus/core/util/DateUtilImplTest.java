@@ -1,12 +1,14 @@
 package eu.domibus.core.util;
 
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.apache.commons.lang3.time.DateUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.sql.Timestamp;
 import java.text.SimpleDateFormat;
@@ -17,10 +19,11 @@ import java.util.TimeZone;
 /**
  * @author Sebastian-Ion TINCU
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class DateUtilImplTest {
 
-    @Tested
+    @InjectMocks
     private DateUtilImpl dateUtilImpl;
 
     @AfterEach

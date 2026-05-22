@@ -3,57 +3,49 @@ package eu.domibus.core.alerts.model.service;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.core.alerts.configuration.common.ConfigurationReader;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * @author Thomas Dussart
  * @since 4.0
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class ConfigurationLoaderTest {
 
-    @Tested
+    @InjectMocks
     private ConfigurationLoader configurationLoader;
 
-    @Injectable
+    @Mock
     private DomainContextProvider domainContextProvider;
 
     @Test
-    public void getConfigurationForDomain(@Injectable final ConfigurationReader configurationReader, @Injectable final Domain domain) {
-        new Expectations() {{
-            domainContextProvider.getCurrentDomainSafely();
-            result = domain;
-
-            configurationReader.readConfiguration();
-            result = new Object();
-        }};
+    public void getConfigurationForDomain(@Mock final ConfigurationReader configurationReader, @Mock final Domain domain) {
+        when(domainContextProvider.getCurrentDomainSafely()).thenReturn(domain);
+        when(configurationReader.readConfiguration()).thenReturn(new Object());
         configurationLoader.getConfiguration(configurationReader);
         configurationLoader.getConfiguration(configurationReader);
-        new Verifications() {{
-            configurationReader.readConfiguration();
-            times = 1;
-        }};
+        verify(configurationReader).readConfiguration();
     }
 
     @Test
-    public void getConfigurationForSuper(@Mocked final ConfigurationReader configurationReader) {
-        new Expectations() {{
-            domainContextProvider.getCurrentDomainSafely();
-            result = null;
+    public void getConfigurationForSuper(@Mock final ConfigurationReader configurationReader) {
 
-            configurationReader.readConfiguration();
-            result = new Object();
-        }};
+        when(domainContextProvider.getCurrentDomainSafely()).thenReturn(null);
+
+        when(configurationReader.readConfiguration()).thenReturn(new Object());
 
         configurationLoader.getConfiguration(configurationReader);
         configurationLoader.getConfiguration(configurationReader);
-        
-        new Verifications() {{
-            configurationReader.readConfiguration();
-            times = 1;
-        }};
+        verify(configurationReader).readConfiguration();
     }
 }

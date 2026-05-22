@@ -71,8 +71,7 @@ public class MultiDomainCryptoServiceImplTest {
         DomainCryptoService res2 = mdCryptoService.getDomainCertificateProvider(domain);
         assertEquals(cryptoService, res2);
 
-        new Verifications() {
-        };
+        new Verifications() {{}};
     }
 
     @Test

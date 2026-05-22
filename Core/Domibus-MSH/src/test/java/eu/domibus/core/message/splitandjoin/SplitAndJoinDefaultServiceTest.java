@@ -783,8 +783,7 @@ public class SplitAndJoinDefaultServiceTest {
 
         splitAndJoinDefaultService.splitAndJoinReceiveFailed(groupId, groupId, ebMS3ErrorCode, errorDetail);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test

@@ -7,42 +7,44 @@ import eu.domibus.api.property.validators.DomibusPropertyValidator;
 import eu.domibus.core.alerts.model.service.ConfigurationLoader;
 import eu.domibus.core.alerts.configuration.common.AlertConfigurationService;
 import eu.domibus.core.alerts.configuration.common.ConfigurationReader;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.ArrayList;
 import java.util.List;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.*;
 
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class CommonConfigurationManagerTest {
 
-    @Tested
+    @InjectMocks
     CommonConfigurationManager configurationManager;
 
-    @Injectable
+    @Mock
     protected DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     private DomainContextProvider domainContextProvider;
 
-    @Injectable
+    @Mock
     private ConfigurationLoader<CommonConfiguration> loader;
 
-    @Injectable
+    @Mock
     private AlertConfigurationService configurationService;
 
     @Test
-    public void getConfiguration(@Mocked CommonConfiguration configuration) {
-        new Expectations() {{
-            loader.getConfiguration((ConfigurationReader<CommonConfiguration>) any);
-            result = configuration;
-        }};
+    public void getConfiguration(@Mock CommonConfiguration configuration) {
+        when(loader.getConfiguration(any(ConfigurationReader.class))).thenReturn(configuration);
         CommonConfiguration res = configurationManager.getConfiguration();
         assertEquals(res, configuration);
     }
@@ -50,25 +52,17 @@ public class CommonConfigurationManagerTest {
     @Test
     public void reset() {
         configurationManager.reset();
-        new Verifications() {{
-            loader.resetConfiguration();
-        }};
+        verify(loader).resetConfiguration();
     }
 
     @Test
     public void readConfiguration() {
         final String sender = "thomas.dussart@ec.eur.europa.com";
         final String receiver = "f.f@f.com";
-        new Expectations() {{
-            domibusPropertyProvider.getBooleanProperty(DOMIBUS_ALERT_MAIL_SENDING_ACTIVE);
-            result = true;
-            domibusPropertyProvider.getProperty(DOMIBUS_ALERT_SENDER_EMAIL);
-            result = sender;
-            domibusPropertyProvider.getProperty(DOMIBUS_ALERT_RECEIVER_EMAIL);
-            result = receiver;
-            domibusPropertyProvider.getIntegerProperty(DOMIBUS_ALERT_CLEANER_ALERT_LIFETIME);
-            result = 20;
-        }};
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_ALERT_MAIL_SENDING_ACTIVE)).thenReturn(true);
+        when(domibusPropertyProvider.getProperty(DOMIBUS_ALERT_SENDER_EMAIL)).thenReturn(sender);
+        when(domibusPropertyProvider.getProperty(DOMIBUS_ALERT_RECEIVER_EMAIL)).thenReturn(receiver);
+        when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_ALERT_CLEANER_ALERT_LIFETIME)).thenReturn(20);
 
         final CommonConfiguration commonConfiguration = configurationManager.readConfiguration();
 
@@ -82,13 +76,8 @@ public class CommonConfigurationManagerTest {
 
         final String sender = "";
         final String receiver = "abc@gmail.com";
-        new Expectations() {{
-
-            domibusPropertyProvider.getProperty(DOMIBUS_ALERT_SENDER_EMAIL);
-            result = sender;
-            domibusPropertyProvider.getProperty(DOMIBUS_ALERT_RECEIVER_EMAIL);
-            result = receiver;
-        }};
+        when(domibusPropertyProvider.getProperty(DOMIBUS_ALERT_SENDER_EMAIL)).thenReturn(sender);
+        when(domibusPropertyProvider.getProperty(DOMIBUS_ALERT_RECEIVER_EMAIL)).thenReturn(receiver);
         try {
             configurationManager.readDomainEmailConfiguration(1, 2);
             Assertions.fail();
@@ -106,15 +95,9 @@ public class CommonConfigurationManagerTest {
         emailsToValidate.add(sender);
         emailsToValidate.add(receiver);
         DomibusPropertyValidator validator = DomibusPropertyMetadata.Type.EMAIL.getValidator();
-        new Expectations(configurationManager) {{
-
-            domibusPropertyProvider.getProperty(DOMIBUS_ALERT_SENDER_EMAIL);
-            result = sender;
-            domibusPropertyProvider.getProperty(DOMIBUS_ALERT_RECEIVER_EMAIL);
-            result = receiver;
-            validator.isValid(sender);
-            result = false;
-        }};
+        validator.isValid(sender);
+        when(domibusPropertyProvider.getProperty(DOMIBUS_ALERT_SENDER_EMAIL)).thenReturn(sender);
+        when(domibusPropertyProvider.getProperty(DOMIBUS_ALERT_RECEIVER_EMAIL)).thenReturn("receiver", "false");
         try {
             configurationManager.readDomainEmailConfiguration(1, 2);
             Assertions.fail();

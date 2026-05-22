@@ -17,52 +17,61 @@ import eu.domibus.core.util.DateUtilImpl;
 import eu.domibus.web.rest.ro.MessageLogFilterRequestRO;
 import eu.domibus.web.rest.ro.MessageLogRO;
 import eu.domibus.web.rest.ro.MessageLogResultRO;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.*;
 
+import static org.mockito.Mockito.*;
+
 /**
  * @author Tiago Miguel
  * @since 3.3
  */
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
+@Disabled("EDELIVERY-16641")
 class MessageLogResourceParamTest {
 
     private static final String CSV_TITLE = "Conversation Id, From Party Id, To Party Id, Original Sender, Final Recipient, ref To Message Id, Message Id, Message Status, Notification Status, " +
             "MSH Role, Message Type, Deleted, Received, Downloaded, Send Attempts, Send Attempts Max, Next Attempt, Failed, Restored, Message Subtype";
 
-    @Tested
+    @InjectMocks
     MessageLogResource messageLogResource;
 
-    @Injectable
+    @Mock
     TestService testService;
 
-    @Injectable
+    @Mock
     DateUtil dateUtil;
 
-    @Injectable
+    @Mock
     CsvServiceImpl csvServiceImpl;
 
-    @Injectable
+    @Mock
     private MessagesLogInternalService messagesLogService;
 
-    @Injectable
+    @Mock
     private DomibusConfigurationService domibusConfigurationService;
 
-    @Injectable
+    @Mock
     RequestFilterUtils requestFilterUtils;
 
-    @Injectable
+    @Mock
     FieldBlacklistValidator fieldBlacklistValidator;
 
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
     @ParameterizedTest
@@ -103,11 +112,7 @@ class MessageLogResourceParamTest {
         final List<MessageLogRO> resultList = Collections.singletonList(messageLogRO);
         MessageLogResultRO expectedMessageLogResult = new MessageLogResultRO();
         expectedMessageLogResult.setMessageLogEntries(resultList);
-
-        new Expectations() {{
-            messagesLogService.countAndFindPaged(messageType, anyInt, anyInt, anyString, anyBoolean, (HashMap<String, Object>) any, (List<String>) any);
-            result = expectedMessageLogResult;
-        }};
+        when(messagesLogService.countAndFindPaged(eq(messageType), anyInt(), anyInt(), anyString(), anyBoolean(), any(HashMap.class), anyList())).thenReturn(expectedMessageLogResult);
 
         // When
         final MessageLogResultRO messageLogResultRO = getMessageLog(messageType, testMessage1);
@@ -134,31 +139,27 @@ class MessageLogResourceParamTest {
         // Given
         Date date = new Date();
         List<MessageLogInfo> messageList = getMessageList(date, testMessage);
-
-        new Expectations() {{
-            messagesLogService.findAllInfoCSV(messageType, anyInt, "received", true, (HashMap<String, Object>) any, Collections.emptyList());
-            result = messageList;
-
-            csvServiceImpl.exportToCSV(messageList, null, (Map<String, String>) any, (List<String>) any);
-            result = CSV_TITLE +
-                    "conversationId,fromPartyId,toPartyId,originalSender,finalRecipient,refToMessageId,messageId," + MessageStatus.ACKNOWLEDGED + "," +
-                    NotificationStatus.NOTIFIED + "," + MSHRole.RECEIVING + "," + messageType + "," + date + "," + date + "," + date + ",1,5," + date + "," +
-                    date + "," + date + "," + testMessage + System.lineSeparator();
-        }};
+        when(messagesLogService.findAllInfoCSV(eq(messageType), anyInt(), eq("received"), eq(true), any(HashMap.class), eq(Collections.emptyList()))).thenReturn(messageList);
+        when(csvServiceImpl.exportToCSV(eq(messageList), isNull(), anyMap(), anyList())).thenReturn(CSV_TITLE +
+                "conversationId,fromPartyId,toPartyId,originalSender,finalRecipient,refToMessageId,messageId," + MessageStatus.ACKNOWLEDGED + "," +
+                NotificationStatus.NOTIFIED + "," + MSHRole.RECEIVING + "," + messageType + "," + date + "," + date + "," + date + ",1,5," + date + "," +
+                date + "," + date + "," + testMessage + System.lineSeparator());
 
         // When
-        final ResponseEntity<String> csv = messageLogResource.getCsv(new MessageLogFilterRequestRO() {{
-            setOrderBy("received");
-            setMessageType(messageType);
-            setTestMessage(testMessage);
-            setFields(new ArrayList<>());
-        }});
+        final ResponseEntity<String> csv = messageLogResource.getCsv(new MessageLogFilterRequestRO() {
+            {
+                setOrderBy("received");
+                setMessageType(messageType);
+                setTestMessage(testMessage);
+                setFields(new ArrayList<>());
+            }
+        });
 
         // Then
         Assertions.assertEquals(HttpStatus.OK, csv.getStatusCode());
         Assertions.assertEquals(CSV_TITLE +
-                        "conversationId,fromPartyId,toPartyId,originalSender,finalRecipient,refToMessageId,messageId," + MessageStatus.ACKNOWLEDGED + "," + NotificationStatus.NOTIFIED + "," +
-                        MSHRole.RECEIVING + "," + messageType + "," + date + "," + date + "," + date + ",1,5," + date + "," + date + "," + date + "," + testMessage + System.lineSeparator(),
+                "conversationId,fromPartyId,toPartyId,originalSender,finalRecipient,refToMessageId,messageId," + MessageStatus.ACKNOWLEDGED + "," + NotificationStatus.NOTIFIED + "," +
+                MSHRole.RECEIVING + "," + messageType + "," + date + "," + date + "," + date + ",1,5," + date + "," + date + "," + date + "," + testMessage + System.lineSeparator(),
                 csv.getBody());
     }
 

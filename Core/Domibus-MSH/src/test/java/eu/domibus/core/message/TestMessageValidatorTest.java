@@ -58,8 +58,7 @@ public class TestMessageValidatorTest {
 
         assertTrue(testMessageValidator.checkTestMessage(legConfiguration));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -75,15 +74,13 @@ public class TestMessageValidatorTest {
 
         assertFalse(testMessageValidator.checkTestMessage(legConfiguration));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
     public void checkTestMessageTest_noLeg() {
         assertFalse(testMessageValidator.checkTestMessage((LegConfiguration) null));
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     protected UserMessage createSampleUserMessage() {

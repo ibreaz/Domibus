@@ -8,8 +8,11 @@ import eu.domibus.core.earchive.EArchiveBatchUtilImpl;
 import eu.domibus.api.earchive.EArchiveBatchUtil;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.europa.ec.digit.commons.test.api.ObjectService;
-import mockit.Injectable;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -23,6 +26,8 @@ import org.springframework.test.context.support.AnnotationConfigContextLoader;
  * @since 5.0
  */
 @ExtendWith(SpringExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 @ContextConfiguration(loader = AnnotationConfigContextLoader.class)
 public abstract class AbstractMapperTest {
     @Configuration
@@ -30,13 +35,13 @@ public abstract class AbstractMapperTest {
             "classpath:config/commonsTestContext.xml"
     })
     static class ContextConfiguration {
-        @Injectable
+        @Mock
         private UserMessageLogDao userMessageLogDao;
 
-        @Injectable
+        @Mock
         private TsidUtil tsidUtil;
 
-        @Injectable
+        @Mock
         DateUtil dateUtil;
 
         @Bean

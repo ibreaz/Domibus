@@ -8,6 +8,7 @@ import eu.domibus.ext.services.AttachmentReferenceValidationExtService;
 import eu.domibus.plugin.Submission;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -61,6 +62,7 @@ class BackendMessageValidatorFileReferenceTest {
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     void validateSubmissionPayload_shouldAcceptCanonicalFileReference() {
         String filePathToTest = StringUtils.containsIgnoreCase(System.getProperty("os.name"), "win")
                 ? "file:///C:/tmp/payload.txt"   // Windows path

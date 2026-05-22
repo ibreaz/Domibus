@@ -2,43 +2,45 @@ package eu.domibus.plugin.fs.worker;
 
 import eu.domibus.ext.services.DomainContextExtService;
 import eu.domibus.ext.services.DomainExtService;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.VerificationsInOrder;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.internal.matchers.Any;
+import org.mockito.InOrder;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.quartz.JobExecutionContext;
 
 import java.util.function.BooleanSupplier;
+
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.any;
 
 /**
  * @author Ion Perpegel
  * @since 4.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class) @MockitoSettings(strictness = Strictness.WARN)
 public class FSPurgeLocksWorkerTest {
 
-    @Tested
+    @InjectMocks
     private FSPurgeLocksWorker fsPurgeLocksWorker;
 
-    @Injectable
+    @Mock
     private FSPurgeLocksService fsPurgeLocksService;
 
-    @Injectable
+    @Mock
     private DomainExtService domainExtService;
 
-    @Injectable
+    @Mock
     private DomainContextExtService domainContextExtService;
 
     @Test
-    public void testExecuteJob(@Injectable final JobExecutionContext context) throws Exception {
+    public void testExecuteJob(@Mock final JobExecutionContext context) throws Exception {
         fsPurgeLocksWorker.executeJob(context, null);
-
-        new VerificationsInOrder() {{
-            fsPurgeLocksService.purge((BooleanSupplier)any);
-        }};
+        InOrder inOrder = inOrder(fsPurgeLocksService);
+        inOrder.verify(fsPurgeLocksService).purge(any(BooleanSupplier.class));
     }
 
 }

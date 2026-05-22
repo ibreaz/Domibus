@@ -1,13 +1,13 @@
 package eu.domibus.core.ebms3.sender.retry;
 
-import mockit.Mock;
-import mockit.MockUp;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
@@ -16,7 +16,8 @@ import java.util.Date;
 import java.util.TimeZone;
 
 
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 @Disabled("EDELIVERY-6896")
 public class ConstantAttemptAlgorithmTest {
 

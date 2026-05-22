@@ -6,8 +6,15 @@ import eu.domibus.plugin.Submission;
 import eu.domibus.plugin.fs.ebms3.*;
 import eu.domibus.plugin.fs.exception.FSPluginException;
 import org.apache.commons.io.IOUtils;
-import org.junit.jupiter.api.*;
-import org.mockito.*;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+
 import static org.mockito.Mockito.*;
 
 import jakarta.activation.DataHandler;
@@ -20,7 +27,7 @@ import java.util.*;
 /**
  * @author FERNANDES Henrique, GONCALVES Bruno
  */
-@SuppressWarnings("ResultOfMethodCallIgnored")
+@ExtendWith(MockitoExtension.class) @MockitoSettings(strictness = Strictness.WARN) @SuppressWarnings("ResultOfMethodCallIgnored")
 public class FSMessageTransformerTest {
 
     @Mock
@@ -31,8 +38,6 @@ public class FSMessageTransformerTest {
 
     @InjectMocks
     FSMessageTransformer fsMessageTransformer;
-    
-    private AutoCloseable closeable;
 
     private static final String INITIATOR_ROLE = "http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/sender";
     private static final String RESPONDER_ROLE = "http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/receiver";
@@ -61,16 +66,6 @@ public class FSMessageTransformerTest {
     private static final String MYPROP_TYPE = "propType";
     private static final String MYPROP_VALUE = "SomeValue";
     private static final String payloadContent = "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPGhlbGxvPndvcmxkPC9oZWxsbz4=";
-
-    @BeforeEach
-    public void setUp() throws Exception {
-        closeable = MockitoAnnotations.openMocks(this);
-    }
-
-    @AfterEach
-    public void tearDown() throws Exception {
-        closeable.close();
-    }
 
     @Test
     public void testTransformFromSubmission_NormalFlow() throws Exception {
@@ -300,7 +295,7 @@ public class FSMessageTransformerTest {
         }
 
         // Verify that validateFromParty was called
-        verify(spyTransformer, times(1)).validateFromParty(fromParty, INITIATOR_ROLE);
+        verify(spyTransformer).validateFromParty(fromParty, INITIATOR_ROLE);
     }
 
     @Test
@@ -353,6 +348,6 @@ public class FSMessageTransformerTest {
         spyTransformer.validateFromParty(fromParty, INITIATOR_ROLE);
         
         // Verify that validateFromRole was called
-        verify(spyTransformer, times(1)).validateFromRole(INITIATOR_ROLE);
+        verify(spyTransformer).validateFromRole(INITIATOR_ROLE);
     }
 }

@@ -7,34 +7,38 @@ import eu.domibus.core.alerts.configuration.common.AlertConfigurationService;
 import eu.domibus.core.alerts.model.common.AlertType;
 import eu.domibus.core.alerts.model.common.EventType;
 import eu.domibus.core.user.ui.UserDao;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+
+import static org.mockito.Mockito.when;
 
 /**
  * @author Thomas Dussart
  * @since 4.0
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class ConsoleUserAlertsServiceImplTest {
 
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     private UserDao userDao;
 
-    @Injectable
+    @Mock
     private EventService eventService;
 
-    @Injectable
+    @Mock
     AlertConfigurationService alertConfigurationService;
 
-    @Tested
+    @InjectMocks
     private ConsoleUserAlertsServiceImpl userAlertsService;
 
     @Test
@@ -66,11 +70,9 @@ public class ConsoleUserAlertsServiceImplTest {
     }
 
     @Test
-    public void testGetAccountDisabledConfiguration(@Injectable AccountDisabledModuleConfiguration accountDisabledModuleConfiguration) {
-        new Expectations() {{
-            alertConfigurationService.getConfiguration(AlertType.USER_ACCOUNT_DISABLED);
-            result = accountDisabledModuleConfiguration;
-        }};
+    public void testGetAccountDisabledConfiguration(@Mock AccountDisabledModuleConfiguration accountDisabledModuleConfiguration) {
+
+        when(alertConfigurationService.getConfiguration(AlertType.USER_ACCOUNT_DISABLED)).thenReturn(accountDisabledModuleConfiguration);
 
         userAlertsService.getAccountDisabledConfiguration();
     }

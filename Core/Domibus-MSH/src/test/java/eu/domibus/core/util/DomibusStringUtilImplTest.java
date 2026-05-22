@@ -1,29 +1,32 @@
 package eu.domibus.core.util;
 
 import eu.domibus.api.property.DomibusPropertyProvider;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import static eu.domibus.api.util.DomibusStringUtil.VALID_STRING_REGEX;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.when;
 
 /**
  * @author Soumya Chandran
  * @since 5.1
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class DomibusStringUtilImplTest {
 
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
-    @Tested
+    @InjectMocks
     private DomibusStringUtilImpl domibusStringUtil;
 
     @Test
@@ -73,10 +76,8 @@ public class DomibusStringUtilImplTest {
 
     @Test
     public void isValidString_nok() {
-        new Expectations() {{
-            domibusPropertyProvider.getProperty(VALID_STRING_REGEX);
-            result = "^[A-Za-z][A-Za-z0-9-_@.]*[A-Za-z0-9]$";
-        }};
+
+        when(domibusPropertyProvider.getProperty(VALID_STRING_REGEX)).thenReturn("^[A-Za-z][A-Za-z0-9-_@.]*[A-Za-z0-9]$");
 
         String inValidString = "blue+gw";
         boolean result = domibusStringUtil.isValidString(inValidString);
@@ -86,10 +87,7 @@ public class DomibusStringUtilImplTest {
     @Test
     public void isValidString_ok() {
         String validString = "blue_gw";
-        new Expectations() {{
-            domibusPropertyProvider.getProperty(VALID_STRING_REGEX);
-            result = "^[A-Za-z][A-Za-z0-9-_@.]*[A-Za-z0-9]$";
-        }};
+        when(domibusPropertyProvider.getProperty(VALID_STRING_REGEX)).thenReturn("^[A-Za-z][A-Za-z0-9-_@.]*[A-Za-z0-9]$");
 
         boolean result = domibusStringUtil.isValidString(validString);
         Assertions.assertTrue(result);

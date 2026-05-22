@@ -10,51 +10,57 @@ import eu.domibus.core.alerts.service.PluginUserAlertsServiceImpl;
 import eu.domibus.core.user.plugin.AuthenticationDAO;
 import eu.domibus.core.user.plugin.security.password.PluginUserPasswordHistoryDao;
 import eu.domibus.core.user.ui.User;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import static eu.domibus.core.user.plugin.security.PluginUserSecurityPolicyManager.LOGIN_SUSPENSION_TIME;
 import static eu.domibus.core.user.plugin.security.PluginUserSecurityPolicyManager.MAXIMUM_LOGIN_ATTEMPT;
+import static org.mockito.Mockito.when;
 
 /**
  * @author Ion Perpegel
  * @since 4.1
  */
 
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class PluginUserSecurityPolicyManagerTest {
 
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     PluginUserPasswordHistoryDao userPasswordHistoryDao;
 
-    @Injectable
+    @Mock
     AuthenticationDAO userDao;
 
-    @Injectable
+    @Mock
     BCryptPasswordEncoder bcryptEncoder;
 
-    @Injectable
+    @Mock
     PluginUserAlertsServiceImpl userAlertsService;
 
-    @Injectable
+    @Mock
     UserDomainService userDomainService;
 
-    @Injectable
+    @Mock
     DomainService domainService;
 
-    @Injectable
+    @Mock
     DomibusConfigurationService domibusConfigurationService;
 
-    @Injectable
+    @Mock
     UserSessionsService userSessionsService;
 
-    @Tested
+    @InjectMocks
     PluginUserSecurityPolicyManager userSecurityPolicyManager;
 
     @Test
@@ -90,10 +96,7 @@ public class PluginUserSecurityPolicyManagerTest {
     @Test
     public void testGetMaxAttemptAmount() {
         UserEntityBase user = new User();
-        new Expectations() {{
-            domibusPropertyProvider.getIntegerProperty(MAXIMUM_LOGIN_ATTEMPT);
-            result = 5;
-        }};
+        when(domibusPropertyProvider.getIntegerProperty(MAXIMUM_LOGIN_ATTEMPT)).thenReturn(5);
 
         int result = userSecurityPolicyManager.getMaxAttemptAmount(user);
 
@@ -103,10 +106,7 @@ public class PluginUserSecurityPolicyManagerTest {
     @Test
     public void testGetSuspensionInterval() {
 
-        new Expectations() {{
-            domibusPropertyProvider.getIntegerProperty(LOGIN_SUSPENSION_TIME);
-            result = 3600;
-        }};
+        when(domibusPropertyProvider.getIntegerProperty(LOGIN_SUSPENSION_TIME)).thenReturn(3600);
 
         int result = userSecurityPolicyManager.getSuspensionInterval();
 

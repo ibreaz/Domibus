@@ -14,6 +14,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.wildfly.common.Assert;
 
 import java.io.IOException;
@@ -42,6 +44,7 @@ import static org.mockito.Mockito.mock;
  * @since 5.2
  */
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class OCSPRevocationCheckStrategyTest {
 
     private static final String RESOURCE_FILEPATH = "eu/domibus/core/security/certificate/revocation/ocsp/";

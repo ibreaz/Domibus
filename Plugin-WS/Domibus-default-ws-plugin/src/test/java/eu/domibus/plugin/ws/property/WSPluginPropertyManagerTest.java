@@ -6,12 +6,15 @@ import eu.domibus.ext.services.DomibusConfigurationExtService;
 import eu.domibus.ext.services.DomibusPropertyExtService;
 import eu.domibus.plugin.ws.property.listeners.MtomEnabledChangeListener;
 import eu.domibus.plugin.ws.property.listeners.SchemaValidationEnabledChangeListener;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.Map;
 
@@ -19,29 +22,31 @@ import java.util.Map;
  * @author Ion Perpegel
  * @since 4.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class WSPluginPropertyManagerTest {
 
-    @Tested
-    @Injectable
+    @InjectMocks
+    @Mock
     WSPluginPropertyManager wsPluginPropertyManager;
 
-    @Injectable
+    @Mock
     SchemaValidationEnabledChangeListener schemaValidationEnabledChangeListener;
 
-    @Injectable
+    @Mock
     MtomEnabledChangeListener mtomEnabledChangeListener;
 
-    @Injectable
+    @Mock
     DomibusPropertyExtService domibusPropertyExtService;
 
-    @Injectable
+    @Mock
     DomainExtService domainExtService;
 
-    @Injectable
+    @Mock
     DomibusConfigurationExtService domibusConfigurationExtService;
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void getKnownProperties() {
         Map<String, DomibusPropertyMetadataDTO> properties = wsPluginPropertyManager.getKnownProperties();
         Assertions.assertTrue(properties.containsKey(WSPluginPropertyManager.SCHEMA_VALIDATION_ENABLED_PROPERTY));

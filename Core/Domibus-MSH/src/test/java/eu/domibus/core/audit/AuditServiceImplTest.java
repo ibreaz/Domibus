@@ -19,6 +19,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.Date;
 import java.util.List;
@@ -32,6 +34,7 @@ import static org.mockito.Mockito.*;
  * @since 4.0
  */
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class AuditServiceImplTest {
 
     @Spy
@@ -125,7 +128,7 @@ public class AuditServiceImplTest {
                 from,
                 0,
                 10, true);
-        verify(auditLogCoreMapper, times(1)).auditLogListToAuditList(audits);
+        verify(auditLogCoreMapper).auditLogListToAuditList(audits);
 
     }
 
@@ -146,7 +149,7 @@ public class AuditServiceImplTest {
                 from,
                 from, true);
 
-        verify(auditDao, times(1)).countAudit(
+        verify(auditDao).countAudit(
                 Sets.newHashSet("User", "Pmode"),
                 Sets.newHashSet("ADD"),
                 Sets.newHashSet("Admin"),
@@ -160,7 +163,7 @@ public class AuditServiceImplTest {
         when(authUtils.getAuthenticatedUser()).thenReturn("thomas");
         auditService.addMessageResentAudit("resendMessageId");
         ArgumentCaptor<MessageAudit> messageAuditCaptor = ArgumentCaptor.forClass(MessageAudit.class);
-        verify(auditDao, times(1)).saveMessageAudit(messageAuditCaptor.capture());
+        verify(auditDao).saveMessageAudit(messageAuditCaptor.capture());
         MessageAudit value = messageAuditCaptor.getValue();
         assertEquals("resendMessageId", value.getId());
         assertEquals("thomas", value.getUserName());
@@ -173,7 +176,7 @@ public class AuditServiceImplTest {
         when(authUtils.getAuthenticatedUser()).thenReturn("thomas");
         auditService.addMessageDownloadedAudit("resendMessageId", MSHRole.RECEIVING);
         ArgumentCaptor<MessageAudit> messageAuditCaptor = ArgumentCaptor.forClass(MessageAudit.class);
-        verify(auditDao, times(1)).saveMessageAudit(messageAuditCaptor.capture());
+        verify(auditDao).saveMessageAudit(messageAuditCaptor.capture());
         MessageAudit value = messageAuditCaptor.getValue();
         assertEquals("resendMessageId", value.getId());
         assertEquals("thomas", value.getUserName());
@@ -186,7 +189,7 @@ public class AuditServiceImplTest {
         when(authUtils.getAuthenticatedUser()).thenReturn("thomas");
         auditService.addPModeDownloadedAudit(1);
         ArgumentCaptor<PModeAudit> messageAuditCaptor = ArgumentCaptor.forClass(PModeAudit.class);
-        verify(auditDao, times(1)).savePModeAudit(messageAuditCaptor.capture());
+        verify(auditDao).savePModeAudit(messageAuditCaptor.capture());
         PModeAudit value = messageAuditCaptor.getValue();
         assertEquals("1", value.getId());
         assertEquals("thomas", value.getUserName());
@@ -199,7 +202,7 @@ public class AuditServiceImplTest {
         when(authUtils.getAuthenticatedUser()).thenReturn("admin");
         auditService.addPModeArchiveDownloadedAudit(1);
         ArgumentCaptor<PModeArchiveAudit> messageAuditCaptor = ArgumentCaptor.forClass(PModeArchiveAudit.class);
-        verify(auditDao, times(1)).savePModeArchiveAudit(messageAuditCaptor.capture());
+        verify(auditDao).savePModeArchiveAudit(messageAuditCaptor.capture());
         PModeArchiveAudit value = messageAuditCaptor.getValue();
         assertEquals("1", value.getId());
         assertEquals("admin", value.getUserName());
@@ -219,7 +222,7 @@ public class AuditServiceImplTest {
         ArgumentCaptor<ModificationType> modificationTypeArgumentCaptor = ArgumentCaptor.forClass(ModificationType.class);
         ArgumentCaptor<String> messageIdArgumentCaptor = ArgumentCaptor.forClass(String.class);
 
-        verify(auditService, times(1)).handleSaveJMSMessage(messageIdArgumentCaptor.capture(), anyString(), modificationTypeArgumentCaptor.capture(), anyString());
+        verify(auditService).handleSaveJMSMessage(messageIdArgumentCaptor.capture(), anyString(), modificationTypeArgumentCaptor.capture(), anyString());
 
         ModificationType modificationType = modificationTypeArgumentCaptor.getValue();
         String messageId = messageIdArgumentCaptor.getValue();
@@ -239,7 +242,7 @@ public class AuditServiceImplTest {
 
         ArgumentCaptor<ModificationType> modificationTypeArgumentCaptor = ArgumentCaptor.forClass(ModificationType.class);
         ArgumentCaptor<String> messageIdArgumentCaptor = ArgumentCaptor.forClass(String.class);
-        verify(auditService, times(1)).handleSaveJMSMessage(messageIdArgumentCaptor.capture(), anyString(), modificationTypeArgumentCaptor.capture(), anyString());
+        verify(auditService).handleSaveJMSMessage(messageIdArgumentCaptor.capture(), anyString(), modificationTypeArgumentCaptor.capture(), anyString());
         ModificationType modificationType = modificationTypeArgumentCaptor.getValue();
         String messageId = messageIdArgumentCaptor.getValue();
         assertEquals("resendMessageId", messageId);

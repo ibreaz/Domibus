@@ -62,7 +62,6 @@ public class MessageSenderErrorHandlerTest {
 
         messageSenderErrorHandler.handleError(new RuntimeException("Unexpected exception occured"));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 }

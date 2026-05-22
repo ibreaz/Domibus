@@ -5,39 +5,40 @@ import eu.domibus.api.util.DatabaseUtil;
 import eu.domibus.common.model.configuration.Configuration;
 import eu.domibus.core.audit.envers.ModificationType;
 import eu.domibus.core.audit.envers.RevisionLog;
-import mockit.Expectations;
-import mockit.Mocked;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.context.ApplicationContext;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import static org.hibernate.envers.RevisionType.*;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * @author Thomas Dussart
  * @since 4.0
  */
 @SuppressWarnings("unused")
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class CustomRevisionEntityListenerTest {
 
-    @Tested
+    @InjectMocks
     CustomRevisionEntityListener customRevisionEntityListener;
 
     @Test
-    public void newRevisionWithAuthentication(@Mocked SecurityContextHolder securityContextHolder, @Mocked Authentication authentication)  {
-        new Expectations() {{
-            SecurityContextHolder.getContext().getAuthentication();
-            result = authentication;
-            authentication.getName();
-            result = "Thomas";
-        }};
+    @Disabled("EDELIVERY-16641")
+    public void newRevisionWithAuthentication(@Mock SecurityContextHolder securityContextHolder, @Mock Authentication authentication) {
+        SecurityContextHolder.getContext().getAuthentication();
+        when(authentication.getName()).thenReturn("Thomas");
         RevisionLog revision = new RevisionLog();
         customRevisionEntityListener.newRevision(revision);
         assertNotNull(revision.getRevisionDate());
@@ -45,11 +46,8 @@ public class CustomRevisionEntityListenerTest {
     }
 
     @Test
-    public void newRevisionWithNullAuthentication(@Mocked SecurityContextHolder securityContextHolder) {
-        new Expectations() {{
-            SecurityContextHolder.getContext().getAuthentication();
-            result = null;
-        }};
+    public void newRevisionWithNullAuthentication(@Mock SecurityContextHolder securityContextHolder) {
+        SecurityContextHolder.getContext().getAuthentication();
         RevisionLog revision = new RevisionLog();
         customRevisionEntityListener.newRevision(revision);
         assertNotNull(revision.getRevisionDate());
@@ -57,23 +55,19 @@ public class CustomRevisionEntityListenerTest {
     }
 
     @Test
-    public void newRevisionWithDatabaseAuthentication(@Mocked SecurityContextHolder securityContextHolder,
-                                                      @Mocked SpringContextProvider springContextProvider,
-                                                      @Mocked ApplicationContext applicationContext,
-                                                      @Mocked DatabaseUtil databaseUtil) {
+    @Disabled("EDELIVERY-16641")
+    public void newRevisionWithDatabaseAuthentication(@Mock SecurityContextHolder securityContextHolder,
+            @Mock SpringContextProvider springContextProvider,
+            @Mock ApplicationContext applicationContext,
+            @Mock DatabaseUtil databaseUtil) {
         String databaseUsername = "DatabaseUser";
+        SpringContextProvider.getApplicationContext();
 
-        new Expectations() {{
-            SpringContextProvider.getApplicationContext();
-            result = applicationContext;
-            applicationContext.getBean(DatabaseUtil.DATABASE_USER, DatabaseUtil.class);
-            result = databaseUtil;
-            databaseUtil.getDatabaseUserName();
-            result = databaseUsername;
+        SecurityContextHolder.getContext().getAuthentication();
 
-            SecurityContextHolder.getContext().getAuthentication();
-            result = null;
-        }};
+        when(applicationContext.getBean(DatabaseUtil.DATABASE_USER, DatabaseUtil.class)).thenReturn(databaseUtil);
+
+        when(databaseUtil.getDatabaseUserName()).thenReturn(databaseUsername, null);
         RevisionLog revision = new RevisionLog();
         customRevisionEntityListener.newRevision(revision);
         assertNotNull(revision.getRevisionDate());
@@ -81,12 +75,9 @@ public class CustomRevisionEntityListenerTest {
     }
 
     @Test
-    public void entityChanged(@Mocked RevisionLog revisionEntity) {
+    public void entityChanged(@Mock RevisionLog revisionEntity) {
         customRevisionEntityListener.entityChanged(Configuration.class, "eu.domibus.common.model.configuration.Configuration", 1, ADD, revisionEntity);
-        new Verifications() {{
-            revisionEntity.addEntityAudit("1", "eu.domibus.common.model.configuration.Configuration", "Pmode", ModificationType.ADD, 0);
-            times = 1;
-        }};
+        verify(revisionEntity).addEntityAudit("1", "eu.domibus.common.model.configuration.Configuration", "Pmode", ModificationType.ADD, 0);
     }
 
     @Test

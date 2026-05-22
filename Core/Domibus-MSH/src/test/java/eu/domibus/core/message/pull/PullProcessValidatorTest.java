@@ -7,12 +7,14 @@ import eu.domibus.common.model.configuration.Process;
 import eu.domibus.common.model.configuration.Security;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.test.common.PojoInstaciatorUtil;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.util.*;
 
@@ -24,16 +26,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * @author Thomas Dussart
  * @since 3.3
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class PullProcessValidatorTest {
 
-    @Tested
+    @InjectMocks
     PullProcessValidator pullProcessValidator;
 
-    @Injectable
+    @Mock
     PullProcessValidator getPullProcessValidator;
 
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
     @Test

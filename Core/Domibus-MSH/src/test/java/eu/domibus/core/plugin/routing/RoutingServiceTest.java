@@ -210,8 +210,7 @@ public class RoutingServiceTest {
 
         assertEquals(backendFilters, actual);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -533,8 +532,7 @@ public class RoutingServiceTest {
 
         routingService.getMatchingBackendFilter(userMessage);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -727,8 +725,7 @@ public class RoutingServiceTest {
         assertEquals(backendFilter2, matchingBackendFilter);
 
         //No fullVerifications because of UnexpectedInvocation BackendFilter#toString()
-        new Verifications() {
-        };
+        new Verifications() {{}};
     }
 
     @Test
@@ -746,8 +743,7 @@ public class RoutingServiceTest {
 
         assertNull(matchingBackendFilter);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -780,8 +776,7 @@ public class RoutingServiceTest {
         int maxIndex = routingService.getMaxIndex(asList(b1, b2, b3));
         assertEquals(10, maxIndex);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -831,8 +826,7 @@ public class RoutingServiceTest {
 
         try {
             routingService.ensureAtLeastOneFilterForEachPlugin(Arrays.asList(bf1, bf2, bf3));
-            new FullVerifications() {
-            };
+            new FullVerifications() {{}};
         } catch (ConfigurationException ex) {
             Assertions.fail();
         }

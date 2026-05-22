@@ -1,79 +1,65 @@
 package eu.domibus.plugin.validation;
 
 import eu.domibus.plugin.Submission;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.core.io.Resource;
 
 import jakarta.xml.bind.JAXBContext;
 import java.util.HashSet;
 import java.util.Set;
 
+import static org.mockito.Mockito.*;
+
 /**
  * Created by baciuco on 08/08/2016.
  */
 @SuppressWarnings("ResultOfMethodCallIgnored")
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class Ebms3SchemaPayloadSubmissionValidatorTest {
 
-    @Injectable
+    @Mock
     JAXBContext jaxbContext;
 
-    @Injectable
+    @Mock
     Resource schema;
 
-    @Tested
+    @InjectMocks
     SchemaPayloadSubmissionValidator schemaPayloadSubmissionValidator;
 
     @Test
-    public void testValidateWithNoPayloads(@Injectable final Submission submission) throws Exception {
-        new Expectations() {{
-            submission.getPayloads();
-            result = null;
-        }};
+    public void testValidateWithNoPayloads(@Mock final Submission submission) throws Exception {
+        when(submission.getPayloads()).thenReturn(null);
         schemaPayloadSubmissionValidator.validate(submission);
-
-        new Verifications() {{
-            schema.getInputStream();
-            times = 0;
-        }};
+        verify(schema, never()).getInputStream();
     }
 
     @Test
-    void testValidateWhenExceptionIsThrown(@Injectable final Submission submission,
-                                           @Injectable final Submission.Payload payload1) throws Exception {
+    void testValidateWhenExceptionIsThrown(@Mock final Submission submission,
+            @Mock final Submission.Payload payload1) throws Exception {
         Set<Submission.Payload> payloads = new HashSet<>();
         payloads.add(payload1);
-        new Expectations() {{
-            submission.getPayloads();
-            result = payloads;
-
-            schema.getInputStream();
-            result = new NullPointerException();
-        }};
+        when(submission.getPayloads()).thenReturn(payloads);
+        when(schema.getInputStream()).thenThrow(new NullPointerException());
         Assertions.assertThrows(SubmissionValidationException.class,
                 () -> schemaPayloadSubmissionValidator.validate(submission));
 
     }
 
     @Test
-    void testValidateWhenExceptionIsThrown2(@Injectable final Submission submission,
-                                            @Injectable final Submission.Payload payload1) throws Exception {
+    void testValidateWhenExceptionIsThrown2(@Mock final Submission submission,
+            @Mock final Submission.Payload payload1) throws Exception {
         Set<Submission.Payload> payloads = new HashSet<>();
         payloads.add(payload1);
-        new Expectations() {{
-            submission.getPayloads();
-            result = payloads;
-
-            schema.getInputStream();
-            result = new SubmissionValidationException();
-        }};
+        when(submission.getPayloads()).thenReturn(payloads);
+        when(schema.getInputStream()).thenThrow(new SubmissionValidationException());
         Assertions.assertThrows(SubmissionValidationException.class,
                 () -> schemaPayloadSubmissionValidator.validate(submission));
 

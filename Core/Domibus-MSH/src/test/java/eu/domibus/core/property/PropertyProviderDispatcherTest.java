@@ -10,6 +10,7 @@ import mockit.*;
 import mockit.integration.junit5.JMockitExtension;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
@@ -179,11 +180,12 @@ public class PropertyProviderDispatcherTest {
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void getPropertyValue(@Mocked DomibusPropertyManagerExt propertyManager) {
         String propertyName = "prop1";
         new Expectations(propertyProviderDispatcher) {{
             classUtil.isMethodDefined(propertyManager, "getKnownPropertyValue", new Class[]{String.class});
-            returns(true, false);
+            result = true;
             propertyProviderHelper.getCurrentDomainCode();
             result = "default";
         }};

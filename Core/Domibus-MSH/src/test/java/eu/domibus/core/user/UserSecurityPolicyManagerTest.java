@@ -80,8 +80,7 @@ public class UserSecurityPolicyManagerTest {
 
         DomibusCoreException domibusCoreException = assertThrows(DomibusCoreException.class, () -> securityPolicyManager.validateComplexity(userName, testPassword));
         assertEquals(DomibusCoreErrorCode.DOM_001, domibusCoreException.getError());
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -95,8 +94,7 @@ public class UserSecurityPolicyManagerTest {
 
         String testPassword1 = "Sixteencharsss-5";
         securityPolicyManager.validateComplexity(userName, testPassword1);
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -110,8 +108,7 @@ public class UserSecurityPolicyManagerTest {
 
         String testPassword2 = "UPPER lower 12345 /`~!@#$%^&*()-"; // 32 characters
         securityPolicyManager.validateComplexity(userName, testPassword2);
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -125,8 +122,7 @@ public class UserSecurityPolicyManagerTest {
 
         String testPassword3 = "Aa`()-_=+\\|,<.>/?;:'\"|\\[{]}.0";
         securityPolicyManager.validateComplexity(userName, testPassword3);
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -144,8 +140,7 @@ public class UserSecurityPolicyManagerTest {
             String testPassword4 = "AlphaNum3riccc " + c;
             securityPolicyManager.validateComplexity(userName, testPassword4);
         }
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -165,8 +160,7 @@ public class UserSecurityPolicyManagerTest {
         } catch (DomibusCoreException e2) {
             assertEquals(DomibusCoreErrorCode.DOM_001, e2.getError());
         }
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -186,8 +180,7 @@ public class UserSecurityPolicyManagerTest {
         } catch (DomibusCoreException e2) {
             assertEquals(DomibusCoreErrorCode.DOM_001, e2.getError());
         }
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -207,8 +200,7 @@ public class UserSecurityPolicyManagerTest {
         } catch (DomibusCoreException e2) {
             assertEquals(DomibusCoreErrorCode.DOM_001, e2.getError());
         }
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -228,8 +220,7 @@ public class UserSecurityPolicyManagerTest {
         } catch (DomibusCoreException e2) {
             assertEquals(DomibusCoreErrorCode.DOM_001, e2.getError());
         }
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -249,8 +240,7 @@ public class UserSecurityPolicyManagerTest {
         } catch (DomibusCoreException e2) {
             assertEquals(DomibusCoreErrorCode.DOM_001, e2.getError());
         }
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -270,8 +260,7 @@ public class UserSecurityPolicyManagerTest {
         } catch (DomibusCoreException e2) {
             assertEquals(DomibusCoreErrorCode.DOM_001, e2.getError());
         }
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -285,8 +274,7 @@ public class UserSecurityPolicyManagerTest {
 
         securityPolicyManager.validateHistory(username, testPassword);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -317,8 +305,7 @@ public class UserSecurityPolicyManagerTest {
         }};
 
         securityPolicyManager.validateHistory(username, testPassword);
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -349,8 +336,7 @@ public class UserSecurityPolicyManagerTest {
         }};
 
         Assertions.assertThrows(DomibusCoreException.class, () -> securityPolicyManager.validateHistory(username, testPassword));
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
 
     }
 
@@ -371,8 +357,7 @@ public class UserSecurityPolicyManagerTest {
 
         assertNull(result);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -397,8 +382,7 @@ public class UserSecurityPolicyManagerTest {
 
         assertNull(result);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -427,8 +411,7 @@ public class UserSecurityPolicyManagerTest {
 
         assertNull(result);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -455,8 +438,7 @@ public class UserSecurityPolicyManagerTest {
 
         assertNull(result);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -493,8 +475,7 @@ public class UserSecurityPolicyManagerTest {
 
         assertEquals(remainingDays, result);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -528,8 +509,7 @@ public class UserSecurityPolicyManagerTest {
         Integer result2 = securityPolicyManager.getDaysTillExpiration(username, true, passwordChangeDate2);
 
         assertNull(result2);
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
 
     }
 
@@ -565,8 +545,7 @@ public class UserSecurityPolicyManagerTest {
         Integer result3 = securityPolicyManager.getDaysTillExpiration(username, true, passwordChangeDate3);
 
         assertEquals(remainingDays3, result3);
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -579,8 +558,7 @@ public class UserSecurityPolicyManagerTest {
 
         Integer result = securityPolicyManager.getDaysTillExpiration(username, true, LocalDateTime.now(ZoneOffset.UTC));
         assertNull(result);
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -595,8 +573,7 @@ public class UserSecurityPolicyManagerTest {
 
         securityPolicyManager.validatePasswordExpired(username, true, LocalDateTime.now(ZoneOffset.UTC).minusDays(defaultAge - 1));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
 
     }
 
@@ -612,8 +589,7 @@ public class UserSecurityPolicyManagerTest {
 
         securityPolicyManager.validatePasswordExpired(username, true, LocalDateTime.now(ZoneOffset.UTC).minusDays(defaultAge + 1));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
 
     }
 
@@ -631,8 +607,7 @@ public class UserSecurityPolicyManagerTest {
                 () -> securityPolicyManager.validatePasswordExpired(username, true, LocalDateTime.now(ZoneOffset.UTC).minusDays(defaultAge + 1)))
         ;
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
 
     }
 
@@ -923,8 +898,7 @@ public class UserSecurityPolicyManagerTest {
 
         Assertions.assertThrows(UserManagementException.class, () -> securityPolicyManager.validateUniqueUser(addedUser));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -948,8 +922,7 @@ public class UserSecurityPolicyManagerTest {
 
         Assertions.assertThrows(UserManagementException.class, () -> securityPolicyManager.validateUniqueUser(addedUser));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -973,8 +946,7 @@ public class UserSecurityPolicyManagerTest {
 
         securityPolicyManager.validateUniqueUser(addedUser);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -998,8 +970,7 @@ public class UserSecurityPolicyManagerTest {
 
         securityPolicyManager.validateUniqueUser(addedUser);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -1025,8 +996,7 @@ public class UserSecurityPolicyManagerTest {
 
         Assertions.assertThrows(UserManagementException.class, () -> securityPolicyManager.validateUniqueUser(addedUser));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -1086,8 +1056,7 @@ public class UserSecurityPolicyManagerTest {
         String userName = "userName";
         UserLoginErrorReason loginFailureReason = securityPolicyManager.getLoginFailureReason(userName, null);
         assertEquals(UserLoginErrorReason.UNKNOWN, loginFailureReason);
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -1102,8 +1071,7 @@ public class UserSecurityPolicyManagerTest {
 
         assertEquals(UserLoginErrorReason.BAD_CREDENTIALS, loginFailureReason);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -1120,8 +1088,7 @@ public class UserSecurityPolicyManagerTest {
 
         assertEquals(UserLoginErrorReason.INACTIVE, loginFailureReason);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -1138,8 +1105,7 @@ public class UserSecurityPolicyManagerTest {
 
         assertEquals(UserLoginErrorReason.SUSPENDED, loginFailureReason);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test

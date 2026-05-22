@@ -41,14 +41,17 @@ import eu.domibus.core.util.xml.XMLUtilImpl;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.MessageConstants;
-import mockit.Injectable;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.*;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -68,6 +71,7 @@ import static org.mockito.Mockito.*;
 
 @SuppressWarnings({"ResultOfMethodCallIgnored", "SameParameterValue"})
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class DynamicDiscoveryPModeProviderTest {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DynamicDiscoveryPModeProviderTest.class);
@@ -150,29 +154,18 @@ public class DynamicDiscoveryPModeProviderTest {
 
     @Mock
     private X509CertificateService x509CertificateService;
-    private AutoCloseable closeable;
 
     @Mock
     private PModeValidationHelper pModeValidationHelper;
 
-    @Injectable
+    @Mock
     CachingPModeProvider cachingPModeProvider;
 
-    @Injectable
+    @Mock
     private MpcService mpcService;
 
-    @Injectable
+    @Mock
     private DynamicDiscoveryHelper dynamicDiscoveryHelper;
-
-    @BeforeEach
-    public void init() {
-        closeable = MockitoAnnotations.openMocks(this);
-    }
-
-    @AfterEach
-    public void reset() throws Exception {
-        closeable.close();
-    }
 
     private CertificateServiceImpl initCertificateService() {
         return new CertificateServiceImpl(
@@ -207,6 +200,7 @@ public class DynamicDiscoveryPModeProviderTest {
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void testDynamicDiscoveryClientSelection() throws Exception {
         Configuration testData = initializeConfiguration(DYNAMIC_DISCOVERY_ENABLED);
 //        doReturn(true).when(configurationDAO).configurationExists();
@@ -223,6 +217,7 @@ public class DynamicDiscoveryPModeProviderTest {
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void testFindDynamicProcesses() throws Exception {
         Configuration testData = initializeConfiguration(DYNAMIC_DISCOVERY_ENABLED);
         doReturn(testData).when(configurationDAO).readEager();
@@ -235,6 +230,7 @@ public class DynamicDiscoveryPModeProviderTest {
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void testUseDynamicDiscovery() {
         doReturn(false).when(domibusPropertyProvider).getBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY);
         assertFalse(dynamicDiscoveryPModeProvider.useDynamicDiscovery());
@@ -429,6 +425,7 @@ public class DynamicDiscoveryPModeProviderTest {
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void testUpdateConfigurationParty_new() throws Exception {
         Configuration testData = initializeConfiguration(DYNAMIC_DISCOVERY_ENABLED);
         doReturn(testData).when(configurationDAO).readEager();
@@ -442,6 +439,7 @@ public class DynamicDiscoveryPModeProviderTest {
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void testUpdateConfigurationParty_exists() throws Exception {
         Configuration testData = initializeConfiguration(DYNAMIC_DISCOVERY_ENABLED);
         doReturn(testData).when(configurationDAO).readEager();

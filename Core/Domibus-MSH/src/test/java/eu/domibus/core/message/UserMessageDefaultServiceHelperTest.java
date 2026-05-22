@@ -45,7 +45,7 @@ public class UserMessageDefaultServiceHelperTest {
 
         Map<String, String> properties = userMessageDefaultServiceHelper.getProperties(userMessage);
 
-        new FullVerifications(){};
+        new FullVerifications() {{}};
 
         assertEquals( 0, properties.size());
     }
@@ -57,7 +57,7 @@ public class UserMessageDefaultServiceHelperTest {
 
         Map<String, String> properties = userMessageDefaultServiceHelper.getProperties(userMessage);
 
-        new FullVerifications(){};
+        new FullVerifications() {{}};
 
         assertEquals( 0, properties.size());
     }
@@ -68,7 +68,7 @@ public class UserMessageDefaultServiceHelperTest {
 
         Map<String, String> properties = userMessageDefaultServiceHelper.getProperties(userMessage);
 
-        new FullVerifications(){};
+        new FullVerifications() {{}};
 
         assertEquals( 0, properties.size());
     }
@@ -86,7 +86,7 @@ public class UserMessageDefaultServiceHelperTest {
 
         Map<String, String> properties = userMessageDefaultServiceHelper.getProperties(userMessage);
 
-        new FullVerifications(){};
+        new FullVerifications() {{}};
 
         assertEquals( "dummy", properties.get("dummy"));
         assertEquals( "recipient", properties.get(MessageConstants.FINAL_RECIPIENT));

@@ -147,8 +147,7 @@ public class EArchivingJobServiceTest {
         int mpc1 = eArchivingJobService.getMaxRetryTimeOutFiltered(singletonList("mpc1"), new LegConfigurationPerMpc(map));
 
         assertEquals(3, mpc1);
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -216,8 +215,7 @@ public class EArchivingJobServiceTest {
         }};
         eArchivingJobService.createEventOnNonFinalMessages(0L, 1L);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test

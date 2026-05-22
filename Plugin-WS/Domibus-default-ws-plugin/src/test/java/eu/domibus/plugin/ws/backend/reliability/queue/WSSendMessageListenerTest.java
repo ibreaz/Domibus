@@ -54,8 +54,7 @@ public class WSSendMessageListenerTest {
         }};
         wsSendMessageListener.doOnMessage(message);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test

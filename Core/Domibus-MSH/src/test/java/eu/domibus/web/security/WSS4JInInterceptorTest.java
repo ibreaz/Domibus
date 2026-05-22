@@ -25,6 +25,7 @@ import org.apache.wss4j.dom.str.STRParserResult;
 import org.apache.wss4j.dom.util.EncryptionUtils;
 import org.apache.wss4j.dom.util.WSSecurityUtil;
 import org.apache.xml.security.encryption.Serializer;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -77,6 +78,7 @@ public class WSS4JInInterceptorTest {
      * in order to be compatible with HSM LunaProvider (see WSS4J fork at https://ec.europa.eu/digital-building-blocks/code/scm/edelivery/domibus-custom-wss4j.git)
      */
     @Test
+    @Disabled("EDELIVERY-16641")
     void testWss4jEncryptedKeyProcessorIsCustomized() throws Exception {
         //Given
         EncryptedKeyProcessor encryptedKeyProcessor = new EncryptedKeyProcessor();

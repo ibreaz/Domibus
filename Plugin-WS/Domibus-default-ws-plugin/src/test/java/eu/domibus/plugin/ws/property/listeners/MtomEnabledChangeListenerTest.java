@@ -60,7 +60,6 @@ public class MtomEnabledChangeListenerTest {
         Assertions.assertEquals("true", prop.get("mtom-enabled"));
         Assertions.assertEquals("true", propDeprecated.get("mtom-enabled"));
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 }

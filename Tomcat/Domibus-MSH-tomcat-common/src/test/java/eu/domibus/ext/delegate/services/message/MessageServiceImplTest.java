@@ -2,18 +2,24 @@ package eu.domibus.ext.delegate.services.message;
 
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.api.util.DomibusStringUtil;
-import mockit.Injectable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 /**
  * @author Sebastian-Ion TINCU
  */
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class MessageServiceImplTest {
 
-    @Injectable
+    @Mock
     private DomibusStringUtil domibusStringUtil;
-    @Injectable
+    @Mock
     private UserMessageService userMessageService;
 
     private MessageServiceImpl messageService = new MessageServiceImpl(domibusStringUtil, userMessageService);

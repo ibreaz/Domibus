@@ -231,8 +231,7 @@ public class AS4ReceiptServiceImplTest {
 
         as4ReceiptService.generateResponse(soapResponseMessage, false);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -240,8 +239,7 @@ public class AS4ReceiptServiceImplTest {
 
         as4ReceiptService.generateReceipt(soapRequestMessage, userMessage, ReplyPattern.CALLBACK, false, false, false);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
 }

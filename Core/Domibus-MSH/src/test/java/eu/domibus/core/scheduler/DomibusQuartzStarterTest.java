@@ -107,7 +107,7 @@ public class DomibusQuartzStarterTest {
         //tested method
         domibusQuartzStarter.checkSchedulerJobs(scheduler);
 
-        new FullVerifications() {};
+        new FullVerifications() {{}};
     }
 
     @Test

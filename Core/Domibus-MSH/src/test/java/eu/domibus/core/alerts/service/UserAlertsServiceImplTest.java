@@ -186,8 +186,7 @@ public class UserAlertsServiceImplTest {
 
         userAlertsService.triggerImminentExpirationEvents(false, () -> false);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -201,8 +200,7 @@ public class UserAlertsServiceImplTest {
 
         userAlertsService.triggerPasswordExpirationEvents(() -> false);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test
@@ -216,8 +214,7 @@ public class UserAlertsServiceImplTest {
 
         userAlertsService.triggerPasswordExpirationEvents(() -> false);
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 
     @Test

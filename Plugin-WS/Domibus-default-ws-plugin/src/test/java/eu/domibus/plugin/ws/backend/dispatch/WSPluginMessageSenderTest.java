@@ -12,205 +12,163 @@ import eu.domibus.plugin.ws.backend.*;
 import eu.domibus.plugin.ws.connector.WSPluginImpl;
 import eu.domibus.plugin.ws.exception.WSPluginException;
 import eu.domibus.plugin.ws.message.WSMessageLogService;
-import mockit.Expectations;
-import mockit.FullVerifications;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import jakarta.xml.soap.SOAPMessage;
 import javax.xml.transform.TransformerException;
 import javax.xml.transform.TransformerFactory;
 
 import static eu.domibus.plugin.ws.property.WSPluginPropertyManager.PUSH_MARK_AS_DOWNLOADED;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * @author François Gautier
  * @since 5.0
  */
 @SuppressWarnings({"ResultOfMethodCallIgnored", "JUnitMalformedDeclaration"})
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class WSPluginMessageSenderTest {
 
     public static final String RULE_NAME = "ruleName";
     public static final String END_POINT = "endpoint";
     public static final Long ID = 1L;
     public static final String MESSAGE_ID = "MessageId";
-    @Tested
+    @InjectMocks
     private WSPluginMessageSender wsPluginMessageSender;
 
-    @Injectable
+    @Mock
     protected WSPluginMessageBuilder wsPluginMessageBuilder;
 
-    @Injectable
+    @Mock
     protected WSPluginDispatcher wsPluginDispatcher;
 
-    @Injectable
+    @Mock
     protected WSPluginDispatchRulesService wsPluginDispatchRulesService;
 
-    @Injectable
+    @Mock
     protected WSPluginBackendReliabilityService reliabilityService;
 
-    @Injectable
+    @Mock
     protected WSPluginImpl wsPlugin;
 
-    @Injectable
+    @Mock
     protected WSBackendMessageLogDao wsBackendMessageLogDao;
 
-    @Injectable
+    @Mock
     private DomibusPropertyExtService domibusPropertyExtService;
 
-    @Injectable
+    @Mock
     private WSMessageLogService wsMessageLogService;
 
     @Test
-    public void sendSubmitMessage_noRule(@Injectable WSBackendMessageLogEntity wsBackendMessageLogEntity) {
-        new Expectations() {{
+    public void sendSubmitMessage_noRule(@Mock WSBackendMessageLogEntity wsBackendMessageLogEntity) {
 
-            wsBackendMessageLogEntity.getRuleName();
-            result = RULE_NAME;
+        when(wsBackendMessageLogEntity.getRuleName()).thenReturn(RULE_NAME);
 
-            wsBackendMessageLogEntity.getType();
-            result = WSBackendMessageType.SUBMIT_MESSAGE;
+        when(wsBackendMessageLogEntity.getType()).thenReturn(WSBackendMessageType.SUBMIT_MESSAGE);
 
-            wsBackendMessageLogEntity.getEntityId();
-            result = ID;
+        when(wsBackendMessageLogEntity.getEntityId()).thenReturn(ID);
 
-            wsPluginDispatchRulesService.getRule(RULE_NAME);
-            result = null;
-        }};
+        when(wsPluginDispatchRulesService.getRule(RULE_NAME)).thenReturn(null);
 
-        Assertions.assertThrows(WSPluginException. class,() -> wsPluginMessageSender.sendNotification(wsBackendMessageLogEntity));
-
-        new FullVerifications() {{
-        }};
+        Assertions.assertThrows(WSPluginException. class, () -> wsPluginMessageSender.sendNotification(wsBackendMessageLogEntity));
     }
 
     @Test
-    public void sendSubmitMessageWhenMarkAsDownloadedTrue(@Injectable WSBackendMessageLogEntity wsBackendMessageLogEntity,
-                                   @Injectable SOAPMessage soapMessage,
-                                   @Injectable WSPluginDispatchRule wsPluginDispatchRule,
-                                  @Injectable TransformerFactory transformerFactory) throws MessageNotFoundException, TransformerException {
-        new Expectations() {{
-            domibusPropertyExtService.getBooleanProperty(PUSH_MARK_AS_DOWNLOADED);
-            result = true;
+    public void sendSubmitMessageWhenMarkAsDownloadedTrue(@Mock WSBackendMessageLogEntity wsBackendMessageLogEntity,
+            @Mock SOAPMessage soapMessage,
+            @Mock WSPluginDispatchRule wsPluginDispatchRule,
+            @Mock TransformerFactory transformerFactory) throws MessageNotFoundException, TransformerException {
 
-            wsPluginMessageBuilder.buildSOAPMessage(wsBackendMessageLogEntity);
-            result = soapMessage;
-            times = 1;
+        when(domibusPropertyExtService.getBooleanProperty(PUSH_MARK_AS_DOWNLOADED)).thenReturn(true);
 
-            wsBackendMessageLogEntity.getRuleName();
-            result = RULE_NAME;
+        when(wsPluginMessageBuilder.buildSOAPMessage(wsBackendMessageLogEntity)).thenReturn(soapMessage);
 
-            wsBackendMessageLogEntity.getType();
-            result = WSBackendMessageType.SUBMIT_MESSAGE;
+        when(wsBackendMessageLogEntity.getRuleName()).thenReturn(RULE_NAME);
 
-            wsBackendMessageLogEntity.getEntityId();
-            result = ID;
-            wsBackendMessageLogEntity.getMessageId();
-            result = MESSAGE_ID;
+        when(wsBackendMessageLogEntity.getType()).thenReturn(WSBackendMessageType.SUBMIT_MESSAGE);
 
-            wsPluginDispatchRulesService.getRule(RULE_NAME);
-            result = wsPluginDispatchRule;
+        when(wsBackendMessageLogEntity.getEntityId()).thenReturn(ID);
 
-            wsPluginDispatchRule.getEndpoint();
-            result = END_POINT;
+        when(wsBackendMessageLogEntity.getMessageId()).thenReturn(MESSAGE_ID);
 
-            wsPluginDispatcher.dispatch(soapMessage, END_POINT);
-            result = soapMessage;
-            times = 1;
-        }};
+        when(wsPluginDispatchRulesService.getRule(RULE_NAME)).thenReturn(wsPluginDispatchRule);
+
+        when(wsPluginDispatchRule.getEndpoint()).thenReturn(END_POINT);
+
+        when(wsPluginDispatcher.dispatch(soapMessage, END_POINT)).thenReturn(soapMessage);
 
         wsPluginMessageSender.sendNotification(wsBackendMessageLogEntity);
+        verify(wsBackendMessageLogEntity).setBackendMessageStatus(WSBackendMessageStatus.SENT);
+        verify(wsPlugin).downloadMessage(MESSAGE_ID, null, true);
 
-        new FullVerifications() {{
-            wsBackendMessageLogEntity.setBackendMessageStatus(WSBackendMessageStatus.SENT);
-            times = 1;
-            wsPlugin.downloadMessage(MESSAGE_ID, null, true);
-            times = 1;
-        }};
+        verify(wsPluginMessageBuilder).buildSOAPMessage(wsBackendMessageLogEntity);
+
+        verify(wsPluginDispatcher).dispatch(soapMessage, END_POINT);
     }
 
     @Test
-    public void sendMessageSuccess(@Injectable WSBackendMessageLogEntity wsBackendMessageLogEntity,
-                                   @Injectable SOAPMessage soapMessage,
-                                   @Injectable WSPluginDispatchRule wsPluginDispatchRule,
-                                   @Injectable TransformerFactory transformerFactory) throws TransformerException {
-        new Expectations() {{
+    public void sendMessageSuccess(@Mock WSBackendMessageLogEntity wsBackendMessageLogEntity,
+            @Mock SOAPMessage soapMessage,
+            @Mock WSPluginDispatchRule wsPluginDispatchRule,
+            @Mock TransformerFactory transformerFactory) throws TransformerException {
 
-            wsPluginMessageBuilder.buildSOAPMessage(wsBackendMessageLogEntity);
-            result = soapMessage;
-            times = 1;
+        when(wsPluginMessageBuilder.buildSOAPMessage(wsBackendMessageLogEntity)).thenReturn(soapMessage);
 
-            wsBackendMessageLogEntity.getRuleName();
-            result = RULE_NAME;
+        when(wsBackendMessageLogEntity.getRuleName()).thenReturn(RULE_NAME);
 
-            wsBackendMessageLogEntity.getType();
-            result = WSBackendMessageType.SEND_SUCCESS;
+        when(wsBackendMessageLogEntity.getType()).thenReturn(WSBackendMessageType.SEND_SUCCESS);
 
-            wsBackendMessageLogEntity.getEntityId();
-            result = ID;
+        when(wsBackendMessageLogEntity.getEntityId()).thenReturn(ID);
 
-            wsBackendMessageLogEntity.getMessageId();
-            result = MESSAGE_ID;
+        when(wsBackendMessageLogEntity.getMessageId()).thenReturn(MESSAGE_ID);
 
-            wsPluginDispatchRulesService.getRule(RULE_NAME);
-            result = wsPluginDispatchRule;
+        when(wsPluginDispatchRulesService.getRule(RULE_NAME)).thenReturn(wsPluginDispatchRule);
 
-            wsPluginDispatchRule.getEndpoint();
-            result = END_POINT;
+        when(wsPluginDispatchRule.getEndpoint()).thenReturn(END_POINT);
 
-            wsPluginDispatcher.dispatch(soapMessage, END_POINT);
-            result = soapMessage;
-            times = 1;
-        }};
+        when(wsPluginDispatcher.dispatch(soapMessage, END_POINT)).thenReturn(soapMessage);
 
         wsPluginMessageSender.sendNotification(wsBackendMessageLogEntity);
+        verify(wsBackendMessageLogEntity).setBackendMessageStatus(WSBackendMessageStatus.SENT);
 
-        new FullVerifications() {{
-            wsBackendMessageLogEntity.setBackendMessageStatus(WSBackendMessageStatus.SENT);
-            times = 1;
-        }};
+        verify(wsPluginMessageBuilder).buildSOAPMessage(wsBackendMessageLogEntity);
+
+        verify(wsPluginDispatcher).dispatch(soapMessage, END_POINT);
     }
 
     @Test
     public void sendMessageSuccess_exception(
-            @Injectable WSBackendMessageLogEntity wsBackendMessageLogEntity,
-            @Injectable SOAPMessage soapMessage,
-            @Injectable WSPluginDispatchRule wsPluginDispatchRule) {
-        new Expectations() {{
-            wsPluginMessageBuilder.buildSOAPMessage(wsBackendMessageLogEntity);
-            result = soapMessage;
-            times = 1;
+            @Mock WSBackendMessageLogEntity wsBackendMessageLogEntity,
+            @Mock SOAPMessage soapMessage,
+            @Mock WSPluginDispatchRule wsPluginDispatchRule) {
 
-            wsBackendMessageLogEntity.getRuleName();
-            result = RULE_NAME;
+        when(wsPluginMessageBuilder.buildSOAPMessage(wsBackendMessageLogEntity)).thenReturn(soapMessage);
 
-            wsBackendMessageLogEntity.getType();
-            result = WSBackendMessageType.SEND_SUCCESS;
+        when(wsBackendMessageLogEntity.getRuleName()).thenReturn(RULE_NAME);
 
-            wsBackendMessageLogEntity.getEntityId();
-            result = ID;
+        when(wsBackendMessageLogEntity.getType()).thenReturn(WSBackendMessageType.SEND_SUCCESS);
 
-            wsPluginDispatchRulesService.getRule(RULE_NAME);
-            result = wsPluginDispatchRule;
+        when(wsBackendMessageLogEntity.getEntityId()).thenReturn(ID);
 
-            wsPluginDispatchRule.getEndpoint();
-            result = END_POINT;
+        when(wsPluginDispatchRulesService.getRule(RULE_NAME)).thenReturn(wsPluginDispatchRule);
 
-            wsPluginDispatcher.dispatch(soapMessage, END_POINT);
-            result = new IllegalStateException("ERROR");
-            times = 1;
-        }};
+        when(wsPluginDispatchRule.getEndpoint()).thenReturn(END_POINT);
+
+        when(wsPluginDispatcher.dispatch(soapMessage, END_POINT)).thenThrow(new IllegalStateException("ERROR"));
 
         wsPluginMessageSender.sendNotification(wsBackendMessageLogEntity);
+        verify(reliabilityService).handleReliability(wsBackendMessageLogEntity, wsPluginDispatchRule);
+        verify(wsPluginMessageBuilder).buildSOAPMessage(wsBackendMessageLogEntity);
 
-        new FullVerifications() {{
-            reliabilityService.handleReliability(wsBackendMessageLogEntity, wsPluginDispatchRule);
-            times = 1;
-        }};
+        verify(wsPluginDispatcher).dispatch(soapMessage, END_POINT);
     }
 }

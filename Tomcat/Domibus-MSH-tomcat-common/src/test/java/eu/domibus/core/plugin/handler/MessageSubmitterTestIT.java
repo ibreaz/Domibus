@@ -334,13 +334,13 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
                                                                    String expectedSecurityProfile) {
         //check that PayloadSubmittedEvent was called
         ArgumentCaptor<PayloadSubmittedEvent> payloadSubmittedEventCaptor = ArgumentCaptor.forClass(PayloadSubmittedEvent.class);
-        Mockito.verify(backendConnector, Mockito.times(1)).payloadSubmittedEvent(payloadSubmittedEventCaptor.capture());
+        Mockito.verify(backendConnector).payloadSubmittedEvent(payloadSubmittedEventCaptor.capture());
         final PayloadSubmittedEvent submittedEvent = payloadSubmittedEventCaptor.getValue();
         assertSubmittedEvent(submittedEvent, messageId, expectedPartyFrom, expectedPartyTo);
 
         //check that MessageSendSuccessEvent was called
         ArgumentCaptor<MessageSendSuccessEvent> messageSendSuccessEventCaptor = ArgumentCaptor.forClass(MessageSendSuccessEvent.class);
-        Mockito.verify(backendConnector, Mockito.times(1)).messageSendSuccess(messageSendSuccessEventCaptor.capture());
+        Mockito.verify(backendConnector).messageSendSuccess(messageSendSuccessEventCaptor.capture());
         final MessageSendSuccessEvent sendSuccessEvent = messageSendSuccessEventCaptor.getValue();
         assertSubmittedEvent(sendSuccessEvent, messageId, expectedPartyFrom, expectedPartyTo);
         Assertions.assertNotNull(sendSuccessEvent.getMessageEntityId());

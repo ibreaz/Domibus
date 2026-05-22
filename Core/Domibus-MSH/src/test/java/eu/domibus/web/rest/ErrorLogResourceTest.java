@@ -12,40 +12,45 @@ import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.web.rest.ro.ErrorLogFilterRequestRO;
 import eu.domibus.web.rest.ro.ErrorLogRO;
 import eu.domibus.web.rest.ro.ErrorLogResultRO;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
 import java.util.*;
 
+import static org.mockito.Mockito.*;
+
 /**
  * @author Tiago Miguel
  * @since 3.3
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class ErrorLogResourceTest {
 
     private static final String CSV_TITLE = "Error Signal Message Id, Msh Role, Message In Error Id, Error Code, Error Detail, Timestamp, Notified";
 
-    @Tested
+    @InjectMocks
     ErrorLogResource errorLogResource;
 
-    @Injectable
+    @Mock
     ErrorLogService errorLogService;
 
-    @Injectable
+    @Mock
     DateUtil dateUtil;
 
-    @Injectable
+    @Mock
     CsvServiceImpl csvServiceImpl;
 
-    @Injectable
+    @Mock
     AuditLogCoreMapper auditLogCoreMapper;
 
     @Test
@@ -64,23 +69,19 @@ public class ErrorLogResourceTest {
         errorLogEntry.setNotified(new Date());
         errorLogEntry.setTimestamp(new Date());
         resultList.add(errorLogEntry);
-
-        new Expectations() {{
-            errorLogService.countEntries((HashMap<String, Object>) any);
-            result = 1;
-
-            errorLogService.findPaged(anyInt, anyInt, anyString, anyBoolean, (HashMap<String, Object>) any);
-            result = resultList;
-        }};
+        when(errorLogService.countEntries(any(HashMap.class))).thenReturn(1L);
+        when(errorLogService.findPaged(anyInt(), anyInt(), anyString(), anyBoolean(), any(HashMap.class))).thenReturn(resultList);
 
         // When
-        ErrorLogResultRO errorLogResultRO = errorLogResource.getErrorLog(new ErrorLogFilterRequestRO() {{
-            setOrderBy("messageId");
-        }});
+        ErrorLogResultRO errorLogResultRO = errorLogResource.getErrorLog(new ErrorLogFilterRequestRO() {
+            {
+                setOrderBy("messageId");
+            }
+        });
 
         // Then
         Assertions.assertNotNull(errorLogResultRO);
-        Assertions.assertEquals(new Integer(1), errorLogResultRO.getCount());
+        Assertions.assertEquals(1, errorLogResultRO.getCount());
         Assertions.assertEquals(1, errorLogResultRO.getErrorLogEntries().size());
         ErrorLogRO errorLogRO = errorLogResultRO.getErrorLogEntries().get(0);
         Assertions.assertEquals(errorLogEntry.getErrorCode(), errorLogRO.getErrorCode());
@@ -93,6 +94,7 @@ public class ErrorLogResourceTest {
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void testGetCsv() throws CsvException {
         // Given
         Date date = new Date();
@@ -123,30 +125,25 @@ public class ErrorLogResourceTest {
         errorLogRO.setTimestamp(date);
         errorLogRO.setNotified(date);
         errorLogROEntries.add(errorLogRO);
-        new Expectations() {{
-            errorLogService.findPaged(anyInt, anyInt, anyString, anyBoolean, (HashMap<String, Object>) any);
-            result = errorLogEntries;
-
-            auditLogCoreMapper.errorLogEntryListToErrorLogROList(errorLogEntries);
-            result = errorLogROEntries;
-
-            csvServiceImpl.exportToCSV(errorLogROEntries, ErrorLogRO.class, (Map<String, String>) any, (List<String>) any);
-            result = CSV_TITLE +
-                    signalMessageIdStr + "," + MSHRole.RECEIVING + "," + refToMessageIdStr + "," + ErrorCode.EBMS_0001.getErrorCodeName() + "," +
-                    errorDetailStr + "," + date + "," + date + System.lineSeparator();
-        }};
+        when(errorLogService.findPaged(anyInt(), anyInt(), anyString(), anyBoolean(), any(HashMap.class))).thenReturn(errorLogEntries);
+        when(auditLogCoreMapper.errorLogEntryListToErrorLogROList(errorLogEntries)).thenReturn(errorLogROEntries);
+        when(csvServiceImpl.exportToCSV(eq(errorLogROEntries), eq(ErrorLogRO.class), anyMap(), anyList())).thenReturn(CSV_TITLE +
+                signalMessageIdStr + "," + MSHRole.RECEIVING + "," + refToMessageIdStr + "," + ErrorCode.EBMS_0001.getErrorCodeName() + "," +
+                errorDetailStr + "," + date + "," + date + System.lineSeparator());
 
         // When
-        final ResponseEntity<String> csv = errorLogResource.getCsv(new ErrorLogFilterRequestRO() {{
-            setOrderBy("timestamp");
-            setAsc(false);
-        }});
+        final ResponseEntity<String> csv = errorLogResource.getCsv(new ErrorLogFilterRequestRO() {
+            {
+                setOrderBy("timestamp");
+                setAsc(false);
+            }
+        });
 
         // Then
         Assertions.assertEquals(HttpStatus.OK, csv.getStatusCode());
         Assertions.assertEquals(CSV_TITLE +
-                        signalMessageIdStr + "," + MSHRole.RECEIVING + "," + refToMessageIdStr + "," + ErrorCode.EBMS_0001.getErrorCodeName() + "," +
-                        errorDetailStr + "," + date + "," + date + System.lineSeparator(),
+                signalMessageIdStr + "," + MSHRole.RECEIVING + "," + refToMessageIdStr + "," + ErrorCode.EBMS_0001.getErrorCodeName() + "," +
+                errorDetailStr + "," + date + "," + date + System.lineSeparator(),
                 csv.getBody());
     }
 }

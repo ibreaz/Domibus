@@ -121,7 +121,6 @@ public class BackendFilterInitializerServiceTest {
 
         Assertions.assertThrows(ConfigurationException. class,() -> backendFilterInitializerService.updateMessageFilters());
 
-        new FullVerifications() {
-        };
+        new FullVerifications() {{}};
     }
 }

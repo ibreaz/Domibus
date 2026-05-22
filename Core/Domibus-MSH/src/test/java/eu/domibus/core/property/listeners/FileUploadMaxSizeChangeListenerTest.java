@@ -1,24 +1,28 @@
 package eu.domibus.core.property.listeners;
 
 import eu.domibus.web.multipart.DynamicMultipartResolver;
-import mockit.FullVerifications;
-import mockit.Mocked;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_FILE_UPLOAD_MAX_SIZE;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 /**
  * @author Ion Perpegel
  * @since 4.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class FileUploadMaxSizeChangeListenerTest {
 
-    @Mocked
+    @Mock
     protected DynamicMultipartResolver multipartResolver;
 
     protected FileUploadMaxSizeChangeListener listener ;
@@ -41,31 +45,19 @@ public class FileUploadMaxSizeChangeListenerTest {
     @Test
     void testPropertyValueChanged_domain() {
         listener.propertyValueChanged("default", DOMIBUS_FILE_UPLOAD_MAX_SIZE, "100");
-
-        new FullVerifications() {{
-            multipartResolver.setMaxUploadSize(100);
-            times = 0;
-        }};
+        verify(multipartResolver, never()).setMaxUploadSize(100);
     }
 
     @Test
     void testPropertyValueChanged_domainInvalid() {
         listener.propertyValueChanged("default", DOMIBUS_FILE_UPLOAD_MAX_SIZE, "invalid");
-
-        new FullVerifications() {{
-            multipartResolver.setMaxUploadSize(100);
-            times = 0;
-        }};
+        verify(multipartResolver, never()).setMaxUploadSize(100);
     }
 
     @Test
     void testPropertyValueChanged() {
         listener.propertyValueChanged(null, DOMIBUS_FILE_UPLOAD_MAX_SIZE, "100");
-
-        new FullVerifications() {{
-            multipartResolver.setMaxUploadSize(100);
-            times = 1;
-        }};
+        verify(multipartResolver).setMaxUploadSize(100);
     }
 
     @Test

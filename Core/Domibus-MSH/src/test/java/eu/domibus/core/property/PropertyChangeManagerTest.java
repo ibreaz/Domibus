@@ -17,6 +17,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.MutablePropertySources;
@@ -28,10 +30,10 @@ import java.util.stream.Collectors;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class PropertyChangeManagerTest {
 
     @InjectMocks
@@ -142,7 +144,7 @@ public class PropertyChangeManagerTest {
 
         propertyChangeManager.doSetPropertyValue(domain, prop, propertyName, propertyValue);
 
-        verify(propertyChangeManager, times(1)).setValueInDomibusPropertySource(propKey, propertyValue);
+        verify(propertyChangeManager).setValueInDomibusPropertySource(propKey, propertyValue);
     }
 
     @Test
@@ -158,7 +160,7 @@ public class PropertyChangeManagerTest {
         Assertions.assertThrows(DomibusPropertyException.class,
                 () -> propertyChangeManager.doSetPropertyValue(domain, prop, propertyName, propertyValue));
 
-        verify(domibusProperties, times(0)).setProperty(domain.getCode() + "." + propertyName, propertyValue);
+        verify(domibusProperties, never()).setProperty(domain.getCode() + "." + propertyName, propertyValue);
     }
 
     @Test
@@ -175,7 +177,7 @@ public class PropertyChangeManagerTest {
 
         propertyChangeManager.doSetPropertyValue(null, prop, propertyName, propertyValue);
 
-        verify(propertyChangeManager, times(1)).setValueInDomibusPropertySource(propKey, propertyValue);
+        verify(propertyChangeManager).setValueInDomibusPropertySource(propKey, propertyValue);
     }
 
     @Test
@@ -190,7 +192,7 @@ public class PropertyChangeManagerTest {
 
         propertyChangeManager.doSetPropertyValue(null, prop, propertyName, propertyValue);
 
-        verify(propertyChangeManager, times(1)).setValueInDomibusPropertySource(propertyName, propertyValue);
+        verify(propertyChangeManager).setValueInDomibusPropertySource(propertyName, propertyValue);
     }
 
     @Test
@@ -203,7 +205,7 @@ public class PropertyChangeManagerTest {
         Assertions.assertThrows(DomibusPropertyException.class,
                 () -> propertyChangeManager.doSetPropertyValue(null, prop, propertyName, propertyValue));
 
-        verify(domibusProperties, times(0)).setProperty(propertyName, propertyValue);
+        verify(domibusProperties, never()).setProperty(propertyName, propertyValue);
     }
 
     @Test
@@ -215,7 +217,7 @@ public class PropertyChangeManagerTest {
 
         propertyChangeManager.doSetPropertyValue(domain, null, propertyName, propertyValue);
 
-        verify(propertyChangeManager, times(1)).setValueInDomibusPropertySource(propertyName, propertyValue);
+        verify(propertyChangeManager).setValueInDomibusPropertySource(propertyName, propertyValue);
     }
 
     @Test

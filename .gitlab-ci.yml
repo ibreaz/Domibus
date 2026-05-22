@@ -135,6 +135,7 @@ maven-build:
       -Pswagger -Ptomcat -Ptomcat-cas -Pwildfly -Pdefault-plugins -Pdatabase -Psample-configuration
       -Pdistribution -P!selenium_local -P!bamboo-remote -Plicenses-process -P!bamboo-rest -PUI
       -Dfailsafe.runOrder=alphabetical -X -s /etc/maven/settings.xml
+      2>&1 | tee maven-build.log
   artifacts:
     # Collect artefacts even when the build fails (e.g. to review test reports)
     when: always
@@ -155,3 +156,4 @@ maven-build:
       - "target/dependency-check-report*"
       - "**/THIRD-PARTY.txt"
       - "$DOMIBUS_DISTRIBUTION/**"
+      - "maven-build.log"

@@ -495,6 +495,8 @@ public class PartInfoServiceImpl implements PartInfoService {
             fsDataSource = new DecryptDataSource(fsDataSource, decryptCipher);
         }
 
+        // This load path is shared by sender, receiver and download/read flows.
+        // Stored compressed payloads must always be exposed here as decompressed content.
         if (isPayloadStoredAsCompressed(partInfo)) {
             LOG.debug("Setting the decompressing handler on the the payload [{}]", href);
             fsDataSource = new DecompressionDataSource(fsDataSource, partInfo.getMime());
@@ -651,7 +653,11 @@ public class PartInfoServiceImpl implements PartInfoService {
                     messageEntityId,
                     cid);
             payloadPersistence.storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, pluginPayloadType);
-            refreshMimeFromStoredPayload(partInfo);
+            // Only sender-side store flows must align the logical MIME with the stored physical content type.
+            // The shared read path above stays role-agnostic and must not be changed globally for receiver flows.
+            if (userMessageLog.getMshRole() != null && userMessageLog.getMshRole().getRole() == MSHRole.SENDING) {
+                refreshMimeFromStoredPayload(partInfo);
+            }
             validateStoredXmlPayloadForSend(partInfo, payloadType, legConfiguration);
 
             PayloadProcessingSupport.apply(partInfo, payloadType, PayloadProcessingState.COMPLETED);

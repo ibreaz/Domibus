@@ -34,7 +34,7 @@ variables:
 
   # ── Maven settings ──────────────────────────────────────────────────────────
   M2_REPO: "/etc/maven/repo"
-  DOMIBUS_DISTRIBUTION: "Domibus-MSH-distribution/target"
+  DOMIBUS_DISTRIBUTION: "Core/Domibus-MSH-distribution/target"
 
   # Maven lifecycle goals selected by the Export Maven Goal stage
   MAVEN_PUSH_GOAL: "deploy"
@@ -154,3 +154,4 @@ maven-build:
     paths:
       - "target/dependency-check-report*"
       - "**/THIRD-PARTY.txt"
+      - "$DOMIBUS_DISTRIBUTION/**"

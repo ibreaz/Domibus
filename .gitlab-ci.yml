@@ -52,7 +52,7 @@ variables:
 # CI/CD -> Schedules with your preferred interval.
 # ─────────────────────────────────────────────────────────────────────────────
 workflow:
-  name: "Domibus $CI_COMMIT_BRANCH - $CI_COMMIT_SHORT_SHA"
+  name: "0.Domibus 5.2.2-JEE-10 Domibus $CI_COMMIT_BRANCH - $CI_COMMIT_SHORT_SHA"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "push"'
     - if: '$CI_PIPELINE_SOURCE == "schedule"'

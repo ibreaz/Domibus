@@ -12,7 +12,7 @@ stages:
 variables:
   # Clone the repository into the 'domibus/' subdirectory (mirrors Bamboo
   # "checkout to folder"). Requires GitLab Runner >= 11.10.
-  GIT_CLONE_PATH: "$CI_BUILDS_DIR/$CI_CONCURRENT_ID/domibus"
+  GIT_CLONE_PATH: "$CI_BUILDS_DIR/5.2.2-JEE-10/0_Domibus/$CI_PIPELINE_ID"
 
   # fetch + full git-clean gives a clean working directory before every build,
   # which mirrors Bamboo's "Clean working directory after each build" option.

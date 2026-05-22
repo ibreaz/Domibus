@@ -126,7 +126,7 @@ maven-build:
     - export PATH="${MAVEN_HOME}/bin:${JAVA_HOME}/bin:${PATH}"
     - java -version
     - mvn --version
-    - echo "Running Maven with goal: ${MAVEN_GOAL}"
+    #- echo "Running Maven with goal: ${MAVEN_GOAL}"
     # Execute the build.
     # Add the required server/profile flags for your target, e.g.:
     #   -P tomcat,default-plugins,database,sample-configuration,UI,distribution

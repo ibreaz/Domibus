@@ -157,3 +157,5 @@ maven-build:
       - "**/THIRD-PARTY.txt"
       - "Core/Domibus-MSH-distribution/target/**"
       - "maven-build.log"
+      - "**/target/surefire-reports/*.xml"
+      - "**/target/failsafe-reports/*.xml"

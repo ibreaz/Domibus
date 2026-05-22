@@ -17,6 +17,7 @@ import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.api.message.validation.UserMessageValidatorSpiService;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.LegConfiguration;
+import eu.domibus.messaging.MessageConstants;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.error.ErrorLogService;
@@ -54,6 +55,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.StringJoiner;
 import java.util.zip.GZIPInputStream;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -418,7 +420,26 @@ public class PartInfoServiceImpl implements PartInfoService {
     }
 
     private boolean shouldDecompressForXmlValidation(PartInfo partInfo, LegConfiguration legConfiguration) {
-        return legConfiguration != null && legConfiguration.isCompressPayloads() && BooleanUtils.isNotTrue(partInfo.getCompressed());
+        return legConfiguration != null && legConfiguration.isCompressPayloads() && !isPayloadStoredAsCompressed(partInfo);
+    }
+
+    private boolean isPayloadStoredAsCompressed(PartInfo partInfo) {
+        if (BooleanUtils.isTrue(partInfo.getCompressed())) {
+            return true;
+        }
+
+        if (CollectionUtils.isEmpty(partInfo.getPartProperties())) {
+            return false;
+        }
+
+        for (Property property : partInfo.getPartProperties()) {
+            if (MessageConstants.COMPRESSION_PROPERTY_KEY.equalsIgnoreCase(property.getName())
+                    && MessageConstants.COMPRESSION_PROPERTY_VALUE.equalsIgnoreCase(property.getValue())) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     @Override
@@ -474,7 +495,7 @@ public class PartInfoServiceImpl implements PartInfoService {
             fsDataSource = new DecryptDataSource(fsDataSource, decryptCipher);
         }
 
-        if (BooleanUtils.isTrue(partInfo.getCompressed())) {
+        if (isPayloadStoredAsCompressed(partInfo)) {
             LOG.debug("Setting the decompressing handler on the the payload [{}]", href);
             fsDataSource = new DecompressionDataSource(fsDataSource, partInfo.getMime());
         }
@@ -582,7 +603,7 @@ public class PartInfoServiceImpl implements PartInfoService {
 
     private void storePayloadContent(UserMessage userMessage, String cid, DataSource dataSource, String mimeType, PayloadType payloadType) {
         Long messageEntityId = userMessage.getEntityId();
-        LOG.info("Storing payload content for messageEntityId=[{}], cid=[{}], payloadType=[{}]", messageEntityId, cid, payloadType);
+        LOG.debug("Storing payload content for messageEntityId=[{}], cid=[{}], payloadType=[{}]", messageEntityId, cid, payloadType);
 
         // Find the PartInfo
         final PartInfo partInfo = findPartInfo(messageEntityId, cid);
@@ -630,6 +651,7 @@ public class PartInfoServiceImpl implements PartInfoService {
                     messageEntityId,
                     cid);
             payloadPersistence.storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, pluginPayloadType);
+            refreshMimeFromStoredPayload(partInfo);
             validateStoredXmlPayloadForSend(partInfo, payloadType, legConfiguration);
 
             PayloadProcessingSupport.apply(partInfo, payloadType, PayloadProcessingState.COMPLETED);
@@ -664,6 +686,21 @@ public class PartInfoServiceImpl implements PartInfoService {
         } catch (RuntimeException e) {
             String businessErrorMessage = handleStorePayloadFailure(userMessage, partInfo, payloadType, userMessageLog, legConfiguration, messageEntityId, cid, e);
             throw new DomibusPayloadException(buildStorePayloadExceptionMessage(e, businessErrorMessage), e);
+        }
+    }
+
+    private void refreshMimeFromStoredPayload(PartInfo partInfo) {
+        if (partInfo == null || partInfo.getPayloadDatahandler() == null) {
+            return;
+        }
+
+        try {
+            String contentType = partInfo.getPayloadDatahandler().getContentType();
+            if (StringUtils.isNotBlank(contentType)) {
+                partInfo.setMime(contentType);
+            }
+        } catch (RuntimeException exception) {
+            LOG.debug("Could not refresh MIME from stored payload for href=[{}]", partInfo.getHref(), exception);
         }
     }
 
@@ -734,7 +771,7 @@ public class PartInfoServiceImpl implements PartInfoService {
             partInfoNotificationHelper.sendPayloadProcessingFailedEvent(userMessage, cid, payloadType, userMessageLog.getBackend(), errorMessage, asyncNotif);
         } catch (RuntimeException ex) {
             LOG.warn("Failed to create error log entry for payloadType=[{}] failure of messageEntityId=[{}], cid=[{}]: {}",
-                    payloadType, messageEntityId, cid, ex.getMessage());
+                    payloadType, messageEntityId, cid, ex.getMessage(), ex);
         }
     }
 

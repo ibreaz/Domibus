@@ -653,11 +653,7 @@ public class PartInfoServiceImpl implements PartInfoService {
                     messageEntityId,
                     cid);
             payloadPersistence.storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, pluginPayloadType);
-            // Only sender-side store flows must align the logical MIME with the stored physical content type.
-            // The shared read path above stays role-agnostic and must not be changed globally for receiver flows.
-            if (userMessageLog.getMshRole() != null && userMessageLog.getMshRole().getRole() == MSHRole.SENDING) {
-                refreshMimeFromStoredPayload(partInfo);
-            }
+            alignSenderTransportMime(partInfo, userMessageLog);
             validateStoredXmlPayloadForSend(partInfo, payloadType, legConfiguration);
 
             PayloadProcessingSupport.apply(partInfo, payloadType, PayloadProcessingState.COMPLETED);
@@ -695,19 +691,41 @@ public class PartInfoServiceImpl implements PartInfoService {
         }
     }
 
-    private void refreshMimeFromStoredPayload(PartInfo partInfo) {
-        if (partInfo == null || partInfo.getPayloadDatahandler() == null) {
+    private void alignSenderTransportMime(PartInfo partInfo, UserMessageLog userMessageLog) {
+        // Only sender-side store flows need the outbound transport MIME.
+        // The shared read path stays role-agnostic and continues to expose business content semantics.
+        if (!isSending(userMessageLog)) {
             return;
+        }
+
+        String outboundTransportMime = resolveOutboundTransportMime(partInfo);
+        if (StringUtils.isNotBlank(outboundTransportMime)) {
+            partInfo.setMime(outboundTransportMime);
+        }
+    }
+
+    private boolean isSending(UserMessageLog userMessageLog) {
+        return userMessageLog != null
+                && userMessageLog.getMshRole() != null
+                && userMessageLog.getMshRole().getRole() == MSHRole.SENDING;
+    }
+
+    private String resolveOutboundTransportMime(PartInfo partInfo) {
+        if (partInfo == null || partInfo.getPayloadDatahandler() == null) {
+            return partInfo != null ? partInfo.getMime() : null;
         }
 
         try {
             String contentType = partInfo.getPayloadDatahandler().getContentType();
             if (StringUtils.isNotBlank(contentType)) {
-                partInfo.setMime(contentType);
+                return contentType;
             }
         } catch (RuntimeException exception) {
-            LOG.debug("Could not refresh MIME from stored payload for href=[{}]", partInfo.getHref(), exception);
+            LOG.debug("Could not resolve outbound transport MIME from stored payload for href=[{}]", partInfo.getHref(), exception);
         }
+
+        String mimeProperty = partInfo.getMimeProperty();
+        return StringUtils.defaultIfBlank(mimeProperty, partInfo.getMime());
     }
 
     private String handleStorePayloadFailure(UserMessage userMessage,

@@ -141,6 +141,7 @@ public class PartInfoDao extends BasicDao<PartInfo> {
         }
 
         partInfoStorageFieldsMapper.copyPayloadStorageFields(sourcePartInfo, managedPartInfo);
+        persistMissingPartPropertyRefs(sourcePartInfo, managedPartInfo);
 
         return true;
     }
@@ -167,7 +168,33 @@ public class PartInfoDao extends BasicDao<PartInfo> {
         }
 
         partInfoStorageFieldsMapper.copyPayloadStorageFields(sourcePartInfo, managedPartInfo);
+        persistMissingPartPropertyRefs(sourcePartInfo, managedPartInfo);
         return PayloadStorageUpdateOutcome.UPDATED;
+    }
+
+    private void persistMissingPartPropertyRefs(PartInfo sourcePartInfo, PartInfo managedPartInfo) {
+        if (CollectionUtils.isEmpty(sourcePartInfo.getPartProperties())) {
+            return;
+        }
+
+        TypedQuery<Long> query = em.createQuery(
+                "select ref.propertyId from PartPropertyRef ref where ref.partInfo = :partInfo",
+                Long.class);
+        query.setParameter("partInfo", managedPartInfo);
+        HashSet<Long> existingPropertyIds = new HashSet<>(query.getResultList());
+
+        for (PartProperty partProperty : sourcePartInfo.getPartProperties()) {
+            Long propertyId = partProperty.getEntityId();
+            if (propertyId == null || existingPropertyIds.contains(propertyId)) {
+                continue;
+            }
+
+            PartPropertyRef partPropertyRef = new PartPropertyRef();
+            partPropertyRef.setPartInfo(managedPartInfo);
+            partPropertyRef.setPropertyId(propertyId);
+            em.persist(partPropertyRef);
+            existingPropertyIds.add(propertyId);
+        }
     }
 
     private void setPartProperties(PartInfo partInfo) {

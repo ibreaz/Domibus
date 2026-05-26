@@ -58,7 +58,6 @@ public class MessageLogInfo {
     private Integer nextAttemptOffsetSeconds;
 
     private String conversationId;
-    private String mpc;
 
     private MessageType messageType;
 
@@ -236,53 +235,6 @@ public class MessageLogInfo {
         this.modificationTime = modificationTime;
     }
 
-    public MessageLogInfo(final Long entityId,
-                          final String messageId,
-                          final Long messageStatusId,
-                          final Long notificationStatusId,
-                          final Long mshRoleId,
-                          final Date deleted,
-                          final Date received,
-                          final int sendAttempts,
-                          final int sendAttemptsMax,
-                          final Date nextAttempt,
-                          final Long nextAttemptTimezonePk,
-                          final String conversationId,
-                          final String mpc,
-                          final Long fromPartyIdPk,
-                          final Long fromRoleId,
-                          final Long toPartyIdPk,
-                          final Long toRoleId,
-                          final String originalSender,
-                          final String finalRecipient,
-                          final String refToMessageId,
-                          final Date failed,
-                          final Date restored,
-                          final Boolean testMessage,
-                          final Boolean messageFragment,
-                          final Boolean sourceMessage,
-                          final Boolean autoSendIfComplete,
-                          final Long actionId,
-                          final Long serviceId,
-                          final String pluginType,
-                          final Long partLength,
-                          final Date archived,
-                          final Date exported,
-                          final Date downloaded,
-                          final Date acknowledged,
-                          final ProcessingType processingType,
-                          final String securityProfile,
-                          final Date modificationTime
-    ) {
-        this(entityId, messageId, messageStatusId, notificationStatusId, mshRoleId, deleted, received, sendAttempts,
-                sendAttemptsMax, nextAttempt, nextAttemptTimezonePk, conversationId, fromPartyIdPk, fromRoleId,
-                toPartyIdPk, toRoleId, originalSender, finalRecipient, refToMessageId, failed, restored,
-                testMessage, messageFragment, sourceMessage, autoSendIfComplete, actionId, serviceId, pluginType,
-                partLength, archived, exported, downloaded, acknowledged, processingType, securityProfile,
-                modificationTime);
-        this.mpc = mpc;
-    }
-
     public Long getEntityId() {
         return entityId;
     }
@@ -293,14 +245,6 @@ public class MessageLogInfo {
 
     public void setMessageId(String messageId) {
         this.messageId = messageId;
-    }
-
-    public String getMpc() {
-        return mpc;
-    }
-
-    public void setMpc(String mpc) {
-        this.mpc = mpc;
     }
 
     public void setMessageStatus(MessageStatus messageStatus) {

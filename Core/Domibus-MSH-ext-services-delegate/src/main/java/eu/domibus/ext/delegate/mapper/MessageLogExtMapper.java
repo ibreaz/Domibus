@@ -48,7 +48,6 @@ public abstract class MessageLogExtMapper {
      */
     @Mapping(target = "messageFragment", source = "messageFragment")
     @Mapping(target = "sourceMessage", source = "sourceMessage")
-    @Mapping(target = "mpc", source = "mpc")
     @Mapping(target = "mshRole", expression = "java(enumToString(messageLogInfo.getMshRole()))")
     @Mapping(target = "messageType", expression = "java(enumToString(messageLogInfo.getMessageType()))")
     @Mapping(target = "processingType", expression = "java(enumToString(messageLogInfo.getProcessingType()))")

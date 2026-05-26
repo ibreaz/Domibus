@@ -923,9 +923,51 @@ public class UserMessageDefaultServiceTest {
             result = existingMessage;
             existingMessage.getDeleted();
             result = null;
+            partInfoService.findPartInfoTotalLength(existingMessage.getEntityId());
+            result = 1L;
+            domibusPropertyProvider.getIntegerProperty(DOMIBUS_MESSAGE_DOWNLOAD_MAX_SIZE);
+            result = 10;
+            partInfoService.areAllPayloadsUploaded(existingMessage.getEntityId());
+            result = true;
         }};
 
         userMessageDefaultService.checkCanGetMessageContent("messageId", MSHRole.RECEIVING);
+    }
+
+    @Test
+    void test_checkCanDownloadWithUnavailableAttachments(@Injectable UserMessageLog existingMessage) {
+        String messageId = "messageId";
+
+        new Expectations(userMessageDefaultService) {{
+            userMessageLogService.findByMessageId(anyString, (MSHRole) any);
+            result = existingMessage;
+            existingMessage.getDeleted();
+            result = null;
+            partInfoService.findPartInfoTotalLength(existingMessage.getEntityId());
+            result = 1L;
+            domibusPropertyProvider.getIntegerProperty(DOMIBUS_MESSAGE_DOWNLOAD_MAX_SIZE);
+            result = 10;
+            partInfoService.areAllPayloadsUploaded(existingMessage.getEntityId());
+            result = false;
+        }};
+
+        MessagingException ex = assertThrows(MessagingException.class,
+                () -> userMessageDefaultService.checkCanGetMessageContent(messageId, MSHRole.RECEIVING));
+        Assertions.assertEquals("[DOM_001]:Message attachments are not available for download for message id: " + messageId, ex.getMessage());
+    }
+
+    @Test
+    void test_getMessageEnvelopesAsZipWhenUnavailable() {
+        String messageId = "messageId";
+
+        new Expectations(userMessageDefaultService) {{
+            nonRepudiationService.getMessageEnvelopes(messageId, MSHRole.RECEIVING);
+            result = Collections.emptyMap();
+        }};
+
+        MessagingException ex = assertThrows(MessagingException.class,
+                () -> userMessageDefaultService.getMessageEnvelopesAsZip(messageId, MSHRole.RECEIVING));
+        Assertions.assertEquals("[DOM_001]:Message envelopes are not available for download for message id: " + messageId, ex.getMessage());
     }
 
     @Test

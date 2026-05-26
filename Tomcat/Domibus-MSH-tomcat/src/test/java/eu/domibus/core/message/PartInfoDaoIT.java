@@ -5,6 +5,7 @@ import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.model.*;
 import eu.domibus.common.MessageDaoTestUtil;
 import eu.domibus.core.plugin.BackendConnectorProvider;
+import eu.domibus.core.message.dictionary.PartPropertyDao;
 import eu.domibus.messaging.MessagingProcessingException;
 import eu.domibus.messaging.XmlProcessingException;
 import eu.domibus.plugin.Submission;
@@ -20,14 +21,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 import static eu.domibus.api.ebms3.model.Ebms3Property.MIME_TYPE;
 import static eu.domibus.messaging.MessageConstants.COMPRESSION_PROPERTY_KEY;
+import static eu.domibus.messaging.MessageConstants.COMPRESSION_PROPERTY_VALUE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Ion Perpegel
@@ -50,6 +54,9 @@ public class PartInfoDaoIT extends AbstractTomcatTestIT {
 
     @Autowired
     MessageDaoTestUtil messageDaoTestUtil;
+
+    @Autowired
+    PartPropertyDao partPropertyDao;
 
     @Autowired
     BackendConnectorProvider backendConnectorProvider;
@@ -126,6 +133,29 @@ public class PartInfoDaoIT extends AbstractTomcatTestIT {
         assertEquals(MIME_TYPE, partProperty2.getName());
 
         messageDaoTestUtil.deleteMessages(Longs.asList(userMessageLog.getEntityId()));
+    }
+
+    @Test
+    void updatePayloadStorageFields_persistsNewPartPropertyRef() {
+        userMessageLog = messageDaoTestUtil.createUserMessageWithAttachments(
+                "msg-compression-ref-" + System.currentTimeMillis(),
+                new Date(),
+                MSHRole.SENDING,
+                MessageStatus.CREATED,
+                List.of("message"));
+
+        PartInfo partInfo = partInfoDao.findPartInfoByUserMessageEntityId(userMessageLog.getEntityId()).get(0);
+        PartProperty compressionProperty = partPropertyDao.findOrCreateProperty(COMPRESSION_PROPERTY_KEY, COMPRESSION_PROPERTY_VALUE, null);
+        partInfo.addProperty(compressionProperty);
+
+        boolean updated = partInfoDao.updatePayloadStorageFields(partInfo);
+
+        assertTrue(updated);
+
+        PartInfo reloadedPartInfo = partInfoDao.findPartInfoByUserMessageEntityId(userMessageLog.getEntityId()).get(0);
+        assertTrue(reloadedPartInfo.getPartProperties().stream()
+                .anyMatch(property -> COMPRESSION_PROPERTY_KEY.equals(property.getName())
+                        && COMPRESSION_PROPERTY_VALUE.equals(property.getValue())));
     }
 
 }

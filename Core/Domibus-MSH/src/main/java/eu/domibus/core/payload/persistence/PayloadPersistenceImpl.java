@@ -24,6 +24,7 @@ import org.springframework.stereotype.Service;
 import javax.crypto.Cipher;
 import javax.crypto.CipherOutputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -171,10 +172,10 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
             LOG.debug("Done writing file [{}]. Written [{}] bytes.", relativeFileLocation, total);
 
             if (domibusPayloadManagerSpiForCurrentDomain.arePayloadsStoredInDomibusDatabase()) {
-                if (BooleanUtils.isTrue(compressed)) {
-                    // if the GZipOutputStream is not closed, the originalOutputStream.toByteArray() will not be complete
-                    outputStream.close();
-                }
+                // Finalize wrapper streams before reading DB bytes so compression trailers and AEAD tags are written.
+                outputStream.flush();
+                outputStream.close();
+                outputStream = null;
                 //we need to get the byte array from the underlying ByteArrayOutputStream so that we can write the bytes in the database
                 ByteArrayOutputStream byteArrayOutputStream = (ByteArrayOutputStream) originalOutputStream;
                 final byte[] byteArray = byteArrayOutputStream.toByteArray();
@@ -296,7 +297,8 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
                 outputStream = new GZIPOutputStream(outputStream); //NOSONAR the stream is closed in the finally block
             }
 
-            totalWrittenBytes = IOUtils.copy(is, outputStream, PayloadPersistence.DEFAULT_BUFFER_SIZE);
+            PayloadSizeValidatingOutputStream validatingOutputStream = new PayloadSizeValidatingOutputStream(outputStream, partInfo);
+            totalWrittenBytes = IOUtils.copy(is, validatingOutputStream, PayloadPersistence.DEFAULT_BUFFER_SIZE);
             LOG.debug("Done writing file [{}]. Written [{}] bytes.", partInfo.getHref(), totalWrittenBytes);
         } finally {
             if (outputStream != null) {
@@ -328,6 +330,34 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
     @Override
     public void onDomainRemoved(Domain domain) {
 
+    }
+
+    private class PayloadSizeValidatingOutputStream extends FilterOutputStream {
+
+        private final PartInfo partInfo;
+        private long totalWrittenBytes;
+
+        private PayloadSizeValidatingOutputStream(OutputStream outputStream, PartInfo partInfo) {
+            super(outputStream);
+            this.partInfo = partInfo;
+        }
+
+        @Override
+        public void write(int value) throws IOException {
+            validateNextWrite(1);
+            out.write(value);
+        }
+
+        @Override
+        public void write(byte[] buffer, int offset, int length) throws IOException {
+            validateNextWrite(length);
+            out.write(buffer, offset, length);
+        }
+
+        private void validateNextWrite(int bytesToWrite) {
+            totalWrittenBytes += bytesToWrite;
+            payloadPersistenceHelper.validatePayloadSize(partInfo, totalWrittenBytes, false);
+        }
     }
 
     private static class FileWriteResult {

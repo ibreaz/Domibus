@@ -420,25 +420,45 @@ public class PartInfoServiceImpl implements PartInfoService {
     }
 
     private boolean shouldDecompressForXmlValidation(PartInfo partInfo, LegConfiguration legConfiguration) {
-        return legConfiguration != null && legConfiguration.isCompressPayloads() && !isPayloadStoredAsCompressed(partInfo);
+        if (legConfiguration == null) {
+            LOG.debug("Skipping XML validation decompression for payload [{}]: legConfiguration is null", partInfo.getHref());
+            return false;
+        }
+        if (!legConfiguration.isCompressPayloads()) {
+            LOG.debug("Skipping XML validation decompression for payload [{}]: compressPayloads is disabled", partInfo.getHref());
+            return false;
+        }
+
+        boolean payloadStoredAsCompressed = isPayloadStoredAsCompressed(partInfo);
+        if (payloadStoredAsCompressed) {
+            LOG.debug("Skipping XML validation decompression for payload [{}]: stored payload is already exposed as compressed content", partInfo.getHref());
+            return false;
+        }
+
+        LOG.debug("XML validation will decompress payload [{}] before parsing", partInfo.getHref());
+        return true;
     }
 
     private boolean isPayloadStoredAsCompressed(PartInfo partInfo) {
         if (BooleanUtils.isTrue(partInfo.getCompressed())) {
+            LOG.debug("Payload [{}] is marked as compressed via PartInfo.compressed flag", partInfo.getHref());
             return true;
         }
 
         if (CollectionUtils.isEmpty(partInfo.getPartProperties())) {
+            LOG.debug("Payload [{}] is not marked as compressed: no part properties available", partInfo.getHref());
             return false;
         }
 
         for (Property property : partInfo.getPartProperties()) {
             if (MessageConstants.COMPRESSION_PROPERTY_KEY.equalsIgnoreCase(property.getName())
                     && MessageConstants.COMPRESSION_PROPERTY_VALUE.equalsIgnoreCase(property.getValue())) {
+                LOG.debug("Payload [{}] is marked as compressed via part property [{}={}]", partInfo.getHref(), property.getName(), property.getValue());
                 return true;
             }
         }
 
+        LOG.debug("Payload [{}] is not marked as compressed after scanning part properties", partInfo.getHref());
         return false;
     }
 
@@ -695,13 +715,18 @@ public class PartInfoServiceImpl implements PartInfoService {
         // Only sender-side store flows need the outbound transport MIME.
         // The shared read path stays role-agnostic and continues to expose business content semantics.
         if (!isSending(userMessageLog)) {
+            LOG.debug("Skipping sender transport MIME alignment for payload [{}]: message role is not SENDING", partInfo.getHref());
             return;
         }
 
         String outboundTransportMime = resolveOutboundTransportMime(partInfo);
         if (StringUtils.isNotBlank(outboundTransportMime)) {
+            LOG.debug("Aligning sender transport MIME for payload [{}] to [{}]", partInfo.getHref(), outboundTransportMime);
             partInfo.setMime(outboundTransportMime);
+            return;
         }
+
+        LOG.debug("Skipping sender transport MIME alignment for payload [{}]: no outbound transport MIME could be resolved", partInfo.getHref());
     }
 
     private boolean isSending(UserMessageLog userMessageLog) {
@@ -712,20 +737,30 @@ public class PartInfoServiceImpl implements PartInfoService {
 
     private String resolveOutboundTransportMime(PartInfo partInfo) {
         if (partInfo == null || partInfo.getPayloadDatahandler() == null) {
+            LOG.debug("Resolving outbound transport MIME from existing PartInfo state for payload [{}]: payloadDatahandler is missing",
+                    partInfo != null ? partInfo.getHref() : null);
             return partInfo != null ? partInfo.getMime() : null;
         }
 
         try {
             String contentType = partInfo.getPayloadDatahandler().getContentType();
             if (StringUtils.isNotBlank(contentType)) {
+                LOG.debug("Resolved outbound transport MIME for payload [{}] from DataHandler content type [{}]", partInfo.getHref(), contentType);
                 return contentType;
             }
+            LOG.debug("DataHandler content type is blank for payload [{}]; falling back to payload metadata", partInfo.getHref());
         } catch (RuntimeException exception) {
             LOG.debug("Could not resolve outbound transport MIME from stored payload for href=[{}]", partInfo.getHref(), exception);
         }
 
         String mimeProperty = partInfo.getMimeProperty();
-        return StringUtils.defaultIfBlank(mimeProperty, partInfo.getMime());
+        if (StringUtils.isNotBlank(mimeProperty)) {
+            LOG.debug("Resolved outbound transport MIME for payload [{}] from MimeType property [{}]", partInfo.getHref(), mimeProperty);
+            return mimeProperty;
+        }
+
+        LOG.debug("Falling back to current PartInfo MIME [{}] for payload [{}]", partInfo.getMime(), partInfo.getHref());
+        return partInfo.getMime();
     }
 
     private String handleStorePayloadFailure(UserMessage userMessage,

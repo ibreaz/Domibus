@@ -29,6 +29,7 @@ import java.io.IOException;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
 
 /**
@@ -104,13 +105,10 @@ public class MessageResourceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void getByteArrayResourceResponseEntity_empty() {
         String messageId = "messageId";
-//        new Expectations() {{
-//            userMessageService.getMessageEnvelopesAsZip(messageId, MSHRole.SENDING);
-//            result = new MessagingException("Message envelopes are not available for download for message id: " + messageId, null);
-//        }};
+        when(userMessageService.getMessageEnvelopesAsZip(messageId, MSHRole.SENDING))
+            .thenThrow(new MessagingException("Message envelopes are not available for download for message id: " + messageId, null));
 
         Assertions.assertThrows(MessagingException.class,
                 () -> messageResource.getByteArrayResourceResponseEntity(messageId, MSHRole.SENDING));

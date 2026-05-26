@@ -12,29 +12,54 @@ after the one of the below maven "Check license commands" is executed.
 
 **STEPS**
 
+**Option A — Automatic update: `override-licenses-process`**
+
+The `override-licenses-process` profile writes the generated output directly to the root
+`THIRD-PARTY.txt` and `Notice.md` files, so no manual copy is needed.
+It requires a full profile set; use:
+
+```shell
+mvn clean install -Poverride-licenses-process,weblogic-ecas,weblogic,tomcat,wildfly,distribution,sample-configuration,default-plugins,database,UI,license-generate-notice
+```
+
+After the command succeeds, commit the updated `THIRD-PARTY.txt` and `Notice.md` files.
+
+> See the root `Readme.md` section **"Updating license files"** for more details.
+
+---
+
+**Option B — Manual check + copy: `licenses-process`**
+
+Use `licenses-process` when you only want to *verify* that the generated content matches
+the committed files without writing anything.
+
 **1. Check license commands:**
 
 On the development split **branches**, commands with different profiles need to be run:
-- **JEE-10**:
+- **5.2.x-JEE-10**:
 ```shell
 mvn clean process-resources -Ptomcat,tomcat-cas,wildfly,database,sample-configuration,license-generate-notice,distribution,default-plugins,licenses-process
 ```
 
-- **JEE-8**:
+- **5.2.x-JEE-8**:
 ```shell
- mvn clean process-resources -Pweblogic,weblogic-ecas,database,sample-configuration,license-generate-notice,distribution,default-plugins,licenses-process
+mvn clean process-resources -Pweblogic,weblogic-ecas,database,sample-configuration,license-generate-notice,distribution,default-plugins,licenses-process
 ```
+
 On all other branches the following command can be used:
 
 ```shell
- mvn clean process-resources -Ptomcat,tomcat-cas,wildfly,weblogic,weblogic-ecas,database,sample-configuration,license-generate-notice,distribution,default-plugins,licenses-process
+mvn clean process-resources -Ptomcat,tomcat-cas,wildfly,weblogic,weblogic-ecas,database,sample-configuration,license-generate-notice,distribution,default-plugins,licenses-process
 ```
 
 **2. Copy and commit the generated files:**
 
-After running one of these commands (even if the command fails), the generated [Domibus_main_folder]\target/generated-sources/license/THIRD-PARTY.txt file needs to be copied to [Domibus_main_folder](overwrite the existing file).
+After running one of these commands (even if the command fails), copy the generated
+`[Domibus_main_folder]/target/generated-sources/license/THIRD-PARTY.txt` to
+`[Domibus_main_folder]/THIRD-PARTY.txt` (overwrite the existing file).
 Repeat step 1 until the command succeeds.
-The [Domibus_main_folder]/THIRD-PARTY.txt and [Domibus_main_folder]/Notice.md files need to be committed to the repository.
+The `[Domibus_main_folder]/THIRD-PARTY.txt` and `[Domibus_main_folder]/Notice.md` files
+need to be committed to the repository.
 
 **Troubleshooting**:
 
@@ -50,5 +75,6 @@ If the following error is encountered:
 [INFO]
 [INFO] Domibus MSH ........................................ FAILURE [01:50 min]
 
-it means that the generated file [Domibus_main_folder]/target/generated-sources/license/THIRD-PARTY.txt is different from the existing file [Domibus_main_folder]/THIRD-PARTY.txt.
-In this case the existing file([Domibus_main_folder]/THIRD-PARTY.txt) needs to be overwritten with the generated one([Domibus_main_folder]/target/generated-sources/license/THIRD-PARTY.txt), and the above command needs to be re-run.
+it means that the generated file `[Domibus_main_folder]/target/generated-sources/license/THIRD-PARTY.txt` is different from the committed `[Domibus_main_folder]/THIRD-PARTY.txt`.
+
+Run **Option A** to update the files automatically and commit the result.

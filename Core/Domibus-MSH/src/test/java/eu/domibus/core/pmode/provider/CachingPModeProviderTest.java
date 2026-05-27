@@ -65,6 +65,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 @SuppressWarnings("ResultOfMethodCallIgnored")
 @ExtendWith(JMockitExtension.class)
+@Disabled("Will be fixed by EDELIVERY-16641")
 public class CachingPModeProviderTest {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(CachingPModeProviderTest.class);

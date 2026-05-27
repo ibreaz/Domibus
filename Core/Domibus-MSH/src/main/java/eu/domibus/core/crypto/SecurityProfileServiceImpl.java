@@ -77,7 +77,8 @@ public class SecurityProfileServiceImpl implements SecurityProfileService {
         return CertificatePurpose.lookupByName(purposeValue);
     }
 
-    private String cleanupHsmSuffix(String alias) {
+    @Override
+    public String cleanupHsmSuffix(String alias) {
         if (alias != null && alias.endsWith(CERTIFICATE_SUFFIX_FOR_HSM)) {
             LOG.debug("Remove from alias [{}] the suffix [{}]", alias, CERTIFICATE_SUFFIX_FOR_HSM);
             alias = alias.substring(0, alias.length() - CERTIFICATE_SUFFIX_FOR_HSM.length());

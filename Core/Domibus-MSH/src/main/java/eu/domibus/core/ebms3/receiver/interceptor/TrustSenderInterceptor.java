@@ -306,7 +306,7 @@ public class TrustSenderInterceptor extends WSS4JInInterceptor {
 
         SAAJInInterceptor.INSTANCE.handleMessage(msg);
         try {
-            if (crypto.isHsmDomain()) {
+            if (domibusPropertyProvider.isHsmDomain()) {
                 msg.put(DECRYPT_FLAG, true);
             }
             requestData.setMsgContext(msg);

@@ -96,8 +96,6 @@ class UserMessagePayloadServiceTest {
 
         List<PartInfo> partInfos = userMessagePayloadService.handlePayloads(soapRequestMessage, ebms3Messaging, null);
 
-        userMessagePayloadService.handlePayloads(soapRequestMessage, ebms3Messaging, null);
-
         assertTrue(partInfos.isEmpty());
         verifyNoInteractions(soapUtil);
     }

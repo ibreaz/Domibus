@@ -28,8 +28,9 @@ import java.util.*;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMAIN_TITLE;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static eu.domibus.api.property.DomibusPropertyProvider.SPRING_BEAN_NAME;
+import static eu.domibus.core.crypto.spi.AbstractCryptoServiceSpi.KEYSTORE_PERSISTENCE_TYPE_PKCS11;
 import static org.springframework.core.env.StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME;
 
 /**
@@ -390,5 +391,11 @@ public class DomibusPropertyProviderImpl implements DomibusPropertyProvider {
     @Override
     public boolean isSingleTenantAware() {
         return !isMultiTenantAware();
+    }
+
+    @Override
+    public boolean isHsmDomain() {
+        return getBooleanProperty(DOMIBUS_EXTENSION_IAM_PKCS11_ENABLED)
+                && KEYSTORE_PERSISTENCE_TYPE_PKCS11.equals(getProperty(DOMIBUS_SECURITY_KEYSTORE_PERSISTENCE_TYPE));
     }
 }

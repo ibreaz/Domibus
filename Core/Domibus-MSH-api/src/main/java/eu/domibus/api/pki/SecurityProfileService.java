@@ -28,6 +28,8 @@ public interface SecurityProfileService {
 
     CertificatePurpose extractCertificatePurpose(String alias);
 
+    String cleanupHsmSuffix(String alias);
+
     SecurityProfile extractSecurityProfile(List<SecurityProfile> securityProfiles, String alias);
 
     /**

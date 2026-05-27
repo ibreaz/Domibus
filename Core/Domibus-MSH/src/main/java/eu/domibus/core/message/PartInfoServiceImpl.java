@@ -17,6 +17,7 @@ import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.api.message.validation.UserMessageValidatorSpiService;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.LegConfiguration;
+import eu.domibus.messaging.MessageConstants;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.error.ErrorLogService;
@@ -54,6 +55,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.StringJoiner;
 import java.util.zip.GZIPInputStream;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -418,7 +420,46 @@ public class PartInfoServiceImpl implements PartInfoService {
     }
 
     private boolean shouldDecompressForXmlValidation(PartInfo partInfo, LegConfiguration legConfiguration) {
-        return legConfiguration != null && legConfiguration.isCompressPayloads() && BooleanUtils.isNotTrue(partInfo.getCompressed());
+        if (legConfiguration == null) {
+            LOG.debug("Skipping XML validation decompression for payload [{}]: legConfiguration is null", partInfo.getHref());
+            return false;
+        }
+        if (!legConfiguration.isCompressPayloads()) {
+            LOG.debug("Skipping XML validation decompression for payload [{}]: compressPayloads is disabled", partInfo.getHref());
+            return false;
+        }
+
+        boolean payloadStoredAsCompressed = isPayloadStoredAsCompressed(partInfo);
+        if (payloadStoredAsCompressed) {
+            LOG.debug("Skipping XML validation decompression for payload [{}]: stored payload is already exposed as compressed content", partInfo.getHref());
+            return false;
+        }
+
+        LOG.debug("XML validation will decompress payload [{}] before parsing", partInfo.getHref());
+        return true;
+    }
+
+    private boolean isPayloadStoredAsCompressed(PartInfo partInfo) {
+        if (BooleanUtils.isTrue(partInfo.getCompressed())) {
+            LOG.debug("Payload [{}] is marked as compressed via PartInfo.compressed flag", partInfo.getHref());
+            return true;
+        }
+
+        if (CollectionUtils.isEmpty(partInfo.getPartProperties())) {
+            LOG.debug("Payload [{}] is not marked as compressed: no part properties available", partInfo.getHref());
+            return false;
+        }
+
+        for (Property property : partInfo.getPartProperties()) {
+            if (MessageConstants.COMPRESSION_PROPERTY_KEY.equalsIgnoreCase(property.getName())
+                    && MessageConstants.COMPRESSION_PROPERTY_VALUE.equalsIgnoreCase(property.getValue())) {
+                LOG.debug("Payload [{}] is marked as compressed via part property [{}={}]", partInfo.getHref(), property.getName(), property.getValue());
+                return true;
+            }
+        }
+
+        LOG.debug("Payload [{}] is not marked as compressed after scanning part properties", partInfo.getHref());
+        return false;
     }
 
     @Override
@@ -474,7 +515,9 @@ public class PartInfoServiceImpl implements PartInfoService {
             fsDataSource = new DecryptDataSource(fsDataSource, decryptCipher);
         }
 
-        if (BooleanUtils.isTrue(partInfo.getCompressed())) {
+        // This load path is shared by sender, receiver and download/read flows.
+        // Stored compressed payloads must always be exposed here as decompressed content.
+        if (isPayloadStoredAsCompressed(partInfo)) {
             LOG.debug("Setting the decompressing handler on the the payload [{}]", href);
             fsDataSource = new DecompressionDataSource(fsDataSource, partInfo.getMime());
         }
@@ -582,7 +625,7 @@ public class PartInfoServiceImpl implements PartInfoService {
 
     private void storePayloadContent(UserMessage userMessage, String cid, DataSource dataSource, String mimeType, PayloadType payloadType) {
         Long messageEntityId = userMessage.getEntityId();
-        LOG.info("Storing payload content for messageEntityId=[{}], cid=[{}], payloadType=[{}]", messageEntityId, cid, payloadType);
+        LOG.debug("Storing payload content for messageEntityId=[{}], cid=[{}], payloadType=[{}]", messageEntityId, cid, payloadType);
 
         // Find the PartInfo
         final PartInfo partInfo = findPartInfo(messageEntityId, cid);
@@ -630,6 +673,7 @@ public class PartInfoServiceImpl implements PartInfoService {
                     messageEntityId,
                     cid);
             payloadPersistence.storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName, pluginPayloadType);
+            alignSenderTransportMime(partInfo, userMessageLog);
             validateStoredXmlPayloadForSend(partInfo, payloadType, legConfiguration);
 
             PayloadProcessingSupport.apply(partInfo, payloadType, PayloadProcessingState.COMPLETED);
@@ -665,6 +709,58 @@ public class PartInfoServiceImpl implements PartInfoService {
             String businessErrorMessage = handleStorePayloadFailure(userMessage, partInfo, payloadType, userMessageLog, legConfiguration, messageEntityId, cid, e);
             throw new DomibusPayloadException(buildStorePayloadExceptionMessage(e, businessErrorMessage), e);
         }
+    }
+
+    private void alignSenderTransportMime(PartInfo partInfo, UserMessageLog userMessageLog) {
+        // Only sender-side store flows need the outbound transport MIME.
+        // The shared read path stays role-agnostic and continues to expose business content semantics.
+        if (!isSending(userMessageLog)) {
+            LOG.debug("Skipping sender transport MIME alignment for payload [{}]: message role is not SENDING", partInfo.getHref());
+            return;
+        }
+
+        String outboundTransportMime = resolveOutboundTransportMime(partInfo);
+        if (StringUtils.isNotBlank(outboundTransportMime)) {
+            LOG.debug("Aligning sender transport MIME for payload [{}] to [{}]", partInfo.getHref(), outboundTransportMime);
+            partInfo.setMime(outboundTransportMime);
+            return;
+        }
+
+        LOG.debug("Skipping sender transport MIME alignment for payload [{}]: no outbound transport MIME could be resolved", partInfo.getHref());
+    }
+
+    private boolean isSending(UserMessageLog userMessageLog) {
+        return userMessageLog != null
+                && userMessageLog.getMshRole() != null
+                && userMessageLog.getMshRole().getRole() == MSHRole.SENDING;
+    }
+
+    private String resolveOutboundTransportMime(PartInfo partInfo) {
+        if (partInfo == null || partInfo.getPayloadDatahandler() == null) {
+            LOG.debug("Resolving outbound transport MIME from existing PartInfo state for payload [{}]: payloadDatahandler is missing",
+                    partInfo != null ? partInfo.getHref() : null);
+            return partInfo != null ? partInfo.getMime() : null;
+        }
+
+        try {
+            String contentType = partInfo.getPayloadDatahandler().getContentType();
+            if (StringUtils.isNotBlank(contentType)) {
+                LOG.debug("Resolved outbound transport MIME for payload [{}] from DataHandler content type [{}]", partInfo.getHref(), contentType);
+                return contentType;
+            }
+            LOG.debug("DataHandler content type is blank for payload [{}]; falling back to payload metadata", partInfo.getHref());
+        } catch (RuntimeException exception) {
+            LOG.debug("Could not resolve outbound transport MIME from stored payload for href=[{}]", partInfo.getHref(), exception);
+        }
+
+        String mimeProperty = partInfo.getMimeProperty();
+        if (StringUtils.isNotBlank(mimeProperty)) {
+            LOG.debug("Resolved outbound transport MIME for payload [{}] from MimeType property [{}]", partInfo.getHref(), mimeProperty);
+            return mimeProperty;
+        }
+
+        LOG.debug("Falling back to current PartInfo MIME [{}] for payload [{}]", partInfo.getMime(), partInfo.getHref());
+        return partInfo.getMime();
     }
 
     private String handleStorePayloadFailure(UserMessage userMessage,
@@ -734,7 +830,7 @@ public class PartInfoServiceImpl implements PartInfoService {
             partInfoNotificationHelper.sendPayloadProcessingFailedEvent(userMessage, cid, payloadType, userMessageLog.getBackend(), errorMessage, asyncNotif);
         } catch (RuntimeException ex) {
             LOG.warn("Failed to create error log entry for payloadType=[{}] failure of messageEntityId=[{}], cid=[{}]: {}",
-                    payloadType, messageEntityId, cid, ex.getMessage());
+                    payloadType, messageEntityId, cid, ex.getMessage(), ex);
         }
     }
 

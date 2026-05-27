@@ -20,7 +20,7 @@ It requires a full profile set; use:
 
 - **5.2.x-JEE-10**:
 ```shell
-mvn clean install -Poverride-licenses-process,Ptomcat,tomcat-cas,wildfly,distribution,sample-configuration,default-plugins,database,UI,license-generate-notice -DskipTests -DskipITs
+mvn clean install -Poverride-licenses-process,tomcat,tomcat-cas,wildfly,distribution,sample-configuration,default-plugins,database,UI,license-generate-notice -DskipTests -DskipITs
 ```
 
 - **5.2.x-JEE-8**:

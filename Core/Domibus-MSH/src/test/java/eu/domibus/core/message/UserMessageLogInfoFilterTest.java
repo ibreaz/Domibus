@@ -25,7 +25,7 @@ import java.util.Map;
 @ExtendWith(JMockitExtension.class)
 public class UserMessageLogInfoFilterTest {
 
-    private static final String QUERY = "select new eu.domibus.api.message.MessageLogInfo(log, message.collaborationInfo.conversationId, partyFrom.value, partyTo.value, propsFrom.value, propsTo.value, info.refToMessageId) from UserMessageLog log, " +
+    private static final String QUERY = "select new eu.domibus.api.message.MessageLogInfo(log, message.collaborationInfo.conversationId, message.mpc.value, partyFrom.value, partyTo.value, propsFrom.value, propsTo.value, info.refToMessageId) from UserMessageLog log, " +
             "UserMessage message " +
             "left join log.messageInfo info " +
             "left join message.messageProperties.property propsFrom " +

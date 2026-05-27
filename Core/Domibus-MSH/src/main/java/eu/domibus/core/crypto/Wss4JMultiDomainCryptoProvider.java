@@ -93,15 +93,10 @@ public class Wss4JMultiDomainCryptoProvider extends CryptoBase {
             LOG.debug("Using default crypto provider because signature key identifier is " + DIRECT_REFERENCE);
             return super.getCryptoProvider();
         }
-        if (isHsmDomain()) {
+        if (domibusPropertyProvider.isHsmDomain()) {
             LOG.debug("Using PKCS#11 crypto provider");
             return domibusPropertyProvider.getProperty(DOMIBUS_EXTENSION_IAM_PKCS11_PROVIDER_NAME);
         }
         return super.getCryptoProvider();
-    }
-
-    public boolean isHsmDomain() {
-        return domibusPropertyProvider.getBooleanProperty(DOMIBUS_EXTENSION_IAM_PKCS11_ENABLED)
-                && KEYSTORE_PERSISTENCE_TYPE_PKCS11.equals(domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_KEYSTORE_PERSISTENCE_TYPE));
     }
 }

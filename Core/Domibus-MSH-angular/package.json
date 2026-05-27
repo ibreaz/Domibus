@@ -48,7 +48,7 @@
     "minimatch": "10.2.3",
     "loader-utils": "1.4.2",
     "ansi-regex": "4.1.1",
-    "brace-expansion": "5.0.5"
+    "brace-expansion": "5.0.6"
   },
   "devDependencies": {
     "@angular-devkit/build-angular": "^16.2.11",

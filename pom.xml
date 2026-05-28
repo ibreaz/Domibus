@@ -171,7 +171,7 @@
         <license-maven-plugin.version>2.7.1</license-maven-plugin.version>
         <commons-ip2.version>2.11.2</commons-ip2.version> <!-- check if it can be updated -->
         <commons-compress.version>1.28.0</commons-compress.version>
-        <commons-configuration2.version>2.14.0</commons-configuration2.version>
+        <commons-configuration2.version>2.15.0</commons-configuration2.version>
         <httpmime.version>4.5.14</httpmime.version>
         <jdom2.version>2.0.6.1</jdom2.version>
         <xml-apis.version>1.4.01</xml-apis.version>
@@ -1824,6 +1824,9 @@
                             |GNU Library General Public License v2.1 or later
                             |LGPL-2.1
                             |LGPL 2.1
+                        </licenseMerge>
+                        <licenseMerge>jdom2
+                            |Similar to Apache License but with the acknowledgment clause removed
                         </licenseMerge>
                     </licenseMerges>
 

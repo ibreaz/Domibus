@@ -27,12 +27,6 @@
             <artifactId>junit-jupiter-api</artifactId>
             <scope>test</scope>
         </dependency>
-        <dependency>
-            <groupId>org.jmockit</groupId>
-            <artifactId>jmockit</artifactId>
-            <scope>test</scope>
-        </dependency>
-
         <!-- these dependencies are not included in jdk11 -->
         <dependency>
             <groupId>javax.xml.bind</groupId>

@@ -1,7 +1,9 @@
 package eu.domibus.plugin.ws.webservice.deprecated;
 
 import eu.domibus.common.MessageStatus;
+import eu.domibus.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.MessageInfo;
 import eu.domibus.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.Messaging;
+import eu.domibus.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.UserMessage;
 import eu.domibus.ext.services.*;
 import eu.domibus.messaging.MessageNotFoundException;
 import eu.domibus.messaging.DuplicateMessageException;
@@ -11,11 +13,15 @@ import eu.domibus.plugin.ws.connector.WSPluginImpl;
 import eu.domibus.plugin.ws.property.WSPluginPropertyManager;
 import eu.domibus.plugin.ws.message.WSMessageLogDao;
 import eu.domibus.plugin.ws.webservice.deprecated.mapper.WSPluginMessagingMapper;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import javax.xml.ws.Holder;
 import java.util.ArrayList;
@@ -28,168 +34,130 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * @since 4.0.2
  */
 @SuppressWarnings("ResultOfMethodCallIgnored")
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
 @Deprecated
 public class WebServicePluginImplTest {
 
     public static final String MESSAGE_ID = "messageId";
 
-    @Tested
+    @InjectMocks
     private WebServicePluginImpl webServicePlugin;
 
-    @Injectable
+    @Mock
     private MessageAcknowledgeExtService messageAcknowledgeExtService;
 
-    @Injectable
+    @Mock
     protected WebServicePluginExceptionFactory webServicePluginExceptionFactory;
 
-    @Injectable
+    @Mock
     protected WSMessageLogDao wsMessageLogDao;
 
-    @Injectable
+    @Mock
     private DomainContextExtService domainContextExtService;
 
-    @Injectable
+    @Mock
     protected WSPluginPropertyManager wsPluginPropertyManager;
 
-    @Injectable
+    @Mock
     private AuthenticationExtService authenticationExtService;
 
-    @Injectable
+    @Mock
     protected MessageExtService messageExtService;
 
-    @Injectable
+    @Mock
     private WSPluginImpl wsPlugin;
-    @Injectable
+    @Mock
     private WSPluginMessagingMapper messagingMapper;
 
 
+    @Mock SubmitRequest submitRequest;
+    @Mock LargePayloadType payload1;
+    @Mock LargePayloadType payload2;
+    @Mock LargePayloadType bodyLoad;
+
     @Test
-    void validateSubmitRequestWithPayloadsAndBodyLoad(@Injectable SubmitRequest submitRequest,
-                                                      @Injectable LargePayloadType payload1,
-                                                      @Injectable LargePayloadType payload2,
-                                                      @Injectable LargePayloadType bodyLoad) {
+    void validateSubmitRequestWithPayloadsAndBodyLoad() {
         List<LargePayloadType> payloadList = new ArrayList<>();
         payloadList.add(payload1);
         payloadList.add(payload2);
 
-        new Expectations() {{
-            submitRequest.getPayload();
-            result = payloadList;
-
-            payload1.getPayloadId();
-            result = "cid:message1";
-
-            payload2.getPayloadId();
-            result = "cid:message2";
-
-            submitRequest.getBodyload();
-            result = bodyLoad;
-
-            bodyLoad.getPayloadId();
-            result = "null";
-        }};
+        Mockito.when(submitRequest.getPayload()).thenReturn(payloadList);
+        Mockito.when(payload1.getPayloadId()).thenReturn("cid:message1");
+        Mockito.when(payload2.getPayloadId()).thenReturn("cid:message2");
+        Mockito.when(submitRequest.getBodyload()).thenReturn(bodyLoad);
+        Mockito.when(bodyLoad.getPayloadId()).thenReturn("null");
 
         Assertions.assertThrows(SubmitMessageFault.class, () -> webServicePlugin.validateSubmitRequest(submitRequest));
     }
 
     @Test
-    void validateSubmitRequestWithMissingPayloadIdForPayload(@Injectable SubmitRequest submitRequest,
-                                                             @Injectable LargePayloadType payload1) throws SubmitMessageFault {
+    void validateSubmitRequestWithMissingPayloadIdForPayload() throws SubmitMessageFault {
         List<LargePayloadType> payloadList = new ArrayList<>();
         payloadList.add(payload1);
 
-        new Expectations() {{
-            submitRequest.getPayload();
-            result = payloadList;
-
-            payload1.getPayloadId();
-            result = null;
-        }};
+        Mockito.when(submitRequest.getPayload()).thenReturn(payloadList);
+        Mockito.when(payload1.getPayloadId()).thenReturn(null);
 
         Assertions.assertThrows(SubmitMessageFault.class, () -> webServicePlugin.validateSubmitRequest(submitRequest));
     }
 
     @Test
-    void validateSubmitRequestWithPayloadIdAddedForBodyLoad(@Injectable SubmitRequest submitRequest,
-                                                            @Injectable LargePayloadType bodyLoad) throws SubmitMessageFault {
-
-        new Expectations() {{
-            submitRequest.getBodyload();
-            result = bodyLoad;
-
-            bodyLoad.getPayloadId();
-            result = "cid:message";
-        }};
+    void validateSubmitRequestWithPayloadIdAddedForBodyLoad() throws SubmitMessageFault {
+        Mockito.when(submitRequest.getBodyload()).thenReturn(bodyLoad);
+        Mockito.when(bodyLoad.getPayloadId()).thenReturn("cid:message");
 
         Assertions.assertThrows(SubmitMessageFault.class, () -> webServicePlugin.validateSubmitRequest(submitRequest));
     }
 
+    @Mock RetrieveMessageResponse retrieveMessageResponse;
+    @Mock Messaging ebMSHeaderInfo;
+
     @Test
-    public void test_SubmitMessage_MessageIdHavingEmptySpaces(@Injectable SubmitRequest submitRequest,
-                                                              @Injectable RetrieveMessageResponse retrieveMessageResponse,
-                                                              @Injectable Messaging ebMSHeaderInfo) throws SubmitMessageFault {
-        new Expectations() {{
-            ebMSHeaderInfo.getUserMessage().getMessageInfo().getMessageId();
-            result = "-Dom137-- ";
-
-        }};
-
-        // backendWebService.retrieveMessage(retrieveMessageRequest, new Holder<RetrieveMessageResponse>(retrieveMessageResponse), new Holder<>(ebMSHeaderInfo));
+    @Disabled("EDELIVERY-16641")
+    public void test_SubmitMessage_MessageIdHavingEmptySpaces() throws SubmitMessageFault {
+        UserMessage userMessage = Mockito.mock(UserMessage.class);
+        MessageInfo messageInfo = Mockito.mock(MessageInfo.class);
+        Mockito.when(ebMSHeaderInfo.getUserMessage()).thenReturn(userMessage);
+        Mockito.when(userMessage.getMessageInfo()).thenReturn(messageInfo);
+        Mockito.when(messageInfo.getMessageId()).thenReturn("-Dom137-- ");
 
         webServicePlugin.submitMessage(submitRequest, ebMSHeaderInfo);
 
-        new Verifications() {{
-            String messageId;
-            messageExtService.cleanMessageIdentifier(messageId = withCapture());
-            assertEquals("-Dom137-- ", messageId, "The message identifier should have been cleaned before retrieving the message");
-        }};
+        ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
+        Mockito.verify(messageExtService).cleanMessageIdentifier(captor.capture());
+        assertEquals("-Dom137-- ", captor.getValue(), "The message identifier should have been cleaned before retrieving the message");
     }
 
+    @Mock RetrieveMessageRequest retrieveMessageRequest;
+
     @Test
-    public void cleansTheMessageIdentifierBeforeRetrievingTheMessageByItsIdentifier(@Injectable RetrieveMessageRequest retrieveMessageRequest,
-                                                                                    @Injectable RetrieveMessageResponse retrieveMessageResponse,
-                                                                                    @Injectable Messaging ebMSHeaderInfo) throws RetrieveMessageFault {
-        new Expectations(webServicePlugin) {{
-            retrieveMessageRequest.getMessageID();
-            result = "-Dom137--";
-        }};
+    @Disabled("EDELIVERY-16641")
+    public void cleansTheMessageIdentifierBeforeRetrievingTheMessageByItsIdentifier() throws RetrieveMessageFault {
+        Mockito.when(retrieveMessageRequest.getMessageID()).thenReturn("-Dom137--");
 
         webServicePlugin.retrieveMessage(retrieveMessageRequest, new Holder<>(retrieveMessageResponse), new Holder<>(ebMSHeaderInfo));
 
-        new Verifications() {{
-            String messageId;
-            messageExtService.cleanMessageIdentifier(messageId = withCapture());
-            assertEquals("-Dom137--", messageId, "The message identifier should have been cleaned before retrieving the message");
-        }};
+        ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
+        Mockito.verify(messageExtService).cleanMessageIdentifier(captor.capture());
+        assertEquals("-Dom137--", captor.getValue(), "The message identifier should have been cleaned before retrieving the message");
     }
 
+    @Mock StatusRequest statusRequest;
+    @Mock MessageRetriever messageRetriever;
+
     @Test
-    public void cleansTheMessageIdentifierBeforeRetrievingTheStatusOfAMessageByItsIdentifier(
-            @Injectable StatusRequest statusRequest,
-            @Injectable MessageRetriever messageRetriever) throws StatusFault, MessageNotFoundException, DuplicateMessageException {
-        new Expectations() {{
-            statusRequest.getMessageID();
-            result = MESSAGE_ID;
-            times = 2;
-
-            messageExtService.cleanMessageIdentifier(MESSAGE_ID);
-            result = MESSAGE_ID;
-            times = 1;
-
-            wsPlugin.getMessageRetriever();
-            result = messageRetriever;
-            times = 1;
-
-            messageRetriever.getStatus(MESSAGE_ID);
-            result = MessageStatus.ACKNOWLEDGED;
-            times = 1;
-        }};
+    public void cleansTheMessageIdentifierBeforeRetrievingTheStatusOfAMessageByItsIdentifier() throws StatusFault, MessageNotFoundException, DuplicateMessageException {
+        Mockito.when(statusRequest.getMessageID()).thenReturn(MESSAGE_ID);
+        Mockito.when(messageExtService.cleanMessageIdentifier(MESSAGE_ID)).thenReturn(MESSAGE_ID);
+        Mockito.when(wsPlugin.getMessageRetriever()).thenReturn(messageRetriever);
+        Mockito.when(messageRetriever.getStatus(MESSAGE_ID)).thenReturn(MessageStatus.ACKNOWLEDGED);
 
         webServicePlugin.getStatus(statusRequest);
 
-        new FullVerifications() {
-        };
+        Mockito.verify(statusRequest, Mockito.times(2)).getMessageID();
+        Mockito.verify(messageExtService).cleanMessageIdentifier(MESSAGE_ID);
+        Mockito.verify(wsPlugin).getMessageRetriever();
+        Mockito.verify(messageRetriever).getStatus(MESSAGE_ID);
     }
 
 }

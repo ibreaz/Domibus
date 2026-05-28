@@ -7,44 +7,37 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.archive.client.api.ArchiveWebhookApi;
 import eu.domibus.archive.client.invoker.auth.HttpBasicAuth;
 import eu.domibus.api.proxy.DomibusProxyService;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.when;
 
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
 class EArchiveConfigurationTest {
-    @Tested
+    @InjectMocks
     private EArchiveConfiguration eArchiveConfiguration;
 
-    @Injectable
+    @Mock
     private DomibusPropertyProvider domibusPropertyProvider;
-    @Injectable
+    @Mock
     private DomibusProxyService domibusProxyService;
-    @Injectable
+    @Mock
     private ObjectMapper objectMapper;
-    @Injectable
+    @Mock
     DomainContextProvider domainContextProvider;
-    @Injectable
+    @Mock
     TLSGenericSSLContext tlsGenericSSLContext;
 
     @Test
     void initializeEarchivingClientApi() throws Exception {
-        new Expectations() {{
-            domibusPropertyProvider.getProperty(DOMIBUS_EARCHIVE_NOTIFICATION_URL);
-            result = "url";
-
-            domibusPropertyProvider.getProperty(DOMIBUS_EARCHIVE_NOTIFICATION_USERNAME);
-            result = "username";
-
-            domibusPropertyProvider.getProperty(DOMIBUS_EARCHIVE_NOTIFICATION_PASSWORD);
-            result = "password";
-        }};
+        when(domibusPropertyProvider.getProperty(DOMIBUS_EARCHIVE_NOTIFICATION_URL)).thenReturn("url");
+        when(domibusPropertyProvider.getProperty(DOMIBUS_EARCHIVE_NOTIFICATION_USERNAME)).thenReturn("username");
+        when(domibusPropertyProvider.getProperty(DOMIBUS_EARCHIVE_NOTIFICATION_PASSWORD)).thenReturn("password");
 
         ArchiveWebhookApi archiveWebhookApi = eArchiveConfiguration.getEarchivingClientApi();
 

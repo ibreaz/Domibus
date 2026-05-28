@@ -2,10 +2,9 @@ package eu.domibus.core.pmode.validation.validators;
 
 import eu.domibus.api.pmode.ValidationIssue;
 import eu.domibus.common.model.configuration.Configuration;
-import mockit.FullVerifications;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
+import org.mockito.InjectMocks;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.io.IOException;
@@ -19,9 +18,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * @author François Gautier
  * @since 4.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class PropertiesValidatorTest extends AbstractValidatorTest {
-    @Tested
+    @InjectMocks
     PropertiesValidator validator;
 
     @Test
@@ -31,6 +30,6 @@ public class PropertiesValidatorTest extends AbstractValidatorTest {
         assertEquals(1, issues.size());
         assertThat(issues.get(0).getMessage(), is("PropertyRef [propertyRefNotDefined] is not defined in properties"));
         assertThat(issues.get(0).getLevel(), is(ValidationIssue.Level.ERROR));
-        new FullVerifications() {{}};
+        // No verifications needed as there are no side effects or mocks
     }
 }

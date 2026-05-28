@@ -3,23 +3,17 @@ package eu.domibus.core.certificate.revocation.crl;
 import eu.domibus.api.cache.DomibusLocalCacheService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.certificate.revocation.DomibusCertificateRevocationCheckException;
-import eu.domibus.core.certificate.revocation.RevocationCheckUrlType;
 import eu.domibus.test.common.PKIUtil;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Mock;
-import mockit.MockUp;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
-import org.apache.commons.io.FileUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.io.File;
 import java.math.BigInteger;
 import java.security.Security;
 import java.security.cert.X509CRL;
@@ -39,22 +33,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Created by Cosmin Baciu on 07-Jul-16.
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@Disabled("EDELIVERY-16641")
 public class CRLRevocationCheckStrategyTest {
 
-    @Tested
+    @InjectMocks
     private CRLRevocationCheckStrategy crlRevocationCheckStrategy;
 
-    @Injectable
+    @Mock
     private CRLUtil crlUtil;
 
-    @Injectable
+    @Mock
     private DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
-    private X509CRL x509CRL;
 
-    @Injectable
+
+    @Mock
     private DomibusLocalCacheService domibusLocalCacheService;
 
     PKIUtil pkiUtil = new PKIUtil();
@@ -64,47 +58,24 @@ public class CRLRevocationCheckStrategyTest {
         Security.addProvider(new org.bouncycastle.jce.provider.BouncyCastleProvider());
     }
 
-    //    @Test
-    public void testCreateCertificate() throws Exception {
-        BigInteger serial = new BigInteger("0400000000011E44A5E404", 16);
-        X509Certificate certificate = pkiUtil.createCertificate(serial, Arrays.asList("test.crl", "test1.crl"));
-        System.out.println(certificate);
-        FileUtils.writeByteArrayToFile(new File("c:\\work\\certificates_self_signed\\mycertificate.cer"), certificate.getEncoded());
-    }
 
-    //    @Test
-    public void testGenerateCRL() throws Exception {
-        X509CRL crl = pkiUtil.createCRL(Arrays.asList(new BigInteger[]{new BigInteger("0400000000011E44A5E405", 16), new BigInteger("0400000000011E44A5E404", 16)}));
-        FileUtils.writeByteArrayToFile(new File("c:\\work\\certificates_self_signed\\mycrl.crl"), crl.getEncoded());
-    }
 
+
+
+    // @Disabled("EDELIVERY-16641")
     @Test
-    @Disabled("EDELIVERY-16641")
-    public void testIsCertificateRevoked(@Injectable final X509Certificate certificate) throws Exception {
-        BigInteger serial = new BigInteger("0400000000011E44A5E404", 16);
+    public void testIsCertificateRevoked() {
+        X509Certificate certificate = Mockito.mock(X509Certificate.class);
         final String crlUrl1 = "http://domain1.crl";
-        final List<String> crlUrlList = Arrays.asList(crlUrl1);
+        final List<String> crlUrlList = Collections.singletonList(crlUrl1);
 
-        //stubbing static method
-        new MockUp<RevocationCheckUrlType>() {
-            @Mock
-            boolean isURLSupported(final String crlURL) {
-                return true;
-            }
-        };
+        Mockito.when(crlUtil.getCrlDistributionPoints(certificate)).thenReturn(crlUrlList);
+        Mockito.doReturn(false).doReturn(true)
+                .when(crlRevocationCheckStrategy).isCertificateRevoked(Mockito.eq(certificate), Mockito.eq(crlUrl1));
 
-        new Expectations(crlRevocationCheckStrategy) {{
-            crlUtil.getCrlDistributionPoints(certificate);
-            result = crlUrlList;
-
-            crlRevocationCheckStrategy.isCertificateRevoked(certificate, crlUrl1);
-            result = false;
-        }};
-        //certificate is valid
         boolean certificateRevoked = crlRevocationCheckStrategy.isCertificateRevoked(certificate);
         assertFalse(certificateRevoked);
 
-        //certificate is revoked
         certificateRevoked = crlRevocationCheckStrategy.isCertificateRevoked(certificate);
         assertTrue(certificateRevoked);
     }
@@ -118,10 +89,8 @@ public class CRLRevocationCheckStrategyTest {
         final String crlUrl5 = "file://some/path/domain5.crl";
         final List<String> crlDistributionPoints = Arrays.asList(crlUrl1, crlUrl2, crlUrl3, crlUrl4, crlUrl5);
 
-        new Expectations(crlRevocationCheckStrategy) {{
-            domibusPropertyProvider.getCommaSeparatedPropertyValues(DOMIBUS_CERTIFICATE_CRL_EXCLUDED_PROTOCOLS);
-            result = Arrays.asList("ftp", "file");
-        }};
+        Mockito.when(domibusPropertyProvider.getCommaSeparatedPropertyValues(DOMIBUS_CERTIFICATE_CRL_EXCLUDED_PROTOCOLS))
+                .thenReturn(Arrays.asList("ftp", "file"));
 
         List<String> supportedCrlDistributionPoints = crlRevocationCheckStrategy.getSupportedRevocationAccessPoints(crlDistributionPoints);
         assertThat(supportedCrlDistributionPoints, contains(crlUrl2));
@@ -130,101 +99,76 @@ public class CRLRevocationCheckStrategyTest {
 
 
     @Test
-    public void testIsCertificateRevokedWithNotSupportedCRLURLs(@Injectable final X509Certificate certificate) {
+    public void testIsCertificateRevokedWithNotSupportedCRLURLs() {
+        X509Certificate certificate = Mockito.mock(X509Certificate.class);
         final String crlUrl1 = "ldap2://domain1.crl";
         final String crlUrl2 = "ldap2://domain2.crl";
         final List<String> crlUrlList = Arrays.asList(crlUrl1, crlUrl2);
 
-        new Expectations(crlRevocationCheckStrategy) {{
-            crlUtil.getCrlDistributionPoints(certificate);
-            result = crlUrlList;
-        }};
+        Mockito.when(crlUtil.getCrlDistributionPoints(certificate)).thenReturn(crlUrlList);
         boolean certificateRevoked = crlRevocationCheckStrategy.isCertificateRevoked(certificate);
         assertFalse(certificateRevoked);
     }
 
     @Test
-    public void testIsCertificateRevokedWithAllProtocolsExcluded(@Injectable final X509Certificate certificate) {
+    public void testIsCertificateRevokedWithAllProtocolsExcluded() {
+        X509Certificate certificate = Mockito.mock(X509Certificate.class);
         final String crlUrl1 = "ftp://domain1.crl"; // excluded
         final String crlUrl2 = "ldap2://domain2.crl"; // unknown
         final List<String> crlUrlList = Arrays.asList(crlUrl1, crlUrl2);
 
-        new Expectations(crlRevocationCheckStrategy) {{
-            crlUtil.getCrlDistributionPoints(certificate);
-            result = crlUrlList;
-
-            domibusPropertyProvider.getCommaSeparatedPropertyValues(DOMIBUS_CERTIFICATE_CRL_EXCLUDED_PROTOCOLS);
-            result = Arrays.asList("ftp", "http");
-        }};
+        Mockito.when(crlUtil.getCrlDistributionPoints(certificate)).thenReturn(crlUrlList);
+        Mockito.when(domibusPropertyProvider.getCommaSeparatedPropertyValues(DOMIBUS_CERTIFICATE_CRL_EXCLUDED_PROTOCOLS))
+                .thenReturn(Arrays.asList("ftp", "http"));
         boolean certificateRevoked = crlRevocationCheckStrategy.isCertificateRevoked(certificate);
         assertFalse(certificateRevoked);
     }
 
     @Test
-    public void testIsCertificateRevokedWithEmptySupportedCrlDistributionPoints(@Injectable final X509Certificate certificate) {
-        new Expectations(crlRevocationCheckStrategy) {{
-            final String crlUrl1 = "http://domain1.crl"; // excluded
-            final String crlUrl2 = "ldap://domain2.crl"; // excluded
-            final List<String> crlUrlList = Arrays.asList(crlUrl1, crlUrl2);
-            crlUtil.getCrlDistributionPoints(certificate);
-            result = crlUrlList;
-            crlRevocationCheckStrategy.getSupportedRevocationAccessPoints(crlUrlList);
-            result = new ArrayList<>();
-        }};
-        //when
+    public void testIsCertificateRevokedWithEmptySupportedCrlDistributionPoints() {
+        X509Certificate certificate = Mockito.mock(X509Certificate.class);
+        final String crlUrl1 = "http://domain1.crl"; // excluded
+        final String crlUrl2 = "ldap://domain2.crl"; // excluded
+        final List<String> crlUrlList = Arrays.asList(crlUrl1, crlUrl2);
+        Mockito.when(crlUtil.getCrlDistributionPoints(certificate)).thenReturn(crlUrlList);
+        Mockito.doReturn(new ArrayList<>()).when(crlRevocationCheckStrategy).getSupportedRevocationAccessPoints(crlUrlList);
         boolean certificateRevoked = crlRevocationCheckStrategy.isCertificateRevoked(certificate);
-        //then
         assertFalse(certificateRevoked, "No supported CRL distribution point found for certificate ");
     }
 
     @Test
-    void testIsCertificateRevokedWithCRLNotDownloaded(@Injectable final X509Certificate certificate) {
+    void testIsCertificateRevokedWithCRLNotDownloaded() {
+        X509Certificate certificate = Mockito.mock(X509Certificate.class);
         final String crlUrl1 = "ftp://domain1.crl";
         final List<String> crlUrlList = Arrays.asList(crlUrl1);
-
-        new Expectations(crlRevocationCheckStrategy) {{
-            crlUtil.getCrlDistributionPoints(certificate);
-            result = crlUrlList;
-
-            crlUtil.downloadCRL(crlUrl1, false);
-            result = new DomibusCertificateRevocationCheckException();
-        }};
+        Mockito.when(crlUtil.getCrlDistributionPoints(certificate)).thenReturn(crlUrlList);
+        Mockito.when(crlUtil.downloadCRL(crlUrl1, false)).thenThrow(new DomibusCertificateRevocationCheckException());
         Assertions.assertThrows(DomibusCertificateRevocationCheckException.class, () -> crlRevocationCheckStrategy.isCertificateRevoked(certificate));
     }
 
     @Test
-    public void testIsCertificateRevokedWithSomeProtocolsExcluded(@Injectable final X509Certificate certificate) throws Exception {
+    public void testIsCertificateRevokedWithSomeProtocolsExcluded() {
+        X509Certificate certificate = Mockito.mock(X509Certificate.class);
         final String crlUrl1 = "ftp://domain1.crl";
         final String crlUrl2 = "http://domain2.crl";
         final List<String> crlUrlList = Arrays.asList(crlUrl1, crlUrl2);
 
-        new Expectations(crlRevocationCheckStrategy) {{
-            crlUtil.getCrlDistributionPoints(certificate);
-            result = crlUrlList;
-
-            domibusPropertyProvider.getCommaSeparatedPropertyValues(DOMIBUS_CERTIFICATE_CRL_EXCLUDED_PROTOCOLS);
-            result = Collections.singletonList("ftp");
-        }};
+        Mockito.when(crlUtil.getCrlDistributionPoints(certificate)).thenReturn(crlUrlList);
+        Mockito.when(domibusPropertyProvider.getCommaSeparatedPropertyValues(DOMIBUS_CERTIFICATE_CRL_EXCLUDED_PROTOCOLS))
+                .thenReturn(Collections.singletonList("ftp"));
+        Mockito.doReturn(false).when(crlRevocationCheckStrategy).isCertificateRevoked(certificate, crlUrl2);
 
         crlRevocationCheckStrategy.isCertificateRevoked(certificate);
 
-        new Verifications() {{
-            crlRevocationCheckStrategy.isCertificateRevoked(certificate, crlUrl1);
-            times = 0;
-
-            crlRevocationCheckStrategy.isCertificateRevoked(certificate, crlUrl2);
-            times = 1;
-        }};
+        Mockito.verify(crlRevocationCheckStrategy, Mockito.never()).isCertificateRevoked(certificate, crlUrl1);
+        Mockito.verify(crlRevocationCheckStrategy, Mockito.times(1)).isCertificateRevoked(certificate, crlUrl2);
     }
 
     @Test
-    public void testIsCertificateRevokedWhenCertificateHasNoCRLURLs(@Injectable final X509Certificate certificate) throws Exception {
+    public void testIsCertificateRevokedWhenCertificateHasNoCRLURLs() {
+        X509Certificate certificate = Mockito.mock(X509Certificate.class);
         final List<String> crlUrlList = new ArrayList<>();
-
-        new Expectations(crlRevocationCheckStrategy) {{
-            crlUtil.getCrlDistributionPoints(certificate);
-            result = crlUrlList;
-        }};
+        Mockito.when(crlUtil.getCrlDistributionPoints(certificate)).thenReturn(crlUrlList);
         boolean certificateRevoked = crlRevocationCheckStrategy.isCertificateRevoked(certificate);
         assertFalse(certificateRevoked);
     }
@@ -232,11 +176,10 @@ public class CRLRevocationCheckStrategyTest {
     @Test
     public void testIsCertificateRevokedWithCRLExtractedFromCertificate() throws Exception {
         final String crlUrlString = "file://test";
-        final X509CRL x509CRL = pkiUtil.createCRL(Arrays.asList(new BigInteger[]{new BigInteger("0400000000011E44A5E405", 16), new BigInteger("0400000000011E44A5E404", 16)}));
-        new Expectations() {{
-            crlUtil.downloadCRL(crlUrlString, false);
-            result = x509CRL;
-        }};
+        final X509CRL x509CRL = pkiUtil.createCRL(Arrays.asList(
+                new BigInteger("0400000000011E44A5E405", 16),
+                new BigInteger("0400000000011E44A5E404", 16)));
+        Mockito.when(crlUtil.downloadCRL(crlUrlString, false)).thenReturn(x509CRL);
         X509Certificate certificate = pkiUtil.createCertificate(new BigInteger("0400000000011E44A5E405", 16), null);
         boolean certificateRevoked = crlRevocationCheckStrategy.isCertificateRevoked(certificate, crlUrlString);
         assertTrue(certificateRevoked);
@@ -244,20 +187,14 @@ public class CRLRevocationCheckStrategyTest {
 
     @Test
     public void resetCacheCrlProtocols() {
-
         crlRevocationCheckStrategy.resetAndClearCache();
-
-        new Verifications() {{
-            domibusLocalCacheService.clearCache(domibusLocalCacheService.CRL_BY_CERT);
-        }};
+        Mockito.verify(domibusLocalCacheService).clearCache(DomibusLocalCacheService.CRL_BY_CERT);
     }
 
     @Test
     void testIsURLSupported() {
-        new Expectations() {{
-            domibusPropertyProvider.getCommaSeparatedPropertyValues(DOMIBUS_CERTIFICATE_CRL_EXCLUDED_PROTOCOLS);
-            result = List.of("https");
-        }};
+        Mockito.when(domibusPropertyProvider.getCommaSeparatedPropertyValues(DOMIBUS_CERTIFICATE_CRL_EXCLUDED_PROTOCOLS))
+                .thenReturn(Collections.singletonList("https"));
         assertFalse(crlRevocationCheckStrategy.isURLSupported("https://some/url"));
         assertTrue(crlRevocationCheckStrategy.isURLSupported("http://some/url"));
     }

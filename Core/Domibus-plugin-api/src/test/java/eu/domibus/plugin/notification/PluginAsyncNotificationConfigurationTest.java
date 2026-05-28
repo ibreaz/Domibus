@@ -1,12 +1,12 @@
 package eu.domibus.plugin.notification;
 
 import eu.domibus.plugin.BackendConnector;
-import mockit.FullVerifications;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import static org.mockito.Mockito.verify;
 
 import javax.jms.JMSException;
 import javax.jms.Queue;
@@ -15,63 +15,47 @@ import javax.jms.Queue;
  * @author Soumya Chandran
  * @since 4.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class PluginAsyncNotificationConfigurationTest {
 
-    @Tested
+    @InjectMocks
     PluginAsyncNotificationConfiguration pluginAsyncNotificationConfiguration;
 
-    @Injectable
+    @Mock
     BackendConnector backendConnector;
 
-    @Injectable
+    @Mock
     Queue queue;
 
     final String queueName = "jms";
 
     @Test
     public void getQueueName() throws JMSException {
-
         pluginAsyncNotificationConfiguration.getQueueName();
-
-        new FullVerifications() {{
-            queue.getQueueName();
-        }};
+        verify(queue).getQueueName();
     }
 
     @Test
     public void getQueueNameNotEmpty() throws JMSException {
-
         pluginAsyncNotificationConfiguration.getQueueName();
-
-        new FullVerifications() {{
-            queue.getQueueName();
-        }};
+        verify(queue).getQueueName();
     }
 
     @Test
     public void getBackendConnector() {
-
         pluginAsyncNotificationConfiguration.getBackendConnector();
-
-        new FullVerifications() {{
-        }};
+        // No interaction to verify
     }
 
     @Test
     public void getBackendNotificationQueue() {
-
         pluginAsyncNotificationConfiguration.getBackendNotificationQueue();
-
-        new FullVerifications() {{
-        }};
+        // No interaction to verify
     }
 
     @Test
     public void setQueueName() {
         pluginAsyncNotificationConfiguration.setQueueName(queueName);
-
-        new FullVerifications() {{
-        }};
+        // No interaction to verify
     }
 }

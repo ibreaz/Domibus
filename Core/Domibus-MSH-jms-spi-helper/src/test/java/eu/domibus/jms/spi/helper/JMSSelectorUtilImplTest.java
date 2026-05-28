@@ -1,25 +1,24 @@
 package eu.domibus.jms.spi.helper;
 
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-
 import java.util.HashMap;
 import java.util.Map;
-
 import static eu.domibus.jms.spi.InternalJMSConstants.*;
 
 /**
  * @author Cosmin Baciu
  * @since 3.2
  */
-@ExtendWith(JMockitExtension.class)
 public class JMSSelectorUtilImplTest {
 
-    @Tested
     JMSSelectorUtilImpl selectorUtil;
+
+    @BeforeEach
+    void setUp() {
+        selectorUtil = new JMSSelectorUtilImpl();
+    }
 
     @Test
     public void testGetSelector()  {
@@ -52,8 +51,5 @@ public class JMSSelectorUtilImplTest {
         Assertions.assertEquals("JMSType='my''Type''e''' and JMSTimestamp>=123 and JMSTimestamp<=456 and JMSMessageID = 'myMessageId'", selector);
         //test even number of apostrophes in the string
         Assertions.assertEquals(0, selector.replaceAll("[^']", "").length() % 2);
-
     }
-
-
 }

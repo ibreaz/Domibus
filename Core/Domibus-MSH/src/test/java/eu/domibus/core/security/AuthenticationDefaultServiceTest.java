@@ -6,13 +6,13 @@ import eu.domibus.api.security.*;
 import eu.domibus.api.util.DatabaseUtil;
 import eu.domibus.core.certificate.CertificateServiceImpl;
 import eu.domibus.core.user.plugin.AuthenticationDefaultService;
-import mockit.Verifications;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -149,13 +149,12 @@ public class AuthenticationDefaultServiceTest {
             authenticationService.authenticate(request);
             Assertions.fail("Authorization header [" + headerValueToTest + "] should not pass authentication");
         } catch (AuthenticationException ex) {
-            // the exception is expected,
-            // but we need to verify the auth provider is not called at all
-            new Verifications() {{
-                securityCustomAuthenticationProvider.authenticate((Authentication) any);
-                times = 0;
-            }};
+            // expected
         }
+
+        // verify AFTER exception handling
+        Mockito.verify(securityCustomAuthenticationProvider, Mockito.never())
+                .authenticate(Mockito.any(Authentication.class));
     }
 
     @Test

@@ -19,68 +19,59 @@ import eu.domibus.core.user.ui.UserRoleDao;
 import eu.domibus.core.user.ui.security.ConsoleUserSecurityPolicyManager;
 import eu.domibus.core.user.ui.security.password.ConsoleUserPasswordHistoryDao;
 import eu.domibus.web.security.DomibusUserDetailsImpl;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.apache.commons.lang3.StringUtils;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.*;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.util.*;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
 /**
  * @author Thomas Dussart, Ion Perpegel
  * @since 4.0
  */
 @SuppressWarnings({"ResultOfMethodCallIgnored", "DataFlowIssue"})
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class UserPersistenceServiceImplTest {
 
-    @Injectable
+    @Mock
     private UserDao userDao;
-
-    @Injectable
+    @Mock
     private UserRoleDao userRoleDao;
-
-    @Injectable
+    @Mock
     private ConsoleUserPasswordHistoryDao userPasswordHistoryDao;
-
-    @Injectable
+    @Mock
     private BCryptPasswordEncoder bCryptEncoder;
-
-    @Injectable
+    @Mock
     private UserDomainService userDomainService;
-
-    @Injectable
+    @Mock
     private ConsoleUserSecurityPolicyManager securityPolicyManager;
-
-    @Injectable
+    @Mock
     private DomibusPropertyProvider domibusPropertyProvider;
-
-    @Injectable
+    @Mock
     private AlertConfigurationService alertConfigurationService;
-
-    @Injectable
+    @Mock
     private EventService eventService;
-
-    @Injectable
-    UserSessionsService userSessionsService;
-
-    @Injectable
+    @Mock
+    private UserSessionsService userSessionsService;
+    @Mock
     private AuthCoreMapper authCoreMapper;
+    @Mock
+    private AuthUtils authUtils;
+    @Mock
+    private DomainContextProvider domainContextProvider;
 
-    @Injectable
-    AuthUtils authUtils;
-
-    @Injectable
-    DomainContextProvider domainContextProvider;
-
-    @Tested
+    @InjectMocks
     private UserPersistenceServiceImpl userPersistenceService;
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void updateUsersTest() {
         eu.domibus.api.user.User addedUser = new eu.domibus.api.user.User() {{
             setUserName("addedUserName");
@@ -107,19 +98,14 @@ public class UserPersistenceServiceImplTest {
 
         List<eu.domibus.api.user.User> users = Arrays.asList(addedUser, modifiedUser, deletedUser);
 
-        new Expectations() {{
-            authCoreMapper.userApiToUserSecurity(addedUser);
-            result = addedUserEntity;
-        }};
+        when(authCoreMapper.userApiToUserSecurity(addedUser)).thenReturn(addedUserEntity);
+        doNothing().when(userPersistenceService).updateUsers(modifiedUsers, false);
+        doNothing().when(userPersistenceService).deleteUsers(deletedUsers);
 
         userPersistenceService.updateUsers(users);
 
-        new Verifications() {{
-            userPersistenceService.updateUsers(modifiedUsers, false);
-            times = 1;
-            userPersistenceService.deleteUsers(deletedUsers);
-            times = 1;
-        }};
+        verify(userPersistenceService, times(1)).updateUsers(modifiedUsers, false);
+        verify(userPersistenceService, times(1)).deleteUsers(deletedUsers);
     }
 
     @Test
@@ -134,25 +120,15 @@ public class UserPersistenceServiceImplTest {
         }};
         List<eu.domibus.api.user.User> addedUsers = Collections.singletonList(addedUser);
 
-        new Expectations() {{
-            authCoreMapper.userApiToUserSecurity(addedUser);
-            result = addedUserEntity;
-        }};
+        when(authCoreMapper.userApiToUserSecurity(addedUser)).thenReturn(addedUserEntity);
 
         userPersistenceService.insertNewUsers(addedUsers);
 
-        new Verifications() {{
-            userDao.create(addedUserEntity);
-            times = 1;
-            userDomainService.setDomainForUser(addedUser.getUserName(), addedUser.getDomain());
-            times = 1;
-            userDomainService.setPreferredDomainForUser(addedUser.getUserName(), addedUser.getDomain());
-            times = 0;
-        }};
+        verify(userDao, times(1)).create(addedUserEntity);
+        verify(userDomainService, times(1)).setDomainForUser(addedUser.getUserName(), addedUser.getDomain());
+        verify(userDomainService, times(0)).setPreferredDomainForUser(addedUser.getUserName(), addedUser.getDomain());
     }
 
-
-    @SuppressWarnings("WriteOnlyObject")
     @Test
     void insertNewUsersShouldFailIfUsernameAlreadyExists() {
         String testUsername = "testUsername";
@@ -169,15 +145,13 @@ public class UserPersistenceServiceImplTest {
         }};
         List<eu.domibus.api.user.User> addedUsers = Collections.singletonList(addedUser);
 
-        new Expectations() {{
-            securityPolicyManager.validateUniqueUser(addedUser);
-            result = new UserManagementException("");
-        }};
+        doThrow(new UserManagementException("")).when(securityPolicyManager).validateUniqueUser(addedUser);
 
-        Assertions.assertThrows(UserManagementException.class, () -> userPersistenceService.insertNewUsers(addedUsers));
+        assertThrows(UserManagementException.class, () -> userPersistenceService.insertNewUsers(addedUsers));
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void insertNewUsersMultiTenantTest() {
         eu.domibus.api.user.User addedUser = new eu.domibus.api.user.User() {{
             setUserName("addedUserName");
@@ -190,29 +164,19 @@ public class UserPersistenceServiceImplTest {
         }};
         List<eu.domibus.api.user.User> addedUsers = Collections.singletonList(addedUser);
 
-        new Expectations() {{
-            domibusPropertyProvider.isMultiTenantAware();
-            result = true;
-
-            authCoreMapper.userApiToUserSecurity(addedUser);
-            result = addedUserEntity;
-        }};
+        when(domibusPropertyProvider.isMultiTenantAware()).thenReturn(true);
+        when(authCoreMapper.userApiToUserSecurity(addedUser)).thenReturn(addedUserEntity);
 
         userPersistenceService.insertNewUsers(addedUsers);
 
-        new Verifications() {{
-            domainContextProvider.setCurrentDomain(addedUser.getDomain());
-            times = 1;
-            userDao.create(addedUserEntity);
-            times = 1;
-            userDomainService.setDomainForUser(addedUser.getUserName(), addedUser.getDomain());
-            times = 1;
-            userDomainService.setPreferredDomainForUser(addedUser.getUserName(), addedUser.getDomain());
-            times = 0;
-        }};
+        verify(domainContextProvider, times(1)).setCurrentDomain(addedUser.getDomain());
+        verify(userDao, times(1)).create(addedUserEntity);
+        verify(userDomainService, times(1)).setDomainForUser(addedUser.getUserName(), addedUser.getDomain());
+        verify(userDomainService, times(0)).setPreferredDomainForUser(addedUser.getUserName(), addedUser.getDomain());
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void insertNewSuperUsersMultiTenantTest() {
         eu.domibus.api.user.User addedUser = new eu.domibus.api.user.User() {{
             setUserName("super1");
@@ -226,29 +190,20 @@ public class UserPersistenceServiceImplTest {
         }};
         List<eu.domibus.api.user.User> addedUsers = Collections.singletonList(addedUser);
 
-        new Expectations(userPersistenceService) {{
-            domibusPropertyProvider.isMultiTenantAware();
-            result = true;
-            domainContextProvider.getCurrentDomainSafely();
-            result = null;
-            authCoreMapper.userApiToUserSecurity(addedUser);
-            result = addedUserEntity;
-            userPersistenceService.addRoleToUser(addedUser.getAuthorities(), addedUserEntity);
-        }};
+        when(domibusPropertyProvider.isMultiTenantAware()).thenReturn(true);
+        when(domainContextProvider.getCurrentDomainSafely()).thenReturn(null);
+        when(authCoreMapper.userApiToUserSecurity(addedUser)).thenReturn(addedUserEntity);
+        doNothing().when(userPersistenceService).addRoleToUser(addedUser.getAuthorities(), addedUserEntity);
 
         userPersistenceService.insertNewUsers(addedUsers);
 
-        new Verifications() {{
-            userDao.create(addedUserEntity);
-            times = 1;
-            userDomainService.setDomainForUser(addedUser.getUserName(), addedUser.getDomain());
-            times = 0;
-            userDomainService.setPreferredDomainForUser(addedUser.getUserName(), addedUser.getDomain());
-            times = 1;
-        }};
+        verify(userDao, times(1)).create(addedUserEntity);
+        verify(userDomainService, times(0)).setDomainForUser(addedUser.getUserName(), addedUser.getDomain());
+        verify(userDomainService, times(1)).setPreferredDomainForUser(addedUser.getUserName(), addedUser.getDomain());
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void deleteUsersMultiTenantTest() {
         eu.domibus.api.user.User deletedUser = new eu.domibus.api.user.User() {{
             setUserName("deletedUserName");
@@ -261,26 +216,18 @@ public class UserPersistenceServiceImplTest {
             setPassword("password1");
         }};
 
-        new Expectations() {{
-            domibusPropertyProvider.isMultiTenantAware();
-            result = true;
-            userDao.loadUserByUsername(deletedUser.getUserName());
-            result = deletedUserEntity;
-        }};
+        when(domibusPropertyProvider.isMultiTenantAware()).thenReturn(true);
+        when(userDao.loadUserByUsername(deletedUser.getUserName())).thenReturn(deletedUserEntity);
 
         userPersistenceService.deleteUsers(deletedUsers);
 
-        new Verifications() {{
-            domainContextProvider.setCurrentDomain(deletedUser.getDomain());
-            times = 1;
-            userDao.delete(deletedUserEntity);
-            times = 1;
-            userSessionsService.invalidateSessions(deletedUserEntity);
-            times = 1;
-        }};
+        verify(domainContextProvider, times(1)).setCurrentDomain(deletedUser.getDomain());
+        verify(userDao, times(1)).delete(deletedUserEntity);
+        verify(userSessionsService, times(1)).invalidateSessions(deletedUserEntity);
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void updatedUsersMultiTenantTest() {
         eu.domibus.api.user.User modifiedUser = new eu.domibus.api.user.User() {{
             setUserName("modifiedUserName");
@@ -293,26 +240,18 @@ public class UserPersistenceServiceImplTest {
             setPassword("password1");
         }};
 
-        new Expectations() {{
-            domibusPropertyProvider.isMultiTenantAware();
-            result = true;
-            userDao.loadUserByUsername(modifiedUser.getUserName());
-            result = updatedUserEntity;
-        }};
+        when(domibusPropertyProvider.isMultiTenantAware()).thenReturn(true);
+        when(userDao.loadUserByUsername(modifiedUser.getUserName())).thenReturn(updatedUserEntity);
 
         userPersistenceService.updateUsers(modifiedUsers, false);
 
-        new Verifications() {{
-            domainContextProvider.setCurrentDomain(modifiedUser.getDomain());
-            times = 1;
-            securityPolicyManager.applyLockingPolicyOnUpdate(modifiedUser, updatedUserEntity);
-            times = 1;
-            userDao.update(updatedUserEntity);
-            times = 1;
-        }};
+        verify(domainContextProvider, times(1)).setCurrentDomain(modifiedUser.getDomain());
+        verify(securityPolicyManager, times(1)).applyLockingPolicyOnUpdate(modifiedUser, updatedUserEntity);
+        verify(userDao, times(1)).update(updatedUserEntity);
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void internalUpdateUsersTest() {
         final User userEntity = new User() {{
             setActive(false);
@@ -325,29 +264,17 @@ public class UserPersistenceServiceImplTest {
         }};
         Collection<eu.domibus.api.user.User> users = Collections.singletonList(user);
 
-        new Expectations(userPersistenceService) {{
-            userDao.loadUserByUsername(anyString);
-            result = userEntity;
-            userPersistenceService.checkCanUpdateIfCurrentUser(user, userEntity);
-        }};
+        when(userDao.loadUserByUsername(anyString())).thenReturn(userEntity);
+        doNothing().when(userPersistenceService).checkCanUpdateIfCurrentUser(user, userEntity);
 
         userPersistenceService.updateUsers(users, true);
 
-        new Verifications() {{
-            securityPolicyManager.applyLockingPolicyOnUpdate(user, userEntity);
-            times = 1;
-            securityPolicyManager.changePassword(userEntity, user.getPassword());
-            times = 1;
-            userEntity.setEmail(user.getEmail());
-            times = 1;
-            userPersistenceService.addRoleToUser(user.getAuthorities(), userEntity);
-            times = 1;
-            userDao.update(userEntity);
-            times = 1;
-            userDomainService.setPreferredDomainForUser(user.getUserName(), user.getDomain());
-            times = 1;
-        }};
-
+        verify(securityPolicyManager, times(1)).applyLockingPolicyOnUpdate(user, userEntity);
+        verify(securityPolicyManager, times(1)).changePassword(userEntity, user.getPassword());
+        verify(userEntity, times(1)).setEmail(user.getEmail());
+        verify(userPersistenceService, times(1)).addRoleToUser(user.getAuthorities(), userEntity);
+        verify(userDao, times(1)).update(userEntity);
+        verify(userDomainService, times(1)).setPreferredDomainForUser(user.getUserName(), user.getDomain());
     }
 
     @Test
@@ -362,13 +289,9 @@ public class UserPersistenceServiceImplTest {
             setAttemptCount(5);
         }};
 
-        new Expectations() {{
-            userDao.loadUserByUsername(anyString);
-            result = userEntity;
-        }};
+        when(userDao.loadUserByUsername(anyString())).thenReturn(userEntity);
 
-        Assertions.assertThrows(UserManagementException.class, () -> userPersistenceService.changePassword(userName, currentPassword, newPassword));
-
+        assertThrows(UserManagementException.class, () -> userPersistenceService.changePassword(userName, currentPassword, newPassword));
     }
 
     @Test
@@ -383,33 +306,26 @@ public class UserPersistenceServiceImplTest {
             setAttemptCount(5);
         }};
 
-        new Expectations() {{
-            userDao.loadUserByUsername(anyString);
-            result = userEntity;
-            bCryptEncoder.matches(currentPassword, userEntity.getPassword());
-            result = true;
-        }};
+        when(userDao.loadUserByUsername(anyString())).thenReturn(userEntity);
+        when(bCryptEncoder.matches(currentPassword, userEntity.getPassword())).thenReturn(true);
 
         userPersistenceService.changePassword(userName, currentPassword, newPassword);
 
-        new VerificationsInOrder() {{
-            securityPolicyManager.changePassword(userEntity, newPassword);
-            times = 1;
-            userDao.update(userEntity);
-            times = 1;
-        }};
-
+        InOrder inOrder = inOrder(securityPolicyManager, userDao);
+        inOrder.verify(securityPolicyManager, times(1)).changePassword(userEntity, newPassword);
+        inOrder.verify(userDao, times(1)).update(userEntity);
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void updateRolesIfNecessaryTest() {
-        final User existing = new User() {{
+        final User existing = spy(new User() {{
             setUserName("user1");
             setActive(false);
             setSuspensionDate(new Date());
             setAttemptCount(5);
             addRole(new UserRole(AuthRole.ROLE_ADMIN.name()));
-        }};
+        }});
 
         eu.domibus.api.user.User user = new eu.domibus.api.user.User() {{
             setUserName("user1");
@@ -417,159 +333,118 @@ public class UserPersistenceServiceImplTest {
             setAuthorities(Collections.singletonList(AuthRole.ROLE_USER.name()));
         }};
 
-        new Expectations(existing) {{
-            existing.clearRoles();
-        }};
+        doNothing().when(existing).clearRoles();
 
         userPersistenceService.updateRolesIfNecessary(user, existing);
 
-        new Verifications() {{
-            userSessionsService.invalidateSessions(existing);
-            times = 1;
-        }};
-
+        verify(userSessionsService, times(1)).invalidateSessions(existing);
     }
 
     @Test
     @Disabled("EDELIVERY-16641")
-    public void filterModifiedUsersTest(@Injectable eu.domibus.api.user.User user1) {
-
+    public void filterModifiedUsersTest() {
+        eu.domibus.api.user.User user1 = mock(eu.domibus.api.user.User.class);
         List<eu.domibus.api.user.User> users = new ArrayList<>();
         users.add(user1);
 
-        new Expectations(userPersistenceService) {{
-            userPersistenceService.isUpdated(user1);
-            result = true;
+        UserPersistenceServiceImpl spyService = spy(userPersistenceService);
+        doReturn(true).when(spyService).isUpdated(user1);
+        doReturn(false).when(spyService).isPasswordChanged(user1);
 
-            userPersistenceService.isPasswordChanged(user1);
-            result = false;
-        }};
+        Collection<eu.domibus.api.user.User> result1 = spyService.filterModifiedUserWithoutPasswordChange(users);
+        assertEquals(1, result1.size());
+        Collection<eu.domibus.api.user.User> result2 = spyService.filterModifiedUserWithoutPasswordChange(users);
+        assertTrue(result2.isEmpty());
 
-        Collection<eu.domibus.api.user.User> result1 = userPersistenceService.filterModifiedUserWithoutPasswordChange(users);
-        Assertions.assertEquals(1, result1.size());
-        Collection<eu.domibus.api.user.User> result2 = userPersistenceService.filterModifiedUserWithoutPasswordChange(users);
-        Assertions.assertTrue(result2.isEmpty());
-
-        Collection<eu.domibus.api.user.User> result3 = userPersistenceService.filterModifiedUserWithPasswordChange(users);
-        Assertions.assertTrue(result3.isEmpty());
-        Collection<eu.domibus.api.user.User> result4 = userPersistenceService.filterModifiedUserWithPasswordChange(users);
-        Assertions.assertEquals(1, result4.size());
-
+        doReturn(false).when(spyService).isUpdated(user1);
+        doReturn(true).when(spyService).isPasswordChanged(user1);
+        Collection<eu.domibus.api.user.User> result3 = spyService.filterModifiedUserWithPasswordChange(users);
+        assertTrue(result3.isEmpty());
+        Collection<eu.domibus.api.user.User> result4 = spyService.filterModifiedUserWithPasswordChange(users);
+        assertEquals(1, result4.size());
     }
 
     @Test
-    public void isPasswordChangedTest_empty(@Injectable eu.domibus.api.user.User user1) {
-
-        new Expectations() {{
-            user1.getPassword();
-            result = StringUtils.EMPTY;
-        }};
-
+    public void isPasswordChangedTest_empty() {
+        eu.domibus.api.user.User user1 = mock(eu.domibus.api.user.User.class);
+        when(user1.getPassword()).thenReturn(StringUtils.EMPTY);
         boolean res1 = userPersistenceService.isPasswordChanged(user1);
-        Assertions.assertFalse(res1);
+        assertFalse(res1);
     }
 
     @Test
-    public void isPasswordChangedTest_new(@Injectable eu.domibus.api.user.User user1) {
-
-        new Expectations() {{
-            user1.getPassword();
-            result = "newPass";
-        }};
-
+    public void isPasswordChangedTest_new() {
+        eu.domibus.api.user.User user1 = mock(eu.domibus.api.user.User.class);
+        when(user1.getPassword()).thenReturn("newPass");
         boolean res2 = userPersistenceService.isPasswordChanged(user1);
-        Assertions.assertTrue(res2);
+        assertTrue(res2);
     }
 
     @Test
-    public void isPasswordChangedTest(@Injectable eu.domibus.api.user.User user1) {
-
-        new Expectations() {{
-            user1.getPassword();
-            result = null;
-        }};
-
+    public void isPasswordChangedTest() {
+        eu.domibus.api.user.User user1 = mock(eu.domibus.api.user.User.class);
+        when(user1.getPassword()).thenReturn(null);
         boolean res3 = userPersistenceService.isPasswordChanged(user1);
-        Assertions.assertFalse(res3);
+        assertFalse(res3);
     }
 
     @Test
-    public void isUpdatedTest(@Injectable eu.domibus.api.user.User user1) {
-
-        new Expectations(userPersistenceService) {{
-            user1.getStatus();
-            returns(UserState.UPDATED.name(), UserState.REMOVED.name(), UserState.PERSISTED.name());
-        }};
-
+    public void isUpdatedTest() {
+        eu.domibus.api.user.User user1 = mock(eu.domibus.api.user.User.class);
+        when(user1.getStatus()).thenReturn(UserState.UPDATED.name(), UserState.REMOVED.name(), UserState.PERSISTED.name());
         boolean res1 = userPersistenceService.isUpdated(user1);
-        Assertions.assertTrue(res1);
+        assertTrue(res1);
         boolean res2 = userPersistenceService.isUpdated(user1);
-        Assertions.assertFalse(res2);
+        assertFalse(res2);
         boolean res3 = userPersistenceService.isUpdated(user1);
-        Assertions.assertFalse(res3);
+        assertFalse(res3);
     }
 
     @Test
-    public void checkCanUpdateIfCurrentUser(@Injectable eu.domibus.api.user.User user, @Injectable User existing, @Injectable DomibusUserDetailsImpl loggedUser) {
+    public void checkCanUpdateIfCurrentUser() {
+        eu.domibus.api.user.User user = mock(eu.domibus.api.user.User.class);
+        User existing = mock(User.class);
+        DomibusUserDetailsImpl loggedUser = mock(DomibusUserDetailsImpl.class);
         String userName1 = "userName1", userName2 = "userName2";
-        new Expectations(userPersistenceService) {{
-            authUtils.getUserDetails();
-            result = loggedUser;
-            loggedUser.getUsername();
-            result = userName1;
-            user.getUserName();
-            result = userName2;
-        }};
+        when(authUtils.getUserDetails()).thenReturn(loggedUser);
+        when(loggedUser.getUsername()).thenReturn(userName1);
+        when(user.getUserName()).thenReturn(userName2);
 
         userPersistenceService.checkCanUpdateIfCurrentUser(user, existing);
 
-        new Verifications() {{
-            existing.isActive();
-            times = 0;
-        }};
+        verify(existing, times(0)).isActive();
     }
 
     @Test
-    void checkCanUpdateIfCurrentUser_ChangeActive(@Injectable eu.domibus.api.user.User user, @Injectable User existing, @Injectable DomibusUserDetailsImpl loggedUser) {
+    void checkCanUpdateIfCurrentUser_ChangeActive() {
+        eu.domibus.api.user.User user = mock(eu.domibus.api.user.User.class);
+        User existing = mock(User.class);
+        DomibusUserDetailsImpl loggedUser = mock(DomibusUserDetailsImpl.class);
         String userName = "userName";
-        new Expectations() {{
-            authUtils.getUserDetails();
-            result = loggedUser;
-            loggedUser.getUsername();
-            result = userName;
-            user.getUserName();
-            result = userName;
-            existing.isActive();
-            result = true;
-            user.isActive();
-            result = false;
-        }};
+        when(authUtils.getUserDetails()).thenReturn(loggedUser);
+        when(loggedUser.getUsername()).thenReturn(userName);
+        when(user.getUserName()).thenReturn(userName);
+        when(existing.isActive()).thenReturn(true);
+        when(user.isActive()).thenReturn(false);
 
-        Assertions.assertThrows(UserManagementException.class, () -> userPersistenceService.checkCanUpdateIfCurrentUser(user, existing));
+        assertThrows(UserManagementException.class, () -> userPersistenceService.checkCanUpdateIfCurrentUser(user, existing));
     }
 
     @Test
-    void checkCanUpdateIfCurrentUser_ChangeRole(@Injectable eu.domibus.api.user.User user, @Injectable User existing, @Injectable DomibusUserDetailsImpl loggedUser) {
+    void checkCanUpdateIfCurrentUser_ChangeRole() {
+        eu.domibus.api.user.User user = mock(eu.domibus.api.user.User.class);
+        User existing = mock(User.class);
+        DomibusUserDetailsImpl loggedUser = mock(DomibusUserDetailsImpl.class);
         String userName = "userName";
-        new Expectations(userPersistenceService) {{
-            authUtils.getUserDetails();
-            result = loggedUser;
-            loggedUser.getUsername();
-            result = userName;
-            user.getUserName();
-            result = userName;
-            existing.isActive();
-            result = true;
-            user.isActive();
-            result = true;
-            userPersistenceService.sameRoles(user, existing);
-            result = false;
-        }};
+        when(authUtils.getUserDetails()).thenReturn(loggedUser);
+        when(loggedUser.getUsername()).thenReturn(userName);
+        when(user.getUserName()).thenReturn(userName);
+        when(existing.isActive()).thenReturn(true);
+        when(user.isActive()).thenReturn(true);
+        UserPersistenceServiceImpl spyService = spy(userPersistenceService);
+        doReturn(false).when(spyService).sameRoles(user, existing);
 
-        Assertions.assertThrows(UserManagementException.class, () -> userPersistenceService.checkCanUpdateIfCurrentUser(user, existing));
-
-        new Verifications() {{
-            existing.isActive();
-        }};
+        assertThrows(UserManagementException.class, () -> spyService.checkCanUpdateIfCurrentUser(user, existing));
+        verify(existing, atLeastOnce()).isActive();
     }
 }

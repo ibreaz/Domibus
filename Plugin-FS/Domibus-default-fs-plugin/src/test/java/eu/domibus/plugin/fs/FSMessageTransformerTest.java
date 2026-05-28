@@ -5,21 +5,16 @@ import eu.domibus.plugin.ProcessingType;
 import eu.domibus.plugin.Submission;
 import eu.domibus.plugin.fs.ebms3.*;
 import eu.domibus.plugin.fs.exception.FSPluginException;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
 import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
-
 import static org.mockito.Mockito.*;
 
 import javax.activation.DataHandler;
@@ -32,16 +27,18 @@ import java.util.*;
 /**
  * @author FERNANDES Henrique, GONCALVES Bruno
  */
-@ExtendWith(MockitoExtension.class) @MockitoSettings(strictness = Strictness.WARN) @SuppressWarnings("ResultOfMethodCallIgnored")
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
+@SuppressWarnings("ResultOfMethodCallIgnored")
 public class FSMessageTransformerTest {
 
-    @Injectable
+    @Mock
     protected FileUtilExtService fileUtilExtService;
 
-    @Injectable
+    @Mock
     protected FSMimeTypeHelper fsMimeTypeHelper;
 
-    @Tested
+    @InjectMocks
     FSMessageTransformer fsMessageTransformer;
 
     private static final String INITIATOR_ROLE = "http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/sender";
@@ -171,11 +168,8 @@ public class FSMessageTransformerTest {
     @Test
     public void testTransformToFromToSubmission_NormalFlow() throws Exception {
         FSMessage fsMessage = buildMessage("testTransformToSubmissionNormalFlow_WithPayloadInfo_metadata.xml");
-        // Transform FSMessage to Submission
-        new Expectations(fsMessageTransformer) {{
-           fileUtilExtService.sanitizeFileName(anyString);
-           result = "content.xml";
-        }};
+        // Mockito: mock fileUtilExtService.sanitizeFileName(anyString) to return "content.xml"
+        when(fileUtilExtService.sanitizeFileName(anyString())).thenReturn("content.xml");
 
         // perform the transformation to - from and back to submission
         Submission submission0 = fsMessageTransformer.transformToSubmission(fsMessage);
@@ -316,12 +310,9 @@ public class FSMessageTransformerTest {
     }
 
     @Test
-    public void validateFromPartyEmptyPartyId(@Injectable Submission submission, @Injectable Submission.Party fromParty) {
-
-        new Expectations() {{
-            fromParty.getPartyId();
-            result = " ";
-        }};
+    public void validateFromPartyEmptyPartyId() {
+        Submission.Party fromParty = mock(Submission.Party.class);
+        when(fromParty.getPartyId()).thenReturn(" ");
         try {
             fsMessageTransformer.validateFromParty(fromParty, null);
             Assertions.fail();

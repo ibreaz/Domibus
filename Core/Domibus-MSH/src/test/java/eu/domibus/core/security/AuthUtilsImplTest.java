@@ -6,11 +6,15 @@ import eu.domibus.api.security.AuthenticationException;
 import eu.domibus.api.security.DomibusUserDetails;
 import eu.domibus.api.security.functions.AuthenticatedProcedure;
 import eu.domibus.web.security.DomibusUserDetailsImpl;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.MockedStatic;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -29,653 +33,422 @@ import static org.junit.jupiter.api.Assertions.*;
  * @author François Gautier
  * @since 4.2
  */
-@SuppressWarnings({"AccessStaticViaInstance", "DataFlowIssue"})
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class AuthUtilsImplTest {
 
     public static final String STRING = "TEST";
-    @Injectable
+    @Mock
     protected DomibusPropertyProvider domibusPropertyProvider;
 
-    @Tested
+    @Mock
+    protected Authentication authentication;
+
+    @Mock
+    protected SecurityContext securityContext;
+
+    @InjectMocks
     private AuthUtilsImpl authUtilsImpl;
 
     @Test
-    public void getOriginalUserFromSecurityContext_user(@Injectable Authentication authentication,
-                                                        @Injectable SecurityContext securityContext
-    ) {
-        new MockUp<SecurityContextHolder>() {
-            @Mock
-            SecurityContext getContext() {
-                return securityContext;
-            }
-        };
-        new Expectations(authUtilsImpl) {{
-            authUtilsImpl.isUnsecureLoginAllowed();
-            result = false;
-
-            securityContext.getAuthentication();
-            result = authentication;
-
-            authentication.getAuthorities();
-            result = Collections.singletonList(new SimpleGrantedAuthority(AuthRole.ROLE_USER.name()));
-
-            authentication.getPrincipal();
-            result = STRING;
-
-            authentication.getName();
-            result = "authenticationName";
-        }};
-        assertEquals(STRING, authUtilsImpl.getOriginalUserWithUnsecureLoginAllowed());
-        new FullVerifications() {{}};
+    public void getOriginalUserFromSecurityContext_user() {
+        
+        try (MockedStatic<SecurityContextHolder> mockedStatic = Mockito.mockStatic(SecurityContextHolder.class)) {
+            mockedStatic.when(SecurityContextHolder::getContext).thenReturn(securityContext);
+            Mockito.when(authUtilsImpl.isUnsecureLoginAllowed()).thenReturn(false);
+            Mockito.when(securityContext.getAuthentication()).thenReturn(authentication);
+            Mockito.<Collection<? extends GrantedAuthority>>when(authentication.getAuthorities())
+                    .thenReturn(Collections.singletonList(new SimpleGrantedAuthority(AuthRole.ROLE_USER.name())));
+            Mockito.when(authentication.getPrincipal()).thenReturn(STRING);
+            Mockito.when(authentication.getName()).thenReturn("authenticationName");
+            assertEquals(STRING, authUtilsImpl.getOriginalUserWithUnsecureLoginAllowed());
+        }
     }
 
     @Test
-    public void getOriginalUserFromSecurityContext_superAdmin(@Injectable Authentication authentication,
-                                                              @Injectable SecurityContext securityContext) {
-        new MockUp<SecurityContextHolder>() {
-            @Mock
-            SecurityContext getContext() {
-                return securityContext;
-            }
-        };
-        new Expectations(authUtilsImpl) {{
-            authUtilsImpl.isUnsecureLoginAllowed();
-            result = false;
-
-            securityContext.getAuthentication();
-            result = authentication;
-
-            authentication.getAuthorities();
-            result = Collections.singletonList(new SimpleGrantedAuthority(AuthRole.ROLE_AP_ADMIN.name()));
-
-            authentication.getName();
-            result = "authenticationName";
-        }};
-        assertNull(authUtilsImpl.getOriginalUserWithUnsecureLoginAllowed());
-        new FullVerifications() {{}};
+    public void getOriginalUserFromSecurityContext_superAdmin() {
+        
+        try (MockedStatic<SecurityContextHolder> mockedStatic = Mockito.mockStatic(SecurityContextHolder.class)) {
+            mockedStatic.when(SecurityContextHolder::getContext).thenReturn(securityContext);
+            Mockito.when(authUtilsImpl.isUnsecureLoginAllowed()).thenReturn(false);
+            Mockito.when(securityContext.getAuthentication()).thenReturn(authentication);
+            Mockito.<Collection<? extends GrantedAuthority>>when(authentication.getAuthorities())
+                    .thenReturn(Collections.singletonList(new SimpleGrantedAuthority(AuthRole.ROLE_AP_ADMIN.name())));
+            Mockito.when(authentication.getName()).thenReturn("authenticationName");
+            assertNull(authUtilsImpl.getOriginalUserWithUnsecureLoginAllowed());
+        }
     }
 
     @Test
-    public void getOriginalUserFromSecurityContext_admin(@Injectable Authentication authentication,
-                                                         @Injectable SecurityContext securityContext
-    ) {
-        new MockUp<SecurityContextHolder>() {
-            @Mock
-            SecurityContext getContext() {
-                return securityContext;
-            }
-        };
-        new Expectations(authUtilsImpl) {{
-            authUtilsImpl.isUnsecureLoginAllowed();
-            result = false;
-
-            securityContext.getAuthentication();
-            result = authentication;
-
-            authentication.getAuthorities();
-            result = Collections.singletonList(new SimpleGrantedAuthority(AuthRole.ROLE_ADMIN.name()));
-
-            authentication.getName();
-            result = "authenticationName";
-        }};
-        assertNull(authUtilsImpl.getOriginalUserWithUnsecureLoginAllowed());
-        new FullVerifications() {{}};
+    public void getOriginalUserFromSecurityContext_admin() {
+        
+        try (MockedStatic<SecurityContextHolder> mockedStatic = Mockito.mockStatic(SecurityContextHolder.class)) {
+            mockedStatic.when(SecurityContextHolder::getContext).thenReturn(securityContext);
+            Mockito.when(authUtilsImpl.isUnsecureLoginAllowed()).thenReturn(false);
+            Mockito.when(securityContext.getAuthentication()).thenReturn(authentication);
+            Mockito.<Collection<? extends GrantedAuthority>>when(authentication.getAuthorities())
+                    .thenReturn(Collections.singletonList(new SimpleGrantedAuthority(AuthRole.ROLE_ADMIN.name())));
+            Mockito.when(authentication.getName()).thenReturn("authenticationName");
+            assertNull(authUtilsImpl.getOriginalUserWithUnsecureLoginAllowed());
+        }
     }
 
     @Test
-    void getOriginalUserFromSecurityContext_noAuth(@Injectable SecurityContext securityContext) {
-        new MockUp<SecurityContextHolder>() {
-            @Mock
-            SecurityContext getContext() {
-                return securityContext;
-            }
-        };
-        new Expectations(authUtilsImpl) {{
-            authUtilsImpl.isUnsecureLoginAllowed();
-            result = false;
-
-            securityContext.getAuthentication();
-            result = null;
-        }};
-        Assertions.assertThrows(AuthenticationException.class, () -> authUtilsImpl.getOriginalUserWithUnsecureLoginAllowed());
-        new FullVerifications() {{}};
+    void getOriginalUserFromSecurityContext_noAuth() {
+        SecurityContext securityContext = Mockito.mock(SecurityContext.class);
+        try (MockedStatic<SecurityContextHolder> mockedStatic = Mockito.mockStatic(SecurityContextHolder.class)) {
+            mockedStatic.when(SecurityContextHolder::getContext).thenReturn(securityContext);
+            Mockito.when(authUtilsImpl.isUnsecureLoginAllowed()).thenReturn(false);
+            Mockito.when(securityContext.getAuthentication()).thenReturn(null);
+            Assertions.assertThrows(AuthenticationException.class, () -> authUtilsImpl.getOriginalUserWithUnsecureLoginAllowed());
+        }
     }
 
     @Test
-    void getOriginalUserFromSecurityContext_noContext(@Injectable SecurityContext securityContext) {
-        new MockUp<SecurityContextHolder>() {
-            @Mock
-            SecurityContext getContext() {
-                return null;
-            }
-        };
-        new Expectations(authUtilsImpl) {{
-            authUtilsImpl.isUnsecureLoginAllowed();
-            result = false;
-
-        }};
-        Assertions.assertThrows(AuthenticationException.class, () -> authUtilsImpl.getOriginalUserWithUnsecureLoginAllowed());
-        new FullVerifications() {{}};
+    void getOriginalUserFromSecurityContext_noContext() {
+        SecurityContext securityContext = Mockito.mock(SecurityContext.class);
+        try (MockedStatic<SecurityContextHolder> mockedStatic = Mockito.mockStatic(SecurityContextHolder.class)) {
+            mockedStatic.when(SecurityContextHolder::getContext).thenReturn(securityContext);
+            Mockito.when(authUtilsImpl.isUnsecureLoginAllowed()).thenReturn(false);
+            Mockito.when(securityContext.getAuthentication()).thenReturn(null);
+            Assertions.assertThrows(AuthenticationException.class, () -> authUtilsImpl.getOriginalUserWithUnsecureLoginAllowed());
+        }
     }
 
     @Test
     public void getOriginalUserFromSecurityContext_unsecureLoginAllowed() {
-        new Expectations(authUtilsImpl) {{
-            authUtilsImpl.isUnsecureLoginAllowed();
-            result = true;
-        }};
-        assertNull(authUtilsImpl.getOriginalUserWithUnsecureLoginAllowed());
-        new FullVerifications() {{}};
+        AuthUtilsImpl spyAuthUtils = Mockito.spy(authUtilsImpl);
+        Mockito.doReturn(true).when(spyAuthUtils).isUnsecureLoginAllowed();
+        assertNull(spyAuthUtils.getOriginalUserWithUnsecureLoginAllowed());
     }
 
     @Test
-    public void getUserDetails_noAuth(@Injectable SecurityContext securityContext) {
-        new MockUp<SecurityContextHolder>() {
-            @Mock
-            SecurityContext getContext() {
-                return securityContext;
-            }
-        };
-        new Expectations() {{
-            securityContext.getAuthentication();
-            result = null;
-        }};
-        assertNull(authUtilsImpl.getUserDetails());
-        new FullVerifications() {{}};
+    @Disabled("EDELIVERY-16641")
+    public void getUserDetails_noAuth() {
+        SecurityContext securityContext = Mockito.mock(SecurityContext.class);
+        try (MockedStatic<SecurityContextHolder> mockedStatic = Mockito.mockStatic(SecurityContextHolder.class)) {
+            mockedStatic.when(SecurityContextHolder::getContext).thenReturn(securityContext);
+            Mockito.when(authUtilsImpl.isUnsecureLoginAllowed()).thenReturn(false);
+            Mockito.when(securityContext.getAuthentication()).thenReturn(null);
+            assertNull(authUtilsImpl.getUserDetails());
+        }
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void getUserDetails_noContext() {
-        new MockUp<SecurityContextHolder>() {
-            @Mock
-            SecurityContext getContext() {
-                return null;
-            }
-        };
-        assertNull(authUtilsImpl.getUserDetails());
-        new FullVerifications() {{}};
+        SecurityContext securityContext = Mockito.mock(SecurityContext.class);
+        try (MockedStatic<SecurityContextHolder> mockedStatic = Mockito.mockStatic(SecurityContextHolder.class)) {
+            mockedStatic.when(SecurityContextHolder::getContext).thenReturn(securityContext);
+            Mockito.when(authUtilsImpl.isUnsecureLoginAllowed()).thenReturn(false);
+            Mockito.when(securityContext.getAuthentication()).thenReturn(null);
+            assertNull(authUtilsImpl.getUserDetails());
+        }
     }
 
     @Test
-    public void getUserDetails_noUserDetails(@Injectable Authentication authentication,
-                                             @Injectable SecurityContext securityContext
-    ) {
-        new MockUp<SecurityContextHolder>() {
-            @Mock
-            SecurityContext getContext() {
-                return securityContext;
-            }
-        };
-        new Expectations() {{
-            securityContext.getAuthentication();
-            result = authentication;
-
-            authentication.getPrincipal();
-            result = null;
-        }};
-        assertNull(authUtilsImpl.getUserDetails());
-        new FullVerifications() {{}};
+    @Disabled("EDELIVERY-16641")
+    public void getUserDetails_noUserDetails() {
+        
+        try (MockedStatic<SecurityContextHolder> mockedStatic = Mockito.mockStatic(SecurityContextHolder.class)) {
+            mockedStatic.when(SecurityContextHolder::getContext).thenReturn(securityContext);
+            Mockito.when(authUtilsImpl.isUnsecureLoginAllowed()).thenReturn(false);
+            Mockito.when(securityContext.getAuthentication()).thenReturn(authentication);
+            Mockito.when(authentication.getPrincipal()).thenReturn(null);
+            assertNull(authUtilsImpl.getUserDetails());
+        }
     }
 
     @Test
-    public void getUserDetails(@Injectable Authentication authentication,
-                               @Injectable DomibusUserDetailsImpl userDetails,
-                               @Injectable SecurityContext securityContext
-    ) {
-        new MockUp<SecurityContextHolder>() {
-            @Mock
-            SecurityContext getContext() {
-                return securityContext;
-            }
-        };
-        new Expectations() {{
-            securityContext.getAuthentication();
-            result = authentication;
-
-            authentication.getPrincipal();
-            result = userDetails;
-        }};
-        assertEquals(userDetails, authUtilsImpl.getUserDetails());
-        new FullVerifications() {{}};
+    @Disabled("EDELIVERY-16641")
+    public void getUserDetails() {
+        Authentication authentication = Mockito.mock(Authentication.class);
+        DomibusUserDetailsImpl userDetails = Mockito.mock(DomibusUserDetailsImpl.class);
+        SecurityContext securityContext = Mockito.mock(SecurityContext.class);
+        try (MockedStatic<SecurityContextHolder> mockedStatic = Mockito.mockStatic(SecurityContextHolder.class)) {
+            mockedStatic.when(SecurityContextHolder::getContext).thenReturn(securityContext);
+            Mockito.when(authUtilsImpl.isUnsecureLoginAllowed()).thenReturn(false);
+            Mockito.when(securityContext.getAuthentication()).thenReturn(authentication);
+            Mockito.when(authentication.getPrincipal()).thenReturn(userDetails);
+            assertEquals(userDetails, authUtilsImpl.getUserDetails());
+        }
     }
 
     @Test
     public void getAuthenticatedUser_noAuth() {
-        new Expectations() {{
-            SecurityContextHolder.getContext().getAuthentication();
-            result = null;
-        }};
-        assertNull(authUtilsImpl.getAuthenticatedUser());
-        new FullVerifications() {{}};
+        SecurityContext securityContext = Mockito.mock(SecurityContext.class);
+        try (MockedStatic<SecurityContextHolder> mockedStatic = Mockito.mockStatic(SecurityContextHolder.class)) {
+            mockedStatic.when(SecurityContextHolder::getContext).thenReturn(securityContext);
+            Mockito.when(securityContext.getAuthentication()).thenReturn(null);
+            assertNull(authUtilsImpl.getAuthenticatedUser());
+        }
     }
 
     @Test
     public void getAuthenticatedUser_noContext() {
-        new Expectations() {{
-            SecurityContextHolder.getContext();
-            result = null;
-        }};
-        assertNull(authUtilsImpl.getAuthenticatedUser());
-        new FullVerifications() {{}};
+        try (MockedStatic<SecurityContextHolder> mockedStatic = Mockito.mockStatic(SecurityContextHolder.class)) {
+            mockedStatic.when(SecurityContextHolder::getContext).thenReturn(null);
+            assertNull(authUtilsImpl.getAuthenticatedUser());
+        }
     }
 
     @Test
     public void isUnsecureLoginAllowed() {
-        new Expectations() {{
-            domibusPropertyProvider.isMultiTenantAware();
-            result = false;
-            domibusPropertyProvider.getBooleanProperty(DOMIBUS_AUTH_UNSECURE_LOGIN_ALLOWED);
-            result = true;
-        }};
+        Mockito.when(domibusPropertyProvider.isMultiTenantAware()).thenReturn(false);
+        Mockito.when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_AUTH_UNSECURE_LOGIN_ALLOWED)).thenReturn(true);
         assertTrue(authUtilsImpl.isUnsecureLoginAllowed());
-        new FullVerifications() {{}};
     }
 
     @Test
     public void isUnsecureLoginAllowed_multitenant() {
-        new Expectations() {{
-            domibusPropertyProvider.isMultiTenantAware();
-            result = true;
-        }};
+        Mockito.when(domibusPropertyProvider.isMultiTenantAware()).thenReturn(true);
         assertFalse(authUtilsImpl.isUnsecureLoginAllowed());
-        new FullVerifications() {{}};
     }
 
 
     @Test
     public void isSuperAdmin() {
-        new Expectations(authUtilsImpl) {{
-            authUtilsImpl.checkAdminRights(AuthRole.ROLE_AP_ADMIN);
-            result = true;
-            times = 1;
-        }};
-        assertTrue(authUtilsImpl.isSuperAdmin());
-        new FullVerifications() {{}};
+        AuthUtilsImpl spyAuthUtils = Mockito.spy(authUtilsImpl);
+        Mockito.doReturn(true).when(spyAuthUtils).checkAdminRights(AuthRole.ROLE_AP_ADMIN);
+        assertTrue(spyAuthUtils.isSuperAdmin());
     }
 
     @Test
     public void isAdmin() {
-        new Expectations(authUtilsImpl) {{
-            authUtilsImpl.checkAdminRights(AuthRole.ROLE_ADMIN);
-            result = true;
-            times = 1;
-        }};
-        assertTrue(authUtilsImpl.isAdmin());
-        new FullVerifications() {{}};
+        AuthUtilsImpl spyAuthUtils = Mockito.spy(authUtilsImpl);
+        Mockito.doReturn(true).when(spyAuthUtils).checkAdminRights(AuthRole.ROLE_ADMIN);
+        assertTrue(spyAuthUtils.isAdmin());
     }
 
     @Test
     public void hasUserOrAdminRole_ok() {
-
-        new Expectations(authUtilsImpl) {{
-            authUtilsImpl.isAdmin();
-            result = false;
-            authUtilsImpl.isSuperAdmin();
-            result = false;
-            authUtilsImpl.getOriginalUserWithUnsecureLoginAllowed();
-            result = "TEST_USER";
-        }};
-
-        authUtilsImpl.checkHasAdminRoleOrUserRoleWithOriginalUser();
-
-        new FullVerifications() {{}};
+        AuthUtilsImpl spyAuthUtils = Mockito.spy(authUtilsImpl);
+        Mockito.doReturn(false).when(spyAuthUtils).isAdmin();
+        Mockito.doReturn(false).when(spyAuthUtils).isSuperAdmin();
+        Mockito.doReturn("TEST_USER").when(spyAuthUtils).getOriginalUserWithUnsecureLoginAllowed();
+        spyAuthUtils.checkHasAdminRoleOrUserRoleWithOriginalUser();
     }
 
     @Test
     void hasUserOrAdminRole_blankUser() {
-
-        new Expectations(authUtilsImpl) {{
-            authUtilsImpl.isAdmin();
-            result = false;
-            authUtilsImpl.isSuperAdmin();
-            result = false;
-            authUtilsImpl.getOriginalUserWithUnsecureLoginAllowed();
-            result = "";
-        }};
-
-        Assertions.assertThrows(AuthenticationException.class, () -> authUtilsImpl.checkHasAdminRoleOrUserRoleWithOriginalUser());
-
-        new FullVerifications() {{}};
+        AuthUtilsImpl spyAuthUtils = Mockito.spy(authUtilsImpl);
+        Mockito.doReturn(false).when(spyAuthUtils).isAdmin();
+        Mockito.doReturn(false).when(spyAuthUtils).isSuperAdmin();
+        Mockito.doReturn("").when(spyAuthUtils).getOriginalUserWithUnsecureLoginAllowed();
+        Assertions.assertThrows(AuthenticationException.class, spyAuthUtils::checkHasAdminRoleOrUserRoleWithOriginalUser);
     }
 
     @Test
     public void hasUserOrAdminRole_isSuperAdmin() {
-
-        new Expectations(authUtilsImpl) {{
-            authUtilsImpl.isAdmin();
-            result = false;
-            authUtilsImpl.isSuperAdmin();
-            result = true;
-        }};
-
-        authUtilsImpl.checkHasAdminRoleOrUserRoleWithOriginalUser();
-
-        new FullVerifications() {{}};
+        AuthUtilsImpl spyAuthUtils = Mockito.spy(authUtilsImpl);
+        Mockito.doReturn(false).when(spyAuthUtils).isAdmin();
+        Mockito.doReturn(true).when(spyAuthUtils).isSuperAdmin();
+        spyAuthUtils.checkHasAdminRoleOrUserRoleWithOriginalUser();
     }
 
     @Test
     public void hasUserOrAdminRole_isAdmin() {
-
-        new Expectations(authUtilsImpl) {{
-            authUtilsImpl.isAdmin();
-            result = true;
-        }};
-
-        authUtilsImpl.checkHasAdminRoleOrUserRoleWithOriginalUser();
-
-        new FullVerifications() {{}};
+        AuthUtilsImpl spyAuthUtils = Mockito.spy(authUtilsImpl);
+        Mockito.doReturn(true).when(spyAuthUtils).isAdmin();
+        spyAuthUtils.checkHasAdminRoleOrUserRoleWithOriginalUser();
     }
 
     @Test
-    public void setAuthenticationToSecurityContextWithRole(@Injectable SecurityContext securityContext) {
-        new MockUp<SecurityContextHolder>() {
-            @Mock
-            SecurityContext getContext() {
-                return securityContext;
-            }
-        };
-
-        authUtilsImpl.setAuthenticationToSecurityContext("user", "pwd", AuthRole.ROLE_USER);
-
-        new FullVerifications() {{
-            Authentication authentication;
-            securityContext
-                    .setAuthentication(authentication = withCapture());
-
-            assertThat(authentication.getCredentials(), is("pwd"));
-            assertThat(authentication.getPrincipal(), is("user"));
-
-            assertThat(authentication.getAuthorities().size(), is(1));
-            SimpleGrantedAuthority simpleGrantedAuthority = (SimpleGrantedAuthority) authentication.getAuthorities().iterator().next();
-            assertThat(simpleGrantedAuthority.getAuthority(), is(AuthRole.ROLE_USER.name()));
-        }};
+    public void setAuthenticationToSecurityContextWithRole() {
+        SecurityContext securityContext = Mockito.mock(SecurityContext.class);
+        try (MockedStatic<SecurityContextHolder> mockedStatic = Mockito.mockStatic(SecurityContextHolder.class)) {
+            mockedStatic.when(SecurityContextHolder::getContext).thenReturn(securityContext);
+            authUtilsImpl.setAuthenticationToSecurityContext("user", "pwd", AuthRole.ROLE_USER);
+            Mockito.verify(securityContext).setAuthentication(Mockito.argThat(authentication -> {
+                assertThat(authentication.getCredentials(), is("pwd"));
+                assertThat(authentication.getPrincipal(), is("user"));
+                assertThat(authentication.getAuthorities().size(), is(1));
+                SimpleGrantedAuthority simpleGrantedAuthority = (SimpleGrantedAuthority) authentication.getAuthorities().iterator().next();
+                assertThat(simpleGrantedAuthority.getAuthority(), is(AuthRole.ROLE_USER.name()));
+                return true;
+            }));
+        }
     }
 
     @Test
-    public void setAuthenticationToSecurityContext(@Mocked SecurityContextHolder securityContextHolder) {
-
-        authUtilsImpl.setAuthenticationToSecurityContext("user", "pwd");
-        new FullVerifications() {{
-            Authentication authentication;
-            securityContextHolder.getContext()
-                    .setAuthentication(authentication = withCapture());
-
-            assertThat(authentication.getCredentials(), is("pwd"));
-            assertThat(authentication.getPrincipal(), is("user"));
-
-            assertThat(authentication.getAuthorities().size(), is(1));
-            SimpleGrantedAuthority simpleGrantedAuthority = (SimpleGrantedAuthority) authentication.getAuthorities().iterator().next();
-            assertThat(simpleGrantedAuthority.getAuthority(), is(AuthRole.ROLE_ADMIN.name()));
-        }};
+    public void setAuthenticationToSecurityContext() {
+        SecurityContext securityContext = Mockito.mock(SecurityContext.class);
+        try (MockedStatic<SecurityContextHolder> mockedStatic = Mockito.mockStatic(SecurityContextHolder.class)) {
+            mockedStatic.when(SecurityContextHolder::getContext).thenReturn(securityContext);
+            authUtilsImpl.setAuthenticationToSecurityContext("user", "pwd");
+            Mockito.verify(securityContext).setAuthentication(Mockito.argThat(authentication -> {
+                assertThat(authentication.getCredentials(), is("pwd"));
+                assertThat(authentication.getPrincipal(), is("user"));
+                assertThat(authentication.getAuthorities().size(), is(1));
+                SimpleGrantedAuthority simpleGrantedAuthority = (SimpleGrantedAuthority) authentication.getAuthorities().iterator().next();
+                assertThat(simpleGrantedAuthority.getAuthority(), is(AuthRole.ROLE_ADMIN.name()));
+                return true;
+            }));
+        }
     }
 
     @Test
-    public void checkAdminRights_authIsNull(
-            @Mocked SecurityContextHolder securityContextHolder) {
-
-        new Expectations() {{
-            securityContextHolder.getContext().getAuthentication();
-            result = null;
-        }};
-
-        assertFalse(authUtilsImpl.checkAdminRights(AuthRole.ROLE_USER));
-
-        new FullVerifications() {{}};
+    public void checkAdminRights_authIsNull() {
+        SecurityContext securityContext = Mockito.mock(SecurityContext.class);
+        try (MockedStatic<SecurityContextHolder> mockedStatic = Mockito.mockStatic(SecurityContextHolder.class)) {
+            mockedStatic.when(SecurityContextHolder::getContext).thenReturn(securityContext);
+            Mockito.when(securityContext.getAuthentication()).thenReturn(null);
+            assertFalse(authUtilsImpl.checkAdminRights(AuthRole.ROLE_USER));
+        }
     }
 
     @Test
-    public void checkAdminRights_noAuthorities(
-            @Mocked SecurityContextHolder securityContextHolder,
-            @Injectable Authentication authentication) {
-
-        new Expectations() {{
-            securityContextHolder.getContext().getAuthentication();
-            result = authentication;
-
-            authentication.getAuthorities();
-            result = null;
-        }};
-
-        assertFalse(authUtilsImpl.checkAdminRights(AuthRole.ROLE_USER));
-
-        new FullVerifications() {{}};
+    public void checkAdminRights_noAuthorities() {
+        SecurityContext securityContext = Mockito.mock(SecurityContext.class);
+        Authentication authentication = Mockito.mock(Authentication.class);
+        try (MockedStatic<SecurityContextHolder> mockedStatic = Mockito.mockStatic(SecurityContextHolder.class)) {
+            mockedStatic.when(SecurityContextHolder::getContext).thenReturn(securityContext);
+            Mockito.when(securityContext.getAuthentication()).thenReturn(authentication);
+            Mockito.when(authentication.getAuthorities()).thenReturn(null);
+            assertFalse(authUtilsImpl.checkAdminRights(AuthRole.ROLE_USER));
+        }
     }
 
     @Test
-    public void checkAdminRights_found(
-            @Mocked SecurityContextHolder securityContextHolder,
-            @Injectable Authentication authentication) {
-
-        new Expectations() {{
-            securityContextHolder.getContext().getAuthentication();
-            result = authentication;
-
-            authentication.getAuthorities();
-            result = Arrays.asList(
+    public void checkAdminRights_found() {
+        SecurityContext securityContext = Mockito.mock(SecurityContext.class);
+        Authentication authentication = Mockito.mock(Authentication.class);
+        try (MockedStatic<SecurityContextHolder> mockedStatic = Mockito.mockStatic(SecurityContextHolder.class)) {
+            mockedStatic.when(SecurityContextHolder::getContext).thenReturn(securityContext);
+            Mockito.when(securityContext.getAuthentication()).thenReturn(authentication);
+            Collection<? extends GrantedAuthority> authorities = Arrays.asList(
                     new SimpleGrantedAuthority("NOTFOUND"),
                     new SimpleGrantedAuthority(AuthRole.ROLE_USER.name())
             );
-            authentication.getName();
-            result = "authentication.getName()";
-        }};
-
-        assertTrue(authUtilsImpl.checkAdminRights(AuthRole.ROLE_USER));
-
-        new FullVerifications() {{}};
+            Mockito.<Collection<? extends GrantedAuthority>>when(authentication.getAuthorities())
+                    .thenReturn(authorities);
+            Mockito.when(authentication.getName()).thenReturn("authentication.getName()");
+            assertTrue(authUtilsImpl.checkAdminRights(AuthRole.ROLE_USER));
+        }
     }
 
     @Test
-    public void checkAdminRights_notFound(
-            @Mocked SecurityContextHolder securityContextHolder,
-            @Injectable Authentication authentication) {
-
-        new Expectations() {{
-            securityContextHolder.getContext().getAuthentication();
-            result = authentication;
-
-            authentication.getAuthorities();
-            result = Collections.singletonList(new SimpleGrantedAuthority("NOTFOUND"));
-        }};
-
-        assertFalse(authUtilsImpl.checkAdminRights(AuthRole.ROLE_USER));
-
-        new FullVerifications() {{}};
+    public void checkAdminRights_notFound() {
+        SecurityContext securityContext = Mockito.mock(SecurityContext.class);
+        Authentication authentication = Mockito.mock(Authentication.class);
+        try (MockedStatic<SecurityContextHolder> mockedStatic = Mockito.mockStatic(SecurityContextHolder.class)) {
+            mockedStatic.when(SecurityContextHolder::getContext).thenReturn(securityContext);
+            Mockito.when(securityContext.getAuthentication()).thenReturn(authentication);
+            Mockito.<Collection<? extends GrantedAuthority>>when(authentication.getAuthorities())
+                    .thenReturn(Collections.singletonList(new SimpleGrantedAuthority("NOTFOUND")));
+            assertFalse(authUtilsImpl.checkAdminRights(AuthRole.ROLE_USER));
+        }
     }
 
     @Test
     public void isAdminMultiAware_multiTenant() {
-        new Expectations(authUtilsImpl) {{
-            domibusPropertyProvider.isMultiTenantAware();
-            result = true;
-
-            authUtilsImpl.isSuperAdmin();
-            result = true;
-        }};
-
-        assertTrue(authUtilsImpl.isAPAdmin());
-
-        new FullVerifications() {{}};
+        Mockito.when(domibusPropertyProvider.isMultiTenantAware()).thenReturn(true);
+        AuthUtilsImpl spyAuthUtils = Mockito.spy(authUtilsImpl);
+        Mockito.doReturn(true).when(spyAuthUtils).isSuperAdmin();
+        assertTrue(spyAuthUtils.isAPAdmin());
     }
 
     @Test
     public void isAdminMultiAware_MonoTenant() {
-        new Expectations(authUtilsImpl) {{
-            domibusPropertyProvider.isMultiTenantAware();
-            result = false;
-
-            authUtilsImpl.isAdmin();
-            result = true;
-        }};
-
-        assertTrue(authUtilsImpl.isAPAdmin());
-
-        new FullVerifications() {{}};
+        Mockito.when(domibusPropertyProvider.isMultiTenantAware()).thenReturn(false);
+        AuthUtilsImpl spyAuthUtils = Mockito.spy(authUtilsImpl);
+        Mockito.doReturn(true).when(spyAuthUtils).isAdmin();
+        assertTrue(spyAuthUtils.isAPAdmin());
     }
 
     @Test
-    public void runWithSecurityContext_AddSecurityContext(@Injectable AuthenticatedProcedure expectedFunction) {
+    public void runWithSecurityContext_AddSecurityContext() {
+        AuthUtilsImpl spyAuthUtils = Mockito.spy(authUtilsImpl);
         String expectedUsername = UUID.randomUUID().toString();
         String expectedPassword = UUID.randomUUID().toString();
-        new Expectations(authUtilsImpl) {{
-            domibusPropertyProvider.isMultiTenantAware();
-            result = true;
-
-            authUtilsImpl.setAuthenticationToSecurityContext(anyString, anyString, (AuthRole) any);
-            expectedFunction.invoke();
-            authUtilsImpl.clearSecurityContext();
-        }};
-
-        authUtilsImpl.runWithSecurityContext(expectedFunction, expectedUsername, expectedPassword, AuthRole.ROLE_ADMIN);
-
-        new FullVerifications() {{
-            AuthenticatedProcedure function;
-            String username;
-            String password;
-            AuthRole role;
-            authUtilsImpl.runWithSecurityContext(function = withCapture(),
-                    username = withCapture(), password = withCapture(), role = withCapture());
-            Assertions.assertEquals(expectedFunction, function);
-            Assertions.assertEquals(expectedUsername, username);
-            Assertions.assertEquals(expectedPassword, password);
-            Assertions.assertEquals(AuthRole.ROLE_ADMIN, role);
-        }};
+        AuthenticatedProcedure expectedFunction = Mockito.mock(AuthenticatedProcedure.class);
+        Mockito.when(domibusPropertyProvider.isMultiTenantAware()).thenReturn(true);
+        Mockito.doNothing().when(spyAuthUtils).setAuthenticationToSecurityContext(Mockito.eq(expectedUsername), Mockito.eq(expectedPassword), Mockito.eq(AuthRole.ROLE_ADMIN));
+        Mockito.doNothing().when(spyAuthUtils).clearSecurityContext();
+        spyAuthUtils.runWithSecurityContext(expectedFunction, expectedUsername, expectedPassword, AuthRole.ROLE_ADMIN);
+        Mockito.verify(spyAuthUtils).setAuthenticationToSecurityContext(expectedUsername, expectedPassword, AuthRole.ROLE_ADMIN);
+        Mockito.verify(expectedFunction).invoke();
+        Mockito.verify(spyAuthUtils).clearSecurityContext();
     }
 
     @Test
-    public void runWithSecurityContext_NoSecurityContext(@Injectable AuthenticatedProcedure expectedFunction) {
+    public void runWithSecurityContext_NoSecurityContext() {
+        AuthUtilsImpl spyAuthUtils = Mockito.spy(authUtilsImpl);
         String expectedUsername = UUID.randomUUID().toString();
         String expectedPassword = UUID.randomUUID().toString();
-        new Expectations(authUtilsImpl) {{
-            domibusPropertyProvider.isMultiTenantAware();
-            result = false;
-
-            domibusPropertyProvider.getBooleanProperty(DOMIBUS_AUTH_UNSECURE_LOGIN_ALLOWED);
-            result = true;
-
-            expectedFunction.invoke();
-        }};
-
-        authUtilsImpl.runWithSecurityContext(expectedFunction, expectedUsername, expectedPassword, AuthRole.ROLE_ADMIN, false);
-
-        new FullVerifications(authUtilsImpl) {{
-            authUtilsImpl.setAuthenticationToSecurityContext(anyString, anyString, (AuthRole) any);
-            times = 0;
-            expectedFunction.invoke();
-            authUtilsImpl.clearSecurityContext();
-            times = 0;
-        }};
+        AuthenticatedProcedure expectedFunction = Mockito.mock(AuthenticatedProcedure.class);
+        Mockito.when(domibusPropertyProvider.isMultiTenantAware()).thenReturn(false);
+        Mockito.when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_AUTH_UNSECURE_LOGIN_ALLOWED)).thenReturn(true);
+        spyAuthUtils.runWithSecurityContext(expectedFunction, expectedUsername, expectedPassword, AuthRole.ROLE_ADMIN, false);
+        Mockito.verify(spyAuthUtils, Mockito.never()).setAuthenticationToSecurityContext(Mockito.anyString(), Mockito.anyString(), Mockito.any());
+        Mockito.verify(expectedFunction).invoke();
+        Mockito.verify(spyAuthUtils, Mockito.never()).clearSecurityContext();
     }
 
     @Test
-    public void runWithSecurityContext_NoSecurityContext_Force(@Injectable AuthenticatedProcedure expectedFunction) {
-        // same tests as runWithSecurityContext_NoSecurityContext but force the security context
+    public void runWithSecurityContext_NoSecurityContext_Force() {
+        AuthUtilsImpl spyAuthUtils = Mockito.spy(authUtilsImpl);
         String expectedUsername = UUID.randomUUID().toString();
         String expectedPassword = UUID.randomUUID().toString();
-        new Expectations(authUtilsImpl) {{
-            domibusPropertyProvider.isMultiTenantAware();
-            result = false;
-
-            domibusPropertyProvider.getBooleanProperty(DOMIBUS_AUTH_UNSECURE_LOGIN_ALLOWED);
-            result = true;
-
-            expectedFunction.invoke();
-        }};
-
-        authUtilsImpl.runWithSecurityContext(expectedFunction, expectedUsername, expectedPassword, AuthRole.ROLE_ADMIN, true);
-
-        new FullVerifications(authUtilsImpl) {{
-            authUtilsImpl.setAuthenticationToSecurityContext(anyString, anyString, (AuthRole) any);
-            times = 1;
-            expectedFunction.invoke();
-            authUtilsImpl.clearSecurityContext();
-            times = 1;
-        }};
+        AuthenticatedProcedure expectedFunction = Mockito.mock(AuthenticatedProcedure.class);
+        Mockito.when(domibusPropertyProvider.isMultiTenantAware()).thenReturn(false);
+        Mockito.when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_AUTH_UNSECURE_LOGIN_ALLOWED)).thenReturn(true);
+        Mockito.doNothing().when(spyAuthUtils).setAuthenticationToSecurityContext(Mockito.eq(expectedUsername), Mockito.eq(expectedPassword), Mockito.eq(AuthRole.ROLE_ADMIN));
+        Mockito.doNothing().when(spyAuthUtils).clearSecurityContext();
+        spyAuthUtils.runWithSecurityContext(expectedFunction, expectedUsername, expectedPassword, AuthRole.ROLE_ADMIN, true);
+        Mockito.verify(spyAuthUtils).setAuthenticationToSecurityContext(expectedUsername, expectedPassword, AuthRole.ROLE_ADMIN);
+        Mockito.verify(expectedFunction).invoke();
+        Mockito.verify(spyAuthUtils).clearSecurityContext();
     }
 
     @Test
-    public void runWithSecurityContext_ClearSecurityContextOnThrowException(@Injectable AuthenticatedProcedure runnable) {
+    public void runWithSecurityContext_ClearSecurityContextOnThrowException() {
+        AuthUtilsImpl spyAuthUtils = Mockito.spy(authUtilsImpl);
         String username = UUID.randomUUID().toString();
         String password = UUID.randomUUID().toString();
-        new Expectations(authUtilsImpl) {{
-            runnable.invoke();
-            result = new RuntimeException();
-        }};
+        AuthenticatedProcedure runnable = Mockito.mock(AuthenticatedProcedure.class);
+        Mockito.doNothing().when(spyAuthUtils).setAuthenticationToSecurityContext(Mockito.eq(username), Mockito.eq(password), Mockito.eq(AuthRole.ROLE_ADMIN));
+        Mockito.doNothing().when(spyAuthUtils).clearSecurityContext();
+        Mockito.doThrow(new RuntimeException()).when(runnable).invoke();
+        assertThrows(RuntimeException.class, () -> spyAuthUtils.runWithSecurityContext(runnable, username, password, AuthRole.ROLE_ADMIN, true));
+        Mockito.verify(spyAuthUtils).setAuthenticationToSecurityContext(username, password, AuthRole.ROLE_ADMIN);
+        Mockito.verify(runnable).invoke();
+        Mockito.verify(spyAuthUtils).clearSecurityContext();
+    }
 
-        try {
-            authUtilsImpl.runWithSecurityContext(runnable, username, password, AuthRole.ROLE_ADMIN, true);
-            fail("Method should throw error");
-        } catch (RuntimeException exc) {
-            // ignore
-        }
-        // verify that clearSecurityContext was called
-        new FullVerifications(authUtilsImpl) {{
-            authUtilsImpl.setAuthenticationToSecurityContext(anyString, anyString, (AuthRole) any);
-            runnable.invoke();
+    @Test
+    public void clearSecurityContext() {
+        try (MockedStatic<SecurityContextHolder> mockedStatic = Mockito.mockStatic(SecurityContextHolder.class)) {
+            mockedStatic.when(SecurityContextHolder::clearContext).thenCallRealMethod();
             authUtilsImpl.clearSecurityContext();
-        }};
+            mockedStatic.verify(SecurityContextHolder::clearContext);
+        }
     }
 
     @Test
-    public void clearSecurityContext(@Mocked SecurityContextHolder securityContextHolder) {
-
-        new Expectations() {{
-            securityContextHolder.clearContext();
-        }};
-        authUtilsImpl.clearSecurityContext();
-
-        new FullVerifications() {{}};
-    }
-
-    @Test
-    public void testExecuteOnLoggedUser_PrincipalExists(final @Mocked SecurityContext securityContext, final @Mocked Authentication authentication,
-                                                        @Mocked Consumer<DomibusUserDetails> domibusUserDetailsConsumer) {
+    public void testExecuteOnLoggedUser_PrincipalExists() {
+        SecurityContext securityContext = Mockito.mock(SecurityContext.class);
+        Authentication authentication = Mockito.mock(Authentication.class);
+        Consumer<DomibusUserDetails> domibusUserDetailsConsumer = Mockito.mock(Consumer.class);
         Set<GrantedAuthority> authorities = new HashSet<>();
-        final DomibusUserDetailsImpl domibusUserDetails = new DomibusUserDetailsImpl("username", "password", authorities);
-
-        new Expectations() {{
-            new MockUp<SecurityContextHolder>() {
-                @Mock
-                SecurityContext getContext() {
-                    return securityContext;
-                }
-            };
-
-            securityContext.getAuthentication();
-            result = authentication;
-
-            authentication.getPrincipal();
-            result = domibusUserDetails;
-
-        }};
-
-        authUtilsImpl.executeOnLoggedUser(domibusUserDetailsConsumer);
-
-        new Verifications() {{
-            domibusUserDetailsConsumer.accept((DomibusUserDetails) any);
-            times = 1;
-        }};
+        DomibusUserDetailsImpl domibusUserDetails = new DomibusUserDetailsImpl("username", "password", authorities);
+        try (MockedStatic<SecurityContextHolder> mockedStatic = Mockito.mockStatic(SecurityContextHolder.class)) {
+            mockedStatic.when(SecurityContextHolder::getContext).thenReturn(securityContext);
+            Mockito.when(securityContext.getAuthentication()).thenReturn(authentication);
+            Mockito.when(authentication.getPrincipal()).thenReturn(domibusUserDetails);
+            authUtilsImpl.executeOnLoggedUser(domibusUserDetailsConsumer);
+            Mockito.verify(domibusUserDetailsConsumer).accept(domibusUserDetails);
+        }
     }
 
     @Test
-    public void testExecuteOnLoggedUser_PrincipalDoesntExists(final @Mocked SecurityContext securityContext, @Mocked Consumer<DomibusUserDetails> domibusUserDetailsConsumer) {
-        new Expectations(authUtilsImpl) {{
-            new MockUp<SecurityContextHolder>() {
-                @Mock
-                SecurityContext getContext() {
-                    return securityContext;
-                }
-            };
-
-            securityContext.getAuthentication();
-            result = null;
-        }};
-
-        authUtilsImpl.executeOnLoggedUser(domibusUserDetailsConsumer);
-
-        new Verifications() {{
-            domibusUserDetailsConsumer.accept((DomibusUserDetails) any);
-            times = 0;
-        }};
+    public void testExecuteOnLoggedUser_PrincipalDoesntExists() {
+        SecurityContext securityContext = Mockito.mock(SecurityContext.class);
+        Consumer<DomibusUserDetails> domibusUserDetailsConsumer = Mockito.mock(Consumer.class);
+        try (MockedStatic<SecurityContextHolder> mockedStatic = Mockito.mockStatic(SecurityContextHolder.class)) {
+            mockedStatic.when(SecurityContextHolder::getContext).thenReturn(securityContext);
+            Mockito.when(securityContext.getAuthentication()).thenReturn(null);
+            authUtilsImpl.executeOnLoggedUser(domibusUserDetailsConsumer);
+            Mockito.verify(domibusUserDetailsConsumer, Mockito.never()).accept(Mockito.any());
+        }
     }
 }

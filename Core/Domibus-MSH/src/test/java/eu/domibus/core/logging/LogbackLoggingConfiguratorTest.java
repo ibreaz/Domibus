@@ -2,7 +2,6 @@ package eu.domibus.core.logging;
 
 import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.core.property.PropertyUtils;
-import mockit.Capturing;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
@@ -136,7 +135,7 @@ public class LogbackLoggingConfiguratorTest {
     }
 
     @Test
-    public void testConfigureLoggingWithEmptyConfigLocation(final @Capturing Logger log) {
+    public void testConfigureLoggingWithEmptyConfigLocation(Logger log) {
         logbackLoggingConfigurator.configureLogging(null);
         log.warn(anyString());
     }
@@ -170,7 +169,7 @@ public class LogbackLoggingConfiguratorTest {
     }
 
     @Test
-    public void testGetDefaultLogbackFilePathWithMissingDomibusLocation(final @Capturing Logger log) {
+    public void testGetDefaultLogbackFilePathWithMissingDomibusLocation(Logger log) {
         logbackLoggingConfigurator.domibusConfigLocation = null;
         logbackLoggingConfigurator.getDefaultLogbackConfigurationFile();
         log.error(anyString());

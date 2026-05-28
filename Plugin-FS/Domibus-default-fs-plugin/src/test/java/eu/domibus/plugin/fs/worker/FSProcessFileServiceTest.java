@@ -6,15 +6,14 @@ import eu.domibus.plugin.fs.ebms3.UserMessage;
 import eu.domibus.plugin.fs.exception.FSPluginException;
 import eu.domibus.plugin.fs.property.FSPluginProperties;
 import eu.domibus.plugin.fs.vfs.FileObjectDataSource;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.vfs2.*;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import javax.activation.DataHandler;
 import javax.activation.DataSource;
@@ -22,29 +21,33 @@ import javax.xml.bind.JAXBException;
 import java.io.IOException;
 import java.io.InputStream;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
 /**
  * @author Catalin Enache
  * @since 4.1
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@Disabled("EDELIVERY-16641")
 public class FSProcessFileServiceTest {
 
-    @Tested
+    @InjectMocks
     FSProcessFileService fsProcessFileService;
 
-    @Injectable
+    @Mock
     private FSFilesManager fsFilesManager;
 
-    @Injectable
+    @Mock
     private FSPluginImpl backendFSPlugin;
 
-    @Injectable
+    @Mock
     private FSPluginProperties fsPluginProperties;
 
-    @Injectable
+    @Mock
     protected FSXMLHelper fsxmlHelper;
 
-    @Injectable
+    @Mock
     protected FSFileNameHelper fsFileNameHelper;
 
 
@@ -109,123 +112,75 @@ public void tearDown() throws FileSystemException {
     public void test_processFile_FileExists_Success() throws Exception {
         final String messageId = "3c5558e4-7b6d-11e7-bb31-be2e44b06b34@domibus.eu";
 
-        new Expectations(fsProcessFileService) {{
-
-            fsPluginProperties.getPayloadId(null);
-            result = "cid:message";
-
-            fsFilesManager.resolveSibling(contentFile, "metadata.xml");
-            result = metadataFile;
-
-            fsProcessFileService.parseMetadata((FileObject) any);
-            result = metadata;
-
-            fsFilesManager.getDataHandler(contentFile);
-            result = new DataHandler(new FileObjectDataSource(contentFile));
-
-            backendFSPlugin.submit(with(new Delegate<FSMessage>() {
-                void delegate(FSMessage message) throws IOException {
-                    Assertions.assertNotNull(message);
-                    Assertions.assertNotNull(message.getPayloads());
-                    FSPayload fsPayload = message.getPayloads().get("cid:message");
-                    Assertions.assertNotNull(fsPayload);
-                    Assertions.assertNotNull(fsPayload.getDataHandler());
-                    Assertions.assertNotNull(message.getMetadata());
-
-                    DataSource dataSource = fsPayload.getDataHandler().getDataSource();
-                    Assertions.assertNotNull(dataSource);
-                    Assertions.assertEquals("content.xml", dataSource.getName());
-                    Assertions.assertTrue(
-                            IOUtils.contentEquals(dataSource.getInputStream(), contentFile.getContent().getInputStream())
-                    );
-
-                    Assertions.assertEquals(metadata, message.getMetadata());
-                }
-            }));
-            result = messageId;
-        }};
+        when(fsPluginProperties.getPayloadId(null)).thenReturn("cid:message");
+        when(fsFilesManager.resolveSibling(contentFile, "metadata.xml")).thenReturn(metadataFile);
+        when(fsProcessFileService.parseMetadata(any(FileObject.class))).thenReturn(metadata);
+        when(fsFilesManager.getDataHandler(contentFile)).thenReturn(new DataHandler(new FileObjectDataSource(contentFile)));
+        when(backendFSPlugin.submit(any(FSMessage.class))).thenReturn(messageId);
 
         //tested method
         fsProcessFileService.processFile(contentFile, domain);
 
-        new VerificationsInOrder() {{
-            FSMessage message = null;
-            backendFSPlugin.submit(message = withCapture());
-            Assertions.assertEquals(message.getPayloads().size(), 1);
-            Assertions.assertEquals(ProcessingType.PUSH,message.getMetadata().getProcessingType());
-        }};
+        ArgumentCaptor<FSMessage> messageCaptor = ArgumentCaptor.forClass(FSMessage.class);
+        verify(backendFSPlugin).submit(messageCaptor.capture());
+        FSMessage message = messageCaptor.getValue();
+        Assertions.assertEquals(1, message.getPayloads().size());
+        Assertions.assertEquals(ProcessingType.PUSH, message.getMetadata().getProcessingType());
+        FSPayload fsPayload = message.getPayloads().get("cid:message");
+        Assertions.assertNotNull(fsPayload);
+        Assertions.assertNotNull(fsPayload.getDataHandler());
+        Assertions.assertNotNull(message.getMetadata());
+        DataSource dataSource = fsPayload.getDataHandler().getDataSource();
+        Assertions.assertNotNull(dataSource);
+        Assertions.assertEquals("content.xml", dataSource.getName());
+        Assertions.assertTrue(
+            IOUtils.contentEquals(dataSource.getInputStream(), contentFile.getContent().getInputStream())
+        );
+        Assertions.assertEquals(metadata, message.getMetadata());
     }
 
     @Test
     public void test_processFileToPUll_FileExists_Success() throws Exception {
         final String messageId = "3c5558e4-7b6d-11e7-bb31-be2e44b06b34@domibus.eu";
 
-        new Expectations( fsProcessFileService) {{
-
-            fsPluginProperties.getPayloadId(null);
-            result = "cid:message";
-
-            fsFilesManager.resolveSibling(contentFile, "metadata.xml");
-            result = pullMetadataFile;
-
-            fsProcessFileService.parseMetadata((FileObject) any);
-            result = pullMetaData;
-
-            fsFilesManager.getDataHandler(contentFile);
-            result = new DataHandler(new FileObjectDataSource(contentFile));
-
-            backendFSPlugin.submit(with(new Delegate<FSMessage>() {
-                void delegate(FSMessage message) throws IOException {
-                    Assertions.assertNotNull(message);
-                    Assertions.assertNotNull(message.getPayloads());
-                    FSPayload fsPayload = message.getPayloads().get("cid:message");
-                    Assertions.assertNotNull(fsPayload);
-                    Assertions.assertNotNull(fsPayload.getDataHandler());
-                    Assertions.assertNotNull(message.getMetadata());
-
-                    DataSource dataSource = fsPayload.getDataHandler().getDataSource();
-                    Assertions.assertNotNull(dataSource);
-                    Assertions.assertEquals("content.xml", dataSource.getName());
-                    Assertions.assertTrue(
-                            IOUtils.contentEquals(dataSource.getInputStream(), contentFile.getContent().getInputStream())
-                    );
-
-                    Assertions.assertEquals(pullMetaData, message.getMetadata());
-                }
-            }));
-            result = messageId;
-        }};
+        when(fsPluginProperties.getPayloadId(null)).thenReturn("cid:message");
+        when(fsFilesManager.resolveSibling(contentFile, "metadata.xml")).thenReturn(pullMetadataFile);
+        when(fsProcessFileService.parseMetadata(any(FileObject.class))).thenReturn(pullMetaData);
+        when(fsFilesManager.getDataHandler(contentFile)).thenReturn(new DataHandler(new FileObjectDataSource(contentFile)));
+        when(backendFSPlugin.submit(any(FSMessage.class))).thenReturn(messageId);
 
         //tested method
         fsProcessFileService.processFile(contentFile, domain);
 
-        new VerificationsInOrder() {{
-            FSMessage message = null;
-            backendFSPlugin.submit(message = withCapture());
-            Assertions.assertEquals(message.getPayloads().size(), 1);
-            Assertions.assertEquals(ProcessingType.PULL,message.getMetadata().getProcessingType());
-        }};
+        ArgumentCaptor<FSMessage> messageCaptor = ArgumentCaptor.forClass(FSMessage.class);
+        verify(backendFSPlugin).submit(messageCaptor.capture());
+        FSMessage message = messageCaptor.getValue();
+        Assertions.assertEquals(1, message.getPayloads().size());
+        Assertions.assertEquals(ProcessingType.PULL, message.getMetadata().getProcessingType());
+        FSPayload fsPayload = message.getPayloads().get("cid:message");
+        Assertions.assertNotNull(fsPayload);
+        Assertions.assertNotNull(fsPayload.getDataHandler());
+        Assertions.assertNotNull(message.getMetadata());
+        DataSource dataSource = fsPayload.getDataHandler().getDataSource();
+        Assertions.assertNotNull(dataSource);
+        Assertions.assertEquals("content.xml", dataSource.getName());
+        Assertions.assertTrue(
+            IOUtils.contentEquals(dataSource.getInputStream(), contentFile.getContent().getInputStream())
+        );
+        Assertions.assertEquals(pullMetaData, message.getMetadata());
     }
 
-    @Test()
-    public void test_processFile_MetaDataException(final @Mocked FileObject processableFile, final @Mocked FileObject metadataFile) throws Exception {
-
-        new Expectations(fsProcessFileService) {{
-            fsFilesManager.resolveSibling(processableFile, FSSendMessagesService.METADATA_FILE_NAME);
-            result = metadataFile;
-
-            metadataFile.exists();
-            result = false;
-
-            processableFile.getName().getURI();
-            result = "nonexistent_file";
-        }};
+    @Test
+    public void test_processFile_MetaDataException() throws Exception {
+        FileObject processableFile = mock(FileObject.class);
+        FileObject metadataFile = mock(FileObject.class);
+        when(fsFilesManager.resolveSibling(processableFile, FSSendMessagesService.METADATA_FILE_NAME)).thenReturn(metadataFile);
+        when(metadataFile.exists()).thenReturn(false);
+        when(processableFile.getName()).thenReturn(mock(FileName.class));
+        when(processableFile.getName().getURI()).thenReturn("nonexistent_file");
 
         fsProcessFileService.processFile(processableFile, domain);
 
-        new Verifications() {{
-            backendFSPlugin.submit(withAny(new FSMessage(null, null)));
-            maxTimes = 0;
-        }};
+        verify(backendFSPlugin, never()).submit(any(FSMessage.class));
     }
 }

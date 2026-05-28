@@ -1,8 +1,10 @@
 package eu.domibus.core.message.pull;
 
 import eu.domibus.api.ebms3.model.*;
+import eu.domibus.api.ebms3.model.mf.Ebms3MessageFragmentType;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.message.UserMessageException;
+import eu.domibus.api.message.validation.UserMessageValidatorSpiService;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.ProcessingType;
@@ -28,6 +30,7 @@ import eu.domibus.core.multitenancy.DomibusDomainException;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.pulling.PullRequestDao;
+import eu.domibus.core.security.AuthorizationServiceImpl;
 import eu.domibus.core.status.DomibusStatusService;
 import eu.domibus.core.util.MessageUtil;
 import eu.domibus.logging.DomibusLogger;
@@ -123,6 +126,12 @@ public class PullRequestSender {
 
     @Autowired
     protected UserMessagePayloadService userMessagePayloadService;
+
+    @Autowired
+    protected AuthorizationServiceImpl authorizationService;
+
+    @Autowired
+    protected UserMessageValidatorSpiService userMessageValidatorSpiService;
 
     @Timer(clazz = PullRequestSender.class, value = "outgoing_pull_request")
     @Counter(clazz = PullRequestSender.class, value = "outgoing_pull_request")
@@ -280,7 +289,12 @@ public class PullRequestSender {
         MessageExchangeConfiguration exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.RECEIVING, ProcessingType.PULL, securityProfile, null);
         LOG.debug("Message exchange configuration for received userMessage is [{}]", exchangeConfig);
 
-        userMessageHandlerService.handleNewUserMessage(exchangeConfig, ProcessingType.PULL, response, userMessage, null, partInfos);
+        Ebms3MessageFragmentType ebms3MessageFragmentType = null; // TODO: EDELIVERY-4092 We'll have a non-null fragmentType here when handling Split-and-Join with PULL
+
+        userMessageValidatorSpiService.validate(response, userMessage, partInfos);
+        authorizationService.authorizeUserMessage(response, userMessage, securityProfile);
+
+        userMessageHandlerService.handleNewUserMessage(exchangeConfig, ProcessingType.PULL, response, userMessage, ebms3MessageFragmentType, partInfos);
 
         Boolean testMessage = testMessageValidator.checkTestMessage(userMessage);
         LOG.businessInfo(testMessage ? DomibusMessageCode.BUS_TEST_MESSAGE_RECEIVED : DomibusMessageCode.BUS_MESSAGE_RECEIVED,

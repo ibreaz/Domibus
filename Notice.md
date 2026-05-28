@@ -112,13 +112,6 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024 FasterXML (http://fasterxml.com/), Jochen Schalanda
 
-***com.github.stephenc.jcip:jcip-annotations:1.0-1*** 
-- License: Apache-2.0
-- Url: http://www.apache.org/licenses/LICENSE-2.0.txt
-- File: license/third-party-licenses/Apache-2.0.txt
-- Copyright:
-  - Copyright (c) 2013 - 2024, Stephen Connolly
-
 ***com.google.code.findbugs:jsr305:3.0.2*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
@@ -199,13 +192,6 @@ This product includes dynamically linked software developed by third parties whi
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2024, Jeroen van Erp
-
-***com.nimbusds:nimbus-jose-jwt:9.37.3*** 
-- License: Apache-2.0
-- Url: https://www.apache.org/licenses/LICENSE-2.0.txt
-- File: license/third-party-licenses/Apache-2.0.txt
-- Copyright:
-  - Copyright (c) 2024 Connect2id Ltd. (https://connect2id.com), Vladimir Dzhuvinov
 
 ***com.opencsv:opencsv:5.12.0*** 
 - License: Apache-2.0
@@ -987,7 +973,7 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2005 - 2024 The Apache Software Foundation (https://www.apache.org/), Michael Osipov, Ortwin Glueck, Oleg Kalnichevski, Asankha C. Perera, Sebastian Bazley, Erik Abele, Ant Elder, Paul Fremantle, Roland Weber, Sam Berlin, Sean C. Sullivan, Jonathan Moore, Gary Gregory, William Speirs, Karl Wright, Francois-Xavier Bonnet, Ryan Schmitt, Arturo Bernal
 
-***org.apache.neethi:neethi:3.2.1*** 
+***org.apache.neethi:neethi:3.2.2*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
@@ -1064,9 +1050,6 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2005 - 2024 The Apache Software Foundation (http://www.apache.org), Hiram Chirino, Dain Sundstrom, David Blevins, James Strachan, Jason van Zyl, Alan D. Cabrera, Guillaume Nodet, Jacek Laskowski, David Jencks
 
-***org.apereo.cas.client:cas-client-core:4.0.4*** 
-  - Copyright (c) 2006 - 2024 Apereo (https://www.apereo.org)
-
 ***org.aspectj:aspectjrt:1.9.25.1*** 
 - License: EPL-2.0
 - Url: https://www.eclipse.org/org/documents/epl-2.0/EPL-2.0.txt
@@ -1081,13 +1064,6 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024, Andy Clement, Alexander Kriegisch
 
-***org.bouncycastle:bcpkix-jdk15on:1.70*** 
-- License: BCL
-- Url: https://www.bouncycastle.org/licence.html
-- File: license/third-party-licenses/BCL.txt
-- Copyright:
-  - Copyright (c) 2024, The Legion of the Bouncy Castle Inc.
-
 ***org.bouncycastle:bcpkix-jdk18on:1.84*** 
 - License: BCL
 - Url: https://www.bouncycastle.org/licence.html
@@ -1095,21 +1071,7 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024, The Legion of the Bouncy Castle Inc.
 
-***org.bouncycastle:bcprov-jdk15on:1.70*** 
-- License: BCL
-- Url: https://www.bouncycastle.org/licence.html
-- File: license/third-party-licenses/BCL.txt
-- Copyright:
-  - Copyright (c) 2024, The Legion of the Bouncy Castle Inc.
-
 ***org.bouncycastle:bcprov-jdk18on:1.84*** 
-- License: BCL
-- Url: https://www.bouncycastle.org/licence.html
-- File: license/third-party-licenses/BCL.txt
-- Copyright:
-  - Copyright (c) 2024, The Legion of the Bouncy Castle Inc.
-
-***org.bouncycastle:bcutil-jdk15on:1.70*** 
 - License: BCL
 - Url: https://www.bouncycastle.org/licence.html
 - File: license/third-party-licenses/BCL.txt
@@ -1685,13 +1647,6 @@ This product includes dynamically linked software developed by third parties whi
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2024 Spring IO (https://spring.io/projects/spring-framework), Juergen Hoeller
-
-***org.springframework.security:spring-security-cas:6.5.10*** 
-- License: Apache-2.0
-- Url: https://www.apache.org/licenses/LICENSE-2.0
-- File: license/third-party-licenses/Apache-2.0.txt
-- Copyright:
-  - Copyright (c) 2024 Pivotal Software, Inc. (https://spring.io), Pivotal
 
 ***org.springframework.security:spring-security-config:6.5.10*** 
 - License: Apache-2.0

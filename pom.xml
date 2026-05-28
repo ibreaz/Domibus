@@ -16,7 +16,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!--!!Important!! Please update also the WSS4J, XmlSec and Saaj version in case you update the CXF version -->
         <cxf.version>3.6.11</cxf.version>
-        <wss4j-ws-security.version>2.4.3-hsm.1</wss4j-ws-security.version>    <!-- Fork location: https://ec.europa.eu/digital-building-blocks/code/scm/edelivery/domibus-custom-wss4j.git -->
+        <wss4j-ws-security.version>2.4.3-hsm.2</wss4j-ws-security.version>    <!-- Fork location: https://ec.europa.eu/digital-building-blocks/code/scm/edelivery/domibus-custom-wss4j.git -->
         <xmlsec.version>3.0.6</xmlsec.version>
         <messaging.saaj.version>1.5.3</messaging.saaj.version>
         <spring.version>5.3.39</spring.version>
@@ -70,7 +70,7 @@
         <owasp.dependency.check.version>12.2.1</owasp.dependency.check.version>
         <maven-dependency-plugin.version>3.10.0</maven-dependency-plugin.version>
         <hikaricp.version>7.0.2</hikaricp.version>
-        <tomcat-embed.version>9.0.118</tomcat-embed.version>
+        <tomcat-embed.version>9.0.117</tomcat-embed.version>
         <json-smart.version>2.6.0</json-smart.version>
         <xbean-spring.version>4.30</xbean-spring.version> <!-- see ticket EDELIVERY-10294 -->
 
@@ -167,7 +167,7 @@
         <jakarta.xml.bind-api.version>4.0.5</jakarta.xml.bind-api.version>
         <geronimo-1.1_spec.version>1.1.1</geronimo-1.1_spec.version>
         <geronimo-jms_2.0_spec.version>1.0-alpha-2</geronimo-jms_2.0_spec.version>
-        <neethi.version>3.2.2</neethi.version>
+        <neethi.version>3.2.1</neethi.version>
         <geronimo-javamail_1.4_mail.version>1.8.4</geronimo-javamail_1.4_mail.version>
         <javax.activation-api.version>1.2.0</javax.activation-api.version>
         <javax.xml.soap-api.version>1.4.0</javax.xml.soap-api.version>

@@ -389,98 +389,98 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024, Tommy Ludwig
 
-***io.netty:netty-buffer:4.1.132.Final*** 
+***io.netty:netty-buffer:4.1.133.Final*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2008 - 2024 The Netty Project (https://netty.io/), The Netty Project Contributors
 
-***io.netty:netty-codec:4.1.132.Final*** 
+***io.netty:netty-codec:4.1.133.Final*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2008 - 2024 The Netty Project (https://netty.io/), The Netty Project Contributors
 
-***io.netty:netty-codec-http:4.1.132.Final*** 
+***io.netty:netty-codec-http:4.1.133.Final*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2008 - 2024 The Netty Project (https://netty.io/), The Netty Project Contributors
 
-***io.netty:netty-codec-socks:4.1.132.Final*** 
+***io.netty:netty-codec-socks:4.1.133.Final*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2008 - 2024 The Netty Project (https://netty.io/), The Netty Project Contributors
 
-***io.netty:netty-common:4.1.132.Final*** 
+***io.netty:netty-common:4.1.133.Final*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2008 - 2024 The Netty Project (https://netty.io/), The Netty Project Contributors
 
-***io.netty:netty-handler:4.1.132.Final*** 
+***io.netty:netty-handler:4.1.133.Final*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2008 - 2024 The Netty Project (https://netty.io/), The Netty Project Contributors
 
-***io.netty:netty-handler-proxy:4.1.132.Final*** 
+***io.netty:netty-handler-proxy:4.1.133.Final*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2008 - 2024 The Netty Project (https://netty.io/), The Netty Project Contributors
 
-***io.netty:netty-resolver:4.1.132.Final*** 
+***io.netty:netty-resolver:4.1.133.Final*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2008 - 2024 The Netty Project (https://netty.io/), The Netty Project Contributors
 
-***io.netty:netty-transport:4.1.132.Final*** 
+***io.netty:netty-transport:4.1.133.Final*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2008 - 2024 The Netty Project (https://netty.io/), The Netty Project Contributors
 
-***io.netty:netty-transport-classes-epoll:4.1.132.Final*** 
+***io.netty:netty-transport-classes-epoll:4.1.133.Final*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2008 - 2024 The Netty Project (https://netty.io/), The Netty Project Contributors
 
-***io.netty:netty-transport-classes-kqueue:4.1.132.Final*** 
+***io.netty:netty-transport-classes-kqueue:4.1.133.Final*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2008 - 2024 The Netty Project (https://netty.io/), The Netty Project Contributors
 
-***io.netty:netty-transport-native-epoll:4.1.132.Final*** 
+***io.netty:netty-transport-native-epoll:4.1.133.Final*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2008 - 2024 The Netty Project (https://netty.io/), The Netty Project Contributors
 
-***io.netty:netty-transport-native-kqueue:4.1.132.Final*** 
+***io.netty:netty-transport-native-kqueue:4.1.133.Final*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2008 - 2024 The Netty Project (https://netty.io/), The Netty Project Contributors
 
-***io.netty:netty-transport-native-unix-common:4.1.132.Final*** 
+***io.netty:netty-transport-native-unix-common:4.1.133.Final*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0
 - File: license/third-party-licenses/Apache-2.0.txt
@@ -833,105 +833,105 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2002 - 2024 The Apache Software Foundation (https://www.apache.org/), Adam Murdoch, James Strachan, Mario Ivankovits, Rahul Akolkar, James Carman, Ralph Goers, Joerg Schaible, Gary Gregory, Bernd Eckenfels
 
-***org.apache.cxf:cxf-core:4.1.5*** 
+***org.apache.cxf:cxf-core:4.1.6*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
 
-***org.apache.cxf:cxf-rt-bindings-soap:4.1.5*** 
+***org.apache.cxf:cxf-rt-bindings-soap:4.1.6*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
 
-***org.apache.cxf:cxf-rt-bindings-xml:4.1.5*** 
+***org.apache.cxf:cxf-rt-bindings-xml:4.1.6*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
 
-***org.apache.cxf:cxf-rt-databinding-jaxb:4.1.5*** 
+***org.apache.cxf:cxf-rt-databinding-jaxb:4.1.6*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
 
-***org.apache.cxf:cxf-rt-features-logging:4.1.5*** 
+***org.apache.cxf:cxf-rt-features-logging:4.1.6*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
 
-***org.apache.cxf:cxf-rt-frontend-jaxws:4.1.5*** 
+***org.apache.cxf:cxf-rt-frontend-jaxws:4.1.6*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
 
-***org.apache.cxf:cxf-rt-frontend-simple:4.1.5*** 
+***org.apache.cxf:cxf-rt-frontend-simple:4.1.6*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
 
-***org.apache.cxf:cxf-rt-security:4.1.5*** 
+***org.apache.cxf:cxf-rt-security:4.1.6*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
 
-***org.apache.cxf:cxf-rt-security-saml:4.1.5*** 
+***org.apache.cxf:cxf-rt-security-saml:4.1.6*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
 
-***org.apache.cxf:cxf-rt-transports-http:4.1.5*** 
+***org.apache.cxf:cxf-rt-transports-http:4.1.6*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
 
-***org.apache.cxf:cxf-rt-transports-local:4.1.5*** 
+***org.apache.cxf:cxf-rt-transports-local:4.1.6*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
 
-***org.apache.cxf:cxf-rt-ws-addr:4.1.5*** 
+***org.apache.cxf:cxf-rt-ws-addr:4.1.6*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
 
-***org.apache.cxf:cxf-rt-ws-policy:4.1.5*** 
+***org.apache.cxf:cxf-rt-ws-policy:4.1.6*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
 
-***org.apache.cxf:cxf-rt-ws-security:4.1.5*** 
+***org.apache.cxf:cxf-rt-ws-security:4.1.6*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
 
-***org.apache.cxf:cxf-rt-wsdl:4.1.5*** 
+***org.apache.cxf:cxf-rt-wsdl:4.1.6*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt

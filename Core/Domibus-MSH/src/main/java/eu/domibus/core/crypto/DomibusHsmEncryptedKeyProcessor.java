@@ -9,6 +9,7 @@ import javax.crypto.Cipher;
 import javax.crypto.spec.OAEPParameterSpec;
 import javax.crypto.spec.PSource;
 
+import eu.domibus.api.pki.DomibusCertificateException;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import org.bouncycastle.crypto.AsymmetricBlockCipher;
 import org.bouncycastle.crypto.CipherParameters;
@@ -28,6 +29,9 @@ import org.apache.wss4j.dom.processor.EncryptedKeyProcessor;
 import org.apache.wss4j.dom.util.EncryptionUtils;
 import org.apache.xml.security.encryption.XMLCipherUtil;
 import org.w3c.dom.Element;
+
+import static org.apache.wss4j.common.WSS4JConstants.KEYTRANSPORT_RSAOAEP;
+import static org.apache.wss4j.common.WSS4JConstants.KEYTRANSPORT_RSAOAEP_XENC11;
 
 /**
  * Extends {@link EncryptedKeyProcessor} to handle RSA-OAEP key unwrap for keys held by the JDK
@@ -58,16 +62,18 @@ public class DomibusHsmEncryptedKeyProcessor extends EncryptedKeyProcessor {
             PrivateKey privateKey
     ) throws WSSecurityException {
         if (domibusPropertyProvider.isHsmDomain()) {
-            boolean usesSunPkcs11 = privateKey != null
-                    && privateKey.getClass().getName().startsWith("sun.security.pkcs11.");
-            boolean isOaepTransport = WSConstants.KEYTRANSPORT_RSAOAEP.equals(encryptedKeyTransportMethod)
-                    || WSConstants.KEYTRANSPORT_RSAOAEP_XENC11.equals(encryptedKeyTransportMethod);
+            boolean isOaepTransport = KEYTRANSPORT_RSAOAEP.equals(encryptedKeyTransportMethod) || KEYTRANSPORT_RSAOAEP_XENC11.equals(encryptedKeyTransportMethod);
+            String privateKeyType = privateKey == null ? "" : privateKey.getClass().getName();
 
-            if (usesSunPkcs11 && isOaepTransport) {
+            if (isOaepTransport && privateKeyType.startsWith("sun.security.pkcs11.")) {
+                LOG.info("Get asymmetric decrypted bytes customized for HSM");
                 String cryptoProvider = data.getDecCrypto() != null
                         ? data.getDecCrypto().getCryptoProvider() : null;
                 return getSunPkcs11OaepDecryptedBytes(wsDocInfo, encryptedKeyTransportMethod,
                         encryptedEphemeralKey, refList, encryptedKeyElement, privateKey, cryptoProvider);
+            }
+            if (isOaepTransport) {
+                throw new DomibusCertificateException("Unexpected private key type [" +  privateKeyType + "] for HSM domain");
             }
         }
         return super.getAsymmetricDecryptedBytes(data, wsDocInfo, encryptedKeyTransportMethod,

@@ -23,7 +23,6 @@ import eu.domibus.core.util.SecurityUtilImpl;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.test.common.PKIUtil;
-import mockit.Delegate;
 import org.apache.commons.codec.binary.Base64;
 import org.apache.commons.io.FileUtils;
 import org.junit.jupiter.api.*;
@@ -477,14 +476,6 @@ public class CertificateServiceImplTest {
 //        inOrder.verify(certificateDao).findExpiredToNotifyAsAlert(with(greaterThan(notificationDate)), with(greaterThan(endNotification)));
         inOrder.verify(certificateDao).saveOrUpdate(certificates.get(0));
         inOrder.verify(eventService).enqueueCertificateExpiredEvent(alias, notAfter);
-    }
-
-    private static Delegate<Date> greaterThan(Date expected) {
-        return new Delegate<Date>() {
-            public boolean greater(Date arg) {
-                return arg.after(expected);
-            }
-        };
     }
 
     @Test

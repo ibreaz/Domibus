@@ -1,32 +1,34 @@
 package eu.domibus.jms.weblogic;
 
 import eu.domibus.jms.spi.helper.PriorityJmsTemplate;
-import mockit.Injectable;
-import mockit.Mocked;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.springframework.jms.core.JmsTemplate;
 
 import jakarta.jms.ConnectionFactory;
 import jakarta.jms.Session;
 
-@ExtendWith(JMockitExtension.class)
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 public class DomibusJMSWebLogicConfigurationTest {
 
-    @Tested
     DomibusJMSWebLogicConfiguration domibusJMSWebLogicConfiguration;
+    @Mock
+    ConnectionFactory connectionFactory;
+
+    @BeforeEach
+    void setUp() {
+        domibusJMSWebLogicConfiguration = new DomibusJMSWebLogicConfiguration();
+    }
 
     @Test
-    public void jmsSender(@Injectable ConnectionFactory connectionFactory,
-                          @Mocked PriorityJmsTemplate jmsTemplate) {
-        domibusJMSWebLogicConfiguration.jmsSender(connectionFactory);
-
-        new Verifications() {{
-            jmsTemplate.setSessionTransacted(true);
-            jmsTemplate.setSessionAcknowledgeMode(Session.SESSION_TRANSACTED);
-            jmsTemplate.setConnectionFactory(connectionFactory);
-        }};
+    public void jmsSender() {
+        JmsTemplate result = domibusJMSWebLogicConfiguration.jmsSender(connectionFactory);
+        // Assert that the template was configured as expected
+        assertTrue(result.isSessionTransacted());
+        assertEquals(Session.SESSION_TRANSACTED, result.getSessionAcknowledgeMode());
+        assertEquals(connectionFactory, result.getConnectionFactory());
     }
 }

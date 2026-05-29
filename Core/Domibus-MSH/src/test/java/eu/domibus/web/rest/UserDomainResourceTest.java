@@ -9,8 +9,13 @@ import eu.domibus.core.multitenancy.DynamicDomainManagementService;
 import eu.domibus.core.multitenancy.dao.DomainDao;
 import eu.domibus.web.rest.ro.DomainRO;
 import eu.domibus.web.security.DomibusUserDetailsImpl;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentMatcher;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import static org.mockito.Mockito.*;
 import org.apache.commons.collections4.CollectionUtils;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,86 +27,76 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class UserDomainResourceTest {
 
-    @Tested
+    @InjectMocks
     private UserDomainResource domainsResource;
 
-    @Injectable
+    @Mock
     private DomibusCoreMapper coreMapper;
 
-    @Injectable
+    @Mock
     private DomainService domainService;
 
-    @Injectable
+    @Mock
     private DynamicDomainManagementService dynamicDomainManagementService;
 
-    @Injectable
+    @Mock
     private DomainDao domainDao;
 
-    @Injectable
+    @Mock
     private AuthUtils authUtils;
 
-    @Injectable
+    @Mock
     private DomibusConfigurationService domibusConfigurationService;
 
     @Test
     public void testGetDomains_ActiveFlagWhenNoUserDetails() {
         // GIVEN
-        new Expectations() {{
-            authUtils.getUserDetails();
-            result = null;
-        }};
+        when(authUtils.getUserDetails()).thenReturn(null);
 
         // WHEN
         domainsResource.getDomains();
 
         // THEN
-        new FullVerifications() {{}};
+        verify(authUtils).getUserDetails();
+        verifyNoMoreInteractions(authUtils, coreMapper, domainService, dynamicDomainManagementService, domainDao, domibusConfigurationService);
     }
 
 
     @Test
-    public void testGetDomains(@Injectable DomibusUserDetailsImpl userDetails) {
+    public void testGetDomains() {
+        DomibusUserDetailsImpl userDetails = mock(DomibusUserDetailsImpl.class);
         final Domain red = new Domain("red", "Red");
         final Domain yellow = new Domain("yellow", "Yellow");
         final Domain blue = new Domain("blue", "Blue");
         List<DomainRO> domainROEntries = new ArrayList<>();
         // GIVEN
-        new Expectations() {{
-            authUtils.getUserDetails();
-            result = userDetails;
-
-            userDetails.getAvailableDomainCodes();
-            result = new HashSet<>(Arrays.asList("red", "yellow", "blue"));
-
-            domainService.getDomain("red");
-            result = red;
-            domainService.getDomain("yellow");
-            result = yellow;
-            domainService.getDomain("blue");
-            result = blue;
-
-            coreMapper.domainListToDomainROList(with(
-                    //"The argument list can contain domains in any order"
-                            new Delegate<List<Domain>>() {
-                                @SuppressWarnings({"unused", "ProtectedMemberInFinalClass"})
-                                protected boolean matchesSafely(List<Domain> domains) {
-                                    return CollectionUtils.containsAll(domains,
-                                            Arrays.asList(red, yellow, blue));
-                                }
-                            }
-                    )
-            );
-            result = domainROEntries;
-        }};
+        when(authUtils.getUserDetails()).thenReturn(userDetails);
+        when(userDetails.getAvailableDomainCodes()).thenReturn(new HashSet<>(Arrays.asList("red", "yellow", "blue")));
+        when(domainService.getDomain("red")).thenReturn(red);
+        when(domainService.getDomain("yellow")).thenReturn(yellow);
+        when(domainService.getDomain("blue")).thenReturn(blue);
+        // Custom matcher for unordered list
+        when(coreMapper.domainListToDomainROList(argThat(new ArgumentMatcher<List<Domain>>() {
+            @Override
+            public boolean matches(List<Domain> domains) {
+                return CollectionUtils.containsAll(domains, Arrays.asList(red, yellow, blue)) && domains.size() == 3;
+            }
+        }))).thenReturn(domainROEntries);
 
         // WHEN
         final List<DomainRO> result = domainsResource.getDomains();
 
         // THEN
-        new FullVerifications() {{}};
+        verify(authUtils).getUserDetails();
+        verify(userDetails).getAvailableDomainCodes();
+        verify(domainService).getDomain("red");
+        verify(domainService).getDomain("yellow");
+        verify(domainService).getDomain("blue");
+        verify(coreMapper).domainListToDomainROList(anyList());
+        verifyNoMoreInteractions(authUtils, coreMapper, domainService, dynamicDomainManagementService, domainDao, domibusConfigurationService);
         assertEquals(domainROEntries, result);
     }
 }

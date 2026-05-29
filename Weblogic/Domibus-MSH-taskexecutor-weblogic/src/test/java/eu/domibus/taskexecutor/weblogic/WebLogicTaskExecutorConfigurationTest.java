@@ -1,22 +1,28 @@
 package eu.domibus.taskexecutor.weblogic;
 
 import commonj.work.WorkManager;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import static org.mockito.Mockito.mock;
 
 /**
  * @author Cosmin Baciu
  * @since 4.2
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class WebLogicTaskExecutorConfigurationTest {
 
-    @Tested
     WebLogicTaskExecutorConfiguration webLogicTaskExecutorConfiguration;
+
+    @BeforeEach
+    void setUp() {
+        webLogicTaskExecutorConfiguration = new WebLogicTaskExecutorConfiguration();
+    }
 
     @Test
     public void workManagerFactory() {
@@ -36,21 +42,23 @@ public class WebLogicTaskExecutorConfigurationTest {
         Assertions.assertEquals(WebLogicTaskExecutorConfiguration.JAVA_COMP_ENV_MSH_WORK_MANAGER, workManagerFactory.getWorkManagerJndiName());
     }
 
-
     @Test
-    public void taskExecutor(@Injectable WorkManager workManager) {
+    public void taskExecutor() {
+        WorkManager workManager = mock(WorkManager.class);
         DomibusWorkManagerTaskExecutor domibusWorkManagerTaskExecutor = webLogicTaskExecutorConfiguration.taskExecutor(workManager);
         Assertions.assertEquals(domibusWorkManagerTaskExecutor.workManager, workManager);
     }
 
     @Test
-    public void quartzTaskExecutor(@Injectable WorkManager workManager) {
+    public void quartzTaskExecutor() {
+        WorkManager workManager = mock(WorkManager.class);
         DomibusWorkManagerTaskExecutor domibusWorkManagerTaskExecutor = webLogicTaskExecutorConfiguration.quartzTaskExecutor(workManager);
         Assertions.assertEquals(domibusWorkManagerTaskExecutor.workManager, workManager);
     }
 
     @Test
-    public void mshTaskExecutor(@Injectable WorkManager workManager) {
+    public void mshTaskExecutor() {
+        WorkManager workManager = mock(WorkManager.class);
         DomibusWorkManagerTaskExecutor domibusWorkManagerTaskExecutor = webLogicTaskExecutorConfiguration.mshTaskExecutor(workManager);
         Assertions.assertEquals(domibusWorkManagerTaskExecutor.workManager, workManager);
     }

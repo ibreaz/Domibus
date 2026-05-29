@@ -2,10 +2,11 @@ package eu.domibus.core.message;
 
 import eu.domibus.api.model.*;
 import eu.domibus.messaging.MessageConstants;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.*;
 
@@ -17,284 +18,177 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 /**
  * @author Sebastian-Ion TINCU
  */
-@SuppressWarnings("ResultOfMethodCallIgnored")
-@ExtendWith(JMockitExtension.class)
+
+@ExtendWith(MockitoExtension.class)
 public class UserMessageDefaultServiceHelperTest {
 
     public static final String ORIGINAL_SENDER = "sender";
 
-    public static final String FINAL_RECIPIENT = "receiver";
+    // public static final String FINAL_RECIPIENT = "receiver"; // Unused
 
-    @Tested
+    @InjectMocks
     private UserMessageDefaultServiceHelper userMessageDefaultServiceHelper;
 
-    private String originalSender;
 
-    private String finalRecipient;
 
-    private String partyTo;
+    // private String partyTo; // Unused
 
+    @Mock
     private UserMessage userMessage;
 
-    private Set<MessageProperty> messageProperties = new HashSet<>();
+
 
 
     @Test
     public void getProperties_noMsgProps() {
-        givenUserMessage();
+        // given
+        org.mockito.Mockito.when(userMessage.getMessageProperties()).thenReturn(null);
 
+        // when
         Map<String, String> properties = userMessageDefaultServiceHelper.getProperties(userMessage);
 
-        new FullVerifications() {{}};
-
-        assertEquals( 0, properties.size());
+        // then
+        assertEquals(0, properties.size());
     }
 
     @Test
     public void getProperties_noMsgProps2() {
-        givenUserMessage();
-        givenMessageProperties();
+        // given
+        org.mockito.Mockito.when(userMessage.getMessageProperties()).thenReturn(new HashSet<>());
 
+        // when
         Map<String, String> properties = userMessageDefaultServiceHelper.getProperties(userMessage);
 
-        new FullVerifications() {{}};
-
-        assertEquals( 0, properties.size());
+        // then
+        assertEquals(0, properties.size());
     }
 
     @Test
     public void getProperties_null() {
-        givenNullUserMessage();
+        // given
+        UserMessage nullUserMessage = null;
 
-        Map<String, String> properties = userMessageDefaultServiceHelper.getProperties(userMessage);
+        // when
+        Map<String, String> properties = userMessageDefaultServiceHelper.getProperties(nullUserMessage);
 
-        new FullVerifications() {{}};
-
-        assertEquals( 0, properties.size());
+        // then
+        assertEquals(0, properties.size());
     }
 
     @Test
     public void getProperties() {
-        givenUserMessage();
-        givenMessageProperties();
-        givenProperties(
-                aProperty().withName("dummy").withValue("dummy").build(),
-                aProperty().withName(MessageConstants.FINAL_RECIPIENT).withValue("recipient").build(),
-                aProperty().withName(MessageConstants.ORIGINAL_SENDER).withValue(ORIGINAL_SENDER).build(),
-                aProperty().withName("another_dummy").withValue("another_dummy").build()
-        );
+        // given
+        Set<MessageProperty> props = new HashSet<>();
+        props.add(aProperty().withName("dummy").withValue("dummy").build());
+        props.add(aProperty().withName(MessageConstants.FINAL_RECIPIENT).withValue("recipient").build());
+        props.add(aProperty().withName(MessageConstants.ORIGINAL_SENDER).withValue(ORIGINAL_SENDER).build());
+        props.add(aProperty().withName("another_dummy").withValue("another_dummy").build());
+        org.mockito.Mockito.when(userMessage.getMessageProperties()).thenReturn(props);
 
+        // when
         Map<String, String> properties = userMessageDefaultServiceHelper.getProperties(userMessage);
 
-        new FullVerifications() {{}};
-
-        assertEquals( "dummy", properties.get("dummy"));
-        assertEquals( "recipient", properties.get(MessageConstants.FINAL_RECIPIENT));
-        assertEquals( ORIGINAL_SENDER, properties.get(MessageConstants.ORIGINAL_SENDER));
-        assertEquals( "another_dummy", properties.get("another_dummy"));
+        // then
+        assertEquals("dummy", properties.get("dummy"));
+        assertEquals("recipient", properties.get(MessageConstants.FINAL_RECIPIENT));
+        assertEquals(ORIGINAL_SENDER, properties.get(MessageConstants.ORIGINAL_SENDER));
+        assertEquals("another_dummy", properties.get("another_dummy"));
     }
 
     @Test
     public void returnsNullWhenRetrievingTheOriginalSenderAndTheUserMessageIsNull() {
-        givenNullUserMessage();
-
-        whenRetrievingTheOriginalSender();
-
-        thenOriginalSenderIsNull("The original sender should have been null when the user message is null");
+        // when
+        String result = userMessageDefaultServiceHelper.getOriginalSender(null);
+        // then
+        assertNull(result, "The original sender should have been null when the user message is null");
     }
 
     @Test
     public void returnsNullWhenRetrievingTheOriginalSenderForUserMessagesHavingNullMessageProperties() {
-        givenUserMessage();
-        givenNullMessageProperties();
-
-        whenRetrievingTheOriginalSender();
-
-        thenOriginalSenderIsNull("The original sender should have been null when the user message has null message properties holder");
+        org.mockito.Mockito.when(userMessage.getMessageProperties()).thenReturn(null);
+        String result = userMessageDefaultServiceHelper.getOriginalSender(userMessage);
+        assertNull(result, "The original sender should have been null when the user message has null message properties holder");
     }
 
     @Test
     public void returnsTheOriginalSenderPropertyValueIgnoringOtherPropertiesWhenRetrievingTheOriginalSenderForUserMessagesContainingTheCorrectProperty() {
-        givenUserMessage();
-        givenMessageProperties();
-        givenProperties(
-                aProperty().withName("dummy").withValue("dummy").build(),
-                aProperty().withName(MessageConstants.FINAL_RECIPIENT).withValue("recipient").build(),
-                aProperty().withName(MessageConstants.ORIGINAL_SENDER).withValue(ORIGINAL_SENDER).build(),
-                aProperty().withName("another_dummy").withValue("another_dummy").build()
-        );
-
-        whenRetrievingTheOriginalSender();
-
-        thenOriginalSenderIsEqualTo(ORIGINAL_SENDER, "The original sender should have been correctly set when the user message contains the original sender property");
+        Set<MessageProperty> props = new HashSet<>();
+        props.add(aProperty().withName("dummy").withValue("dummy").build());
+        props.add(aProperty().withName(MessageConstants.FINAL_RECIPIENT).withValue("recipient").build());
+        props.add(aProperty().withName(MessageConstants.ORIGINAL_SENDER).withValue(ORIGINAL_SENDER).build());
+        props.add(aProperty().withName("another_dummy").withValue("another_dummy").build());
+        org.mockito.Mockito.when(userMessage.getMessageProperties()).thenReturn(props);
+        String result = userMessageDefaultServiceHelper.getOriginalSender(userMessage);
+        assertEquals(ORIGINAL_SENDER, result, "The original sender should have been correctly set when the user message contains the original sender property");
     }
 
     @Test
     public void returnsNullWhenRetrievingTheFinalRecipientAndTheUserMessageIsNull() {
-        givenNullUserMessage();
-
-        whenRetrievingTheFinalRecipient();
-
-        thenFinalRecipientIsNull("The final recipient should have been null when the user message is null");
+        String result = userMessageDefaultServiceHelper.getFinalRecipientValue(null);
+        assertNull(result, "The final recipient should have been null when the user message is null");
     }
 
     @Test
     public void returnsNullWhenRetrievingTheFinalRecipientForUserMessagesHavingNullMessageProperties() {
-        givenUserMessage();
-//        givenNullMessageProperties();
-
-        whenRetrievingTheFinalRecipient();
-
-        thenFinalRecipientIsNull("The final recipient should have been null when the user message has null message properties holder");
+        org.mockito.Mockito.when(userMessage.getMessageProperties()).thenReturn(null);
+        String result = userMessageDefaultServiceHelper.getFinalRecipientValue(userMessage);
+        assertNull(result, "The final recipient should have been null when the user message has null message properties holder");
     }
 
     @Test
     public void returnsTheFinalRecipientPropertyValueIgnoringOtherPropertiesWhenRetrievingTheFinalRecipientForUserMessagesContainingTheCorrectProperty() {
-        givenUserMessage();
-        givenMessageProperties();
-        givenProperties(
-                aProperty().withName("dummy").withValue("dummy").build(),
-                aProperty().withName(MessageConstants.ORIGINAL_SENDER).withValue(ORIGINAL_SENDER).build(),
-                aProperty().withName(MessageConstants.FINAL_RECIPIENT).withValue("recipient").build(),
-                aProperty().withName("another_dummy").withValue("another_dummy").build()
-        );
-
-        whenRetrievingTheFinalRecipient();
-
-        thenFinalRecipientIsEqualTo("recipient", "The final recipient should have been correctly set when the user message contains the final recipient property");
+        Set<MessageProperty> props = new HashSet<>();
+        props.add(aProperty().withName("dummy").withValue("dummy").build());
+        props.add(aProperty().withName(MessageConstants.ORIGINAL_SENDER).withValue(ORIGINAL_SENDER).build());
+        props.add(aProperty().withName(MessageConstants.FINAL_RECIPIENT).withValue("recipient").build());
+        props.add(aProperty().withName("another_dummy").withValue("another_dummy").build());
+        org.mockito.Mockito.when(userMessage.getMessageProperties()).thenReturn(props);
+        String result = userMessageDefaultServiceHelper.getFinalRecipientValue(userMessage);
+        assertEquals("recipient", result, "The final recipient should have been correctly set when the user message contains the final recipient property");
     }
 
     @Test
     public void returnsNullWhenRetrievingTheReceivingPartyForUserMessagesHavingNoPartyIdentifiersForTheReceivingParty() {
-        givenUserMessage();
-        givenEmptyPartyIdentifiers();
-
-        whenRetrievingTheToParty();
-
-        assertNull( partyTo, "The receiving party should have been null when the user message has no party identifiers for the receiving party");
+        org.mockito.Mockito.when(userMessage.getPartyInfo()).thenReturn(null);
+        String result = userMessageDefaultServiceHelper.getPartyToValue(userMessage);
+        assertNull(result, "The receiving party should have been null when the user message has no party identifiers for the receiving party");
     }
 
     @Test
     public void returnsFirsFoundPartyIdentifierWhenRetrievingTheReceivingPartyForUserMessagesHavingMultiplePartyIdentifiersForTheReceivingParty() {
-        givenUserMessage();
-        givenPartyIdentifiers(
-                aPartyId().withValue("first").withType("type").build());
-
-        whenRetrievingTheToParty();
-
-        assertEquals( "first", partyTo, "The receiving party should have been found when the user message has party identifiers for the receiving party");
-    }
-
-    private void givenNullUserMessage() {
-        this.userMessage = null;
-    }
-
-    private void givenUserMessage() {
-        this.userMessage = new UserMessage();
-    }
-
-    private void givenNullMessageProperties() {
-        givenMessageProperties(null);
-    }
-
-    private void givenMessageProperties() {
-        givenMessageProperties(new HashSet<>());
-    }
-
-    private void givenMessageProperties(HashSet<MessageProperty> messageProperties) {
-        this.messageProperties = messageProperties;
-        this.userMessage.setMessageProperties(messageProperties);
-    }
-
-    private void givenProperties(MessageProperty... properties) {
-        givenProperties(Arrays.asList(properties));
-    }
-
-    private void givenProperties(Collection<MessageProperty> properties) {
-        messageProperties.addAll(properties);
-    }
-
-    private void givenEmptyPartyIdentifiers() {
-        givenPartyIdentifiers(null);
-    }
-
-    private void givenPartyIdentifiers(PartyId properties) {
-        To to = new To();
-        if(properties != null) {
-            to.setToPartyId(new PartyId());
-            to.getToPartyId().setType(properties.getType());
-            to.getToPartyId().setValue(properties.getValue());
-        }
-        PartyInfo partyInfo = new PartyInfo();
-        partyInfo.setTo(to);
-        userMessage.setPartyInfo(partyInfo);
+        PartyInfo partyInfo = org.mockito.Mockito.mock(PartyInfo.class);
+        To to = org.mockito.Mockito.mock(To.class);
+        PartyId partyId = aPartyId().withValue("first").withType("type").build();
+        org.mockito.Mockito.when(userMessage.getPartyInfo()).thenReturn(partyInfo);
+        org.mockito.Mockito.when(partyInfo.getTo()).thenReturn(to);
+        org.mockito.Mockito.when(to.getToPartyId()).thenReturn(partyId);
+        String result = userMessageDefaultServiceHelper.getPartyToValue(userMessage);
+        assertEquals("first", result, "The receiving party should have been found when the user message has party identifiers for the receiving party");
     }
 
 
-    private void whenRetrievingTheOriginalSender() {
-        originalSender = userMessageDefaultServiceHelper.getOriginalSender(userMessage);
-    }
-
-    private void whenRetrievingTheFinalRecipient() {
-        finalRecipient = userMessageDefaultServiceHelper.getFinalRecipientValue(userMessage);
-    }
-
-    private void whenRetrievingTheToParty() {
-        partyTo = userMessageDefaultServiceHelper.getPartyToValue(userMessage);
-    }
-
-    private void thenOriginalSenderIsNull(String message) {
-        thenOriginalSenderIsEqualTo(null, message);
-    }
-
-    private void thenOriginalSenderIsEqualTo(String expected, String message) {
-        assertEquals(expected, originalSender, message);
-    }
-
-    private void thenFinalRecipientIsNull(String message) {
-        thenFinalRecipientIsEqualTo(null, message);
-    }
-
-    private void thenFinalRecipientIsEqualTo(String expected, String message) {
-        assertEquals(expected, finalRecipient, message);
-    }
 
     @Test
-    public void getService(@Injectable UserMessage userMessage,
-                           @Injectable ServiceEntity service) {
-        String serviceValue = "my service";
-
-        new Expectations() {{
-
-            userMessage.getService();
-            result = service;
-
-            service.getValue();
-            result = serviceValue;
-        }};
-
+    public void getService() {
+        ServiceEntity service = org.mockito.Mockito.mock(ServiceEntity.class);
+        org.mockito.Mockito.when(userMessage.getService()).thenReturn(service);
+        org.mockito.Mockito.when(service.getValue()).thenReturn("my service");
         String value = userMessageDefaultServiceHelper.getService(userMessage);
-        assertEquals(serviceValue, value);
+        assertEquals("my service", value);
     }
 
     @Test
-    public void getAction(@Injectable UserMessage userMessage) {
-        String action = "my action";
-
-        new Expectations() {{
-            userMessage.getActionValue();
-            result = action;
-        }};
-
+    public void getAction() {
+        org.mockito.Mockito.when(userMessage.getActionValue()).thenReturn("my action");
         String value = userMessageDefaultServiceHelper.getAction(userMessage);
-        assertEquals(action, value);
+        assertEquals("my action", value);
     }
 
     public static final class PropertyBuilder {
 
         private String value;
         private String name;
-        private String type;
+
 
         private PropertyBuilder() {
         }
@@ -317,7 +211,7 @@ public class UserMessageDefaultServiceHelperTest {
             MessageProperty property = new MessageProperty();
             property.setValue(value);
             property.setName(name);
-            property.setType(type);
+            // property.setType(type); // Removed unused field
             return property;
         }
     }

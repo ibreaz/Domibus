@@ -1,17 +1,19 @@
 package eu.domibus.core.security;
 
 import eu.domibus.api.security.AuthenticationException;
-import eu.domibus.core.certificate.CertificateServiceImpl;
-import eu.domibus.core.certificate.revocation.CertificateRevocationCheckService;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Test;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.junit.jupiter.api.extension.ExtendWith;
+import static org.mockito.Mockito.*;
 
 import java.security.cert.X509Certificate;
 
 import static eu.domibus.core.certificate.CertificateTestUtils.loadCertificateFromJKSFile;
+import eu.domibus.core.certificate.CertificateServiceImpl;
+import eu.domibus.core.certificate.revocation.CertificateRevocationCheckService;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assertions;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 
@@ -19,11 +21,15 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
  * @author idragusa
  * @since 4.0
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class X509CertificateServiceImplTest {
 
-    @Injectable
+    @InjectMocks
+    X509CertificateServiceImpl securityX509CertificateServiceImpl;
+    @Mock
     private CertificateServiceImpl certificateService;
+    @Mock
+    CertificateRevocationCheckService certificateRevocationCheckService;
 
     private static final String RESOURCE_PATH = "src/test/resources/eu/domibus/ebms3/common/dao/DynamicDiscoveryPModeProviderTest/";
     private static final String TEST_KEYSTORE = "testkeystore.jks";
@@ -35,51 +41,31 @@ public class X509CertificateServiceImplTest {
     private static final String EXPIRED_KEYSTORE_PASSWORD = "test123";
 
 
-    @Tested
-    X509CertificateServiceImpl securityX509CertificateServiceImpl;
-
-    @Injectable
-    CertificateRevocationCheckService certificateRevocationCheckService;
-
     @Test
     public void verifyCertificateTest() {
         X509Certificate[] certificates = createCertificates(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, TEST_KEYSTORE_PASSWORD);
-        new Expectations(){{
-            certificateRevocationCheckService.isCertificateValid(certificates[0]);
-            result = true;
-            times = 1;
-        }};
+        when(certificateRevocationCheckService.isCertificateValid(certificates[0])).thenReturn(true);
 
         securityX509CertificateServiceImpl.validateClientX509Certificates(certificates);
-
-        new FullVerifications() {{}};
+        verify(certificateRevocationCheckService, times(1)).isCertificateValid(certificates[0]);
     }
 
     @Test
     void verifyCertificateRevokedTest() {
         X509Certificate[] certificates = createCertificates(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, TEST_KEYSTORE_PASSWORD);
-        new Expectations(){{
-            certificateRevocationCheckService.isCertificateValid(certificates[0]);
-            result = false;
-            times = 1;
-        }};
+        when(certificateRevocationCheckService.isCertificateValid(certificates[0])).thenReturn(false);
 
-        Assertions.assertThrows(AuthenticationException. class,
-        () -> securityX509CertificateServiceImpl.validateClientX509Certificates(certificates));
-
-        new FullVerifications() {{}};
+        Assertions.assertThrows(AuthenticationException.class,
+                () -> securityX509CertificateServiceImpl.validateClientX509Certificates(certificates));
+        verify(certificateRevocationCheckService, times(1)).isCertificateValid(certificates[0]);
     }
 
     @Test
     void verifyCertificateExpiredTest() {
         X509Certificate[] certificates = createCertificates(RESOURCE_PATH + EXPIRED_KEYSTORE, EXPIRED_ALIAS, EXPIRED_KEYSTORE_PASSWORD);
-        Assertions.assertThrows(AuthenticationException. class,
-        () -> securityX509CertificateServiceImpl.validateClientX509Certificates(certificates));
-
-        new Verifications() {{
-            certificateRevocationCheckService.isCertificateValid(certificates[0]);
-            times = 0;
-        }};
+        Assertions.assertThrows(AuthenticationException.class,
+                () -> securityX509CertificateServiceImpl.validateClientX509Certificates(certificates));
+        verify(certificateRevocationCheckService, never()).isCertificateValid(certificates[0]);
     }
 
     private X509Certificate[] createCertificates(String keystore_path, String alias, String password) {

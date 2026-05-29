@@ -11,10 +11,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
-
 import static org.mockito.Mockito.*;
 
 import jakarta.activation.DataHandler;
@@ -27,7 +27,9 @@ import java.util.*;
 /**
  * @author FERNANDES Henrique, GONCALVES Bruno
  */
-@ExtendWith(MockitoExtension.class) @MockitoSettings(strictness = Strictness.WARN) @SuppressWarnings("ResultOfMethodCallIgnored")
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
+@SuppressWarnings("ResultOfMethodCallIgnored")
 public class FSMessageTransformerTest {
 
     @Mock
@@ -166,8 +168,7 @@ public class FSMessageTransformerTest {
     @Test
     public void testTransformToFromToSubmission_NormalFlow() throws Exception {
         FSMessage fsMessage = buildMessage("testTransformToSubmissionNormalFlow_WithPayloadInfo_metadata.xml");
-        
-        // Mock the fileUtilExtService behavior
+        // Mockito: mock fileUtilExtService.sanitizeFileName(anyString) to return "content.xml"
         when(fileUtilExtService.sanitizeFileName(anyString())).thenReturn("content.xml");
 
         // perform the transformation to - from and back to submission
@@ -283,7 +284,7 @@ public class FSMessageTransformerTest {
         parties.add(fromParty);
         when(submission.getFromParties()).thenReturn(parties);
         when(submission.getFromRole()).thenReturn(INITIATOR_ROLE);
-        
+
         // Create a spy on fsMessageTransformer to verify method calls
         FSMessageTransformer spyTransformer = spy(fsMessageTransformer);
 
@@ -310,12 +311,8 @@ public class FSMessageTransformerTest {
 
     @Test
     public void validateFromPartyEmptyPartyId() {
-        // Create mock
         Submission.Party fromParty = mock(Submission.Party.class);
-        
-        // Set up the mock
         when(fromParty.getPartyId()).thenReturn(" ");
-        
         try {
             fsMessageTransformer.validateFromParty(fromParty, null);
             Assertions.fail();
@@ -326,6 +323,7 @@ public class FSMessageTransformerTest {
 
     @Test
     public void validateFromEmptyRole() {
+
         try {
             fsMessageTransformer.validateFromRole(" ");
             Assertions.fail();

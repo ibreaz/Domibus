@@ -1,45 +1,21 @@
 package eu.domibus.plugin.ws.jaxb;
 
-import eu.domibus.plugin.convert.StringToTemporalAccessorConverter;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
-import org.apache.commons.lang3.reflect.FieldUtils;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
 
 /**
  * @author Sebastian-Ion TINCU
  */
-@ExtendWith(JMockitExtension.class)
+
 public class TimeAdapterTest {
-
-    @Injectable
-    private StringToTemporalAccessorConverter converter;
-
-    @Tested(availableDuringSetup = true)
-    private TimeAdapter timeAdapter;
-
-    @BeforeEach
-    public void setup() throws IllegalAccessException {
-        FieldUtils.writeField(timeAdapter, "converter", converter, true);
-    }
+    private final TimeAdapter timeAdapter = new TimeAdapter();
 
     @Test
     public void testUnmarshall_returnsNullTimeForNullInputString() throws Exception {
         // GIVEN
         String input = null;
-        new Expectations() {{
-            converter.convert(input);
-            result = null;
-        }};
-
         // WHEN
         LocalTime result = timeAdapter.unmarshal(input);
 
@@ -47,24 +23,23 @@ public class TimeAdapterTest {
         Assertions.assertNull(result, "Should have returned null when unmarshalling a null input string");
     }
 
+
     @Test
-    public void testUnmarshall_returnsParsedTimeForNonNullInputString(@Injectable LocalTime parsedTime) throws Exception {
+    public void testUnmarshall_returnsParsedTimeForNonNullInputString() throws Exception {
         // GIVEN
         String input = "09:34:36";
-        new Expectations() {{
-            converter.convert(input);
-            result = parsedTime;
-        }};
+        LocalTime expectedTime = LocalTime.parse(input);
 
         // WHEN
         LocalTime result = timeAdapter.unmarshal(input);
 
         // THEN
-        Assertions.assertSame(parsedTime, result, "Should have returned the parsed time when unmarshalling a non-null input string");
+        Assertions.assertEquals(expectedTime, result, "Should have returned the parsed time when unmarshalling a non-null input string");
     }
 
+
     @Test
-    public void testMarshal_returnsNullFormattedTimeForNullInputTime() throws Exception {
+    public void testMarshal_returnsNullFormattedTimeForNullInputTime() {
         // GIVEN
         LocalTime input = null;
 
@@ -76,14 +51,12 @@ public class TimeAdapterTest {
     }
 
 
+
     @Test
-    public void testMarshall_returnsFormattedTimeForNonNullInputTime(@Injectable LocalTime input) throws Exception {
+    public void testMarshall_returnsFormattedTimeForNonNullInputTime() {
         // GIVEN
+        LocalTime input = LocalTime.of(9, 34, 36);
         String formattedTime = "09:34:36";
-        new Expectations() {{
-            input.format(DateTimeFormatter.ISO_TIME);
-            result = formattedTime;
-        }};
 
         // WHEN
         String result = timeAdapter.marshal(input);

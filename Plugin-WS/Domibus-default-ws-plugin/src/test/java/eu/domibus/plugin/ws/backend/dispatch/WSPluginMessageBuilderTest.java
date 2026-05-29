@@ -13,6 +13,7 @@ import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.eb
 import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.PartProperties;
 import eu.domibus.plugin.ws.webservice.ExtendedPartInfo;
 import eu.domibus.webservice.backend.generated.*;
+import jakarta.xml.bind.Marshaller;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
@@ -333,7 +334,7 @@ public class WSPluginMessageBuilderTest {
     public void createSOAPMessage() throws SOAPException, JAXBException {
         Mockito.when(xmlUtilExtService.getMessageFactorySoap12().createMessage()).thenReturn(soapMessage);
         Mockito.when(soapMessage.getSOAPBody()).thenReturn(soapBody);
-        javax.xml.bind.Marshaller marshaller = Mockito.mock(javax.xml.bind.Marshaller.class);
+        Marshaller marshaller = Mockito.mock(Marshaller.class);
         Mockito.when(jaxbContextWebserviceBackend.createMarshaller()).thenReturn(marshaller);
 
         wsPluginMessageBuilder.createSOAPMessage(sendSuccess, null);

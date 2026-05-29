@@ -1,14 +1,9 @@
 package eu.domibus.taskexecutor.wildfly;
 
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
-import eu.domibus.logging.DomibusLogger;
-import eu.domibus.logging.DomibusLoggerFactory;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Test;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.core.task.TaskRejectedException;
 
@@ -20,39 +15,44 @@ import java.util.concurrent.RejectedExecutionException;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import eu.domibus.logging.DomibusLogger;
+import eu.domibus.logging.DomibusLoggerFactory;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
 /**
  * @author Cosmin Baciu
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class DomibusWildFlyTaskExecutorTest {
-
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DomibusWildFlyTaskExecutorTest.class);
 
-    @Tested
+    @InjectMocks
     DomibusWildFlyTaskExecutor domibusWildFlyTaskExecutor;
 
+    @Mock
+    ManagedExecutorService managedExecutorService;
+
     @Test
-    public void testExecuteWithNoExecutorService(@Injectable Runnable task) {
-        Assertions.assertThrows(IllegalStateException. class,() -> domibusWildFlyTaskExecutor.execute(task));
+    public void testExecuteWithNoExecutorService() {
+        Runnable task = Mockito.mock(Runnable.class);
+        domibusWildFlyTaskExecutor.setExecutorService(null);
+        Assertions.assertThrows(IllegalStateException.class, () -> domibusWildFlyTaskExecutor.execute(task));
     }
 
     @Test
-    public void testExecuteWithWorkManager(final @Injectable Runnable task, final @Injectable ManagedExecutorService managedExecutorService) throws Exception {
+    public void testExecuteWithWorkManager() {
+        Runnable task = Mockito.mock(Runnable.class);
+        domibusWildFlyTaskExecutor.setExecutorService(managedExecutorService);
         domibusWildFlyTaskExecutor.execute(task);
-
-        new Verifications() {{
-            managedExecutorService.execute(task);
-            times = 1;
-        }};
+        Mockito.verify(managedExecutorService, Mockito.times(1)).execute(task);
     }
 
     @Test
-    public void testExecuteWithWorkManagerWhenExceptionsAreThrown(final @Injectable Runnable task, final @Injectable ManagedExecutorService managedExecutorService) throws Exception {
-        new Expectations() {{
-            managedExecutorService.execute(task);
-            result = new RejectedExecutionException();
-        }};
-
+    public void testExecuteWithWorkManagerWhenExceptionsAreThrown() {
+        Runnable task = Mockito.mock(Runnable.class);
+        domibusWildFlyTaskExecutor.setExecutorService(managedExecutorService);
+        Mockito.doThrow(new RejectedExecutionException()).when(managedExecutorService).execute(task);
         try {
             domibusWildFlyTaskExecutor.execute(task);
             fail("It should have thrown " + TaskRejectedException.class.getCanonicalName());
@@ -62,56 +62,34 @@ public class DomibusWildFlyTaskExecutorTest {
     }
 
     @Test
-    public void testExecuteWithStartTimeout(final @Injectable Runnable task) throws Exception {
-        new Expectations(domibusWildFlyTaskExecutor) {{
-            domibusWildFlyTaskExecutor.execute(task);
-            result = null;
-        }};
-
-        domibusWildFlyTaskExecutor.execute(task, 5);
-
-        new Verifications() {{
-            domibusWildFlyTaskExecutor.execute(task);
-            times = 1;
-        }};
-    }
-
-
-    @Test
-    public void testSubmitRunnable(final @Injectable Runnable task, final @Injectable FutureTask futureTask,
-                                   final @Injectable ManagedExecutorService managedExecutorService) throws Exception {
-        new Expectations(domibusWildFlyTaskExecutor) {{
-            domibusWildFlyTaskExecutor.execute(withAny(futureTask));
-            result = null;
-        }};
-
-        domibusWildFlyTaskExecutor.submit(task);
-
-        new Verifications() {{
-            domibusWildFlyTaskExecutor.execute(withAny(futureTask));
-            times = 1;
-        }};
+    public void testExecuteWithStartTimeout() {
+        Runnable task = Mockito.mock(Runnable.class);
+        DomibusWildFlyTaskExecutor spyExecutor = Mockito.spy(domibusWildFlyTaskExecutor);
+        Mockito.doNothing().when(spyExecutor).execute(task);
+        spyExecutor.execute(task, 5);
+        Mockito.verify(spyExecutor, Mockito.times(1)).execute(task);
     }
 
     @Test
-    public void testSubmitCallable(final @Injectable Runnable task, final @Injectable Callable callable,
-                                   final @Injectable ManagedExecutorService managedExecutorService) throws Exception {
-        new Expectations(domibusWildFlyTaskExecutor) {{
-            domibusWildFlyTaskExecutor.execute(withAny(new FutureTask<>(callable)));
-            result = null;
-        }};
-
-        domibusWildFlyTaskExecutor.submit(callable);
-
-        new Verifications() {{
-            domibusWildFlyTaskExecutor.execute(withAny(new FutureTask<>(callable)));
-            times = 1;
-        }};
+    public void testSubmitRunnable() {
+        Runnable task = Mockito.mock(Runnable.class);
+        DomibusWildFlyTaskExecutor spyExecutor = Mockito.spy(domibusWildFlyTaskExecutor);
+        spyExecutor.setExecutorService(managedExecutorService);
+        spyExecutor.submit(task);
+        Mockito.verify(managedExecutorService, Mockito.times(1)).execute(Mockito.any(FutureTask.class));
     }
 
     @Test
-    public void testPrefersShortLivedTasks() throws Exception {
+    public void testSubmitCallable() {
+        Callable<?> callable = Mockito.mock(Callable.class);
+        DomibusWildFlyTaskExecutor spyExecutor = Mockito.spy(domibusWildFlyTaskExecutor);
+        spyExecutor.setExecutorService(managedExecutorService);
+        spyExecutor.submit(callable);
+        Mockito.verify(managedExecutorService, Mockito.times(1)).execute(Mockito.any(FutureTask.class));
+    }
+
+    @Test
+    public void testPrefersShortLivedTasks() {
         assertTrue(domibusWildFlyTaskExecutor.prefersShortLivedTasks());
     }
-
 }

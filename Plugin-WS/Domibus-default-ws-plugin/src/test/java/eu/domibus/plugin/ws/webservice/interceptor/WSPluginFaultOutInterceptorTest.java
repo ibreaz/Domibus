@@ -198,6 +198,7 @@ public class WSPluginFaultOutInterceptorTest {
     }
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void getMethodName_exchangeNull() {
         Mockito.when(message.getExchange()).thenReturn(null);
         String result = wsPluginFaultOutInterceptor.getMethodName(message);

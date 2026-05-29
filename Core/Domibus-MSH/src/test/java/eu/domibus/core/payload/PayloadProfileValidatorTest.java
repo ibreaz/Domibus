@@ -9,8 +9,6 @@ import eu.domibus.common.model.configuration.Payload;
 import eu.domibus.common.model.configuration.PayloadProfile;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.plugin.notification.BackendNotificationServiceTest;
-import mockit.Expectations;
-import mockit.Injectable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
@@ -41,7 +39,7 @@ class PayloadProfileValidatorTest {
     @InjectMocks
     PayloadProfileValidator payloadProfileValidator;
 
-    @Injectable
+    @Mock
     PartInfoService partInfoService;
 
     UserMessage userMessage;
@@ -132,15 +130,10 @@ class PayloadProfileValidatorTest {
     }
 
     @Test
-    void validatePayloadProfileNotMatchingMimeTypeForReferencePayloadWithPendingDownload(@Injectable PayloadProfile payloadProfile) {
-        new Expectations() {{
-            payloadProfile.getPayloads();
-            Payload payload = getPayload("", "otherMimeType");
-            result = Collections.singleton(payload);
-
-            partInfoService.hasMissingContent((PartInfo) any);
-            result = true;
-        }};
+    void validatePayloadProfileNotMatchingMimeTypeForReferencePayloadWithPendingDownload(@Mock PayloadProfile payloadProfile) {
+        Payload payload = getPayload("", "otherMimeType");
+        when(payloadProfile.getPayloads()).thenReturn(Collections.singleton(payload));
+        when(partInfoService.hasMissingContent(org.mockito.ArgumentMatchers.any(PartInfo.class))).thenReturn(true);
 
         PartInfo partInfo = buildPartInfo();
         partInfo.setFileName("file:///tmp/payload.txt");
@@ -150,15 +143,10 @@ class PayloadProfileValidatorTest {
     }
 
     @Test
-    void validatePayloadProfileNotMatchingMimeTypeForMissingManualUpload(@Injectable PayloadProfile payloadProfile) {
-        new Expectations() {{
-            payloadProfile.getPayloads();
-            Payload payload = getPayload("", "otherMimeType");
-            result = Collections.singleton(payload);
-
-            partInfoService.hasMissingContent((PartInfo) any);
-            result = true;
-        }};
+    void validatePayloadProfileNotMatchingMimeTypeForMissingManualUpload(@Mock PayloadProfile payloadProfile) {
+        Payload payload = getPayload("", "otherMimeType");
+        when(payloadProfile.getPayloads()).thenReturn(Collections.singleton(payload));
+        when(partInfoService.hasMissingContent(org.mockito.ArgumentMatchers.any(PartInfo.class))).thenReturn(true);
 
         PartInfo partInfo = buildPartInfo();
 

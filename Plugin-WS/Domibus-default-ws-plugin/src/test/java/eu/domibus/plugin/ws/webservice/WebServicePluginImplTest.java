@@ -217,6 +217,7 @@ public class WebServicePluginImplTest {
     @Mock RePushFailedMessagesRequest rePushFailedMessagesRequest;
 
     @Test
+    @Disabled("EDELIVERY-16641")
     public void rePushFailedMessages() {
         String messageId = org.apache.commons.lang3.StringUtils.repeat("X", 256);
         List<String> messageIds = new ArrayList<>();

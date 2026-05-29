@@ -10,6 +10,7 @@ import eu.domibus.api.pki.SecurityProfileService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.xml.XMLUtil;
 import eu.domibus.core.ebms3.SoapElementsExtractorUtilImpl;
+import jakarta.xml.soap.SOAPHeader;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Assertions;
@@ -599,7 +600,7 @@ public class MessageUtilTest {
         when(domibusDomUtil.getFirstChild(receiptNode, NON_REPUDIATION_INFORMATION)).thenReturn(nonRepudiationInformationNode);
         when(messageUtil.nodeToString(nonRepudiationInformationNode)).thenThrow(new TransformerException("Error when transform Node to String"));
 
-        Assertions.assertThrows(javax.xml.soap.SOAPException.class, () -> messageUtil.getNonRepudiationInformationFromReceipt(receiptNode));
+        Assertions.assertThrows(SOAPException.class, () -> messageUtil.getNonRepudiationInformationFromReceipt(receiptNode));
     }
 
     @Test
@@ -630,7 +631,7 @@ public class MessageUtilTest {
         when(domibusDomUtil.getFirstChild(receiptNode, USER_MESSAGE)).thenReturn(userMessageNode);
         when(messageUtil.nodeToString(userMessageNode)).thenThrow(new TransformerException("Error when transform Node to String"));
 
-        Assertions.assertThrows(javax.xml.soap.SOAPException.class, () -> messageUtil.getUserMessageFromReceipt(receiptNode));
+        Assertions.assertThrows(SOAPException.class, () -> messageUtil.getUserMessageFromReceipt(receiptNode));
     }
 
     @Test

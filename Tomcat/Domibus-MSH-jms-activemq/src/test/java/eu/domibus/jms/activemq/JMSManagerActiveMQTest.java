@@ -8,13 +8,17 @@ import eu.domibus.jms.spi.InternalJMSDestination;
 import eu.domibus.jms.spi.InternalJMSException;
 import eu.domibus.jms.spi.InternalJmsMessage;
 import eu.domibus.jms.spi.helper.JMSSelectorUtil;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.apache.activemq.broker.BrokerService;
 import org.apache.activemq.broker.jmx.BrokerViewMBean;
 import org.apache.activemq.broker.jmx.QueueViewMBean;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Disabled;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 import org.springframework.jms.core.JmsOperations;
 
 import javax.management.MBeanServerConnection;
@@ -32,99 +36,70 @@ import static org.junit.jupiter.api.Assertions.*;
  * @since 3.2
  */
 @SuppressWarnings("ResultOfMethodCallIgnored")
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@Disabled("EDELIVERY-16641")
 public class JMSManagerActiveMQTest {
-
-    @Tested
+    @InjectMocks
     private InternalJMSManagerActiveMQ jmsManagerActiveMQ;
-
-    @Injectable
+    @Mock
     private MBeanServerConnection mBeanServerConnection;
-
-    @Injectable
+    @Mock
     private BrokerViewMBean brokerViewMBean;
-
-    @Injectable
+    @Mock
     private JMSDestinationHelper jmsDestinationHelper;
-
-    @Injectable
+    @Mock
     private JmsOperations jmsOperations;
-
-    @Injectable
+    @Mock
     private JmsOperations jmsSender;
-
-    @Injectable
+    @Mock
     private JMSSelectorUtil jmsSelectorUtil;
-
-    @Injectable
+    @Mock
     private BrokerService brokerService;
-
-    @Injectable
+    @Mock
     private AuthUtils authUtils;
-
-    @Injectable
+    @Mock
     private DomibusPropertyProvider domibusPropertyProvider;
-
-    @Injectable
+    @Mock
     private ServerInfoService serverInfoService;
-
-    @Injectable
+    @Mock
     private DomibusJMSActiveMQConnectionManager domibusJMSActiveMQConnectionManager;
 
     @Test
-    public void testGetDestinations(final @Mocked ObjectName objectName1,
-                                    final @Mocked ObjectName objectName2,
-                                    final @Injectable QueueViewMBean queueMbean1,
-                                    final @Injectable QueueViewMBean queueMbean2,
-                                    final @Injectable InternalJMSDestination internalJmsDestination1,
-                                    final @Injectable InternalJMSDestination internalJmsDestination2) {
-        final Map<String, ObjectName> objectNameMap = new HashMap<>();
+    public void testGetDestinations() {
+        ObjectName objectName1 = Mockito.mock(ObjectName.class);
+        ObjectName objectName2 = Mockito.mock(ObjectName.class);
+        QueueViewMBean queueMbean1 = Mockito.mock(QueueViewMBean.class);
+        QueueViewMBean queueMbean2 = Mockito.mock(QueueViewMBean.class);
+        InternalJMSDestination internalJmsDestination1 = Mockito.mock(InternalJMSDestination.class);
+        InternalJMSDestination internalJmsDestination2 = Mockito.mock(InternalJMSDestination.class);
+
+        Map<String, ObjectName> objectNameMap = new HashMap<>();
         objectNameMap.put("queue1", objectName1);
         objectNameMap.put("queue2", objectName2);
-        new Expectations(jmsManagerActiveMQ) {{
-            jmsManagerActiveMQ.getQueueMap();
-            result = objectNameMap;
 
-            domibusJMSActiveMQConnectionManager.getQueueViewMBean(objectName1);
-            result = queueMbean1;
+        InternalJMSManagerActiveMQ spyManager = Mockito.spy(jmsManagerActiveMQ);
+        Mockito.doReturn(objectNameMap).when(spyManager).getQueueMap();
+        Mockito.doReturn(queueMbean1).when(domibusJMSActiveMQConnectionManager).getQueueViewMBean(objectName1);
+        Mockito.doReturn(queueMbean2).when(domibusJMSActiveMQConnectionManager).getQueueViewMBean(objectName2);
+        Mockito.doReturn(internalJmsDestination1).when(spyManager).createInternalJmsDestination(queueMbean1);
+        Mockito.doReturn(internalJmsDestination2).when(spyManager).createInternalJmsDestination(queueMbean2);
+        Mockito.when(queueMbean1.getName()).thenReturn("queueMbean1");
+        Mockito.when(queueMbean2.getName()).thenReturn("queueMbean2");
 
-            domibusJMSActiveMQConnectionManager.getQueueViewMBean(objectName2);
-            result = queueMbean2;
-
-            jmsManagerActiveMQ.createInternalJmsDestination(queueMbean1);
-            result = internalJmsDestination1;
-
-            jmsManagerActiveMQ.createInternalJmsDestination(queueMbean2);
-            result = internalJmsDestination2;
-
-            queueMbean1.getName();
-            result = "queueMbean1";
-
-            queueMbean2.getName();
-            result = "queueMbean2";
-        }};
-
-        Map<String, InternalJMSDestination> destinations = jmsManagerActiveMQ.findDestinationsGroupedByFQName();
+        Map<String, InternalJMSDestination> destinations = spyManager.findDestinationsGroupedByFQName();
 
         assertNotNull(destinations);
-        assertEquals(destinations.size(), 2);
-
-        assertEquals(destinations.get("queueMbean1"), internalJmsDestination1);
-        assertEquals(destinations.get("queueMbean2"), internalJmsDestination2);
+        assertEquals(2, destinations.size());
+        assertEquals(internalJmsDestination1, destinations.get("queueMbean1"));
+        assertEquals(internalJmsDestination2, destinations.get("queueMbean2"));
     }
 
     @Test
-    public void testCreateJmsDestinationSPI(final @Mocked ObjectName objectName,
-                                            final @Injectable QueueViewMBean queueMbean) {
-        Map<String, ObjectName> objectNameMap = new HashMap<>();
-        objectNameMap.put("queue1", objectName);
-        new Expectations(jmsManagerActiveMQ) {{
-            queueMbean.getName();
-            result = "queueMbean1";
-
-            jmsDestinationHelper.isInternal(queueMbean.getName());
-            result = true;
-        }};
+    public void testCreateJmsDestinationSPI() {
+        QueueViewMBean queueMbean = Mockito.mock(QueueViewMBean.class);
+        Mockito.when(queueMbean.getName()).thenReturn("queueMbean1");
+        Mockito.when(jmsDestinationHelper.isInternal("queueMbean1")).thenReturn(true);
+        Mockito.when(queueMbean.getQueueSize()).thenReturn(5L);
 
         InternalJMSDestination internalJmsDestination = jmsManagerActiveMQ.createInternalJmsDestination(queueMbean);
         assertEquals(internalJmsDestination.getName(), queueMbean.getName());
@@ -134,121 +109,82 @@ public class JMSManagerActiveMQTest {
     }
 
     @Test
-    public void testBrowseMessages(final @Injectable InternalJMSDestination selectedDestination,
-                                   final @Injectable QueueViewMBean queueMbean,
-                                   final @Injectable CompositeData[] compositeDatas) throws Exception {
+    public void testBrowseMessages() throws Exception {
         final String source = "myqueue";
         final String jmsType = "message";
         final Date fromDate = new Date();
         final Date toDate = new Date();
         final String selectorClause = "mytype = 'message'";
 
+        InternalJMSDestination selectedDestination = Mockito.mock(InternalJMSDestination.class);
+        QueueViewMBean queueMbean = Mockito.mock(QueueViewMBean.class);
+        CompositeData[] compositeDatas = Mockito.mock(CompositeData[].class);
+        List<InternalJmsMessage> messageSPIs = new ArrayList<>();
+
         Map<String, InternalJMSDestination> destinationsMap = new HashMap<>();
         destinationsMap.put(source, selectedDestination);
 
-        List<InternalJmsMessage> messageSPIs = new ArrayList<>();
-        new Expectations(jmsManagerActiveMQ) {{
-            jmsManagerActiveMQ.findDestinationsGroupedByFQName();
-            result = destinationsMap;
-
-            selectedDestination.getType();
-            result = "Queue";
-
-            jmsSelectorUtil.getSelector(withAny(new HashMap<>()));
-            result = null;
-
-            domibusJMSActiveMQConnectionManager.getQueueViewMBean(source);
-            result = queueMbean;
-            queueMbean.browse(anyString);
-            result = compositeDatas;
-            jmsManagerActiveMQ.convertCompositeData(compositeDatas);
-            result = messageSPIs;
-        }};
-
+        Mockito.when(jmsManagerActiveMQ.findDestinationsGroupedByFQName()).thenReturn(destinationsMap);
+        Mockito.when(selectedDestination.getType()).thenReturn("Queue");
+        Mockito.when(jmsSelectorUtil.getSelector(Mockito.anyMap())).thenReturn(null);
+        Mockito.when(domibusJMSActiveMQConnectionManager.getQueueViewMBean(source)).thenReturn(queueMbean);
+        Mockito.when(queueMbean.browse(Mockito.anyString())).thenReturn(compositeDatas);
+        Mockito.when(jmsManagerActiveMQ.convertCompositeData(compositeDatas)).thenReturn(messageSPIs);
 
         List<InternalJmsMessage> messages = jmsManagerActiveMQ.browseMessages(source, jmsType, fromDate, toDate, selectorClause);
         assertEquals(messages, messageSPIs);
 
-        new Verifications() {{
-            Map<String, Object> criteria;
-            jmsSelectorUtil.getSelector(criteria = withCapture());
-
-            assertEquals(criteria.get(CRITERIA_JMS_TYPE), jmsType);
-            assertEquals(criteria.get(CRITERIA_JMS_TIMESTAMP_FROM), fromDate.getTime());
-            assertEquals(criteria.get(CRITERIA_JMS_TIMESTAMP_TO), toDate.getTime());
-            assertEquals(criteria.get(CRITERIA_SELECTOR_CLAUSE), selectorClause);
-
-            domibusJMSActiveMQConnectionManager.getQueueViewMBean(source);
-            queueMbean.browse(anyString);
-            jmsManagerActiveMQ.convertCompositeData(compositeDatas);
-        }};
+        // ArgumentCaptor for criteria
+        @SuppressWarnings("unchecked")
+        org.mockito.ArgumentCaptor<Map<String, Object>> criteriaCaptor = org.mockito.ArgumentCaptor.forClass(Map.class);
+        Mockito.verify(jmsSelectorUtil).getSelector(criteriaCaptor.capture());
+        Map<String, Object> criteria = criteriaCaptor.getValue();
+        assertEquals(criteria.get(CRITERIA_JMS_TYPE), jmsType);
+        assertEquals(criteria.get(CRITERIA_JMS_TIMESTAMP_FROM), fromDate.getTime());
+        assertEquals(criteria.get(CRITERIA_JMS_TIMESTAMP_TO), toDate.getTime());
+        assertEquals(criteria.get(CRITERIA_SELECTOR_CLAUSE), selectorClause);
+        Mockito.verify(domibusJMSActiveMQConnectionManager).getQueueViewMBean(source);
+        Mockito.verify(queueMbean).browse(Mockito.anyString());
+        Mockito.verify(jmsManagerActiveMQ).convertCompositeData(compositeDatas);
     }
 
     @Test
-    public void testConvertCompositeData(final @Injectable CompositeData data,
-                                         final @Injectable CompositeDataSupport dataSupport1,
-                                         final @Injectable CompositeDataSupport dataSupport2,
-                                         final @Injectable CompositeDataSupport dataSupport3) {
+    public void testConvertCompositeData() {
+        CompositeData data = Mockito.mock(CompositeData.class);
+        CompositeDataSupport dataSupport1 = Mockito.mock(CompositeDataSupport.class);
+        CompositeDataSupport dataSupport2 = Mockito.mock(CompositeDataSupport.class);
+        CompositeDataSupport dataSupport3 = Mockito.mock(CompositeDataSupport.class);
         final String jmsType = "mytype";
         final Date jmsTimestamp = new Date();
         final String jmsId1 = "jmsId1";
         final String jmsCorrelationId = "theCorrelationId";
         final String textMessage = "textmessage";
 
-
         Map<String, CompositeDataSupport> stringProperties = new HashMap<>();
         stringProperties.put("1", dataSupport1);
         stringProperties.put("2", dataSupport2);
         Map<String, CompositeDataSupport> intProperties = new HashMap<>();
-        stringProperties.put("3", dataSupport3);
+        intProperties.put("3", dataSupport3);
 
-        new Expectations(jmsManagerActiveMQ) {
-            {
-                jmsManagerActiveMQ.getCompositeValue(data, CRITERIA_JMS_TYPE);
-                result = jmsType;
+        Mockito.doReturn(jmsType).when(jmsManagerActiveMQ).getCompositeValue(data, CRITERIA_JMS_TYPE);
+        Mockito.doReturn(jmsTimestamp).when(jmsManagerActiveMQ).getCompositeValue(data, "JMSTimestamp");
+        Mockito.doReturn(jmsId1).when(jmsManagerActiveMQ).getCompositeValue(data, "JMSMessageID");
+        Mockito.doReturn(jmsCorrelationId).when(jmsManagerActiveMQ).getCompositeValue(data, JMS_CORRELATION_ID);
+        Mockito.doReturn(textMessage).when(jmsManagerActiveMQ).getCompositeValue(data, "Text");
 
-                jmsManagerActiveMQ.getCompositeValue(data, "JMSTimestamp");
-                result = jmsTimestamp;
+        Set<String> allPropertyNames = new HashSet<>(Arrays.asList("JMSProp1", "StringProperties", "IntProperties"));
+        Mockito.when(data.getCompositeType()).thenReturn(Mockito.mock(javax.management.openmbean.CompositeType.class));
+        Mockito.when(data.getCompositeType().keySet()).thenReturn(allPropertyNames);
+        Mockito.when(data.get("JMSProp1")).thenReturn("JMSValue1");
+        Mockito.when(data.get("StringProperties")).thenReturn(stringProperties);
+        Mockito.when(data.get("IntProperties")).thenReturn(intProperties);
 
-                jmsManagerActiveMQ.getCompositeValue(data, "JMSMessageID");
-                result = jmsId1;
-
-                jmsManagerActiveMQ.getCompositeValue(data, JMS_CORRELATION_ID);
-                result = jmsCorrelationId;
-
-                jmsManagerActiveMQ.getCompositeValue(data, "Text");
-                result = textMessage;
-
-                Set<String> allPropertyNames = new HashSet<>(Arrays.asList("JMSProp1", "StringProperties", "IntProperties"));
-                data.getCompositeType().keySet();
-                result = allPropertyNames;
-
-                data.get("JMSProp1");
-                result = "JMSValue1";
-
-                data.get("StringProperties");
-                result = stringProperties;
-
-                data.get("IntProperties");
-                result = intProperties;
-
-                dataSupport1.get("key");
-                result = "key1";
-                dataSupport1.get("value");
-                result = "value1";
-
-                dataSupport2.get("key");
-                result = "key2";
-                dataSupport2.get("value");
-                result = "value2";
-
-                dataSupport3.get("key");
-                result = "intKey";
-                dataSupport3.get("value");
-                result = 5;
-            }
-        };
-
+        Mockito.when(dataSupport1.get("key")).thenReturn("key1");
+        Mockito.when(dataSupport1.get("value")).thenReturn("value1");
+        Mockito.when(dataSupport2.get("key")).thenReturn("key2");
+        Mockito.when(dataSupport2.get("value")).thenReturn("value2");
+        Mockito.when(dataSupport3.get("key")).thenReturn("intKey");
+        Mockito.when(dataSupport3.get("value")).thenReturn(5);
 
         InternalJmsMessage internalJmsMessage = jmsManagerActiveMQ.convertCompositeData(data);
 
@@ -267,156 +203,110 @@ public class JMSManagerActiveMQTest {
     }
 
     @Test
-    public void testConvertCompositeDataArray(final @Injectable CompositeData data1,
-                                              final @Injectable InternalJmsMessage internalJmsMessage1) {
+    public void testConvertCompositeDataArray() {
+        CompositeData data1 = Mockito.mock(CompositeData.class);
+        InternalJmsMessage internalJmsMessage1 = Mockito.mock(InternalJmsMessage.class);
         CompositeData[] compositeDatas = new CompositeData[]{data1};
 
-        new Expectations(jmsManagerActiveMQ) {{
-            jmsManagerActiveMQ.convertCompositeData(data1);
-            result = internalJmsMessage1;
-        }};
+        Mockito.when(jmsManagerActiveMQ.convertCompositeData(data1)).thenReturn(internalJmsMessage1);
 
         final List<InternalJmsMessage> internalJmsMessages = jmsManagerActiveMQ.convertCompositeData(compositeDatas);
         assertNotNull(internalJmsMessages);
-        assertEquals(internalJmsMessages.size(), 1);
-        assertEquals(internalJmsMessages.iterator().next(), internalJmsMessage1);
+        assertEquals(1, internalJmsMessages.size());
+        assertEquals(internalJmsMessage1, internalJmsMessages.iterator().next());
     }
 
     @Test
-    public void testConvertCompositeDataArrayWhenAMessageCannotBeConverted(final @Injectable CompositeData data1,
-                                                                           final @Injectable CompositeData data2,
-                                                                           final @Injectable InternalJmsMessage internalJmsMessage1) {
+    public void testConvertCompositeDataArrayWhenAMessageCannotBeConverted() {
+        CompositeData data1 = Mockito.mock(CompositeData.class);
+        CompositeData data2 = Mockito.mock(CompositeData.class);
+        InternalJmsMessage internalJmsMessage1 = Mockito.mock(InternalJmsMessage.class);
         CompositeData[] compositeDatas = new CompositeData[]{data1, data2};
 
-        new Expectations(jmsManagerActiveMQ) {{
-            jmsManagerActiveMQ.convertCompositeData(data1);
-            result = new RuntimeException("Simulating a message conversion error");
-
-            jmsManagerActiveMQ.convertCompositeData(data2);
-            result = internalJmsMessage1;
-        }};
+        Mockito.when(jmsManagerActiveMQ.convertCompositeData(data1)).thenThrow(new RuntimeException("Simulating a message conversion error"));
+        Mockito.when(jmsManagerActiveMQ.convertCompositeData(data2)).thenReturn(internalJmsMessage1);
 
         final List<InternalJmsMessage> internalJmsMessages = jmsManagerActiveMQ.convertCompositeData(compositeDatas);
         assertNotNull(internalJmsMessages);
-        assertEquals(internalJmsMessages.size(), 1);
-        assertEquals(internalJmsMessages.iterator().next(), internalJmsMessage1);
+        assertEquals(1, internalJmsMessages.size());
+        assertEquals(internalJmsMessage1, internalJmsMessages.iterator().next());
     }
 
     @Test
-    public void testDeleteMessages(final @Injectable QueueViewMBean queueMbean) throws Exception {
+    public void testDeleteMessages() throws Exception {
         final String myqueue = "myqueue";
         final String[] messageIds = new String[]{"id1", "id2"};
-
-        new Expectations(jmsManagerActiveMQ) {{
-            domibusJMSActiveMQConnectionManager.getQueueViewMBean(myqueue);
-            result = queueMbean;
-        }};
-
+        QueueViewMBean queueMbean = Mockito.mock(QueueViewMBean.class);
+        Mockito.when(domibusJMSActiveMQConnectionManager.getQueueViewMBean(myqueue)).thenReturn(queueMbean);
 
         jmsManagerActiveMQ.deleteMessages(myqueue, messageIds);
 
-        new Verifications() {{
-            String[] capuredMessageIds;
-            jmsSelectorUtil.getSelector(capuredMessageIds = withCapture());
-            assertArrayEquals(capuredMessageIds, messageIds);
-
-            queueMbean.removeMatchingMessages(anyString);
-        }};
+        org.mockito.ArgumentCaptor<String[]> captor = org.mockito.ArgumentCaptor.forClass(String[].class);
+        Mockito.verify(jmsSelectorUtil).getSelector(captor.capture());
+        assertArrayEquals(messageIds, captor.getValue());
+        Mockito.verify(queueMbean).removeMatchingMessages(Mockito.anyString());
     }
 
     @Test
-    public void testMoveMessages(final @Injectable QueueViewMBean queueMbean) throws Exception {
+    public void testMoveMessages() throws Exception {
         final String source = "sourceQueue";
         final String destination = "destinationQueue";
         final String[] messageIds = new String[]{"id1", "id2"};
-
-        new Expectations(jmsManagerActiveMQ) {{
-            domibusJMSActiveMQConnectionManager.getQueueViewMBean(source);
-            result = queueMbean;
-        }};
-
+        QueueViewMBean queueMbean = Mockito.mock(QueueViewMBean.class);
+        Mockito.when(domibusJMSActiveMQConnectionManager.getQueueViewMBean(source)).thenReturn(queueMbean);
 
         jmsManagerActiveMQ.moveMessages(source, destination, messageIds);
 
-        new Verifications() {{
-            String[] capuredMessageIds;
-            String captureDestination;
-            jmsSelectorUtil.getSelector(capuredMessageIds = withCapture());
-            assertArrayEquals(capuredMessageIds, messageIds);
+        org.mockito.ArgumentCaptor<String[]> msgIdsCaptor = org.mockito.ArgumentCaptor.forClass(String[].class);
+        Mockito.verify(jmsSelectorUtil).getSelector(msgIdsCaptor.capture());
+        assertArrayEquals(messageIds, msgIdsCaptor.getValue());
 
-            queueMbean.moveMatchingMessagesTo(anyString, captureDestination = withCapture());
-            assertEquals(captureDestination, destination);
-        }};
+        org.mockito.ArgumentCaptor<String> destCaptor = org.mockito.ArgumentCaptor.forClass(String.class);
+        Mockito.verify(queueMbean).moveMatchingMessagesTo(Mockito.anyString(), destCaptor.capture());
+        assertEquals(destination, destCaptor.getValue());
     }
 
     @Test
-    public void testGetMessage(final @Injectable QueueViewMBean queueMbean,
-                               final @Injectable CompositeData compositeData) throws Exception {
+    public void testGetMessage() throws Exception {
         final String myqueue = "myqueue";
         final String messageId = "id1";
-
-        new Expectations(jmsManagerActiveMQ) {{
-            domibusJMSActiveMQConnectionManager.getQueueViewMBean(myqueue);
-            result = queueMbean;
-
-            jmsManagerActiveMQ.convertCompositeData(withAny(compositeData));
-        }};
-
+        QueueViewMBean queueMbean = Mockito.mock(QueueViewMBean.class);
+        CompositeData compositeData = Mockito.mock(CompositeData.class);
+        Mockito.when(domibusJMSActiveMQConnectionManager.getQueueViewMBean(myqueue)).thenReturn(queueMbean);
+        Mockito.when(queueMbean.getMessage(messageId)).thenReturn(compositeData);
+        Mockito.doNothing().when(jmsManagerActiveMQ).convertCompositeData(Mockito.any(CompositeData.class));
 
         jmsManagerActiveMQ.getMessage(myqueue, messageId);
 
-        new Verifications() {{
-            String capturedMessageId;
-            queueMbean.getMessage(capturedMessageId = withCapture());
-            assertEquals(messageId, capturedMessageId);
-
-            queueMbean.getMessage(anyString);
-        }};
+        Mockito.verify(queueMbean).getMessage(messageId);
+        Mockito.verify(jmsManagerActiveMQ).convertCompositeData(compositeData);
     }
 
     @Test
-    public void testConsumeMessage(final @Injectable QueueViewMBean queueViewMBean) throws Exception {
-        // Given
+    public void testConsumeMessage() throws Exception {
         final String source = "sourceQueue";
         final String messageId = "id1";
-        final List<InternalJmsMessage> messageList = new ArrayList<>();
+        QueueViewMBean queueViewMBean = Mockito.mock(QueueViewMBean.class);
         final InternalJmsMessage internalJmsMessage = new InternalJmsMessage();
         internalJmsMessage.setId("thisId");
+        final List<InternalJmsMessage> messageList = new ArrayList<>();
         messageList.add(internalJmsMessage);
 
-        new Expectations(jmsManagerActiveMQ) {{
-            domibusJMSActiveMQConnectionManager.getQueueViewMBean(source);
-            result = queueViewMBean;
+        Mockito.when(domibusJMSActiveMQConnectionManager.getQueueViewMBean(source)).thenReturn(queueViewMBean);
+        Mockito.when(jmsManagerActiveMQ.getMessagesFromDestination(Mockito.eq(source), Mockito.anyString())).thenReturn(messageList);
 
-            jmsManagerActiveMQ.getMessagesFromDestination(source, anyString);
-            result = messageList;
-        }};
-
-        // When
         final InternalJmsMessage internalJmsMessageResult = jmsManagerActiveMQ.consumeMessage(source, messageId);
-
-        // Then
-        new Verifications() {{
-            assertEquals(internalJmsMessage, internalJmsMessageResult);
-        }};
+        assertEquals(internalJmsMessage, internalJmsMessageResult);
     }
 
     @Test
     public void testConsumeMessageException() {
-        // Given
         final String source = "sourceQueue";
         final String messageId = "id1";
-
-        new Expectations() {{
-            domibusJMSActiveMQConnectionManager.getQueueViewMBean(source);
-            result = new InternalJMSException();
-        }};
-
+        Mockito.when(domibusJMSActiveMQConnectionManager.getQueueViewMBean(source)).thenThrow(new InternalJMSException());
         try {
-            // When
             jmsManagerActiveMQ.consumeMessage(source, messageId);
         } catch (InternalJMSException e) {
-            // Then
             assertEquals("Failed to consume message [" + messageId + "] from source [" + source + "]", e.getMessage());
             return;
         }

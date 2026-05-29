@@ -1,43 +1,21 @@
 package eu.domibus.plugin.ws.jaxb;
 
-import eu.domibus.plugin.convert.StringToTemporalAccessorConverter;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
-import org.apache.commons.lang3.reflect.FieldUtils;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 
 /**
  * @author Sebastian-Ion TINCU
  */
-@ExtendWith(JMockitExtension.class)
+
 public class DateTimeAdapterTest {
-
-    @Injectable
-    private StringToTemporalAccessorConverter converter;
-
-    @Tested(availableDuringSetup = true)
-    private DateTimeAdapter dateTimeAdapter;
-
-    @BeforeEach
-    public void setup() throws IllegalAccessException {
-        FieldUtils.writeField(dateTimeAdapter, "converter", converter, true);
-    }
+    private final DateTimeAdapter dateTimeAdapter = new DateTimeAdapter();
 
     @Test
-    public void testUnmarshall_returnsNullDateTimeForNullInputString() throws Exception {
+    public void testUnmarshall_returnsNullDateTimeForNullInputString() {
         // GIVEN
         String input = null;
-        new Expectations() {{
-            converter.convert(input); result = null;
-        }};
 
         // WHEN
         LocalDateTime result = dateTimeAdapter.unmarshal(input);
@@ -47,22 +25,20 @@ public class DateTimeAdapterTest {
     }
 
     @Test
-    public void testUnmarshall_returnsParsedDateTimeForNonNullInputString(@Injectable LocalDateTime parsedDateTime) throws Exception {
+    public void testUnmarshall_returnsParsedDateTimeForNonNullInputString() {
         // GIVEN
         String input = "2019-04-17T09:34:36";
-        new Expectations() {{
-            converter.convert(input); result = parsedDateTime;
-        }};
+        LocalDateTime expectedDateTime = LocalDateTime.parse(input);
 
         // WHEN
         LocalDateTime result = dateTimeAdapter.unmarshal(input);
 
         // THEN
-        Assertions.assertSame(parsedDateTime, result, "Should have returned the parsed date time when unmarshalling a non-null input string");
+        Assertions.assertEquals(expectedDateTime, result, "Should have returned the parsed date time when unmarshalling a non-null input string");
     }
 
     @Test
-    public void testMarshal_returnsNullFormattedDateTimeForNullInputDateTime() throws Exception {
+    public void testMarshal_returnsNullFormattedDateTimeForNullInputDateTime() {
         // GIVEN
         LocalDateTime input = null;
 
@@ -73,14 +49,11 @@ public class DateTimeAdapterTest {
         Assertions.assertNull(result, "Should have returned null when marshalling a null input date time");
     }
 
-
     @Test
-    public void testMarshall_returnsFormattedDateTimeForNonNullInputDateTime(@Injectable LocalDateTime inputDate) throws Exception {
+    public void testMarshall_returnsFormattedDateTimeForNonNullInputDateTime() {
         // GIVEN
+        LocalDateTime inputDate = LocalDateTime.of(2019, 4, 17, 9, 34, 36);
         String formattedDateTime = "2019-04-17T09:34:36";
-        new Expectations() {{
-            inputDate.format(DateTimeFormatter.ISO_DATE_TIME); result = formattedDateTime;
-        }};
 
         // WHEN
         String result = dateTimeAdapter.marshal(inputDate);

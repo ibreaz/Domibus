@@ -14,100 +14,89 @@ import eu.domibus.core.message.nonrepudiation.NonRepudiationService;
 import eu.domibus.core.message.signal.SignalMessageDao;
 import eu.domibus.core.message.signal.SignalMessageLogDefaultService;
 import eu.domibus.core.util.MessageUtil;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import javax.xml.soap.SOAPException;
 import javax.xml.soap.SOAPMessage;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.core.Is.is;
+import static org.mockito.Mockito.*;
 
 /**
  * @author François Gautier
  * @since 4.2
  */
 @SuppressWarnings("ResultOfMethodCallIgnored")
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class ResponseHandlerTest {
 
     public static final String MESSAGE_ID = "MESSAGE_ID";
     public static final String DETAIL = "Problem occurred during marshalling";
     public static final DomibusDateTimeException CAUSE = new DomibusDateTimeException("TEST");
-    @Tested
+    @InjectMocks
     private ResponseHandler responseHandler;
-    @Injectable
+    @Mock
     private SignalMessageLogDefaultService signalMessageLogDefaultService;
-    @Injectable
+    @Mock
     private NonRepudiationService nonRepudiationService;
-    @Injectable
+    @Mock
     private SignalMessageDao signalMessageDao;
-    @Injectable
+    @Mock
     protected MessageUtil messageUtil;
-    @Injectable
+    @Mock
     private ErrorLogService errorLogService;
-
-    @Injectable
+    @Mock
     private UserMessageDao userMessageDao;
-
-    @Mocked
+    @Mock
     private SOAPMessage soapMessage;
-    @Mocked
+    @Mock
     private Ebms3Messaging ebms3Messaging;
-    @Mocked
+    @Mock
     private Ebms3SignalMessage ebms3SignalMessage;
-    @Mocked
+    @Mock
     private ResponseHandler.ResponseStatus responseStatus;
-
-    @Injectable
+    @Mock
     Ebms3Converter ebms3Converter;
-
-    @Injectable
+    @Mock
     MshRoleDao mshRoleDao;
 
     @Test
     public void verifyResponse_ok() throws EbMS3Exception, SOAPException {
+        when(messageUtil.getMessagingWithDom(soapMessage)).thenReturn(ebms3Messaging);
+        when(ebms3Messaging.getSignalMessage()).thenReturn(ebms3SignalMessage);
+        // Spy to allow partial mocking of getResponseStatus
+        ResponseHandler spyHandler = spy(responseHandler);
+        doReturn(responseStatus).when(spyHandler).getResponseStatus(ebms3SignalMessage);
 
-        new Expectations(responseHandler) {{
-            messageUtil.getMessagingWithDom(soapMessage);
-            result = ebms3Messaging;
-
-            ebms3Messaging.getSignalMessage();
-            result = ebms3SignalMessage;
-
-            responseHandler.getResponseStatus(ebms3SignalMessage);
-            result = responseStatus;
-
-        }};
-        ResponseResult responseResult = responseHandler.verifyResponse(soapMessage, null);
+        ResponseResult responseResult = spyHandler.verifyResponse(soapMessage, null);
 
         Assertions.assertNotNull(responseResult);
         assertThat(responseResult.getResponseStatus(), is(responseStatus));
 
-        new FullVerifications() {{}};
+        verify(messageUtil).getMessagingWithDom(soapMessage);
+        verify(ebms3Messaging).getSignalMessage();
+        verify(spyHandler).getResponseStatus(ebms3SignalMessage);
     }
 
     @Test
     public void verifyResponse_exception() throws EbMS3Exception, SOAPException {
-
-        new Expectations(responseHandler) {{
-            messageUtil.getMessagingWithDom(soapMessage);
-            result = CAUSE;
-        }};
+        when(messageUtil.getMessagingWithDom(soapMessage)).thenThrow(CAUSE);
         try {
             responseHandler.verifyResponse(soapMessage, MESSAGE_ID);
             Assertions.fail();
         } catch (EbMS3Exception e) {
-           assertThat(e.getEbMS3ErrorCode(), is(ErrorCode.EbMS3ErrorCode.EBMS_0004));
-           assertThat(e.getErrorDetail(), is(DETAIL));
-           assertThat(e.getRefToMessageId(), is(MESSAGE_ID));
-           assertThat(e.getMshRole(), is(MSHRole.SENDING));
-           assertThat(e.getCause(), is(CAUSE));
+            assertThat(e.getEbMS3ErrorCode(), is(ErrorCode.EbMS3ErrorCode.EBMS_0004));
+            assertThat(e.getErrorDetail(), is(DETAIL));
+            assertThat(e.getRefToMessageId(), is(MESSAGE_ID));
+            assertThat(e.getMshRole(), is(MSHRole.SENDING));
+            assertThat(e.getCause(), is(CAUSE));
         }
-
-        new FullVerifications() {{}};
+        verify(messageUtil).getMessagingWithDom(soapMessage);
     }
 }

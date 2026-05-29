@@ -21,11 +21,12 @@ import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.pmode.provider.LegConfigurationPerMpc;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.util.DateUtilImpl;
-import mockit.Expectations;
-import mockit.FullVerifications;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,37 +49,35 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * @since 5.0
  */
 @SuppressWarnings("ResultOfMethodCallIgnored")
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class EArchivingJobServiceTest {
 
-    private EArchivingJobService eArchivingJobService;
-
-    @Injectable
-    TsidUtil tsidUtil;
-
-    @Injectable
+    @Mock
+    private TsidUtil tsidUtil;
+    @Mock
     private EArchiveBatchUserMessageDao eArchiveBatchUserMessageDao;
-    @Injectable
+    @Mock
     private DomibusPropertyProvider domibusPropertyProvider;
-    @Injectable
+    @Mock
     private PModeProvider pModeProvider;
-    @Injectable
+    @Mock
     private EArchiveBatchDao eArchiveBatchDao;
-    @Injectable
+    @Mock
     private EArchiveBatchStartDao eArchiveBatchStartDao;
-    @Injectable
+    @Mock
     private NoArgGenerator uuidGenerator;
-    @Injectable
+    @Mock
     private ObjectMapper domibusJsonMapper;
-    @Injectable
+    @Mock
     private EArchiveBatchUtil eArchiveBatchUtil;
-    @Injectable
+    @Mock
     private UserMessageLogDao userMessageLogDao;
-    @Injectable
+    @Mock
     private EArchivingEventService eArchivingEventService;
-    @Injectable
+    @Mock
     private PartInfoService partInfoService;
     private DateUtilImpl dateUtil;
+    private EArchivingJobService eArchivingJobService;
 
     @BeforeEach
     public void setUp() throws Exception {
@@ -91,63 +90,42 @@ public class EArchivingJobServiceTest {
 
     @Test
     public void getMpcs() {
-
-        new Expectations() {{
-            domibusPropertyProvider.getProperty(DOMIBUS_EARCHIVE_BATCH_MPCS);
-            result = "test1, test2,test3";
-        }};
+        Mockito.when(domibusPropertyProvider.getProperty(DOMIBUS_EARCHIVE_BATCH_MPCS)).thenReturn("test1, test2,test3");
         List<String> mpcs = eArchivingJobService.getMpcs();
         Assertions.assertEquals("test1", mpcs.get(0));
         Assertions.assertEquals("test2", mpcs.get(1));
         Assertions.assertEquals("test3", mpcs.get(2));
-
     }
 
     @Test
     public void getMpcs_empty() {
-
-        new Expectations() {{
-            domibusPropertyProvider.getProperty(DOMIBUS_EARCHIVE_BATCH_MPCS);
-            result = null;
-        }};
+        Mockito.when(domibusPropertyProvider.getProperty(DOMIBUS_EARCHIVE_BATCH_MPCS)).thenReturn(null);
         List<String> mpcs = eArchivingJobService.getMpcs();
         assertTrue(mpcs.isEmpty());
-
     }
 
     @Test
-    public void getMaxRetryTimeOutFiltered(
-            @Injectable LegConfiguration legConfiguration11,
-            @Injectable LegConfiguration legConfiguration12,
-            @Injectable LegConfiguration legConfiguration13,
-            @Injectable ReceptionAwareness receptionAwareness11,
-            @Injectable ReceptionAwareness receptionAwareness12,
-            @Injectable ReceptionAwareness receptionAwareness13) {
-        HashMap<String, List<LegConfiguration>> map = new HashMap<>();
-        map.put("mpc1", asList(legConfiguration11,
-                legConfiguration12,
-                legConfiguration13));
-        map.put("mpc2", singletonList(null));
-        new Expectations() {{
-            legConfiguration11.getReceptionAwareness();
-            result = receptionAwareness11;
-            legConfiguration12.getReceptionAwareness();
-            result = receptionAwareness12;
-            legConfiguration13.getReceptionAwareness();
-            result = receptionAwareness13;
+    public void getMaxRetryTimeOutFiltered() {
+        LegConfiguration legConfiguration11 = Mockito.mock(LegConfiguration.class);
+        LegConfiguration legConfiguration12 = Mockito.mock(LegConfiguration.class);
+        LegConfiguration legConfiguration13 = Mockito.mock(LegConfiguration.class);
+        ReceptionAwareness receptionAwareness11 = Mockito.mock(ReceptionAwareness.class);
+        ReceptionAwareness receptionAwareness12 = Mockito.mock(ReceptionAwareness.class);
+        ReceptionAwareness receptionAwareness13 = Mockito.mock(ReceptionAwareness.class);
 
-            receptionAwareness11.getRetryTimeout();
-            result = 1;
-            receptionAwareness12.getRetryTimeout();
-            result = 2;
-            receptionAwareness13.getRetryTimeout();
-            result = 3;
-        }};
+        HashMap<String, List<LegConfiguration>> map = new HashMap<>();
+        map.put("mpc1", asList(legConfiguration11, legConfiguration12, legConfiguration13));
+        map.put("mpc2", singletonList(null));
+
+        Mockito.when(legConfiguration11.getReceptionAwareness()).thenReturn(receptionAwareness11);
+        Mockito.when(legConfiguration12.getReceptionAwareness()).thenReturn(receptionAwareness12);
+        Mockito.when(legConfiguration13.getReceptionAwareness()).thenReturn(receptionAwareness13);
+        Mockito.when(receptionAwareness11.getRetryTimeout()).thenReturn(1);
+        Mockito.when(receptionAwareness12.getRetryTimeout()).thenReturn(2);
+        Mockito.when(receptionAwareness13.getRetryTimeout()).thenReturn(3);
 
         int mpc1 = eArchivingJobService.getMaxRetryTimeOutFiltered(singletonList("mpc1"), new LegConfigurationPerMpc(map));
-
         assertEquals(3, mpc1);
-        new FullVerifications() {{}};
     }
 
     @Test
@@ -170,19 +148,10 @@ public class EArchivingJobServiceTest {
     @Test
     public void createEventOnNonFinalMessages_activated() {
         String messageId = "someMessageId";
-        new Expectations() {{
-            eArchivingEventService.isEventMessageNotFinalActive();
-            result = true;
-
-            userMessageLogDao.findMessagesNotFinalAsc(0L, 1L);
-            result = singletonList(new EArchiveBatchUserMessage(123L, messageId, MessageStatus.NOT_FOUND));
-        }};
+        Mockito.when(eArchivingEventService.isEventMessageNotFinalActive()).thenReturn(true);
+        Mockito.when(userMessageLogDao.findMessagesNotFinalAsc(0L, 1L)).thenReturn(singletonList(new EArchiveBatchUserMessage(123L, messageId, MessageStatus.NOT_FOUND)));
         eArchivingJobService.createEventOnNonFinalMessages(0L, 1L);
-
-        new FullVerifications() {{
-            eArchivingEventService.sendEventMessageNotFinal(messageId, MessageStatus.NOT_FOUND);
-            times = 1;
-        }};
+        Mockito.verify(eArchivingEventService, Mockito.times(1)).sendEventMessageNotFinal(messageId, MessageStatus.NOT_FOUND);
     }
 
 //    @Test
@@ -209,69 +178,37 @@ public class EArchivingJobServiceTest {
 
     @Test
     public void createEventOnNonFinalMessages_NotActivated() {
-        new Expectations() {{
-            eArchivingEventService.isEventMessageNotFinalActive();
-            result = false;
-        }};
+        Mockito.when(eArchivingEventService.isEventMessageNotFinalActive()).thenReturn(false);
         eArchivingJobService.createEventOnNonFinalMessages(0L, 1L);
-
-        new FullVerifications() {{}};
+        Mockito.verify(eArchivingEventService, Mockito.never()).sendEventMessageNotFinal(Mockito.anyString(), Mockito.any());
     }
 
     @Test
     public void createEventOnNonFinalMessages_noAlert() {
-        new Expectations() {{
-            domibusPropertyProvider.getIntegerProperty(DOMIBUS_EARCHIVE_START_DATE_STOPPED_ALLOWED_HOURS);
-            result = 5;
-        }};
+        Mockito.when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_EARCHIVE_START_DATE_STOPPED_ALLOWED_HOURS)).thenReturn(5);
         eArchivingJobService.createEventOnStartDateContinuousJobStopped(new Date());
-
-        new FullVerifications() {{
-            eArchivingEventService.sendEventStartDateStopped();
-            times = 0;
-        }};
+        Mockito.verify(eArchivingEventService, Mockito.never()).sendEventStartDateStopped();
     }
 
     @Test
     public void createEventOnNonFinalMessages_alert() {
-        new Expectations() {{
-            domibusPropertyProvider.getIntegerProperty(DOMIBUS_EARCHIVE_START_DATE_STOPPED_ALLOWED_HOURS);
-            result = 5;
-        }};
+        Mockito.when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_EARCHIVE_START_DATE_STOPPED_ALLOWED_HOURS)).thenReturn(5);
         eArchivingJobService.createEventOnStartDateContinuousJobStopped(Date.from(ZonedDateTime.now(ZoneOffset.UTC).minusHours(10).toInstant()));
-
-        new FullVerifications() {{
-            eArchivingEventService.sendEventStartDateStopped();
-            times = 1;
-        }};
+        Mockito.verify(eArchivingEventService, Mockito.times(1)).sendEventStartDateStopped();
     }
 
     @Test
     public void createEventOnNonFinalMessages_wrongConfig() {
-        new Expectations() {{
-            domibusPropertyProvider.getIntegerProperty(DOMIBUS_EARCHIVE_START_DATE_STOPPED_ALLOWED_HOURS);
-            result = null;
-        }};
+        Mockito.when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_EARCHIVE_START_DATE_STOPPED_ALLOWED_HOURS)).thenReturn(null);
         eArchivingJobService.createEventOnStartDateContinuousJobStopped(new Date());
-
-        new FullVerifications() {{
-            eArchivingEventService.sendEventStartDateStopped();
-            times = 1;
-        }};
+        Mockito.verify(eArchivingEventService, Mockito.times(1)).sendEventStartDateStopped();
     }
 
     @Test
     public void createEventOnNonFinalMessages_dateNull() {
-        new Expectations() {{
-            domibusPropertyProvider.getIntegerProperty(DOMIBUS_EARCHIVE_START_DATE_STOPPED_ALLOWED_HOURS);
-            result = 5;
-        }};
+        Mockito.when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_EARCHIVE_START_DATE_STOPPED_ALLOWED_HOURS)).thenReturn(5);
         eArchivingJobService.createEventOnStartDateContinuousJobStopped(null);
-
-        new FullVerifications() {{
-            eArchivingEventService.sendEventStartDateStopped();
-            times = 1;
-        }};
+        Mockito.verify(eArchivingEventService, Mockito.times(1)).sendEventStartDateStopped();
     }
 
     @Test

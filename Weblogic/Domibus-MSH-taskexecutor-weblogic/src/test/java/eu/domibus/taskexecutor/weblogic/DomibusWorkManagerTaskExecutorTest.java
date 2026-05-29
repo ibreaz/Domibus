@@ -4,16 +4,16 @@ import commonj.work.WorkException;
 import commonj.work.WorkListener;
 import commonj.work.WorkManager;
 import commonj.work.WorkRejectedException;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.core.task.TaskRejectedException;
 import org.springframework.scheduling.SchedulingException;
 import org.springframework.scheduling.commonj.DelegatingWork;
@@ -21,50 +21,60 @@ import org.springframework.scheduling.commonj.DelegatingWork;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
 
 /**
  * @author Cosmin Baciu
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class DomibusWorkManagerTaskExecutorTest {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DomibusWorkManagerTaskExecutorTest.class);
 
-    @Tested
+    @InjectMocks
     DomibusWorkManagerTaskExecutor domibusWorkManagerTaskExecutor;
 
+    @Mock
+    WorkManager workManager;
+    @Mock
+    WorkListener workListener;
+    @Mock
+    Runnable task;
+    @Mock
+    Callable callable;
+    @Mock
+    FutureTask futureTask;
+
+    @BeforeEach
+    void setUp() {
+        // No-op, fields are injected by Mockito
+    }
+
     @Test
-    public void testExecuteWithNoWorkManager(@Injectable Runnable task) {
+    public void testExecuteWithNoWorkManager() {
+        domibusWorkManagerTaskExecutor.workManager = null;
         Assertions.assertThrows(IllegalStateException.class, () -> domibusWorkManagerTaskExecutor.execute(task));
     }
 
     @Test
-    public void testExecuteWithWorkManager(@Injectable Runnable task, final @Injectable WorkManager workManager) throws Exception {
+    public void testExecuteWithWorkManager() throws Exception {
+        domibusWorkManagerTaskExecutor.workManager = workManager;
         domibusWorkManagerTaskExecutor.execute(task);
-
-        new Verifications() {{
-            workManager.schedule(withAny(new DelegatingWork(new Thread())));
-            times = 1;
-        }};
+        verify(workManager, times(1)).schedule(any(DomibusDelegatingWork.class), eq(workListener));
     }
 
     @Test
-    public void testExecuteWithWorkManagerWhenExceptionsAreThrown(@Injectable Runnable task, final @Injectable WorkManager workManager) throws Exception {
-        new Expectations() {{
-            workManager.schedule(withAny(new DelegatingWork(new Thread())));
-            result = new WorkRejectedException();
-            result = new WorkException();
-        }};
-
+    public void testExecuteWithWorkManagerWhenExceptionsAreThrown() throws Exception {
+        domibusWorkManagerTaskExecutor.workManager = workManager;
+        doThrow(new WorkRejectedException()).doThrow(new WorkException()).when(workManager).schedule(any(DomibusDelegatingWork.class), eq(workListener));
         try {
             domibusWorkManagerTaskExecutor.execute(task);
             fail("It should have thrown " + TaskRejectedException.class.getCanonicalName());
         } catch (TaskRejectedException e) {
             LOG.debug(TaskRejectedException.class.getCanonicalName() + " has been catched: " + e.getMessage());
         }
-
         try {
             domibusWorkManagerTaskExecutor.execute(task);
             fail("It should have thrown " + SchedulingException.class.getCanonicalName());
@@ -74,69 +84,39 @@ public class DomibusWorkManagerTaskExecutorTest {
     }
 
     @Test
-    public void testExecuteWithWorkManagerAndWorkListener(
-            @Injectable Runnable task,
-            final @Injectable WorkManager workManager,
-            final @Injectable WorkListener workListener) throws Exception {
-
+    public void testExecuteWithWorkManagerAndWorkListener() throws Exception {
+        domibusWorkManagerTaskExecutor.workManager = workManager;
+        domibusWorkManagerTaskExecutor.workListener = workListener;
         domibusWorkManagerTaskExecutor.execute(task);
-
-        new Verifications() {{
-            workManager.schedule(withAny(new DelegatingWork(new Thread())), withAny(workListener));
-            times = 1;
-        }};
+        verify(workManager, times(1)).schedule(any(DelegatingWork.class), eq(workListener));
     }
 
     @Test
-    public void testExecuteWithStartTimeout(final @Injectable Runnable task) throws Exception {
-        new Expectations(domibusWorkManagerTaskExecutor) {{
-            domibusWorkManagerTaskExecutor.execute(task);
-            result = null;
-        }};
-
-        domibusWorkManagerTaskExecutor.execute(task, 5);
-
-        new Verifications() {{
-            domibusWorkManagerTaskExecutor.execute(task);
-            times = 1;
-        }};
+    public void testExecuteWithStartTimeout() throws Exception {
+        DomibusWorkManagerTaskExecutor spyExecutor = Mockito.spy(domibusWorkManagerTaskExecutor);
+        doNothing().when(spyExecutor).execute(task);
+        spyExecutor.execute(task, 5);
+        verify(spyExecutor, times(1)).execute(task);
     }
 
     @Test
-    public void testSubmitRunnable(final @Injectable Runnable task, final @Injectable FutureTask futureTask,
-                           final @Injectable WorkManager workManager) throws Exception {
-        new Expectations(domibusWorkManagerTaskExecutor) {{
-            domibusWorkManagerTaskExecutor.execute(withAny(futureTask));
-            result = null;
-        }};
-
-        domibusWorkManagerTaskExecutor.submit(task);
-
-        new Verifications() {{
-            domibusWorkManagerTaskExecutor.execute(withAny(futureTask));
-            times = 1;
-        }};
+    public void testSubmitRunnable() throws Exception {
+        DomibusWorkManagerTaskExecutor spyExecutor = Mockito.spy(domibusWorkManagerTaskExecutor);
+        doNothing().when(spyExecutor).execute(any(FutureTask.class));
+        spyExecutor.submit(task);
+        verify(spyExecutor, times(1)).execute(any(FutureTask.class));
     }
 
     @Test
-    public void testSubmitCallable(final @Injectable Runnable task, final @Injectable Callable callable,
-                           final @Injectable WorkManager workManager) throws Exception {
-        new Expectations(domibusWorkManagerTaskExecutor) {{
-            domibusWorkManagerTaskExecutor.execute(withAny(new FutureTask<>(callable)));
-            result = null;
-        }};
-
-        domibusWorkManagerTaskExecutor.submit(callable);
-
-        new Verifications() {{
-            domibusWorkManagerTaskExecutor.execute(withAny(new FutureTask<>(callable)));
-            times = 1;
-        }};
+    public void testSubmitCallable() throws Exception {
+        DomibusWorkManagerTaskExecutor spyExecutor = Mockito.spy(domibusWorkManagerTaskExecutor);
+        doNothing().when(spyExecutor).execute(any(FutureTask.class));
+        spyExecutor.submit(callable);
+        verify(spyExecutor, times(1)).execute(any(FutureTask.class));
     }
 
     @Test
-    public void testPrefersShortLivedTasks() throws Exception {
+    public void testPrefersShortLivedTasks() {
         assertTrue(domibusWorkManagerTaskExecutor.prefersShortLivedTasks());
     }
-
 }

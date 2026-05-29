@@ -1,8 +1,6 @@
 package eu.domibus.api.security;
 
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,18 +17,16 @@ import java.security.cert.X509Certificate;
  * @author idragusa
  * @since 4.0
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class X509CertificateAuthenticationTest {
 
     private static final String RESOURCE_PATH = "src/test/resources/testkeystore.jks";
     private static final String ALIAS_CN_AVAILABLE = "cn_available";
     private static final String TEST_KEYSTORE_PASSWORD = "1234";
 
-    @Injectable
     private X509Certificate[] certificates;
 
-    @Tested
-    X509CertificateAuthentication authentication;
+    private X509CertificateAuthentication authentication;
 
     @Test
     public void certificateIdTest() {
@@ -55,6 +51,7 @@ public class X509CertificateAuthenticationTest {
             X509Certificate cert = (X509Certificate) keyStore.getCertificate(alias);
             certificates = new X509Certificate[1];
             certificates[0] = cert;
+            authentication = new X509CertificateAuthentication(certificates);
         } catch (KeyStoreException | java.security.cert.CertificateException | NoSuchAlgorithmException | IOException e) {
             System.out.println("Could not load certificate from file " + filePath + ", alias " + alias + "pass " + password);
         }

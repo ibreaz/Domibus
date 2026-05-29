@@ -12,8 +12,12 @@ import eu.domibus.web.rest.error.ErrorHandlerService;
 import eu.domibus.web.rest.ro.DestinationsResponseRO;
 import eu.domibus.web.rest.ro.MessagesActionRequestRO;
 import eu.domibus.web.rest.ro.MessagesActionResponseRO;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,156 +32,104 @@ import java.util.TreeMap;
  * @since 3.3
  */
 @SuppressWarnings("ResultOfMethodCallIgnored")
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class JmsResourceTest {
 
     public static final List<String> MESSAGES_IDS = Arrays.asList("message1", "message2");
     public static final String DOMIBUS_QUEUE_1 = "domibus.queue1";
     public static final String SOURCE_1 = "source1";
 
-    @Injectable
+    @Mock
     private MessagesActionRequestRO messagesActionRequestRO;
 
-    @Injectable
+    @Mock
     private MessagesActionRequest messagesActionRequest;
 
-    @Tested
-    private JmsResource jmsResource;
-
-    @Injectable
+    @Mock
     private JMSManager jmsManager;
 
-    @Injectable
+    @Mock
     private AuditService auditService;
 
-    @Injectable
+    @Mock
     private CsvServiceImpl csvServiceImpl;
 
-    @Injectable
+    @Mock
     private ErrorHandlerService errorHandlerService;
 
-    @Injectable
-    DomibusCoreMapper coreMapper;
+    @Mock
+    private DomibusCoreMapper coreMapper;
+
+    @InjectMocks
+    private JmsResource jmsResource;
 
     @Test
     public void testDestinations() {
         SortedMap<String, JMSDestination> dests = new TreeMap<>();
-        // Given
-        new Expectations() {{
-            jmsManager.getDestinations();
-            result = dests;
-        }};
+        Mockito.when(jmsManager.getDestinations()).thenReturn(dests);
 
-        // When
         DestinationsResponseRO destinations = jmsResource.destinations();
 
-        // Then
         Assertions.assertNotNull(destinations);
         Assertions.assertEquals(dests, destinations.getJmsDestinations());
 
-        new FullVerifications() {{}};
+        Mockito.verify(jmsManager).getDestinations();
+        Mockito.verifyNoMoreInteractions(jmsManager);
     }
 
     @Test
     public void testAction_wrongAction() {
-        // Given
-        new Expectations() {{
-            messagesActionRequestRO.getAction();
-            result = null;
-        }};
+        Mockito.when(messagesActionRequestRO.getAction()).thenReturn(null);
 
-        // When
-        try {
+        Assertions.assertThrows(RequestValidationException.class, () -> {
             jmsResource.action(messagesActionRequestRO);
-            Assertions.fail();
-        } catch (RequestValidationException e) {
-            //do nothing
-        }
+        });
 
-        new FullVerifications() {{}};
+        Mockito.verify(messagesActionRequestRO).getAction();
+        Mockito.verifyNoMoreInteractions(jmsManager);
     }
 
     @Test
     public void testActionMove_ok() {
-        // Given
-        new Expectations() {{
-            messagesActionRequestRO.getSelectedMessages();
-            result = MESSAGES_IDS;
+        Mockito.when(messagesActionRequestRO.getSelectedMessages()).thenReturn(MESSAGES_IDS);
+        Mockito.when(messagesActionRequestRO.getAction()).thenReturn(MessagesActionRequestRO.Action.MOVE);
+        Mockito.when(messagesActionRequestRO.getDestination()).thenReturn(DOMIBUS_QUEUE_1);
+        Mockito.when(messagesActionRequestRO.getSource()).thenReturn(SOURCE_1);
 
-            messagesActionRequestRO.getAction();
-            result = MessagesActionRequestRO.Action.MOVE;
-
-            messagesActionRequestRO.getDestination();
-            result = DOMIBUS_QUEUE_1;
-
-            messagesActionRequestRO.getSource();
-            result = SOURCE_1;
-        }};
-        // When
         MessagesActionResponseRO responseEntity = jmsResource.action(messagesActionRequestRO);
 
-        // Then
         Assertions.assertNotNull(responseEntity);
         Assertions.assertEquals("Success", responseEntity.getOutcome());
 
-        new FullVerifications() {{
-            jmsManager.moveMessages(SOURCE_1, DOMIBUS_QUEUE_1, MESSAGES_IDS.toArray(new String[0]));
-            times = 1;
-        }};
+        Mockito.verify(jmsManager, Mockito.times(1)).moveMessages(SOURCE_1, DOMIBUS_QUEUE_1, MESSAGES_IDS.toArray(new String[0]));
     }
 
     @Test
     public void testActionRemove() {
-        // Given
-        new Expectations() {{
-            messagesActionRequestRO.getSelectedMessages();
-            result = MESSAGES_IDS;
+        Mockito.when(messagesActionRequestRO.getSelectedMessages()).thenReturn(MESSAGES_IDS);
+        Mockito.when(messagesActionRequestRO.getAction()).thenReturn(MessagesActionRequestRO.Action.REMOVE);
+        Mockito.when(messagesActionRequestRO.getSource()).thenReturn("source1");
 
-            messagesActionRequestRO.getAction();
-            result = MessagesActionRequestRO.Action.REMOVE;
-
-            messagesActionRequestRO.getSource();
-            result = "source1";
-        }};
-
-        // When
         MessagesActionResponseRO responseEntity = jmsResource.action(messagesActionRequestRO);
 
-        // Then
         Assertions.assertNotNull(responseEntity);
         Assertions.assertEquals("Success", responseEntity.getOutcome());
 
-        new FullVerifications() {{
-            jmsManager.deleteMessages(anyString, (String[]) any);
-            times = 1;
-        }};
+        Mockito.verify(jmsManager, Mockito.times(1)).deleteMessages(Mockito.eq("source1"), Mockito.any(String[].class));
     }
 
     @Test
     public void testActionRemove_InternalJMSException() {
-        // Given
-        new Expectations() {{
-            messagesActionRequestRO.getSelectedMessages();
-            result = Arrays.asList("message1", "message2");
+        Mockito.when(messagesActionRequestRO.getSelectedMessages()).thenReturn(Arrays.asList("message1", "message2"));
+        Mockito.when(messagesActionRequestRO.getAction()).thenReturn(MessagesActionRequestRO.Action.REMOVE);
+        Mockito.when(messagesActionRequestRO.getSource()).thenReturn("source1");
+        Mockito.doThrow(new InternalJMSException()).when(jmsManager).deleteMessages(Mockito.eq("source1"), Mockito.any(String[].class));
 
-            messagesActionRequestRO.getAction();
-            result = MessagesActionRequestRO.Action.REMOVE;
-
-            messagesActionRequestRO.getSource();
-            result = "source1";
-
-            jmsManager.deleteMessages(anyString, (String[]) any);
-            times = 1;
-            result = new InternalJMSException();
-        }};
-        // When
-        try {
+        Assertions.assertThrows(InternalJMSException.class, () -> {
             jmsResource.action(messagesActionRequestRO);
-        } catch (InternalJMSException e) {
-            //Do nothing
-        }
-        // Then
-        new FullVerifications() {{}};
+        });
+
+        Mockito.verify(jmsManager, Mockito.times(1)).deleteMessages(Mockito.eq("source1"), Mockito.any(String[].class));
     }
 
 }

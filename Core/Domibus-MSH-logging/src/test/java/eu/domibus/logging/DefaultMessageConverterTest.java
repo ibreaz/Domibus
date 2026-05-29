@@ -1,10 +1,8 @@
 package eu.domibus.logging;
 
 import eu.domibus.logging.api.MessageCode;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -12,7 +10,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * @author Cosmin Baciu
  * @since 3.3
  */
-@ExtendWith(JMockitExtension.class)
 public class DefaultMessageConverterTest {
 
     private DefaultMessageConverter defaultMessageConverter;

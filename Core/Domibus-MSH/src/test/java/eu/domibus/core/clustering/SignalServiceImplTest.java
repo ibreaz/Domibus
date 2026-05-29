@@ -10,7 +10,7 @@ import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.messaging.MessageConstants;
-import mockit.*;
+import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
@@ -36,57 +36,56 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 @Disabled("EDELIVERY-16641")
 public class SignalServiceImplTest {
 
-    @Injectable
+    @Mock
     protected JMSManager jmsManager;
 
-    @Injectable
+    @Mock
     protected Topic clusterCommandTopic;
 
-    @Injectable
+    @Mock
     protected DomainContextProvider domainContextProvider;
 
-    @Injectable
+    @Mock
     protected DomibusConfigurationService domibusConfigurationService;
 
-    @Injectable
+    @Mock
     protected DomibusPropertyProvider domibusPropertyProvider;
 
-    @Tested
+    @InjectMocks
     SignalServiceImpl signalService;
 
     @Test
     @Disabled("EDELIVERY-16641")
-    public void testSignalTrustStoreUpdate_NoException_MessageSent(final @Mock Domain domain) {
-        //tested method
+    public void testSignalTrustStoreUpdate_NoException_MessageSent() {
+        Domain domain = Mockito.mock(Domain.class);
+        Mockito.when(domain.getCode()).thenReturn("domainCode");
+
         signalService.signalTrustStoreUpdate(domain);
 
-        new Verifications() {{
-            Map<String, String> commandPropertiesActual;
-            signalService.sendMessage(commandPropertiesActual = withCapture());
-            Assertions.assertNotNull(commandPropertiesActual);
-            Assertions.assertEquals(Command.RELOAD_TRUSTSTORE, commandPropertiesActual.get(Command.COMMAND));
-            Assertions.assertEquals(domain.getCode(), commandPropertiesActual.get(MessageConstants.DOMAIN));
-
-        }};
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Map<String, String>> captor = ArgumentCaptor.forClass((Class<Map<String, String>>) (Class<?>) Map.class);
+        Mockito.verify(signalService).sendMessage(captor.capture());
+        Map<String, String> commandPropertiesActual = captor.getValue();
+        Assertions.assertNotNull(commandPropertiesActual);
+        Assertions.assertEquals(Command.RELOAD_TRUSTSTORE, commandPropertiesActual.get(Command.COMMAND));
+        Assertions.assertEquals("domainCode", commandPropertiesActual.get(MessageConstants.DOMAIN));
     }
 
     @Test
     public void testSignalPModeUpdate_NoException_MessageSent() {
+        Domain domain = Mockito.mock(Domain.class);
+        Mockito.when(domain.getCode()).thenReturn("domainCode");
+        Mockito.when(domainContextProvider.getCurrentDomain()).thenReturn(domain);
 
-        new Expectations(signalService) {{
-        }};
-
-        //tested method
         signalService.signalPModeUpdate();
 
-        new Verifications() {{
-            Map<String, String> commandPropertiesActual;
-            signalService.sendMessage(commandPropertiesActual = withCapture());
-            Assertions.assertNotNull(commandPropertiesActual);
-            Assertions.assertEquals(Command.RELOAD_PMODE, commandPropertiesActual.get(Command.COMMAND));
-            Assertions.assertEquals(domainContextProvider.getCurrentDomain().getCode(), commandPropertiesActual.get(MessageConstants.DOMAIN));
-
-        }};
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Map<String, String>> captor = ArgumentCaptor.forClass((Class<Map<String, String>>) (Class<?>) Map.class);
+        Mockito.verify(signalService).sendMessage(captor.capture());
+        Map<String, String> commandPropertiesActual = captor.getValue();
+        Assertions.assertNotNull(commandPropertiesActual);
+        Assertions.assertEquals(Command.RELOAD_PMODE, commandPropertiesActual.get(Command.COMMAND));
+        Assertions.assertEquals("domainCode", commandPropertiesActual.get(MessageConstants.DOMAIN));
     }
 
 
@@ -95,98 +94,80 @@ public class SignalServiceImplTest {
         final String name = "eu.domibus";
         final String level = "INFO";
 
-        new Expectations(signalService) {{
-        }};
-
-        //tested method
         signalService.signalLoggingSetLevel(name, level);
 
-        new Verifications() {{
-            Map<String, String> commandPropertiesActual;
-            signalService.sendMessage(commandPropertiesActual = withCapture());
-            Assertions.assertNotNull(commandPropertiesActual);
-            Assertions.assertEquals(Command.LOGGING_SET_LEVEL, commandPropertiesActual.get(Command.COMMAND));
-            Assertions.assertEquals(level, commandPropertiesActual.get(CommandProperty.LOG_LEVEL));
-            Assertions.assertEquals(name, commandPropertiesActual.get(CommandProperty.LOG_NAME));
-
-        }};
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Map<String, String>> captor = ArgumentCaptor.forClass((Class<Map<String, String>>) (Class<?>) Map.class);
+        Mockito.verify(signalService).sendMessage(captor.capture());
+        Map<String, String> commandPropertiesActual = captor.getValue();
+        Assertions.assertNotNull(commandPropertiesActual);
+        Assertions.assertEquals(Command.LOGGING_SET_LEVEL, commandPropertiesActual.get(Command.COMMAND));
+        Assertions.assertEquals(level, commandPropertiesActual.get(CommandProperty.LOG_LEVEL));
+        Assertions.assertEquals(name, commandPropertiesActual.get(CommandProperty.LOG_NAME));
     }
 
     @Test
     public void testSignalResetLogging_NoException_MessageSent() {
-
-        new Expectations(signalService) {{
-        }};
-
-        //tested method
         signalService.signalLoggingReset();
 
-        new Verifications() {{
-            Map<String, String> commandPropertiesActual;
-            signalService.sendMessage(commandPropertiesActual = withCapture());
-            Assertions.assertNotNull(commandPropertiesActual);
-            Assertions.assertEquals(Command.LOGGING_RESET, commandPropertiesActual.get(Command.COMMAND));
-        }};
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Map<String, String>> captor = ArgumentCaptor.forClass((Class<Map<String, String>>) (Class<?>) Map.class);
+        Mockito.verify(signalService).sendMessage(captor.capture());
+        Map<String, String> commandPropertiesActual = captor.getValue();
+        Assertions.assertNotNull(commandPropertiesActual);
+        Assertions.assertEquals(Command.LOGGING_RESET, commandPropertiesActual.get(Command.COMMAND));
     }
 
 
     @Test
-    public void testSendMessage_NoException_MessageSent(final @Mocked JMSMessageBuilder jmsMessageBuilder, final @Mocked JmsMessage jmsMessage) {
-
+    public void testSendMessage_NoException_MessageSent() {
         Map<String, String> commandProperties = new HashMap<>();
-        new Expectations(signalService) {{
-            domibusPropertyProvider.getBooleanProperty(DOMIBUS_DEPLOYMENT_CLUSTERED);
-            result = true;
+        commandProperties.put("key", "value");
 
-            JMSMessageBuilder.create();
-            result = jmsMessageBuilder;
+        Mockito.when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_DEPLOYMENT_CLUSTERED)).thenReturn(true);
 
-            jmsMessageBuilder.properties(commandProperties);
-            result = jmsMessageBuilder;
+        JmsMessage jmsMessage = Mockito.mock(JmsMessage.class);
+        JMSMessageBuilder jmsMessageBuilder = Mockito.mock(JMSMessageBuilder.class);
 
-            jmsMessageBuilder.build();
-            result = jmsMessage;
-        }};
+        try (MockedStatic<JMSMessageBuilder> mockedStatic = Mockito.mockStatic(JMSMessageBuilder.class)) {
+            mockedStatic.when(JMSMessageBuilder::create).thenReturn(jmsMessageBuilder);
+            Mockito.when(jmsMessageBuilder.properties(commandProperties)).thenReturn(jmsMessageBuilder);
+            Mockito.when(jmsMessageBuilder.build()).thenReturn(jmsMessage);
 
-        //tested method
-        signalService.sendMessage(commandProperties);
+            signalService.sendMessage(commandProperties);
 
-        new Verifications() {{
-            jmsManager.sendMessageToTopic(jmsMessage, clusterCommandTopic, true);
-        }};
+            Mockito.verify(jmsManager).sendMessageToTopic(jmsMessage, clusterCommandTopic, true);
+        }
     }
 
     @Test
     public void signalMessageFiltersUpdated() {
-        new Expectations(signalService) {{
-            domainContextProvider.getCurrentDomain().getCode();
-            result = "default";
-        }};
+        Domain domain = Mockito.mock(Domain.class);
+        Mockito.when(domain.getCode()).thenReturn("default");
+        Mockito.when(domainContextProvider.getCurrentDomain()).thenReturn(domain);
 
         signalService.signalMessageFiltersUpdated();
 
-        new Verifications() {{
-            Map<String, String> commandPropertiesActual;
-            signalService.sendMessage(commandPropertiesActual = withCapture());
-            Assertions.assertNotNull(commandPropertiesActual);
-            Assertions.assertEquals(Command.MESSAGE_FILTER_UPDATE, commandPropertiesActual.get(Command.COMMAND));
-        }};
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Map<String, String>> captor = ArgumentCaptor.forClass((Class<Map<String, String>>) (Class<?>) Map.class);
+        Mockito.verify(signalService).sendMessage(captor.capture());
+        Map<String, String> commandPropertiesActual = captor.getValue();
+        Assertions.assertNotNull(commandPropertiesActual);
+        Assertions.assertEquals(Command.MESSAGE_FILTER_UPDATE, commandPropertiesActual.get(Command.COMMAND));
     }
 
     @Test
     public void signalClearCaches() {
-        new Expectations(signalService) {{
-            domainContextProvider.getCurrentDomainSafely();
-            result = new Domain("default", "default");
-        }};
+        Domain domain = new Domain("default", "default");
+        Mockito.when(domainContextProvider.getCurrentDomainSafely()).thenReturn(domain);
 
         signalService.signalClearCaches();
 
-        new Verifications() {{
-            Map<String, String> commandPropertiesActual;
-            signalService.sendMessage(commandPropertiesActual = withCapture());
-            Assertions.assertNotNull(commandPropertiesActual);
-            Assertions.assertEquals(Command.EVICT_CACHES, commandPropertiesActual.get(Command.COMMAND));
-        }};
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Map<String, String>> captor = ArgumentCaptor.forClass((Class<Map<String, String>>) (Class<?>) Map.class);
+        Mockito.verify(signalService).sendMessage(captor.capture());
+        Map<String, String> commandPropertiesActual = captor.getValue();
+        Assertions.assertNotNull(commandPropertiesActual);
+        Assertions.assertEquals(Command.EVICT_CACHES, commandPropertiesActual.get(Command.COMMAND));
     }
 }

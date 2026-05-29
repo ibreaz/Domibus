@@ -1,13 +1,12 @@
 package eu.domibus.jms.spi.helper;
 
 import eu.domibus.jms.spi.InternalJmsMessage;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import javax.jms.JMSException;
 import javax.jms.Message;
@@ -16,62 +15,57 @@ import javax.jms.TextMessage;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * @author Cosmin Baciu
- * @since 3.2
- */
-@ExtendWith(JMockitExtension.class)
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
 public class JMSMessageCreatorTest {
 
-    @Tested
+    @InjectMocks
     JmsMessageCreator jmsMessageCreator;
 
-    @Test
-    public void testCreateMessage(@Injectable final Session session,
-                                  @Injectable Message message,
-                                  @Injectable InternalJmsMessage internalJmsMessage) throws JMSException {
-        int priority = 5;
+    @Mock
+    Session session;
+    @Mock
+    Message message;
+    @Mock
+    TextMessage textMessage;
+    @Mock
+    InternalJmsMessage internalJmsMessage;
 
-        new Expectations(jmsMessageCreator) {{
-            jmsMessageCreator.doCreateMessage(session);
-            result = message;
-
-            internalJmsMessage.getPriority();
-            this.result = priority;
-        }};
-
-        jmsMessageCreator.createMessage(session);
-
-        new Verifications() {{
-            message.setJMSPriority(priority);
-            message.setStringProperty(InternalJmsMessage.MESSAGE_PRIORITY_USED, "true");
-        }};
+    @BeforeEach
+    void setUp() {
+        // No-op, fields are injected by Mockito
     }
 
     @Test
-    public void testCreateTextMessage(@Injectable final Session session,
-                                      @Injectable final TextMessage result,
-                                      @Injectable InternalJmsMessage internalJmsMessage) throws Exception {
-        final Map<String, Object> properties = new HashMap<>();
+    public void testCreateMessage() throws JMSException {
+        int priority = 5;
+        // Mock doCreateMessage to return our message
+        JmsMessageCreator spyCreator = spy(jmsMessageCreator);
+        doReturn(message).when(spyCreator).doCreateMessage(session);
+        when(internalJmsMessage.getPriority()).thenReturn(priority);
+        // Call method under test
+        spyCreator.createMessage(session);
+        // Verify interactions
+        verify(message).setJMSPriority(priority);
+        verify(message).setStringProperty(InternalJmsMessage.MESSAGE_PRIORITY_USED, "true");
+    }
+
+    @Test
+    public void testCreateTextMessage() throws Exception {
+        Map<String, String> properties = new HashMap<>();
         properties.put("key1", "value1");
-
-        new Expectations() {{
-            internalJmsMessage.getContent();
-            result = "mycontent";
-
-            internalJmsMessage.getType();
-            result = "mytype";
-
-            internalJmsMessage.getCustomProperties();
-            result = properties;
-        }};
-
-        jmsMessageCreator.createTextMessage(session);
-
-        new Verifications() {{
-            result.setText("mycontent");
-            result.setJMSType("mytype");
-            result.setStringProperty("key1", "value1");
-        }};
+        JmsMessageCreator spyCreator = spy(jmsMessageCreator);
+        when(session.createTextMessage()).thenReturn(textMessage);
+        when(internalJmsMessage.getContent()).thenReturn("mycontent");
+        when(internalJmsMessage.getType()).thenReturn("mytype");
+        when(internalJmsMessage.getCustomProperties()).thenReturn(properties);
+        // Call method under test
+        spyCreator.createTextMessage(session);
+        // Verify interactions
+        verify(textMessage).setText("mycontent");
+        verify(textMessage).setJMSType("mytype");
+        verify(textMessage).setStringProperty("key1", "value1");
     }
 }

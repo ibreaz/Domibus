@@ -9,6 +9,7 @@ import javax.crypto.Cipher;
 import javax.crypto.spec.OAEPParameterSpec;
 import javax.crypto.spec.PSource;
 
+import eu.domibus.api.property.DomibusPropertyProvider;
 import org.bouncycastle.crypto.AsymmetricBlockCipher;
 import org.bouncycastle.crypto.CipherParameters;
 import org.bouncycastle.crypto.Digest;
@@ -40,6 +41,12 @@ public class DomibusHsmEncryptedKeyProcessor extends EncryptedKeyProcessor {
     private static final org.slf4j.Logger LOG =
             org.slf4j.LoggerFactory.getLogger(DomibusHsmEncryptedKeyProcessor.class);
 
+    private final DomibusPropertyProvider domibusPropertyProvider;
+
+    public DomibusHsmEncryptedKeyProcessor(DomibusPropertyProvider domibusPropertyProvider) {
+        this.domibusPropertyProvider = domibusPropertyProvider;
+    }
+
     @Override
     protected byte[] getAsymmetricDecryptedBytes(
             RequestData data,
@@ -50,16 +57,18 @@ public class DomibusHsmEncryptedKeyProcessor extends EncryptedKeyProcessor {
             Element encryptedKeyElement,
             PrivateKey privateKey
     ) throws WSSecurityException {
-        boolean usesSunPkcs11 = privateKey != null
-                && privateKey.getClass().getName().startsWith("sun.security.pkcs11.");
-        boolean isOaepTransport = WSConstants.KEYTRANSPORT_RSAOAEP.equals(encryptedKeyTransportMethod)
-                || WSConstants.KEYTRANSPORT_RSAOAEP_XENC11.equals(encryptedKeyTransportMethod);
+        if (domibusPropertyProvider.isHsmDomain()) {
+            boolean usesSunPkcs11 = privateKey != null
+                    && privateKey.getClass().getName().startsWith("sun.security.pkcs11.");
+            boolean isOaepTransport = WSConstants.KEYTRANSPORT_RSAOAEP.equals(encryptedKeyTransportMethod)
+                    || WSConstants.KEYTRANSPORT_RSAOAEP_XENC11.equals(encryptedKeyTransportMethod);
 
-        if (usesSunPkcs11 && isOaepTransport) {
-            String cryptoProvider = data.getDecCrypto() != null
-                    ? data.getDecCrypto().getCryptoProvider() : null;
-            return getSunPkcs11OaepDecryptedBytes(wsDocInfo, encryptedKeyTransportMethod,
-                    encryptedEphemeralKey, refList, encryptedKeyElement, privateKey, cryptoProvider);
+            if (usesSunPkcs11 && isOaepTransport) {
+                String cryptoProvider = data.getDecCrypto() != null
+                        ? data.getDecCrypto().getCryptoProvider() : null;
+                return getSunPkcs11OaepDecryptedBytes(wsDocInfo, encryptedKeyTransportMethod,
+                        encryptedEphemeralKey, refList, encryptedKeyElement, privateKey, cryptoProvider);
+            }
         }
         return super.getAsymmetricDecryptedBytes(data, wsDocInfo, encryptedKeyTransportMethod,
                 encryptedEphemeralKey, refList, encryptedKeyElement, privateKey);

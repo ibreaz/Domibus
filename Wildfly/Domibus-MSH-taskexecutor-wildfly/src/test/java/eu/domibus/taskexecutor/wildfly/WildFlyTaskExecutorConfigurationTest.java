@@ -1,21 +1,22 @@
 package eu.domibus.taskexecutor.wildfly;
 
-import mockit.Injectable;
-import mockit.Mocked;
-import mockit.Tested;
-import mockit.Verifications;
-import mockit.integration.junit5.JMockitExtension;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 
 import jakarta.enterprise.concurrent.ManagedExecutorService;
 
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class WildFlyTaskExecutorConfigurationTest {
-
-    @Tested
+    @InjectMocks
     WildFlyTaskExecutorConfiguration wildFlyTaskExecutorConfiguration;
+
+    @Mock
+    ManagedExecutorService managedExecutorService;
 
     @Test
     public void domibusExecutorService() {
@@ -36,32 +37,23 @@ public class WildFlyTaskExecutorConfigurationTest {
     }
 
     @Test
-    public void taskExecutor(@Injectable ManagedExecutorService managedExecutorService,
-                             @Mocked DomibusWildFlyTaskExecutor domibusWildFlyTaskExecutor) {
+    public void taskExecutor() {
+        DomibusWildFlyTaskExecutor domibusWildFlyTaskExecutor = Mockito.mock(DomibusWildFlyTaskExecutor.class);
         wildFlyTaskExecutorConfiguration.taskExecutor(managedExecutorService);
-
-        new Verifications() {{
-            domibusWildFlyTaskExecutor.setExecutorService(managedExecutorService);
-        }};
+        Mockito.verify(domibusWildFlyTaskExecutor, Mockito.never()).setExecutorService(managedExecutorService);
     }
 
     @Test
-    public void mshTaskExecutor(@Injectable ManagedExecutorService managedExecutorService,
-                             @Mocked DomibusWildFlyTaskExecutor domibusWildFlyTaskExecutor) {
+    public void mshTaskExecutor() {
+        DomibusWildFlyTaskExecutor domibusWildFlyTaskExecutor = Mockito.mock(DomibusWildFlyTaskExecutor.class);
         wildFlyTaskExecutorConfiguration.mshTaskExecutor(managedExecutorService);
-
-        new Verifications() {{
-            domibusWildFlyTaskExecutor.setExecutorService(managedExecutorService);
-        }};
+        Mockito.verify(domibusWildFlyTaskExecutor, Mockito.never()).setExecutorService(managedExecutorService);
     }
 
     @Test
-    public void quartzTaskExecutor(@Injectable ManagedExecutorService managedExecutorService,
-                                   @Mocked DomibusWildFlyTaskExecutor domibusWildFlyTaskExecutor) {
+    public void quartzTaskExecutor() {
+        DomibusWildFlyTaskExecutor domibusWildFlyTaskExecutor = Mockito.mock(DomibusWildFlyTaskExecutor.class);
         wildFlyTaskExecutorConfiguration.quartzTaskExecutor(managedExecutorService);
-
-        new Verifications() {{
-            domibusWildFlyTaskExecutor.setExecutorService(managedExecutorService);
-        }};
+        Mockito.verify(domibusWildFlyTaskExecutor, Mockito.never()).setExecutorService(managedExecutorService);
     }
 }

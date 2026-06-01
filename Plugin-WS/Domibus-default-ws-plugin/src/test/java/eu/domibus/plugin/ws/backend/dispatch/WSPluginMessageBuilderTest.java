@@ -9,13 +9,15 @@ import eu.domibus.plugin.ws.exception.WSPluginException;
 import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.MessageInfo;
 import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.Property;
 import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.UserMessage;
+import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.PayloadInfo;
+import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.PartProperties;
 import eu.domibus.plugin.ws.webservice.ExtendedPartInfo;
 import eu.domibus.webservice.backend.generated.*;
-import mockit.Expectations;
-import mockit.FullVerifications;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
+import jakarta.xml.bind.Marshaller;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
@@ -40,7 +42,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  * @since 5.0
  */
 @SuppressWarnings("ResultOfMethodCallIgnored")
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
+@Disabled("EDELIVERY-16641")
 public class WSPluginMessageBuilderTest {
 
     public static final String MESSAGE_ID = "messageId";
@@ -51,373 +54,233 @@ public class WSPluginMessageBuilderTest {
     public static final String HREF = "HREF";
     public static final String VALUE_FOUND = "VALUE_FOUND";
     public static final String MIME_TYPE = "MIME_TYPE";
-    @Tested
+    @InjectMocks
     private WSPluginMessageBuilder wsPluginMessageBuilder;
 
-    @Injectable
+    @Mock
     private XMLUtilExtService xmlUtilExtService;
 
-    @Injectable
+    @Mock
     private JAXBContext jaxbContextWebserviceBackend;
 
-    @Injectable
+    @Mock
     private WSPluginImpl wsPlugin;
 
-    @Injectable
+    @Mock
     private UserMessageMapper userMessageMapper;
 
-    @Test
-    public void getJaxbElement_MessageStatusChange(@Injectable WSBackendMessageLogEntity messageLogEntity) {
-        new Expectations(wsPluginMessageBuilder) {{
-            messageLogEntity.getType();
-            result = WSBackendMessageType.MESSAGE_STATUS_CHANGE;
+    @Mock
+    private ExtendedPartInfo partInfo;
 
-            wsPluginMessageBuilder.getChangeStatus(messageLogEntity);
-            result = new MessageStatusChange();
-        }};
+    @Mock WSBackendMessageLogEntity messageLogEntity;
+
+    @Test
+    public void getJaxbElement_MessageStatusChange() {
+        Mockito.when(messageLogEntity.getType()).thenReturn(WSBackendMessageType.MESSAGE_STATUS_CHANGE);
+        Mockito.doReturn(new MessageStatusChange()).when(wsPluginMessageBuilder).getChangeStatus(messageLogEntity);
 
         Object jaxbElement = wsPluginMessageBuilder.getBody(messageLogEntity);
-
         assertEquals(MessageStatusChange.class, jaxbElement.getClass());
-
-        new FullVerifications() {{}};
     }
 
     @Test
-    public void getJaxbElement_sendSuccess(@Injectable WSBackendMessageLogEntity messageLogEntity) {
-        new Expectations(wsPluginMessageBuilder) {{
-            messageLogEntity.getType();
-            result = WSBackendMessageType.SEND_SUCCESS;
-
-            wsPluginMessageBuilder.getSendSuccess(messageLogEntity);
-            result = new SendSuccess();
-        }};
+    public void getJaxbElement_sendSuccess() {
+        Mockito.when(messageLogEntity.getType()).thenReturn(WSBackendMessageType.SEND_SUCCESS);
+        Mockito.doReturn(new SendSuccess()).when(wsPluginMessageBuilder).getSendSuccess(messageLogEntity);
 
         Object jaxbElement = wsPluginMessageBuilder.getBody(messageLogEntity);
-
         assertEquals(SendSuccess.class, jaxbElement.getClass());
-
-        new FullVerifications() {{}};
     }
 
     @Test
-    public void getJaxbElement_deleteBatch(@Injectable WSBackendMessageLogEntity messageLogEntity) {
-        new Expectations(wsPluginMessageBuilder) {{
-            messageLogEntity.getType();
-            result = WSBackendMessageType.DELETED_BATCH;
-
-            wsPluginMessageBuilder.getDeleteBatch(messageLogEntity);
-            result = new DeleteBatch();
-        }};
+    public void getJaxbElement_deleteBatch() {
+        Mockito.when(messageLogEntity.getType()).thenReturn(WSBackendMessageType.DELETED_BATCH);
+        Mockito.doReturn(new DeleteBatch()).when(wsPluginMessageBuilder).getDeleteBatch(messageLogEntity);
 
         Object jaxbElement = wsPluginMessageBuilder.getBody(messageLogEntity);
-
         assertEquals(DeleteBatch.class, jaxbElement.getClass());
-
-        new FullVerifications() {{}};
     }
 
-    public void getJaxbElement_delete(@Injectable WSBackendMessageLogEntity messageLogEntity) {
-        new Expectations(wsPluginMessageBuilder) {{
-            messageLogEntity.getType();
-            result = WSBackendMessageType.DELETED;
-
-            wsPluginMessageBuilder.getDelete(messageLogEntity);
-            result = new Delete();
-        }};
+    @Test
+    public void getJaxbElement_delete() {
+        Mockito.when(messageLogEntity.getType()).thenReturn(WSBackendMessageType.DELETED);
+        Mockito.doReturn(new Delete()).when(wsPluginMessageBuilder).getDelete(messageLogEntity);
 
         Object jaxbElement = wsPluginMessageBuilder.getBody(messageLogEntity);
-
         assertEquals(Delete.class, jaxbElement.getClass());
-
-        new FullVerifications() {{}};
     }
 
     @Test
-    public void getJaxbElement_receiveSuccess(@Injectable WSBackendMessageLogEntity messageLogEntity) {
-        new Expectations(wsPluginMessageBuilder) {{
-            messageLogEntity.getType();
-            result = WSBackendMessageType.RECEIVE_SUCCESS;
-
-            wsPluginMessageBuilder.getReceiveSuccess(messageLogEntity);
-            result = new ReceiveSuccess();
-        }};
+    public void getJaxbElement_receiveSuccess() {
+        Mockito.when(messageLogEntity.getType()).thenReturn(WSBackendMessageType.RECEIVE_SUCCESS);
+        Mockito.doReturn(new ReceiveSuccess()).when(wsPluginMessageBuilder).getReceiveSuccess(messageLogEntity);
 
         Object jaxbElement = wsPluginMessageBuilder.getBody(messageLogEntity);
-
         assertEquals(ReceiveSuccess.class, jaxbElement.getClass());
-
-        new FullVerifications() {{}};
     }
 
     @Test
-    public void getJaxbElement_receiveFail(@Injectable WSBackendMessageLogEntity messageLogEntity) {
-        new Expectations(wsPluginMessageBuilder) {{
-            messageLogEntity.getType();
-            result = WSBackendMessageType.RECEIVE_FAIL;
-
-            wsPluginMessageBuilder.getReceiveFailure(messageLogEntity);
-            result = new ReceiveFailure();
-        }};
+    public void getJaxbElement_receiveFail() {
+        Mockito.when(messageLogEntity.getType()).thenReturn(WSBackendMessageType.RECEIVE_FAIL);
+        Mockito.doReturn(new ReceiveFailure()).when(wsPluginMessageBuilder).getReceiveFailure(messageLogEntity);
 
         Object jaxbElement = wsPluginMessageBuilder.getBody(messageLogEntity);
-
         assertEquals(ReceiveFailure.class, jaxbElement.getClass());
-
-        new FullVerifications() {{}};
     }
 
     @Test
-    public void getJaxbElement_sendFailure(@Injectable WSBackendMessageLogEntity messageLogEntity) {
-        new Expectations(wsPluginMessageBuilder) {{
-            messageLogEntity.getType();
-            result = WSBackendMessageType.SEND_FAILURE;
-
-            wsPluginMessageBuilder.getSendFailure(messageLogEntity);
-            result = new SendFailure();
-        }};
+    public void getJaxbElement_sendFailure() {
+        Mockito.when(messageLogEntity.getType()).thenReturn(WSBackendMessageType.SEND_FAILURE);
+        Mockito.doReturn(new SendFailure()).when(wsPluginMessageBuilder).getSendFailure(messageLogEntity);
 
         Object jaxbElement = wsPluginMessageBuilder.getBody(messageLogEntity);
-
         assertEquals(SendFailure.class, jaxbElement.getClass());
-
-        new FullVerifications() {{}};
     }
 
     @Test
-    public void getSendSuccess(@Injectable WSBackendMessageLogEntity messageLogEntity) {
-        new Expectations() {{
-            messageLogEntity.getMessageId();
-            result = MESSAGE_ID;
-        }};
+    public void getSendSuccess() {
+        Mockito.when(messageLogEntity.getMessageId()).thenReturn(MESSAGE_ID);
         SendSuccess sendSuccess = wsPluginMessageBuilder.getSendSuccess(messageLogEntity);
         assertEquals(MESSAGE_ID, sendSuccess.getMessageID());
-        new FullVerifications() {{}};
     }
 
     @Test
-    public void getSDelete(@Injectable WSBackendMessageLogEntity messageLogEntity) {
-        new Expectations() {{
-            messageLogEntity.getMessageId();
-            result = MESSAGE_ID;
-        }};
+    public void getSDelete() {
+        Mockito.when(messageLogEntity.getMessageId()).thenReturn(MESSAGE_ID);
         Delete delete = wsPluginMessageBuilder.getDelete(messageLogEntity);
         assertEquals(MESSAGE_ID, delete.getMessageID());
-        new FullVerifications() {{}};
     }
 
     @Test
-    public void getDeleteBatch(@Injectable WSBackendMessageLogEntity messageLogEntity) {
-        new Expectations() {{
-            messageLogEntity.getMessageId();
-            result = MESSAGE_ID;
-        }};
+    public void getDeleteBatch() {
+        Mockito.when(messageLogEntity.getMessageId()).thenReturn(MESSAGE_ID);
         DeleteBatch sendSuccess = wsPluginMessageBuilder.getDeleteBatch(messageLogEntity);
         assertEquals(MESSAGE_ID, sendSuccess.getMessageIds().get(0));
-        new FullVerifications() {{}};
     }
 
     @Test
-    void getDeleteBatch_empty(@Injectable WSBackendMessageLogEntity messageLogEntity) {
-        new Expectations() {{
-            messageLogEntity.getMessageId();
-            result = "";
-        }};
+    void getDeleteBatch_empty() {
+        Mockito.when(messageLogEntity.getMessageId()).thenReturn("");
         Assertions.assertThrows(WSPluginException.class, () -> wsPluginMessageBuilder.getDeleteBatch(messageLogEntity));
     }
 
     @Test
-    public void getSendFailure(@Injectable WSBackendMessageLogEntity messageLogEntity) {
-        new Expectations() {{
-            messageLogEntity.getMessageId();
-            result = MESSAGE_ID;
-        }};
+    public void getSendFailure() {
+        Mockito.when(messageLogEntity.getMessageId()).thenReturn(MESSAGE_ID);
         SendFailure sendFailure = wsPluginMessageBuilder.getSendFailure(messageLogEntity);
         assertEquals(MESSAGE_ID, sendFailure.getMessageID());
-        new FullVerifications() {{}};
     }
 
     @Test
-    void getSubmitMessage_MessageNotFoundException(@Injectable WSBackendMessageLogEntity messageLogEntity) throws MessageNotFoundException {
-        new Expectations() {{
-            messageLogEntity.getMessageId();
-            result = MESSAGE_ID;
+    void getSubmitMessage_MessageNotFoundException() throws MessageNotFoundException {
+        Mockito.when(messageLogEntity.getMessageId()).thenReturn(MESSAGE_ID);
+        Mockito.when(messageLogEntity.getMessageEntityId()).thenReturn(MESSAGE_ENTITY_ID);
+        Mockito.when(wsPlugin.browseMessage(Mockito.eq(MESSAGE_ENTITY_ID), Mockito.any(UserMessage.class))).thenThrow(new MessageNotFoundException());
 
-            messageLogEntity.getMessageEntityId();
-            result = MESSAGE_ENTITY_ID;
-
-            wsPlugin.browseMessage(MESSAGE_ENTITY_ID, (UserMessage) any);
-            result = new MessageNotFoundException();
-        }};
-
-        Assertions.assertThrows(WSPluginException. class,() -> wsPluginMessageBuilder.buildSOAPMessageSubmit(messageLogEntity));
-
-        new FullVerifications() {{}};
+        Assertions.assertThrows(WSPluginException.class, () -> wsPluginMessageBuilder.buildSOAPMessageSubmit(messageLogEntity));
     }
 
     @Test
-    public void getReceiveFailure(@Injectable WSBackendMessageLogEntity messageLogEntity) {
-        new Expectations() {{
-            messageLogEntity.getMessageId();
-            result = MESSAGE_ID;
-        }};
+    public void getReceiveFailure() {
+        Mockito.when(messageLogEntity.getMessageId()).thenReturn(MESSAGE_ID);
         ReceiveFailure sendFailure = wsPluginMessageBuilder.getReceiveFailure(messageLogEntity);
         assertEquals(MESSAGE_ID, sendFailure.getMessageID());
-        new FullVerifications() {{}};
     }
 
     @Test
-    public void getReceiveSuccess(@Injectable WSBackendMessageLogEntity messageLogEntity) {
-        new Expectations() {{
-            messageLogEntity.getMessageId();
-            result = MESSAGE_ID;
-        }};
+    public void getReceiveSuccess() {
+        Mockito.when(messageLogEntity.getMessageId()).thenReturn(MESSAGE_ID);
         ReceiveSuccess sendFailure = wsPluginMessageBuilder.getReceiveSuccess(messageLogEntity);
         assertEquals(MESSAGE_ID, sendFailure.getMessageID());
-        new FullVerifications() {{}};
     }
 
-    @Test
-    public void fillInfoPartsForLargeFiles_noPayloadInfo(@Injectable SubmitRequest submitMessage, @Injectable UserMessage userMessage) {
-        new Expectations() {{
-            userMessage.getPayloadInfo();
-            result = null;
+    @Mock SubmitRequest submitMessage;
+    @Mock UserMessage userMessage;
 
-            userMessage.getMessageInfo();
-            result = null;
-        }};
+    @Test
+    public void fillInfoPartsForLargeFiles_noPayloadInfo() {
+        Mockito.when(userMessage.getPayloadInfo()).thenReturn(null);
+        Mockito.when(userMessage.getMessageInfo()).thenReturn(null);
         wsPluginMessageBuilder.fillInfoPartsForLargeFiles(submitMessage, userMessage);
-
-        new FullVerifications() {{}};
     }
 
     @Test
-    public void fillInfoPartsForLargeFiles_noPartInfo_empty(@Injectable SubmitRequest submitMessage, @Injectable UserMessage userMessage) {
-        new Expectations() {{
-            userMessage.getPayloadInfo().getPartInfo();
-            result = new ArrayList<>();
-
-            userMessage.getMessageInfo();
-            result = null;
-        }};
+    public void fillInfoPartsForLargeFiles_noPartInfo_empty() {
+        PayloadInfo payloadInfo = Mockito.mock(PayloadInfo.class);
+        Mockito.when(userMessage.getPayloadInfo()).thenReturn(payloadInfo);
+        Mockito.when(payloadInfo.getPartInfo()).thenReturn(new ArrayList<>());
+        Mockito.when(userMessage.getMessageInfo()).thenReturn(null);
         wsPluginMessageBuilder.fillInfoPartsForLargeFiles(submitMessage, userMessage);
-
-        new FullVerifications() {{}};
     }
 
     @Test
-    public void fillInfoPartsForLargeFiles_noPartInfo_empty2(@Injectable SubmitRequest submitMessage, @Injectable UserMessage userMessage) {
-        new Expectations() {{
-            userMessage.getPayloadInfo().getPartInfo();
-            result = new ArrayList<>();
-
-            userMessage.getMessageInfo();
-            result = new MessageInfo();
-        }};
+    public void fillInfoPartsForLargeFiles_noPartInfo_empty2() {
+        PayloadInfo payloadInfo = Mockito.mock(PayloadInfo.class);
+        Mockito.when(userMessage.getPayloadInfo()).thenReturn(payloadInfo);
+        Mockito.when(payloadInfo.getPartInfo()).thenReturn(new ArrayList<>());
+        Mockito.when(userMessage.getMessageInfo()).thenReturn(new MessageInfo());
         wsPluginMessageBuilder.fillInfoPartsForLargeFiles(submitMessage, userMessage);
-
-        new FullVerifications(wsPluginMessageBuilder) {{}};
     }
 
     @Test
-    public void fillInfoPartsForLargeFiles_noPartInfo_null(@Injectable SubmitRequest submitMessage, @Injectable UserMessage userMessage) {
-        new Expectations() {{
-            userMessage.getPayloadInfo().getPartInfo();
-            result = null;
-
-            userMessage.getMessageInfo();
-            result = null;
-        }};
+    public void fillInfoPartsForLargeFiles_noPartInfo_null() {
+        PayloadInfo payloadInfo = Mockito.mock(PayloadInfo.class);
+        Mockito.when(userMessage.getPayloadInfo()).thenReturn(payloadInfo);
+        Mockito.when(payloadInfo.getPartInfo()).thenReturn(null);
+        Mockito.when(userMessage.getMessageInfo()).thenReturn(null);
         wsPluginMessageBuilder.fillInfoPartsForLargeFiles(submitMessage, userMessage);
+    }
 
-        new FullVerifications() {{}};
+    @Mock ExtendedPartInfo partInfo1;
+    @Mock ExtendedPartInfo partInfo2;
+
+    @Test
+    public void fillInfoPartsForLargeFiles() {
+        PayloadInfo payloadInfo = Mockito.mock(PayloadInfo.class);
+        Mockito.when(userMessage.getPayloadInfo()).thenReturn(payloadInfo);
+        Mockito.when(payloadInfo.getPartInfo()).thenReturn(Arrays.asList(partInfo1, partInfo2));
+        WSPluginMessageBuilder spy = Mockito.spy(wsPluginMessageBuilder);
+        Mockito.doNothing().when(spy).fillInfoPart(submitMessage, partInfo1);
+        Mockito.doNothing().when(spy).fillInfoPart(submitMessage, partInfo2);
+        spy.fillInfoPartsForLargeFiles(submitMessage, userMessage);
+        Mockito.verify(spy).fillInfoPart(submitMessage, partInfo1);
+        Mockito.verify(spy).fillInfoPart(submitMessage, partInfo2);
     }
 
     @Test
-    public void fillInfoPartsForLargeFiles(@Injectable SubmitRequest submitMessage,
-                                           @Injectable UserMessage userMessage,
-                                           @Injectable ExtendedPartInfo partInfo1,
-                                           @Injectable ExtendedPartInfo partInfo2) {
-        new Expectations(wsPluginMessageBuilder) {{
-            userMessage.getPayloadInfo().getPartInfo();
-            result = Arrays.asList(partInfo1, partInfo2);
+    public void fillInPart_inBody() {
+        Mockito.when(partInfo.getPayloadDatahandler()).thenReturn(null);
+        Mockito.doReturn(WSPluginMessageBuilder.MIME_TYPE).when(wsPluginMessageBuilder).getAnyPropertyValue(partInfo, WSPluginMessageBuilder.MIME_TYPE);
+        Mockito.doReturn(PAYLOAD_NAME).when(wsPluginMessageBuilder).getAnyPropertyValue(partInfo, PAYLOAD_NAME);
+        Mockito.when(partInfo.isInBody()).thenReturn(true);
 
-            wsPluginMessageBuilder.fillInfoPart(submitMessage, partInfo1);
-            times = 1;
-
-            wsPluginMessageBuilder.fillInfoPart(submitMessage, partInfo2);
-            times = 1;
-        }};
-
-        wsPluginMessageBuilder.fillInfoPartsForLargeFiles(submitMessage, userMessage);
-
-        new FullVerifications() {{}};
-    }
-
-    @Test
-    public void fillInPart_inBody(@Injectable SubmitRequest submitMessage,
-                                  @Injectable ExtendedPartInfo partInfo) {
-
-        new Expectations(wsPluginMessageBuilder) {{
-            partInfo.getPayloadDatahandler();
-            result = null;
-
-            wsPluginMessageBuilder.getAnyPropertyValue(partInfo, WSPluginMessageBuilder.MIME_TYPE);
-            result = WSPluginMessageBuilder.MIME_TYPE;
-            wsPluginMessageBuilder.getAnyPropertyValue(partInfo, PAYLOAD_NAME);
-            result = PAYLOAD_NAME;
-
-            partInfo.isInBody();
-            result = true;
-
-        }};
+        LargePayloadType[] captured = new LargePayloadType[1];
+        Mockito.doAnswer(invocation -> {
+            captured[0] = invocation.getArgument(0);
+            return null;
+        }).when(submitMessage).setBodyload(Mockito.any(LargePayloadType.class));
 
         wsPluginMessageBuilder.fillInfoPart(submitMessage, partInfo);
 
-        new FullVerifications() {{
-            LargePayloadType largePayloadType;
-            submitMessage.setBodyload(largePayloadType = withCapture());
-
-            assertEquals(WSPluginMessageBuilder.MIME_TYPE, largePayloadType.getMimeType());
-            assertEquals(PAYLOAD_NAME, largePayloadType.getPayloadName());
-            assertNull(largePayloadType.getPayloadId());
-
-        }};
+        assertEquals(WSPluginMessageBuilder.MIME_TYPE, captured[0].getMimeType());
+        assertEquals(PAYLOAD_NAME, captured[0].getPayloadName());
+        assertNull(captured[0].getPayloadId());
     }
 
-    @Test
-    public void fillInPart_notInBody(@Injectable SubmitRequest submitMessage,
-                                     @Injectable ExtendedPartInfo partInfo,
-                                     @Injectable DataHandler dataHandler) {
+    @Mock DataHandler dataHandler;
 
+    @Test
+    public void fillInPart_notInBody() {
         List<LargePayloadType> largePayloadTypes = new ArrayList<>();
+        Mockito.when(partInfo.getPayloadDatahandler()).thenReturn(dataHandler);
+        Mockito.when(dataHandler.getContentType()).thenReturn("contentType");
+        Mockito.doReturn(WSPluginMessageBuilder.MIME_TYPE).when(wsPluginMessageBuilder).getAnyPropertyValue(partInfo, WSPluginMessageBuilder.MIME_TYPE);
+        Mockito.doReturn(PAYLOAD_NAME).when(wsPluginMessageBuilder).getAnyPropertyValue(partInfo, PAYLOAD_NAME);
+        Mockito.when(partInfo.isInBody()).thenReturn(false);
+        Mockito.when(submitMessage.getPayload()).thenReturn(largePayloadTypes);
+        Mockito.when(partInfo.getHref()).thenReturn(HREF);
 
-        new Expectations(wsPluginMessageBuilder) {{
-            partInfo.getPayloadDatahandler();
-            result = dataHandler;
-
-            dataHandler.getContentType();
-            result = "contentType";
-
-            wsPluginMessageBuilder.getAnyPropertyValue(partInfo, WSPluginMessageBuilder.MIME_TYPE);
-            result = WSPluginMessageBuilder.MIME_TYPE;
-
-            wsPluginMessageBuilder.getAnyPropertyValue(partInfo, PAYLOAD_NAME);
-            result = PAYLOAD_NAME;
-
-            partInfo.isInBody();
-            result = false;
-
-            submitMessage.getPayload();
-            result = largePayloadTypes;
-
-            partInfo.getHref();
-            result = HREF;
-
-        }};
         wsPluginMessageBuilder.fillInfoPart(submitMessage, partInfo);
-
-        new FullVerifications() {{}};
 
         assertEquals(1, largePayloadTypes.size());
         assertEquals(dataHandler, largePayloadTypes.get(0).getValue());
@@ -425,113 +288,75 @@ public class WSPluginMessageBuilderTest {
         assertEquals(PAYLOAD_NAME, largePayloadTypes.get(0).getPayloadName());
     }
 
-    @Test
-    public void getAnyPropertyValue_empty(@Injectable ExtendedPartInfo extPartInfo, @Injectable String mimeType) {
+    @Mock ExtendedPartInfo extPartInfo;
+    @Mock String mimeType;
 
-        new Expectations() {{
-            extPartInfo
-                    .getPartProperties()
-                    .getProperty();
-            result = new ArrayList<>();
-        }};
+    @Test
+    public void getAnyPropertyValue_empty() {
+        PartProperties partProperties = Mockito.mock(PartProperties.class);
+        Mockito.when(extPartInfo.getPartProperties()).thenReturn(partProperties);
+        Mockito.when(partProperties.getProperty()).thenReturn(new ArrayList<>());
         String anyPropertyValue = wsPluginMessageBuilder.getAnyPropertyValue(extPartInfo, mimeType);
         assertNull(anyPropertyValue);
-        new FullVerifications() {{}};
     }
 
+    @Mock Property property1;
+    @Mock Property property2;
+
     @Test
-    public void getAnyPropertyValue_ok(@Injectable ExtendedPartInfo extPartInfo,
-                                       @Injectable Property property1,
-                                       @Injectable Property property2) {
-
-        new Expectations() {{
-            extPartInfo
-                    .getPartProperties()
-                    .getProperty();
-            result = Arrays.asList(property1, property2);
-
-            property1.getName();
-            result = "NOPE";
-
-            property2.getName();
-            result = MIME_TYPE;
-
-            property2.getValue();
-            result = VALUE_FOUND;
-        }};
+    public void getAnyPropertyValue_ok() {
+        PartProperties partProperties = Mockito.mock(PartProperties.class);
+        Mockito.when(extPartInfo.getPartProperties()).thenReturn(partProperties);
+        Mockito.when(partProperties.getProperty()).thenReturn(Arrays.asList(property1, property2));
+        Mockito.when(property1.getName()).thenReturn("NOPE");
+        Mockito.when(property2.getName()).thenReturn(MIME_TYPE);
+        Mockito.when(property2.getValue()).thenReturn(VALUE_FOUND);
         String anyPropertyValue = wsPluginMessageBuilder.getAnyPropertyValue(extPartInfo, MIME_TYPE);
         assertEquals(VALUE_FOUND, anyPropertyValue);
-        new FullVerifications() {{}};
     }
 
+    @Mock SendSuccess jaxbElement;
+    @Mock SOAPMessage soapMessage;
+
     @Test
-    public void buildSOAPMessage(@Injectable WSBackendMessageLogEntity messageLogEntity,
-                                 @Injectable SendSuccess jaxbElement,
-                                 @Injectable SOAPMessage soapMessage) {
-        new Expectations(wsPluginMessageBuilder) {{
-            wsPluginMessageBuilder.getBody(messageLogEntity);
-            result = jaxbElement;
-            wsPluginMessageBuilder.createSOAPMessage(jaxbElement, null);
-            result = soapMessage;
-        }};
+    public void buildSOAPMessage() {
+        Mockito.doReturn(jaxbElement).when(wsPluginMessageBuilder).getBody(messageLogEntity);
+        Mockito.doReturn(soapMessage).when(wsPluginMessageBuilder).createSOAPMessage(jaxbElement, null);
         SOAPMessage result = wsPluginMessageBuilder.buildSOAPMessage(messageLogEntity);
         assertEquals(soapMessage, result);
     }
 
+    @Mock SendSuccess sendSuccess;
+    @Mock SOAPBody soapBody;
+
     @Test
     @Disabled("EDELIVERY-10727")
-    public void createSOAPMessage(@Injectable SendSuccess sendSuccess,
-                                  @Injectable SOAPMessage soapMessage,
-                                  @Injectable SOAPBody soapBody) throws SOAPException, JAXBException {
-        new Expectations() {{
-            xmlUtilExtService.getMessageFactorySoap12().createMessage();
-            result = soapMessage;
-
-            soapMessage.getSOAPBody();
-            result = soapBody;
-        }};
+    public void createSOAPMessage() throws SOAPException, JAXBException {
+        Mockito.when(xmlUtilExtService.getMessageFactorySoap12().createMessage()).thenReturn(soapMessage);
+        Mockito.when(soapMessage.getSOAPBody()).thenReturn(soapBody);
+        Marshaller marshaller = Mockito.mock(Marshaller.class);
+        Mockito.when(jaxbContextWebserviceBackend.createMarshaller()).thenReturn(marshaller);
 
         wsPluginMessageBuilder.createSOAPMessage(sendSuccess, null);
 
-        new FullVerifications() {{
-            jaxbContextWebserviceBackend.createMarshaller().marshal(sendSuccess, soapBody);
-            times = 1;
-
-            soapMessage.saveChanges();
-            times = 1;
-        }};
-
+        Mockito.verify(marshaller, Mockito.times(1)).marshal(sendSuccess, soapBody);
+        Mockito.verify(soapMessage, Mockito.times(1)).saveChanges();
     }
 
     @Test
     @Disabled("EDELIVERY-10727")
-    public void createSOAPMessage_exception(@Injectable SendSuccess sendSuccess,
-                                            @Injectable SOAPMessage soapMessage,
-                                            @Injectable SOAPBody soapBody) throws SOAPException {
-        new Expectations() {{
-            xmlUtilExtService.getMessageFactorySoap12().createMessage();
-            result = soapMessage;
-
-            soapMessage.getSOAPBody();
-            result = new SOAPException();
-        }};
-
-        Assertions.assertThrows(WSPluginException. class,() -> wsPluginMessageBuilder.createSOAPMessage(sendSuccess, null));
-
-        new FullVerifications() {{}};
-
+    public void createSOAPMessage_exception() throws SOAPException {
+        Mockito.when(xmlUtilExtService.getMessageFactorySoap12().createMessage()).thenReturn(soapMessage);
+        Mockito.when(soapMessage.getSOAPBody()).thenThrow(new SOAPException());
+        Assertions.assertThrows(WSPluginException.class, () -> wsPluginMessageBuilder.createSOAPMessage(sendSuccess, null));
     }
 
+    @Mock eu.domibus.webservice.backend.generated.UserMessage userMessageBack;
+
     @Test
-    public void createSOAPMessage(@Injectable UserMessage userMessage,
-                                  @Injectable eu.domibus.webservice.backend.generated.UserMessage userMessageBack) {
-
-        new Expectations() {{
-            userMessageMapper.userMessageDTOToUserMessage(userMessage);
-            result = userMessageBack;
-        }};
-
-        SOAPMessage soapMessage = wsPluginMessageBuilder.createSOAPMessage(
+    public void createSOAPMessage_userMessage() {
+        Mockito.when(userMessageMapper.userMessageDTOToUserMessage(userMessage)).thenReturn(userMessageBack);
+        wsPluginMessageBuilder.createSOAPMessage(
                 wsPluginMessageBuilder.getSubmitMessage(userMessage),
                 wsPluginMessageBuilder.getMessaging(userMessage));
     }

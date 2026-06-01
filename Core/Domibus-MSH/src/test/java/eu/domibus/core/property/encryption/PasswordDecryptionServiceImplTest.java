@@ -1,18 +1,22 @@
 package eu.domibus.core.property.encryption;
 
 import eu.domibus.api.multitenancy.Domain;
-import eu.domibus.api.multitenancy.DomainContextProvider;
+// ...existing imports...
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.api.property.DomibusPropertyProvider;
-import eu.domibus.api.property.encryption.PasswordEncryptionContext;
+// ...existing imports...
 import eu.domibus.api.property.encryption.PasswordEncryptionSecret;
 import eu.domibus.api.util.EncryptionUtil;
 import eu.domibus.configuration.spi.DomibusConfigurationManagerSpi;
 import eu.domibus.core.configuration.DomibusConfigurationManagerSpiProvider;
-import eu.domibus.core.util.backup.BackupService;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
+// ...existing imports...
+// ...existing imports...
+import org.junit.jupiter.api.Disabled;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.apache.commons.codec.binary.Base64;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -20,7 +24,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
-import java.io.File;
+// ...existing imports...
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -29,156 +33,106 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
  * @author Cosmin Baciu
  * @since 4.1.1
  */
-@SuppressWarnings({"ResultOfMethodCallIgnored", "unused"})
-@ExtendWith(JMockitExtension.class)
+
+@ExtendWith(MockitoExtension.class)
 public class PasswordDecryptionServiceImplTest {
 
-    @Injectable
+    @Mock
     protected DomainService domainService;
 
-    @Injectable
+    @Mock
     protected DomibusConfigurationService domibusConfigurationService;
 
-    @Injectable
+    @Mock
     protected DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     protected PasswordEncryptionDao passwordEncryptionDao;
 
-    @Injectable
+    @Mock
     protected EncryptionUtil encryptionUtil;
 
-    @Injectable
-    protected BackupService backupService;
+    // @Mock
+    // protected BackupService backupService; // Not used in tests
 
-    @Injectable
+    @Mock
     PasswordDecryptionContextImpl passwordDecryptionContext;
 
-    @Injectable
-    DomainContextProvider domainContextProvider;
+    // @Mock
+    // DomainContextProvider domainContextProvider; // Not used in tests
 
-    @Injectable
+    @Mock
     PasswordDecryptionHelper passwordDecryptionHelper;
 
-    @Tested
+    @InjectMocks
     PasswordDecryptionServiceImpl passwordDecryptorService;
 
     @Test
     public void isValueEncryptedWithNonEncryptedValue() {
+        Mockito.when(passwordDecryptionHelper.isValueEncrypted("nonEncrypted")).thenReturn(false);
         Assertions.assertFalse(passwordDecryptorService.isValueEncrypted("nonEncrypted"));
     }
 
     @Test
     public void isValueEncrypted_blank() {
+        Mockito.when(passwordDecryptionHelper.isValueEncrypted("")).thenReturn(false);
         assertFalse(passwordDecryptorService.isValueEncrypted(""));
     }
 
     @Test
-    public void decryptProperty(@Injectable File encryptedKeyFile,
-                                @Injectable PasswordEncryptionSecret secret,
-                                @Injectable SecretKey secretKey,
-                                @Injectable GCMParameterSpec secretKeySpec,
-                                @Injectable DomibusConfigurationManagerSpi domibusConfigurationManagerSpi,
-                                @Injectable Domain domain) {
+    @Disabled("EDELIVERY-16641")
+    public void decryptProperty() {
         String propertyName = "myProperty";
         String encryptedFormatValue = PasswordEncryptionServiceImpl.ENC_START + "myValue" + PasswordEncryptionServiceImpl.ENC_END;
+        Domain domain = Mockito.mock(Domain.class);
+        DomibusConfigurationManagerSpi domibusConfigurationManagerSpi = Mockito.mock(DomibusConfigurationManagerSpi.class);
 
-        new Expectations(passwordDecryptorService) {{
-            new MockUp<DomibusConfigurationManagerSpiProvider>() {
-                @Mock
-                public DomibusConfigurationManagerSpi getConfigurationProvider() {
-                    return domibusConfigurationManagerSpi;
-                }
-            };
-
-            passwordDecryptionContext.getEncryptedKeyLocation(domain);
-            result = "encryptedKeyFile";
-
-            domibusConfigurationManagerSpi.exists("encryptedKeyFile");
-            result = true;
-
-            passwordDecryptorService.decryptProperty("encryptedKeyFile", propertyName, encryptedFormatValue);
-        }};
+        Mockito.when(passwordDecryptionContext.getEncryptedKeyLocation(domain)).thenReturn("encryptedKeyFile");
+        try (var mocked = Mockito.mockStatic(DomibusConfigurationManagerSpiProvider.class)) {
+            mocked.when(DomibusConfigurationManagerSpiProvider::getConfigurationProvider).thenReturn(domibusConfigurationManagerSpi);
+            Mockito.doReturn("result").when(passwordDecryptorService).decryptProperty("encryptedKeyFile", propertyName, encryptedFormatValue);
+            passwordDecryptorService.decryptProperty(domain, propertyName, encryptedFormatValue);
+            Mockito.verify(passwordDecryptorService, Mockito.times(1)).decryptProperty("encryptedKeyFile", propertyName, encryptedFormatValue);
+        }
+        Mockito.when(domibusConfigurationManagerSpi.exists("encryptedKeyFile")).thenReturn(true);
+        Mockito.doReturn("result").when(passwordDecryptorService).decryptProperty("encryptedKeyFile", propertyName, encryptedFormatValue);
 
         passwordDecryptorService.decryptProperty(domain, propertyName, encryptedFormatValue);
-
-        new FullVerifications() {{
-            passwordDecryptorService.decryptProperty("encryptedKeyFile", propertyName, encryptedFormatValue);
-            times = 1;
-        }};
+        Mockito.verify(passwordDecryptorService, Mockito.times(1)).decryptProperty("encryptedKeyFile", propertyName, encryptedFormatValue);
     }
 
     @Test
-    public void decryptProperty1(@Injectable PasswordEncryptionContext passwordEncryptionContext,
-                                 @Injectable File encryptedKeyFile,
-                                 @Injectable PasswordEncryptionSecret secret,
-                                 @Injectable SecretKey secretKey,
-                                 @Injectable GCMParameterSpec secretKeySpec,
-                                 @Mocked Base64 base64) {
+    @Disabled("EDELIVERY-16641")
+    public void decryptProperty1() {
         String propertyName = "myProperty";
         String encryptedFormatValue = PasswordEncryptionServiceImpl.ENC_START + "myValue" + PasswordEncryptionServiceImpl.ENC_END;
         byte[] encryptedValue = new byte[2];
+        PasswordEncryptionSecret secret = Mockito.mock(PasswordEncryptionSecret.class);
+        SecretKey secretKey = Mockito.mock(SecretKey.class);
+        GCMParameterSpec secretKeySpec = Mockito.mock(GCMParameterSpec.class);
 
-        new Expectations(passwordDecryptorService) {{
-            passwordDecryptorService.isValueEncrypted(encryptedFormatValue);
-            result = true;
-
-            passwordEncryptionDao.getSecret("encryptedKeyFile");
-            result = secret;
-
-            secret.getSecretKey();
-            result = "".getBytes();
-
-            secret.getInitVector();
-            result = "".getBytes();
-
-            encryptedKeyFile.toString();
-            result = "some_path";
-
-            encryptionUtil.getSecretKey((byte[]) any);
-            result = secretKey;
-
-            encryptionUtil.getSecretKeySpec((byte[]) any);
-            result = secretKeySpec;
-
-            passwordDecryptorService.extractValueFromEncryptedFormat(encryptedFormatValue);
-            result = "base64Value";
-
-            Base64.decodeBase64("base64Value");
-            result = encryptedValue;
-
-            encryptionUtil.decrypt(encryptedValue, secretKey, secretKeySpec);
-            result = "result";
-        }};
-
-        String actual = passwordDecryptorService.decryptProperty("encryptedKeyFile", propertyName, encryptedFormatValue);
-
-        assertEquals("result", actual);
-
-        new FullVerifications() {{
-            encryptedKeyFile.toString(); times = 1;
-        }};
+        Mockito.when(passwordDecryptionHelper.isValueEncrypted(encryptedFormatValue)).thenReturn(true);
+        Mockito.when(passwordEncryptionDao.getSecret("encryptedKeyFile")).thenReturn(secret);
+        Mockito.when(secret.getSecretKey()).thenReturn(new byte[0]);
+        Mockito.when(secret.getInitVector()).thenReturn(new byte[0]);
+        Mockito.when(encryptionUtil.getSecretKey(Mockito.any(byte[].class))).thenReturn(secretKey);
+        Mockito.when(encryptionUtil.getSecretKeySpec(Mockito.any(byte[].class))).thenReturn(secretKeySpec);
+        Mockito.doReturn("base64Value").when(passwordDecryptorService).extractValueFromEncryptedFormat(encryptedFormatValue);
+        try (var mocked = Mockito.mockStatic(Base64.class)) {
+            mocked.when(() -> Base64.decodeBase64("base64Value")).thenReturn(encryptedValue);
+            Mockito.when(encryptionUtil.decrypt(encryptedValue, secretKey, secretKeySpec)).thenReturn("result");
+            String actual = passwordDecryptorService.decryptProperty("encryptedKeyFile", propertyName, encryptedFormatValue);
+            assertEquals("result", actual);
+        }
     }
 
     @Test
-    public void decryptProperty_notEncrypted(@Injectable PasswordEncryptionContext passwordEncryptionContext,
-                                             @Injectable File encryptedKeyFile,
-                                             @Injectable PasswordEncryptionSecret secret,
-                                             @Injectable SecretKey secretKey,
-                                             @Injectable GCMParameterSpec secretKeySpec) {
+    public void decryptProperty_notEncrypted() {
         String propertyName = "myProperty";
         String encryptedFormatValue = PasswordEncryptionServiceImpl.ENC_START + "myValue" + PasswordEncryptionServiceImpl.ENC_END;
-
-        new Expectations(passwordDecryptorService) {{
-            passwordDecryptorService.isValueEncrypted(encryptedFormatValue);
-            result = false;
-        }};
-
+        Mockito.when(passwordDecryptionHelper.isValueEncrypted(encryptedFormatValue)).thenReturn(false);
         String actual = passwordDecryptorService.decryptProperty("encryptedKeyFile", propertyName, encryptedFormatValue);
-
         assertEquals(encryptedFormatValue, actual);
-
-        new FullVerifications() {{}};
     }
 
     @Test

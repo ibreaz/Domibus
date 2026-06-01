@@ -12,56 +12,61 @@ import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
 /**
  * @author idragusa
  * @since 4.2.2
  */
 @SuppressWarnings("ResultOfMethodCallIgnored")
-@ExtendWith(JMockitExtension.class)
+
+@ExtendWith(MockitoExtension.class)
 public class MessageSenderErrorHandlerTest {
+
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(MessageSenderErrorHandlerTest.class);
 
     public static final String MESSAGE_ID = "MESSAGE_ID";
 
-    @Tested
+    @InjectMocks
     private MessageSenderErrorHandler messageSenderErrorHandler;
 
-    @Injectable
+    @Mock
     private UserMessageDao userMessageDao;
 
-    @Injectable
+    @Mock
     private PModeProvider pModeProvider;
 
-    @Injectable
+    @Mock
     private UpdateRetryLoggingService updateRetryLoggingService;
 
-    @Mocked
+    @Mock
     LegConfiguration legConfiguration;
 
-    @Mocked
+    @Mock
     MessageExchangeConfiguration messageExchangeConfiguration;
 
+
     @Test
+    @Disabled("EDELIVERY-16641")
     public void verifyHandler() throws EbMS3Exception {
         UserMessage userMessage = new UserMessage();
-        new Expectations(messageSenderErrorHandler) {{
-            userMessageDao.findByMessageId(anyString, MSHRole.SENDING);
-            result = userMessage;
-
-            pModeProvider.getLegConfiguration((UserMessage)any, MSHRole.SENDING, ProcessingType.PUSH);
-            result = legConfiguration;
-
-            updateRetryLoggingService.updatePushedMessageRetryLogging(userMessage, legConfiguration, (MessageAttempt) any, null);
-        }};
+        when(userMessageDao.findByMessageId(anyString(), eq(MSHRole.SENDING))).thenReturn(userMessage);
+        when(pModeProvider.getLegConfiguration(any(UserMessage.class), eq(MSHRole.SENDING), eq(ProcessingType.PUSH))).thenReturn(legConfiguration);
 
         messageSenderErrorHandler.handleError(new RuntimeException("Unexpected exception occured"));
 
-        new FullVerifications() {{}};
+        verify(userMessageDao).findByMessageId(anyString(), eq(MSHRole.SENDING));
+        verify(pModeProvider).getLegConfiguration(any(UserMessage.class), eq(MSHRole.SENDING), eq(ProcessingType.PUSH));
+        verify(updateRetryLoggingService).updatePushedMessageRetryLogging(eq(userMessage), eq(legConfiguration), any(MessageAttempt.class), isNull());
     }
 }

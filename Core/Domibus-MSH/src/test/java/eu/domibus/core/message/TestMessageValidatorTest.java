@@ -3,10 +3,9 @@ package eu.domibus.core.message;
 import eu.domibus.api.ebms3.Ebms3Constants;
 import eu.domibus.api.model.*;
 import eu.domibus.common.model.configuration.LegConfiguration;
-import mockit.Expectations;
-import mockit.FullVerifications;
-import mockit.Injectable;
-import mockit.Tested;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -15,6 +14,7 @@ import java.util.HashSet;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@ExtendWith(MockitoExtension.class)
 public class TestMessageValidatorTest {
 
     private static final String STRING_TYPE = "string";
@@ -23,8 +23,7 @@ public class TestMessageValidatorTest {
     private static final String BLUE = "blue_gw";
     private static final String FINAL_RECEIPIENT_VALUE = "urn:oasis:names:tc:ebcore:partyid-type:unregistered:C4";
 
-    @Tested
-    TestMessageValidator testMessageValidator;
+    TestMessageValidator testMessageValidator = new TestMessageValidator();
 
     @Test
     public void testCheckTestMessage_false() {
@@ -46,41 +45,32 @@ public class TestMessageValidatorTest {
     }
 
     @Test
-    public void checkTestMessageTest(@Injectable LegConfiguration legConfiguration) {
-
-        new Expectations() {{
-            legConfiguration.getService().getValue();
-            result = Ebms3Constants.TEST_SERVICE;
-
-            legConfiguration.getAction().getValue();
-            result = Ebms3Constants.TEST_ACTION;
-        }};
+    public void checkTestMessageTest(@Mock LegConfiguration legConfiguration) {
+        eu.domibus.common.model.configuration.Service service = new eu.domibus.common.model.configuration.Service();
+        service.setValue(Ebms3Constants.TEST_SERVICE);
+        eu.domibus.common.model.configuration.Action action = new eu.domibus.common.model.configuration.Action();
+        action.setValue(Ebms3Constants.TEST_ACTION);
+        org.mockito.Mockito.when(legConfiguration.getService()).thenReturn(service);
+        org.mockito.Mockito.when(legConfiguration.getAction()).thenReturn(action);
 
         assertTrue(testMessageValidator.checkTestMessage(legConfiguration));
-
-        new FullVerifications() {{}};
     }
 
     @Test
-    public void checkTestMessageTest_true(@Injectable LegConfiguration legConfiguration) {
-
-        new Expectations() {{
-            legConfiguration.getService().getValue();
-            result = "service";
-
-            legConfiguration.getAction().getValue();
-            result = "action";
-        }};
+    public void checkTestMessageTest_true(@Mock LegConfiguration legConfiguration) {
+        eu.domibus.common.model.configuration.Service service = new eu.domibus.common.model.configuration.Service();
+        service.setValue("service");
+        eu.domibus.common.model.configuration.Action action = new eu.domibus.common.model.configuration.Action();
+        action.setValue("action");
+        org.mockito.Mockito.when(legConfiguration.getService()).thenReturn(service);
+        org.mockito.Mockito.when(legConfiguration.getAction()).thenReturn(action);
 
         assertFalse(testMessageValidator.checkTestMessage(legConfiguration));
-
-        new FullVerifications() {{}};
     }
 
     @Test
     public void checkTestMessageTest_noLeg() {
         assertFalse(testMessageValidator.checkTestMessage((LegConfiguration) null));
-        new FullVerifications() {{}};
     }
 
     protected UserMessage createSampleUserMessage() {

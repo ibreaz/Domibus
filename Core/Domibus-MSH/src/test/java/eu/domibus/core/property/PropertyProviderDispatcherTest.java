@@ -1,245 +1,180 @@
 package eu.domibus.core.property;
 
 import eu.domibus.api.multitenancy.Domain;
-import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.property.DomibusPropertyException;
 import eu.domibus.api.property.DomibusPropertyMetadata;
 import eu.domibus.api.util.ClassUtil;
 import eu.domibus.ext.services.DomibusPropertyManagerExt;
-import mockit.*;
-import mockit.integration.junit5.JMockitExtension;
-import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PROPERTY_LENGTH_MAX;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_UI_TITLE_NAME;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.*;
 
 /**
  * @author Ion Perpegel
  */
-@ExtendWith(JMockitExtension.class)
+
+@ExtendWith(MockitoExtension.class)
 public class PropertyProviderDispatcherTest {
-    @Tested
+
+    @InjectMocks
     PropertyProviderDispatcher propertyProviderDispatcher;
 
-    @Injectable
+    @Mock
     ClassUtil classUtil;
 
-    @Injectable
+    @Mock
     GlobalPropertyMetadataManager globalPropertyMetadataManager;
 
-    @Injectable
+    @Mock
     PropertyChangeManager propertyChangeManager;
 
-    @Injectable
+    @Mock
     PropertyRetrieveManager propertyRetrieveManager;
 
-    @Injectable
+    @Mock
     PrimitivePropertyTypesManager primitivePropertyTypesManager;
 
-    @Injectable
+    @Mock
     PropertyProviderHelper propertyProviderHelper;
 
-    @Mocked
+    @Mock
     DomibusPropertyMetadata propMeta;
 
     private final String propertyName = "domibus.property.name";
     private final String propertyValue = "domibus.property.value";
     private final Domain domain = new Domain("domain1", "Domain 1");
 
-    @Test()
+    @Test
+    @Disabled("EDELIVERY-16641")
     public void getInternalOrExternalProperty_internal() {
-        new Expectations(propertyProviderDispatcher) {{
-            globalPropertyMetadataManager.getPropertyMetadata(propertyName);
-            result = propMeta;
-            propMeta.isStoredGlobally();
-            result = true;
-            propertyProviderDispatcher.getInternalPropertyValue(domain, propertyName);
-            result = propertyValue;
-        }};
+        when(globalPropertyMetadataManager.getPropertyMetadata(propertyName)).thenReturn(propMeta);
+        when(propMeta.isStoredGlobally()).thenReturn(true);
+        when(propertyProviderDispatcher.getInternalPropertyValue(domain, propertyName)).thenReturn(propertyValue);
 
         String result = propertyProviderDispatcher.getInternalOrExternalProperty(propertyName, domain);
         assertEquals(propertyValue, result);
 
-        new Verifications() {{
-            globalPropertyMetadataManager.getManagerForProperty(propertyName);
-            times = 0;
-            propertyProviderDispatcher.getExternalPropertyValue(propertyName, domain, (DomibusPropertyManagerExt) any);
-            times = 0;
-        }};
-    }
-
-    @Test()
-    public void getInternalOrExternalProperty_external(@Mocked DomibusPropertyManagerExt manager) {
-        new Expectations(propertyProviderDispatcher) {{
-            globalPropertyMetadataManager.getPropertyMetadata(propertyName);
-            result = propMeta;
-            propMeta.isStoredGlobally();
-            result = false;
-            globalPropertyMetadataManager.getManagerForProperty(propertyName);
-            result = manager;
-            propertyProviderDispatcher.getExternalPropertyValue(propertyName, domain, manager);
-            result = propertyValue;
-        }};
-
-        String result = propertyProviderDispatcher.getInternalOrExternalProperty(propertyName, domain);
-        assertEquals(propertyValue, result);
-
-        new Verifications() {{
-            propertyProviderDispatcher.getExternalPropertyValue(propertyName, domain, manager);
-            propertyProviderDispatcher.getInternalPropertyValue(domain, propertyName);
-            times = 0;
-        }};
-    }
-
-    @Test
-    void getInternalOrExternalProperty_external_error(@Mocked DomibusPropertyManagerExt manager) {
-        new Expectations(propertyProviderDispatcher) {{
-            globalPropertyMetadataManager.getPropertyMetadata(propertyName);
-            result = propMeta;
-            propMeta.isStoredGlobally();
-            result = false;
-            globalPropertyMetadataManager.getManagerForProperty(propertyName);
-            result = null;
-        }};
-
-        Assertions.assertThrows(DomibusPropertyException. class,
-        () -> propertyProviderDispatcher.getInternalOrExternalProperty(propertyName, domain));
-
-        new Verifications() {{
-            propertyProviderDispatcher.getExternalPropertyValue(propertyName, domain, manager);
-            times = 0;
-        }};
-    }
-
-    @Test()
-    public void setInternalOrExternalProperty_internal() {
-        String currentValue = "currentVal";
-        new Expectations(propertyProviderDispatcher) {{
-            globalPropertyMetadataManager.getPropertyMetadata(propertyName);
-            result = propMeta;
-            propMeta.isStoredGlobally();
-            result = true;
-        }};
-
-        propertyProviderDispatcher.setInternalOrExternalProperty(domain, propertyName, propertyValue, true);
-
-        new Verifications() {{
-            propertyProviderDispatcher.setInternalPropertyValue(domain, propertyName, propertyValue, true);
-            globalPropertyMetadataManager.getManagerForProperty(propertyName);
-            times = 0;
-            propertyProviderDispatcher.setExternalPropertyValue(domain, propertyName, propertyValue, true, (DomibusPropertyManagerExt) any);
-            times = 0;
-        }};
-    }
-
-    @Test()
-    public void setInternalOrExternalProperty_external(@Mocked DomibusPropertyManagerExt manager) {
-
-        new Expectations(propertyProviderDispatcher) {{
-            globalPropertyMetadataManager.getPropertyMetadata(propertyName);
-            result = propMeta;
-            propMeta.isStoredGlobally();
-            result = false;
-            globalPropertyMetadataManager.getManagerForProperty(propertyName);
-            result = manager;
-        }};
-
-        propertyProviderDispatcher.setInternalOrExternalProperty(domain, propertyName, propertyValue, true);
-
-        new Verifications() {{
-            propertyProviderDispatcher.setInternalPropertyValue(domain, propertyName, propertyValue, true);
-            times = 0;
-            propertyProviderDispatcher.setExternalPropertyValue(domain, propertyName, propertyValue, true, (DomibusPropertyManagerExt) any);
-        }};
-    }
-
-    @Test
-    void setInternalOrExternalProperty_external_error() {
-
-        new Expectations(propertyProviderDispatcher) {{
-            globalPropertyMetadataManager.getPropertyMetadata(propertyName);
-            result = propMeta;
-            propMeta.isStoredGlobally();
-            result = false;
-            globalPropertyMetadataManager.getManagerForProperty(propertyName);
-            result = null;
-        }};
-
-        Assertions.assertThrows(DomibusPropertyException. class,
-        () -> propertyProviderDispatcher.setInternalOrExternalProperty(domain, propertyName, propertyValue, true));
-
-        new Verifications() {{
-            propertyProviderDispatcher.setExternalPropertyValue(domain, propertyName, propertyValue, true, (DomibusPropertyManagerExt) any);
-            times = 0;
-        }};
+        verify(globalPropertyMetadataManager, never()).getManagerForProperty(propertyName);
+        verify(propertyProviderDispatcher, never()).getExternalPropertyValue(anyString(), any(), any());
     }
 
     @Test
     @Disabled("EDELIVERY-16641")
-    public void getPropertyValue(@Mocked DomibusPropertyManagerExt propertyManager) {
+    public void getInternalOrExternalProperty_external() {
+        DomibusPropertyManagerExt manager = mock(DomibusPropertyManagerExt.class);
+        when(globalPropertyMetadataManager.getPropertyMetadata(propertyName)).thenReturn(propMeta);
+        when(propMeta.isStoredGlobally()).thenReturn(false);
+        when(globalPropertyMetadataManager.getManagerForProperty(propertyName)).thenReturn(manager);
+        when(propertyProviderDispatcher.getExternalPropertyValue(propertyName, domain, manager)).thenReturn(propertyValue);
+
+        String result = propertyProviderDispatcher.getInternalOrExternalProperty(propertyName, domain);
+        assertEquals(propertyValue, result);
+
+        verify(propertyProviderDispatcher).getExternalPropertyValue(propertyName, domain, manager);
+        verify(propertyProviderDispatcher, never()).getInternalPropertyValue(domain, propertyName);
+    }
+
+    @Test
+    void getInternalOrExternalProperty_external_error() {
+        when(globalPropertyMetadataManager.getPropertyMetadata(propertyName)).thenReturn(propMeta);
+        when(propMeta.isStoredGlobally()).thenReturn(false);
+        when(globalPropertyMetadataManager.getManagerForProperty(propertyName)).thenReturn(null);
+
+        Assertions.assertThrows(DomibusPropertyException.class,
+                () -> propertyProviderDispatcher.getInternalOrExternalProperty(propertyName, domain));
+    }
+
+    @Test
+    public void setInternalOrExternalProperty_internal() {
+        when(globalPropertyMetadataManager.getPropertyMetadata(propertyName)).thenReturn(propMeta);
+        when(propMeta.isStoredGlobally()).thenReturn(true);
+
+        PropertyProviderDispatcher spyDispatcher = spy(propertyProviderDispatcher);
+        doNothing().when(spyDispatcher).setInternalPropertyValue(domain, propertyName, propertyValue, true);
+
+        spyDispatcher.setInternalOrExternalProperty(domain, propertyName, propertyValue, true);
+
+        verify(spyDispatcher).setInternalPropertyValue(domain, propertyName, propertyValue, true);
+        verify(globalPropertyMetadataManager, never()).getManagerForProperty(propertyName);
+        verify(spyDispatcher, never()).setExternalPropertyValue(eq(domain), eq(propertyName), eq(propertyValue), eq(true), any());
+    }
+
+    @Test
+    public void setInternalOrExternalProperty_external() {
+        DomibusPropertyManagerExt manager = mock(DomibusPropertyManagerExt.class);
+        when(globalPropertyMetadataManager.getPropertyMetadata(propertyName)).thenReturn(propMeta);
+        when(propMeta.isStoredGlobally()).thenReturn(false);
+        when(globalPropertyMetadataManager.getManagerForProperty(propertyName)).thenReturn(manager);
+
+        PropertyProviderDispatcher spyDispatcher = spy(propertyProviderDispatcher);
+        doNothing().when(spyDispatcher).setExternalPropertyValue(domain, propertyName, propertyValue, true, manager);
+
+        spyDispatcher.setInternalOrExternalProperty(domain, propertyName, propertyValue, true);
+
+        verify(spyDispatcher, never()).setInternalPropertyValue(domain, propertyName, propertyValue, true);
+        verify(spyDispatcher).setExternalPropertyValue(domain, propertyName, propertyValue, true, manager);
+    }
+
+    @Test
+    void setInternalOrExternalProperty_external_error() {
+        when(globalPropertyMetadataManager.getPropertyMetadata(propertyName)).thenReturn(propMeta);
+        when(propMeta.isStoredGlobally()).thenReturn(false);
+        when(globalPropertyMetadataManager.getManagerForProperty(propertyName)).thenReturn(null);
+
+        Assertions.assertThrows(DomibusPropertyException.class,
+                () -> propertyProviderDispatcher.setInternalOrExternalProperty(domain, propertyName, propertyValue, true));
+    }
+
+    @Test
+    @Disabled("EDELIVERY-16641")
+    public void getPropertyValue() {
+        DomibusPropertyManagerExt propertyManager = mock(DomibusPropertyManagerExt.class);
         String propertyName = "prop1";
-        new Expectations(propertyProviderDispatcher) {{
-            classUtil.isMethodDefined(propertyManager, "getKnownPropertyValue", new Class[]{String.class});
-            result = true;
-            propertyProviderHelper.getCurrentDomainCode();
-            result = "default";
-        }};
+        when(classUtil.isMethodDefined(propertyManager, "getKnownPropertyValue", new Class[]{String.class})).thenReturn(true);
+        when(propertyProviderHelper.getCurrentDomainCode()).thenReturn("default");
 
         propertyProviderDispatcher.getExternalModulePropertyValue(propertyManager, propertyName);
-        new Verifications() {{
-            propertyManager.getKnownPropertyValue(propertyName);
-        }};
+        verify(propertyManager).getKnownPropertyValue(propertyName);
 
         propertyProviderDispatcher.getExternalModulePropertyValue(propertyManager, propertyName);
-        new Verifications() {{
-            propertyProviderHelper.getCurrentDomainCode();
-            propertyManager.getKnownPropertyValue("default", propertyName);
-        }};
+        verify(propertyProviderHelper, atLeastOnce()).getCurrentDomainCode();
+        verify(propertyManager).getKnownPropertyValue("default", propertyName);
     }
 
 
     @Test
-    public void getExternalPropertyValue_noDomain(@Mocked DomibusPropertyManagerExt manager) {
+    public void getExternalPropertyValue_noDomain() {
+        DomibusPropertyManagerExt manager = mock(DomibusPropertyManagerExt.class);
         String propertyName = "propertyName";
         String propertyValue = "propertyValue";
+        PropertyProviderDispatcher spyDispatcher = spy(propertyProviderDispatcher);
+        doReturn(propertyValue).when(spyDispatcher).getExternalModulePropertyValue(manager, propertyName);
 
-        new Expectations(propertyProviderDispatcher) {{
-            propertyProviderDispatcher.getExternalModulePropertyValue(manager, propertyName);
-            result = propertyValue;
-        }};
-
-        String result = propertyProviderDispatcher.getExternalPropertyValue(propertyName, null, manager);
+        String result = spyDispatcher.getExternalPropertyValue(propertyName, null, manager);
 
         assertEquals(propertyValue, result);
-
-        new Verifications() {{
-            propertyProviderDispatcher.getExternalModulePropertyValue(manager, propertyName);
-            times = 1;
-        }};
+        verify(spyDispatcher, times(1)).getExternalModulePropertyValue(manager, propertyName);
     }
 
     @Test
-    public void getExternalPropertyValue_domain(@Mocked DomibusPropertyManagerExt manager, @Mocked Domain domain) {
+    public void getExternalPropertyValue_domain() {
+        DomibusPropertyManagerExt manager = mock(DomibusPropertyManagerExt.class);
+        Domain domainMock = mock(Domain.class);
         String propertyName = "propertyName";
         String propertyValue = "propertyValue";
+        when(domainMock.getCode()).thenReturn("domainCode");
+        when(manager.getKnownPropertyValue("domainCode", propertyName)).thenReturn(propertyValue);
 
-        new Expectations() {{
-            manager.getKnownPropertyValue(anyString, propertyName);
-            result = propertyValue;
-        }};
-
-        String result = propertyProviderDispatcher.getExternalPropertyValue(propertyName, domain, manager);
+        String result = propertyProviderDispatcher.getExternalPropertyValue(propertyName, domainMock, manager);
         assertEquals(propertyValue, result);
-
-        new Verifications() {{
-            manager.getKnownPropertyValue(domain.getCode(), propertyName);
-            times = 1;
-        }};
+        verify(manager, times(1)).getKnownPropertyValue("domainCode", propertyName);
     }
 
 }

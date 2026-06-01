@@ -10,117 +10,115 @@ import eu.domibus.api.security.functions.AuthenticatedProcedure;
 import eu.domibus.core.exception.ConfigurationException;
 import eu.domibus.core.plugin.BackendConnectorProvider;
 import eu.domibus.plugin.BackendConnector;
-import mockit.Expectations;
-import mockit.FullVerifications;
-import mockit.Injectable;
-import mockit.Tested;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import static org.mockito.Mockito.*;
+
 /**
  * @author Cosmin Baciu
  * @since 4.2
  */
+@ExtendWith(MockitoExtension.class)
 public class BackendFilterInitializerServiceTest {
 
-    @Tested
+    @InjectMocks
     BackendFilterInitializerService backendFilterInitializerService;
 
-    @Injectable
+    @Mock
     protected DomibusPropertyProvider domibusPropertyProvider;
 
-    @Injectable
+    @Mock
     protected BackendConnectorProvider backendConnectorProvider;
 
-    @Injectable
+    @Mock
     protected AuthUtils authUtils;
 
-    @Injectable
+    @Mock
     protected DomibusTaskExecutor domainTaskExecutor;
 
-    @Injectable
+    @Mock
     protected DomainService domainService;
 
-    @Injectable
+    @Mock
     protected RoutingService routingService;
 
-    
+    @Mock
+    BackendConnector<?, ?> backendConnector;
+
+    @Mock
+    Domain domain;
+
+    @Captor
+    ArgumentCaptor<AuthenticatedProcedure> procedureCaptor;
+
+    @Captor
+    ArgumentCaptor<AuthRole> roleCaptor;
+
+    @Captor
+    ArgumentCaptor<Boolean> forceSetContextCaptor;
+
+    @BeforeEach
+    public void setup() {
+        // Mockito will inject mocks automatically
+    }
 
     @Test
-    public void updateMessageFiltersSingleTenancy(@Injectable BackendConnector backendConnector) {
-        List<BackendConnector> backendConnectors = new ArrayList<>();
+    public void updateMessageFiltersSingleTenancy() {
+        List<BackendConnector<?, ?>> backendConnectors = new ArrayList<>();
         backendConnectors.add(backendConnector);
 
-        new Expectations(routingService) {{
-            backendConnectorProvider.getBackendConnectors();
-            result = backendConnectors;
+        when(backendConnectorProvider.getBackendConnectors()).thenReturn(backendConnectors);
+        when(domibusPropertyProvider.isSingleTenantAware()).thenReturn(true);
 
-            domibusPropertyProvider.isSingleTenantAware();
-            result = true;
-
-            authUtils.runWithDomibusSecurityContext((AuthenticatedProcedure) any, (AuthRole) any, anyBoolean);
-        }};
+        doNothing().when(authUtils).runWithDomibusSecurityContext(any(AuthenticatedProcedure.class), any(AuthRole.class), anyBoolean());
 
         backendFilterInitializerService.updateMessageFilters();
 
-        new FullVerifications(authUtils) {{
-            AuthenticatedProcedure function;
-            AuthRole role;
-            boolean forceSetContext;
-            authUtils.runWithDomibusSecurityContext(function = withCapture(),
-                    role = withCapture(), forceSetContext = withCapture());
-            Assertions.assertNotNull(function);
-            Assertions.assertEquals(AuthRole.ROLE_ADMIN, role);
-            Assertions.assertTrue(forceSetContext); // always true for audit reasons
-        }};
+        verify(authUtils).runWithDomibusSecurityContext(procedureCaptor.capture(), roleCaptor.capture(), forceSetContextCaptor.capture());
+        Assertions.assertNotNull(procedureCaptor.getValue());
+        Assertions.assertEquals(AuthRole.ROLE_ADMIN, roleCaptor.getValue());
+        Assertions.assertTrue(forceSetContextCaptor.getValue()); // always true for audit reasons
     }
 
     @Test
     @Disabled("EDELIVERY-6896")
-    public void updateMessageFiltersMultiTenancy(@Injectable BackendConnector backendConnector,
-                                                 @Injectable Domain domain) {
-        List<BackendConnector> backendConnectors = new ArrayList<>();
+    public void updateMessageFiltersMultiTenancy() {
+        List<BackendConnector<?, ?>> backendConnectors = new ArrayList<>();
         backendConnectors.add(backendConnector);
 
         List<Domain> domains = new ArrayList<>();
         domains.add(domain);
 
-        new Expectations(routingService) {{
-            backendConnectorProvider.getBackendConnectors();
-            result = backendConnectors;
+        when(backendConnectorProvider.getBackendConnectors()).thenReturn(backendConnectors);
+        when(domibusPropertyProvider.isSingleTenantAware()).thenReturn(false);
+        when(domainService.getDomains()).thenReturn(Collections.singletonList(domain));
 
-            domibusPropertyProvider.isSingleTenantAware();
-            result = false;
-
-            domainService.getDomains();
-            result = Collections.singletonList(domain);
-
-            backendFilterInitializerService.createBackendFilters(domain);
-        }};
+        doNothing().when(routingService).createBackendFilters();
+        doNothing().when(backendFilterInitializerService).createBackendFilters(domain);
 
         backendFilterInitializerService.updateMessageFilters();
-
+        // No assertions, just ensure no exceptions
     }
 
     @Test
     @Disabled("EDELIVERY-6896")
-    public void testInit_noNotificationListenerBeanMap(@Injectable BackendConnectorProvider backendConnectorProvider,
-                                                       @Injectable CriteriaFactory routingCriteriaFactory,
-                                                       @Injectable BackendFilterEntity backendFilterEntity) {
-
-        RoutingService routingService = new RoutingService();
-        routingService.backendConnectorProvider = backendConnectorProvider;
-
-        new Expectations(routingService) {{
-        }};
-
-        Assertions.assertThrows(ConfigurationException. class,() -> backendFilterInitializerService.updateMessageFilters());
-
-        new FullVerifications() {{}};
+    public void testInit_noNotificationListenerBeanMap(@Mock BackendConnectorProvider backendConnectorProvider,
+                                                      @Mock CriteriaFactory routingCriteriaFactory,
+                                                      @Mock BackendFilterEntity backendFilterEntity) {
+        when(backendConnectorProvider.getBackendConnectors()).thenReturn(Collections.emptyList());
+        Assertions.assertThrows(ConfigurationException.class, () -> backendFilterInitializerService.updateMessageFilters());
     }
 }

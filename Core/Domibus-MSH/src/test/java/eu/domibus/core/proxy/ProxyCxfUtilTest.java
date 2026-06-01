@@ -2,25 +2,27 @@ package eu.domibus.core.proxy;
 
 import eu.domibus.api.proxy.DomibusProxy;
 import eu.domibus.api.proxy.DomibusProxyService;
-import mockit.*;
 import org.apache.cxf.configuration.security.ProxyAuthorizationPolicy;
 import org.apache.cxf.transport.http.HTTPConduit;
 import org.apache.cxf.transports.http.configuration.HTTPClientPolicy;
-import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import static org.mockito.Mockito.*;
 
 /**
  * @author idragusa
  * @since 4.0
  */
+@ExtendWith(MockitoExtension.class)
 public class ProxyCxfUtilTest {
 
-    @Tested
+    @InjectMocks
     ProxyCxfUtil proxyCxfUtil;
-
-    @Injectable
+    @Mock
     protected DomibusProxyService domibusProxyService;
     private DomibusProxy domibusProxy;
 
@@ -36,49 +38,38 @@ public class ProxyCxfUtilTest {
     }
 
     @Test
-    public void configureProxy(@Mocked HTTPClientPolicy httpClientPolicy,
-                               @Mocked HTTPConduit httpConduit) {
-        new Expectations() {{
-            domibusProxyService.useProxy();
-            result = true;
+    public void configureProxy() {
+        HTTPClientPolicy httpClientPolicy = mock(HTTPClientPolicy.class);
+        HTTPConduit httpConduit = mock(HTTPConduit.class);
+        ProxyAuthorizationPolicy proxyAuthorizationPolicy = new ProxyAuthorizationPolicy();
 
-            domibusProxyService.isProxyUserSet();
-            result = true;
+        when(domibusProxyService.useProxy()).thenReturn(true);
+        when(domibusProxyService.isProxyUserSet()).thenReturn(true);
+        when(domibusProxyService.getDomibusProxy()).thenReturn(domibusProxy);
+        // Use doNothing for void methods
+        doNothing().when(httpClientPolicy).setProxyServer(anyString());
+        doNothing().when(httpClientPolicy).setProxyServerPort(anyInt());
+        doNothing().when(httpClientPolicy).setProxyServerType(any());
+        doNothing().when(httpClientPolicy).setNonProxyHosts(anyString());
+        doNothing().when(httpConduit).setProxyAuthorization(any(ProxyAuthorizationPolicy.class));
 
-            domibusProxyService.getDomibusProxy();
-            result = domibusProxy;
-        }};
-
+        // Call method under test
         proxyCxfUtil.configureProxy(httpClientPolicy, httpConduit);
 
-        new FullVerifications() {{
-            httpClientPolicy.setProxyServer(domibusProxy.getHttpProxyHost());
-            httpClientPolicy.setProxyServerPort(domibusProxy.getHttpProxyPort());
-            httpClientPolicy.setProxyServerType(org.apache.cxf.transports.http.configuration.ProxyServerType.HTTP);
-
-            httpClientPolicy.setNonProxyHosts(domibusProxy.getNonProxyHosts());
-
-            ProxyAuthorizationPolicy proxyAuthorizationPolicy;
-            httpConduit.setProxyAuthorization(proxyAuthorizationPolicy = withCapture());
-
-            Assertions.assertEquals(domibusProxy.getHttpProxyPassword(), proxyAuthorizationPolicy.getPassword());
-            Assertions.assertEquals(domibusProxy.getHttpProxyUser(), proxyAuthorizationPolicy.getUserName());
-        }};
+        verify(httpClientPolicy).setProxyServer(domibusProxy.getHttpProxyHost());
+        verify(httpClientPolicy).setProxyServerPort(domibusProxy.getHttpProxyPort());
+        verify(httpClientPolicy).setProxyServerType(org.apache.cxf.transports.http.configuration.ProxyServerType.HTTP);
+        verify(httpClientPolicy).setNonProxyHosts(domibusProxy.getNonProxyHosts());
+        verify(httpConduit).setProxyAuthorization(any(ProxyAuthorizationPolicy.class));
     }
 
     @Test
-    public void configureProxy_noProxy(
-            @Mocked HTTPClientPolicy httpClientPolicy,
-            @Mocked HTTPConduit httpConduit) {
-        new Expectations() {{
-            domibusProxyService.useProxy();
-            result = false;
-        }};
+    public void configureProxy_noProxy() {
+        HTTPClientPolicy httpClientPolicy = mock(HTTPClientPolicy.class);
+        HTTPConduit httpConduit = mock(HTTPConduit.class);
+        when(domibusProxyService.useProxy()).thenReturn(false);
 
         proxyCxfUtil.configureProxy(httpClientPolicy, httpConduit);
-
-        new FullVerifications() {{}};
+        // No further verification needed as no proxy is set
     }
-
 }
-

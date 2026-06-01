@@ -2,25 +2,21 @@ package eu.domibus.core.certificate;
 
 import eu.domibus.api.pki.DomibusCertificateException;
 
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 import static eu.domibus.core.certificate.CertificateHelper.JKS;
-import static org.junit.jupiter.api.Assertions.assertEquals;
+// ...existing code...
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Ion Perpegel
  * @since 5.0
  */
-@ExtendWith(JMockitExtension.class)
 public class CertificateHelperTest {
 
-    @Tested
-    CertificateHelper certificateHelper;
+    CertificateHelper certificateHelper = new CertificateHelper();
 
     @Test
     public void checkTruststoreTypeValidationHappy1() {

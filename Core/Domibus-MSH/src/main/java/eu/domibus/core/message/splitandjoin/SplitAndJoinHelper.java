@@ -60,7 +60,7 @@ public class SplitAndJoinHelper {
     protected void createMessagingForFragment(UserMessage sourceUserMessage, MessageGroupEntity messageGroupEntity, String backendName, SplitAndJoinFragmentMetadata splitAndJoinFragmentMetadata, int index) throws MessagingProcessingException {
         Long fragmentNumber = Long.valueOf(index);
         final UserMessage userMessageFragment = userMessageFactory.createUserMessageFragment(sourceUserMessage, messageGroupEntity, fragmentNumber, splitAndJoinFragmentMetadata.getFragmentFileName());
-        final MSHRoleEntity mshRoleEntity = mshRoleDao.findOrCreate(MSHRole.SENDING); // or the role of the source message
+        final MSHRoleEntity mshRoleEntity = mshRoleDao.findByValue(MSHRole.SENDING); // or the role of the source message
         userMessageFragment.setMshRole(mshRoleEntity);
         MessageFragmentEntity messageFragmentEntity = userMessageFactory.createMessageFragmentEntity(messageGroupEntity, fragmentNumber);
         PartInfo messageFragmentPartInfo = userMessageFactory.createMessageFragmentPartInfo(splitAndJoinFragmentMetadata, fragmentNumber);

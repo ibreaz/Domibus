@@ -466,7 +466,7 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
             messageHeaderEntity.setStart(messageHeader.getStart());
             messageHeaderEntity.setBoundary(messageHeader.getBoundary());
 
-            MSHRoleEntity role = mshRoleDao.findOrCreate(MSHRole.RECEIVING);
+            MSHRoleEntity role = mshRoleDao.findByValue(MSHRole.RECEIVING);
             messageGroupEntity.setMshRole(role);
             messageGroupEntity.setMessageHeaderEntity(messageHeaderEntity);
             messageGroupEntity.setSoapAction(ebms3MessageFragmentType.getAction());

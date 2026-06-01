@@ -187,7 +187,7 @@ public class MessageExchangeServiceImplTest {
     private MessageStatus getMessageStatus(Process process, ProcessingType processingType) {
         List<Process> processes = Lists.newArrayList();
         processes.add(process);
-        when(messageStatusDao.findOrCreate(MessageStatus.READY_TO_PULL)).thenReturn(getPullMessageStatusEntity(MessageStatus.READY_TO_PULL));
+        when(messageStatusDao.findByValue(MessageStatus.READY_TO_PULL)).thenReturn(getPullMessageStatusEntity(MessageStatus.READY_TO_PULL));
         return messageExchangeService.getMessageStatusForProcessingType(processingType).getMessageStatus();
     }
 
@@ -362,7 +362,7 @@ public class MessageExchangeServiceImplTest {
                 "serv1",
                 "action1",
                 "leg1");
-        lenient().when(messageStatusDao.findOrCreate(MessageStatus.SEND_ENQUEUED)).thenReturn(getPullMessageStatusEntity(MessageStatus.SEND_ENQUEUED));
+        lenient().when(messageStatusDao.findByValue(MessageStatus.SEND_ENQUEUED)).thenReturn(getPullMessageStatusEntity(MessageStatus.SEND_ENQUEUED));
 
         final MessageStatus messageStatus = messageExchangeService.getMessageStatusForProcessingType(ProcessingType.PUSH).getMessageStatus();
         assertEquals(MessageStatus.SEND_ENQUEUED, messageStatus);

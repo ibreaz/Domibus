@@ -99,8 +99,8 @@ public class UserMessagePersistenceService {
         //stores the receipt
         receiptDao.create(receiptEntity);
 
-        MessageStatusEntity messageStatus = messageStatusDao.findOrCreate(MessageStatus.ACKNOWLEDGED);
-        MSHRoleEntity role = mshRoleDao.findOrCreate(MSHRole.SENDING);
+        MessageStatusEntity messageStatus = messageStatusDao.findByValue(MessageStatus.ACKNOWLEDGED);
+        MSHRoleEntity role = mshRoleDao.findByValue(MSHRole.SENDING);
 
         // Builds the signal message log
         SignalMessageLogBuilder smlBuilder = SignalMessageLogBuilder.create()

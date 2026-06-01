@@ -76,7 +76,7 @@ public class SubmissionAS4Transformer implements MessageTransformer<Submission> 
         this.generateCollaborationInfo(submission, result);
         this.generateMessageProperties(submission, result);
 
-        final MSHRoleEntity mshRoleEntity = mshRoleDao.findOrCreate(MSHRole.SENDING);
+        final MSHRoleEntity mshRoleEntity = mshRoleDao.findByValue(MSHRole.SENDING);
         result.setMshRole(mshRoleEntity);
 
         return result;

@@ -27,7 +27,7 @@ public class PartyRoleDao extends BasicDao<PartyRole> {
         super(PartyRole.class);
     }
 
-    public PartyRole findRoleByValue(final String value) {
+    protected PartyRole findRoleByValue(final String value) {
         final TypedQuery<PartyRole> query = this.em.createNamedQuery("PartyRole.findByValue", PartyRole.class);
         query.setParameter("VALUE", value);
         query.setParameter("DOMAIN", domainProvider.getCurrentDomain().getCode());

@@ -6,6 +6,7 @@ import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.core.dao.SingleValueDictionaryDao;
 import org.springframework.dao.support.DataAccessUtils;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.persistence.TypedQuery;
@@ -25,26 +26,6 @@ public class MshRoleDao extends SingleValueDictionaryDao<MSHRoleEntity> {
     public MshRoleDao(DomainContextProvider domainProvider) {
         super(MSHRoleEntity.class);
         this.domainProvider = domainProvider;
-    }
-
-    @Transactional
-    public MSHRoleEntity findOrCreate(final MSHRole role) {
-        if (role == null) {
-            return null;
-        }
-
-        MSHRoleEntity mshRoleEntity = findByRole(role);
-        if (mshRoleEntity != null) {
-            return mshRoleEntity;
-        }
-        MSHRoleEntity entity = new MSHRoleEntity();
-        entity.setRole(role);
-        create(entity);
-        return entity;
-    }
-
-    public MSHRoleEntity findByRole(final MSHRole role) {
-        return getEntity(role);
     }
 
     @Override

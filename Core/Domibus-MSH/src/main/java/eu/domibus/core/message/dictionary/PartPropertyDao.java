@@ -53,7 +53,7 @@ public class PartPropertyDao extends BasicDao<PartProperty> {
         return findPropertyByNameValue(name, value);
     }
 
-    protected PartProperty findPropertyByNameValueAndType(final String name, String value, String type) {
+    private PartProperty findPropertyByNameValueAndType(final String name, String value, String type) {
         final TypedQuery<PartProperty> query = this.em.createNamedQuery("PartProperty.findByNameValueAndType", PartProperty.class);
         query.setParameter("NAME", name);
         query.setParameter("VALUE", value);
@@ -62,7 +62,7 @@ public class PartPropertyDao extends BasicDao<PartProperty> {
         return DataAccessUtils.singleResult(query.getResultList());
     }
 
-    protected PartProperty findPropertyByNameValue(final String name, String value) {
+    private PartProperty findPropertyByNameValue(final String name, String value) {
         final TypedQuery<PartProperty> query = this.em.createNamedQuery("PartProperty.findByNameAndValue", PartProperty.class);
         query.setParameter("NAME", name);
         query.setParameter("VALUE", value);

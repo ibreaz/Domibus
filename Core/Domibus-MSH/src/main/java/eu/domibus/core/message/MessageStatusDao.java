@@ -24,6 +24,7 @@ import java.util.stream.Collectors;
  */
 @Service
 public class MessageStatusDao extends SingleValueDictionaryDao<MessageStatusEntity> {
+
     @Autowired
     protected DomainContextProvider domainProvider;
 
@@ -31,20 +32,6 @@ public class MessageStatusDao extends SingleValueDictionaryDao<MessageStatusEnti
         super(MessageStatusEntity.class);
     }
 
-    public MessageStatusEntity findOrCreate(MessageStatus messageStatus) {
-        MessageStatusEntity messageStatusEntity = findMessageStatus(messageStatus);
-        if (messageStatusEntity != null) {
-            return messageStatusEntity;
-        }
-        MessageStatusEntity entity = new MessageStatusEntity();
-        entity.setMessageStatus(messageStatus);
-        create(entity);
-        return entity;
-    }
-
-    public MessageStatusEntity findMessageStatus(final MessageStatus messageStatus) {
-        return getEntity(messageStatus);
-    }
 
     @Override
     public MessageStatusEntity findByValue(final Object messageStatus) {

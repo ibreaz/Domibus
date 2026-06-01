@@ -42,7 +42,7 @@ public class MpcDao extends BasicDao<MpcEntity> {
         return newMpc;
     }
 
-    public MpcEntity findMpc(final String mpc) {
+    protected MpcEntity findMpc(final String mpc) {
         final TypedQuery<MpcEntity> query = this.em.createNamedQuery("Mpc.findByValue", MpcEntity.class);
         query.setParameter("MPC", mpc);
         query.setParameter("DOMAIN", domainProvider.getCurrentDomain().getCode());

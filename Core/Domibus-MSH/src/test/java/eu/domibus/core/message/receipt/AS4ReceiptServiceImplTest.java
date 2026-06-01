@@ -175,7 +175,7 @@ public class AS4ReceiptServiceImplTest {
         Mockito.when(messageUtil.getMessagingWithDom(soapResponseMessage)).thenReturn(ebms3Messaging);
         Mockito.when(ebms3Converter.convertFromEbms3(ebms3Messaging)).thenReturn(signalMessageResult);
         Mockito.when(signalMessageResult.getSignalMessage()).thenReturn(signalMessage);
-        Mockito.when(mshRoleDao.findOrCreate(MSHRole.SENDING)).thenReturn(mshRoleEntity);
+        Mockito.when(mshRoleDao.findByValue(MSHRole.SENDING)).thenReturn(mshRoleEntity);
 
         as4ReceiptService.generateResponse(soapResponseMessage, false);
 

@@ -20,6 +20,7 @@
             <ref bean="setSignatureAlgorithmInInterceptor"/>
             <ref bean="setPolicyInInterceptorClient"/>
             <ref bean="httpHeaderInInterceptor"/>
+            <ref bean="propertyValueExchangeInterceptor"/>
             <ref bean="trustSenderInterceptor"/>
         </jaxws:inInterceptors>
         <jaxws:handlers>

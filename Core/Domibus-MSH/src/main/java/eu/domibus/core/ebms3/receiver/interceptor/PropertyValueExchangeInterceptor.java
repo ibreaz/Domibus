@@ -4,6 +4,7 @@ package eu.domibus.core.ebms3.receiver.interceptor;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pmode.PModeConstants;
 import eu.domibus.core.certificate.CertificateExchangeType;
+import eu.domibus.core.ebms3.sender.interceptor.HttpHeaderInInterceptor;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.MessageConstants;
@@ -17,7 +18,7 @@ import jakarta.xml.soap.SOAPException;
 import jakarta.xml.soap.SOAPMessage;
 
 /**
- * This interceptor is responsible for the exchange of parameters from a org.apache.cxf.binding.soap.SoapMessage to a jakarta.xml.soap.SOAPException
+ * This interceptor is responsible for the exchange of parameters from a org.apache.cxf.binding.soap.SoapMessage to a jakarta.xml.soap.SOAPMessage
  *
  * @author Christian Koch, Stefan Mueller
  */
@@ -28,11 +29,16 @@ public class PropertyValueExchangeInterceptor extends AbstractSoapInterceptor {
 
     public PropertyValueExchangeInterceptor() {
         super(Phase.PRE_INVOKE);
+        addAfter(HttpHeaderInInterceptor.class.getName());
     }
 
     @Override
     public void handleMessage(final SoapMessage message) throws Fault {
         final SOAPMessage jaxwsMessage = message.getContent(jakarta.xml.soap.SOAPMessage.class);
+        if (jaxwsMessage == null) {
+            LOG.warn("No SOAPMessage content available in phase [{}]; skipping property exchange", getPhase());
+            return;
+        }
         try {
             jaxwsMessage.setProperty(PModeConstants.PMODE_KEY_CONTEXT_PROPERTY, message.getContextualProperty(PModeConstants.PMODE_KEY_CONTEXT_PROPERTY));
             jaxwsMessage.setProperty(DomainContextProvider.HEADER_DOMIBUS_DOMAIN, message.getContextualProperty(DomainContextProvider.HEADER_DOMIBUS_DOMAIN));

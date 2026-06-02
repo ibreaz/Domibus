@@ -90,7 +90,6 @@ public class TrustSenderInterceptor extends WSS4JInInterceptor {
     public static final String COULD_NOT_EXTRACT_THE_CERTIFICATE_ALIAS_FROM_CERTIFICATE_CHAIN = "Could not extract the certificate alias from certificate chain";
     public static final String COULD_NOT_RETRIEVE_ALIAS_FROM_CRYPTO_PROVIDER = "Could not retrieve alias from crypto provider";
     public static final String NOT_X509_CERTIFICATE = "Not an X509 certificate";
-    public static final String DECRYPT_FLAG = "decrypt";
 
     @Autowired
     protected DomibusPropertyProvider domibusPropertyProvider;
@@ -306,9 +305,6 @@ public class TrustSenderInterceptor extends WSS4JInInterceptor {
 
         SAAJInInterceptor.INSTANCE.handleMessage(msg);
         try {
-            if (domibusPropertyProvider.isHsmDomain()) {
-                msg.put(DECRYPT_FLAG, true);
-            }
             requestData.setMsgContext(msg);
             decodeAlgorithmSuite(requestData);
             requestData.setDecCrypto(crypto);

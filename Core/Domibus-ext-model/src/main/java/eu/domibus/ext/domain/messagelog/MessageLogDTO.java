@@ -18,6 +18,7 @@ public class MessageLogDTO implements Serializable {
     private Long entityId;
     private String messageId;
     private String conversationId;
+    private String mpc;
     private String fromPartyId;
     private String fromPartyIdType;
     private String fromRole;
@@ -81,6 +82,14 @@ public class MessageLogDTO implements Serializable {
 
     public void setConversationId(String conversationId) {
         this.conversationId = conversationId;
+    }
+
+    public String getMpc() {
+        return mpc;
+    }
+
+    public void setMpc(String mpc) {
+        this.mpc = mpc;
     }
 
     public String getFromPartyId() {

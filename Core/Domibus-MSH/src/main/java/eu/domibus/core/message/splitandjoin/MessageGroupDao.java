@@ -83,4 +83,12 @@ public class MessageGroupDao extends BasicDao<MessageGroupEntity> {
         }
         super.create(messageGroupEntity);
     }
+
+    @Transactional
+    public MessageGroupEntity incrementReceivedFragments(String groupId) {
+        final MessageGroupEntity groupEntity = findByGroupId(groupId);
+        groupEntity.incrementReceivedFragments();
+        update(groupEntity);
+        return groupEntity;
+    }
 }

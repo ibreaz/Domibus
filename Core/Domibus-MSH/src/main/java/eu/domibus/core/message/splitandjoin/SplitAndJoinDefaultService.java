@@ -53,6 +53,7 @@ import org.apache.cxf.message.Message;
 import org.apache.cxf.message.MessageImpl;
 import org.apache.http.entity.ContentType;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,6 +61,7 @@ import org.springframework.transaction.annotation.Transactional;
 import jakarta.activation.DataHandler;
 import jakarta.xml.soap.SOAPException;
 import jakarta.xml.soap.SOAPMessage;
+
 import java.io.*;
 import java.math.BigInteger;
 import java.sql.Timestamp;
@@ -665,9 +667,14 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
     public synchronized void incrementReceivedFragments(String groupId, String backendName) {
         LOG.debug("Incrementing receivedFragments count for group [{}]", groupId);
 
-        final MessageGroupEntity groupEntity = messageGroupDao.findByGroupId(groupId);
-        groupEntity.incrementReceivedFragments();
-        messageGroupDao.update(groupEntity);
+        MessageGroupEntity groupEntity;
+        try {
+            groupEntity = messageGroupDao.incrementReceivedFragments(groupId);
+        } catch (ObjectOptimisticLockingFailureException e) {
+            LOG.warn("Incrementing received fragments count for group [{}] failed due to optimistic locking; we'll retry once", groupId, e);
+            groupEntity = messageGroupDao.incrementReceivedFragments(groupId);
+            LOG.info("Successfully incremented received fragments count for group [{}] after retry", groupId);
+        }
 
         LOG.debug("Received fragments [{}] out of expected [{}] for group [{}]", groupEntity.getReceivedFragments(), groupEntity.getFragmentCount(), groupEntity.getGroupId());
 

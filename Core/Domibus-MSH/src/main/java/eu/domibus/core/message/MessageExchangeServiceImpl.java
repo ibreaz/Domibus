@@ -120,7 +120,7 @@ public class MessageExchangeServiceImpl implements MessageExchangeService, PullR
     @Override
     public MessageStatusEntity getMessageStatusForProcessingType(ProcessingType processingType) {
         MessageStatus messageStatus = processingType == ProcessingType.PULL ? MessageStatus.READY_TO_PULL : MessageStatus.SEND_ENQUEUED;
-        return messageStatusDao.findOrCreate(messageStatus);
+        return messageStatusDao.findByValue(messageStatus);
     }
 
     /**

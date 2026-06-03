@@ -41,7 +41,7 @@ public class Ebms3SignalMapperImpl implements Ebms3SignalMapper {
         signalMessage.setSignalMessageId(messageInfo.getMessageId());
         signalMessage.setRefToMessageId(messageInfo.getRefToMessageId());
         signalMessage.setTimestamp(messageInfo.getTimestamp());
-        signalMessage.setMshRole(mshRoleDao.findOrCreate(MSHRole.RECEIVING));
+        signalMessage.setMshRole(mshRoleDao.findByValue(MSHRole.RECEIVING));
         return signalMessage;
     }
 

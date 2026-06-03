@@ -26,8 +26,8 @@ public class SignalMessageLogDefaultService implements SignalMessageLogService {
     protected MshRoleDao mshRoleDao;
 
     private SignalMessageLog createSignalMessageLog(SignalMessage signalMessage) {
-        MessageStatusEntity messageStatus = messageStatusDao.findOrCreate(MessageStatus.RECEIVED);
-        MSHRoleEntity role = mshRoleDao.findOrCreate(MSHRole.RECEIVING);
+        MessageStatusEntity messageStatus = messageStatusDao.findByValue(MessageStatus.RECEIVED);
+        MSHRoleEntity role = mshRoleDao.findByValue(MSHRole.RECEIVING);
 
         // builds the signal message log
         SignalMessageLogBuilder smlBuilder = SignalMessageLogBuilder.create()

@@ -10,6 +10,8 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.support.DataAccessUtils;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.persistence.TypedQuery;
 
@@ -29,25 +31,6 @@ public class NotificationStatusDao extends SingleValueDictionaryDao<Notification
 
     public NotificationStatusDao() {
         super(NotificationStatusEntity.class);
-    }
-
-    public NotificationStatusEntity findOrCreate(NotificationStatus status) {
-        if(status == null) {
-            return null;
-        }
-
-        NotificationStatusEntity messageStatusEntity = findByStatus(status);
-        if (messageStatusEntity != null) {
-            return messageStatusEntity;
-        }
-        NotificationStatusEntity entity = new NotificationStatusEntity();
-        entity.setStatus(status);
-        create(entity);
-        return entity;
-    }
-
-    public NotificationStatusEntity findByStatus(final NotificationStatus notificationStatus) {
-        return getEntity(notificationStatus);
     }
 
     @Override

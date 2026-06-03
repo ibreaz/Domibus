@@ -217,6 +217,7 @@
                             <dataFileIncludes>
                                 <dataFileInclude>**/jacoco-soap.exec</dataFileInclude>
                                 <dataFileInclude>**/jacoco-it.exec</dataFileInclude>
+                                <dataFileInclude>**/jacoco.exec</dataFileInclude>
                             </dataFileIncludes>
                         </configuration>
                     </execution>

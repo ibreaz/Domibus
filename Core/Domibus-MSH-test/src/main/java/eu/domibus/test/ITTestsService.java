@@ -251,7 +251,7 @@ public class ITTestsService {
     public UserMessage getUserMessage() {
         final MessageTestUtility messageTestUtility = new MessageTestUtility();
         final UserMessage userMessage = messageTestUtility.createSampleUserMessage();
-        userMessage.setMshRole(mshRoleDao.findOrCreate(MSHRole.SENDING));
+        userMessage.setMshRole(mshRoleDao.findByValue(MSHRole.SENDING));
 
         PartyId senderPartyId = messageTestUtility.createSenderPartyId();
         userMessage.getPartyInfo().getFrom().setFromPartyId(partyIdDao.findOrCreateParty(senderPartyId.getValue(), senderPartyId.getType()));

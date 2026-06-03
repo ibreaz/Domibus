@@ -127,14 +127,14 @@ public class MessageAcknowledgementDaoTestIT extends AbstractTomcatTestIT {
             SignalMessageResult messaging = ebms3Converter.convertFromEbms3(ebms3Messaging);
             SignalMessage signalMessage1 = messaging.getSignalMessage();
             signalMessage1.setUserMessage(msg1.getUserMessage());
-            signalMessage1.setMshRole(mshRoleDao.findOrCreate(MSHRole.SENDING));
+            signalMessage1.setMshRole(mshRoleDao.findByValue(MSHRole.SENDING));
             // Persist the SignalMessage before creating the log to avoid transient reference issues
             signalMessageDao.create(signalMessage1);
             // Builds the signal message log
             SignalMessageLogBuilder smlBuilder = SignalMessageLogBuilder.create()
                     .setSignalMessage(signalMessage1)
-                    .setMessageStatus(messageStatusDao.findOrCreate(MessageStatus.SEND_IN_PROGRESS))
-                    .setMshRole(mshRoleDao.findOrCreate(MSHRole.SENDING));
+                    .setMessageStatus(messageStatusDao.findByValue(MessageStatus.SEND_IN_PROGRESS))
+                    .setMshRole(mshRoleDao.findByValue(MSHRole.SENDING));
             // Saves an entry of the signal message log
             SignalMessageLog signalMessageLog = smlBuilder.build();
             signalMessageLogDao.create(signalMessageLog);

@@ -98,7 +98,7 @@ public class RetryServiceIT extends AbstractTomcatTestIT {
 
     @Test
     void bulkExpirePullMessages_WaitingForReceipt()  {
-        userMessageLog.setMessageStatus(messageStatusDao.findOrCreate(MessageStatus.WAITING_FOR_RECEIPT));
+        userMessageLog.setMessageStatus(messageStatusDao.findByValue(MessageStatus.WAITING_FOR_RECEIPT));
 
         userMessageLogDao.update(userMessageLog);
 

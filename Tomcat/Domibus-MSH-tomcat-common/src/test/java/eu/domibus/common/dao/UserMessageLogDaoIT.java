@@ -142,7 +142,7 @@ public class UserMessageLogDaoIT extends AbstractTomcatTestIT {
 
     private void sendMessage(String messageId, Date timeT, MessageStatus status, boolean hasProperties, Date archivedAndExported) throws MessagingProcessingException {
         UserMessageLog userMessageLog = itTestsService.sendMessageWithStatus(status, messageId);
-        userMessageLog.setNotificationStatus(notificationStatusDao.findOrCreate(NotificationStatus.NOTIFIED));
+        userMessageLog.setNotificationStatus(notificationStatusDao.findByValue(NotificationStatus.NOTIFIED));
         UserMessage userMessage = userMessageLog.getUserMessage();
         userMessage.setMpc(mpcDao.findOrCreateMpc(MPC));
 

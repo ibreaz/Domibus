@@ -49,7 +49,7 @@ public class UserMessageValidatorSpiServiceTestIT extends AbstractTomcatTestIT {
 
         final MessageTestUtility messageTestUtility = new MessageTestUtility();
         final UserMessage userMessage = messageTestUtility.createSampleUserMessage();
-        userMessage.setMshRole(mshRoleDao.findOrCreate(MSHRole.SENDING));
+        userMessage.setMshRole(mshRoleDao.findByValue(MSHRole.SENDING));
         final List<PartInfo> partInfoList = messageTestUtility.createPartInfoList(userMessage);
 
         userMessageValidatorSpiService.validate(userMessage, partInfoList);
@@ -74,7 +74,7 @@ public class UserMessageValidatorSpiServiceTestIT extends AbstractTomcatTestIT {
 
         final MessageTestUtility messageTestUtility = new MessageTestUtility();
         final UserMessage userMessage = messageTestUtility.createSampleUserMessage();
-        userMessage.setMshRole(mshRoleDao.findOrCreate(MSHRole.SENDING));
+        userMessage.setMshRole(mshRoleDao.findByValue(MSHRole.SENDING));
         final List<PartInfo> partInfoList = messageTestUtility.createPartInfoList(userMessage);
 
         assertFalse(partInfoList.isEmpty());

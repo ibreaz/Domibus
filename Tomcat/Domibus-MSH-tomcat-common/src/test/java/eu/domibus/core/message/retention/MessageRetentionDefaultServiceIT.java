@@ -309,7 +309,7 @@ public class MessageRetentionDefaultServiceIT extends DeleteMessageAbstractIT {
 
     private void setMessageStatus(String msgId, MessageStatus status) {
         UserMessageLog userMessageLog = userMessageLogDao.findByMessageId(msgId);
-        userMessageLog.setMessageStatus(messageStatusDao.findOrCreate(status));
+        userMessageLog.setMessageStatus(messageStatusDao.findByValue(status));
         userMessageLogDao.update(userMessageLog);
     }
 

@@ -119,7 +119,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
     @Test
     public void getAttempt_notFound() throws Exception {
         // when
-        uml1_failed.getUserMessage().setMshRole(mshRoleDao.findOrCreate(MSHRole.SENDING));
+        uml1_failed.getUserMessage().setMshRole(mshRoleDao.findByValue(MSHRole.SENDING));
         userMessageLogDao.update(uml1_failed);
         MvcResult result = mockMvc.perform(get(TEST_ENDPOINT_ATTEMPTS, uml1_failed.getUserMessage().getMessageId())
                         .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD)))
@@ -261,7 +261,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
 
     @Test
     public void resend_failed_messages_within_interval_ok() throws Exception {
-        uml1_failed.setMshRole(mshRoleDao.findOrCreate(MSHRole.SENDING));
+        uml1_failed.setMshRole(mshRoleDao.findByValue(MSHRole.SENDING));
         userMessageLogDao.update(uml1_failed);
 
         DateTimeFormatter hourFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH'H'");
@@ -290,7 +290,7 @@ public class MessageMonitoringExtResourceIT extends AbstractTomcatTestIT {
 
     @Test
     public void resend_failed_messages_within_interval_more_filters_ok() throws Exception {
-        uml1_failed.setMshRole(mshRoleDao.findOrCreate(MSHRole.SENDING));
+        uml1_failed.setMshRole(mshRoleDao.findByValue(MSHRole.SENDING));
         userMessageLogDao.update(uml1_failed);
 
         DateTimeFormatter hourFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH'H'");

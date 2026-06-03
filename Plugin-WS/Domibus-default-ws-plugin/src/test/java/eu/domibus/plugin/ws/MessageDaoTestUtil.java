@@ -70,7 +70,7 @@ public class MessageDaoTestUtil {
     public UserMessageLog createUserMessageLog(String msgId, Date received, MSHRole mshRole, MessageStatus messageStatus, boolean isTestMessage, boolean properties, String mpc, Date archivedAndExported) {
         UserMessage userMessage = new UserMessage();
         userMessage.setMessageId(msgId);
-        userMessage.setMshRole(mshRoleDao.findOrCreate(mshRole));
+        userMessage.setMshRole(mshRoleDao.findByValue(mshRole));
         userMessage.setConversationId("conversation-" + msgId);
 
         if (properties) {
@@ -96,8 +96,8 @@ public class MessageDaoTestUtil {
 
         UserMessageLog userMessageLog = new UserMessageLog();
         userMessageLog.setReceived(received);
-        userMessageLog.setMshRole(mshRoleDao.findOrCreate(mshRole));
-        userMessageLog.setMessageStatus(messageStatusDao.findOrCreate(messageStatus));
+        userMessageLog.setMshRole(mshRoleDao.findByValue(mshRole));
+        userMessageLog.setMessageStatus(messageStatusDao.findByValue(messageStatus));
         userMessageLog.setAutoSendIfComplete(true);
         switch (messageStatus) {
             case DELETED:
@@ -118,7 +118,7 @@ public class MessageDaoTestUtil {
         }
         userMessageLog.setExported(archivedAndExported);
         userMessageLog.setArchived(archivedAndExported);
-        userMessageLog.setNotificationStatus(notificationStatusDao.findOrCreate(NotificationStatus.NOTIFIED));
+        userMessageLog.setNotificationStatus(notificationStatusDao.findByValue(NotificationStatus.NOTIFIED));
 
         userMessageLog.setUserMessage(userMessage);
         userMessageLogDao.create(userMessageLog);
@@ -134,13 +134,13 @@ public class MessageDaoTestUtil {
         signal.setUserMessage(userMessageLog.getUserMessage());
         signal.setSignalMessageId("signal-" + msgId);
         signal.setRefToMessageId(msgId);
-        signal.setMshRole(mshRoleDao.findOrCreate(mshRole == MSHRole.SENDING ? MSHRole.RECEIVING : MSHRole.SENDING));
+        signal.setMshRole(mshRoleDao.findByValue(mshRole == MSHRole.SENDING ? MSHRole.RECEIVING : MSHRole.SENDING));
         signalMessageDao.create(signal);
 
         SignalMessageLog signalMessageLog = new SignalMessageLog();
         signalMessageLog.setReceived(new Date());
-        signalMessageLog.setMshRole(mshRoleDao.findOrCreate(MSHRole.RECEIVING));
-        signalMessageLog.setMessageStatus(messageStatusDao.findOrCreate(MessageStatus.RECEIVED));
+        signalMessageLog.setMshRole(mshRoleDao.findByValue(MSHRole.RECEIVING));
+        signalMessageLog.setMessageStatus(messageStatusDao.findByValue(MessageStatus.RECEIVED));
 
         signalMessageLog.setSignalMessage(signal);
         signalMessageLogDao.create(signalMessageLog);

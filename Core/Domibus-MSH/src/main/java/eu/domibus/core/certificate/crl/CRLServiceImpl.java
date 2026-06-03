@@ -120,12 +120,12 @@ public class CRLServiceImpl implements CRLService {
         return false;
     }
 
-    private boolean isURLSupported(final String crlURL) {
+    protected boolean isURLSupported(final String crlURL) {
         if (!CRLUrlType.isURLSupported(crlURL)) {
             return false;
         }
         for (String crlProtocol : getSupportedCrlProtocols()) {
-            if (crlURL.toLowerCase().startsWith(crlProtocol)) {
+            if (crlURL.toLowerCase().startsWith(crlProtocol + ":")) {
                 return true;
             }
         }

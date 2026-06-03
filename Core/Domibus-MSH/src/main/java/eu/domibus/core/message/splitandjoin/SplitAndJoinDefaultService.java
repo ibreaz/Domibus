@@ -183,7 +183,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
         UserMessageDefaultService.setMDCContext(userMessage);
 
-        MSHRoleEntity mshRoleEntity = mshRoleDao.findOrCreate(MSHRole.SENDING);
+        MSHRoleEntity mshRoleEntity = mshRoleDao.findByValue(MSHRole.SENDING);
         messageGroupEntity.setMshRole(mshRoleEntity);
         messageGroupEntity.setGroupId(userMessage.getMessageId());
         File sourceMessageFile = new File(sourceMessageFileName);
@@ -870,7 +870,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
             messageHeaderEntity.setStart(messageHeader.getStart());
             messageHeaderEntity.setBoundary(messageHeader.getBoundary());
 
-            MSHRoleEntity role = mshRoleDao.findOrCreate(MSHRole.RECEIVING);
+            MSHRoleEntity role = mshRoleDao.findByValue(MSHRole.RECEIVING);
             messageGroupEntity.setMshRole(role);
             messageGroupEntity.setMessageHeaderEntity(messageHeaderEntity);
             messageGroupEntity.setSoapAction(ebms3MessageFragmentType.getAction());

@@ -14,6 +14,9 @@ import java.util.concurrent.Callable;
 /**
  * @author Ion Perpegel
  * @since 5.0
+ *
+ * Dictionary services are calling the findTask in the current transaction,
+ * if not found, they call the findOrCreateTask on REQUIRED_NEW transaction.
  */
 public abstract class AbstractDictionaryService {
 

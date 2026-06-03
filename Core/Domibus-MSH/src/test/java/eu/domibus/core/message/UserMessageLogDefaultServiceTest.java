@@ -93,7 +93,7 @@ class UserMessageLogDefaultServiceTest {
         final MessageStatusEntity messageStatusEntity = new MessageStatusEntity();
         messageStatusEntity.setMessageStatus(DELETED);
         when(signalMessage.getSignalMessageId()).thenReturn(messageId);
-        when(messageStatusDao.findOrCreate(MessageStatus.DELETED)).thenReturn(messageStatusEntity);
+        when(messageStatusDao.findByValue(MessageStatus.DELETED)).thenReturn(messageStatusEntity);
 
         assertTrue(userMessageLogDefaultService.setSignalMessageAsDeleted(signalMessage));
         verify(signalMessageLog).setDeleted(any(Date.class));
@@ -123,9 +123,9 @@ class UserMessageLogDefaultServiceTest {
 
         NotificationStatusEntity notificationStatusEntity = new NotificationStatusEntity();
         notificationStatusEntity.setStatus(NOTIFIED);
-        when(messageStatusDao.findOrCreate(SEND_ENQUEUED)).thenReturn(messageStatusEntity);
-        when(mshRoleDao.findOrCreate(SENDING)).thenReturn(mshRoleEntity);
-        when(notificationStatusDao.findOrCreate(NOTIFIED)).thenReturn(notificationStatusEntity);
+        when(messageStatusDao.findByValue(SEND_ENQUEUED)).thenReturn(messageStatusEntity);
+        when(mshRoleDao.findByValue(SENDING)).thenReturn(mshRoleEntity);
+        when(notificationStatusDao.findByValue(NOTIFIED)).thenReturn(notificationStatusEntity);
 
         userMessageLogDefaultService.save(new LegConfiguration(), userMessage, messageStatus, notificationStatus, mshRole, ProcessingType.PUSH, maxAttempts, backendName, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
 
@@ -222,9 +222,9 @@ class UserMessageLogDefaultServiceTest {
         messageStatusEntity.setMessageStatus(MessageStatus.SEND_ENQUEUED);
         MSHRoleEntity mshRoleEntity = new MSHRoleEntity();
         NotificationStatusEntity notifStatus = new NotificationStatusEntity();
-        when(messageStatusDao.findOrCreate(MessageStatus.valueOf(messageStatus))).thenReturn(messageStatusEntity);
-        when(mshRoleDao.findOrCreate(MSHRole.valueOf(mshRole))).thenReturn(mshRoleEntity);
-        when(notificationStatusDao.findOrCreate(NotificationStatus.valueOf(notificationStatus))).thenReturn(notifStatus);
+        when(messageStatusDao.findByValue(MessageStatus.valueOf(messageStatus))).thenReturn(messageStatusEntity);
+        when(mshRoleDao.findByValue(MSHRole.valueOf(mshRole))).thenReturn(mshRoleEntity);
+        when(notificationStatusDao.findByValue(NotificationStatus.valueOf(notificationStatus))).thenReturn(notifStatus);
 
         userMessageLogDefaultService.save(new LegConfiguration(), userMessage, messageStatus, notificationStatus, mshRole, ProcessingType.PUSH, maxAttempts, backendName, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
 

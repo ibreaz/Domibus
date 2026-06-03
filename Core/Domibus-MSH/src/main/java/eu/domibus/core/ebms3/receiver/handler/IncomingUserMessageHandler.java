@@ -63,7 +63,7 @@ public class IncomingUserMessageHandler extends AbstractIncomingMessageHandler {
         UserMessage userMessage = ebms3Converter.convertFromEbms3(ebms3Messaging.getUserMessage());
 
         MSHRole mshRole = MSHRole.RECEIVING;
-        final MSHRoleEntity mshRoleEntity = mshRoleDao.findOrCreate(mshRole);
+        final MSHRoleEntity mshRoleEntity = mshRoleDao.findByValue(mshRole);
         userMessage.setMshRole(mshRoleEntity);
 
         UserMessageDefaultService.setMDCContext(userMessage);

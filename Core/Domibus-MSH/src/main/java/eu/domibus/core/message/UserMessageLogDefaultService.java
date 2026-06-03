@@ -76,13 +76,13 @@ public class UserMessageLogDefaultService implements UserMessageLogService {
         UserMessageLog userMessageLog = new UserMessageLog();
         userMessageLog.setAsyncNotificationOverride(asyncNotificationForLeg);
         userMessageLog.setUserMessage(userMessage);
-        final MessageStatusEntity messageStatusEntity = messageStatusDao.findOrCreate(MessageStatus.valueOf(messageStatus));
+        final MessageStatusEntity messageStatusEntity = messageStatusDao.findByValue(MessageStatus.valueOf(messageStatus));
         userMessageLog.setMessageStatus(messageStatusEntity);
 
-        final MSHRoleEntity mshRoleEntity = mshRoleDao.findOrCreate(MSHRole.valueOf(mshRole));
+        final MSHRoleEntity mshRoleEntity = mshRoleDao.findByValue(MSHRole.valueOf(mshRole));
         userMessageLog.setMshRole(mshRoleEntity);
 
-        final NotificationStatusEntity notificationStatusEntity = notificationStatusDao.findOrCreate(NotificationStatus.valueOf(notificationStatus));
+        final NotificationStatusEntity notificationStatusEntity = notificationStatusDao.findByValue(NotificationStatus.valueOf(notificationStatus));
         userMessageLog.setNotificationStatus(notificationStatusEntity);
 
         userMessageLog.setSendAttemptsMax(maxAttempts);
@@ -199,7 +199,7 @@ public class UserMessageLogDefaultService implements UserMessageLogService {
 
         final SignalMessageLog signalMessageLog = signalMessageLogDao.read(signalMessage.getEntityId());
         signalMessageLog.setDeleted(new Date());
-        signalMessageLog.setMessageStatus(messageStatusDao.findOrCreate(MessageStatus.DELETED));
+        signalMessageLog.setMessageStatus(messageStatusDao.findByValue(MessageStatus.DELETED));
         LOG.debug("SignalMessage [{}] was set as DELETED.", signalMessage.getSignalMessageId());
         return true;
     }

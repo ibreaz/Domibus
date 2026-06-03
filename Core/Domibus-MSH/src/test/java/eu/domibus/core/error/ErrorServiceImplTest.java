@@ -122,7 +122,7 @@ public class ErrorServiceImplTest {
         Ebms3Messaging ebms3Messaging = new Ebms3Messaging();
         ebms3Messaging.setSignalMessage(signalMessage);
 
-        when(mshRoleDao.findOrCreate(MSHRole.RECEIVING)).thenReturn(mshRole);
+        when(mshRoleDao.findByValue(MSHRole.RECEIVING)).thenReturn(mshRole);
 
         errorService.createErrorLog(ebms3Messaging, MSHRole.RECEIVING, userMessage);
 

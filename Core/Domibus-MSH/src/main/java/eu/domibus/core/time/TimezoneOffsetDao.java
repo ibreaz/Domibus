@@ -56,7 +56,7 @@ public class TimezoneOffsetDao extends BasicDao<TimezoneOffset> {
      *
      * @return the timezone offset entity if present; {@code null}, otherwise.
      */
-    public TimezoneOffset findTimezoneOffsetByTimezoneIdAndOffsetSeconds(String timezoneId, int offsetSeconds) {
+    protected TimezoneOffset findTimezoneOffsetByTimezoneIdAndOffsetSeconds(String timezoneId, int offsetSeconds) {
         TypedQuery<TimezoneOffset> query = em.createNamedQuery("TimezoneOffset.findByTimezoneIdAndOffsetSeconds", TimezoneOffset.class);
         query.setParameter("TIMEZONE_ID", timezoneId);
         query.setParameter("OFFSET_SECONDS", offsetSeconds);

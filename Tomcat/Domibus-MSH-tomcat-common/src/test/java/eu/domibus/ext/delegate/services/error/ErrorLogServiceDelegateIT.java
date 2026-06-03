@@ -91,7 +91,7 @@ public class ErrorLogServiceDelegateIT extends AbstractTomcatTestIT {
 
     private ErrorLogEntry createErrorLog(UserMessage userMessage, MSHRole mshRole, ErrorCode errorCode, String detail) {
         ErrorLogEntry errorLogEntry = new ErrorLogEntry();
-        errorLogEntry.setMshRole(mshRoleDao.findOrCreate(mshRole));
+        errorLogEntry.setMshRole(mshRoleDao.findByValue(mshRole));
         errorLogEntry.setMessageInErrorId(userMessage.getMessageId());
         errorLogEntry.setErrorCode(errorCode.getErrorCodeName());
         errorLogEntry.setErrorDetail(detail);

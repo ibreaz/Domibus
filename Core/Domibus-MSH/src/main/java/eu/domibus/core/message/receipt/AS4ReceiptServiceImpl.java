@@ -192,7 +192,7 @@ public class AS4ReceiptServiceImpl implements AS4ReceiptService {
         SignalMessageResult signalMessageResult = ebms3Converter.convertFromEbms3(ebms3Messaging);
         final eu.domibus.api.model.SignalMessage signalMessage = signalMessageResult.getSignalMessage();
 
-        final MSHRoleEntity mshRoleEntity = mshRoleDao.findOrCreate(MSHRole.SENDING);
+        final MSHRoleEntity mshRoleEntity = mshRoleDao.findByValue(MSHRole.SENDING);
         signalMessage.setMshRole(mshRoleEntity);
 
         return signalMessageResult;

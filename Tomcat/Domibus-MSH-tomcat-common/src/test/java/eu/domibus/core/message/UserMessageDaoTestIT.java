@@ -86,7 +86,7 @@ public class UserMessageDaoTestIT extends AbstractTomcatTestIT {
         final MpcEntity mpcEntity = messageTestUtility.createMpcEntity();
         userMessage.setMpc(mpcDao.findOrCreateMpc(mpcEntity.getValue()));
 
-        userMessage.setMshRole(mshRoleDao.findOrCreate(MSHRole.SENDING));
+        userMessage.setMshRole(mshRoleDao.findByValue(MSHRole.SENDING));
 
         userMessageDao.create(userMessage);
 

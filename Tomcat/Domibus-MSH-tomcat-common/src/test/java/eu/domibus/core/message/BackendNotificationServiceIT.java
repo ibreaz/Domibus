@@ -200,7 +200,7 @@ public class BackendNotificationServiceIT extends DeleteMessageAbstractIT {
         UserMessageLog userMessageLog = userMessageLogDao.findByMessageId(messageId, MSHRole.SENDING);
         userMessageLog.setScheduled(null);
         userMessageLog.setSendAttempts(5);
-        NotificationStatusEntity entity = notificationStatusDao.findOrCreate(NotificationStatus.REQUIRED);
+        NotificationStatusEntity entity = notificationStatusDao.findByValue(NotificationStatus.REQUIRED);
         userMessageLog.setNotificationStatus(entity);
         userMessageLogDao.update(userMessageLog);
 

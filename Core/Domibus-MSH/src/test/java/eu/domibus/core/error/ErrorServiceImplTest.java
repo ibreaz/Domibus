@@ -123,7 +123,7 @@ public class ErrorServiceImplTest {
         Ebms3Messaging ebms3Messaging = new Ebms3Messaging();
         ebms3Messaging.setSignalMessage(signalMessage);
 
-        when(mshRoleDao.findOrCreate(MSHRole.RECEIVING)).thenReturn(mshRole);
+        when(mshRoleDao.findByValue(MSHRole.RECEIVING)).thenReturn(mshRole);
         // errorLogEntryTruncateUtil.truncate is void — Mockito does nothing by default, no stub needed
 
         errorService.createErrorLog(ebms3Messaging, MSHRole.RECEIVING, userMessage);

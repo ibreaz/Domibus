@@ -125,7 +125,7 @@ public class ResponseHandler {
         SignalMessageResult signalMessageResult = ebms3Converter.convertFromEbms3(ebms3MessagingResponse);
 
         final eu.domibus.api.model.SignalMessage signalMessage = signalMessageResult.getSignalMessage();
-        final MSHRoleEntity mshRoleEntity = mshRoleDao.findOrCreate(MSHRole.RECEIVING);
+        final MSHRoleEntity mshRoleEntity = mshRoleDao.findByValue(MSHRole.RECEIVING);
         signalMessage.setMshRole(mshRoleEntity);
 
         // Stores the signal message

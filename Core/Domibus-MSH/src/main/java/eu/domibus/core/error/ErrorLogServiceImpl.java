@@ -74,7 +74,7 @@ public class ErrorLogServiceImpl implements ErrorLogService, ErrorLogInfoService
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void createErrorLog(EbMS3Exception exception, MSHRole mshRole, UserMessage userMessage) {
         ErrorLogEntry errorLogEntry = new ErrorLogEntry(exception);
-        MSHRoleEntity role = mshRoleDao.findOrCreate(mshRole);
+        MSHRoleEntity role = mshRoleDao.findByValue(mshRole);
         errorLogEntry.setMshRole(role);
         errorLogEntry.setUserMessage(userMessage);
         create(errorLogEntry);
@@ -84,7 +84,7 @@ public class ErrorLogServiceImpl implements ErrorLogService, ErrorLogInfoService
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void createErrorLog(Ebms3Messaging ebms3Messaging, MSHRole mshRole, UserMessage userMessage) {
         ErrorLogEntry errorLogEntry = ErrorLogEntry.parse(ebms3Messaging);
-        MSHRoleEntity role = mshRoleDao.findOrCreate(mshRole);
+        MSHRoleEntity role = mshRoleDao.findByValue(mshRole);
         errorLogEntry.setMshRole(role);
         errorLogEntry.setUserMessage(userMessage);
         create(errorLogEntry);
@@ -93,7 +93,7 @@ public class ErrorLogServiceImpl implements ErrorLogService, ErrorLogInfoService
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void createErrorLog(String messageInErrorId, ErrorCode errorCode, String errorDetail, MSHRole mshRole, UserMessage userMessage) {
-        MSHRoleEntity role = mshRoleDao.findOrCreate(mshRole);
+        MSHRoleEntity role = mshRoleDao.findByValue(mshRole);
         final ErrorLogEntry errorLogEntry = new ErrorLogEntry(role, messageInErrorId, errorCode.getErrorCodeName(), errorDetail);
         errorLogEntry.setUserMessage(userMessage);
         create(errorLogEntry);

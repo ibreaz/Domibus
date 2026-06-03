@@ -147,7 +147,7 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
 
         final MessageSubmitResult messageSubmitResult = messageSubmitter.submitMessage(submissionToSend, BackendConnectorMock.BACKEND_CONNECTOR_NAME);
         UserMessageLog byEntityId = userMessageLogDao.findByEntityId(messageSubmitResult.getMessageEntityId());
-        byEntityId.setMessageStatus(messageStatusDao.findOrCreate(MessageStatus.SEND_ENQUEUED));
+        byEntityId.setMessageStatus(messageStatusDao.findByValue(MessageStatus.SEND_ENQUEUED));
         messageSenderListener.onMessage(itTestsService.getActiveMQTextMessage("default", messageSubmitResult.getMessageEntityId() + "", messageSubmitResult.getAs4MessageId()));
 
         itTestsService.resetBackJmsManager(savedJmsManagerField);
@@ -598,7 +598,7 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
 
         try {
             UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(submitResult.getMessageEntityId());
-            userMessageLog.setMessageStatus(messageStatusDao.findOrCreate(MessageStatus.SEND_ENQUEUED));
+            userMessageLog.setMessageStatus(messageStatusDao.findByValue(MessageStatus.SEND_ENQUEUED));
 
             messageSenderListener.onMessage(itTestsService.getActiveMQTextMessage("default", submitResult.getMessageEntityId() + "", submitResult.getAs4MessageId()));
 

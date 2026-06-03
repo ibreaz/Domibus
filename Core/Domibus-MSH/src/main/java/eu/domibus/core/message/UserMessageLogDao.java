@@ -5,9 +5,7 @@ import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.api.messaging.DuplicateMessageFoundException;
 import eu.domibus.api.model.*;
 import eu.domibus.api.util.DateUtil;
-import eu.domibus.core.message.dictionary.MpcDao;
-import eu.domibus.core.message.dictionary.MshRoleDao;
-import eu.domibus.core.message.dictionary.NotificationStatusDao;
+import eu.domibus.core.message.dictionary.*;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.core.scheduler.ReprogrammableService;
@@ -64,7 +62,7 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
 
     private final ReprogrammableService reprogrammableService;
 
-    private final MpcDao mpcDao;
+    private final MpcDictionaryService mpcDictionaryService;
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(UserMessageLogDao.class);
 
@@ -73,7 +71,7 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
                              MessageStatusDao messageStatusDao,
                              NotificationStatusDao notificationStatusDao,
                              ReprogrammableService reprogrammableService,
-                             MpcDao mpcDao,
+                             MpcDictionaryService mpcDictionaryService,
                              MshRoleDao mshRoleDao) {
         super(UserMessageLog.class);
         this.dateUtil = dateUtil;
@@ -81,7 +79,7 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
         this.messageStatusDao = messageStatusDao;
         this.notificationStatusDao = notificationStatusDao;
         this.reprogrammableService = reprogrammableService;
-        this.mpcDao = mpcDao;
+        this.mpcDictionaryService = mpcDictionaryService;
         this.mshRoleDao = mshRoleDao;
     }
 
@@ -330,19 +328,19 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
     }
 
     public List<UserMessageLogDto> getDeletedUserMessagesOlderThan(Date date, String mpc, Integer expiredDeletedMessagesLimit, boolean eArchiveIsActive) {
-        return getMessagesOlderThan(date, mpcDao.findMpc(mpc), expiredDeletedMessagesLimit, "UserMessageLog.findDeletedUserMessagesOlderThan",
+        return getMessagesOlderThan(date, mpcDictionaryService.findOrCreateMpc(mpc), expiredDeletedMessagesLimit, "UserMessageLog.findDeletedUserMessagesOlderThan",
                 eArchiveIsActive, messageStatusDao.getEntitiesOf(Arrays.asList(MessageStatus.DELETED)));
     }
 
     public List<UserMessageLogDto> getUndownloadedUserMessagesOlderThan(Date date, String mpc, Integer expiredNotDownloadedMessagesLimit, boolean eArchiveIsActive) {
         List<MessageStatusEntity> msgStatuses = messageStatusDao.getEntitiesOf(Arrays.asList(MessageStatus.RECEIVED, MessageStatus.RECEIVED_WITH_WARNINGS));
-        return getMessagesOlderThan(date, mpcDao.findMpc(mpc), expiredNotDownloadedMessagesLimit, "UserMessageLog.findUndownloadedUserMessagesOlderThan",
+        return getMessagesOlderThan(date, mpcDictionaryService.findOrCreateMpc(mpc), expiredNotDownloadedMessagesLimit, "UserMessageLog.findUndownloadedUserMessagesOlderThan",
                 eArchiveIsActive, msgStatuses);
     }
 
     public List<UserMessageLogDto> getDownloadedUserMessagesOlderThan(Date date, String mpc, Integer expiredDownloadedMessagesLimit, boolean eArchiveIsActive) {
         List<MessageStatusEntity> msgStatuses = messageStatusDao.getEntitiesOf(Arrays.asList(MessageStatus.DOWNLOADED));
-        return getMessagesOlderThan(date, mpcDao.findMpc(mpc), expiredDownloadedMessagesLimit, "UserMessageLog.findDownloadedUserMessagesOlderThan",
+        return getMessagesOlderThan(date, mpcDictionaryService.findOrCreateMpc(mpc), expiredDownloadedMessagesLimit, "UserMessageLog.findDownloadedUserMessagesOlderThan",
                 eArchiveIsActive, msgStatuses);
     }
 
@@ -368,18 +366,18 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
 
     public List<UserMessageLogDto> getSentUserMessagesOlderThan(Date date, String mpc, Integer expiredSentMessagesLimit, boolean eArchiveIsActive) {
         List<MessageStatusEntity> msgStatuses = messageStatusDao.getEntitiesOf(Arrays.asList(MessageStatus.ACKNOWLEDGED, MessageStatus.SEND_FAILURE));
-        return getMessagesOlderThan(date, mpcDao.findMpc(mpc), expiredSentMessagesLimit, "UserMessageLog.findSentUserMessagesOlderThan", eArchiveIsActive, msgStatuses);
+        return getMessagesOlderThan(date, mpcDictionaryService.findOrCreateMpc(mpc), expiredSentMessagesLimit, "UserMessageLog.findSentUserMessagesOlderThan", eArchiveIsActive, msgStatuses);
 
     }
 
     public List<UserMessageLogDto> getSentSuccessUserMessagesOlderThan(Date date, String mpc, Integer expiredSentMessagesLimit, boolean eArchiveIsActive) {
-        MessageStatusEntity msgStatus = messageStatusDao.getEntity(MessageStatus.ACKNOWLEDGED);
-        return getMessagesOlderThanWithStatus(date, mpcDao.findMpc(mpc), expiredSentMessagesLimit, "UserMessageLog.findSentSuccessUserMessagesOlderThan", eArchiveIsActive, msgStatus);
+        MessageStatusEntity msgStatus = messageStatusDao.findByValue(MessageStatus.ACKNOWLEDGED);
+        return getMessagesOlderThanWithStatus(date, mpcDictionaryService.findOrCreateMpc(mpc), expiredSentMessagesLimit, "UserMessageLog.findSentSuccessUserMessagesOlderThan", eArchiveIsActive, msgStatus);
     }
 
     public List<UserMessageLogDto> getSentFailureUserMessagesOlderThan(Date date, String mpc, Integer expiredSentMessagesLimit, boolean eArchiveIsActive) {
-        MessageStatusEntity msgStatus = messageStatusDao.getEntity(MessageStatus.SEND_FAILURE);
-        return getMessagesOlderThanWithStatus(date, mpcDao.findMpc(mpc), expiredSentMessagesLimit, "UserMessageLog.findSentFailureUserMessagesOlderThan", eArchiveIsActive, msgStatus);
+        MessageStatusEntity msgStatus = messageStatusDao.findByValue(MessageStatus.SEND_FAILURE);
+        return getMessagesOlderThanWithStatus(date, mpcDictionaryService.findOrCreateMpc(mpc), expiredSentMessagesLimit, "UserMessageLog.findSentFailureUserMessagesOlderThan", eArchiveIsActive, msgStatus);
     }
 
     /**
@@ -392,7 +390,7 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
      * @return list of CREATED messages older than the specified date
      */
     public List<UserMessageLogDto> getCreatedUserMessagesOlderThan(Date date, Integer expiredMessagesLimit) {
-        MessageStatusEntity msgStatus = messageStatusDao.getEntity(MessageStatus.CREATED);
+        MessageStatusEntity msgStatus = messageStatusDao.findByValue(MessageStatus.CREATED);
 
         // CREATED messages use a simplified query without MPC/eArchive filters
         Query query = em.createNamedQuery("UserMessageLog.findCreatedUserMessagesOlderThan");
@@ -470,7 +468,7 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
         LOG.trace("SqlString to find non expired messages: [{}]", sqlString);
         final Query countQuery = em.createNativeQuery(sqlString);
         int result = 0;
-        MpcEntity mpcEntity = mpcDao.findMpc(mpc);
+        MpcEntity mpcEntity = mpcDictionaryService.findOrCreateMpc(mpc);
         //Check for empty mpc entity
         if (mpcEntity == null) {
             LOG.debug("Couldn't find the mpc [{}]", mpc);
@@ -526,7 +524,7 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
     }
 
     public void setAsNotified(final UserMessageLog messageLog) {
-        final NotificationStatusEntity status = notificationStatusDao.findOrCreate(NotificationStatus.NOTIFIED);
+        final NotificationStatusEntity status = notificationStatusDao.findByValue(NotificationStatus.NOTIFIED);
         messageLog.setNotificationStatus(status);
     }
 
@@ -615,7 +613,7 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
 
     @MDCKey({DomibusLogger.MDC_MESSAGE_ID, DomibusLogger.MDC_MESSAGE_ROLE, DomibusLogger.MDC_MESSAGE_ENTITY_ID})
     public void setMessageStatus(UserMessageLog messageLog, MessageStatus messageStatus) {
-        MessageStatusEntity messageStatusEntity = messageStatusDao.findOrCreate(messageStatus);
+        MessageStatusEntity messageStatusEntity = messageStatusDao.findByValue(messageStatus);
         messageLog.setMessageStatus(messageStatusEntity);
 
         switch (messageStatus) {
@@ -748,7 +746,7 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
 
         namedQuery.setParameter("ENTITY_IDS", entityIds);
         namedQuery.setParameter("CURRENT_TIMESTAMP", dateUtil.getUtcDate());
-        MessageStatusEntity deletedStatus = messageStatusDao.findMessageStatus(MessageStatus.DELETED);
+        MessageStatusEntity deletedStatus = messageStatusDao.findByValue(MessageStatus.DELETED);
         namedQuery.setParameter("DELETED_STATUS", deletedStatus);
         int i = namedQuery.executeUpdate();
         if (LOG.isTraceEnabled()) {

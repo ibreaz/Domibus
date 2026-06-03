@@ -61,6 +61,10 @@ public class MessageGroupEntity extends AbstractBaseEntity {
     @Column(name = "EXPIRED")
     protected Boolean expired;
 
+    @Version
+    @Column(name = "VERSION")
+    protected int version;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "MSH_ROLE_ID_FK")
     private MSHRoleEntity mshRole;
@@ -166,6 +170,14 @@ public class MessageGroupEntity extends AbstractBaseEntity {
 
     public void setExpired(Boolean expired) {
         this.expired = expired;
+    }
+
+    public int getVersion() {
+        return version;
+    }
+
+    public void setVersion(int version) {
+        this.version = version;
     }
 
     public MSHRoleEntity getMshRole() {

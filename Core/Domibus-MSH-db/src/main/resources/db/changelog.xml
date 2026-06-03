@@ -557,6 +557,9 @@
             <column name="SOAP_ACTION" type="VARCHAR(255)"/>
             <column name="REJECTED" type="BOOLEAN" remarks="True if the message group has been rejected"/>
             <column name="EXPIRED" type="BOOLEAN" remarks="True if the message group has expired"/>
+            <column name="VERSION" type="INT" defaultValueNumeric="0" remarks="Used for optimistic locking mechanism">
+                <constraints nullable="false"/>
+            </column>
             <column name="MSH_ROLE_ID_FK" type="BIGINT">
                 <constraints nullable="false"/>
             </column>

@@ -9,6 +9,9 @@
 ## Maven output folder ##
 target/
 
+## Maven Versions Plugin backup files ##
+pom.xml.versionsBackup
+
 #temporary output of the cargo plugin
 cargo
 

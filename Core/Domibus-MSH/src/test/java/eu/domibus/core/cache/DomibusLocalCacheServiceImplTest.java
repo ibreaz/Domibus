@@ -17,7 +17,6 @@ import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.List;
 
 import static org.mockito.Mockito.*;
 
@@ -88,7 +87,7 @@ public class DomibusLocalCacheServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void clearAllCaches() {
         Collection<String> cacheNames = new ArrayList<>();
         String cacheName = "cache1";
@@ -101,7 +100,7 @@ public class DomibusLocalCacheServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void clear2LCaches(@Mock SessionFactory sessionFactory) {
 
         domibusCacheService.clear2LCCaches(true);

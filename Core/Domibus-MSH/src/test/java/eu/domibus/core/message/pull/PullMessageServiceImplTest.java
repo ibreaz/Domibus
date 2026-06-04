@@ -137,7 +137,7 @@ public class PullMessageServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void getPullMessageIdRetry(@Mock final PullMessageId pullMessageId,
             @Mock UserMessage userMessage) {
         final String initiator = "initiator";
@@ -158,7 +158,7 @@ public class PullMessageServiceImplTest {
 
     @SuppressWarnings("DataFlowIssue")
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void addPullMessageLock(@Mock final UserMessage userMessage,
             @Mock final UserMessageLog messageLog) {
         final String partyId = "partyId";
@@ -235,7 +235,7 @@ public class PullMessageServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void hasAttemptsLeftTrueBecauseOfSendAttempt(@Mock final UserMessageLog userMessageLog,
             @Mock final LegConfiguration legConfiguration) {
         when(userMessageLog.getSendAttempts()).thenReturn(1);
@@ -254,7 +254,7 @@ public class PullMessageServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void equalAttemptsButNotExpired(@Mock final UserMessageLog userMessageLog,
             @Mock final LegConfiguration legConfiguration) {
         when(userMessageLog.getSendAttempts()).thenReturn(2);
@@ -275,7 +275,7 @@ public class PullMessageServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void pullFailedOnRequestWithNoAttempt(@Mock final MessagingLock lock,
             @Mock final LegConfiguration legConfiguration,
             @Mock final UserMessage userMessage,
@@ -301,7 +301,7 @@ public class PullMessageServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void pullFailedOnRequestWithAttempt(@Mock final MessagingLock lock,
             @Mock final UserMessage userMessage,
             @Mock final LegConfiguration legConfiguration,
@@ -326,7 +326,7 @@ public class PullMessageServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void pullFailedOnReceiptWithAttemptLeft(@Mock final LegConfiguration legConfiguration,
             @Mock final UserMessage userMessage,
             @Mock final UserMessageLog userMessageLog) {
@@ -339,7 +339,7 @@ public class PullMessageServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void pullFailedOnReceiptWithNoAttemptLeft(@Mock final LegConfiguration legConfiguration,
             @Mock final UserMessage userMessage,
             @Mock final UserMessageLog userMessageLog) {

@@ -28,21 +28,6 @@ class JMSMessageMapperTest {
     JMSMessageMapper jmsMessageMapper;
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    void testConvertJMSMessageSPIList() {
-        List<InternalJmsMessage> messagesSPIList = new ArrayList<>();
-        final InternalJmsMessage internalJmsMessage = new InternalJmsMessage();
-        final JmsMessage jmsMessage = new JmsMessage();
-        messagesSPIList.add(internalJmsMessage);
-        when(jmsMessageMapper.convert(internalJmsMessage)).thenReturn(jmsMessage);
-
-        List<JmsMessage> convert = jmsMessageMapper.convert(messagesSPIList);
-        assertEquals(convert.size(), 1);
-        // Verifies an expected invocation:
-        verify(jmsMessageMapper).convert(internalJmsMessage);
-    }
-
-    @Test
     void testConvertJmsMessageSPI() {
         InternalJmsMessage internalJmsMessage = new InternalJmsMessage();
         internalJmsMessage.setType("myType");

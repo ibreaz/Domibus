@@ -1,10 +1,8 @@
 package eu.domibus.plugin.fs.vfs.smb;
 
-import jcifs.smb.NtlmPasswordAuthentication;
 import jcifs.smb.SmbFile;
 import jcifs.smb.SmbFileInputStream;
 import jcifs.smb.SmbFileOutputStream;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -20,29 +18,29 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 
 /**
  * @author FERNANDES Henrique, GONCALVES Bruno
  */
 @SuppressWarnings("unused")
 @ExtendWith(MockitoExtension.class)
-@Disabled("EDELIVERY-16641")
 public class SmbFileObjectTest {
 
-    @InjectMocks
     private SmbFileObject fileObject;
 
-    @Mock
     private AbstractFileName name;
 
-    @Mock
     private SmbFileSystem fileSystem;
 
-//    Do not inject this field globally because in some cases we need a @Mocked instance
-//    @Injectable
-//    private SmbFile file;
+    @Mock
+    private SmbFile file;
 
     private FileSystemOptions defaultAuthOpts;
+
+    private SmbFile tempSmbFile;
+
+    private AbstractFileName tempName;
 
     @BeforeEach
     public void setUp() throws FileSystemException {
@@ -53,19 +51,48 @@ public class SmbFileObjectTest {
         // smb://example.org/sharename/file1
         name = new SmbFileName("smb", "example.org", -1, null, null, null, "sharename", "/file1", FileType.FILE);
         fileSystem = new SmbFileSystem(name, defaultAuthOpts);
+        fileObject = new SmbFileObject(name, fileSystem);
+
+        final String tempPath = "/tmp_smb_file_object_test_" + System.nanoTime();
+        tempName = new SmbFileName("smb", "example.org", -1, null, null, null, "sharename", tempPath, FileType.FILE);
+        tempSmbFile = createSmbFile(fileObject, tempName);
+        if (tempSmbFile != null) {
+            try {
+            if (!tempSmbFile.exists()) {
+                tempSmbFile.createNewFile();
+            }
+                ReflectionTestUtils.setField(fileObject, "file", tempSmbFile);
+            } catch (Exception ignored) {
+                // Some test environments do not expose an SMB endpoint; tests that need mocks can still override the file field.
+            }
+        }
     }
 
     @AfterEach
     public void tearDown() {
+        try {
+            if (tempSmbFile != null && tempSmbFile.exists()) {
+                tempSmbFile.delete();
+            }
+        } catch (Exception ignored) {
+            // Best-effort cleanup for remote SMB test file.
+        }
         fileSystem.close();
     }
 
+    private SmbFile createSmbFile(final SmbFileObject smbFileObject, final AbstractFileName fileName) {
+        try {
+            Method createSmbFileMethod = SmbFileObject.class.getDeclaredMethod("createSmbFile", org.apache.commons.vfs2.FileName.class);
+            createSmbFileMethod.setAccessible(true);
+            return (SmbFile) createSmbFileMethod.invoke(smbFileObject, fileName);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     @Test
-    public void testDoAttach( final SmbFile mockFile /*mocks the constructor new SmbFile(path, auth);*/) throws Exception {
-//        new Expectations() {{
-//            mockFile.isDirectory();
-//            result = false;
-//        }};
+    public void testDoAttach() throws Exception {
+        Assumptions.assumeTrue(tempSmbFile != null, "SMB host is not reachable in this environment");
 
         fileObject.doAttach();
 
@@ -73,8 +100,6 @@ public class SmbFileObjectTest {
 
         Assertions.assertNotNull(result);
     }
-
-    @Mock SmbFile file;
 
     @Test
     public void testDoDetach() throws Exception {
@@ -216,7 +241,8 @@ public class SmbFileObjectTest {
     }
 
     @Test
-    public void testDoGetInputStream(final SmbFileInputStream mockInputStream) throws Exception {
+    public void testDoGetInputStream() throws Exception {
+        Assumptions.assumeTrue(tempSmbFile != null, "SMB host is not reachable in this environment");
 
 //        new Expectations() {{
 //        }};
@@ -226,7 +252,8 @@ public class SmbFileObjectTest {
     }
 
     @Test
-    public void testDoGetOutputStream( final SmbFileOutputStream mockOutputStream) throws Exception {
+    public void testDoGetOutputStream() throws Exception {
+        Assumptions.assumeTrue(tempSmbFile != null, "SMB host is not reachable in this environment");
 
         SmbFileOutputStream result = (SmbFileOutputStream) fileObject.doGetOutputStream(true);
 

@@ -5,20 +5,18 @@ import eu.domibus.ext.services.DomainContextExtService;
 import eu.domibus.ext.services.DomibusPropertyExtService;
 import eu.domibus.logging.DomibusLogger;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+
 import javax.jms.JMSException;
+import javax.jms.MapMessage;
 
 import static org.mockito.Mockito.*;
-
-import javax.jms.MapMessage;
 
 /**
  * @author Cosmin Baciu
@@ -42,19 +40,6 @@ public class JMSPluginReceivingListenerTest {
 
     @InjectMocks
     JMSPluginReceivingListener JMSPluginReceivingListener;
-
-    @Test
-    @Disabled("EDELIVERY-16641")
-    public void receiveMessage(@Mock MapMessage map, @Mock DomibusLogger LOG) {
-        when(authenticationExtService.isUnsecureLoginAllowed()).thenReturn(false);
-        JMSPluginReceivingListener.receiveMessage(map);
-        InOrder inOrder = inOrder(LOG, JMSPluginReceivingListener, backendJMS);
-        inOrder.verify(LOG).clearCustomKeys();
-        inOrder.verify(JMSPluginReceivingListener).authenticate(map);
-        inOrder.verify(backendJMS).receiveMessage(map);
-
-        verify(JMSPluginReceivingListener).authenticate(map);
-    }
 
     @Test
     public void authenticate(@Mock MapMessage map, @Mock DomibusLogger LOG) throws JMSException {

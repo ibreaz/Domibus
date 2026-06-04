@@ -7,11 +7,9 @@ import org.apache.commons.vfs2.FileSystemException;
 import org.apache.commons.vfs2.FileSystemManager;
 import org.apache.commons.vfs2.VFS;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
-import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -209,12 +207,19 @@ public class FSFileNameHelperTest {
 
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    public void testGetLockFilename(@Mock FileObject file) {
-        final String filename = "invoice.pdf";
+    public void testGetLockFilename() throws Exception {
+        final String location = "ram:///FSFileNameHelperTest_" + System.nanoTime() + "/invoice.pdf";
+        final FileObject file = VFS.getManager().resolveFile(location);
+        file.createFile();
 
-        final String lockFilename = fsFileNameHelper.getLockFilename(file);
-        Assertions.assertEquals(lockFilename, filename + ".lock");
+        try {
+            final String filename = file.getName().getBaseName();
+            final String lockFilename = fsFileNameHelper.getLockFilename(file);
+            Assertions.assertEquals(filename + ".lock", lockFilename);
+        } finally {
+            file.delete();
+            file.close();
+        }
     }
 
     @Test

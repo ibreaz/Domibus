@@ -2,7 +2,7 @@ package eu.domibus.ext.services;
 
 import eu.domibus.ext.domain.DomainDTO;
 import eu.domibus.ext.domain.DomibusPropertyMetadataDTO;
-import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -11,10 +11,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
-import java.util.Collections;
+import java.util.HashMap;
 import java.util.Map;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -23,13 +21,12 @@ import static org.mockito.Mockito.*;
 @SuppressWarnings("ResultOfMethodCallIgnored")
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16641")
 public class DomibusPropertyExtServiceDelegateAbstractTest {
 
     public static final String KEY_1 = "key1";
     public static final String KEY_2 = "key2";
     @InjectMocks
-    protected DomibusPropertyExtServiceDelegateAbstract domibusPropertyExtServiceDelegateAbstract;
+    protected DomibusPropertyExtServiceDelegateAbstractTestingImpl domibusPropertyExtServiceDelegateAbstract = new DomibusPropertyExtServiceDelegateAbstractTestingImpl();
 
     @Mock
     protected DomibusPropertyExtService domibusPropertyExtService;
@@ -40,21 +37,22 @@ public class DomibusPropertyExtServiceDelegateAbstractTest {
     @Mock
     protected DomibusConfigurationExtService domibusConfigurationExtService;
 
-    Map<String, DomibusPropertyMetadataDTO> props = Stream.of(new String[][]{
-            {KEY_1, "value1"},
-            {KEY_2, "value2"},
-    }).collect(Collectors.collectingAndThen(
-            Collectors.toMap(data -> data[0], data -> new DomibusPropertyMetadataDTO(data[1])),
-            Collections::<String, DomibusPropertyMetadataDTO>unmodifiableMap));
-    ;
+    Map<String, DomibusPropertyMetadataDTO> props;
+
+    @BeforeEach
+    void setUp() {
+        props = new HashMap<>();
+        props.put(KEY_1, new DomibusPropertyMetadataDTO("value1"));
+        props.put(KEY_2, new DomibusPropertyMetadataDTO("value2"));
+        domibusPropertyExtServiceDelegateAbstract.setKnownProperties(props);
+        domibusPropertyExtServiceDelegateAbstract.resetLocalState();
+    }
 
 
     @Test
     public void getKnownPropertyValue_global() {
         String propValue = "propValue";
         props.get(KEY_1).setStoredGlobally(true);
-        when(domibusPropertyExtServiceDelegateAbstract.hasKnownProperty(KEY_1)).thenReturn(true);
-        when(domibusPropertyExtServiceDelegateAbstract.getKnownProperties()).thenReturn(props);
         when(domibusPropertyExtService.getProperty(KEY_1)).thenReturn(propValue);
 
         String result = domibusPropertyExtServiceDelegateAbstract.getKnownPropertyValue(KEY_1);
@@ -66,9 +64,7 @@ public class DomibusPropertyExtServiceDelegateAbstractTest {
     public void getKnownPropertyValue_local() {
         String propValue = "propValue";
         props.get(KEY_1).setStoredGlobally(false);
-        when(domibusPropertyExtServiceDelegateAbstract.hasKnownProperty(KEY_1)).thenReturn(true);
-        when(domibusPropertyExtServiceDelegateAbstract.getKnownProperties()).thenReturn(props);
-        when(domibusPropertyExtServiceDelegateAbstract.onGetLocalPropertyValue(KEY_1)).thenReturn(propValue);
+        domibusPropertyExtServiceDelegateAbstract.localPropertyValue = propValue;
 
         String result = domibusPropertyExtServiceDelegateAbstract.getKnownPropertyValue(KEY_1);
 
@@ -79,8 +75,6 @@ public class DomibusPropertyExtServiceDelegateAbstractTest {
     public void getKnownIntegerPropertyValue_global() {
         Integer propValue = 1;
         props.get(KEY_1).setStoredGlobally(true);
-        when(domibusPropertyExtServiceDelegateAbstract.hasKnownProperty(KEY_1)).thenReturn(true);
-        when(domibusPropertyExtServiceDelegateAbstract.getKnownProperties()).thenReturn(props);
         when(domibusPropertyExtService.getIntegerProperty(KEY_1)).thenReturn(propValue);
 
         Integer result = domibusPropertyExtServiceDelegateAbstract.getKnownIntegerPropertyValue(KEY_1);
@@ -92,9 +86,7 @@ public class DomibusPropertyExtServiceDelegateAbstractTest {
     public void getKnownIntegerPropertyValue_local() {
         Integer propValue = 1;
         props.get(KEY_1).setStoredGlobally(false);
-        when(domibusPropertyExtServiceDelegateAbstract.hasKnownProperty(KEY_1)).thenReturn(true);
-        when(domibusPropertyExtServiceDelegateAbstract.getKnownProperties()).thenReturn(props);
-        when(domibusPropertyExtServiceDelegateAbstract.onGetLocalIntegerPropertyValue(eq(KEY_1), any(DomibusPropertyMetadataDTO.class))).thenReturn(propValue);
+        domibusPropertyExtServiceDelegateAbstract.localIntegerPropertyValue = propValue;
 
         Integer result = domibusPropertyExtServiceDelegateAbstract.getKnownIntegerPropertyValue(KEY_1);
 
@@ -106,12 +98,7 @@ public class DomibusPropertyExtServiceDelegateAbstractTest {
         boolean propValue = true;
 
         props.get(KEY_1).setStoredGlobally(false);
-
-        when(domibusPropertyExtServiceDelegateAbstract.hasKnownProperty(KEY_1)).thenReturn(true);
-
-        when(domibusPropertyExtServiceDelegateAbstract.getKnownProperties()).thenReturn(props);
-
-        when(domibusPropertyExtServiceDelegateAbstract.onGetLocalBooleanPropertyValue(eq(KEY_1), any(DomibusPropertyMetadataDTO.class))).thenReturn(propValue);
+        domibusPropertyExtServiceDelegateAbstract.localBooleanPropertyValue = propValue;
 
         boolean result = domibusPropertyExtServiceDelegateAbstract.getKnownBooleanPropertyValue(KEY_1);
 
@@ -122,8 +109,6 @@ public class DomibusPropertyExtServiceDelegateAbstractTest {
     public void getKnownBooleanPropertyValue_global() {
         boolean propValue = true;
         props.get(KEY_1).setStoredGlobally(propValue);
-        when(domibusPropertyExtServiceDelegateAbstract.hasKnownProperty(KEY_1)).thenReturn(true);
-        when(domibusPropertyExtServiceDelegateAbstract.getKnownProperties()).thenReturn(props);
         when(domibusPropertyExtService.getBooleanProperty(KEY_1)).thenReturn(propValue);
 
         boolean result = domibusPropertyExtServiceDelegateAbstract.getKnownBooleanPropertyValue(KEY_1);
@@ -135,31 +120,23 @@ public class DomibusPropertyExtServiceDelegateAbstractTest {
     public void setKnownPropertyValue_global(@Mock DomainDTO domain) {
         String propertyValue = "propValue";
         String domainCode = "domainCode";
-        String propertyName = "propertyName";
         boolean broadcast = true;
 
         props.get(KEY_1).setStoredGlobally(true);
 
         when(domibusPropertyExtService.getProperty(domain, KEY_1)).thenReturn("different");
 
-        when(domibusPropertyExtServiceDelegateAbstract.hasKnownProperty(KEY_1)).thenReturn(true);
-
-        when(domibusPropertyExtServiceDelegateAbstract.getKnownProperties()).thenReturn(props);
-
         when(domainExtService.getDomain(domainCode)).thenReturn(domain);
 
         domibusPropertyExtServiceDelegateAbstract.setKnownPropertyValue(domainCode, KEY_1, propertyValue, broadcast);
-        verify(domibusPropertyExtService).setProperty(domain, KEY_1, propertyValue, broadcast);
         verify(domibusPropertyExtService).setProperty(domain, KEY_1, propertyValue, broadcast);
     }
 
     @Test
     public void setKnownPropertyValue2_global() {
         String propertyValue = "propValue";
-        String propertyName = "propertyName";
         props.get(KEY_1).setStoredGlobally(true);
-        when(domibusPropertyExtServiceDelegateAbstract.hasKnownProperty(KEY_1)).thenReturn(true);
-        when(domibusPropertyExtServiceDelegateAbstract.getKnownProperties()).thenReturn(props);
+        when(domibusPropertyExtService.getProperty(KEY_1)).thenReturn("different");
 
         domibusPropertyExtServiceDelegateAbstract.setKnownPropertyValue(KEY_1, propertyValue);
         verify(domibusPropertyExtService).setProperty(KEY_1, propertyValue);
@@ -168,13 +145,11 @@ public class DomibusPropertyExtServiceDelegateAbstractTest {
     @Test
     public void setKnownPropertyValue2_local() {
         String propertyValue = "propValue";
-        String propertyName = "propertyName";
         props.get(KEY_1).setStoredGlobally(false);
-        when(domibusPropertyExtServiceDelegateAbstract.hasKnownProperty(KEY_1)).thenReturn(true);
-        when(domibusPropertyExtServiceDelegateAbstract.getKnownProperties()).thenReturn(props);
 
         domibusPropertyExtServiceDelegateAbstract.setKnownPropertyValue(KEY_1, propertyValue);
-        verify(domibusPropertyExtServiceDelegateAbstract).onSetLocalPropertyValue(KEY_1, propertyValue);
+        assertEquals(KEY_1, domibusPropertyExtServiceDelegateAbstract.lastLocalPropertyName);
+        assertEquals(propertyValue, domibusPropertyExtServiceDelegateAbstract.lastLocalPropertyValue);
         verify(domibusPropertyExtService, never()).setProperty(KEY_1, propertyValue);
     }
 
@@ -183,8 +158,6 @@ public class DomibusPropertyExtServiceDelegateAbstractTest {
         String propValue = "propValue";
         String domainCode = "domainCode";
         props.get(KEY_1).setStoredGlobally(true);
-        when(domibusPropertyExtServiceDelegateAbstract.hasKnownProperty(KEY_1)).thenReturn(true);
-        when(domibusPropertyExtServiceDelegateAbstract.getKnownProperties()).thenReturn(props);
         when(domainExtService.getDomain(domainCode)).thenReturn(domain);
         when(domibusPropertyExtService.getProperty(domain, KEY_1)).thenReturn(propValue);
 
@@ -194,13 +167,12 @@ public class DomibusPropertyExtServiceDelegateAbstractTest {
     }
 
     @Test
-    public void getKnownPropertyValue_domain_local() {
+    public void getKnownPropertyValue_domain_local(@Mock DomainDTO domain) {
         String propValue = "propValue";
         String domainCode = "domainCode";
         props.get(KEY_1).setStoredGlobally(false);
-        when(domibusPropertyExtServiceDelegateAbstract.hasKnownProperty(KEY_1)).thenReturn(true);
-        when(domibusPropertyExtServiceDelegateAbstract.getKnownProperties()).thenReturn(props);
-        when(domibusPropertyExtServiceDelegateAbstract.onGetLocalPropertyValue(domainCode, KEY_1)).thenReturn(propValue);
+        domibusPropertyExtServiceDelegateAbstract.localDomainPropertyValue = propValue;
+        when(domainExtService.getDomain(domainCode)).thenReturn(domain);
 
         String result = domibusPropertyExtServiceDelegateAbstract.getKnownPropertyValue(domainCode, KEY_1);
 
@@ -233,4 +205,64 @@ public class DomibusPropertyExtServiceDelegateAbstractTest {
         assertNull(result);
     }
 
+    public class DomibusPropertyExtServiceDelegateAbstractTestingImpl extends DomibusPropertyExtServiceDelegateAbstract {
+
+        private Map<String, DomibusPropertyMetadataDTO> knownProperties = Map.of();
+        private String localPropertyValue;
+        private Integer localIntegerPropertyValue;
+        private Boolean localBooleanPropertyValue;
+        private String localDomainPropertyValue;
+        private String lastLocalPropertyName;
+        private String lastLocalPropertyValue;
+
+        void setKnownProperties(Map<String, DomibusPropertyMetadataDTO> knownProperties) {
+            this.knownProperties = knownProperties;
+        }
+
+        void resetLocalState() {
+            this.localPropertyValue = null;
+            this.localIntegerPropertyValue = null;
+            this.localBooleanPropertyValue = null;
+            this.localDomainPropertyValue = null;
+            this.lastLocalPropertyName = null;
+            this.lastLocalPropertyValue = null;
+        }
+
+
+        @Override
+        public Map<String, DomibusPropertyMetadataDTO> getKnownProperties() {
+            return knownProperties;
+        }
+
+        @Override
+        protected String onGetLocalPropertyValue(String propertyName) {
+            return localPropertyValue != null ? localPropertyValue : super.onGetLocalPropertyValue(propertyName);
+        }
+
+        @Override
+        protected Integer onGetLocalIntegerPropertyValue(String propertyName, DomibusPropertyMetadataDTO propMeta) {
+            return localIntegerPropertyValue != null ? localIntegerPropertyValue : super.onGetLocalIntegerPropertyValue(propertyName, propMeta);
+        }
+
+        @Override
+        protected Boolean onGetLocalBooleanPropertyValue(String propertyName, DomibusPropertyMetadataDTO propMeta) {
+            return localBooleanPropertyValue != null ? localBooleanPropertyValue : super.onGetLocalBooleanPropertyValue(propertyName, propMeta);
+        }
+
+        @Override
+        protected String onGetLocalPropertyValue(String domainCode, String propertyName) {
+            return localDomainPropertyValue != null ? localDomainPropertyValue : super.onGetLocalPropertyValue(domainCode, propertyName);
+        }
+
+        @Override
+        protected void onSetLocalPropertyValue(String propertyName, String propertyValue) {
+            this.lastLocalPropertyName = propertyName;
+            this.lastLocalPropertyValue = propertyValue;
+        }
+
+        @Override
+        protected String getPropertiesFileName() {
+            return "";
+        }
+    }
 }

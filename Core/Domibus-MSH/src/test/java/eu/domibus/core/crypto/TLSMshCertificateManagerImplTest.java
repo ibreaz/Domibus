@@ -83,7 +83,7 @@ class TLSMshCertificateManagerImplTest {
     TLSMshKeyStorePersistenceInfoImpl tlsMshKeystorePersistenceInfo;
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     void replaceTrustStore(@Mock KeystorePersistenceInfo persistenceInfo,
             @Mock KeyStoreContentInfo contentInfo) {
 
@@ -93,7 +93,7 @@ class TLSMshCertificateManagerImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     void getTrustStoreEntries(@Mock KeystorePersistenceInfo persistenceInfo) {
         List<TrustStoreEntry> entries = new ArrayList<>();
         when(tlsMshCertificateManager.getPersistenceInfo()).thenReturn(persistenceInfo);
@@ -106,7 +106,7 @@ class TLSMshCertificateManagerImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     void getTrustStoreEntries_throwsExceptionForMissingTrustStore(@Mock KeystorePersistenceInfo persistenceInfo) {
 
         when(tlsMshCertificateManager.getPersistenceInfo()).thenReturn(persistenceInfo);
@@ -117,7 +117,7 @@ class TLSMshCertificateManagerImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     void addCertificate(@Mock KeyStoreType trustStore, @Mock byte[] certificateData, @Mock KeystorePersistenceInfo persistenceInfo) {
         String alias = "mockalias";
         when(tlsMshCertificateManager.getPersistenceInfo()).thenReturn(persistenceInfo);
@@ -131,7 +131,7 @@ class TLSMshCertificateManagerImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     void removeCertificate(@Mock KeyStoreType trustStore, @Mock KeystorePersistenceInfo persistenceInfo) {
         String alias = "mockalias";
         when(tlsMshCertificateManager.getPersistenceInfo()).thenReturn(persistenceInfo);

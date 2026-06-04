@@ -1,10 +1,10 @@
 package eu.domibus.plugin.fs.property;
 
-import eu.domibus.ext.exceptions.DomibusPropertyExtException;
+import eu.domibus.ext.domain.DomainDTO;
 import eu.domibus.ext.services.*;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -13,14 +13,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.when;
 
 /**
  * @author Cosmin Baciu
  * @since 4.1
  */
 @ExtendWith(MockitoExtension.class) @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16641")
 public class FSPluginPropertiesTest {
 
     @Mock
@@ -35,8 +34,6 @@ public class FSPluginPropertiesTest {
     @Mock
     DomainContextExtService domainContextExtService;
 
-    @InjectMocks
-    @Mock
     protected FSPluginPropertiesMetadataManagerImpl fsPluginPropertiesMetadataManager;
 
     @Mock
@@ -45,6 +42,11 @@ public class FSPluginPropertiesTest {
     @InjectMocks
     FSPluginProperties fsPluginProperties;
 
+    @BeforeEach
+    void setup() {
+        fsPluginPropertiesMetadataManager = new FSPluginPropertiesMetadataManagerImpl();
+        fsPluginProperties.fsPluginPropertiesMetadataManager = fsPluginPropertiesMetadataManager;
+    }
 
     @Test
     public void testHasKnownProperty() {
@@ -62,10 +64,10 @@ public class FSPluginPropertiesTest {
     public void testUnknownProperty() {
         final String propertyName = "fsplugin.messages.location.unknown";
 
-
         final Boolean isKnownFSProperty = fsPluginProperties.hasKnownProperty(propertyName);
         Assertions.assertEquals(false, isKnownFSProperty);
- 
+
+        when(domainExtService.getDomain("default")).thenReturn(DomainDTO.DEFAULT_DOMAIN);
         String value = fsPluginProperties.getKnownPropertyValue("default", propertyName);
         Assertions.assertTrue(StringUtils.isBlank(value));
     }

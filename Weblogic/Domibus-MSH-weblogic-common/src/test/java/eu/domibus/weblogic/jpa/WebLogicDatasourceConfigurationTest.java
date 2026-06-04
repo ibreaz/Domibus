@@ -33,7 +33,7 @@ public class WebLogicDatasourceConfigurationTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void quartzDatasource() {
         String jndiName = "jndi/datasource";
         Mockito.when(domibusPropertyProvider.getProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_JDBC_DATASOURCE_QUARTZ_JNDI_NAME)).thenReturn(jndiName);

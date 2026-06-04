@@ -2347,10 +2347,6 @@
         </profile>
         <profile>
             <id>jacoco-it</id>
-            <properties>
-                <argLine></argLine>
-                <skipUT>true</skipUT>
-            </properties>
             <build>
                 <plugins>
                     <plugin>

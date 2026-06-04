@@ -46,7 +46,7 @@ public class JMSPluginQueueServiceTest {
     MessageRetriever messageRetriever;
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void getJMSQueue(@Mock Submission submission) throws MessageNotFoundException {
         String messageId = "123";
         long messageEntityId = 123;
@@ -71,7 +71,7 @@ public class JMSPluginQueueServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void getQueueValueWithRouting(@Mock QueueContext queueContext,
             @Mock DomainDTO domainDTO) throws MessageNotFoundException {
         String messageId = "123";
@@ -111,7 +111,7 @@ public class JMSPluginQueueServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void getRoutingQueueValue(@Mock QueueContext queueContext,
             @Mock DomainDTO domainDTO) {
         List<String> routingQueuePrefixNameList = new ArrayList<>();
@@ -126,7 +126,7 @@ public class JMSPluginQueueServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void getRoutingQueue(@Mock QueueContext queueContext,
             @Mock DomainDTO domainDTO) {
 

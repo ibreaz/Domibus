@@ -26,7 +26,7 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16641")
+@Disabled("EDELIVERY-16821")
 public class AlertMethodEmailTest {
 
     @InjectMocks

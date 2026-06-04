@@ -2,16 +2,12 @@ package eu.domibus.api.ebms3.adapter;
 
 import eu.domibus.api.spring.SpringContextProvider;
 import eu.domibus.api.util.xml.XMLUtil;
-import eu.domibus.core.util.xml.XMLUtilImpl;
 import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
-import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.mockito.junit.jupiter.MockitoSettings;
-import org.mockito.quality.Strictness;
 import org.springframework.core.io.ClassPathResource;
 import org.w3c.dom.Node;
 
@@ -26,7 +22,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * @since 4.1
  */
 @ExtendWith(MockitoExtension.class)
-@MockitoSettings(strictness = Strictness.WARN)
 public class Ebms3ToStringAdapterTest {
 
     @InjectMocks
@@ -34,8 +29,8 @@ public class Ebms3ToStringAdapterTest {
 
     @SuppressWarnings("unused")
     @Test
-    @Disabled("EDELIVERY-16641")
-    public void testToStringToNode(@Mock SpringContextProvider springContextProvider) throws IOException, TransformerException {
+    @Disabled("EDELIVERY-16821")
+    public void testToStringToNode() throws IOException, TransformerException {
         SpringContextProvider.getApplicationContext().getBean(XMLUtil.BEAN_NAME, XMLUtil.class);
 
         final String receiptPath = "dataset/as4/MSHAS4Response.xml";

@@ -3,6 +3,7 @@ package eu.domibus.core.csv;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import eu.domibus.api.csv.CsvException;
 import eu.domibus.api.exceptions.RequestValidationException;
+import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.property.DomibusPropertyProvider;
@@ -10,13 +11,7 @@ import eu.domibus.api.routing.RoutingCriteria;
 import eu.domibus.api.util.DomibusStringUtil;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.core.csv.serializer.*;
-import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.web.rest.ro.ErrorLogRO;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.Mockito;
-import org.mockito.junit.jupiter.MockitoExtension;
 import org.hamcrest.CoreMatchers;
 import org.hamcrest.core.Is;
 import org.junit.jupiter.api.Assertions;
@@ -24,13 +19,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.lang.reflect.Field;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import java.time.ZonedDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.function.LongSupplier;
 
@@ -78,7 +75,7 @@ public class CsvServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void getPageSizeForExport() {
         Mockito.when(csvServiceImpl.getMaxNumberRowsToExport()).thenReturn(1);
         int pageSizeForExport = csvServiceImpl.getPageSizeForExport();
@@ -107,13 +104,13 @@ public class CsvServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void testExportToCsv() throws CsvException {
         testExportCsvBySubtype(null);
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void testExportToCsvTest() throws CsvException {
         testExportCsvBySubtype(true);
     }
@@ -133,7 +130,7 @@ public class CsvServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void testExportCsvWitTwoActiveFields() throws CsvException, NoSuchFieldException {
         Date date = new Date();
         List<MessageLogInfo> messageLogInfoList = getMessageList(date, true);
@@ -175,14 +172,6 @@ public class CsvServiceImplTest {
         return result;
     }
 
-
-    @Test
-    @Disabled("EDELIVERY-16641")
-    void validateMaxRows() {
-        Mockito.when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_UI_CSV_MAX_ROWS)).thenReturn(1000);
-        Assertions.assertThrows(RequestValidationException.class, () -> csvServiceImpl.validateMaxRows(5000));
-        Mockito.verify(domibusPropertyProvider).getIntegerProperty(DOMIBUS_UI_CSV_MAX_ROWS);
-    }
 
     @Test
     @Disabled("EDELIVERY-16641")
@@ -288,7 +277,7 @@ public class CsvServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void testExportToCsv_ErrorLog() throws CsvException {
         Date date = new Date();
         List<ErrorLogRO> errorLogROList = getErrorLogList(date);

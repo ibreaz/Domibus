@@ -4,7 +4,6 @@ import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.util.DatabaseUtil;
 import eu.domibus.core.alerts.model.service.Alert;
 import eu.domibus.core.alerts.service.AlertDispatcherService;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -13,6 +12,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
@@ -45,11 +45,10 @@ public class AlertListenerTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void onAlertWithSuper(@Mock final Alert alert) {
         final String domain = null;
         alertListener.onAlert(alert, domain);
-//        verify(domainContextProvider, never()).setCurrentDomain(any());
+        verify(domainContextProvider, never()).setCurrentDomain(anyString());
         verify(alertDispatcherService).dispatch(alert);
     }
 }

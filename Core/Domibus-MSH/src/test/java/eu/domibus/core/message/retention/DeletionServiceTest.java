@@ -90,7 +90,7 @@ class DeletionServiceTest {
     EntityManager em;
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void testDeleteMessages(@Mock UserMessageLogDto uml1,
             @Mock UserMessageLogDto uml2,
             @Mock Session session,

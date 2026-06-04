@@ -32,7 +32,7 @@ import static org.mockito.Mockito.*;
 @SuppressWarnings("unused")
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16641")
+@Disabled("EDELIVERY-16821")
 public class LogbackLoggingConfiguratorTest {
 
     @Mock
@@ -49,7 +49,6 @@ public class LogbackLoggingConfiguratorTest {
 
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testConfigureLoggingWithCustomFile() {
         try (MockedStatic mockStaticSystem = mockStatic(System.class)) {
             mockStaticSystem.when(() -> System.getProperty(nullable(String.class))).thenAnswer(invocation -> "/user/mylogback.xml");
@@ -92,7 +91,6 @@ public class LogbackLoggingConfiguratorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testConfigureLoggingWithTheDefaultLogbackConfigurationFile() {
         try (MockedStatic mockStaticSystem = mockStatic(System.class)) {
             mockStaticSystem.when(() -> System.getProperty(nullable(String.class))).thenAnswer(invocation -> null);
@@ -149,7 +147,6 @@ public class LogbackLoggingConfiguratorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testConfigureLoggingWithExistingLogFile(@Mock File file, @Mock PropertyUtils propertyUtils) {
         /* PropertyUtils.getPropertyValue(anyString, (Optional<Path>) any);
          result = "";*/

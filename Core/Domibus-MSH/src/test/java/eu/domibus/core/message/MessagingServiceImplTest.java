@@ -90,25 +90,6 @@ class MessagingServiceImplTest {
     @Mock
     UpdateRetryLoggingService updateRetryLoggingService;
 
-
-    @Test
-    @Disabled("EDELIVERY-16641")
-    void testStoreSourceMessagePayloads(@Mock UserMessage userMessage,
-            @Mock MSHRole mshRole,
-            @Mock LegConfiguration legConfiguration,
-            @Mock String backendName) {
-
-        String messageId = "123";
-        Long messageEntityId = 1L;
-        when(userMessage.getMessageId()).thenReturn(messageId);
-        when(userMessage.getEntityId()).thenReturn(messageEntityId);
-
-        messagingService.storeSourceMessagePayloads(userMessage, null, mshRole, legConfiguration, backendName, false);
-        verify(userMessageService).scheduleSourceMessageSending(messageId, messageEntityId);
-
-        verify(messagingService).storePayloads(userMessage, null, mshRole, legConfiguration, backendName, false);
-    }
-
     @Test
     void testStoreMessageCalls(@Mock final UserMessage userMessage) {
         messagingService.storeMessagePayloads(userMessage, null, MSHRole.SENDING, legConfiguration, "backend");

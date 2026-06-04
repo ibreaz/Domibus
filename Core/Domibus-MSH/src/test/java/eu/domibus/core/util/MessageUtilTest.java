@@ -79,7 +79,7 @@ public class MessageUtilTest {
     SoapElementsExtractorUtilImpl soapElementsExtractorUtil;
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     @SuppressWarnings("unchecked")
     public void getMessaging() throws Exception {
         SOAPMessage soapMessage = mock(SOAPMessage.class);
@@ -184,7 +184,7 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void createPartProperties() {
         Node partInfoNode = mock(Node.class);
         Node partPropertiesNode = mock(Node.class);
@@ -202,7 +202,7 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void createProperty() {
         Node propertyNode = mock(Node.class);
         final String NAME = "name";
@@ -216,7 +216,7 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void createMessageProperties() {
         Node messagePropertiesNode = mock(Node.class);
         Node userMessageNode = mock(Node.class);
@@ -240,7 +240,7 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void createCollaborationInfo() {
         Node collaborationInfoNode = mock(Node.class);
         Node userMessageNode = mock(Node.class);
@@ -266,7 +266,7 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void createAgreementRef() {
         Node collaborationInfoNode = mock(Node.class);
         Node agreementRefNode = mock(Node.class);
@@ -284,7 +284,7 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void createService() {
         Node collaborationInfoNode = mock(Node.class);
         Node serviceNode = mock(Node.class);
@@ -302,7 +302,7 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void createPartyInfo() {
         Node userMessageNode = mock(Node.class);
         Node partyInfoNode = mock(Node.class);
@@ -378,7 +378,7 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void createPartyId() {
         Node partyIdNode = mock(Node.class);
         when(messageUtil.getAttribute(partyIdNode, "type")).thenReturn("partyType");
@@ -387,7 +387,7 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void createSignalMessage() throws SOAPException {
         Node messagingNode = mock(Node.class);
         Node signalNode = mock(Node.class);
@@ -441,7 +441,7 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void createErrors() {
         Node signalNode = mock(Node.class);
         Node errorNode = mock(Node.class);
@@ -462,7 +462,7 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void createError() {
         Node errorNode = mock(Node.class);
         Ebms3Description description = mock(Ebms3Description.class);
@@ -495,7 +495,7 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void createDescription() {
         Node errorNode = mock(Node.class);
         Node description = mock(Node.class);
@@ -551,7 +551,7 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void createReceipt() throws SOAPException {
         Node signalNode = mock(Node.class);
         Node receiptNode = mock(Node.class);
@@ -573,7 +573,7 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void getNonRepudiationInformationFromReceipt_ok() throws TransformerException, SOAPException {
         Node nonRepudiationInformationNode = mock(Node.class);
         Node receiptNode = mock(Node.class);
@@ -592,7 +592,7 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     void getNonRepudiationInformationFromReceipt_exception() throws TransformerException {
         Node nonRepudiationInformationNode = mock(Node.class);
         Node receiptNode = mock(Node.class);
@@ -604,7 +604,7 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void getUserMessageFromReceipt_ok() throws TransformerException, SOAPException {
         Node userMessageNode = mock(Node.class);
         Node receiptNode = mock(Node.class);
@@ -623,7 +623,7 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     void getUserMessageFromReceipt_exception() throws TransformerException {
         Node userMessageNode = mock(Node.class);
         Node receiptNode = mock(Node.class);
@@ -635,7 +635,7 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void createPullRequest() {
         Node signalNode = mock(Node.class);
         Node pullRequestNode = mock(Node.class);
@@ -685,7 +685,7 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void getMessageFragment() throws SOAPException, JAXBException, XMLStreamException, TransformerException {
         SOAPMessage soapMessage = mock(SOAPMessage.class);
         XMLStreamReader reader = mock(XMLStreamReader.class);
@@ -725,7 +725,7 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void getMessageFragment_exception() throws SOAPException {
         SOAPMessage soapMessage = mock(SOAPMessage.class);
         final QName _MessageFragment_QNAME = new QName("http://docs.oasis-open.org/ebxml-msg/ns/v3.0/mf/2010/04/", "MessageFragment");
@@ -743,7 +743,7 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void getMessage_exception() throws SOAPException, JAXBException, XMLStreamException, TransformerException {
         SOAPMessage request = mock(SOAPMessage.class);
         // Messaging messaging = mock(Messaging.class); // Not used
@@ -754,7 +754,7 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void getMessage_ok() throws SOAPException, JAXBException, XMLStreamException, TransformerException {
         SOAPMessage request = mock(SOAPMessage.class);
         Ebms3Messaging messaging = mock(Ebms3Messaging.class);
@@ -766,7 +766,7 @@ public class MessageUtilTest {
 
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void nodeToString() throws TransformerException {
         assertThat(messageUtil.nodeToString(null), is(""));
     }

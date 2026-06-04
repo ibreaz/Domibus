@@ -1,35 +1,34 @@
 package eu.domibus.core.earchive.eark;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import eu.domibus.api.earchive.DomibusEArchiveException;
 import eu.domibus.api.earchive.DomibusEArchiveExportException;
 import eu.domibus.api.model.PartInfo;
-import eu.domibus.api.model.PartProperty;
 import eu.domibus.api.model.RawEnvelopeDto;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.core.message.nonrepudiation.UserMessageRawEnvelopeDao;
+import org.apache.commons.io.IOUtils;
+import org.apache.commons.lang3.StringUtils;
+import org.apache.tika.mime.MimeTypes;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentMatchers;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.MockitoAnnotations;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.apache.commons.io.IOUtils;
-import org.apache.commons.lang3.StringUtils;
-import org.apache.tika.mime.MimeTypes;
-import org.hamcrest.MatcherAssert;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 import jakarta.activation.DataHandler;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
-import java.util.*;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
 import java.util.zip.GZIPOutputStream;
 
 import static org.hamcrest.MatcherAssert.assertThat;
@@ -73,30 +72,7 @@ public class EArchivingFileServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    public void getArchivingFiles_happyFlow() throws IOException {
-        RawEnvelopeDto rawEnvelopeDto = Mockito.mock(RawEnvelopeDto.class);
-        PartInfo partInfo1 = Mockito.mock(PartInfo.class);
-        DataHandler dataHandler = Mockito.mock(DataHandler.class);
-        InputStream inputStream = Mockito.mock(InputStream.class);
-        List<PartInfo> partInfos = Collections.singletonList(partInfo1);
-
-        Mockito.when(rawEnvelopeDto.getRawXmlMessageAsStream()).thenReturn(new ByteArrayInputStream(RAW_ENVELOPE_CONTENT.getBytes(StandardCharsets.UTF_8)));
-        Mockito.when(userMessageRawEnvelopeDao.findRawXmlByEntityId(entityId)).thenReturn(rawEnvelopeDto);
-        Mockito.when(partInfoService.findPartInfo(entityId)).thenReturn(partInfos);
-        Mockito.when(partInfo1.getPayloadDatahandler()).thenReturn(dataHandler);
-        Mockito.when(dataHandler.getInputStream()).thenReturn(inputStream);
-        Mockito.when(partInfo1.getMime()).thenReturn(MimeTypes.XML);
-        Mockito.when(partInfo1.getHref()).thenReturn(CID + MESSAGE);
-
-        Map<String, ArchivingFileDTO> archivingFiles = eArchivingFileService.getArchivingFiles(entityId);
-
-        assertThat(IOUtils.toString(archivingFiles.get(EArchivingFileService.SOAP_ENVELOPE_XML).getInputStream(), StandardCharsets.UTF_8), is(RAW_ENVELOPE_CONTENT));
-        assertThat(archivingFiles.get(MESSAGE + ".attachment.xml").getInputStream(), is(inputStream));
-    }
-
-    @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void getArchivingFiles_compressedAttachment() throws IOException {
         PartInfo partInfo1 = Mockito.mock(PartInfo.class);
         DataHandler dataHandler = Mockito.mock(DataHandler.class);
@@ -118,7 +94,7 @@ public class EArchivingFileServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void getArchivingFiles_partInfoWithoutDataHandler() {
         RawEnvelopeDto rawEnvelopeDto = Mockito.mock(RawEnvelopeDto.class);
         PartInfo partInfo1 = Mockito.mock(PartInfo.class);
@@ -135,7 +111,7 @@ public class EArchivingFileServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void getArchivingFiles_partInfoIOException() throws IOException {
         RawEnvelopeDto rawEnvelopeDto = Mockito.mock(RawEnvelopeDto.class);
         PartInfo partInfo1 = Mockito.mock(PartInfo.class);

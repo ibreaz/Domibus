@@ -58,7 +58,7 @@ public class ECASUserDetailsServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void loadUserDetails() {
         final String username = "super";
         PreAuthenticatedAuthenticationToken token = Mockito.mock(PreAuthenticatedAuthenticationToken.class);
@@ -75,7 +75,7 @@ public class ECASUserDetailsServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void loadUserByUsername() throws Exception {
         final String username = "super";
         DomibusUserDetails domibusUserDetails = Mockito.mock(DomibusUserDetails.class);
@@ -92,7 +92,7 @@ public class ECASUserDetailsServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void loadUserByUsernameNoDomains() throws Exception {
         final String username = "super";
         DomibusUserDetails domibusUserDetails = Mockito.mock(DomibusUserDetails.class);
@@ -105,7 +105,7 @@ public class ECASUserDetailsServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void createUserDetails() throws Exception {
         final String username = "super";
         Principal principal = Mockito.mock(Principal.class);
@@ -157,7 +157,7 @@ public class ECASUserDetailsServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void validateAuthorities_GrantedForNonSuperAdminUsersWhenDomainIsNotNull() {
         GrantedAuthority grantedAuthority = Mockito.mock(GrantedAuthority.class);
         Mockito.when(grantedAuthority.getAuthority()).thenReturn(AuthRole.ROLE_ADMIN.name());
@@ -186,7 +186,7 @@ public class ECASUserDetailsServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void validateAuthorities_GrantedForSuperAdminUsersInMultitenancy() {
         GrantedAuthority grantedAuthority = Mockito.mock(GrantedAuthority.class);
         Mockito.when(grantedAuthority.getAuthority()).thenReturn(AuthRole.ROLE_AP_ADMIN.name());

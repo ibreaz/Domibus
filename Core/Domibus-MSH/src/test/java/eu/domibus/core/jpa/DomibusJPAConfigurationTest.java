@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16641")
+@Disabled("EDELIVERY-16821")
 public class DomibusJPAConfigurationTest {
 
     private DomibusJPAConfiguration domibusJPAConfiguration;

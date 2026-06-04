@@ -61,14 +61,14 @@ public class BaseBlacklistValidatorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void testIsValidWhenValidationIsDisabled(@Mock String testValue, @Mock ConstraintValidatorContext mockContext) {
         boolean result = validator.isValid(testValue, mockContext);
         Assertions.assertEquals(true, result);
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void testValidateWithEmptyWhitelistWithInvalidValue(@Mock ConstraintValidatorContext mockContext) {
         String testValue = "'";
         when(domibusPropertyProvider.getProperty(DOMIBUS_USER_INPUT_WHITE_LIST)).thenReturn("\\w*");

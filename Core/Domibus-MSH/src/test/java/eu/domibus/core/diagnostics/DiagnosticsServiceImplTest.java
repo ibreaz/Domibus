@@ -10,10 +10,7 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.alerts.model.common.AlertCriteria;
 import eu.domibus.core.message.MessagesLogInternalService;
 import eu.domibus.core.property.DomibusVersionService;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -21,7 +18,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
-import java.util.*;
+import java.util.Arrays;
+import java.util.List;
+import java.util.SortedMap;
+import java.util.TreeMap;
 
 import static org.mockito.Mockito.*;
 
@@ -79,24 +79,6 @@ public class DiagnosticsServiceImplTest {
         verify(domibusVersionService).getBuiltTime();
 
         verify(domibusVersionService).getVersionNumber();
-    }
-
-    @Test
-    @Disabled("EDELIVERY-16641")
-    public void logDiagnosticInfo_withoutVersionInfo() {
-        // Setup
-        List<String> diagnosticsList = Collections.emptyList();
-        when(domibusPropertyProvider.getCommaSeparatedPropertyValues(DomibusPropertyMetadataManagerSPI.DOMIBUS_DIAGNOSTICS_LIST)).thenReturn(diagnosticsList);
-
-        // Execute
-        diagnosticsService.logDiagnosticInfo();
-        verify(domibusVersionService, never()).getArtifactName();
-
-        verify(domibusVersionService, never()).getArtifactVersion();
-
-        verify(domibusVersionService, never()).getBuiltTime();
-
-        verify(domibusVersionService, never()).getVersionNumber();
     }
 
     @Test

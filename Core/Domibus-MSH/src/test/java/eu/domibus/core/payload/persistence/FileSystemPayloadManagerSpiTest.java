@@ -49,7 +49,7 @@ class FileSystemPayloadManagerSpiTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     void deleteFolder() throws IOException {
 
         File folderToDelete = new File(payloadStorageDirectoryForDomain.getAbsoluteFile() + "/" + FOLDER_NAME);

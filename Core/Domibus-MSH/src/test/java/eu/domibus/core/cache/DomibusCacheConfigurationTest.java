@@ -1,6 +1,5 @@
 package eu.domibus.core.cache;
 
-import eu.domibus.core.property.DomibusConfigLocationProvider;
 import eu.domibus.core.spring.DomibusApplicationInitializerHelper;
 import org.ehcache.Cache;
 import org.ehcache.CacheManager;
@@ -16,8 +15,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.MockedConstruction;
-import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -25,17 +22,13 @@ import org.springframework.cache.jcache.JCacheCacheManager;
 import org.springframework.core.io.Resource;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import javax.cache.configuration.Configuration;
 import javax.cache.spi.CachingProvider;
-import java.io.File;
 import java.net.URI;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-import static org.mockito.AdditionalAnswers.delegatesTo;
 import static org.mockito.Answers.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.*;
 
@@ -46,7 +39,7 @@ import static org.mockito.Mockito.*;
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16641")
+@Disabled("EDELIVERY-16821")
 public class DomibusCacheConfigurationTest {
 
     @InjectMocks
@@ -237,7 +230,7 @@ public class DomibusCacheConfigurationTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void test_overridesDefaultCache(@Mock javax.cache.CacheManager defaultCacheManager,
             @Mock javax.cache.CacheManager externalCacheManager,
             @Mock CacheManager defaultEhCacheManager,

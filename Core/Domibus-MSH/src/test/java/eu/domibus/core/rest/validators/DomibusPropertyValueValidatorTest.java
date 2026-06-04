@@ -35,7 +35,7 @@ public class DomibusPropertyValueValidatorTest {
     FieldBlacklistValidator fieldBlacklistValidator;
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void shouldUseBlacklistValidatorForStrings(@Mock DomibusProperty property) {
 
         when(domibusPropertyValueValidator.getValidator(property.getMetadata())).thenReturn(null);
@@ -47,7 +47,7 @@ public class DomibusPropertyValueValidatorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void shouldUsePropertyValueValidatorWhenAvailable(@Mock DomibusProperty property, @Mock DomibusPropertyValidator validator) {
 
         when(domibusPropertyValueValidator.getValidator(property.getMetadata())).thenReturn(validator);

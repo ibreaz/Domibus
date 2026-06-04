@@ -100,7 +100,7 @@ public class PluginUserServiceImplTest {
     }
 
     @Test()
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void testUpdateUsers() {
         Domain currentDomain = new Domain("d1", "D1");
 
@@ -174,7 +174,7 @@ public class PluginUserServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void testInsertNewUserWhenInvalidPassword(@Mock AuthenticationEntity added_user,
             @Mock Domain currentDomain) {
 

@@ -73,7 +73,7 @@ class MessageLogServiceDelegateTest {
     }
 
     @Test
-    void findMessages_roleUserWithoutFinalRecipient_forcesAuthenticatedOriginalUserInFilter() {
+    void findMessages_roleUserWithoutFinalRecipient_addsRoleUserOwnershipFilter() {
         MessageLogFilterDTO filter = new MessageLogFilterDTO();
 
         when(authUtils.getOriginalUserOrNullIfAdmin()).thenReturn(ORIGINAL_USER);
@@ -83,9 +83,9 @@ class MessageLogServiceDelegateTest {
 
         messageLogServiceDelegate.findMessages(filter);
 
-        ArgumentCaptor<MessageLogFilterDTO> capturedFilter = ArgumentCaptor.forClass(MessageLogFilterDTO.class);
-        verify(messageLogExtMapper).createFilterMap(capturedFilter.capture(), eq(dateUtil));
-        Assertions.assertEquals(ORIGINAL_USER, capturedFilter.getValue().getFinalRecipient());
+        ArgumentCaptor<Map<String, Object>> capturedFilters = ArgumentCaptor.forClass(Map.class);
+        verify(messagesLogService).findMessages(any(eu.domibus.api.model.MessageType.class), nullable(Long.class), anyInt(), capturedFilters.capture(), anyList(), nullable(String.class), nullable(Boolean.class));
+        Assertions.assertEquals(ORIGINAL_USER, capturedFilters.getValue().get("roleUserOriginalUser"));
     }
 
     @Test

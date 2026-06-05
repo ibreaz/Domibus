@@ -47,6 +47,8 @@ import java.util.stream.Collectors;
 public class MessageLogServiceDelegate implements MessageLogExtService {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(MessageLogServiceDelegate.class);
+    private static final List<String> OWNERSHIP_FIELDS = List.of("originalSender", "finalRecipient");
+    private static final String ROLE_USER_OWNERSHIP_FILTER = "roleUserOriginalUser";
 
     private final MessagesLogService messagesLogService;
     private final MessageLogExtMapper messageLogExtMapper;
@@ -80,11 +82,9 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
             // Check authentication
             authUtils.checkHasAdminRoleOrUserRoleWithOriginalUser();
 
-            // Enforce role-user data scoping by finalRecipient (WS-aligned behavior)
-            enforceFinalRecipientFilterForRoleUser(filter);
-
             // Create filters
             HashMap<String, Object> filters = messageLogExtMapper.createFilterMap(filter, dateUtil);
+            enforceRoleUserOwnershipFilter(filter, filters);
 
             // Query messages using cursor-based pagination
             MessageType messageType = parseMessageType(filter.getMessageType());
@@ -165,6 +165,8 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
             // Convert to DTO
             MessageLogDTO messageLogDTO = messageLogExtMapper.toMessageLogDTO(messageLogInfo);
 
+            populateOwnershipFieldsIfMissingForRoleUser(messageEntityId, messageLogDTO, fields);
+
             // Enforce role-user access to message details
             enforceMessageAccessForRoleUser(messageEntityId, messageLogDTO);
 
@@ -194,22 +196,57 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
         }
     }
 
-    private void enforceFinalRecipientFilterForRoleUser(MessageLogFilterDTO filter) throws AuthenticationExtException {
+    private void enforceRoleUserOwnershipFilter(MessageLogFilterDTO filter, Map<String, Object> filters) throws AuthenticationExtException {
         String originalUser = authUtils.getOriginalUserOrNullIfAdmin();
         if (originalUser == null) {
             return;
         }
 
+        String requestedOriginalSender = filter.getOriginalSender();
+        if (requestedOriginalSender != null && !Objects.equals(originalUser, requestedOriginalSender)) {
+                throw new OutOfScopeMessageAccessExtException(
+                    DomibusErrorCode.DOM_002,
+                    String.format("originalSender [%s] provided in request filter is different than the original user of the authenticated user [%s]",
+                            requestedOriginalSender, originalUser)
+            );
+        }
+
         String requestedFinalRecipient = filter.getFinalRecipient();
         if (requestedFinalRecipient != null && !Objects.equals(originalUser, requestedFinalRecipient)) {
-            throw new OutOfScopeMessageAccessExtException(
+                throw new OutOfScopeMessageAccessExtException(
                     DomibusErrorCode.DOM_002,
                     String.format("finalRecipient [%s] provided in request filter is different than the original user of the authenticated user [%s]",
                             requestedFinalRecipient, originalUser)
             );
         }
 
-        filter.setFinalRecipient(originalUser);
+        if (StringUtils.isBlank(requestedOriginalSender) && StringUtils.isBlank(requestedFinalRecipient)) {
+            filters.put(ROLE_USER_OWNERSHIP_FILTER, originalUser);
+        }
+    }
+
+    private void populateOwnershipFieldsIfMissingForRoleUser(Long messageEntityId, MessageLogDTO messageLogDTO, List<String> fields) {
+        String originalUser = authUtils.getOriginalUserOrNullIfAdmin();
+        if (originalUser == null) {
+            return;
+        }
+
+        if (fields == null || fields.isEmpty()) {
+            return;
+        }
+
+        if (StringUtils.isNotBlank(messageLogDTO.getOriginalSender()) || StringUtils.isNotBlank(messageLogDTO.getFinalRecipient())) {
+            return;
+        }
+
+        MessageLogInfo fullMessageLogInfo = messagesLogService.getMessageByEntityId(messageEntityId, OWNERSHIP_FIELDS);
+        if (fullMessageLogInfo == null) {
+            return;
+        }
+
+        MessageLogDTO fullMessageLogDTO = messageLogExtMapper.toMessageLogDTO(fullMessageLogInfo);
+        messageLogDTO.setOriginalSender(fullMessageLogDTO.getOriginalSender());
+        messageLogDTO.setFinalRecipient(fullMessageLogDTO.getFinalRecipient());
     }
 
     private void enforceMessageAccessForRoleUser(Long messageEntityId, MessageLogDTO messageLogDTO) throws AuthenticationExtException {

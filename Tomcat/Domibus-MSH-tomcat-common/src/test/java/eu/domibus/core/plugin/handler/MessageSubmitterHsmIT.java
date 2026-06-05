@@ -73,7 +73,6 @@ import org.springframework.test.util.ReflectionTestUtils;
         "default.domibus.security.key.private.alias=blue_gw"
 })
 @WireMockTest
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class MessageSubmitterHsmIT extends AbstractTomcatTestIT {
 
     static {

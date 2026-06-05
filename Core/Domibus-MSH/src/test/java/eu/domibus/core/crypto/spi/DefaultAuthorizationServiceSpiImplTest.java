@@ -11,7 +11,9 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.api.security.SecurityProfileException;
 import eu.domibus.api.util.RegexUtil;
-import eu.domibus.common.model.configuration.*;
+import eu.domibus.common.model.configuration.LegConfiguration;
+import eu.domibus.common.model.configuration.Party;
+import eu.domibus.common.model.configuration.Security;
 import eu.domibus.core.converter.DomibusCoreMapper;
 import eu.domibus.core.crypto.SecurityProfileProviderImpl;
 import eu.domibus.core.crypto.spi.model.AuthorizationError;
@@ -24,16 +26,14 @@ import eu.domibus.ext.domain.PullRequestDTO;
 import eu.domibus.ext.domain.SecurityProfileDTO;
 import eu.domibus.test.common.MessageTestUtility;
 import eu.domibus.test.common.PKIUtil;
+import org.hamcrest.CoreMatchers;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import static org.mockito.Mockito.*;
-import org.hamcrest.CoreMatchers;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.math.BigInteger;
 import java.security.cert.X509Certificate;
@@ -47,6 +47,7 @@ import static eu.domibus.core.certificate.CertificateTestUtils.loadCertificateFr
 import static eu.domibus.test.common.PKIUtil.*;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 /**
  * @author idragusa
@@ -158,7 +159,7 @@ public class DefaultAuthorizationServiceSpiImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void authorizeAgainstCertificateSubjectExpressionTestNotOk() {
         X509Certificate signingCertificate = mock(X509Certificate.class);
         String TRUST_EXP1 = ".*TEST.EU.*";
@@ -171,7 +172,7 @@ public class DefaultAuthorizationServiceSpiImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void authorizeAgainstCertificateSubjectExpressionListTestOK() {
         X509Certificate signingCertificate = mock(X509Certificate.class);
         String TRUST_EXP1 = ".*TEST.EU";
@@ -338,7 +339,7 @@ public class DefaultAuthorizationServiceSpiImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void doAuthorizeTest() {
         X509Certificate signingCertificate = loadCertificateFromJKSFile(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_TEST_AUTH, TEST_KEYSTORE_PASSWORD);
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_TRUST_VALIDATION_TRUSTSTORE_ALIAS)).thenReturn(false);
@@ -353,7 +354,7 @@ public class DefaultAuthorizationServiceSpiImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void authorizeUserMessageTest() {
         UserMessagePmodeData userMessagePmodeData = new UserMessagePmodeData("service", "action", ALIAS_TEST_AUTH);
         X509Certificate signingCertificate = loadCertificateFromJKSFile(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_TEST_AUTH, TEST_KEYSTORE_PASSWORD);
@@ -374,7 +375,7 @@ public class DefaultAuthorizationServiceSpiImplTest {
     final SecurityProfileDTO securityProfileDTO = new SecurityProfileDTO(SecurityProfile.RSA, SecurityProfile.RSA, 1);
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void authorizePullTest() throws Exception {
         X509Certificate signingCertificate = loadCertificateFromJKSFile(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_TEST_AUTH, TEST_KEYSTORE_PASSWORD);
 

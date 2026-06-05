@@ -37,7 +37,7 @@ public class AlertDispatcherServiceImplTest {
     protected AlertMethodFactory alertMethodFactory;
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void dispatch(@Mock final Alert alert) {
 
         alertDispatcherService.dispatch(alert);
@@ -52,7 +52,7 @@ public class AlertDispatcherServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     void dispatchWithError(@Mock final Alert alert) {
         Assertions.assertThrows(RuntimeException. class, () -> alertDispatcherService.dispatch(alert));
         InOrder inOrder = inOrder(alert, alertService);

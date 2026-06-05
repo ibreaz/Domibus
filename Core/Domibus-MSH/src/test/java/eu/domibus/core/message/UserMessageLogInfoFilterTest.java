@@ -30,13 +30,7 @@ import static org.mockito.Mockito.*;
 @MockitoSettings(strictness = Strictness.WARN)
 public class UserMessageLogInfoFilterTest {
 
-    private static final String QUERY = "select new eu.domibus.api.message.MessageLogInfo(log, message.collaborationInfo.conversationId, message.mpc.value, partyFrom.value, partyTo.value, propsFrom.value, propsTo.value, info.refToMessageId) from UserMessageLog log, " +
-            "UserMessage message " +
-            "left join log.messageInfo info " +
-            "left join message.messageProperties.property propsFrom " +
-            "left join message.messageProperties.property propsTo " +
-            "where message.messageInfo = info and propsFrom.name = 'originalSender'" +
-            "and propsTo.name = 'finalRecipient'";
+    private static final String QUERY = "select new eu.domibus.api.message.MessageLogInfo(log.entityId,message.messageId,log.messageStatus.entityId,log.notificationStatus.entityId,log.mshRole.entityId,log.deleted,log.received,log.sendAttempts,log.sendAttemptsMax,log.nextAttempt,log.timezoneOffset.entityId,message.conversationId,message.mpc.value,message.partyInfo.from.fromPartyId.entityId,message.partyInfo.from.fromRole.entityId,message.partyInfo.to.toPartyId.entityId,message.partyInfo.to.toRole.entityId,'','',message.refToMessageId,log.failed,log.restored,message.testMessage,message.messageFragment,message.sourceMessage,log.autoSendIfComplete,0L,0L,log.backend,0L,log.archived,log.exported,log.downloaded,log.acknowledged,log.processingType,log.securityProfile,log.modificationTime) from UserMessageLog log join log.userMessage message left join message.messageProperties propsFrom left join message.messageProperties propsTo where propsFrom.name = 'originalSender' and propsTo.name = 'finalRecipient'  and log.notificationStatus = :notificationStatus and message.partyInfo.from.fromPartyId IN :fromPartyId and log.sendAttemptsMax = :sendAttemptsMax and propsFrom.value = :originalSender and log.received <= :receivedTo and message.conversationId = :conversationId and message.messageId = :messageId and message.refToMessageId = :refToMessageId and log.received = :received and log.sendAttempts = :sendAttempts and propsTo.value = :finalRecipient and log.nextAttempt = :nextAttempt and log.messageStatus = :messageStatus and log.deleted = :deleted and log.received >= :receivedFrom and message.partyInfo.to.toPartyId IN :toPartyId and log.mshRole = :mshRole";
 
     @Mock
     ServiceDao serviceDao;
@@ -70,11 +64,7 @@ public class UserMessageLogInfoFilterTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void createUserMessageLogInfoFilter() {
-
-//        when(userMessageLogInfoFilter.filterQuery(anyString(), anyString(), anyBoolean(), eq(filters))).thenReturn(QUERY);
-
         String query = userMessageLogInfoFilter.getFilterMessageLogQuery("column", true, filters, Collections.emptyList());
 
         Assertions.assertEquals(QUERY, query);

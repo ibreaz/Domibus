@@ -6,13 +6,12 @@ import eu.domibus.core.certificate.revocation.DomibusCertificateRevocationCheckE
 import eu.domibus.test.common.PKIUtil;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigInteger;
 import java.security.Security;
@@ -34,10 +33,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Created by Cosmin Baciu on 07-Jul-16.
  */
 @ExtendWith(MockitoExtension.class)
-@Disabled("EDELIVERY-16641")
 public class CRLRevocationCheckStrategyTest {
 
-    @InjectMocks
     private CRLRevocationCheckStrategy crlRevocationCheckStrategy;
 
     @Mock
@@ -45,8 +42,6 @@ public class CRLRevocationCheckStrategyTest {
 
     @Mock
     private DomibusPropertyProvider domibusPropertyProvider;
-
-
 
     @Mock
     private DomibusLocalCacheService domibusLocalCacheService;
@@ -56,13 +51,11 @@ public class CRLRevocationCheckStrategyTest {
     @BeforeEach
     public void init() {
         Security.addProvider(new org.bouncycastle.jce.provider.BouncyCastleProvider());
+        crlRevocationCheckStrategy = Mockito.spy(new CRLRevocationCheckStrategy());
+        ReflectionTestUtils.setField(crlRevocationCheckStrategy, "crlUtil", crlUtil);
+        ReflectionTestUtils.setField(crlRevocationCheckStrategy, "domibusPropertyProvider", domibusPropertyProvider);
+        ReflectionTestUtils.setField(crlRevocationCheckStrategy, "domibusLocalCacheService", domibusLocalCacheService);
     }
-
-
-
-
-
-    // @Disabled("EDELIVERY-16641")
     @Test
     public void testIsCertificateRevoked() {
         X509Certificate certificate = Mockito.mock(X509Certificate.class);

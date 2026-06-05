@@ -71,18 +71,7 @@ public class BackupServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    public void testTimestampFormatter(@Mock LocalDateTime localDateTime) {
-        final String expectedValue = "2019-09-02_15_01_55.123";
-        when(localDateTime.format(BACKUP_FILE_FORMATTER)).thenReturn(expectedValue);
-
-        String value = dateUtilImpl.getCurrentTime(BACKUP_FILE_FORMATTER);
-        assertEquals(expectedValue, value);
-        verify(localDateTime).format(BACKUP_FILE_FORMATTER);
-    }
-
-    @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void backupFileInLocation(@Mock Domain currentDomain,
             @Mock DomibusConfigurationManagerSpi domibusConfigurationManagerSpi) throws IOException {
         try (MockedStatic mockStaticDomibusConfigurationManagerSpiProvider = mockStatic(DomibusConfigurationManagerSpiProvider.class)) {
@@ -102,7 +91,7 @@ public class BackupServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void createBackupFileInLocation() throws IOException {
         File originalFile = new File("testfile");
         final String backupLocation = "test_backupFile";

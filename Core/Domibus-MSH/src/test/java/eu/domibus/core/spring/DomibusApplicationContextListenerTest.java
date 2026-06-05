@@ -131,20 +131,4 @@ public class DomibusApplicationContextListenerTest {
         verify(backendFilterInitializerService, never()).updateMessageFilters();
     }
 
-    @Test
-    @Disabled("EDELIVERY-16641")
-    public void onApplicationEvent(@Mock ContextRefreshedEvent event,
-            @Mock ApplicationContext applicationContext,
-            @Mock ApplicationContext parent) {
-
-        domibusApplicationContextListener.executeSynchronized(true);
-        verify(userManagementService).createDefaultUserIfApplicable();
-
-        verify(staticDictionaryService).createStaticDictionaryEntries();
-
-        verify(encryptionService).initEncryption();
-
-        verify(backendFilterInitializerService).updateMessageFilters();
-    }
-
 }

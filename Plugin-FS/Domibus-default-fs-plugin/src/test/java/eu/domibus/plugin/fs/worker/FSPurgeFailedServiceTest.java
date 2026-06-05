@@ -10,7 +10,6 @@ import org.apache.commons.vfs2.FileSystemManager;
 import org.apache.commons.vfs2.VFS;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
@@ -27,7 +26,8 @@ import static org.mockito.Mockito.*;
 /**
  * @author FERNANDES Henrique, GONCALVES Bruno
  */
-@ExtendWith(MockitoExtension.class) @MockitoSettings(strictness = Strictness.WARN)
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class FSPurgeFailedServiceTest {
 
     @InjectMocks
@@ -71,18 +71,18 @@ public class FSPurgeFailedServiceTest {
     }
 
     @AfterEach
-public void tearDown() throws FileSystemException {
+    public void tearDown() throws FileSystemException {
         rootDir.close();
         failedFolder.close();
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testPurgeMessages() throws FileSystemException, FSSetUpException {
         final String domain = FSSendMessagesService.DEFAULT_DOMAIN;
         when(fsMultiTenancyService.getFSPluginDomain()).thenReturn(domain);
         when(fsFilesManager.setUpFileSystem(FSSendMessagesService.DEFAULT_DOMAIN)).thenReturn(rootDir);
         when(fsFilesManager.getEnsureChildFolder(rootDir, FSFilesManager.FAILED_FOLDER)).thenReturn(failedFolder);
+        when(fsFilesManager.findAllDescendantFiles(failedFolder)).thenReturn(new FileObject[]{oldFile, recentFile});
         when(fsPluginProperties.getFailedPurgeExpired(FSSendMessagesService.DEFAULT_DOMAIN)).thenReturn(20);
         when(fsFilesManager.isFileOlderThan(recentFile, 20)).thenReturn(false);
         when(fsFilesManager.isFileOlderThan(oldFile, 20)).thenReturn(true);

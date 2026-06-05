@@ -25,7 +25,6 @@ import eu.domibus.core.error.ErrorLogEntry;
 import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.UserMessageDao;
-import eu.domibus.core.message.pull.MpcService;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.user.ui.User;
 import org.junit.jupiter.api.Assertions;
@@ -57,7 +56,7 @@ import static org.mockito.Mockito.*;
 @SuppressWarnings("ResultOfMethodCallIgnored")
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16641")
+@Disabled("EDELIVERY-16821")
 public class EventServiceImplTest {
 
     @InjectMocks

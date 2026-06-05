@@ -58,7 +58,7 @@ import static org.junit.jupiter.api.Assertions.fail;
  */
 @SuppressWarnings({"ResultOfMethodCallIgnored", "ConstantConditions"})
 @ExtendWith(MockitoExtension.class)
-@Disabled("EDELIVERY-16641")
+@Disabled("EDELIVERY-16821")
 public class UserMessageHandlerServiceImplTest {
 
     @Mock

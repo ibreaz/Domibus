@@ -5,11 +5,11 @@ import eu.domibus.core.certificate.revocation.DomibusCertificateRevocationCheckE
 import eu.domibus.test.common.PKIUtil;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -36,6 +36,7 @@ import static org.mockito.Mockito.when;
 public class CRLUtilTest {
 
     @InjectMocks
+    @Spy
     private CRLUtil crlUtil;
 
     @Mock
@@ -52,7 +53,6 @@ public class CRLUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void testDownloadCRLWithNullUrl(@Mock final URL crlUrl) throws Exception {
         final String crlUrlString = "file://test";
         when(crlUtil.getCrlURL(crlUrlString)).thenReturn(null);
@@ -61,7 +61,6 @@ public class CRLUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testDownloadCRL(@Mock final URL crlUrl) throws Exception {
         X509CRL crl = pkiUtil.createCRL(Arrays.asList(new BigInteger("0400000000011E44A5E405", 16),
                 new BigInteger("0400000000011E44A5E404", 16)));
@@ -79,7 +78,6 @@ public class CRLUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testGetCrlUrl() throws Exception {
         //prepare
         final String classPathResource = "test.crl";
@@ -127,12 +125,6 @@ public class CRLUtilTest {
 
         System.out.println(x509CRL);
     }
-
-//    public void test_isCertificateRevokedFromLDAP() throws Exception {
-//        final String ldapURL = "ldap://ldap.sbca.telesec.de/CN=Shared%20Business%20CA%204,OU=T-Systems%20Trust%20Center,O=T-Systems%20International%20GmbH,C=DE?CertificateRevocationList";
-//
-//        crlUtil.ce
-//    }
 
     @Test
     void testDownloadCRLFromLDAP_WrongUrl() {

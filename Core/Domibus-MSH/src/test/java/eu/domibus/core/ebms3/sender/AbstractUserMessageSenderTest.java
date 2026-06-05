@@ -19,6 +19,7 @@ import eu.domibus.core.ebms3.ws.policy.PolicyService;
 import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.MessageExchangeService;
+import eu.domibus.core.message.PartInfoDao;
 import eu.domibus.core.message.UserMessageServiceHelper;
 import eu.domibus.core.message.reliability.ReliabilityChecker;
 import eu.domibus.core.message.reliability.ReliabilityDTO;
@@ -41,8 +42,7 @@ import javax.xml.soap.SOAPMessage;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 /**
  * @author Catalin Enache
@@ -54,7 +54,7 @@ import static org.mockito.Mockito.when;
 public class AbstractUserMessageSenderTest {
 
     @InjectMocks
-    AbstractUserMessageSender abstractUserMessageSender;
+    UserMessageSender abstractUserMessageSender;
 
     @Mock
     protected UserMessageSoapEnvelopeSpiDelegate userMessageSoapEnvelopeSpiDelegate;
@@ -73,6 +73,9 @@ public class AbstractUserMessageSenderTest {
 
     @Mock
     protected PModeService pModeService;
+
+    @Mock
+    protected PartInfoDao partInfoDao;
 
     @Mock
     protected MSHDispatcher mshDispatcher;
@@ -124,65 +127,7 @@ public class AbstractUserMessageSenderTest {
     private final String pModeKey = messageExchangeConfiguration.getPmodeKey();
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    public void testSendMessage(@Mock Messaging messaging,
-            @Mock UserMessage userMessage,
-            @Mock UserMessageLog userMessageLog,
-            @Mock LegConfiguration legConfiguration,
-            @Mock Policy policy,
-            @Mock Party senderParty,
-            @Mock Party receiverParty,
-            @Mock SOAPMessage soapMessage,
-            @Mock SOAPMessage response,
-            @Mock ResponseResult responseResult,
-            @Mock SecurityProfileConfiguration securityProfileConfiguration) throws Exception {
-
-        final ReliabilityChecker.CheckResult reliabilityCheckSuccessful = ReliabilityChecker.CheckResult.SEND_FAIL;
-        String messageId = "123";
-        String finalRecipient = "0151:123";
-        String receiverURL = "http://localhost";
-        when(userMessage.getMessageId()).thenReturn(messageId);
-        when(abstractUserMessageSender.getLog()).thenReturn(DomibusLoggerFactory.getLogger(AbstractUserMessageSenderTest.class));
-        when(userMessage.getMessageId()).thenReturn(messageId);
-        when(pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH, null, null)).thenReturn(messageExchangeConfiguration);
-        when(pModeProvider.getLegConfigurationByName("pushTestLeg")).thenReturn(legConfiguration);
-        when(pModeProvider.getPartyByName("blue_gw")).thenReturn(senderParty);
-        when(pModeProvider.getPartyByName("red_gw")).thenReturn(receiverParty);
-        when(receiverParty.getName()).thenReturn(receiverName);
-        when(senderParty.getName()).thenReturn(senderName);
-        when(abstractUserMessageSender.createSOAPMessage(userMessage, legConfiguration)).thenReturn(soapMessage);
-        when(userMessageServiceHelper.getFinalRecipientValue(userMessage)).thenReturn(finalRecipient);
-        when(userMessageSoapEnvelopeSpiDelegate.beforeSigningAndEncryption(soapMessage)).thenReturn(soapMessage);
-        when(pModeService.getReceiverPartyEndpoint(receiverName, receiverParty.getEndpoint(), finalRecipient, null)).thenReturn(receiverURL);
-        when(mshDispatcher.dispatch(soapMessage, receiverURL, false, securityProfileConfiguration, legConfiguration, pModeKey)).thenReturn(response);
-        when(responseHandler.verifyResponse(response, messageId)).thenReturn(responseResult);
-        when(reliabilityChecker.check(soapMessage, response, responseResult, legConfiguration.getReliability())).thenReturn(reliabilityCheckSuccessful);
-
-        //tested method
-        abstractUserMessageSender.sendMessage(userMessage, userMessageLog);
-        LegConfiguration legConfigurationActual;
-        String receiverPartyNameActual;
-        SecurityProfileConfiguration capturedSecurityProfileConfiguration = null;
-//            Assertions.assertEquals(legConfiguration.getName(), legConfigurationActual.getName());
-
-
-        String senderPartyNameActual;
-//            Assertions.assertEquals(legConfiguration.getName(), legConfigurationActual.getName());
-
-        ReliabilityDTO checkResultActual;
-
-        verify(messageExchangeService).verifyReceiverCertificate(capturedSecurityProfileConfiguration = any(), legConfigurationActual = any(), receiverPartyNameActual = any());
-
-        verify(messageExchangeService).verifySenderCertificate(capturedSecurityProfileConfiguration = any(), legConfigurationActual = any(), senderPartyNameActual = any());
-
-        verify(reliabilityService).handleReliability(checkResultActual = any());
-        Assertions.assertEquals(receiverName, receiverPartyNameActual);
-        Assertions.assertEquals(senderName, senderPartyNameActual);
-        Assertions.assertEquals(reliabilityCheckSuccessful, checkResultActual.getReliabilityCheck());
-    }
-
-    @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void testSendMessage_ChainCertificateInvalid_Exception(@Mock final Messaging messaging,
             @Mock final UserMessage userMessage,
             @Mock final UserMessageLog userMessageLog,
@@ -201,7 +146,7 @@ public class AbstractUserMessageSenderTest {
         when(pModeProvider.getPartyByName("blue_gw")).thenReturn(senderParty);
         when(pModeProvider.getPartyByName("red_gw")).thenReturn(receiverParty);
         when(receiverParty.getName()).thenReturn(receiverName);
-//        when(messageExchangeService.verifyReceiverCertificate(securityProfileConfiguration, legConfiguration, receiverParty.getName())).thenThrow(chainCertificateInvalidException);
+        doThrow(chainCertificateInvalidException).when(messageExchangeService).verifyReceiverCertificate(securityProfileConfiguration, legConfiguration, receiverParty.getName());
 
         //tested method
         abstractUserMessageSender.sendMessage(userMessage, userMessageLog);

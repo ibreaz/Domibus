@@ -55,7 +55,7 @@ import static org.mockito.Mockito.when;
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16641")
+@Disabled("EDELIVERY-16821")
 public class MSHDispatcherTest {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(MSHDispatcherTest.class);

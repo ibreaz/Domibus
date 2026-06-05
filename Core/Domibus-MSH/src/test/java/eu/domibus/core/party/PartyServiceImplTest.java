@@ -876,7 +876,7 @@ public class PartyServiceImplTest {
 
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void test_createParty() {
         Party party = mock(Party.class);
         eu.domibus.common.model.configuration.Party configParty = mock(eu.domibus.common.model.configuration.Party.class);
@@ -982,7 +982,7 @@ public class PartyServiceImplTest {
 
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void test_deleteParty() {
         Configuration configuration = mock(Configuration.class);
         BusinessProcesses businessProcesses = mock(BusinessProcesses.class);

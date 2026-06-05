@@ -33,7 +33,7 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16641")
+@Disabled("EDELIVERY-16821")
 public class SignalServiceImplTest {
 
     @Mock
@@ -55,7 +55,7 @@ public class SignalServiceImplTest {
     SignalServiceImpl signalService;
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void testSignalTrustStoreUpdate_NoException_MessageSent() {
         Domain domain = Mockito.mock(Domain.class);
         Mockito.when(domain.getCode()).thenReturn("domainCode");

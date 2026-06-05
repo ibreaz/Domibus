@@ -79,4 +79,18 @@ public interface AuthenticationExtService {
      */
     void runWithSecurityContext(Runnable runnable, String user, String password, AuthRole authRole);
 
+    /**
+     * Method execute function given in function parameter.
+     * If method isUnsecureLoginAllowed returns false or forceSecurityContext is true, then
+     * the spring security context with user Authentication and role 'authRole' is set before invoking the function.
+     * After the method is executed the security context is removed.
+     *
+     * @param runnable - method to wrap
+     * @param user     - Authentication: username
+     * @param password - Authentication: password
+     * @param authRole - Authentication: role
+     * @param forceSecurityContext - force security context even if unsecured login is allowed
+     */
+    void runWithSecurityContext(Runnable runnable, String user, String password, AuthRole authRole, boolean forceSecurityContext);
+
 }

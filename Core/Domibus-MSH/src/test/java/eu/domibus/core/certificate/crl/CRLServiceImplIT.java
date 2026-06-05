@@ -32,7 +32,10 @@ import java.security.Security;
 import java.security.cert.X509CRL;
 import java.security.cert.X509Certificate;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+
+import org.junit.Assert;
 
 import static eu.domibus.api.cache.DomibusLocalCacheService.CRL_BY_CERT;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_CRL_BY_CERT_CACHE_ENABLED;
@@ -192,6 +195,61 @@ public class CRLServiceImplIT {
 
         //then
         verify(spy, times(2)).isCertificateRevokedInternal(any(X509Certificate.class));
+    }
+
+    @Test
+    public void test_isURLSupported() {
+        //given
+        CRLServiceImpl service = (CRLServiceImpl) crlService;
+        when(domibusPropertyProvider.getCommaSeparatedPropertyValues(eq(CRLServiceImpl.CRL_EXCLUDED_PROTOCOLS)))
+                .thenReturn(Arrays.asList("https"));
+        service.resetCacheCrlProtocols();
+
+        //when/then
+        Assert.assertTrue(service.isURLSupported("http://example.com/test.crl"));
+        Assert.assertFalse(service.isURLSupported("https://example.com/test.crl"));
+        Assert.assertTrue(service.isURLSupported("ftp://example.com/test.crl"));
+        Assert.assertTrue(service.isURLSupported("file:/c:/test.crl"));
+        Assert.assertFalse(service.isURLSupported("httpx://example.com/test.crl"));
+
+        //given - change the excluded protocols
+        when(domibusPropertyProvider.getCommaSeparatedPropertyValues(eq(CRLServiceImpl.CRL_EXCLUDED_PROTOCOLS)))
+                .thenReturn(Arrays.asList("http", "ftp"));
+        service.resetCacheCrlProtocols();
+
+        //when/then
+        Assert.assertTrue(service.isURLSupported("https://example.com/test.crl"));
+        Assert.assertFalse(service.isURLSupported("http://example.com/test.crl"));
+        Assert.assertFalse(service.isURLSupported("ftp://example.com/test.crl"));
+        Assert.assertTrue(service.isURLSupported("file:/c:/test.crl"));
+        Assert.assertFalse(service.isURLSupported("httpx://example.com/test.crl"));
+
+
+        //given - change the excluded protocols
+        when(domibusPropertyProvider.getCommaSeparatedPropertyValues(eq(CRLServiceImpl.CRL_EXCLUDED_PROTOCOLS)))
+                .thenReturn(Arrays.asList("http", "https", "file"));
+        service.resetCacheCrlProtocols();
+
+        //when/then
+        Assert.assertFalse(service.isURLSupported("https://example.com/test.crl"));
+        Assert.assertFalse(service.isURLSupported("http://example.com/test.crl"));
+        Assert.assertTrue(service.isURLSupported("ftp://example.com/test.crl"));
+        Assert.assertFalse(service.isURLSupported("file:/c:/test.crl"));
+        Assert.assertFalse(service.isURLSupported("httpx://example.com/test.crl"));
+
+
+        //given - no excluded protocols
+        when(domibusPropertyProvider.getCommaSeparatedPropertyValues(eq(CRLServiceImpl.CRL_EXCLUDED_PROTOCOLS)))
+                .thenReturn(Collections.emptyList());
+        service.resetCacheCrlProtocols();
+
+        //when/then
+        Assert.assertTrue(service.isURLSupported("https://example.com/test.crl"));
+        Assert.assertTrue(service.isURLSupported("http://example.com/test.crl"));
+        Assert.assertTrue(service.isURLSupported("ftp://example.com/test.crl"));
+        Assert.assertTrue(service.isURLSupported("file:/c:/test.crl"));
+        Assert.assertFalse(service.isURLSupported("httpx://example.com/test.crl"));
+
     }
 
 }

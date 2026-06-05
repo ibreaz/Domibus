@@ -42,7 +42,7 @@ public class ReloadTLSTruststoreCommandTaskTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void execute(@Mock Domain domain, @Mock String domainCode) {
 
         when(domainContextProvider.getCurrentDomain()).thenReturn(domain);

@@ -43,7 +43,7 @@ import static org.mockito.Mockito.*;
  * @since 4.1.1
  */
 @ExtendWith(MockitoExtension.class)
-@Disabled("EDELIVERY-16641")
+@Disabled("EDELIVERY-16821")
 public class PasswordEncryptionServiceImplTest {
 
     @Mock

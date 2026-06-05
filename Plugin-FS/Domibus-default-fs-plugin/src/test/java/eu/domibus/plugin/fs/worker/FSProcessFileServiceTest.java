@@ -3,16 +3,19 @@ package eu.domibus.plugin.fs.worker;
 import eu.domibus.plugin.fs.*;
 import eu.domibus.plugin.fs.ebms3.ProcessingType;
 import eu.domibus.plugin.fs.ebms3.UserMessage;
-import eu.domibus.plugin.fs.exception.FSPluginException;
 import eu.domibus.plugin.fs.property.FSPluginProperties;
 import eu.domibus.plugin.fs.vfs.FileObjectDataSource;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.vfs2.*;
-import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import jakarta.activation.DataHandler;
@@ -29,10 +32,10 @@ import static org.mockito.Mockito.*;
  * @since 4.1
  */
 @ExtendWith(MockitoExtension.class)
-@Disabled("EDELIVERY-16641")
 public class FSProcessFileServiceTest {
 
     @InjectMocks
+    @Spy
     FSProcessFileService fsProcessFileService;
 
     @Mock
@@ -49,7 +52,6 @@ public class FSProcessFileServiceTest {
 
     @Mock
     protected FSFileNameHelper fsFileNameHelper;
-
 
     private String domain = null;
 
@@ -114,7 +116,7 @@ public void tearDown() throws FileSystemException {
 
         when(fsPluginProperties.getPayloadId(null)).thenReturn("cid:message");
         when(fsFilesManager.resolveSibling(contentFile, "metadata.xml")).thenReturn(metadataFile);
-        when(fsProcessFileService.parseMetadata(any(FileObject.class))).thenReturn(metadata);
+        doReturn(metadata).when(fsProcessFileService).parseMetadata(any(FileObject.class));
         when(fsFilesManager.getDataHandler(contentFile)).thenReturn(new DataHandler(new FileObjectDataSource(contentFile)));
         when(backendFSPlugin.submit(any(FSMessage.class))).thenReturn(messageId);
 
@@ -145,7 +147,7 @@ public void tearDown() throws FileSystemException {
 
         when(fsPluginProperties.getPayloadId(null)).thenReturn("cid:message");
         when(fsFilesManager.resolveSibling(contentFile, "metadata.xml")).thenReturn(pullMetadataFile);
-        when(fsProcessFileService.parseMetadata(any(FileObject.class))).thenReturn(pullMetaData);
+        doReturn(pullMetaData).when(fsProcessFileService).parseMetadata(any(FileObject.class));
         when(fsFilesManager.getDataHandler(contentFile)).thenReturn(new DataHandler(new FileObjectDataSource(contentFile)));
         when(backendFSPlugin.submit(any(FSMessage.class))).thenReturn(messageId);
 

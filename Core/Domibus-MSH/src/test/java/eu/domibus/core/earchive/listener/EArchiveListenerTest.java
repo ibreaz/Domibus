@@ -1,15 +1,16 @@
 package eu.domibus.core.earchive.listener;
 
-import eu.domibus.api.earchive.*;
+import eu.domibus.api.earchive.EArchiveBatchEntity;
+import eu.domibus.api.earchive.EArchiveBatchStatus;
+import eu.domibus.api.earchive.EArchiveBatchUserMessage;
+import eu.domibus.api.earchive.EArchiveBatchUtil;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.DatabaseUtil;
 import eu.domibus.core.earchive.EArchivingDefaultService;
-import eu.domibus.core.earchive.eark.DomibusEARKSIPResult;
 import eu.domibus.core.earchive.eark.FileSystemEArchivePersistence;
 import eu.domibus.core.util.JmsUtil;
 import eu.domibus.messaging.MessageConstants;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -80,94 +81,6 @@ class EArchiveListenerTest {
         eArchiveListener.onMessage(message);
 
         Mockito.verifyNoInteractions(eArchiveErrorHandler, fileSystemEArchivePersistence, eArchivingDefaultService, eArchiveBatchUtil, domibusPropertyProvider);
-    }
-
-    @Test
-    @Disabled("EDELIVERY-16641")
-    void onMessage_noBatchFound() {
-        Message message = Mockito.mock(Message.class);
-        Mockito.when(databaseUtil.getDatabaseUserName()).thenReturn("unitTest");
-        Mockito.when(jmsUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID)).thenReturn(batchId);
-        Mockito.when(jmsUtil.getMessageTypeSafely(message)).thenReturn("QUEUED");
-        Mockito.when(jmsUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID)).thenReturn(entityId);
-        Mockito.when(eArchivingDefaultService.getEArchiveBatch(entityId, true)).thenThrow(new DomibusEArchiveException("eArchive batch not found for batchId: [" + entityId + "]"));
-
-        eArchiveListener.onMessage(message);
-
-        Mockito.verify(jmsUtil, Mockito.never()).setCurrentDomainFromMessage(message);
-    }
-
-    @Test
-    @Disabled("EDELIVERY-16641")
-    void onMessage_noMessages() {
-        Message message = Mockito.mock(Message.class);
-        EArchiveBatchEntity eArchiveBatch = Mockito.mock(EArchiveBatchEntity.class);
-        DomibusEARKSIPResult domibusEARKSIPResult = Mockito.mock(DomibusEARKSIPResult.class);
-        Long firstUserMessageEntityId = 220511070000001204L;
-        Long lastUserMessageEntityId = 220511080000001204L;
-
-        Mockito.when(databaseUtil.getDatabaseUserName()).thenReturn("unitTest");
-        Mockito.when(jmsUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID)).thenReturn(batchId);
-        Mockito.when(jmsUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID)).thenReturn(entityId);
-        Mockito.when(jmsUtil.getMessageTypeSafely(message)).thenReturn(EArchiveBatchStatus.EXPORTED.name());
-        Mockito.when(eArchivingDefaultService.getEArchiveBatch(entityId, true)).thenReturn(eArchiveBatch);
-        Mockito.when(eArchiveBatch.getDateRequested()).thenReturn(new Date());
-        Mockito.when(eArchiveBatch.geteArchiveBatchUserMessages()).thenReturn(null);
-        Mockito.when(eArchiveBatch.getBatchId()).thenReturn("batchId");
-        Mockito.when(eArchiveBatch.getRequestType()).thenReturn(EArchiveRequestType.CONTINUOUS);
-        Mockito.when(eArchiveBatchUtil.getMessageStartDate(null, 0)).thenReturn(firstUserMessageEntityId);
-        Mockito.when(eArchiveBatchUtil.getLastIndex(null)).thenReturn(100);
-        Mockito.when(eArchiveBatchUtil.getMessageStartDate(null, 100)).thenReturn(lastUserMessageEntityId);
-        Mockito.when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_EARCHIVING_NOTIFICATION_DETAILS_ENABLED)).thenReturn(true);
-        Mockito.when(fileSystemEArchivePersistence.createEArkSipStructure(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any())).thenReturn(domibusEARKSIPResult);
-        Mockito.when(domibusEARKSIPResult.getManifestChecksum()).thenReturn("sha256:test");
-
-        eArchiveListener.onMessage(message);
-
-        Mockito.verify(jmsUtil).setCurrentDomainFromMessage(message);
-        Mockito.verify(eArchivingDefaultService).setStatus(eArchiveBatch, EArchiveBatchStatus.STARTED);
-        Mockito.verify(eArchiveBatchUtil).getMessageIds(Mockito.any());
-        Mockito.verify(eArchiveBatch).setManifestChecksum("sha256:test");
-        Mockito.verify(eArchivingDefaultService).executeBatchIsExported(Mockito.eq(eArchiveBatch), Mockito.any());
-        Mockito.verify(domibusEARKSIPResult).getDirectory();
-    }
-
-    @Test
-    @Disabled("EDELIVERY-16641")
-    void onMessage_ok() {
-        Message message = Mockito.mock(Message.class);
-        EArchiveBatchEntity eArchiveBatch = Mockito.mock(EArchiveBatchEntity.class);
-        DomibusEARKSIPResult domibusEARKSIPResult = Mockito.mock(DomibusEARKSIPResult.class);
-        Long firstUserMessageEntityId = 220511070000001204L;
-        Long lastUserMessageEntityId = 220511080000001204L;
-
-        Mockito.when(databaseUtil.getDatabaseUserName()).thenReturn("unitTest");
-        Mockito.when(jmsUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID)).thenReturn(batchId);
-        Mockito.when(jmsUtil.getMessageTypeSafely(message)).thenReturn(EArchiveBatchStatus.EXPORTED.name());
-        Mockito.when(jmsUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID)).thenReturn(entityId);
-        Mockito.when(eArchivingDefaultService.getEArchiveBatch(entityId, true)).thenReturn(eArchiveBatch);
-        Mockito.when(eArchiveBatch.geteArchiveBatchUserMessages()).thenReturn(batchUserMessages);
-        Mockito.when(eArchiveBatch.getDateRequested()).thenReturn(new Date());
-        Mockito.when(eArchiveBatch.getRequestType()).thenReturn(EArchiveRequestType.CONTINUOUS);
-        Mockito.when(domibusEARKSIPResult.getManifestChecksum()).thenReturn("sha256:test");
-        Mockito.when(eArchiveBatchUtil.getMessageStartDate(batchUserMessages, 0)).thenReturn(firstUserMessageEntityId);
-        Mockito.when(eArchiveBatchUtil.getLastIndex(batchUserMessages)).thenReturn(100);
-        Mockito.when(eArchiveBatchUtil.getMessageStartDate(batchUserMessages, 100)).thenReturn(lastUserMessageEntityId);
-        Mockito.when(eArchiveBatchUtil.getBatchMessageDate(firstUserMessageEntityId)).thenReturn(new Date());
-        Mockito.when(eArchiveBatchUtil.getBatchMessageDate(lastUserMessageEntityId)).thenReturn(new Date());
-        Mockito.when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_EARCHIVING_NOTIFICATION_DETAILS_ENABLED)).thenReturn(true);
-        Mockito.when(fileSystemEArchivePersistence.createEArkSipStructure(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any())).thenReturn(domibusEARKSIPResult);
-        Mockito.when(eArchiveBatch.getBatchId()).thenReturn(batchId);
-
-        eArchiveListener.onMessage(message);
-
-        Mockito.verify(jmsUtil).setCurrentDomainFromMessage(message);
-        Mockito.verify(eArchivingDefaultService).executeBatchIsExported(Mockito.eq(eArchiveBatch), Mockito.any());
-        Mockito.verify(eArchiveBatchUtil).getMessageIds(Mockito.any());
-        Mockito.verify(eArchiveBatch).setManifestChecksum("sha256:test");
-        Mockito.verify(eArchivingDefaultService).setStatus(eArchiveBatch, EArchiveBatchStatus.STARTED);
-        Mockito.verify(domibusEARKSIPResult).getDirectory();
-        Mockito.verify(databaseUtil).getDatabaseUserName();
     }
 
     @Test

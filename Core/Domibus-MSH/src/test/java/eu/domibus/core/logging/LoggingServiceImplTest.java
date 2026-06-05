@@ -57,7 +57,7 @@ public class LoggingServiceImplTest {
     LoggingServiceImpl loggingService;
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void testSetLoggingLevel_LevelNotNull_LoggerLevelSet() {
         final String name = "eu.domibus";
         final String level = "INFO";
@@ -73,7 +73,7 @@ public class LoggingServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void testSetLoggingLevel_LevelIsRoot_LoggerLevelSet() {
         final String name = "root";
         final String level = "INFO";
@@ -105,7 +105,7 @@ public class LoggingServiceImplTest {
 
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void testSignalSetLoggingLevel_NoException_MessageSent() {
         final String name = "eu.domibus";
         final String level = "INFO";
@@ -121,7 +121,7 @@ public class LoggingServiceImplTest {
 
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void testSignalSetLoggingLevel_ExceptionThrown_MessageNotSent() {
         final String name = "eu.domibus";
         final String level = "INFO";
@@ -173,7 +173,7 @@ public class LoggingServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void testResetLogging(final @Mock LogbackLoggingConfigurator logbackLoggingConfigurator) {
 
         LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();
@@ -201,7 +201,7 @@ public class LoggingServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void testSignalLoggingReset_ExceptionThrown_MessageNotSent() {
 
 //        when(signalService.signalLoggingReset()).thenThrow(new LoggingException("Error while sending topic message for logging reset"));
@@ -258,7 +258,7 @@ public class LoggingServiceImplTest {
      * if main class with child loggers due to inner class is supplied - expect false
      */
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void addChildLoggers_PresenceOfInnerClassReturnFalse(@Mock Logger packageLogger, @Mock Logger mainClassLogger, @Mock Logger innerClassLogger) {
         try (MockedStatic mockStaticFieldUtils = mockStatic(FieldUtils.class)) {
             mockStaticFieldUtils.when(() -> FieldUtils.readField(nullable(Object.class), nullable(String.class), anyBoolean())).thenAnswer(invocation -> {

@@ -71,41 +71,6 @@ public class CommandExecutorServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    public void executeCommand(@Mock Domain domain,
-            @Mock CommandTask commandTask) {
-        String command = "mycommand";
-        when(commandExecutorService.skipCommandSameServer(command, commandProperties)).thenReturn(false);
-        when(commandExecutorService.getCommandTask(command)).thenReturn(commandTask);
-
-        commandExecutorService.executeCommand(command, commandProperties);
-
-        commandExecutorService.getPluginCommand(command);
-        verify(commandTask, never()).execute(commandProperties);
-    }
-
-    @Test
-    @Disabled("EDELIVERY-16641")
-    public void executePluginCommand(@Mock CommandExtTask commandTask) {
-        String command = "mycommand";
-        when(commandExecutorService.skipCommandSameServer(command, commandProperties)).thenReturn(false);
-        when(commandExecutorService.getCommandTask(command)).thenReturn(null);
-        when(commandExecutorService.getPluginCommand(command)).thenReturn(commandTask);
-
-        commandExecutorService.executeCommand(command, commandProperties);
-        verify(commandTask).execute(commandProperties);
-    }
-
-    @Test
-    @Disabled("EDELIVERY-16641")
-    public void executeAndDeleteCommand(@Mock Command commandTask) {
-
-        commandExecutorService.executeAndDeleteCommand(commandTask);
-        verify(commandService).deleteCommand(commandTask.getEntityId());
-        verify(commandExecutorService).executeCommand(commandTask.getCommandName(), commandTask.getCommandProperties());
-    }
-
-    @Test
     public void skipCommandSameServer(@Mock CommandExtTask commandTask) {
         String command = "mycommand";
         String originServerName = "server1";

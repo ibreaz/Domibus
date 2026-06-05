@@ -53,7 +53,7 @@ public class PullMessageStateServiceImplTest {
     protected ErrorLogService errorLogService;
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void expirePullMessageTest() {
         final String messageId = "messageId";
         UserMessageLog userMessageLog = org.mockito.Mockito.mock(UserMessageLog.class);

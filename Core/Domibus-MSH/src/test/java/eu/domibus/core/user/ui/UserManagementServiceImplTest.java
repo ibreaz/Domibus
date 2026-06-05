@@ -223,7 +223,7 @@ public class UserManagementServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void prepareUsers() {
         User userEntity = new User();
         userEntity.setPassword("user1");
@@ -258,7 +258,7 @@ public class UserManagementServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void updateUsers() {
         ArrayList<eu.domibus.api.user.User> users = new ArrayList<>();
         when(domibusPropertyProvider.isMultiTenantAware()).thenReturn(false);
@@ -293,7 +293,7 @@ public class UserManagementServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void findUsersWithFiltersTest() {
         User userEntity = mock(User.class);
         eu.domibus.api.user.User user = mock(eu.domibus.api.user.User.class);
@@ -310,7 +310,7 @@ public class UserManagementServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void findUsersWithFilters() {
         @SuppressWarnings("unchecked")
         Function<eu.domibus.api.user.User, String> getDomainForUserFn = mock(Function.class);
@@ -320,7 +320,7 @@ public class UserManagementServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void countUsers() {
         Map<String, Object> filters = new HashMap<>();
         when(userManagementService.createFilterMap("admin", "true", AuthRole.ROLE_ADMIN)).thenReturn(filters);

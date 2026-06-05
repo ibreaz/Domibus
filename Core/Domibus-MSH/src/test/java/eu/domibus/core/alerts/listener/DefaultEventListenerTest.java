@@ -6,7 +6,6 @@ import eu.domibus.core.alerts.listener.generic.DefaultEventListener;
 import eu.domibus.core.alerts.model.service.Event;
 import eu.domibus.core.alerts.service.AlertService;
 import eu.domibus.core.alerts.service.EventService;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -15,6 +14,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -55,13 +55,12 @@ public class DefaultEventListenerTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void onLoginFailure_domain(@Mock final Event event) {
         String domain = "domain";
         when(databaseUtil.getDatabaseUserName()).thenReturn("databaseUserName");
 
         userAccountListener.onEvent(event, domain);
-//        verify(domainContextProvider).setCurrentDomain(any());
+        verify(domainContextProvider).setCurrentDomain(anyString());
         verify(eventService).persistEvent(event);
         verify(alertService).createAndEnqueueAlertOnEvent(event);
         verify(databaseUtil).getDatabaseUserName();

@@ -8,16 +8,16 @@ import eu.domibus.core.alerts.model.common.AlertType;
 import eu.domibus.core.alerts.model.common.EventType;
 import eu.domibus.core.user.plugin.AuthenticationDAO;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
-import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.when;
 
 /**
@@ -72,12 +72,11 @@ public class PluginUserAlertsServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testGetAccountDisabledConfiguration(@Mock AccountDisabledModuleConfiguration accountDisabledModuleConfiguration) {
 
         when(alertConfigurationService.getConfiguration(AlertType.PLUGIN_USER_ACCOUNT_DISABLED)).thenReturn(accountDisabledModuleConfiguration);
-
+        InOrder inOrder = inOrder(alertConfigurationService);
         userAlertsService.getAccountDisabledConfiguration();
-//        inOrder.verify(alertConfigurationService).getConfiguration(AlertType.PLUGIN_USER_ACCOUNT_DISABLED);
+        inOrder.verify(alertConfigurationService).getConfiguration(AlertType.PLUGIN_USER_ACCOUNT_DISABLED);
     }
 }

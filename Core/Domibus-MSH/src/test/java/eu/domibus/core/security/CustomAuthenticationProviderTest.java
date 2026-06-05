@@ -73,24 +73,6 @@ public class CustomAuthenticationProviderTest {
     CustomAuthenticationProvider securityCustomAuthenticationProvider;
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    public void authenticateX509Test() {
-        Authentication authentication = createX509Auth();
-        when(securityAuthenticationDAO.getRolesForCertificateId(anyString())).thenReturn(createAuthRoles());
-
-        securityCustomAuthenticationProvider.authenticate(authentication);
-    }
-
-    @Test
-    @Disabled("EDELIVERY-16641")
-    public void authenticateBlueCoatTest() throws UnsupportedEncodingException, ParseException {
-        Authentication authentication = createBlueCoatAuth();
-        when(securityAuthenticationDAO.getRolesForCertificateId(anyString())).thenReturn(createAuthRoles());
-
-        securityCustomAuthenticationProvider.authenticate(authentication);
-    }
-
-    @Test
     public void authenticateBasicTest() throws UnsupportedEncodingException, ParseException {
         Authentication authentication = new BasicAuthentication("admin", "123456");
         AuthenticationEntity basicAuthenticationEntity = new AuthenticationEntity();

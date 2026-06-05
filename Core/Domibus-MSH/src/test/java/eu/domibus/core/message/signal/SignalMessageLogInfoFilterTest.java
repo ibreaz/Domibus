@@ -48,14 +48,7 @@ public class SignalMessageLogInfoFilterTest {
     @Mock
     private ActionDao actionDao;
 
-    public static final String QUERY = "select new eu.domibus.api.message.MessageLogInfo(log, partyFrom.value, partyTo.value, propsFrom.value, propsTo.value, info.refToMessageId) from SignalMessageLog log, " +
-            "SignalMessage message " +
-            "left join log.messageInfo info " +
-            "left join message.messageProperties.property propsFrom " +
-            "left join message.messageProperties.property propsTo " +
-            "where message.messageInfo = info " +
-            "and propsFrom.name = 'originalSender'" +
-            "and propsTo.name = 'finalRecipient'";
+    public static final String QUERY = "select new eu.domibus.api.message.MessageLogInfo(log.entityId,signal.signalMessageId,log.messageStatus.entityId,log.mshRole.entityId,log.deleted,log.received,'',message.partyInfo.from.fromPartyId.entityId,message.partyInfo.from.fromRole.entityId,message.partyInfo.to.toPartyId.entityId,message.partyInfo.to.toRole.entityId,'','',signal.refToMessageId,message.testMessage,log.modificationTime) from SignalMessageLog log join log.signalMessage signal join signal.userMessage message left join message.messageProperties propsFrom left join message.messageProperties propsTo where propsFrom.name = 'originalSender' and propsTo.name = 'finalRecipient'  and message.partyInfo.from.fromPartyId IN :fromPartyId and propsFrom.value = :originalSender and log.received <= :receivedTo and signal.signalMessageId = :messageId and signal.refToMessageId = :refToMessageId and log.received = :received and propsTo.value = :finalRecipient and log.messageStatus = :messageStatus and log.deleted = :deleted and log.received >= :receivedFrom and message.partyInfo.to.toPartyId IN :toPartyId and log.mshRole = :mshRole";
 
     @InjectMocks
     SignalMessageLogInfoFilter signalMessageLogInfoFilter;
@@ -71,11 +64,7 @@ public class SignalMessageLogInfoFilterTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void createSignalMessageLogInfoFilter() {
-
-//        when(signalMessageLogInfoFilter.filterQuery(anyString(), anyString(), anyBoolean(), eq(filters))).thenReturn(QUERY);
-
         String query = signalMessageLogInfoFilter.getFilterMessageLogQuery("column", true, filters, Collections.emptyList());
 
         Assertions.assertEquals(QUERY, query);

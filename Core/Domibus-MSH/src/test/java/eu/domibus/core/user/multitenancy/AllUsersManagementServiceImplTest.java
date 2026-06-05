@@ -98,7 +98,7 @@ public class AllUsersManagementServiceImplTest {
     AuthCoreMapper authCoreMapper;
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void findUsers() {
         List<User> users = new ArrayList<>();
         users.add(new User() {
@@ -138,7 +138,7 @@ public class AllUsersManagementServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void updateUsers() {
         eu.domibus.api.user.User user = new User();
         eu.domibus.api.user.User superUser = new User();
@@ -162,7 +162,7 @@ public class AllUsersManagementServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void changePassword() {
         String username = "username";
         String currentPassword = "currentPassword";

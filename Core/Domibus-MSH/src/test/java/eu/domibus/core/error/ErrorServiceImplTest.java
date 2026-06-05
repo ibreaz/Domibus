@@ -63,7 +63,6 @@ public class ErrorServiceImplTest {
     protected UserMessageDao userMessageDao;
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void deleteErrorLogWithoutMessageIds() {
         final int days = 10;
         final int batchSize = 1000;
@@ -71,10 +70,11 @@ public class ErrorServiceImplTest {
         when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_ERRORLOG_CLEANER_BATCH_SIZE)).thenReturn(batchSize);
 
         errorService.deleteErrorLogWithoutMessageIds();
-        int daysActual, batchSizeActual;
-        verify(errorLogDao).deleteErrorLogsWithoutUserMessageOlderThan(daysActual = any(), batchSizeActual = any());
-        Assertions.assertEquals(days, daysActual);
-        Assertions.assertEquals(batchSize, batchSizeActual);
+        ArgumentCaptor<Integer> daysCaptor = ArgumentCaptor.forClass(Integer.class);
+        ArgumentCaptor<Integer> batchCaptor = ArgumentCaptor.forClass(Integer.class);
+        verify(errorLogDao).deleteErrorLogsWithoutUserMessageOlderThan(daysCaptor.capture(), batchCaptor.capture());
+        Assertions.assertEquals(days, daysCaptor.getValue());
+        Assertions.assertEquals(batchSize, batchCaptor.getValue());
     }
 
     @Test

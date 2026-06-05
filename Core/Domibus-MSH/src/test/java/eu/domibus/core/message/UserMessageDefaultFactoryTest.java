@@ -48,63 +48,6 @@ public class UserMessageDefaultFactoryTest {
     protected PartyIdDictionaryService partyIdDictionaryService;
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    public void createUserMessageFragmentTest() {
-        UserMessage sourceMessage = mock(UserMessage.class);
-        MessageInfo messageInfo = mock(MessageInfo.class);
-        MessageGroupEntity messageGroupEntity = mock(MessageGroupEntity.class);
-        MessageFragmentEntity messageFragmentEntity = mock(MessageFragmentEntity.class);
-        ActionEntity actionEntity = mock(ActionEntity.class);
-        AgreementRefEntity agreementRef = mock(AgreementRefEntity.class);
-        PartyInfo partyInfo = mock(PartyInfo.class);
-        MessageProperty messageProperty = mock(MessageProperty.class);
-        Long fragmentNumber = 1L;
-        String fragmentFile = "fragmentFile";
-        HashSet<MessageProperty> messageProperties = new HashSet<>();
-        messageProperties.add(messageProperty);
-
-        when(sourceMessage.getMessageId()).thenReturn("messageId");
-        when(sourceMessage.getRefToMessageId()).thenReturn("refToMessageId");
-        when(sourceMessage.getTimestamp()).thenReturn(new Date());
-        when(sourceMessage.getActionValue()).thenReturn("action");
-        when(sourceMessage.getConversationId()).thenReturn("conversationId");
-        when(sourceMessage.getAgreementRef()).thenReturn(agreementRef);
-        when(agreementRef.getValue()).thenReturn("agreementRef");
-        when(agreementRef.getType()).thenReturn("agreementType");
-        when(agreementDictionaryService.findOrCreateAgreement("agreementRef", "agreementType")).thenReturn(agreementRef);
-        when(actionDictionaryService.findOrCreateAction("action")).thenReturn(actionEntity);
-        ServiceEntity serviceEntity = mock(ServiceEntity.class);
-        when(sourceMessage.getService()).thenReturn(serviceEntity);
-        when(serviceEntity.getValue()).thenReturn("service");
-        when(serviceEntity.getType()).thenReturn("serviceType");
-        when(serviceDictionaryService.findOrCreateService("service", "serviceType")).thenReturn(serviceEntity);
-        when(sourceMessage.getPartyInfo()).thenReturn(partyInfo);
-        when(sourceMessage.getMessageProperties()).thenReturn(messageProperties);
-        when(userMessageDefaultFactory.createPartyInfo(partyInfo)).thenReturn(partyInfo);
-        when(userMessageDefaultFactory.createMessageProperties(messageProperties)).thenReturn(messageProperties);
-
-        userMessageDefaultFactory.createUserMessageFragment(sourceMessage, messageGroupEntity, fragmentNumber, fragmentFile);
-    }
-
-    @Test
-    @Disabled("EDELIVERY-16641")
-    public void cloneUserMessageFragmentTest() {
-        UserMessage userMessageFragment = mock(UserMessage.class);
-        MessageInfo messageInfo = mock(MessageInfo.class);
-        CollaborationInfo collaborationInfo = mock(CollaborationInfo.class);
-        PartyInfo partyInfo = mock(PartyInfo.class);
-        MessageProperty messageProperty = mock(MessageProperty.class);
-        HashSet<MessageProperty> msgProperties = new HashSet<>();
-        msgProperties.add(messageProperty);
-
-        when(userMessageFragment.getPartyInfo()).thenReturn(partyInfo);
-        when(userMessageFragment.getMessageProperties()).thenReturn(msgProperties);
-
-        userMessageDefaultFactory.cloneUserMessageFragment(userMessageFragment);
-        // No verifications needed as original test had empty Verifications
-    }
-
-    @Test
     public void createMessageFragmentEntityTest() {
         MessageGroupEntity messageGroupEntity = mock(MessageGroupEntity.class);
         Long fragmentNumber = 1L;

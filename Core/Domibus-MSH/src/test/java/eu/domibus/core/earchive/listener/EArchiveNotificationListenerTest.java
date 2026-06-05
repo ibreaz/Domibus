@@ -5,12 +5,10 @@ import eu.domibus.api.earchive.EArchiveBatchUtil;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.DatabaseUtil;
 import eu.domibus.archive.client.api.ArchiveWebhookApi;
-import eu.domibus.archive.client.model.BatchNotification;
 import eu.domibus.core.earchive.EArchivingDefaultService;
 import eu.domibus.core.util.JmsUtil;
 import eu.domibus.messaging.MessageConstants;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -54,50 +52,6 @@ class EArchiveNotificationListenerTest {
     private final long entityId = 1L;
 
     private final String batchId = UUID.randomUUID().toString();
-
-    @Test
-    @Disabled("EDELIVERY-16641")
-    void onMessageExported_ok(@Mock Message message,
-            @Mock EArchiveBatchEntity eArchiveBatch,
-            @Mock BatchNotification batchNotification) {
-
-        when(databaseUtil.getDatabaseUserName()).thenReturn("test");
-
-        when(jmsUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID)).thenReturn(batchId);
-
-        when(jmsUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID)).thenReturn(entityId);
-
-        when(jmsUtil.getStringPropertySafely(message, MessageConstants.NOTIFICATION_TYPE)).thenReturn("EXPORTED");
-
-        when(eArchivingDefaultService.getEArchiveBatch(entityId, true)).thenReturn(eArchiveBatch);
-
-        when(eArchiveNotificationListener.buildBatchNotification(eArchiveBatch)).thenReturn(batchNotification);
-
-        eArchiveNotificationListener.onMessage(message);
-
-    }
-
-    @Test
-    @Disabled("EDELIVERY-16641")
-    void onMessageExported_ok_basicAuth(@Mock Message message,
-            @Mock EArchiveBatchEntity eArchiveBatch,
-            @Mock BatchNotification batchNotification,
-            @Mock ArchiveWebhookApi apiClient) {
-
-        when(databaseUtil.getDatabaseUserName()).thenReturn("test");
-
-        when(jmsUtil.getStringPropertySafely(message, MessageConstants.BATCH_ID)).thenReturn(batchId);
-
-        when(jmsUtil.getLongPropertySafely(message, MessageConstants.BATCH_ENTITY_ID)).thenReturn(entityId);
-
-        when(jmsUtil.getStringPropertySafely(message, MessageConstants.NOTIFICATION_TYPE)).thenReturn("EXPORTED");
-
-        when(eArchivingDefaultService.getEArchiveBatch(entityId, true)).thenReturn(eArchiveBatch);
-
-        when(eArchiveNotificationListener.buildBatchNotification(eArchiveBatch)).thenReturn(batchNotification);
-
-        eArchiveNotificationListener.onMessage(message);
-    }
 
     @Test
     void onMessageExported_NotificationTypeUnknown(@Mock Message message,

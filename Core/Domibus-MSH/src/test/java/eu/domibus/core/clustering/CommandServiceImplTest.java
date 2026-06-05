@@ -2,8 +2,6 @@ package eu.domibus.core.clustering;
 
 import eu.domibus.api.server.ServerInfoService;
 import eu.domibus.core.converter.CommandCoreMapper;
-import eu.domibus.ext.services.CommandExtTask;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -12,8 +10,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
-
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
@@ -41,7 +37,7 @@ public class CommandServiceImplTest {
 
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void testCreateClusterCommand() {
         String command = "command1";
         String server = "server1";

@@ -18,13 +18,10 @@ import eu.domibus.jms.spi.InternalJmsMessage;
 import eu.domibus.messaging.MessageConstants;
 import org.apache.commons.lang3.tuple.ImmutablePair;
 import org.apache.commons.lang3.tuple.Pair;
-import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
-import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
@@ -150,7 +147,7 @@ public class JMSManagerImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void testMoveMessages_ok() {
         final String source = "myqueue";
         final String destination = "destinationQueue";
@@ -280,7 +277,7 @@ public class JMSManagerImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void listPendingMessages() {
         String queueName = "mysqueue";
         String originalUser = "C1";
@@ -292,7 +289,7 @@ public class JMSManagerImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void browseQueue() {
         String queueName = "myqueue";
         String originalUser = "C1";

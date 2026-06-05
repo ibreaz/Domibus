@@ -38,7 +38,7 @@ public class JMSQueuesCountSetTest {
     DomibusTaskExecutor domainTaskExecutor;
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void test_GetMetrics_FromDLQ() {
         //tested class
         JMSQueuesCountSet jmsQueuesCountSet = new JMSQueuesCountSet(jmsManager, authUtils, domainTaskExecutor, 20, true, null, false);
@@ -63,7 +63,7 @@ public class JMSQueuesCountSetTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void test_GetMetrics_FromQueues() {
         //tested class
         JMSQueuesCountSet jmsQueuesCountSet = new JMSQueuesCountSet(jmsManager, authUtils, domainTaskExecutor, 20, false, null, false);
@@ -112,7 +112,7 @@ public class JMSQueuesCountSetTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void test_getQueuesAuthenticated() {
         //tested class
         JMSQueuesCountSet jmsQueuesCountSet = new JMSQueuesCountSet(jmsManager, authUtils, domainTaskExecutor, 20, false, null, false);

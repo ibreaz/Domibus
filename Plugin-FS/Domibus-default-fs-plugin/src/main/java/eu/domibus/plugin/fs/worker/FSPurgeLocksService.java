@@ -13,7 +13,6 @@ import org.springframework.stereotype.Service;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.BooleanSupplier;
-import java.util.stream.Collectors;
 
 /**
  * Service responsible for the purge of orphan/zombie lock files
@@ -63,7 +62,7 @@ public class FSPurgeLocksService {
             List<FileObject> lockFiles = Arrays.stream(files)
                     .filter(file -> fsFileNameHelper.isLockFile(file.getName().getBaseName()))
                     .filter(file -> fsFilesManager.isFileOlderThan(file, expirationLimit))
-                    .collect(Collectors.toList());
+                    .toList();
             LOG.debug("Found [{}] locked file names: [{}]", lockFiles.size(), lockFiles.stream().map(file -> file.getName().getBaseName()).toArray());
 
             for (FileObject lockFile : lockFiles) {

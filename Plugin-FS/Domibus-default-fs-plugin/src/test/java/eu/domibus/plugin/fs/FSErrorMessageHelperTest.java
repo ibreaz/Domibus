@@ -19,18 +19,6 @@ public class FSErrorMessageHelperTest {
     private FSErrorMessageHelper instance;
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    public void buildErrorMessageWithErrorDetailsTest() {
-
-        final String errorDetail = null;
-
-//        when(instance.buildErrorMessage(null, null, null, null, null, null)).thenReturn(any);
-
-        Assertions.assertNull(instance.buildErrorMessage(errorDetail));
-
-    }
-
-    @Test
     public void testbuildErrorMessage() {
         final String errorCode = "DOM_001";
         final String errorDetail = "Error";

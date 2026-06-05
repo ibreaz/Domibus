@@ -1,7 +1,6 @@
 package eu.domibus.core.jms;
 
 import eu.domibus.api.jms.JMSDestination;
-import eu.domibus.core.jms.JMSDestinationMapper;
 import eu.domibus.jms.spi.InternalJMSDestination;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
@@ -30,7 +29,7 @@ public class JMSDestinationMapperTest {
     JMSDestinationMapper destinationMapper;
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void testConvertJMSDestinationMap() throws Exception {
         Map<String, InternalJMSDestination> destinations = new HashMap<>();
         final InternalJMSDestination internalJmsDestination = new InternalJMSDestination();

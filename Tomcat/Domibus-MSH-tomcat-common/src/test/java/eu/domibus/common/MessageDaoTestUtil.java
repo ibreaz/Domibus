@@ -338,7 +338,7 @@ public class MessageDaoTestUtil {
 
     @Transactional
     public MSHRoleEntity getMshRole(eu.domibus.common.MSHRole sending) {
-        return mshRoleDao.findOrCreate(toApiMshRole(sending));
+        return mshRoleDao.findByValue(toApiMshRole(sending));
     }
 
     @Transactional

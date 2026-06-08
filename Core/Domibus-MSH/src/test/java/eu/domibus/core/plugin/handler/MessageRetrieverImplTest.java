@@ -90,6 +90,7 @@ class MessageRetrieverImplTest {
 
         messageRetriever.downloadMessage(MESS_ID);
         verify(userMessageLogService).setMessageAsDownloaded(userMessage, messageLog);
+        verify(userMessageSecurityService).checkMessageAuthorizationWithUnsecureLoginAllowed(userMessage);
     }
 
     @Test

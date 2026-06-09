@@ -27,7 +27,7 @@
         <io.swagger.core.v3.version>2.2.48</io.swagger.core.v3.version>
         <swagger-ui.version>5.32.4</swagger-ui.version>
         <hibernate.version>5.6.15.Final</hibernate.version>
-        <activemq.version>5.19.6</activemq.version>
+        <activemq.version>5.19.7</activemq.version>
         <aspectj.version>1.9.25.1</aspectj.version>
         <slf4j.version>2.0.17</slf4j.version>
         <logback.version>1.5.32</logback.version>
@@ -180,7 +180,7 @@
         <!-- uploaded to Nexus, not available in Maven Central -->
         <commons-ip2.version>2.4.0</commons-ip2.version>
         <commons-compress.version>1.28.0</commons-compress.version>
-        <commons-configuration2.version>2.14.0</commons-configuration2.version>
+        <commons-configuration2.version>2.15.1</commons-configuration2.version>
         <httpmime.version>4.5.14</httpmime.version>
         <jdom2.version>2.0.6.1</jdom2.version>
         <xml-apis.version>1.4.01</xml-apis.version>

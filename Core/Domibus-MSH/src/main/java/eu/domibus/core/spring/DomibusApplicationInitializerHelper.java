@@ -36,6 +36,7 @@ import java.util.stream.Collectors;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static eu.domibus.ext.services.DomibusPropertyManagerExt.DOMAINS_HOME;
 import static eu.domibus.ext.services.DomibusPropertyManagerExt.PLUGINS_CONFIG_HOME;
+import static eu.domibus.ext.services.DomibusPropertyManagerExt.EXTENSIONS_CONFIG_HOME;
 
 /**
  * @author Cosmin Baciu
@@ -138,6 +139,10 @@ public class DomibusApplicationInitializerHelper {
 
     public String getPluginsConfigLocation() {
         return DomibusConfigLocationProvider.getDomibusConfigLocation() + File.separator + PLUGINS_CONFIG_HOME;
+    }
+
+    public String getExtensionsConfigLocation() {
+        return DomibusConfigLocationProvider.getDomibusConfigLocation() + File.separator + EXTENSIONS_CONFIG_HOME;
     }
 
     protected PluginClassLoader createPluginClassLoader(String domibusConfigLocation) {

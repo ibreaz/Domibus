@@ -52,8 +52,7 @@ public class DomibusCacheConfiguration {
 
     protected String defaultEhCacheFile = CONFIG_EHCACHE_EHCACHE_DEFAULT_XML;
 
-    @Primary
-//in a cluster deployment, we have two cache managers(EhCache and Hazelcast); EhCache is the default cache manager
+    @Primary //in a cluster deployment, we have two cache managers(EhCache and Hazelcast); EhCache is the default cache manager
     @Bean(name = DomibusCacheConstants.CACHE_MANAGER)
     public org.springframework.cache.CacheManager cacheManager() throws Exception {
         System.setProperty(DOMIBUS_CACHE_LOCATION, cacheLocation);
@@ -75,9 +74,10 @@ public class DomibusCacheConfiguration {
 
         DomibusApplicationInitializerHelper domibusApplicationInitializerHelper = new DomibusApplicationInitializerHelper();
         final String pluginsConfigLocation = domibusApplicationInitializerHelper.getPluginsConfigLocation();
+        final String extensionsConfigLocation = domibusApplicationInitializerHelper.getExtensionsConfigLocation();
 
         //plugins
-        addPluginsCacheConfiguration(provider, cacheManager, pluginsConfigLocation);
+        addPluginsCacheConfiguration(provider, cacheManager, pluginsConfigLocation, extensionsConfigLocation);
 
         return new JCacheCacheManager(cacheManager);
     }
@@ -110,6 +110,7 @@ public class DomibusCacheConfiguration {
                 getClass().getClassLoader());
 
         overridesDefaultCache(cacheManager, cacheManagerExternal);
+        cacheManagerExternal.close();
     }
 
     /**
@@ -118,9 +119,16 @@ public class DomibusCacheConfiguration {
      * @param cacheManager          Domibus core cache Manager
      * @param pluginsConfigLocation plugins config location
      */
-    protected void addPluginsCacheConfiguration(CachingProvider cachingProvider, CacheManager cacheManager, final String pluginsConfigLocation) {
-        List<Resource> pluginDefaultEhcacheList = readPluginEhcacheFiles("classpath*:config/ehcache/*-plugin-default-ehcache.xml");
-        List<Resource> pluginEhcacheList = readPluginEhcacheFiles("file:///" + pluginsConfigLocation + "/*-plugin-ehcache.xml");
+    protected void addPluginsCacheConfiguration(CachingProvider cachingProvider, CacheManager cacheManager,
+                                                final String pluginsConfigLocation, final String extensionsConfigLocation) {
+        List<Resource> pluginDefaultEhcacheList = new ArrayList<>();
+        pluginDefaultEhcacheList.addAll(readPluginEhcacheFiles("classpath*:config/ehcache/*-plugin-default-ehcache.xml"));
+        pluginDefaultEhcacheList.addAll(readPluginEhcacheFiles("classpath*:config/ehcache/*-extension-default-ehcache.xml"));
+
+        List<Resource> pluginEhcacheList = new ArrayList<>();
+        pluginEhcacheList.addAll(readPluginEhcacheFiles("file:///" + pluginsConfigLocation + "/*-plugin-ehcache.xml"));
+        pluginEhcacheList.addAll(readPluginEhcacheFiles("file:///" + extensionsConfigLocation + "/*-extension-ehcache.xml"));
+
         if (CollectionUtils.isEmpty(pluginDefaultEhcacheList) && CollectionUtils.isEmpty(pluginEhcacheList)) {
             LOG.debug("no ehcache config files found for plugins");
             return;
@@ -130,26 +138,24 @@ public class DomibusCacheConfiguration {
         CacheManager cacheManagerPlugins = cachingProvider.getCacheManager();
 
         //default ehcache files
-        pluginDefaultEhcacheList.forEach(resource -> readPluginCacheConfig(cachingProvider, cacheManagerPlugins, resource));
+        pluginDefaultEhcacheList.forEach(resource -> applyPluginCacheConfig(cachingProvider, cacheManagerPlugins, resource));
 
         //ehcache files
-        pluginEhcacheList.forEach(resource -> readPluginCacheConfig(cachingProvider, cacheManagerPlugins, resource));
+        pluginEhcacheList.forEach(resource -> applyPluginCacheConfig(cachingProvider, cacheManagerPlugins, resource));
 
         //add to Domibus cache
-        List<String> cacheNames =
-                StreamSupport.stream(cacheManagerPlugins.getCacheNames().spliterator(), false)
-                        .collect(Collectors.toList());
-        if (CollectionUtils.isEmpty(cacheNames)) {
+        List<String> cacheNamesToAdd = listExistingCacheNames(cacheManagerPlugins);
+        if (CollectionUtils.isEmpty(cacheNamesToAdd)) {
             LOG.debug("no ehcache caches will be merged for plugins");
             return;
         }
-        for (String cacheName : cacheNames) {
-            if (cacheExists(cacheManager, cacheName)) {
+        List<String> listOfExistingCacheNames = listExistingCacheNames(cacheManager);
+        for (String cacheName : cacheNamesToAdd) {
+            if (listOfExistingCacheNames.contains(cacheName)) {
                 final String errorMessage = "Plugin cache \"" + cacheName + "\" already exists in Domibus";
                 throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, errorMessage);
             }
-            final javax.cache.configuration.Configuration config = cacheManagerPlugins.getCache(cacheName).getConfiguration(javax.cache.configuration.Configuration.class);
-            cacheManager.createCache(cacheName, config);
+            copyCache(cacheManager, cacheManagerPlugins, cacheName);
         }
     }
 
@@ -173,12 +179,12 @@ public class DomibusCacheConfiguration {
     }
 
     /**
-     * Reads the plugin caches defined in either *plugin-default-ehcache.xml either *plugin-ehcache.xml file
+     * Applies the plugin caches defined in either *plugin-default-ehcache.xml either *plugin-ehcache.xml file
      *
      * @param cacheManager Domibus core cacheManager
      * @param resource     new Resource file
      */
-    protected void readPluginCacheConfig(CachingProvider cachingProvider, @NotNull CacheManager cacheManager, @NotNull Resource resource) {
+    protected void applyPluginCacheConfig(CachingProvider cachingProvider, @NotNull CacheManager cacheManager, @NotNull Resource resource) {
         final String configurationFileName = resource.getFilename();
         if (configurationFileName == null) {
             LOG.info("unable to add plugin ehcache config from [{}]", resource);
@@ -190,6 +196,7 @@ public class DomibusCacheConfiguration {
                     resource.getURL().toURI(),
                     getClass().getClassLoader());
             overridesDefaultCache(cacheManager, pluginCacheManager);
+            pluginCacheManager.close();
         } catch (IOException | URISyntaxException e) {
             LOG.error("Error while loading cache from [{}]", configurationFileName, e);
         }
@@ -201,7 +208,8 @@ public class DomibusCacheConfiguration {
      * @param defaultCacheManager
      * @param cacheManager
      */
-    protected void overridesDefaultCache(@NotNull CacheManager defaultCacheManager, @NotNull CacheManager cacheManager) {
+    protected void overridesDefaultCache(@NotNull CacheManager targetCacheManager, @NotNull CacheManager sourceCacheManager) {
+        List<String> listOfExistingCacheNames = listExistingCacheNames(targetCacheManager);
 
         for (String cacheName : cacheManager.getCacheNames()) {
             if (cacheExists(defaultCacheManager, cacheName)) {
@@ -214,13 +222,12 @@ public class DomibusCacheConfiguration {
             defaultCacheManager.createCache(cacheName, config);
             LOG.debug("Adding [{}] into the default cache", cacheName);
         }
+
     }
 
-    protected boolean cacheExists(CacheManager cacheManager, String cacheName) {
-        List<String> cacheNames =
+    protected List<String> listExistingCacheNames(CacheManager cacheManager) {
+        return
                 StreamSupport.stream(cacheManager.getCacheNames().spliterator(), false)
                         .collect(Collectors.toList());
-
-        return cacheNames.contains(cacheName);
     }
 }

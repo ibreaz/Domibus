@@ -52,17 +52,6 @@ public class DomibusCacheConfigurationTest {
 
     @BeforeEach
     public void init() throws Exception {
-        DomibusApplicationInitializerHelper mockDomibusApplicationInitializerHelper = mock(DomibusApplicationInitializerHelper.class, CALLS_REAL_METHODS);
-//        doAnswer(invocation -> overwriteCacheLocation).when(mockDomibusApplicationInitializerHelper).getExternalEhCacheFileLocation();
-//        try (MockedStatic mockStaticDomibusConfigLocationProvider = mockStatic(DomibusConfigLocationProvider.class); MockedConstruction mockConsDomibusApplicationInitializerHelper = mockConstructionWithAnswer(DomibusApplicationInitializerHelper.class, delegatesTo(mockDomibusApplicationInitializerHelper))) {
-//            mockStaticDomibusConfigLocationProvider.when(() -> DomibusConfigLocationProvider.getDomibusConfigLocation()).thenAnswer(invocation -> absolutePath);
-//            mockStaticDomibusConfigLocationProvider.when(() -> DomibusConfigLocationProvider.getTempDomibusConfigDirectory()).thenCallRealMethod();
-//            mockStaticDomibusConfigLocationProvider.when(() -> DomibusConfigLocationProvider.getDefaultDomibusConfigLocation()).thenCallRealMethod();
-//            mockStaticDomibusConfigLocationProvider.when(() -> DomibusConfigLocationProvider.doGetDomibusLocation()).thenCallRealMethod();
-//            final File domibusConfigLocation = new File("target/test-classes/");
-//            final String absolutePath = domibusConfigLocation.getAbsolutePath();
-//            final String overwriteCacheLocation = "target/test-classes/config/ehcache/ehcache-overwrite-test.xml";
-//        }
     }
 
     @Test
@@ -269,7 +258,6 @@ public class DomibusCacheConfigurationTest {
         when(cacheManagerPlugins.getCache("cache1")).thenReturn(pluginSourceCache);
         when(pluginSourceCache.unwrap(Cache.class)).thenReturn(pluginEhcache);
         when(pluginEhcache.getRuntimeConfiguration()).thenReturn(pluginEhcacheConfiguration);
-//        when(pluginEhcacheConfiguration.getExpiryPolicy()).thenReturn(pluginExpiryPolicy);
         when(pluginExpiryPolicy.getExpiryForCreation(null, null)).thenReturn(null);
         when(pluginExpiryPolicy.getExpiryForUpdate(null, null, null)).thenReturn(null);
         when(cacheManager.unwrap(CacheManager.class)).thenReturn(nativeEhcacheManager);
@@ -280,8 +268,6 @@ public class DomibusCacheConfigurationTest {
 
         List<String> cacheNamesActual = new ArrayList<>();
         Assertions.assertEquals(3, cacheNamesActual.size());
-//        verify(domibusCacheConfiguration).applyPluginCacheConfig(cachingProvider, cacheManagerPlugins, withCapture(resourceParams));
-//        verify(nativeEhcacheManager).createCache(withCapture(cacheNamesActual), pluginEhcacheConfiguration);
     }
 
 }

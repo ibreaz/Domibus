@@ -191,12 +191,10 @@ public class DomibusCacheConfiguration {
             return;
         }
         LOG.debug("Adding the following plugin ehcache file [{}]", configurationFileName);
-        try {
-            CacheManager pluginCacheManager = cachingProvider.getCacheManager(
-                    resource.getURL().toURI(),
-                    getClass().getClassLoader());
+        try (CacheManager pluginCacheManager = cachingProvider.getCacheManager(
+                resource.getURL().toURI(),
+                getClass().getClassLoader())) {
             overridesDefaultCache(cacheManager, pluginCacheManager);
-            pluginCacheManager.close();
         } catch (IOException | URISyntaxException e) {
             LOG.error("Error while loading cache from [{}]", configurationFileName, e);
         }

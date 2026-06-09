@@ -25,7 +25,7 @@ mvn clean install -Poverride-licenses-process,tomcat,tomcat-cas,wildfly,distribu
 
 - **5.2.x-JEE-8**:
 ```shell
-mvn clean install -Poverride-licenses-process,weblogic-ecas,weblogic,distribution,sample-configuration,default-plugins,database,UI,license-generate-notice -DskipTests -DskipITs
+mvn clean install -Poverride-licenses-process,weblogic-ecas,weblogic,modules-from-tomcat,distribution,sample-configuration,default-plugins,database,UI,license-generate-notice -DskipTests -DskipITs
 ```
 
 On all other branches the following command can be used:

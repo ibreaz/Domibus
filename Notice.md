@@ -488,6 +488,13 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2003 - 2024 Apache Software Foundation (http://www.apache.org)
 
+***org.apache.geronimo.specs:geronimo-jms_2.0_spec:1.0-alpha-2*** 
+- License: Apache-2.0
+- Url: http://www.apache.org/licenses/LICENSE-2.0.txt
+- File: license/third-party-licenses/Apache-2.0.txt
+- Copyright:
+  - Copyright (c) 2003 - 2024 The Apache Software Foundation (http://www.apache.org)
+
 ***org.apache.geronimo.specs:geronimo-jta_1.1_spec:1.1.1*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
@@ -529,6 +536,13 @@ This product includes dynamically linked software developed by third parties whi
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2024
+
+***org.apache.xbean:xbean-spring:4.30*** 
+- License: Apache-2.0
+- Url: http://www.apache.org/licenses/LICENSE-2.0.txt
+- File: license/third-party-licenses/Apache-2.0.txt
+- Copyright:
+  - Copyright (c) 2005 - 2024 The Apache Software Foundation (http://www.apache.org), Hiram Chirino, Dain Sundstrom, David Blevins, James Strachan, Jason van Zyl, Alan D. Cabrera, Guillaume Nodet, Jacek Laskowski, David Jencks
 
 ***org.aspectj:aspectjrt:1.9.25.1*** 
 - License: EPL-2.0

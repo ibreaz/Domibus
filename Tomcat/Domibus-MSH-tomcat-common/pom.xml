@@ -382,6 +382,35 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-failsafe-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>default</id>
+                        <goals>
+                            <goal>integration-test</goal>
+                        </goals>
+                        <configuration>
+                            <excludes>
+                                <exclude>**/*HsmIT.java</exclude>
+                            </excludes>
+                        </configuration>
+                    </execution>
+                    <!-- Isolated JVM for HSM integration tests 
+                        (custom @TestPropertySource causes a Spring app context refresh
+                         leading to an H2 in-memory schema race condition)-->
+                    <execution>
+                        <id>hsm-its</id>
+                        <goals>
+                            <goal>integration-test</goal>
+                        </goals>
+                        <configuration>
+                            <includes combine.self="override">
+                                <include>**/*HsmIT.java</include>
+                            </includes>
+                            <reuseForks>false</reuseForks>
+                            <forkCount>1</forkCount>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

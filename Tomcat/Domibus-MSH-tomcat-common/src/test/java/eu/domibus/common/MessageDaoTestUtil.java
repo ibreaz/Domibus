@@ -150,6 +150,28 @@ public class MessageDaoTestUtil {
     }
 
     @Transactional
+    public UserMessageLog createUserMessageAndUserMessageLog(String msgId,
+                                                             Date received,
+                                                             eu.domibus.common.MSHRole mshRole,
+                                                             eu.domibus.common.MessageStatus messageStatus,
+                                                             boolean isTestMessage,
+                                                             boolean properties,
+                                                             String mpc,
+                                                             Date archivedAndExported,
+                                                             boolean fragment) {
+        return createUserMessageAndUserMessageLog(
+                msgId,
+                received,
+                toApiMshRole(mshRole),
+                toApiMessageStatus(messageStatus),
+                isTestMessage,
+                properties,
+                mpc,
+                archivedAndExported,
+                fragment);
+    }
+
+    @Transactional
     public UserMessageLog createUserMessageAndUserMessageLog(String msgId, Date received, MSHRole mshRole, MessageStatus messageStatus, boolean isTestMessage, String mpc, Date archivedAndExported,
                                                              String originalSender, String finalRecipient, boolean fragment) {
         LOG.info("Create UserMessageLog [{}]", msgId);
@@ -207,6 +229,14 @@ public class MessageDaoTestUtil {
 
     @Transactional
     public UserMessageLog createUserMessageAndUserMessageLog(String msgId, Date received, MSHRole mshRole, MessageStatus messageStatus) {
+        return createUserMessageAndUserMessageLog(msgId, received, mshRole, messageStatus, false, true, MPC, new Date(), false);
+    }
+
+    @Transactional
+    public UserMessageLog createUserMessageAndUserMessageLog(String msgId,
+                                                             Date received,
+                                                             eu.domibus.common.MSHRole mshRole,
+                                                             eu.domibus.common.MessageStatus messageStatus) {
         return createUserMessageAndUserMessageLog(msgId, received, mshRole, messageStatus, false, true, MPC, new Date(), false);
     }
 
@@ -307,6 +337,11 @@ public class MessageDaoTestUtil {
     }
 
     @Transactional
+    public MSHRoleEntity getMshRole(eu.domibus.common.MSHRole sending) {
+        return mshRoleDao.findByValue(toApiMshRole(sending));
+    }
+
+    @Transactional
     public MessageProperty createMessageProperty(String originalSender, String originalSender1, String type) {
         return propertyDao.findOrCreateProperty(originalSender, originalSender1, type);
     }
@@ -384,6 +419,20 @@ public class MessageDaoTestUtil {
                 (partInfo, index) -> partInfo.setLength(1024L * (index + 1)));
     }
 
+    @Transactional
+    public UserMessageLog createUserMessageWithAttachments(String msgId,
+                                                           Date received,
+                                                           eu.domibus.common.MSHRole mshRole,
+                                                           eu.domibus.common.MessageStatus status,
+                                                           List<String> attachments) {
+        return createUserMessageWithAttachments(
+                msgId,
+                received,
+                toApiMshRole(mshRole),
+                toApiMessageStatus(status),
+                attachments);
+    }
+
     /**
      * Creates a UserMessage with status CREATED (draft message).
      * This simulates a message created via REST plugin that awaits attachments or explicit send.
@@ -452,5 +501,13 @@ public class MessageDaoTestUtil {
         PartProperty mimeTypeProp = partPropertyDao.findOrCreateProperty("MimeType", "application/octet-stream", null);
         partInfo.setPartProperties(new HashSet<>(Arrays.asList(mimeTypeProp)));
         return partInfo;
+    }
+
+    private MSHRole toApiMshRole(eu.domibus.common.MSHRole mshRole) {
+        return MSHRole.valueOf(mshRole.name());
+    }
+
+    private MessageStatus toApiMessageStatus(eu.domibus.common.MessageStatus messageStatus) {
+        return MessageStatus.valueOf(messageStatus.name());
     }
 }

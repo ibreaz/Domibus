@@ -44,6 +44,7 @@ import static org.mockito.Mockito.when;
 class MessageLogServiceDelegateTest {
 
     private static final String ORIGINAL_USER = "urn:oasis:names:tc:ebcore:partyid-type:unregistered:C1";
+    private static final String OTHER_ORIGINAL_SENDER = "urn:oasis:names:tc:ebcore:partyid-type:unregistered:C3";
     private static final String OTHER_FINAL_RECIPIENT = "urn:oasis:names:tc:ebcore:partyid-type:unregistered:C2";
 
     @InjectMocks
@@ -89,15 +90,43 @@ class MessageLogServiceDelegateTest {
     }
 
     @Test
-    void findMessages_roleUserWithDifferentFinalRecipient_throwsAuthenticationException() {
+    void findMessages_roleUserWithDifferentFinalRecipient_keepsOwnershipFilter() {
         MessageLogFilterDTO filter = new MessageLogFilterDTO();
         filter.setFinalRecipient(OTHER_FINAL_RECIPIENT);
+        HashMap<String, Object> filterMap = new HashMap<>();
+        filterMap.put("finalRecipient", OTHER_FINAL_RECIPIENT);
 
         when(authUtils.getOriginalUserOrNullIfAdmin()).thenReturn(ORIGINAL_USER);
+        when(messageLogExtMapper.createFilterMap(any(MessageLogFilterDTO.class), eq(dateUtil))).thenReturn(filterMap);
+        when(messagesLogService.findMessages(any(eu.domibus.api.model.MessageType.class), nullable(Long.class), anyInt(), anyMap(), anyList(), nullable(String.class), nullable(Boolean.class)))
+                .thenReturn(new ArrayList<>());
 
-        Assertions.assertThrows(AuthenticationExtException.class, () -> messageLogServiceDelegate.findMessages(filter));
+        messageLogServiceDelegate.findMessages(filter);
 
-        verify(messagesLogService, never()).findMessages(any(eu.domibus.api.model.MessageType.class), any(), anyInt(), anyMap(), anyList(), any(), any());
+        ArgumentCaptor<Map<String, Object>> capturedFilters = ArgumentCaptor.forClass(Map.class);
+        verify(messagesLogService).findMessages(any(eu.domibus.api.model.MessageType.class), nullable(Long.class), anyInt(), capturedFilters.capture(), anyList(), nullable(String.class), nullable(Boolean.class));
+        Assertions.assertEquals(ORIGINAL_USER, capturedFilters.getValue().get("roleUserOriginalUser"));
+        Assertions.assertEquals(OTHER_FINAL_RECIPIENT, capturedFilters.getValue().get("finalRecipient"));
+    }
+
+    @Test
+    void findMessages_roleUserWithDifferentOriginalSender_keepsOwnershipFilter() {
+        MessageLogFilterDTO filter = new MessageLogFilterDTO();
+        filter.setOriginalSender(OTHER_ORIGINAL_SENDER);
+        HashMap<String, Object> filterMap = new HashMap<>();
+        filterMap.put("originalSender", OTHER_ORIGINAL_SENDER);
+
+        when(authUtils.getOriginalUserOrNullIfAdmin()).thenReturn(ORIGINAL_USER);
+        when(messageLogExtMapper.createFilterMap(any(MessageLogFilterDTO.class), eq(dateUtil))).thenReturn(filterMap);
+        when(messagesLogService.findMessages(any(eu.domibus.api.model.MessageType.class), nullable(Long.class), anyInt(), anyMap(), anyList(), nullable(String.class), nullable(Boolean.class)))
+                .thenReturn(new ArrayList<>());
+
+        messageLogServiceDelegate.findMessages(filter);
+
+        ArgumentCaptor<Map<String, Object>> capturedFilters = ArgumentCaptor.forClass(Map.class);
+        verify(messagesLogService).findMessages(any(eu.domibus.api.model.MessageType.class), nullable(Long.class), anyInt(), capturedFilters.capture(), anyList(), nullable(String.class), nullable(Boolean.class));
+        Assertions.assertEquals(ORIGINAL_USER, capturedFilters.getValue().get("roleUserOriginalUser"));
+        Assertions.assertEquals(OTHER_ORIGINAL_SENDER, capturedFilters.getValue().get("originalSender"));
     }
 
     @Test

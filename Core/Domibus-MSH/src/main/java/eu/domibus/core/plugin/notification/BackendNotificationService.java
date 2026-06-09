@@ -44,11 +44,12 @@ import java.sql.Timestamp;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
 
 import static com.codahale.metrics.MetricRegistry.name;
 import static eu.domibus.api.property.DomibusGeneralConstants.JSON_MAPPER_BEAN;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MESSAGE_TEST_DELIVERY;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PLUGIN_NOTIFICATION_ACTIVE;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MESSAGE_NOTIFY_RESPONSE_SENT_MAX_DELAY;
 import static eu.domibus.jms.spi.InternalJMSConstants.UNKNOWN_RECEIVER_QUEUE;
 import static eu.domibus.logging.DomibusLogger.*;
 import static eu.domibus.messaging.MessageConstants.*;
@@ -198,6 +199,23 @@ public class BackendNotificationService {
         messageResponseSentEvent.setMessageEntityId(userMessage.getEntityId());
         addMessagePropertiesToEvent(messageResponseSentEvent, userMessage, null);
         Boolean asyncNotification = isAsyncNotification(asyncNotificationForLeg);
+
+        int minDelay = domibusPropertyProvider.getIntegerProperty(DOMIBUS_MESSAGE_NOTIFY_RESPONSE_SENT_MIN_DELAY);
+        int maxDelay = domibusPropertyProvider.getIntegerProperty(DOMIBUS_MESSAGE_NOTIFY_RESPONSE_SENT_MAX_DELAY);
+        int millis = minDelay == 0
+                ? maxDelay :
+                ThreadLocalRandom.current().nextInt(minDelay, maxDelay);
+
+        LOG.info("Sleeping for {} milliseconds...", millis);
+
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            throw new RuntimeException(e);
+        }
+
+        LOG.info("Send message response");
+
         notifyOfIncoming(messageResponseSentEvent, matchingBackendFilter, notificationType, asyncNotification);
     }
 

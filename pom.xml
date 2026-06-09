@@ -177,6 +177,8 @@
         <maven-release-plugin.version>3.0.0-M7</maven-release-plugin.version>
         <maven-enforcer-plugin.version>3.4.1</maven-enforcer-plugin.version>
         <maven-resources-plugin.version>3.0.0</maven-resources-plugin.version>
+        <!-- Default to compare-only mode; override-licenses-process enables updating root license files -->
+        <skip.license.copy>true</skip.license.copy>
     </properties>
 
     <scm>
@@ -1413,12 +1415,11 @@
                     <groupId>org.codehaus.mojo</groupId>
                     <artifactId>license-maven-plugin</artifactId>
                     <version>${license-maven-plugin.version}</version>
-                    <!-- TODO: remove when license-maven plugin is updated and uses a higher version of velocity-tools( > 2.0),
-                    which does not bring the vulnerable struts-core 1.3.8 transitive dependency -->
                     <dependencies>
                         <dependency>
                             <groupId>org.apache.velocity</groupId>
                             <artifactId>velocity-tools</artifactId>
+                            <!-- TODO: remove when license-maven plugin is updated and uses a higher version of velocity-tools( > 2.0), which does not bring the vulnerable struts-core 1.3.8 transitive dependency -->
                             <version>2.0</version>
                             <exclusions>
                                 <exclusion>
@@ -1507,6 +1508,251 @@
                             <destFile>${sonar.jacoco.itReportPath}</destFile>
                             <propertyName>failsafeArgLine</propertyName>
                             <append>true</append>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>license-maven-plugin</artifactId>
+                <version>${license-maven-plugin.version}</version>
+                <inherited>false</inherited>
+                <!-- TODO: remove when license-maven plugin is updated and uses a higher version of velocity-tools( > 2.0),
+                which does not bring the vulnerable struts-core 1.3.8 transitive dependency -->
+                <dependencies>
+                    <dependency>
+                        <groupId>org.apache.velocity</groupId>
+                        <artifactId>velocity-tools</artifactId>
+                        <version>2.0</version>
+                        <exclusions>
+                            <exclusion>
+                                <groupId>org.apache.struts</groupId>
+                                <artifactId>struts-core</artifactId>
+                            </exclusion>
+                        </exclusions>
+                    </dependency>
+                </dependencies>
+                <executions>
+                    <execution>
+                        <id>download-licenses</id>
+                        <phase>process-resources</phase>
+                        <goals>
+                            <goal>update-project-license</goal>
+                            <goal>aggregate-download-licenses</goal>
+                            <goal>aggregate-add-third-party</goal>
+                        </goals>
+                    </execution>
+                </executions>
+                <configuration>
+                    <licenseName>eupl-1.2</licenseName>
+                    <licenseResolver>${project.baseUri}license</licenseResolver>
+                    <organizationName>European Commission</organizationName>
+                    <inceptionYear>2024</inceptionYear>
+
+                    <extendedInfo>true</extendedInfo>
+                    <cleanLicensesOutputDirectory>false</cleanLicensesOutputDirectory>
+                    <removeOrphanLicenseFiles>true</removeOrphanLicenseFiles>
+                    <excludedGroups>^(eu.domibus.*)|(eu.europa.ec.digit.commons.*)|(com.smartbear.*)
+                    </excludedGroups>
+                    <excludeTransitiveDependencies>true</excludeTransitiveDependencies>
+                    <excludedScopes>system,test,provided,runtime</excludedScopes>
+                    <includeTransitiveDependencies>false</includeTransitiveDependencies>
+                    <sortArtifactByName>true</sortArtifactByName>
+                    <overrideUrl>${project.baseUri}license/override-THIRD-PARTY.properties</overrideUrl>
+                    <licenseMerges>
+                        <licenseMerge>
+                            MPL-1.1
+                            |MPL 1.1
+                        </licenseMerge>
+                        <licenseMerge>
+                            MPL-2.0
+                            |MPL 2.0
+                        </licenseMerge>
+                        <licenseMerge>Apache-2.0
+                            |Apache License, Version 2.0
+                            |Apache Software Licenses
+                            |Apache Software License - Version 2.0
+                            |Apache License 2.0
+                            |Apache 2.0
+                            |Apache License
+                            |The Apache Software License, Version 2.0
+                            |Apache Public License 2.0
+                            |Apache 2
+                            |The Apache License, Version 2.0
+                        </licenseMerge>
+                        <!--  Common Public License Version 1.0|CPL was replaced by Eclipse Public License -->
+                        <licenseMerge>EPL-1.0
+                            |EPL 1.0
+                            |Eclipse Public License v1.0
+                            |Eclipse Public License 1.0 (EPL-1.0)
+                            |Eclipse Public License, Version 1.0
+                            |Eclipse Public License (EPL) v1.0
+                            |Eclipse Public License - v 1.0
+                            |Eclipse Public License 1.0
+                        </licenseMerge>
+                        <licenseMerge>EDL-1.0
+                            |Eclipse Distribution License - v 1.0
+                            |Eclipse Distribution License v. 1.0
+                        </licenseMerge>
+                        <licenseMerge>EPL-2.0
+                            |EPL 2.0
+                            |Eclipse Public License - v 2.0
+                            |Eclipse Public License v2.0
+                        </licenseMerge>
+                        <licenseMerge>BCL
+                            |Bouncy Castle Licence
+                        </licenseMerge>
+                        <licenseMerge>MIT
+                            |The MIT License
+                            |MIT License
+                        </licenseMerge>
+                        <licenseMerge>CDDL+GPLv2
+                            |CDDL 1.1
+                        </licenseMerge>
+                        <licenseMerge>CDDL+GPLv2-with-classpath-exception
+                            |CDDL + GPLv2 with classpath exception
+                            |CDDL/GPLv2+CE
+                            |GPL2 w/ CPE
+                        </licenseMerge>
+                        <licenseMerge>CDDL-1.0
+                            |COMMON DEVELOPMENT AND DISTRIBUTION LICENSE (CDDL) Version 1.0
+                            |Common Development and Distribution License (CDDL) v1.0
+                        </licenseMerge>
+                        <licenseMerge>LGPL-2.1+
+                            |GNU Lesser General Public License
+                            |GNU Lesser General Public License, version 2.1
+                            |GNU Library General Public License v2.1 or later
+                            |LGPL-2.1
+                            |LGPL 2.1
+                        </licenseMerge>
+                    </licenseMerges>
+
+                    <failOnMissing>true</failOnMissing>
+                    <failOnBlacklist>true</failOnBlacklist>
+                    <includedLicenses>
+                        Apache-2.0|
+                        EPL-1.0|
+                        EDL-1.0|
+                        EPL-2.0|
+                        MIT|
+                        CDDL-1.0|
+                        CDDL+GPLv2|
+                        CDDL+GPLv2-with-classpath-exception|
+                        LGPL-2.1+|
+                        MPL-1.1|
+                        MPL-2.0|
+                        LGPL-3.0|
+                        Plexus|
+                        BCL|
+                        WTFPL|
+                    </includedLicenses>
+                    <useMissingFile>false</useMissingFile>
+                    <excludeTransitiveDependencies>true</excludeTransitiveDependencies>
+                    <!--                            dynamic-discovery-client is ignored because of the SNAPSHOT version TODO 27/11/2024 5.2 : revert for release -->
+                    <excludedArtifacts>
+                        dynamic-discovery-client|spring-test|h2|wiremock|mockito|junit-jupiter-api|domibus-msh-test-common
+                    </excludedArtifacts>
+                    <excludedLicenses>
+                        <excludedLicense>Unknown license</excludedLicense>
+                    </excludedLicenses>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>xml-maven-plugin</artifactId>
+                <version>1.1.0</version>
+                <inherited>false</inherited>
+                <executions>
+                    <execution>
+                        <phase>process-resources</phase>
+                        <goals>
+                            <goal>transform</goal>
+                        </goals>
+                    </execution>
+                </executions>
+                <configuration>
+                    <catalogHandling>local</catalogHandling>
+                    <transformationSets>
+                        <transformationSet>
+                            <dir>target/generated-resources/</dir>
+                            <includes>
+                                <include>licenses.xml</include>
+                            </includes>
+                            <stylesheet>license/config/license.xsl</stylesheet>
+                            <outputDir>./</outputDir>
+                            <fileMappers>
+                                <fileMapper
+                                        implementation="org.codehaus.plexus.components.io.filemappers.RegExpFileMapper">
+                                    <pattern>licenses.xml</pattern>
+                                    <replacement>Notice.md</replacement>
+                                </fileMapper>
+                            </fileMappers>
+                            <parameters>
+                                <parameter>
+                                    <!-- This is external stylesheet parameter set in pom.xml plugin configuration
+                                    to include the licenses in the notice file. The value of this parameter is a
+                                    comma separated list of licenses as exampled: Apache-2.0,MIT.
+                                    Make sure to include the license files in the license/third-party-licenses/${license}.txt
+                                    -->
+                                    <name>IncludeLicenses</name>
+                                    <value>
+                                        Apache-2.0,BCL,CDDL+GPLv2,CDDL+GPLv2-with-classpath-exception,CDDL-1.0,EDL-1.0,EPL-1.0,EPL-2.0,GPL-2.0-or-later,LGPL-2.1+,LGPL-3.0,MIT,MPL-1.1,MPL-2.0,Plexus,WTFPL
+                                    </value>
+                                </parameter>
+                            </parameters>
+                        </transformationSet>
+                    </transformationSets>
+                </configuration>
+                <dependencies>
+                    <!-- Enable XSLT 2.0 with this dependency -->
+                    <dependency>
+                        <groupId>net.sf.saxon</groupId>
+                        <artifactId>Saxon-HE</artifactId>
+                        <version>12.4</version>
+                    </dependency>
+                </dependencies>
+            </plugin>
+            <plugin>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <inherited>false</inherited>
+                <executions>
+                    <execution>
+                        <id>normalize-generated-third-party-line-endings</id>
+                        <phase>process-resources</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <target>
+                                <echo message="Normalizing generated THIRD-PARTY.txt to LF"/>
+                                <fixcrlf srcdir="${project.build.directory}/generated-sources/license"
+                                         includes="THIRD-PARTY.txt"
+                                         eol="lf"
+                                         fixlast="true"/>
+                            </target>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>update-third-party-file</id>
+                        <phase>process-resources</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${skip.license.copy}</skip>
+                            <target>
+                                <echo message="Updating THIRD-PARTY.txt at project root"/>
+                                <copy file="${project.build.directory}/generated-sources/license/THIRD-PARTY.txt"
+                                      tofile="${project.basedir}/THIRD-PARTY.txt"
+                                      overwrite="true"/>
+                                <fixcrlf file="${project.basedir}/THIRD-PARTY.txt"
+                                         eol="lf"
+                                         fixlast="true"/>
+                                <fixcrlf file="${project.basedir}/LICENSE.txt"
+                                         eol="lf"
+                                         fixlast="true"/>
+                                <echo message="THIRD-PARTY.txt updated successfully"/>
+                            </target>
                         </configuration>
                     </execution>
                 </executions>
@@ -1629,211 +1875,54 @@
             </build>
         </profile>
         <profile>
-            <id>licenses-process</id>
+            <id>override-licenses-process</id>
+            <!-- When this profile is active, generated files overwrite the root license files -->
+            <properties>
+                <skip.license.copy>false</skip.license.copy>
+            </properties>
             <build>
                 <plugins>
                     <plugin>
-                        <groupId>org.codehaus.mojo</groupId>
-                        <artifactId>license-maven-plugin</artifactId>
-                        <version>${license-maven-plugin.version}</version>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-enforcer-plugin</artifactId>
+                        <version>3.6.2</version>
                         <inherited>false</inherited>
-                        <!-- TODO: remove when license-maven plugin is updated and uses a higher version of velocity-tools( > 2.0),
-                        which does not bring the vulnerable struts-core 1.3.8 transitive dependency -->
-                        <dependencies>
-                            <dependency>
-                                <groupId>org.apache.velocity</groupId>
-                                <artifactId>velocity-tools</artifactId>
-                                <version>2.0</version>
-                                <exclusions>
-                                    <exclusion>
-                                        <groupId>org.apache.struts</groupId>
-                                        <artifactId>struts-core</artifactId>
-                                    </exclusion>
-                                </exclusions>
-                            </dependency>
-                        </dependencies>
+
                         <executions>
                             <execution>
-                                <id>download-licenses</id>
-                                <phase>process-resources</phase>
+                                <id>check-required-profiles</id>
                                 <goals>
-                                    <goal>update-project-license</goal>
-                                    <goal>aggregate-download-licenses</goal>
-                                    <goal>aggregate-add-third-party</goal>
+                                    <goal>enforce</goal>
                                 </goals>
+
+                                <configuration>
+                                    <rules>
+                                        <requireActiveProfile>
+                                            <profiles>
+                                                weblogic-ecas,tomcat,sample-configuration,weblogic,wildfly,distribution,default-plugins
+                                            </profiles>
+<!--                                            database,UI presence are checked in Core-->
+                                            <all>true</all>
+                                            <message>
+                                                override-licenses-process requires weblogic-ecas tomcat sample-configuration weblogic wildfly distribution default-plugins database UI
+                                            </message>
+                                        </requireActiveProfile>
+                                    </rules>
+                                </configuration>
                             </execution>
                         </executions>
-                        <configuration>
-                            <licenseName>eupl-1.2</licenseName>
-                            <licenseResolver>${project.baseUri}license</licenseResolver>
-                            <organizationName>European Commission</organizationName>
-                            <inceptionYear>2024</inceptionYear>
-
-                            <extendedInfo>true</extendedInfo>
-                            <cleanLicensesOutputDirectory>false</cleanLicensesOutputDirectory>
-                            <removeOrphanLicenseFiles>true</removeOrphanLicenseFiles>
-                            <excludedGroups>^(eu.domibus.*)|(eu.europa.ec.digit.commons.*)|(com.smartbear.*)
-                            </excludedGroups>
-                            <excludeTransitiveDependencies>true</excludeTransitiveDependencies>
-                            <excludedScopes>system,test,provided,runtime</excludedScopes>
-                            <includeTransitiveDependencies>false</includeTransitiveDependencies>
-                            <sortArtifactByName>true</sortArtifactByName>
-                            <overrideUrl>${project.baseUri}license/override-THIRD-PARTY.properties</overrideUrl>
-                            <licenseMerges>
-                                <licenseMerge>
-                                    MPL-1.1
-                                    |MPL 1.1
-                                </licenseMerge>
-                                <licenseMerge>
-                                    MPL-2.0
-                                    |MPL 2.0
-                                </licenseMerge>
-                                <licenseMerge>Apache-2.0
-                                    |Apache License, Version 2.0
-                                    |Apache Software Licenses
-                                    |Apache Software License - Version 2.0
-                                    |Apache License 2.0
-                                    |Apache 2.0
-                                    |Apache License
-                                    |The Apache Software License, Version 2.0
-                                    |Apache Public License 2.0
-                                    |Apache 2
-                                    |The Apache License, Version 2.0
-                                </licenseMerge>
-                                <!--  Common Public License Version 1.0|CPL was replaced by Eclipse Public License -->
-                                <licenseMerge>EPL-1.0
-                                    |EPL 1.0
-                                    |Eclipse Public License v1.0
-                                    |Eclipse Public License 1.0 (EPL-1.0)
-                                    |Eclipse Public License, Version 1.0
-                                    |Eclipse Public License (EPL) v1.0
-                                    |Eclipse Public License - v 1.0
-                                    |Eclipse Public License 1.0
-                                </licenseMerge>
-                                <licenseMerge>EDL-1.0
-                                    |Eclipse Distribution License - v 1.0
-                                    |Eclipse Distribution License v. 1.0
-                                </licenseMerge>
-                                <licenseMerge>EPL-2.0
-                                    |EPL 2.0
-                                    |Eclipse Public License - v 2.0
-                                    |Eclipse Public License v2.0
-                                </licenseMerge>
-                                <licenseMerge>BCL
-                                    |Bouncy Castle Licence
-                                </licenseMerge>
-                                <licenseMerge>MIT
-                                    |The MIT License
-                                    |MIT License
-                                </licenseMerge>
-                                <licenseMerge>CDDL+GPLv2
-                                    |CDDL 1.1
-                                </licenseMerge>
-                                <licenseMerge>CDDL+GPLv2-with-classpath-exception
-                                    |CDDL + GPLv2 with classpath exception
-                                    |CDDL/GPLv2+CE
-                                    |GPL2 w/ CPE
-                                </licenseMerge>
-                                <licenseMerge>CDDL-1.0
-                                    |COMMON DEVELOPMENT AND DISTRIBUTION LICENSE (CDDL) Version 1.0
-                                    |Common Development and Distribution License (CDDL) v1.0
-                                </licenseMerge>
-                                <licenseMerge>LGPL-2.1+
-                                    |GNU Lesser General Public License
-                                    |GNU Lesser General Public License, version 2.1
-                                    |GNU Library General Public License v2.1 or later
-                                    |LGPL-2.1
-                                    |LGPL 2.1
-                                </licenseMerge>
-                            </licenseMerges>
-
-                            <failOnMissing>true</failOnMissing>
-                            <failOnBlacklist>true</failOnBlacklist>
-                            <includedLicenses>
-                                Apache-2.0|
-                                EPL-1.0|
-                                EDL-1.0|
-                                EPL-2.0|
-                                MIT|
-                                CDDL-1.0|
-                                CDDL+GPLv2|
-                                CDDL+GPLv2-with-classpath-exception|
-                                LGPL-2.1+|
-                                MPL-1.1|
-                                MPL-2.0|
-                                LGPL-3.0|
-                                Plexus|
-                                BCL|
-                                WTFPL|
-                            </includedLicenses>
-                            <useMissingFile>false</useMissingFile>
-                            <excludeTransitiveDependencies>true</excludeTransitiveDependencies>
-                            <!--                            dynamic-discovery-client is ignored because of the SNAPSHOT version TODO 27/11/2024 5.2 : revert for release -->
-                            <excludedArtifacts>
-                                dynamic-discovery-client|spring-test|h2|wiremock|mockito|junit-jupiter-api|domibus-msh-test-common
-                            </excludedArtifacts>
-                            <excludedLicenses>
-                                <excludedLicense>Unknown license</excludedLicense>
-                            </excludedLicenses>
-                        </configuration>
                     </plugin>
-                    <plugin>
-                        <groupId>org.codehaus.mojo</groupId>
-                        <artifactId>xml-maven-plugin</artifactId>
-                        <version>1.1.0</version>
-                        <inherited>false</inherited>
-                        <executions>
-                            <execution>
-                                <phase>process-resources</phase>
-                                <goals>
-                                    <goal>transform</goal>
-                                </goals>
-                            </execution>
-                        </executions>
-                        <configuration>
-                            <catalogHandling>local</catalogHandling>
-                            <transformationSets>
-                                <transformationSet>
-                                    <dir>target/generated-resources/</dir>
-                                    <includes>
-                                        <include>licenses.xml</include>
-                                    </includes>
-                                    <stylesheet>license/config/license.xsl</stylesheet>
-                                    <outputDir>./</outputDir>
-
-
-                                    <fileMappers>
-                                        <fileMapper
-                                                implementation="org.codehaus.plexus.components.io.filemappers.RegExpFileMapper">
-                                            <pattern>licenses.xml</pattern>
-                                            <replacement>Notice.md</replacement>
-                                        </fileMapper>
-                                    </fileMappers>
-                                    <parameters>
-                                        <parameter>
-                                            <!-- This is external stylesheet parameter set in pom.xml plugin configuration
-                                            to include the licenses in the notice file. The value of this parameter is a
-                                            comma separated list of licenses as exampled: Apache-2.0,MIT.
-                                            Make sure to include the license files in the license/third-party-licenses/${license}.txt
-                                            -->
-                                            <name>IncludeLicenses</name>
-                                            <value>
-                                                Apache-2.0,BCL,CDDL+GPLv2,CDDL+GPLv2-with-classpath-exception,CDDL-1.0,EDL-1.0,EPL-1.0,EPL-2.0,GPL-2.0-or-later,LGPL-2.1+,LGPL-3.0,MIT,MPL-1.1,MPL-2.0,Plexus,WTFPL
-                                            </value>
-                                        </parameter>
-                                    </parameters>
-                                </transformationSet>
-                            </transformationSets>
-                        </configuration>
-                        <dependencies>
-                            <!-- Enable XSLT 2.0 with this dependency -->
-                            <dependency>
-                                <groupId>net.sf.saxon</groupId>
-                                <artifactId>Saxon-HE</artifactId>
-                                <version>12.4</version>
-                            </dependency>
-                        </dependencies>
-                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <id>licenses-process</id>
+            <!-- When this profile is active, skip the file update and compare instead -->
+            <properties>
+                <skip.license.copy>true</skip.license.copy>
+            </properties>
+            <build>
+                <plugins>
                     <plugin>
                         <artifactId>maven-antrun-plugin</artifactId>
                         <inherited>false</inherited>

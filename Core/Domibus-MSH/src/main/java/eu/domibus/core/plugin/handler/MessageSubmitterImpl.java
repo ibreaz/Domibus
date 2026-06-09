@@ -184,8 +184,8 @@ public class MessageSubmitterImpl implements MessageSubmitter {
 
             UserMessage userMessage = transformer.transformFromSubmission(submission);
             if (userMessage == null) {
-            LOG.businessError(MANDATORY_MESSAGE_HEADER_METADATA_MISSING, "UserMessage");
-            throw new MessageNotFoundException(USER_MESSAGE_IS_NULL);
+                LOG.businessError(MANDATORY_MESSAGE_HEADER_METADATA_MISSING, "UserMessage");
+                throw new MessageNotFoundException(USER_MESSAGE_IS_NULL);
             }
 
             messageSubmitterHelper.fillDefaultMpcIfApplicable(userMessage);
@@ -241,12 +241,12 @@ public class MessageSubmitterImpl implements MessageSubmitter {
 
             messageSubmitterHelper.fillMpcIfNull(userMessage, legConfiguration);
 
-                // For draft creation (CREATED), validate against the full payload metadata set.
-                // This allows declared placeholders (content_status=MISSING) to satisfy required payload identity checks
-                // while actual content strictness is enforced when transitioning out of CREATED.
-                List<PartInfo> partInfosForProfileValidation =
-                    messageStatus == MessageStatus.CREATED ? partInfos : partInfosWithContent;
-                backendMessageValidator.validateProfilesForNonDraft(userMessage, partInfosForProfileValidation, legConfiguration);
+            // For draft creation (CREATED), validate against the full payload metadata set.
+            // This allows declared placeholders (content_status=MISSING) to satisfy required payload identity checks
+            // while actual content strictness is enforced when transitioning out of CREATED.
+            List<PartInfo> partInfosForProfileValidation =
+                messageStatus == MessageStatus.CREATED ? partInfos : partInfosWithContent;
+            backendMessageValidator.validateProfilesForNonDraft(userMessage, partInfosForProfileValidation, legConfiguration);
 
             final boolean splitAndJoin = splitAndJoinConfigurationService.useSplitAndJoin(legConfiguration);
             if (splitAndJoin) {

@@ -588,4 +588,11 @@ public interface DomibusPropertyMetadataManagerSPI {
     String DOMIBUS_MESSAGES_FAILED_MAX_COUNT = "domibus.messages.failed.maxCount";
 
     String DOMIBUS_MESSAGES_WAITING_RECEIPT_MAX_COUNT = "domibus.messages.waiting.receipt.maxCount";
+
+    String DOMIBUS_SECURITY_CLIENT_DETERMINE_INCOMING_SECURITY_PROFILE = "domibus.security.client.determineIncomingSecurityProfile";
+
+    String DOMIBUS_MESSAGE_NOTIFY_RESPONSE_SENT_MIN_DELAY = "domibus.message.notify.responseSent.minDelay";
+    String DOMIBUS_MESSAGE_NOTIFY_RESPONSE_SENT_MAX_DELAY = "domibus.message.notify.responseSent.maxDelay";
+
+
 }

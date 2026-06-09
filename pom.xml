@@ -199,6 +199,7 @@
         <jackson-databind-nullable.version>0.2.10</jackson-databind-nullable.version>
 
         <skip.license.copy>true</skip.license.copy>
+        <skip.license.process>true</skip.license.process>
         <velocity-tools.version>2.0</velocity-tools.version>
     </properties>
 
@@ -1727,6 +1728,9 @@
                     </execution>
                 </executions>
                 <configuration>
+                    <skipUpdateProjectLicense>${skip.license.process}</skipUpdateProjectLicense>
+                    <skipAggregateDownloadLicenses>${skip.license.process}</skipAggregateDownloadLicenses>
+                    <skipAggregateAddThirdParty>${skip.license.process}</skipAggregateAddThirdParty>
                     <licenseName>eupl-1.2</licenseName>
                     <licenseResolver>${project.baseUri}license</licenseResolver>
                     <organizationName>European Commission</organizationName>
@@ -1931,6 +1935,7 @@
                             <goal>run</goal>
                         </goals>
                         <configuration>
+                            <skip>${skip.license.process}</skip>
                             <target>
                                 <echo message="Normalizing generated THIRD-PARTY.txt to LF"/>
                                 <fixcrlf srcdir="${project.build.directory}/generated-sources/license"
@@ -2165,6 +2170,7 @@
             <!-- When this profile is active, skip the file update and compare instead -->
             <properties>
                 <skip.license.copy>true</skip.license.copy>
+                <skip.license.process>false</skip.license.process>
             </properties>
             <build>
                 <plugins>
@@ -2272,6 +2278,7 @@
             <!-- When this profile is active, generated files overwrite the root license files -->
             <properties>
                 <skip.license.copy>false</skip.license.copy>
+                <skip.license.process>false</skip.license.process>
             </properties>
             <build>
                 <plugins>
@@ -2304,6 +2311,62 @@
                                 </configuration>
                             </execution>
                         </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>xml-maven-plugin</artifactId>
+                        <version>1.1.0</version>
+                        <inherited>false</inherited>
+                        <executions>
+                            <execution>
+                                <phase>process-resources</phase>
+                                <goals>
+                                    <goal>transform</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                        <configuration>
+                            <catalogHandling>local</catalogHandling>
+                            <transformationSets>
+                                <transformationSet>
+                                    <dir>target/generated-resources/</dir>
+                                    <includes>
+                                        <include>licenses.xml</include>
+                                    </includes>
+                                    <stylesheet>license/config/license.xsl</stylesheet>
+                                    <outputDir>./</outputDir>
+
+                                    <fileMappers>
+                                        <fileMapper
+                                                implementation="org.codehaus.plexus.components.io.filemappers.RegExpFileMapper">
+                                            <pattern>licenses.xml</pattern>
+                                            <replacement>Notice.md</replacement>
+                                        </fileMapper>
+                                    </fileMappers>
+                                    <parameters>
+                                        <parameter>
+                                            <!-- This is external stylesheet parameter set in pom.xml plugin configuration
+                                            to include the licenses in the notice file. The value of this parameter is a
+                                            comma separated list of licenses as exampled: Apache-2.0,MIT.
+                                            Make sure to include the license files in the license/third-party-licenses/${license}.txt
+                                            -->
+                                            <name>IncludeLicenses</name>
+                                            <value>
+                                                Apache-2.0,BCL,CDDL+GPLv2,CDDL+GPLv2-with-classpath-exception,CDDL-1.0,EDL-1.0,EPL-1.0,EPL-2.0,GPL-2.0-or-later,LGPL-2.1+,LGPL-3.0,MIT,MPL-1.1,MPL-2.0,Plexus,WTFPL
+                                            </value>
+                                        </parameter>
+                                    </parameters>
+                                </transformationSet>
+                            </transformationSets>
+                        </configuration>
+                        <dependencies>
+                            <!-- Enable XSLT 2.0 with this dependency -->
+                            <dependency>
+                                <groupId>net.sf.saxon</groupId>
+                                <artifactId>Saxon-HE</artifactId>
+                                <version>12.4</version>
+                            </dependency>
+                        </dependencies>
                     </plugin>
                     <plugin>
                         <artifactId>maven-antrun-plugin</artifactId>

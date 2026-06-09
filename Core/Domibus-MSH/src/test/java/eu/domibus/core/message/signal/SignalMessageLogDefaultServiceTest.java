@@ -28,7 +28,7 @@ import static org.mockito.Mockito.verify;
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16641")
+@Disabled("EDELIVERY-16821")
 @SuppressWarnings("DataFlowIssue")
 class SignalMessageLogDefaultServiceTest {
 

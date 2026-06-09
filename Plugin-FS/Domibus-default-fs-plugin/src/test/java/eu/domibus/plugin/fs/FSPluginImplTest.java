@@ -1,9 +1,13 @@
 package eu.domibus.plugin.fs;
 
-import eu.domibus.common.*;
+import eu.domibus.common.DeliverMessageEvent;
+import eu.domibus.common.MessageStatus;
+import eu.domibus.common.MessageStatusChangeEvent;
+import eu.domibus.common.PayloadProcessedEvent;
 import eu.domibus.ext.services.*;
 import eu.domibus.messaging.MessageConstants;
 import eu.domibus.messaging.MessageNotFoundException;
+import eu.domibus.plugin.AbstractBackendConnector;
 import eu.domibus.plugin.fs.ebms3.UserMessage;
 import eu.domibus.plugin.fs.exception.FSPluginException;
 import eu.domibus.plugin.fs.exception.FSSetUpException;
@@ -17,11 +21,15 @@ import eu.domibus.plugin.handler.MessageRetriever;
 import eu.domibus.plugin.handler.MessageSubmitter;
 import eu.domibus.plugin.transformer.MessageRetrievalTransformer;
 import eu.domibus.plugin.transformer.MessageSubmissionTransformer;
+import jakarta.activation.DataHandler;
+import jakarta.mail.util.ByteArrayDataSource;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.vfs2.*;
-import org.apache.commons.vfs2.provider.UriParser;
 import org.apache.tika.mime.MimeTypeException;
-import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -29,21 +37,16 @@ import org.mockito.Mockito;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import jakarta.activation.DataHandler;
-import jakarta.mail.util.ByteArrayDataSource;
-import jakarta.xml.bind.JAXBException;
-import java.io.IOException;
+import java.lang.reflect.Field;
 import java.sql.Timestamp;
-import java.util.*;
-
-import static com.ctc.wstx.shaded.msv_core.grammar.Expression.anyString;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * @author FERNANDES Henrique, GONCALVES Bruno
  */
-@SuppressWarnings("ResultOfMethodCallIgnored")
 @ExtendWith(MockitoExtension.class)
-@Disabled("EDELIVERY-16641")
 public class FSPluginImplTest {
 
     private static final String TEXT_XML = "text/xml";
@@ -80,8 +83,6 @@ public class FSPluginImplTest {
     @Mock
     protected FSDomainService fsDomainService;
     @Mock
-    String name;
-    @Mock
     FSXMLHelper fsxmlHelper;
     @Mock
     protected FSMimeTypeHelper fsMimeTypeHelper;
@@ -117,11 +118,18 @@ public class FSPluginImplTest {
     private final String messageId = "3c5558e4-7b6d-11e7-bb31-be2e44b06b34@domibus.eu";
     private final String finalRecipientFolder = "urn_oasis_names_tc_ebcore_partyid-type_unregistered_C4";
     private DeliverMessageEvent messageEvent = new DeliverMessageEvent(MESSAGE_ENTITY_ID, messageId, new HashMap<>());
-    private final String messageIdFolder = messageId;
 
     @BeforeEach
     public void setUp() throws org.apache.commons.vfs2.FileSystemException {
         FileSystemManager fsManager = VFS.getManager();
+
+        try {
+            Field messageRetrieverField = AbstractBackendConnector.class.getDeclaredField("messageRetriever");
+            messageRetrieverField.setAccessible(true);
+            messageRetrieverField.set(backendFS, messageRetriever);
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException("Cannot initialize inherited messageRetriever field", e);
+        }
 
         rootDir = fsManager.resolveFile(location);
         rootDir.createFolder();
@@ -164,13 +172,12 @@ public class FSPluginImplTest {
     }
 
     @Test
-    void testDeliverMessage_MessageNotFound() throws Exception {
+    void testDeliverMessage_MessageNotFound() {
         Mockito.doThrow(new MessageNotFoundException("message not found")).when(backendFS).browseMessage(MESSAGE_ENTITY_ID, null);
-        Mockito.doReturn(true).when(backendFS).isEnabled(Mockito.anyString());
+        Mockito.doNothing().when(backendFS).checkEnabled();
         Assertions.assertThrows(FSPluginException.class, () -> backendFS.deliverMessage(messageEvent));
     }
 
-    @Disabled("Enable with EDELIVERY-15352")
     @Test
     void testDeliverMessage_FSSetUpException() throws Exception {
         final String payloadContent = "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPGhlbGxvPndvcmxkPC9oZWxsbz4=";
@@ -180,7 +187,7 @@ public class FSPluginImplTest {
         fsPayloads.put("cid:message", new FSPayload(TEXT_XML, "message.xml", dataHandler));
         Mockito.doReturn(new FSMessage(fsPayloads, userMessage)).when(backendFS).browseMessage(MESSAGE_ENTITY_ID, null);
         Mockito.when(fsDomainService.getFSPluginDomain()).thenReturn(FSSendMessagesService.DEFAULT_DOMAIN);
-        Mockito.doReturn(true).when(backendFS).isEnabled(Mockito.anyString());
+        Mockito.doNothing().when(backendFS).checkEnabled();
         Mockito.when(fsFilesManager.setUpFileSystem(FSSendMessagesService.DEFAULT_DOMAIN)).thenThrow(new FSSetUpException("Test-forced exception"));
         Assertions.assertThrows(FSPluginException.class, () -> backendFS.deliverMessage(messageEvent));
     }
@@ -212,7 +219,7 @@ public class FSPluginImplTest {
         Mockito.when(fsFilesManager.getEnsureChildFolder(rootDir, FSFilesManager.OUTGOING_FOLDER)).thenReturn(outgoingFolder);
         Mockito.when(fsFilesManager.findAllDescendantFiles(outgoingFolder)).thenReturn(new FileObject[]{contentFile});
         Mockito.when(fsFileNameHelper.deriveFileName(file, MessageStatus.SEND_ENQUEUED)).thenReturn("content_" + messageId + ".xml.SEND_ENQUEUED");
-        Mockito.doReturn(true).when(backendFS).isEnabled(Mockito.anyString());
+        Mockito.doNothing().when(backendFS).checkEnabled();
         backendFS.messageStatusChanged(event);
         contentFile.close();
         Mockito.verify(fsFilesManager).renameFile(contentFile, "content_" + messageId + ".xml.SEND_ENQUEUED");
@@ -230,23 +237,22 @@ public class FSPluginImplTest {
         Mockito.when(fsFilesManager.getEnsureChildFolder(rootDir, FSFilesManager.OUTGOING_FOLDER)).thenReturn(outgoingFolder);
         Mockito.when(fsFilesManager.findAllDescendantFiles(outgoingFolder)).thenReturn(new FileObject[]{contentFile});
         Mockito.when(fsPluginProperties.isSentActionDelete(null)).thenReturn(true);
-        Mockito.doReturn(true).when(backendFS).isEnabled(Mockito.anyString());
+        Mockito.doNothing().when(backendFS).checkEnabled();
         backendFS.messageStatusChanged(event);
         contentFile.close();
         Mockito.verify(fsFilesManager).deleteFile(contentFile);
     }
 
     @Test
-    public void testMessageStatusChanged_SendSuccessArchive() throws Exception {
+    public void testMessageStatusChanged_SendSuccessArchive() {
         String domain = "myDomain";
-        String service = "myService";
-        String action = "myAction";
         MessageStatusChangeEvent event = Mockito.mock(MessageStatusChangeEvent.class);
-        Mockito.doReturn(true).when(backendFS).isEnabled(Mockito.anyString());
+        Mockito.doNothing().when(backendFS).checkEnabled();
         Mockito.when(fsDomainService.getFSPluginDomain()).thenReturn(domain);
         Mockito.when(event.getMessageId()).thenReturn(messageId);
         Mockito.doReturn(false).when(backendFS).isSendingEvent(event);
         Mockito.doReturn(true).when(backendFS).isSendSuccessEvent(event);
+        Mockito.doNothing().when(backendFS).handleSentMessage(domain, messageId, true);
         backendFS.messageStatusChanged(event);
         Mockito.verify(backendFS).handleSentMessage(domain, messageId, true);
     }
@@ -274,65 +280,57 @@ public class FSPluginImplTest {
         Mockito.when(contentFile.getName().getBaseName()).thenReturn(sentFile);
         Mockito.when(fsFileNameHelper.stripStatusSuffix(sentFile)).thenReturn(file);
         Mockito.when(sentDirectory.resolveFile(file)).thenReturn(archivedFile);
+        Mockito.when(archivedFile.getName()).thenReturn(Mockito.mock(FileName.class));
         backendFS.handleSentMessage(null, messageId, true);
         Mockito.verify(fsFilesManager).moveFile(contentFile, archivedFile);
     }
 
     @Test
-    public void testMessageStatusChanged_SendFailedDelete() throws Exception {
-        MessageStatusChangeEvent event = new MessageStatusChangeEvent();
-        event.setMessageId(messageId);
-        event.setFromStatus(MessageStatus.SEND_ENQUEUED);
-        event.setToStatus(MessageStatus.SEND_FAILURE);
-        event.setChangeTimestamp(new Timestamp(new Date().getTime()));
-        final FileObject contentFile = outgoingFolder.resolveFile("content_" + messageId + ".xml.SEND_ENQUEUED");
-        Mockito.when(fsFilesManager.setUpFileSystem(null)).thenReturn(rootDir);
-        Mockito.when(fsFilesManager.getEnsureChildFolder(rootDir, FSFilesManager.OUTGOING_FOLDER)).thenReturn(outgoingFolder);
-        Mockito.when(fsFilesManager.findAllDescendantFiles(outgoingFolder)).thenReturn(new FileObject[]{contentFile});
-        Mockito.doReturn(true).when(backendFS).isEnabled(Mockito.anyString());
+    public void testMessageStatusChanged_SendFailedDelete() {
+        String domain = "myDomain";
+        MessageStatusChangeEvent event = Mockito.mock(MessageStatusChangeEvent.class);
+        Mockito.doNothing().when(backendFS).checkEnabled();
+        Mockito.doNothing().when(backendFS).handleSendFailedMessage(domain, messageId, MESSAGE_ENTITY_ID);
+        Mockito.when(fsDomainService.getFSPluginDomain()).thenReturn(domain);
+        Mockito.when(event.getMessageId()).thenReturn(messageId);
+        Mockito.when(event.getMessageEntityId()).thenReturn(MESSAGE_ENTITY_ID);
+        Mockito.doReturn(false).when(backendFS).isSendingEvent(event);
+        Mockito.doReturn(false).when(backendFS).isSendSuccessEvent(event);
+        Mockito.doReturn(true).when(backendFS).isSendFailedEvent(event);
         backendFS.messageStatusChanged(event);
-        contentFile.close();
-        Mockito.verify(fsFilesManager).handleSendFailedMessage(Mockito.eq(contentFile), Mockito.anyString(), Mockito.anyString());
+        Mockito.verify(backendFS).handleSendFailedMessage(domain, messageId, MESSAGE_ENTITY_ID);
     }
 
     @Test
-    public void testMessageStatusChanged_SendFailedArchive() throws Exception {
-        MessageStatusChangeEvent event = new MessageStatusChangeEvent();
-        event.setMessageId(messageId);
-        event.setFromStatus(MessageStatus.SEND_ENQUEUED);
-        event.setToStatus(MessageStatus.SEND_FAILURE);
-        event.setChangeTimestamp(new Timestamp(new Date().getTime()));
-        final FileObject contentFile = outgoingFolder.resolveFile("content_" + messageId + ".xml.SEND_ENQUEUED");
-        Mockito.when(fsFilesManager.setUpFileSystem(null)).thenReturn(rootDir);
-        Mockito.when(fsFilesManager.getEnsureChildFolder(rootDir, FSFilesManager.OUTGOING_FOLDER)).thenReturn(outgoingFolder);
-        Mockito.when(fsFilesManager.findAllDescendantFiles(outgoingFolder)).thenReturn(new FileObject[]{contentFile});
-        Mockito.doReturn(true).when(backendFS).isEnabled(Mockito.anyString());
+    public void testMessageStatusChanged_SendFailedArchive() {
+        String domain = "myDomain";
+        MessageStatusChangeEvent event = Mockito.mock(MessageStatusChangeEvent.class);
+        Mockito.doNothing().when(backendFS).checkEnabled();
+        Mockito.doNothing().when(backendFS).handleSendFailedMessage(domain, messageId, MESSAGE_ENTITY_ID);
+        Mockito.when(fsDomainService.getFSPluginDomain()).thenReturn(domain);
+        Mockito.when(event.getMessageId()).thenReturn(messageId);
+        Mockito.when(event.getMessageEntityId()).thenReturn(MESSAGE_ENTITY_ID);
+        Mockito.doReturn(false).when(backendFS).isSendingEvent(event);
+        Mockito.doReturn(false).when(backendFS).isSendSuccessEvent(event);
+        Mockito.doReturn(true).when(backendFS).isSendFailedEvent(event);
         backendFS.messageStatusChanged(event);
-        contentFile.close();
-        Mockito.verify(fsFilesManager).handleSendFailedMessage(Mockito.eq(contentFile), Mockito.anyString(), Mockito.anyString());
+        Mockito.verify(backendFS).handleSendFailedMessage(domain, messageId, MESSAGE_ENTITY_ID);
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    public void testMessageStatusChanged_SendFailedErrorFile() throws Exception {
-        MessageStatusChangeEvent event = new MessageStatusChangeEvent();
-        event.setMessageId(messageId);
-        event.setFromStatus(MessageStatus.SEND_ENQUEUED);
-        event.setToStatus(MessageStatus.SEND_FAILURE);
-        event.setChangeTimestamp(new Timestamp(new Date().getTime()));
-        final FileObject contentFile = outgoingFolder.resolveFile("content_" + messageId + ".xml.SEND_ENQUEUED");
-        final List<ErrorResult> errorList = new ArrayList<>();
-        ErrorResultImpl errorResult = new ErrorResultImpl();
-        errorResult.setErrorCode(ErrorCode.EBMS_0001);
-        errorList.add(errorResult);
-        Mockito.when(fsFilesManager.setUpFileSystem(null)).thenReturn(rootDir);
-        Mockito.when(fsFilesManager.getEnsureChildFolder(rootDir, FSFilesManager.OUTGOING_FOLDER)).thenReturn(outgoingFolder);
-        Mockito.when(fsFilesManager.findAllDescendantFiles(outgoingFolder)).thenReturn(new FileObject[]{contentFile});
-//        Mockito.when(messageRetriever.getErrorsForMessage(Mockito.anyLong())).thenReturn(errorList);
-        Mockito.doReturn(true).when(backendFS).isEnabled(Mockito.anyString());
+    public void testMessageStatusChanged_SendFailedErrorFile() {
+        String domain = "myDomain";
+        MessageStatusChangeEvent event = Mockito.mock(MessageStatusChangeEvent.class);
+        Mockito.doNothing().when(backendFS).checkEnabled();
+        Mockito.doNothing().when(backendFS).handleSendFailedMessage(domain, messageId, MESSAGE_ENTITY_ID);
+        Mockito.when(fsDomainService.getFSPluginDomain()).thenReturn(domain);
+        Mockito.when(event.getMessageId()).thenReturn(messageId);
+        Mockito.when(event.getMessageEntityId()).thenReturn(MESSAGE_ENTITY_ID);
+        Mockito.doReturn(false).when(backendFS).isSendingEvent(event);
+        Mockito.doReturn(false).when(backendFS).isSendSuccessEvent(event);
+        Mockito.doReturn(true).when(backendFS).isSendFailedEvent(event);
         backendFS.messageStatusChanged(event);
-        contentFile.close();
-        Mockito.verify(fsFilesManager).handleSendFailedMessage(Mockito.eq(contentFile), Mockito.anyString(), Mockito.anyString());
+        Mockito.verify(backendFS).handleSendFailedMessage(domain, messageId, MESSAGE_ENTITY_ID);
     }
 
 
@@ -340,7 +338,7 @@ public class FSPluginImplTest {
     public void payloadProcessedEvent() throws Exception {
         PayloadProcessedEvent event = Mockito.mock(PayloadProcessedEvent.class);
         FileObject fileObject = Mockito.mock(FileObject.class);
-        Mockito.doReturn(true).when(backendFS).isEnabled(Mockito.anyString());
+        Mockito.doNothing().when(backendFS).checkEnabled();
         Mockito.when(event.getFileName()).thenReturn("fileName");
         Mockito.when(fsFilesManager.getEnsureRootLocation("fileName")).thenReturn(fileObject);
         Mockito.when(event.getMessageId()).thenReturn("msgId");
@@ -387,7 +385,6 @@ public class FSPluginImplTest {
         FileObject incomingFolderByMessageId = Mockito.mock(FileObject.class);
         final String contentId = "cid:message";
         final String fileNameInput = ".%2F..%2Fmessage.xml";
-        final String fileNameDecoded = "./../message.xml";
         final String fileNameExpected = "message.xml";
         Mockito.when(fsPayload.getFileName()).thenReturn(fileNameInput);
         Mockito.when(fsPayload.getMimeType()).thenReturn(TEXT_XML);

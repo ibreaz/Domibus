@@ -71,7 +71,7 @@ public class UserPersistenceServiceImplTest {
     private UserPersistenceServiceImpl userPersistenceService;
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void updateUsersTest() {
         eu.domibus.api.user.User addedUser = new eu.domibus.api.user.User() {{
             setUserName("addedUserName");
@@ -151,7 +151,7 @@ public class UserPersistenceServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void insertNewUsersMultiTenantTest() {
         eu.domibus.api.user.User addedUser = new eu.domibus.api.user.User() {{
             setUserName("addedUserName");
@@ -176,7 +176,7 @@ public class UserPersistenceServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void insertNewSuperUsersMultiTenantTest() {
         eu.domibus.api.user.User addedUser = new eu.domibus.api.user.User() {{
             setUserName("super1");
@@ -203,7 +203,7 @@ public class UserPersistenceServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void deleteUsersMultiTenantTest() {
         eu.domibus.api.user.User deletedUser = new eu.domibus.api.user.User() {{
             setUserName("deletedUserName");
@@ -227,7 +227,7 @@ public class UserPersistenceServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void updatedUsersMultiTenantTest() {
         eu.domibus.api.user.User modifiedUser = new eu.domibus.api.user.User() {{
             setUserName("modifiedUserName");
@@ -251,7 +251,7 @@ public class UserPersistenceServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void internalUpdateUsersTest() {
         final User userEntity = new User() {{
             setActive(false);
@@ -317,7 +317,7 @@ public class UserPersistenceServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void updateRolesIfNecessaryTest() {
         final User existing = spy(new User() {{
             setUserName("user1");
@@ -341,7 +341,7 @@ public class UserPersistenceServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void filterModifiedUsersTest() {
         eu.domibus.api.user.User user1 = mock(eu.domibus.api.user.User.class);
         List<eu.domibus.api.user.User> users = new ArrayList<>();

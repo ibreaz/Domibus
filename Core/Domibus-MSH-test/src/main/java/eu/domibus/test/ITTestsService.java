@@ -552,7 +552,7 @@ public class ITTestsService {
         UserMessage userMessage = new UserMessage();
         userMessage.setMessageId(msgId);
         userMessage.setConversationId("conversation-" + msgId);
-        userMessage.setMshRole(mshRoleDao.findOrCreate(toApiMshRole(mshRole)));
+        userMessage.setMshRole(mshRoleDao.findByValue(toApiMshRole(mshRole)));
 
         if (StringUtils.isNotBlank(originalSender) || StringUtils.isNotBlank(finalRecipient)) {
             MessageProperty messageProperty1 = messagePropertyDao.findOrCreateProperty("originalSender", originalSender, "");
@@ -577,8 +577,8 @@ public class ITTestsService {
         userMessageDao.create(userMessage);
 
         UserMessageLog userMessageLog = new UserMessageLog();
-        userMessageLog.setMshRole(mshRoleDao.findOrCreate(toApiMshRole(mshRole)));
-        userMessageLog.setMessageStatus(messageStatusDao.findOrCreate(toApiMessageStatus(messageStatus)));
+        userMessageLog.setMshRole(mshRoleDao.findByValue(toApiMshRole(mshRole)));
+        userMessageLog.setMessageStatus(messageStatusDao.findByValue(toApiMessageStatus(messageStatus)));
         userMessageLog.setBackend(TestService.BACKEND_NAME);
         userMessageLog.setAutoSendIfComplete(true);
         if (messageStatus == eu.domibus.common.MessageStatus.SEND_FAILURE) {
@@ -586,7 +586,7 @@ public class ITTestsService {
         }
         userMessageLog.setProcessingType(ProcessingType.PUSH);
         setUserMessageLogDates(userMessageLog, received, archivedAndExported);
-        userMessageLog.setNotificationStatus(notificationStatusDao.findOrCreate(NotificationStatus.NOTIFIED));
+        userMessageLog.setNotificationStatus(notificationStatusDao.findByValue(NotificationStatus.NOTIFIED));
         userMessageLog.setUserMessage(userMessage);
         userMessageLogDao.create(userMessageLog);
 
@@ -628,7 +628,7 @@ public class ITTestsService {
 
     @Transactional
     public MSHRoleEntity getMshRole(eu.domibus.common.MSHRole mshRole) {
-        return mshRoleDao.findOrCreate(toApiMshRole(mshRole));
+        return mshRoleDao.findByValue(toApiMshRole(mshRole));
     }
 
     @Transactional

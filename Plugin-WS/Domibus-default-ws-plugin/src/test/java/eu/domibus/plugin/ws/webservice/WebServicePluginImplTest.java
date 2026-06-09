@@ -122,7 +122,7 @@ public class WebServicePluginImplTest {
     @Mock Messaging ebMSHeaderInfo;
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void test_SubmitMessage_MessageIdHavingEmptySpaces() throws SubmitMessageFault {
         eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.UserMessage userMessage = Mockito.mock(eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.UserMessage.class);
         eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.MessageInfo messageInfo = Mockito.mock(eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.MessageInfo.class);
@@ -157,7 +157,7 @@ public class WebServicePluginImplTest {
     @Mock MessageRetriever messageRetriever;
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void cleansTheMessageIdentifierBeforeRetrievingTheStatusOfAMessageByItsIdentifier() throws StatusFault, MessageNotFoundException {
         Mockito.when(messageExtService.cleanMessageIdentifier(MESSAGE_ID)).thenReturn(MESSAGE_ID);
         Mockito.when(statusRequest.getMessageID()).thenReturn(MESSAGE_ID);

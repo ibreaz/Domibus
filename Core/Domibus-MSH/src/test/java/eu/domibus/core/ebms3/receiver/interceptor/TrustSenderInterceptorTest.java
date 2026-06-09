@@ -1,42 +1,28 @@
 package eu.domibus.core.ebms3.receiver.interceptor;
 
 import eu.domibus.api.pki.CertificateService;
-import eu.domibus.api.spring.SpringContextProvider;
 import eu.domibus.core.crypto.Wss4JMultiDomainCryptoProvider;
 import eu.domibus.core.ebms3.receiver.token.BinarySecurityTokenReference;
 import eu.domibus.core.ebms3.receiver.token.TokenReferenceExtractor;
 import eu.domibus.core.ebms3.sender.interceptor.SoapInterceptorTest;
-import eu.domibus.logging.DomibusLogger;
-import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.test.common.PKIUtil;
 import eu.domibus.test.common.SoapSampleUtil;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.Mockito;
-import org.mockito.junit.jupiter.MockitoExtension;
-
-import static eu.domibus.core.ebms3.receiver.interceptor.TrustSenderInterceptor.X_509_V_3;
-import static org.mockito.Mockito.*;
-
 import org.apache.cxf.binding.soap.SoapMessage;
-import org.apache.wss4j.common.ext.WSSecurityException;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 
 import jakarta.xml.bind.JAXBContext;
-import javax.xml.parsers.ParserConfigurationException;
 import jakarta.xml.soap.SOAPException;
-import javax.xml.stream.XMLStreamException;
 import java.io.IOException;
 import java.math.BigInteger;
-import java.net.URISyntaxException;
-import java.security.NoSuchProviderException;
 import java.security.cert.Certificate;
-import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
@@ -46,6 +32,8 @@ import java.util.List;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONRECEIVING;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SENDER_TRUST_VALIDATION_ONRECEIVING;
+import static eu.domibus.core.ebms3.receiver.interceptor.TrustSenderInterceptor.X_509_V_3;
+import static org.mockito.Mockito.*;
 
 /**
  * @author idragusa
@@ -73,7 +61,7 @@ public class TrustSenderInterceptorTest extends SoapInterceptorTest {
     PKIUtil pkiUtil = new PKIUtil();
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void testHandleMessageBinaryToken() throws Exception {
         Document doc = readDocument("dataset/as4/SoapRequestBinaryToken.xml");
         Element securityHeader = mock(Element.class);
@@ -102,7 +90,7 @@ public class TrustSenderInterceptorTest extends SoapInterceptorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void testSenderTrustNoSenderVerification() throws Exception {
         Document doc = readDocument("dataset/as4/SoapRequestBinaryToken.xml");
         Element securityHeader = mock(Element.class);
@@ -118,7 +106,7 @@ public class TrustSenderInterceptorTest extends SoapInterceptorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void testGetCertificateFromBinarySecurityTokenX509v3() throws Exception {
         BinarySecurityTokenReference binarySecurityTokenReference = mock(BinarySecurityTokenReference.class);
         when(binarySecurityTokenReference.getUri()).thenReturn("#X509-9973d6a2-7819-4de2-a3d2-1bbdb2506df8");

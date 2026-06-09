@@ -53,7 +53,7 @@ public class ActivateSuspendedSuperUsersJobTest {
     protected AuthUtils authUtils;
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void executeJob(@Mock JobExecutionContext context) {
 
         activateSuspendedSuperUsersJob.executeJob(context);

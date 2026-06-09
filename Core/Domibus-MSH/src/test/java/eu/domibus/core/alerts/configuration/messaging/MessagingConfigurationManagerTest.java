@@ -5,10 +5,8 @@ import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.alerts.configuration.common.AlertConfigurationService;
-import eu.domibus.core.alerts.configuration.common.ConfigurationReader;
 import eu.domibus.core.alerts.model.common.AlertType;
 import eu.domibus.core.alerts.model.service.ConfigurationLoader;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -23,7 +21,7 @@ import java.util.List;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
@@ -48,21 +46,6 @@ public class MessagingConfigurationManagerTest {
     public void getAlertType() {
         AlertType res = configurationManager.getAlertType();
         assertEquals(res, AlertType.MSG_STATUS_CHANGED);
-    }
-
-    @Test
-    @Disabled("EDELIVERY-16641")
-    public void getConfiguration(@Mock MessagingModuleConfiguration configuration) {
-        when(loader.getConfiguration(any(ConfigurationReader.class))).thenReturn(configuration);
-        MessagingModuleConfiguration res = configurationManager.getConfiguration();
-        assertEquals(res, configuration);
-    }
-
-    @Test
-    @Disabled("EDELIVERY-16641")
-    public void reset() {
-        configurationManager.reset();
-        verify(loader).resetConfiguration();
     }
 
     @Test

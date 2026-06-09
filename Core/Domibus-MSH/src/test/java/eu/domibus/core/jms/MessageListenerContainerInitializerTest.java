@@ -62,35 +62,6 @@ public class MessageListenerContainerInitializerTest {
     MessageListenerContainerInitializer messageListenerContainerInitializer;
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    public void createSendMessageListenerContainers(@Mock Domain domain,
-            @Mock UserMessagePriorityConfiguration userMessagePriorityConfiguration) {
-        List<UserMessagePriorityConfiguration> configuredPrioritiesWithConcurrency = new ArrayList<>();
-        configuredPrioritiesWithConcurrency.add(userMessagePriorityConfiguration);
-
-        Integer priority = 4;
-        String selector = "my selector";
-        String defaultSelector = "my default selector";
-        String ruleName = "rule1";
-        String concurrencyProperty = "dispatcher.rule";
-        List<Integer> configuredPriorities = new ArrayList<>();
-        configuredPriorities.add(priority);
-        when(userMessagePriorityService.getConfiguredRulesWithConcurrency(domain)).thenReturn(configuredPrioritiesWithConcurrency);
-        when(userMessagePriorityConfiguration.getPriority()).thenReturn(4);
-        when(messageListenerContainerInitializer.getSelectorForPriority(priority)).thenReturn(selector);
-        when(userMessagePriorityConfiguration.getRuleName()).thenReturn(ruleName);
-        when(userMessagePriorityConfiguration.getConcurrencyPropertyName()).thenReturn(concurrencyProperty);
-        when(messageListenerContainerInitializer.getPriorities(configuredPrioritiesWithConcurrency)).thenReturn(configuredPriorities);
-        when(messageListenerContainerInitializer.getSelectorForDefaultDispatcher(configuredPriorities)).thenReturn(defaultSelector);
-
-        messageListenerContainerInitializer.createSendMessageListenerContainers(domain);
-        verify(messageListenerContainerInitializer).createMessageListenersWithPriority(domain, ruleName + "dispatcher", selector, concurrencyProperty);
-        verify(messageListenerContainerInitializer).createMessageListenersWithPriority(domain, "dispatchContainer", defaultSelector, DOMIBUS_DISPATCHER_CONCURENCY);
-
-        verify(messageListenerContainerInitializer).createMessageListenersWithPriority(any(Domain.class), anyString(), anyString(), anyString());
-    }
-
-    @Test
     public void getSelectorForPriority() {
         String selectorForPriority = messageListenerContainerInitializer.getSelectorForPriority(5);
         assertEquals("JMSPriority=5", selectorForPriority);

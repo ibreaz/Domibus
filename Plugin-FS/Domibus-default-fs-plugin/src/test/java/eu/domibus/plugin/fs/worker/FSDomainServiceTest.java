@@ -6,7 +6,6 @@ import eu.domibus.ext.services.DomainExtService;
 import eu.domibus.ext.services.DomibusPropertyExtService;
 import eu.domibus.plugin.fs.property.FSPluginProperties;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -15,7 +14,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
-import static eu.domibus.plugin.fs.worker.FSSendMessagesService.DEFAULT_DOMAIN;
 import static org.mockito.Mockito.*;
 
 /**
@@ -41,17 +39,10 @@ public class FSDomainServiceTest {
     FSDomainService fsDomainService;
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    public void testGetFSPluginDomainNonMultitenanncy() {
-
-        final String fsPluginDomain = fsDomainService.getFSPluginDomain();
-        Assertions.assertEquals(FSSendMessagesService.DEFAULT_DOMAIN, fsPluginDomain);
-    }
-
-    @Test
-    @Disabled("EDELIVERY-16641")
-    public void testGetFSPluginDomainMultitenanncy() {
+    public void testGetFSPluginDomain() {
         final String mydomain = "mydomain";
+
+        when(domainContextExtService.getCurrentDomain()).thenReturn(new DomainDTO(mydomain, mydomain));
 
         final String fsPluginDomain = fsDomainService.getFSPluginDomain();
         Assertions.assertEquals(mydomain, fsPluginDomain);

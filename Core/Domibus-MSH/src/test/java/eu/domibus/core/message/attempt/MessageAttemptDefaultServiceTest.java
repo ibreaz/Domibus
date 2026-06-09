@@ -44,7 +44,7 @@ class MessageAttemptDefaultServiceTest {
     UserMessageDao userMessageDao;
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     void testGetAttemptsHistory() {
         final String messageId = "1";
         List<MessageAttemptEntity> entities = new ArrayList<>();
@@ -55,7 +55,7 @@ class MessageAttemptDefaultServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     void testCreate(@Mock final MessageAttemptEntity entity, @Mock final MessageAttempt attempt) {
 
         when(messageAttemptDefaultService.isMessageAttemptAuditDisabled()).thenReturn(false);

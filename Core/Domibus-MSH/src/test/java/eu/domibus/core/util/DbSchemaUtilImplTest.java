@@ -202,7 +202,7 @@ public class DbSchemaUtilImplTest {
 
     @SuppressWarnings("MismatchedQueryAndUpdateOfCollection")
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void getDatabaseSchemaWhenItIsAlreadyCached() {
         Domain defaultDomain = DomainService.DEFAULT_DOMAIN;
         dbSchemaUtilImpl.domainSchemas = domainSchemas;
@@ -216,7 +216,7 @@ public class DbSchemaUtilImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    @Disabled("EDELIVERY-16821")
     public void getDatabaseSchema() {
         Domain defaultDomain = DomainService.DEFAULT_DOMAIN;
         dbSchemaUtilImpl.domainSchemas = new HashMap<>();

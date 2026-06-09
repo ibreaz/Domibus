@@ -1,16 +1,23 @@
 package eu.domibus.core.plugin.handler;
 
+import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
+import com.github.tomakehurst.wiremock.junit5.WireMockTest;
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.model.*;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pki.KeystorePersistenceInfo;
 import eu.domibus.api.pki.KeystorePersistenceService;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.pki.SecurityProfileService;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
+import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.common.MessageEvent;
 import eu.domibus.common.MessageSendSuccessEvent;
 import eu.domibus.common.NotificationType;
 import eu.domibus.common.PayloadSubmittedEvent;
+import eu.domibus.common.model.configuration.Reliability;
+import eu.domibus.core.ebms3.sender.ResponseResult;
+import eu.domibus.core.ebms3.sender.client.DispatchClientProvider;
+import eu.domibus.core.ebms3.sender.client.MSHDispatcher;
 import eu.domibus.core.message.MessagesLogServiceImpl;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.reliability.ReliabilityChecker;
@@ -22,6 +29,7 @@ import eu.domibus.plugin.handler.MessageSubmitter;
 import eu.domibus.test.common.BackendConnectorMock;
 import eu.domibus.test.common.SubmissionUtil;
 import eu.domibus.test.common.pkcs11.MockPkcs11Provider;
+import jakarta.xml.soap.SOAPMessage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,28 +37,22 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.util.ReflectionTestUtils;
 
-import java.util.*;
+import java.util.Collections;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.UUID;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static eu.domibus.test.common.SubmissionUtil.DOMIBUS_BLUE;
 import static eu.domibus.test.common.SubmissionUtil.DOMIBUS_RED;
 import static org.junit.jupiter.api.Assertions.*;
-import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
-
-import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
-import com.github.tomakehurst.wiremock.junit5.WireMockTest;
-import eu.domibus.api.pki.SecurityProfileService;
-import eu.domibus.common.model.configuration.Reliability;
-import eu.domibus.core.ebms3.sender.ResponseResult;
-import eu.domibus.core.ebms3.sender.client.DispatchClientProvider;
-import eu.domibus.core.ebms3.sender.client.MSHDispatcher;
-import jakarta.xml.soap.SOAPMessage;
-import org.springframework.test.util.ReflectionTestUtils;
 
 @TestPropertySource(properties = {
         //global HSM properties
@@ -73,7 +75,6 @@ import org.springframework.test.util.ReflectionTestUtils;
         "default.domibus.security.key.private.alias=blue_gw"
 })
 @WireMockTest
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class MessageSubmitterHsmIT extends AbstractTomcatTestIT {
 
     static {

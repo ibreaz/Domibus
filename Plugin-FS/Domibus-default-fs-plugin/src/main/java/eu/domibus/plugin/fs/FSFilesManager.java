@@ -97,12 +97,12 @@ public class FSFilesManager {
     }
 
     public FileObject getEnsureChildFolder(FileObject rootDir, String folderName) {
-        if(folderName == null) {
+        if (folderName == null) {
             return rootDir;
         }
         try {
             checkRootDirExists(rootDir);
-            FileObject outgoingDir = rootDir.resolveFile(folderName);
+            FileObject outgoingDir = rootDir.resolveFile(folderName, NameScope.DESCENDENT);
             if (!outgoingDir.exists()) {
                 outgoingDir.createFolder();
             } else {
@@ -129,7 +129,7 @@ public class FSFilesManager {
     }
 
     public FileObject resolveSibling(FileObject file, String siblingName) throws FileSystemException {
-        return file.resolveFile(PARENT_RELATIVE_PATH + siblingName);
+        return file.getParent().resolveFile(siblingName, NameScope.CHILD);
     }
 
     /**
@@ -266,7 +266,7 @@ public class FSFilesManager {
      * @param content   content
      */
     public void createFile(FileObject directory, String fileName, String content) throws IOException {
-        try (OutputStreamWriter fileOSW = new OutputStreamWriter(directory.resolveFile(fileName).getContent().getOutputStream())) {
+        try (OutputStreamWriter fileOSW = new OutputStreamWriter(directory.resolveFile(fileName, NameScope.DESCENDENT).getContent().getOutputStream())) {
             fileOSW.write(content);
         }
     }
@@ -337,7 +337,7 @@ public class FSFilesManager {
                 } else if (fsPluginProperties.isFailedActionArchive(domain)) {
                     // Archive
                     String archivedFileName = fsFileNameHelper.stripStatusSuffix(baseName);
-                    FileObject archivedFile = failedDirectory.resolveFile(archivedFileName);
+                    FileObject archivedFile = failedDirectory.resolveFile(archivedFileName, NameScope.CHILD);
                     moveFile(processableFile, archivedFile);
                     LOG.debug("Send failed message file [{}] was archived into [{}]", processableFile, archivedFile.getName().getURI());
                 }

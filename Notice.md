@@ -224,13 +224,6 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024
 
-***javax.activation:javax.activation-api:1.2.0*** 
-- License: CDDL+GPLv2-with-classpath-exception
-- Url: https://github.com/javaee/activation/blob/master/LICENSE.txt
-- File: license/third-party-licenses/CDDL+GPLv2-with-classpath-exception.txt
-- Copyright:
-  - Copyright (c) 2024 Oracle (http://www.oracle.com), Bill Shannon
-
 ***javax.annotation:javax.annotation-api:1.3.2*** 
 - License: CDDL+GPLv2-with-classpath-exception
 - Url: https://github.com/javaee/javax.annotation/blob/master/LICENSE
@@ -258,24 +251,6 @@ This product includes dynamically linked software developed by third parties whi
 - File: license/third-party-licenses/CDDL+GPLv2-with-classpath-exception.txt
 - Copyright:
   - Copyright (c) 2024, 
-
-***javax.persistence:javax.persistence-api:2.2*** 
-- License: EPL-1.0
-- Url: http://www.eclipse.org/legal/epl-v10.html
-- File: license/third-party-licenses/EPL-1.0.txt
-- Copyright:
-- License: EDL-1.0
-- Url: http://www.eclipse.org/org/documents/edl-v10.php
-- File: license/third-party-licenses/EDL-1.0.txt
-- Copyright:
-  - Copyright (c) 2024
-
-***javax.servlet:javax.servlet-api:4.0.1*** 
-- License: CDDL+GPLv2-with-classpath-exception
-- Url: https://oss.oracle.com/licenses/CDDL+GPL-1.1
-- File: license/third-party-licenses/CDDL+GPLv2-with-classpath-exception.txt
-- Copyright:
-  - Copyright (c) 2024 GlassFish Community (https://javaee.github.io), Ed Burns, Shing Wai Chan
 
 ***javax.validation:validation-api:2.0.1.Final*** 
 - License: Apache-2.0
@@ -327,13 +302,6 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024, Michael B. Allen
 
-***net.minidev:json-smart:2.6.0*** 
-- License: Apache-2.0
-- Url: http://www.apache.org/licenses/LICENSE-2.0.txt
-- File: license/third-party-licenses/Apache-2.0.txt
-- Copyright:
-  - Copyright (c) 2024 Chemouni Uriel (https://urielch.github.io/), Uriel Chemouni, Eitan Raviv, Zhangjian He
-
 ***net.ttddyy:datasource-proxy:1.7*** 
 - License: MIT
 - Url: http://www.opensource.org/licenses/MIT
@@ -341,35 +309,35 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024, Tadaya Tsuyukubo
 
-***org.apache.activemq:activemq-broker:5.19.6*** 
+***org.apache.activemq:activemq-broker:5.19.7*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2005 - 2024 The Apache Software Foundation (https://www.apache.org/)
 
-***org.apache.activemq:activemq-client:5.19.6*** 
+***org.apache.activemq:activemq-client:5.19.7*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2005 - 2024 The Apache Software Foundation (https://www.apache.org/)
 
-***org.apache.activemq:activemq-jaas:5.19.6*** 
+***org.apache.activemq:activemq-jaas:5.19.7*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2005 - 2024 The Apache Software Foundation (https://www.apache.org/)
 
-***org.apache.activemq:activemq-kahadb-store:5.19.6*** 
+***org.apache.activemq:activemq-kahadb-store:5.19.7*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2005 - 2024 The Apache Software Foundation (https://www.apache.org/)
 
-***org.apache.activemq:activemq-spring:5.19.6*** 
+***org.apache.activemq:activemq-spring:5.19.7*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
@@ -383,7 +351,7 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2001 - 2024 The Apache Software Foundation (https://www.apache.org/), Matt Benson, James Carman, Stephen Colebourne, Robert Burrell Donkin, Morgan Delagrange, Gary Gregory, Matthew Hawthorne, Dipanjan Laha, Geir Magnusson, Luc Maisonobe, Craig McClanahan, Thomas Neidhart, Adrian Nistor, Arun M. Thomas, Rodney Waldhoff, Henri Yandell, Rob Tompkins
 
-***org.apache.commons:commons-configuration2:2.14.0*** 
+***org.apache.commons:commons-configuration2:2.15.1*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
@@ -404,96 +372,68 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2002 - 2024 The Apache Software Foundation (https://www.apache.org/), Adam Murdoch, James Strachan, Mario Ivankovits, Rahul Akolkar, James Carman, Ralph Goers, Joerg Schaible, Gary Gregory, Bernd Eckenfels
 
-***org.apache.cxf:cxf-core:3.6.10*** 
+***org.apache.cxf:cxf-rt-bindings-soap:3.6.11*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
 
-***org.apache.cxf:cxf-rt-bindings-soap:3.6.10*** 
+***org.apache.cxf:cxf-rt-features-logging:3.6.11*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
 
-***org.apache.cxf:cxf-rt-features-logging:3.6.10*** 
+***org.apache.cxf:cxf-rt-frontend-jaxws:3.6.11*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
 
-***org.apache.cxf:cxf-rt-frontend-jaxws:3.6.10*** 
+***org.apache.cxf:cxf-rt-security:3.6.11*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
 
-***org.apache.cxf:cxf-rt-security:3.6.10*** 
+***org.apache.cxf:cxf-rt-transports-http:3.6.11*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
 
-***org.apache.cxf:cxf-rt-transports-http:3.6.10*** 
+***org.apache.cxf:cxf-rt-transports-local:3.6.11*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
 
-***org.apache.cxf:cxf-rt-transports-local:3.6.10*** 
+***org.apache.cxf:cxf-rt-ws-policy:3.6.11*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
 
-***org.apache.cxf:cxf-rt-ws-policy:3.6.10*** 
+***org.apache.cxf:cxf-rt-ws-security:3.6.11*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
 
-***org.apache.cxf:cxf-rt-ws-security:3.6.10*** 
+***org.apache.cxf:cxf-spring-boot-starter-jaxws:3.6.11*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
-
-***org.apache.cxf:cxf-spring-boot-starter-jaxws:3.6.10*** 
-- License: Apache-2.0
-- Url: https://www.apache.org/licenses/LICENSE-2.0.txt
-- File: license/third-party-licenses/Apache-2.0.txt
-- Copyright:
-  - Copyright (c) 2006 - 2024 The Apache Software Foundation (https://www.apache.org/), The Apache CXF Team
-
-***org.apache.geronimo.javamail:geronimo-javamail_1.4_mail:1.8.4*** 
-- License: Apache-2.0
-- Url: http://www.apache.org/licenses/LICENSE-2.0.txt
-- File: license/third-party-licenses/Apache-2.0.txt
-- Copyright:
-  - Copyright (c) 2003 - 2024 The Apache Software Foundation (http://www.apache.org)
-
-***org.apache.geronimo.specs:geronimo-jms_1.1_spec:1.1.1*** 
-- License: Apache-2.0
-- Url: http://www.apache.org/licenses/LICENSE-2.0.txt
-- File: license/third-party-licenses/Apache-2.0.txt
-- Copyright:
-  - Copyright (c) 2003 - 2024 Apache Software Foundation (http://www.apache.org)
-
-***org.apache.geronimo.specs:geronimo-jta_1.1_spec:1.1.1*** 
-- License: Apache-2.0
-- Url: http://www.apache.org/licenses/LICENSE-2.0.txt
-- File: license/third-party-licenses/Apache-2.0.txt
-- Copyright:
-  - Copyright (c) 2003 - 2024 Apache Software Foundation (http://www.apache.org)
 
 ***org.apache.httpcomponents:httpclient:4.5.14*** 
 - License: Apache-2.0
@@ -516,14 +456,14 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2007 - 2024 The Apache Software Foundation (http://www.apache.org), Rida Benjelloun, Mark Harwood, Ken Krugler, Chris A. Mattmann, Michael McCandless, Dave Meikle, Sami Siren, Nick Burch, Maxim Valyanskiy, Oleg Tikhonov, Ray Gauss II, Tyler Palsulich, Tim Allison, Konstantin Gribov, Tilman Hausherr, Jukka Zitting, Julien Nioche, Keith Bennett, Niall Pemberton
 
-***org.apache.tomcat.embed:tomcat-embed-core:9.0.117*** 
+***org.apache.tomcat.embed:tomcat-embed-core:9.0.118*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2024
 
-***org.apache.tomcat.embed:tomcat-embed-websocket:9.0.117*** 
+***org.apache.tomcat.embed:tomcat-embed-websocket:9.0.118*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
@@ -578,13 +518,6 @@ This product includes dynamically linked software developed by third parties whi
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2024 Apache Software Foundation (http://apache.org)
-
-***org.glassfish:javax.el:3.0.1-b12*** 
-- License: CDDL+GPLv2-with-classpath-exception
-- Url: https://glassfish.dev.java.net/nonav/public/CDDL+GPL.html
-- File: license/third-party-licenses/CDDL+GPLv2-with-classpath-exception.txt
-- Copyright:
-  - Copyright (c) 2024 GlassFish Community (http://glassfish.org), Kin-man Chung
 
 ***org.glassfish.main.javaee-api:javax.jws:3.1.2.2*** 
 - License: CDDL+GPLv2-with-classpath-exception
@@ -650,13 +583,6 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024 Shigeru Chiba, www.javassist.org (), Shigeru Chiba, Andrew Dinn, Kabir Khan, Scott Marlow
 
-***org.jmockit:jmockit:1.50*** 
-- License: MIT
-- Url: https://www.opensource.org/licenses/mit-license.php
-- File: license/third-party-licenses/MIT.txt
-- Copyright:
-  - Copyright (c) 2006 - 2024, Rogério Liesenfeld
-
 ***org.mapstruct:mapstruct:1.6.3*** 
 - License: Apache-2.0
 - Url: http://www.apache.org/licenses/LICENSE-2.0.txt
@@ -683,13 +609,6 @@ This product includes dynamically linked software developed by third parties whi
   - Copyright (c) 2024, 
 
 ***org.slf4j:jcl-over-slf4j:2.0.17*** 
-- License: Apache-2.0
-- Url: https://www.apache.org/licenses/LICENSE-2.0.txt
-- File: license/third-party-licenses/Apache-2.0.txt
-- Copyright:
-  - Copyright (c) 2005 - 2024 QOS.ch (http://www.qos.ch), Ceki Gulcu
-
-***org.slf4j:log4j-over-slf4j:2.0.17*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
@@ -779,13 +698,6 @@ This product includes dynamically linked software developed by third parties whi
 - File: license/third-party-licenses/Apache-2.0.txt
 - Copyright:
   - Copyright (c) 2024 Spring IO (https://spring.io/projects/spring-framework), Juergen Hoeller
-
-***org.springframework.retry:spring-retry:1.3.3*** 
-- License: Apache-2.0
-- Url: https://www.apache.org/licenses/LICENSE-2.0.txt
-- File: license/third-party-licenses/Apache-2.0.txt
-- Copyright:
-  - Copyright (c) 2024 SpringSource (https://www.springsource.com), Dave Syer
 
 ***org.springframework.security:spring-security-config:5.8.16*** 
 - License: Apache-2.0

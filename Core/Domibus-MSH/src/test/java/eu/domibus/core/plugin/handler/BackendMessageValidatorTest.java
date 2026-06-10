@@ -780,39 +780,34 @@ class BackendMessageValidatorTest {
     }
 
     @Test
-    void testValidateSubmissionPayloadIds_Safe(@Injectable Submission submission) throws Exception {
-        new Expectations() {{
-            domibusPropertyProvider.getBooleanProperty(DOMIBUS_PAYLOAD_ID_VALIDATION_ACTIVE); result = true;
-            submission.getPayloads(); result = new HashSet<Submission.Payload>() {{
-                add(new Submission.Payload("cid:safe", null, null, false, null, null));
-            }};
-        }};
+    void testValidateSubmissionPayloadIds_Safe() throws Exception {
+        Submission submission = org.mockito.Mockito.mock(Submission.class);
+        org.mockito.Mockito.when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_PAYLOAD_ID_VALIDATION_ACTIVE)).thenReturn(true);
+        Set<Submission.Payload> payloads = new HashSet<>();
+        payloads.add(new Submission.Payload("cid:safe", null, null, false, null, null));
+        org.mockito.Mockito.when(submission.getPayloads()).thenReturn(payloads);
 
         backendMessageValidatorObj.validateSubmissionPayloadIds(submission, MSHRole.SENDING);
     }
 
     @Test
-    void testValidateSubmissionPayloadIds_Unsafe(@Injectable Submission submission) throws Exception {
-        new Expectations() {{
-            domibusPropertyProvider.getBooleanProperty(DOMIBUS_PAYLOAD_ID_VALIDATION_ACTIVE); result = true;
-            submission.getPayloads(); result = new HashSet<Submission.Payload>() {{
-                add(new Submission.Payload("cid:unsafe/path", null, null, false, null, null));
-            }};
-        }};
+    void testValidateSubmissionPayloadIds_Unsafe() throws Exception {
+        Submission submission = org.mockito.Mockito.mock(Submission.class);
+        org.mockito.Mockito.when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_PAYLOAD_ID_VALIDATION_ACTIVE)).thenReturn(true);
+        Set<Submission.Payload> payloads = new HashSet<>();
+        payloads.add(new Submission.Payload("cid:unsafe/path", null, null, false, null, null));
+        org.mockito.Mockito.when(submission.getPayloads()).thenReturn(payloads);
 
         Assertions.assertThrows(EbMS3Exception.class, () -> backendMessageValidatorObj.validateSubmissionPayloadIds(submission, MSHRole.SENDING));
     }
 
     @Test
-    void testValidateSubmissionPayloadIds_ValidationDisabled(@Injectable Submission submission) throws Exception {
-        new Expectations() {{
-            domibusPropertyProvider.getBooleanProperty(DOMIBUS_PAYLOAD_ID_VALIDATION_ACTIVE); result = false;
-        }};
+    void testValidateSubmissionPayloadIds_ValidationDisabled() throws Exception {
+        Submission submission = org.mockito.Mockito.mock(Submission.class);
+        org.mockito.Mockito.when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_PAYLOAD_ID_VALIDATION_ACTIVE)).thenReturn(false);
 
         backendMessageValidatorObj.validateSubmissionPayloadIds(submission, MSHRole.SENDING);
 
-        new Verifications() {{
-            submission.getPayloads(); times = 0;
-        }};
+        org.mockito.Mockito.verify(submission, org.mockito.Mockito.times(0)).getPayloads();
     }
 }

@@ -26,13 +26,38 @@ public interface DomibusPropertyMetadataMapper {
     }
 
     @Mapping(target = "usageText", expression = "java( meta.getUsageText() )")
+    @Mapping(target = "childProperty", expression = "java( meta.isChildProperty() )")
+    @Mapping(target = "parentName", expression = "java( meta.getParentName() )")
+    @Mapping(target = "childName", expression = "java( meta.getChildName() )")
     DomibusPropertyRO propertyMetadataApiToPropertyRO(DomibusPropertyMetadata meta);
+
+    default DomibusPropertyRO.ComposableChildrenPattern composableChildrenPatternToPropertyRO(DomibusPropertyMetadata.ComposableChildrenPattern source) {
+        if (source == null) {
+            return DomibusPropertyRO.ComposableChildrenPattern.STATIC;
+        }
+        return DomibusPropertyRO.ComposableChildrenPattern.valueOf(source.name());
+    }
+
+    default DomibusPropertyMetadataDTO.ComposableChildrenPattern composableChildrenPatternToPropertyMetadataDTO(DomibusPropertyMetadata.ComposableChildrenPattern source) {
+        if (source == null) {
+            return DomibusPropertyMetadataDTO.ComposableChildrenPattern.STATIC;
+        }
+        return DomibusPropertyMetadataDTO.ComposableChildrenPattern.valueOf(source.name());
+    }
+
+    default DomibusPropertyMetadata.ComposableChildrenPattern propertyMetadataDTOComposableChildrenPatternToPropertyMetadata(DomibusPropertyMetadataDTO.ComposableChildrenPattern source) {
+        if (source == null) {
+            return DomibusPropertyMetadata.ComposableChildrenPattern.STATIC;
+        }
+        return DomibusPropertyMetadata.ComposableChildrenPattern.valueOf(source.name());
+    }
 
     default DomibusPropertyTypeRO domibusPropertyMetadataTypeTOdomibusPropertyTypeRO(DomibusPropertyMetadata.Type type){
         return new DomibusPropertyTypeRO(type.name(), type.getRegularExpression());
     }
 
     @InheritInverseConfiguration
+    @Mapping(target = "parent", ignore = true)
     DomibusPropertyMetadata propertyMetadataDTOTopropertyMetadata(DomibusPropertyMetadataDTO src);
 
     DomibusPropertyMetadataDTO propertyMetadataToPropertyMetadataDTO(DomibusPropertyMetadata src);

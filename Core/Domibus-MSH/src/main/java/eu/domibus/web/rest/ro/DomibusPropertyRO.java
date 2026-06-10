@@ -31,6 +31,14 @@ public class DomibusPropertyRO {
 
     private boolean isComposable;
 
+    private ComposableChildrenPattern composableChildrenPattern = ComposableChildrenPattern.STATIC;
+
+    private boolean childProperty;
+
+    private String parentName;
+
+    private String childName;
+
     private String value;
 
     private String usedValue;
@@ -81,6 +89,38 @@ public class DomibusPropertyRO {
 
     public void setComposable(boolean composable) {
         isComposable = composable;
+    }
+
+    public ComposableChildrenPattern getComposableChildrenPattern() {
+        return composableChildrenPattern;
+    }
+
+    public void setComposableChildrenPattern(ComposableChildrenPattern composableChildrenPattern) {
+        this.composableChildrenPattern = composableChildrenPattern == null ? ComposableChildrenPattern.STATIC : composableChildrenPattern;
+    }
+
+    public boolean isChildProperty() {
+        return childProperty;
+    }
+
+    public void setChildProperty(boolean childProperty) {
+        this.childProperty = childProperty;
+    }
+
+    public String getParentName() {
+        return parentName;
+    }
+
+    public void setParentName(String parentName) {
+        this.parentName = parentName;
+    }
+
+    public String getChildName() {
+        return childName;
+    }
+
+    public void setChildName(String childName) {
+        this.childName = childName;
     }
 
     public boolean isWithFallback() {
@@ -137,5 +177,10 @@ public class DomibusPropertyRO {
 
     public void setEncrypted(boolean encrypted) {
         this.encrypted = encrypted;
+    }
+
+    public enum ComposableChildrenPattern {
+        STATIC,
+        DYNAMIC
     }
 }

@@ -2,11 +2,16 @@ package eu.domibus.property;
 
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.property.DomibusPropertyMetadata;
+import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.property.GlobalPropertyMetadataManager;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_PRIORITY;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_UI_TITLE_NAME;
 
@@ -18,6 +23,9 @@ public class GlobalPropertyMetadataManagerIT extends AbstractTomcatTestIT {
 
     @Autowired
     private GlobalPropertyMetadataManager globalPropertyMetadataManager;
+
+    @Autowired
+    private DomibusPropertyProvider domibusPropertyProvider;
 
     @Test
     public void hasKnownProperty_nonexistent() {
@@ -90,5 +98,46 @@ public class GlobalPropertyMetadataManagerIT extends AbstractTomcatTestIT {
 
         boolean res = globalPropertyMetadataManager.hasKnownProperty(propertyName);
         Assertions.assertTrue(res);
+    }
+
+    @Test
+    public void getPropertyMetadata_dispatcherPriorityValue_materializedFromRuntimeProperties() {
+        String ruleProperty = DOMIBUS_DISPATCHER_PRIORITY + ".rule1";
+        String serviceProperty = ruleProperty + ".service";
+        String actionProperty = ruleProperty + ".action";
+        String valueProperty = ruleProperty + ".value";
+        String concurrencyProperty = ruleProperty + ".concurrency";
+
+        Map<String, String> configuredValues = new LinkedHashMap<>();
+        configuredValues.put(ruleProperty, "Priority rule 1");
+        configuredValues.put(serviceProperty, "service1");
+        configuredValues.put(actionProperty, "action1,action2");
+        configuredValues.put(valueProperty, "5");
+        configuredValues.put(concurrencyProperty, "2-5");
+
+        configuredValues.forEach(domibusPropertyProvider::setProperty);
+
+        Assertions.assertEquals("Priority rule 1", domibusPropertyProvider.getProperty(ruleProperty));
+        Assertions.assertEquals("service1", domibusPropertyProvider.getProperty(serviceProperty));
+        Assertions.assertEquals("action1,action2", domibusPropertyProvider.getProperty(actionProperty));
+        Assertions.assertEquals("5", domibusPropertyProvider.getProperty(valueProperty));
+        Assertions.assertEquals("2-5", domibusPropertyProvider.getProperty(concurrencyProperty));
+
+        DomibusPropertyMetadata valueMetadata = globalPropertyMetadataManager.getPropertyMetadata(valueProperty);
+        DomibusPropertyMetadata concurrencyMetadata = globalPropertyMetadataManager.getPropertyMetadata(concurrencyProperty);
+
+        Assertions.assertNotNull(valueMetadata);
+        Assertions.assertEquals(valueProperty, valueMetadata.getName());
+        Assertions.assertEquals(DomibusPropertyMetadata.Type.NUMERIC.name(), valueMetadata.getType());
+        Assertions.assertEquals(DOMIBUS_DISPATCHER_PRIORITY, valueMetadata.getParentName());
+        Assertions.assertEquals("rule1.value", valueMetadata.getChildName());
+        Assertions.assertFalse(valueMetadata.isComposable());
+
+        Assertions.assertNotNull(concurrencyMetadata);
+        Assertions.assertEquals(concurrencyProperty, concurrencyMetadata.getName());
+        Assertions.assertEquals(DomibusPropertyMetadata.Type.CONCURRENCY.name(), concurrencyMetadata.getType());
+        Assertions.assertEquals(DOMIBUS_DISPATCHER_PRIORITY, concurrencyMetadata.getParentName());
+        Assertions.assertEquals("rule1.concurrency", concurrencyMetadata.getChildName());
+        Assertions.assertFalse(concurrencyMetadata.isComposable());
     }
 }

@@ -24,6 +24,21 @@ export class PropertiesService {
     return result;
   }
 
+  async getListedProperty(propName: string, isDomain: boolean = true): Promise<PropertyModel> {
+    let searchParams = new HttpParams();
+    if (propName && propName.trim()) {
+      searchParams = searchParams.append('name', propName.trim());
+    }
+    if (!isDomain) {
+      searchParams = searchParams.append('showDomain', isDomain.toString());
+    }
+    searchParams = searchParams.append('pageSize', '1');
+    searchParams = searchParams.append('page', '0');
+
+    const res = await this.http.get<PropertyListModel>(PropertiesService.PROPERTIES_URL, {params: searchParams}).toPromise();
+    return res.count > 0 ? res.items[0] : null;
+  }
+
   async getPublicProperty(propName: string): Promise<PropertyModel> {
     const result = await this.http.get<PropertyModel>(PropertiesService.PUBLIC_PROPERTIES_URL + '/' + propName).toPromise();
     return result;
@@ -132,6 +147,9 @@ export interface PropertyModel {
   name: string;
   type: string;
   usageText: string;
+  childProperty: boolean;
+  parentName: string;
+  childName: string;
   composable: boolean;
   withFallback: boolean;
   clusterAware: boolean;

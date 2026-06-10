@@ -121,6 +121,62 @@ public class GlobalPropertyMetadataManagerImplTest {
     }
 
     @Test
+    public void getPropertyMetadataWithComposableChildMetadataTest() {
+        String propertyName = DOMIBUS_SECURITY_PROFILE + ".rsa.key.private.sign.password";
+        DomibusPropertyMetadata parentMetadata = new DomibusPropertyMetadata(DOMIBUS_SECURITY_PROFILE, eu.domibus.api.property.Module.MSH, true, DomibusPropertyMetadata.Usage.DOMAIN, true, false, false, true);
+        DomibusPropertyMetadata childMetadata = new DomibusPropertyMetadata("key.private.sign.password", DomibusPropertyMetadata.Type.PASSWORD, parentMetadata);
+        childMetadata.setEncrypted(true);
+
+        globalPropertyMetadataManager.allPropertyMetadataMap.put(parentMetadata.getQualifiedName(), parentMetadata);
+        globalPropertyMetadataManager.internalPropertyMetadataMap.put(parentMetadata.getQualifiedName(), parentMetadata);
+        globalPropertyMetadataManager.allPropertyMetadataMap.put(childMetadata.getQualifiedName(), childMetadata);
+        globalPropertyMetadataManager.internalPropertyMetadataMap.put(childMetadata.getQualifiedName(), childMetadata);
+
+        new Expectations(globalPropertyMetadataManager) {{
+            globalPropertyMetadataManager.loadPropertiesIfNotFound(propertyName);
+            times = 1;
+        }};
+
+        DomibusPropertyMetadata metadata = globalPropertyMetadataManager.getPropertyMetadata(propertyName);
+
+        Assertions.assertNotNull(metadata);
+        Assertions.assertEquals(propertyName, metadata.getName());
+        Assertions.assertEquals(DomibusPropertyMetadata.Type.PASSWORD.name(), metadata.getType());
+        Assertions.assertFalse(metadata.isComposable());
+        Assertions.assertTrue(metadata.isEncrypted());
+        Assertions.assertNotNull(metadata.getParent());
+        Assertions.assertEquals(DOMIBUS_SECURITY_PROFILE, metadata.getParent().getName());
+    }
+
+    @Test
+    public void getPropertyMetadataWithComposableJpaChildMetadataTest() {
+        String propertyName = DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_HIBERNATE_DIALECT;
+        DomibusPropertyMetadata parentMetadata = new DomibusPropertyMetadata(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY,
+                DomibusPropertyMetadata.Type.CLASS, eu.domibus.api.property.Module.MSH, false, DomibusPropertyMetadata.Usage.GLOBAL, false, false, false, true);
+        DomibusPropertyMetadata childMetadata = new DomibusPropertyMetadata("hibernate.dialect", DomibusPropertyMetadata.Type.CLASS, parentMetadata);
+
+        globalPropertyMetadataManager.allPropertyMetadataMap.put(parentMetadata.getQualifiedName(), parentMetadata);
+        globalPropertyMetadataManager.internalPropertyMetadataMap.put(parentMetadata.getQualifiedName(), parentMetadata);
+        globalPropertyMetadataManager.allPropertyMetadataMap.put(childMetadata.getQualifiedName(), childMetadata);
+        globalPropertyMetadataManager.internalPropertyMetadataMap.put(childMetadata.getQualifiedName(), childMetadata);
+
+        new Expectations(globalPropertyMetadataManager) {{
+            globalPropertyMetadataManager.loadPropertiesIfNotFound(propertyName);
+            times = 1;
+        }};
+
+        DomibusPropertyMetadata metadata = globalPropertyMetadataManager.getPropertyMetadata(propertyName);
+
+        Assertions.assertNotNull(metadata);
+        Assertions.assertEquals(propertyName, metadata.getName());
+        Assertions.assertEquals(DomibusPropertyMetadata.Type.CLASS.name(), metadata.getType());
+        Assertions.assertFalse(metadata.isComposable());
+        Assertions.assertNotNull(metadata.getParent());
+        Assertions.assertEquals(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY, metadata.getParent().getName());
+        Assertions.assertFalse(metadata.isWritable());
+    }
+
+    @Test
     public void initializeIfNeededTest_loadExternalProps() {
         String propertyName = DOMIBUS_UI_TITLE_NAME;
 
@@ -186,10 +242,8 @@ public class GlobalPropertyMetadataManagerImplTest {
 
     @Test
     public void getManagerForProperty_external() {
-        String propertyName = DOMIBUS_UI_TITLE_NAME;
+        String propertyName = "wsplugin.test.property";
         new Expectations(globalPropertyMetadataManager) {{
-//            globalPropertyMetadataManager.loadPropertiesIfNotFound(propertyName);
-
             globalPropertyMetadataManager.hasProperty(internalPropertyMetadataMap, propertyName);
             result = false;
             propertyManager1.hasKnownProperty(propertyName);
@@ -205,7 +259,7 @@ public class GlobalPropertyMetadataManagerImplTest {
 
     @Test
     void getManagerForProperty_not_found() {
-        String propertyName = DOMIBUS_UI_TITLE_NAME;
+        String propertyName = "wsplugin.unknown.property";
         new Expectations(globalPropertyMetadataManager) {{
             globalPropertyMetadataManager.loadPropertiesIfNotFound(propertyName);
 
@@ -349,5 +403,149 @@ public class GlobalPropertyMetadataManagerImplTest {
 
         boolean result = globalPropertyMetadataManager.hasComposableProperty(map, propertyName);
         Assertions.assertFalse(result);
+    }
+
+    @Test
+    void materializeComposableRuntimeMetadataFor_dynamicParentWithDeclaredChildPrototype_materializes() {
+        String propertyName = DOMIBUS_DISPATCHER_PRIORITY + ".rule1.service";
+        DomibusPropertyMetadata parentMetadata = new DomibusPropertyMetadata(DOMIBUS_DISPATCHER_PRIORITY,
+                eu.domibus.api.property.Module.MSH, true, DomibusPropertyMetadata.Usage.DOMAIN, false, false, false, true);
+        parentMetadata.setComposableChildrenPattern(DomibusPropertyMetadata.ComposableChildrenPattern.DYNAMIC);
+        DomibusPropertyMetadata childPrototype = new DomibusPropertyMetadata("service", DomibusPropertyMetadata.Type.STRING, parentMetadata);
+
+        globalPropertyMetadataManager.allPropertyMetadataMap.put(parentMetadata.getQualifiedName(), parentMetadata);
+        globalPropertyMetadataManager.internalPropertyMetadataMap.put(parentMetadata.getQualifiedName(), parentMetadata);
+        globalPropertyMetadataManager.allPropertyMetadataMap.put(childPrototype.getQualifiedName(), childPrototype);
+        globalPropertyMetadataManager.internalPropertyMetadataMap.put(childPrototype.getQualifiedName(), childPrototype);
+
+        globalPropertyMetadataManager.materializeComposableRuntimeMetadataFor(propertyName);
+
+        DomibusPropertyMetadata materialized = globalPropertyMetadataManager.allPropertyMetadataMap.get(propertyName);
+        Assertions.assertNotNull(materialized);
+        Assertions.assertEquals(propertyName, materialized.getName());
+        Assertions.assertEquals(parentMetadata.getName(), materialized.getParent().getName());
+    }
+
+    @Test
+    void materializeComposableRuntimeMetadataFor_staticParent_doesNotMaterialize() {
+        String propertyName = DOMIBUS_SECURITY_PROFILE + ".rsa.enabled";
+        DomibusPropertyMetadata parentMetadata = new DomibusPropertyMetadata(DOMIBUS_SECURITY_PROFILE,
+                eu.domibus.api.property.Module.MSH, true, DomibusPropertyMetadata.Usage.DOMAIN, true, false, false, true);
+        parentMetadata.setComposableChildrenPattern(DomibusPropertyMetadata.ComposableChildrenPattern.STATIC);
+        DomibusPropertyMetadata childPrototype = new DomibusPropertyMetadata("enabled", DomibusPropertyMetadata.Type.BOOLEAN, parentMetadata);
+
+        globalPropertyMetadataManager.allPropertyMetadataMap.put(parentMetadata.getQualifiedName(), parentMetadata);
+        globalPropertyMetadataManager.internalPropertyMetadataMap.put(parentMetadata.getQualifiedName(), parentMetadata);
+        globalPropertyMetadataManager.allPropertyMetadataMap.put(childPrototype.getQualifiedName(), childPrototype);
+        globalPropertyMetadataManager.internalPropertyMetadataMap.put(childPrototype.getQualifiedName(), childPrototype);
+
+        globalPropertyMetadataManager.materializeComposableRuntimeMetadataFor(propertyName);
+
+        Assertions.assertFalse(globalPropertyMetadataManager.allPropertyMetadataMap.containsKey(propertyName));
+    }
+
+    @Test
+    void materializeComposableRuntimeMetadataFor_dynamicParentWithoutDeclaredChildPrototype_doesNotMaterialize() {
+        String propertyName = DOMIBUS_DISPATCHER_PRIORITY + ".rule1.service";
+        DomibusPropertyMetadata parentMetadata = new DomibusPropertyMetadata(DOMIBUS_DISPATCHER_PRIORITY,
+                eu.domibus.api.property.Module.MSH, true, DomibusPropertyMetadata.Usage.DOMAIN, false, false, false, true);
+        parentMetadata.setComposableChildrenPattern(DomibusPropertyMetadata.ComposableChildrenPattern.DYNAMIC);
+
+        globalPropertyMetadataManager.allPropertyMetadataMap.put(parentMetadata.getQualifiedName(), parentMetadata);
+        globalPropertyMetadataManager.internalPropertyMetadataMap.put(parentMetadata.getQualifiedName(), parentMetadata);
+
+        globalPropertyMetadataManager.materializeComposableRuntimeMetadataFor(propertyName);
+
+        Assertions.assertFalse(globalPropertyMetadataManager.allPropertyMetadataMap.containsKey(propertyName));
+    }
+
+    @Test
+    void loadExternalProperties_normalizesPluginComposableChildMetadata() {
+        String parentProperty = "wsplugin.push.rules";
+        String childProperty = "wsplugin.push.rules.[ruleName].endpoint";
+        DomibusPropertyMetadataDTO parentMetadata = new DomibusPropertyMetadataDTO(parentProperty,
+                eu.domibus.ext.domain.Module.WS_PLUGIN, false, DomibusPropertyMetadataDTO.Usage.DOMAIN, true, false, false, true);
+        parentMetadata.setComposableChildrenPattern(DomibusPropertyMetadataDTO.ComposableChildrenPattern.DYNAMIC);
+        DomibusPropertyMetadataDTO childMetadata = new DomibusPropertyMetadataDTO(childProperty,
+                DomibusPropertyMetadataDTO.Type.URI, eu.domibus.ext.domain.Module.WS_PLUGIN,
+                DomibusPropertyMetadataDTO.Usage.DOMAIN, true);
+        DomibusPropertyMetadata mappedParentMetadata = new DomibusPropertyMetadata(parentProperty,
+            eu.domibus.api.property.Module.WS_PLUGIN, false, DomibusPropertyMetadata.Usage.DOMAIN, true, false, false, true);
+        mappedParentMetadata.setComposableChildrenPattern(DomibusPropertyMetadata.ComposableChildrenPattern.DYNAMIC);
+        DomibusPropertyMetadata mappedChildMetadata = new DomibusPropertyMetadata(childProperty,
+            DomibusPropertyMetadata.Type.URI, eu.domibus.api.property.Module.WS_PLUGIN, true,
+            DomibusPropertyMetadata.Usage.DOMAIN, true, true, false, false);
+
+        Map<String, DomibusPropertyMetadataDTO> externalProperties = new LinkedHashMap<>();
+        externalProperties.put(parentProperty, parentMetadata);
+        externalProperties.put(childProperty, childMetadata);
+
+        new Expectations(globalPropertyMetadataManager) {{
+            propertyManager1.getKnownProperties();
+            result = externalProperties;
+            domibusPropertyMetadataMapper.propertyMetadataDTOTopropertyMetadata(parentMetadata);
+            result = mappedParentMetadata;
+            domibusPropertyMetadataMapper.propertyMetadataDTOTopropertyMetadata(childMetadata);
+            result = mappedChildMetadata;
+        }};
+
+        globalPropertyMetadataManager.loadExternalProperties(propertyManager1);
+
+        DomibusPropertyMetadata normalizedChildMetadata = globalPropertyMetadataManager.allPropertyMetadataMap.get(childProperty);
+        Assertions.assertNotNull(normalizedChildMetadata);
+        Assertions.assertNotNull(normalizedChildMetadata.getParent());
+        Assertions.assertEquals(parentProperty, normalizedChildMetadata.getParentName());
+        Assertions.assertEquals("endpoint", normalizedChildMetadata.getName());
+    }
+
+    @Test
+    void materializeComposableRuntimeMetadataFor_pluginDynamicParent_materializes() {
+        String parentProperty = "wsplugin.push.rules";
+        String childPrototypeProperty = "wsplugin.push.rules.[ruleName].endpoint";
+        String concreteProperty = "wsplugin.push.rules.rule1.endpoint";
+
+        DomibusPropertyMetadata parentMetadata = new DomibusPropertyMetadata(parentProperty,
+                eu.domibus.api.property.Module.WS_PLUGIN, false, DomibusPropertyMetadata.Usage.DOMAIN, true, false, false, true);
+        parentMetadata.setComposableChildrenPattern(DomibusPropertyMetadata.ComposableChildrenPattern.DYNAMIC);
+        DomibusPropertyMetadata childMetadata = new DomibusPropertyMetadata("endpoint", DomibusPropertyMetadata.Type.URI, parentMetadata);
+
+        globalPropertyMetadataManager.allPropertyMetadataMap.put(parentProperty, parentMetadata);
+        globalPropertyMetadataManager.allPropertyMetadataMap.put(childPrototypeProperty, childMetadata);
+
+        globalPropertyMetadataManager.materializeComposableRuntimeMetadataFor(concreteProperty);
+
+        DomibusPropertyMetadata materializedMetadata = globalPropertyMetadataManager.allPropertyMetadataMap.get(concreteProperty);
+        Assertions.assertNotNull(materializedMetadata);
+        Assertions.assertEquals(concreteProperty, materializedMetadata.getName());
+        Assertions.assertEquals(parentProperty, materializedMetadata.getParentName());
+        Assertions.assertFalse(globalPropertyMetadataManager.internalPropertyMetadataMap.containsKey(concreteProperty));
+    }
+
+    @Test
+    void getManagerForProperty_pluginDynamicChild_resolvesOwningManager() {
+        String propertyName = "wsplugin.push.rules.rule1.endpoint";
+        DomibusPropertyMetadata parentMetadata = new DomibusPropertyMetadata("wsplugin.push.rules",
+                eu.domibus.api.property.Module.WS_PLUGIN, false, DomibusPropertyMetadata.Usage.DOMAIN, true, false, false, true);
+        parentMetadata.setComposableChildrenPattern(DomibusPropertyMetadata.ComposableChildrenPattern.DYNAMIC);
+        DomibusPropertyMetadata childPrototype = new DomibusPropertyMetadata("endpoint", DomibusPropertyMetadata.Type.URI, parentMetadata);
+
+        globalPropertyMetadataManager.allPropertyMetadataMap.put(parentMetadata.getQualifiedName(), parentMetadata);
+        globalPropertyMetadataManager.allPropertyMetadataMap.put("wsplugin.push.rules.[ruleName].endpoint", childPrototype);
+
+        DomibusPropertyMetadataDTO childPrototypeMetadata = new DomibusPropertyMetadataDTO("wsplugin.push.rules.[ruleName].endpoint",
+                DomibusPropertyMetadataDTO.Type.URI, eu.domibus.ext.domain.Module.WS_PLUGIN,
+                DomibusPropertyMetadataDTO.Usage.DOMAIN, true);
+
+        new Expectations(globalPropertyMetadataManager) {{
+            globalPropertyMetadataManager.loadPropertiesIfNotFound(propertyName);
+            propertyManager1.hasKnownProperty(propertyName);
+            result = false;
+            propertyManager1.getKnownProperties();
+            result = Collections.singletonMap(childPrototypeMetadata.getName(), childPrototypeMetadata);
+        }};
+
+        DomibusPropertyManagerExt manager = globalPropertyMetadataManager.getManagerForProperty(propertyName);
+
+        Assertions.assertEquals(propertyManager1, manager);
     }
 }

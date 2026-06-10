@@ -155,7 +155,13 @@ public abstract class DomibusPropertyExtServiceDelegateAbstract implements Domib
             LOG.info("The property [{}] has already the value [{}] on domain [{}]; exiting.", propertyName, propertyValue, domainCode);
             return;
         }
-        DomibusPropertyMetadataDTO propMeta = getPropertyMetadataIfExists(propertyName);
+        DomibusPropertyMetadataDTO propMeta = getPropertyMetadataSafely(propertyName);
+        if (propMeta == null) {
+            LOG.warn("Metadata not found for property [{}] so we fallback to core property provider on domain [{}].", propertyName, domainCode);
+            final DomainDTO domain = domainExtService.getDomain(domainCode);
+            domibusPropertyExtService.setProperty(domain, propertyName, propertyValue, broadcast);
+            return;
+        }
         if (propMeta.isStoredGlobally()) {
             final DomainDTO domain = domainExtService.getDomain(domainCode);
             domibusPropertyExtService.setProperty(domain, propertyName, propertyValue, broadcast);
@@ -182,7 +188,12 @@ public abstract class DomibusPropertyExtServiceDelegateAbstract implements Domib
             LOG.info("The property [{}] has already the value [{}]; exiting.", propertyName, propertyValue);
             return;
         }
-        DomibusPropertyMetadataDTO propMeta = getPropertyMetadataIfExists(propertyName);
+        DomibusPropertyMetadataDTO propMeta = getPropertyMetadataSafely(propertyName);
+        if (propMeta == null) {
+            LOG.warn("Metadata not found for property [{}] so we fallback to core property provider.", propertyName);
+            domibusPropertyExtService.setProperty(propertyName, propertyValue);
+            return;
+        }
         if (propMeta.isStoredGlobally()) {
             domibusPropertyExtService.setProperty(propertyName, propertyValue);
         } else {

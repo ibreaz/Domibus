@@ -21,6 +21,27 @@ import java.util.stream.Collectors;
 @Service
 public class CorePropertyMetadataManagerImpl implements DomibusPropertyMetadataManagerSPI {
 
+    protected static final DomibusPropertyMetadata SECURITY_PROFILE_PROPERTY_METADATA =
+            new DomibusPropertyMetadata(DOMIBUS_SECURITY_PROFILE, Module.MSH, true, Usage.DOMAIN, true, false, false, true);
+
+    protected static final DomibusPropertyMetadata ENTITY_MANAGER_FACTORY_JPA_PROPERTY_METADATA =
+            new DomibusPropertyMetadata(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY, Type.CLASS, Module.MSH, false, Usage.GLOBAL, false, false, false, true);
+
+    protected static final DomibusPropertyMetadata DISPATCHER_PRIORITY_PROPERTY_METADATA =
+            new DomibusPropertyMetadata(DOMIBUS_DISPATCHER_PRIORITY, Module.MSH, true, Usage.DOMAIN, false, false, false, true);
+
+        protected static final DomibusPropertyMetadata SECURITY_PROFILE_SIGN_PASSWORD_PROPERTY_METADATA =
+            createEncryptedChildMetadata("key.private.sign.password", Type.PASSWORD, SECURITY_PROFILE_PROPERTY_METADATA);
+
+        protected static final DomibusPropertyMetadata SECURITY_PROFILE_DECRYPT_PASSWORD_PROPERTY_METADATA =
+            createEncryptedChildMetadata("key.private.decrypt.password", Type.PASSWORD, SECURITY_PROFILE_PROPERTY_METADATA);
+
+    static {
+        SECURITY_PROFILE_PROPERTY_METADATA.setComposableChildrenPattern(DomibusPropertyMetadata.ComposableChildrenPattern.STATIC);
+        ENTITY_MANAGER_FACTORY_JPA_PROPERTY_METADATA.setComposableChildrenPattern(DomibusPropertyMetadata.ComposableChildrenPattern.STATIC);
+        DISPATCHER_PRIORITY_PROPERTY_METADATA.setComposableChildrenPattern(DomibusPropertyMetadata.ComposableChildrenPattern.DYNAMIC);
+    }
+
     private Map<String, DomibusPropertyMetadata> knownProperties = Arrays.stream(new DomibusPropertyMetadata[]{
             //read-only properties
             DomibusPropertyMetadata.getReadOnlyGlobalProperty(DomibusEnvironmentConstants.DOMIBUS_ENVIRONMENT_SERVER_NAME, Type.STRING),
@@ -35,15 +56,15 @@ public class CorePropertyMetadataManagerImpl implements DomibusPropertyMetadataM
 
             new DomibusPropertyMetadata(DOMIBUS_DATABASE_SCHEMA, false, Usage.DOMAIN, false),
 
-            new DomibusPropertyMetadata(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY, Type.CLASS, Module.MSH, false, Usage.GLOBAL, false, false, false, true),
+            ENTITY_MANAGER_FACTORY_JPA_PROPERTY_METADATA,
             new DomibusPropertyMetadata(DOMIBUS_CXF_CACHED_OUTPUT_STREAM_CLEANER_DELAY, Type.NUMERIC, Usage.GLOBAL, false),
 
             DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_ENTITY_MANAGER_FACTORY_PACKAGES_TO_SCAN, Type.CLASS),
-            DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_HIBERNATE_CONNECTION_DRIVER_CLASS, Type.CLASS),
-            DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_HIBERNATE_JDBC_FETCH, Type.NUMERIC),
-            DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_HIBERNATE_DIALECT, Type.CLASS),
-            DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_HIBERNATE_ID_NEW_GENERATOR_MAPPINGS, Type.BOOLEAN),
-            DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_HIBERNATE_FORMAT_SQL, Type.BOOLEAN),
+            new DomibusPropertyMetadata("hibernate.connection.driver_class", Type.CLASS, ENTITY_MANAGER_FACTORY_JPA_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("hibernate.jdbc.fetch_size", Type.NUMERIC, ENTITY_MANAGER_FACTORY_JPA_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("hibernate.dialect", Type.CLASS, ENTITY_MANAGER_FACTORY_JPA_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("hibernate.id.new_generator_mappings", Type.BOOLEAN, ENTITY_MANAGER_FACTORY_JPA_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("hibernate.format_sql", Type.BOOLEAN, ENTITY_MANAGER_FACTORY_JPA_PROPERTY_METADATA),
 
             new DomibusPropertyMetadata(DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE, Type.BOOLEAN, false, Usage.GLOBAL_AND_DOMAIN, false),
             new DomibusPropertyMetadata(DOMIBUS_PASSWORD_ENCRYPTION_PROPERTIES, false, Usage.GLOBAL_AND_DOMAIN, false),
@@ -116,7 +137,40 @@ public class CorePropertyMetadataManagerImpl implements DomibusPropertyMetadataM
             new DomibusPropertyMetadata(DOMIBUS_SECURITY_ENCRYPTION_KEY_IDENTIFIER, Usage.DOMAIN, true),
 
             new DomibusPropertyMetadata(DOMIBUS_SECURITY_PROFILES_ACTIVE, Type.BOOLEAN, Usage.DOMAIN, true),
-            new DomibusPropertyMetadata(DOMIBUS_SECURITY_PROFILE, Module.MSH, true, Usage.DOMAIN, true, false, false, true),
+            SECURITY_PROFILE_PROPERTY_METADATA,
+            new DomibusPropertyMetadata("enabled", Type.BOOLEAN, SECURITY_PROFILE_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("order", Type.NUMERIC, SECURITY_PROFILE_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("expression", Type.STRING, SECURITY_PROFILE_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("signature.enabled", Type.BOOLEAN, SECURITY_PROFILE_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("out.signature.pkipath", Type.BOOLEAN, SECURITY_PROFILE_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("key.private.sign.alias", Type.STRING, SECURITY_PROFILE_PROPERTY_METADATA),
+            SECURITY_PROFILE_SIGN_PASSWORD_PROPERTY_METADATA,
+            new DomibusPropertyMetadata("out.signature.keyIdentifier", Type.STRING, SECURITY_PROFILE_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("out.signature.parts", Type.STRING, SECURITY_PROFILE_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("out.signature.signatureAlgorithm", Type.STRING, SECURITY_PROFILE_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("out.signature.digestAlgorithm", Type.STRING, SECURITY_PROFILE_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("in.signature.parts", Type.STRING, SECURITY_PROFILE_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("in.signature.signatureAlgorithm", Type.STRING, SECURITY_PROFILE_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("in.signature.digestAlgorithm", Type.STRING, SECURITY_PROFILE_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("transportProfile", Type.HYPHENED_NAME, SECURITY_PROFILE_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("encryption.enabled", Type.BOOLEAN, SECURITY_PROFILE_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("key.private.decrypt.alias", Type.STRING, SECURITY_PROFILE_PROPERTY_METADATA),
+            SECURITY_PROFILE_DECRYPT_PASSWORD_PROPERTY_METADATA,
+            new DomibusPropertyMetadata("out.encryption.keyIdentifier", Type.STRING, SECURITY_PROFILE_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("out.encryption.symAlgorithm", Type.STRING, SECURITY_PROFILE_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("out.encryption.keyTransportAlgorithm", Type.STRING, SECURITY_PROFILE_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("out.encryption.mgfAlgorithm", Type.STRING, SECURITY_PROFILE_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("out.encryption.digestAlgorithm", Type.STRING, SECURITY_PROFILE_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("out.encryption.parts", Type.STRING, SECURITY_PROFILE_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("out.encryption.keyAgreementMethod", Type.STRING, SECURITY_PROFILE_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("out.encryption.keyDerivationFunction", Type.STRING, SECURITY_PROFILE_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("in.encryption.parts", Type.STRING, SECURITY_PROFILE_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("in.encryption.symAlgorithm", Type.STRING, SECURITY_PROFILE_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("in.encryption.keyTransportAlgorithm", Type.STRING, SECURITY_PROFILE_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("in.encryption.mgfAlgorithm", Type.STRING, SECURITY_PROFILE_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("in.encryption.digestAlgorithm", Type.STRING, SECURITY_PROFILE_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("in.encryption.keyAgreementMethod", Type.STRING, SECURITY_PROFILE_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("in.encryption.keyDerivationFunction", Type.STRING, SECURITY_PROFILE_PROPERTY_METADATA),
 
             //TLS
             new DomibusPropertyMetadata(DOMIBUS_SECURITY_TLS_TRUSTSTORE_LOCATION, Type.URI, true, Usage.DOMAIN, true),
@@ -257,7 +311,11 @@ public class CorePropertyMetadataManagerImpl implements DomibusPropertyMetadataM
             new DomibusPropertyMetadata(DOMIBUS_DISPATCHER_LARGE_FILES_CONCURRENCY, Type.CONCURRENCY, Usage.DOMAIN, true),
             new DomibusPropertyMetadata(DOMIBUS_DISPATCHER_CACHEABLE, Type.BOOLEAN, Usage.DOMAIN, true),
             new DomibusPropertyMetadata(DOMIBUS_DISPATCHER_CONNECTION_KEEP_ALIVE, Type.BOOLEAN, Usage.DOMAIN, true),
-            new DomibusPropertyMetadata(DOMIBUS_DISPATCHER_PRIORITY, Module.MSH, false, Usage.DOMAIN, false, false, false, true),
+            DISPATCHER_PRIORITY_PROPERTY_METADATA,
+            new DomibusPropertyMetadata("service", Type.STRING, DISPATCHER_PRIORITY_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("action", Type.COMMA_SEPARATED_LIST, DISPATCHER_PRIORITY_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("value", Type.NUMERIC, DISPATCHER_PRIORITY_PROPERTY_METADATA),
+            new DomibusPropertyMetadata("concurrency", Type.CONCURRENCY, DISPATCHER_PRIORITY_PROPERTY_METADATA),
             new DomibusPropertyMetadata(DOMIBUS_DISPATCHER_HTTP_HEADER_METADATA_ACTIVE, Type.BOOLEAN, Usage.DOMAIN, true),
             new DomibusPropertyMetadata(DOMIBUS_RETENTION_WORKER_DELETION_STRATEGY, Type.STRING, Usage.DOMAIN, true),
             new DomibusPropertyMetadata(DOMIBUS_RETENTION_WORKER_MESSAGE_RETENTION_DOWNLOADED_MAX_DELETE, Type.NUMERIC, Usage.DOMAIN, true),
@@ -550,7 +608,13 @@ public class CorePropertyMetadataManagerImpl implements DomibusPropertyMetadataM
 
             new DomibusPropertyMetadata(DOMIBUS_SECURITY_CLIENT_DETERMINE_INCOMING_SECURITY_PROFILE, Type.BOOLEAN, true, Usage.DOMAIN, true),
 
-    }).collect(Collectors.toMap(x -> x.getName(), x -> x));
+    }).collect(Collectors.toMap(DomibusPropertyMetadata::getQualifiedName, x -> x));
+
+    protected static DomibusPropertyMetadata createEncryptedChildMetadata(String name, Type type, DomibusPropertyMetadata parentMetadata) {
+        DomibusPropertyMetadata childMetadata = new DomibusPropertyMetadata(name, type, parentMetadata);
+        childMetadata.setEncrypted(true);
+        return childMetadata;
+    }
 
     /**
      * Returns all the properties that this PropertyProvider is able to handle, writable and read-only alike.

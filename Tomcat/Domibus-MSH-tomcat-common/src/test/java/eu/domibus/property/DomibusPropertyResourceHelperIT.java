@@ -16,7 +16,18 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.stereotype.Service;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URISyntaxException;
+import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Properties;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 
@@ -26,6 +37,10 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
  */
 @Service
 public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
+
+    private static final String DEFAULT_DOMAIN_PREFIX = "default.";
+    private static final String DEFAULT_DOMAIN_PROPERTIES_RESOURCE = "domains/default/default-domibus.properties";
+    private static final List<String> DISPATCHER_PRIORITY_RULE_NAMES = List.of("rule1", "rule2");
 
     @Autowired
     DomibusPropertyResourceHelperImpl configurationPropertyResourceHelper;
@@ -103,6 +118,7 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
 
         Assertions.assertEquals(propertyName, result.getMetadata().getName());
         Assertions.assertEquals(propertyValue, result.getValue());
+        assertPropertyValuePersistedOnDisk(propertyName, propertyValue);
 
         configurationPropertyResourceHelper.setPropertyValue(propertyName, isDomain, initial.getValue());
     }
@@ -138,12 +154,146 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
 
         Assertions.assertEquals(nestedPropertyName, result.getMetadata().getName());
         Assertions.assertEquals(propertyValue, result.getValue());
+        assertPropertyValuePersistedOnDisk(nestedPropertyName, propertyValue);
 
         List<DomibusProperty> result2 = configurationPropertyResourceHelper.getAllProperties(filter);
         Assertions.assertEquals(2, result2.size());
         Assertions.assertEquals(composablePropertyName, result2.get(0).getMetadata().getName());
         Assertions.assertEquals(nestedPropertyName, result2.get(1).getMetadata().getName());
     }
+
+    @Test
+    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    public void setProperty_nestedSecurityProfilePassword() {
+        String propertyName = DOMIBUS_SECURITY_PROFILE + ".rsa.key.private.sign.password";
+        boolean isDomain = true;
+        String originalValue = domibusPropertyProvider.getProperty(propertyName);
+        String newValue = originalValue + "_updated";
+
+        try {
+            configurationPropertyResourceHelper.setPropertyValue(propertyName, isDomain, newValue);
+
+            DomibusProperty result = configurationPropertyResourceHelper.getProperty(propertyName);
+
+            Assertions.assertEquals(propertyName, result.getMetadata().getName());
+            Assertions.assertEquals(DomibusPropertyMetadata.Type.PASSWORD.name(), result.getMetadata().getType());
+            Assertions.assertEquals(DomibusPropertyResourceHelperImpl.PASSWORD_MASK, result.getValue());
+            Assertions.assertEquals(DomibusPropertyResourceHelperImpl.PASSWORD_MASK, result.getUsedValue());
+            Assertions.assertEquals(newValue, configurationPropertyResourceHelper.getPasswordProperty(propertyName));
+            Assertions.assertEquals(newValue, domibusPropertyProvider.getProperty(propertyName));
+            assertPropertyValuePersistedOnDisk(propertyName, newValue);
+        } finally {
+            configurationPropertyResourceHelper.setPropertyValue(propertyName, isDomain, originalValue);
+        }
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    public void setProperty_nestedSecurityProfileBoolean() {
+        String propertyName = DOMIBUS_SECURITY_PROFILE + ".rsa.enabled";
+        boolean isDomain = true;
+        String originalValue = domibusPropertyProvider.getProperty(propertyName);
+        String newValue = Boolean.toString(!Boolean.parseBoolean(originalValue));
+
+        try {
+            configurationPropertyResourceHelper.setPropertyValue(propertyName, isDomain, newValue);
+
+            DomibusProperty result = configurationPropertyResourceHelper.getProperty(propertyName);
+
+            Assertions.assertEquals(propertyName, result.getMetadata().getName());
+            Assertions.assertEquals(DomibusPropertyMetadata.Type.BOOLEAN.name(), result.getMetadata().getType());
+            Assertions.assertEquals(newValue, result.getValue());
+            Assertions.assertEquals(newValue, result.getUsedValue());
+            Assertions.assertEquals(newValue, domibusPropertyProvider.getProperty(propertyName));
+            assertPropertyValuePersistedOnDisk(propertyName, newValue);
+        } finally {
+            configurationPropertyResourceHelper.setPropertyValue(propertyName, isDomain, originalValue);
+        }
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    public void dispatcherPriorityNestedProperties_areListedForAllRuntimeRules() {
+        materializeDispatcherPriorityRuntimeMetadataFromDefaults();
+
+        DomibusPropertiesFilter filter = new DomibusPropertiesFilter();
+        filter.setName(DOMIBUS_DISPATCHER_PRIORITY);
+        filter.setShowDomain(true);
+
+        List<DomibusProperty> listedProperties = configurationPropertyResourceHelper.getAllProperties(filter);
+        List<String> listedPropertyNames = listedProperties.stream()
+                .map(property -> property.getMetadata().getName())
+                .toList();
+
+        Assertions.assertTrue(listedPropertyNames.contains(DOMIBUS_DISPATCHER_PRIORITY));
+        for (String ruleName : DISPATCHER_PRIORITY_RULE_NAMES) {
+            Assertions.assertTrue(listedPropertyNames.contains(getDispatcherPriorityPropertyName(ruleName, "service")));
+            Assertions.assertTrue(listedPropertyNames.contains(getDispatcherPriorityPropertyName(ruleName, "action")));
+            Assertions.assertTrue(listedPropertyNames.contains(getDispatcherPriorityPropertyName(ruleName, "value")));
+            Assertions.assertTrue(listedPropertyNames.contains(getDispatcherPriorityPropertyName(ruleName, "concurrency")));
+        }
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    public void dispatcherPriorityNestedProperties_existForAllRulesAndCanBeReadAndWritten() {
+        boolean isDomain = true;
+        Map<String, String> initialValues = getDispatcherPriorityDefaultValues();
+        Map<String, String> updatedValues = new LinkedHashMap<>();
+
+        addDispatcherPriorityRule(updatedValues, "rule1", "Priority rule 1 updated", "service1.updated", "action5,action6", "4", "4-8");
+        addDispatcherPriorityRule(updatedValues, "rule2", "Priority rule 2 updated", "service2.updated", "action7,action8", "8", "1-3");
+
+        try {
+            materializeDispatcherPriorityRuntimeMetadataFromDefaults();
+
+            assertDispatcherPriorityRuleProperties(DISPATCHER_PRIORITY_RULE_NAMES, initialValues);
+
+            for (Map.Entry<String, String> updatedProperty : updatedValues.entrySet()) {
+                if (!updatedProperty.getKey().contains("." + "service")
+                        && !updatedProperty.getKey().contains("." + "action")
+                        && !updatedProperty.getKey().contains("." + "value")
+                        && !updatedProperty.getKey().contains("." + "concurrency")) {
+                    continue;
+                }
+                configurationPropertyResourceHelper.setPropertyValue(updatedProperty.getKey(), isDomain, updatedProperty.getValue());
+            }
+
+                assertDispatcherPriorityRuleProperties(DISPATCHER_PRIORITY_RULE_NAMES, updatedValues);
+        } finally {
+                initialValues.forEach((propertyName, propertyValue) -> domibusPropertyProvider.setProperty(propertyName, propertyValue));
+        }
+    }
+
+            @Test
+            @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+            public void setProperty_dispatcherPriorityValue_rejectsInvalidNumericValue() {
+            String propertyName = getDispatcherPriorityPropertyName("rule1", "value");
+            String initialValue = domibusPropertyProvider.getProperty(propertyName);
+
+            DomibusPropertyException exception = Assertions.assertThrows(DomibusPropertyException.class,
+                () -> configurationPropertyResourceHelper.setPropertyValue(propertyName, true, "invalid-number"));
+
+            Assertions.assertEquals("Property value [invalid-number] of property [" + propertyName + "] does not match property type [NUMERIC].",
+                exception.getMessage());
+            Assertions.assertEquals(initialValue, domibusPropertyProvider.getProperty(propertyName));
+            assertPropertyValuePersistedOnDisk(propertyName, initialValue);
+            }
+
+            @Test
+            @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+            public void setProperty_dispatcherPriorityConcurrency_rejectsInvalidConcurrencyValue() {
+            String propertyName = getDispatcherPriorityPropertyName("rule1", "concurrency");
+            String initialValue = domibusPropertyProvider.getProperty(propertyName);
+
+            DomibusPropertyException exception = Assertions.assertThrows(DomibusPropertyException.class,
+                () -> configurationPropertyResourceHelper.setPropertyValue(propertyName, true, "?"));
+
+            Assertions.assertEquals("Property value [?] of property [" + propertyName + "] does not match property type [CONCURRENCY].",
+                exception.getMessage());
+            Assertions.assertEquals(initialValue, domibusPropertyProvider.getProperty(propertyName));
+            assertPropertyValuePersistedOnDisk(propertyName, initialValue);
+            }
 
     @Test
     public void getProperty_nested_notfound() {
@@ -171,6 +321,27 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
         Assertions.assertEquals(result.getUsedValue(), result.getValue());
     }
 
+    @Test
+    public void entityManagerFactoryJpaPropertyChildMetadata_andValueAreExposed() {
+        authWithSuper();
+
+        String propertyName = DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_HIBERNATE_FORMAT_SQL;
+
+        DomibusPropertyMetadata metadata = globalPropertyMetadataManager.getPropertyMetadata(propertyName);
+        Assertions.assertNotNull(metadata);
+        Assertions.assertEquals(propertyName, metadata.getName());
+        Assertions.assertEquals(DomibusPropertyMetadata.Type.BOOLEAN.name(), metadata.getType());
+        Assertions.assertEquals(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY, metadata.getParentName());
+        Assertions.assertEquals("hibernate.format_sql", metadata.getChildName());
+        Assertions.assertFalse(metadata.isComposable());
+
+        DomibusProperty result = configurationPropertyResourceHelper.getProperty(propertyName);
+        Assertions.assertEquals(propertyName, result.getMetadata().getName());
+        Assertions.assertEquals(DomibusPropertyMetadata.Type.BOOLEAN.name(), result.getMetadata().getType());
+        Assertions.assertEquals("true", result.getValue());
+        Assertions.assertEquals("true", result.getUsedValue());
+    }
+
     @Disabled
     @Test
     public void testGetPropertyWithInvalidValue() {
@@ -185,6 +356,102 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
         DomibusProperty result = configurationPropertyResourceHelper.getProperty(DOMIBUS_PROXY_HTTP_PORT);
         Assertions.assertEquals(StringUtils.EMPTY, result.getValue());
         Assertions.assertEquals(StringUtils.EMPTY, result.getUsedValue());
+    }
+
+    private void assertDispatcherPriorityRuleProperties(List<String> ruleNames, Map<String, String> expectedValues) {
+        List<String> expectedChildProperties = new ArrayList<>();
+
+        for (String ruleName : ruleNames) {
+            expectedChildProperties.add(assertDispatcherPriorityChildProperty(ruleName, "service", DomibusPropertyMetadata.Type.STRING, expectedValues));
+            expectedChildProperties.add(assertDispatcherPriorityChildProperty(ruleName, "action", DomibusPropertyMetadata.Type.COMMA_SEPARATED_LIST, expectedValues));
+            expectedChildProperties.add(assertDispatcherPriorityChildProperty(ruleName, "value", DomibusPropertyMetadata.Type.NUMERIC, expectedValues));
+            expectedChildProperties.add(assertDispatcherPriorityChildProperty(ruleName, "concurrency", DomibusPropertyMetadata.Type.CONCURRENCY, expectedValues));
+        }
+
+        DomibusPropertiesFilter filter = new DomibusPropertiesFilter();
+        filter.setName(DOMIBUS_DISPATCHER_PRIORITY);
+        filter.setShowDomain(true);
+
+        List<DomibusProperty> listedProperties = configurationPropertyResourceHelper.getAllProperties(filter);
+        List<String> listedPropertyNames = listedProperties.stream()
+                .map(property -> property.getMetadata().getName())
+                .toList();
+
+        Assertions.assertTrue(listedPropertyNames.containsAll(expectedChildProperties));
+    }
+
+    private String assertDispatcherPriorityChildProperty(String ruleName, String suffix, DomibusPropertyMetadata.Type type, Map<String, String> expectedValues) {
+        String propertyName = getDispatcherPriorityPropertyName(ruleName, suffix);
+
+        Assertions.assertTrue(globalPropertyMetadataManager.hasKnownProperty(propertyName));
+
+        DomibusPropertyMetadata metadata = globalPropertyMetadataManager.getPropertyMetadata(propertyName);
+        Assertions.assertNotNull(metadata);
+        Assertions.assertEquals(propertyName, metadata.getName());
+        Assertions.assertEquals(type.name(), metadata.getType());
+        Assertions.assertEquals(DOMIBUS_DISPATCHER_PRIORITY, metadata.getParentName());
+        Assertions.assertEquals(ruleName + "." + suffix, metadata.getChildName());
+        Assertions.assertFalse(metadata.isComposable());
+        Assertions.assertTrue(metadata.isWritable());
+
+        DomibusProperty property = configurationPropertyResourceHelper.getProperty(propertyName);
+        Assertions.assertEquals(propertyName, property.getMetadata().getName());
+        Assertions.assertEquals(type.name(), property.getMetadata().getType());
+        Assertions.assertEquals(expectedValues.get(propertyName), property.getValue());
+        Assertions.assertEquals(expectedValues.get(propertyName), property.getUsedValue());
+        Assertions.assertEquals(expectedValues.get(propertyName), domibusPropertyProvider.getProperty(propertyName));
+        assertPropertyValuePersistedOnDisk(propertyName, expectedValues.get(propertyName));
+
+        return propertyName;
+    }
+
+    private void addDispatcherPriorityRule(Map<String, String> properties, String ruleName, String ruleValue, String serviceValue,
+                                           String actionValue, String priorityValue, String concurrencyValue) {
+        properties.put(DOMIBUS_DISPATCHER_PRIORITY + "." + ruleName, ruleValue);
+        properties.put(getDispatcherPriorityPropertyName(ruleName, "service"), serviceValue);
+        properties.put(getDispatcherPriorityPropertyName(ruleName, "action"), actionValue);
+        properties.put(getDispatcherPriorityPropertyName(ruleName, "value"), priorityValue);
+        properties.put(getDispatcherPriorityPropertyName(ruleName, "concurrency"), concurrencyValue);
+    }
+
+    private Map<String, String> getDispatcherPriorityDefaultValues() {
+        Map<String, String> properties = new LinkedHashMap<>();
+        addDispatcherPriorityRule(properties, "rule1", "Priority rule 1", "service1", "action1,action2", "5", "2-5");
+        addDispatcherPriorityRule(properties, "rule2", "Priority rule 2", "service2", "action3,action4", "7", "3-6");
+        return properties;
+    }
+
+    private void materializeDispatcherPriorityRuntimeMetadataFromDefaults() {
+        Map<String, String> defaultValues = getDispatcherPriorityDefaultValues();
+        defaultValues.forEach(domibusPropertyProvider::setProperty);
+        defaultValues.forEach((propertyName, expectedValue) -> {
+            Assertions.assertEquals(expectedValue, domibusPropertyProvider.getProperty(propertyName));
+            if (StringUtils.countMatches(propertyName, ".") > StringUtils.countMatches(DOMIBUS_DISPATCHER_PRIORITY, ".") + 1) {
+                Assertions.assertNotNull(globalPropertyMetadataManager.getPropertyMetadata(propertyName));
+            }
+        });
+    }
+
+    private String getDispatcherPriorityPropertyName(String ruleName, String suffix) {
+        return DOMIBUS_DISPATCHER_PRIORITY + "." + ruleName + "." + suffix;
+    }
+
+    private void assertPropertyValuePersistedOnDisk(String propertyName, String expectedValue) {
+        Properties properties = loadDefaultDomainPropertiesFromDisk();
+        Assertions.assertEquals(expectedValue, properties.getProperty(DEFAULT_DOMAIN_PREFIX + propertyName));
+    }
+
+    private Properties loadDefaultDomainPropertiesFromDisk() {
+        URL resource = Thread.currentThread().getContextClassLoader().getResource(DEFAULT_DOMAIN_PROPERTIES_RESOURCE);
+        Assertions.assertNotNull(resource);
+
+        Properties properties = new Properties();
+        try (InputStream inputStream = Files.newInputStream(Paths.get(resource.toURI()))) {
+            properties.load(inputStream);
+        } catch (IOException | URISyntaxException e) {
+            throw new IllegalStateException("Could not read domain properties from disk", e);
+        }
+        return properties;
     }
 
     @Disabled

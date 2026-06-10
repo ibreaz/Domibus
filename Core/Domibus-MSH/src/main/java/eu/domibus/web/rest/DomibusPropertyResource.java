@@ -116,7 +116,7 @@ public class DomibusPropertyResource extends BaseResource {
                         "writable".toUpperCase(), "Is Writable",
                         "encrypted".toUpperCase(), "Is Encrypted",
                         "value".toUpperCase(), "Property Value"),
-                Arrays.asList("clusterAware"),
+            Arrays.asList("clusterAware", "parentName", "childName", "childProperty"),
                 "domibusProperties");
     }
 

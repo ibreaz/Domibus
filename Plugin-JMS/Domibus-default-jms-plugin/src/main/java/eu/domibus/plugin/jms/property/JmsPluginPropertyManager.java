@@ -26,6 +26,13 @@ import static eu.domibus.plugin.jms.JMSMessageConstants.*;
 @Service
 public class JmsPluginPropertyManager extends DomibusPropertyExtServiceDelegateAbstract {
 
+    public static final String SUBMISSION_PROCESSING_TYPE_RULES_PROPERTY = JMS_PLUGIN_PROPERTY_PREFIX + "." + SUBMISSION_PROCESSING_TYPE_RULES;
+    public static final String SUBMISSION_PROCESSING_TYPE_RULE_PLACEHOLDER = "[ruleName]";
+    public static final String SUBMISSION_PROCESSING_TYPE_RULE_MPC_PATTERN_TEMPLATE =
+            SUBMISSION_PROCESSING_TYPE_RULES_PROPERTY + "." + SUBMISSION_PROCESSING_TYPE_RULE_PLACEHOLDER + ".mpcPattern";
+    public static final String SUBMISSION_PROCESSING_TYPE_RULE_PROCESSING_TYPE_TEMPLATE =
+            SUBMISSION_PROCESSING_TYPE_RULES_PROPERTY + "." + SUBMISSION_PROCESSING_TYPE_RULE_PLACEHOLDER + ".processingType";
+
     private final List<DomibusPropertyMetadataDTO> readOnlyGlobalProperties = Arrays.asList(
             new DomibusPropertyMetadataDTO(CONNECTION_FACTORY, Type.JNDI, Module.JMS_PLUGIN, false, Usage.GLOBAL, true, false, false, false),
             new DomibusPropertyMetadataDTO(CACHING_CONNECTION_FACTORY_SESSION_CACHE_SIZE, Type.NUMERIC, Module.JMS_PLUGIN, false, Usage.GLOBAL, true, false, false, false),
@@ -74,7 +81,9 @@ public class JmsPluginPropertyManager extends DomibusPropertyExtServiceDelegateA
             new DomibusPropertyMetadataDTO(JMS_PLUGIN_PROPERTY_PREFIX + "." + JMSMessageConstants.ATTACHMENTS_REFERENCE_CONTEXT, Type.URI, Module.JMS_PLUGIN, Usage.DOMAIN, true),
             new DomibusPropertyMetadataDTO(JMS_PLUGIN_PROPERTY_PREFIX + "." + JMSMessageConstants.ATTACHMENTS_REFERENCE_URL, Type.URI, Module.JMS_PLUGIN, Usage.DOMAIN, true),
             new DomibusPropertyMetadataDTO(JMS_PLUGIN_PROPERTY_PREFIX + "." + SUBMISSION_PROCESSING_TYPE_DEFAULT, Type.STRING, Module.JMS_PLUGIN, Usage.DOMAIN, true),
-            new DomibusPropertyMetadataDTO(JMS_PLUGIN_PROPERTY_PREFIX + "." + SUBMISSION_PROCESSING_TYPE_RULES, Module.JMS_PLUGIN, false, Usage.DOMAIN, true, false, false, true /* isComposable */)
+            createDynamicComposableProperty(SUBMISSION_PROCESSING_TYPE_RULES_PROPERTY),
+            new DomibusPropertyMetadataDTO(SUBMISSION_PROCESSING_TYPE_RULE_MPC_PATTERN_TEMPLATE, Type.REGEXP, Module.JMS_PLUGIN, Usage.DOMAIN, true),
+            new DomibusPropertyMetadataDTO(SUBMISSION_PROCESSING_TYPE_RULE_PROCESSING_TYPE_TEMPLATE, Type.STRING, Module.JMS_PLUGIN, Usage.DOMAIN, true)
             );
 
     @Override
@@ -92,5 +101,11 @@ public class JmsPluginPropertyManager extends DomibusPropertyExtServiceDelegateA
     protected String getPropertiesFileName() {
         return "jms-plugin.properties";
     }
+
+        private DomibusPropertyMetadataDTO createDynamicComposableProperty(String propertyName) {
+                DomibusPropertyMetadataDTO propertyMetadata = new DomibusPropertyMetadataDTO(propertyName, Module.JMS_PLUGIN, false, Usage.DOMAIN, true, false, false, true);
+                propertyMetadata.setComposableChildrenPattern(DomibusPropertyMetadataDTO.ComposableChildrenPattern.DYNAMIC);
+                return propertyMetadata;
+        }
 
 }

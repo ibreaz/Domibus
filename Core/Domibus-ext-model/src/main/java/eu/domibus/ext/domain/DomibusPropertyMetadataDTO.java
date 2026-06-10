@@ -50,6 +50,8 @@ public class DomibusPropertyMetadataDTO {
      */
     private boolean isComposable;
 
+    private ComposableChildrenPattern composableChildrenPattern = ComposableChildrenPattern.STATIC;
+
     /**
      * For domain properties, this flag specifies whether the value is read
      * from the default domain if not found in the current domain.
@@ -164,6 +166,14 @@ public class DomibusPropertyMetadataDTO {
         isComposable = composable;
     }
 
+    public ComposableChildrenPattern getComposableChildrenPattern() {
+        return composableChildrenPattern;
+    }
+
+    public void setComposableChildrenPattern(ComposableChildrenPattern composableChildrenPattern) {
+        this.composableChildrenPattern = composableChildrenPattern == null ? ComposableChildrenPattern.STATIC : composableChildrenPattern;
+    }
+
     public boolean isWithFallback() {
         return withFallback;
     }
@@ -255,5 +265,10 @@ public class DomibusPropertyMetadataDTO {
         public static final String COMMA_SEPARATED_LIST = "COMMA_SEPARATED_LIST";
         public static final String JNDI = "JNDI";
         public static final String FREE_TEXT = "FREE_TEXT";
+    }
+
+    public enum ComposableChildrenPattern {
+        STATIC,
+        DYNAMIC
     }
 }

@@ -157,7 +157,7 @@ public class DatabasePayloadPersistenceTest {
             new GZIPOutputStream(cipherOutputStream);
             result = gzipOutputStream;
 
-            IOUtils.copy(inputStream, gzipOutputStream, PayloadPersistence.DEFAULT_BUFFER_SIZE);
+            IOUtils.copyLarge(inputStream, gzipOutputStream, new byte[PayloadPersistence.DEFAULT_BUFFER_SIZE]);
         }};
 
 

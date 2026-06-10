@@ -111,7 +111,8 @@ public class DatabasePayloadPersistence implements PayloadPersistence {
 
     protected byte[] getOutgoingBinaryData(PartInfo partInfo, InputStream is, UserMessage userMessage, final LegConfiguration legConfiguration, final Boolean encryptionActive) throws IOException, EbMS3Exception {
         OutputStream outputStream = null;
-        ByteArrayOutputStream byteArrayOutputStream = null;
+        ByteArrayOutputStream byteArrayOutputStream;
+        long originalSize = 0;
         try {
             byteArrayOutputStream = new ByteArrayOutputStream(PayloadPersistence.DEFAULT_BUFFER_SIZE);
             outputStream = byteArrayOutputStream;
@@ -130,14 +131,19 @@ public class DatabasePayloadPersistence implements PayloadPersistence {
                 outputStream = new GZIPOutputStream(outputStream);
             }
 
-            IOUtils.copy(is, outputStream, DEFAULT_BUFFER_SIZE);
-
+            originalSize = IOUtils.copyLarge(is, outputStream, new byte[PayloadPersistence.DEFAULT_BUFFER_SIZE]);
         } finally {
             if (outputStream != null) {
                 outputStream.flush();
                 outputStream.close();
             }
         }
-        return byteArrayOutputStream.toByteArray();
+
+        byte[] result = byteArrayOutputStream.toByteArray();
+        int finalSize = result.length;
+
+        LOG.info("Outgoing payload sizes for message [{}]: original={} bytes, final={} bytes", userMessage.getMessageId(), originalSize, finalSize);
+
+        return result;
     }
 }

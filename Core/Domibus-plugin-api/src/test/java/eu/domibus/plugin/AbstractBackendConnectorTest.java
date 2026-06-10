@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
- * @author Junie
+ * @author idragusa
  * @since 5.2.1
  */
 public class AbstractBackendConnectorTest {

@@ -61,6 +61,9 @@ public abstract class AbstractBackendConnector<U, T> implements BackendConnector
     protected DomibusPropertyExtService domibusPropertyExtService;
 
     @Autowired
+    protected FileUtilExtService fileUtilExtService;
+
+    @Autowired
     DomainExtService domainExtService;
 
     public AbstractBackendConnector(final String name) {
@@ -78,6 +81,7 @@ public abstract class AbstractBackendConnector<U, T> implements BackendConnector
         Submission messageData = new Submission(); // to be able to log party ids in case of transformation exception
         try {
             messageData = getMessageSubmissionTransformer().transformToSubmission(message);
+            validateSubmissionPayloadIds(messageData);
             final MessageSubmitResult messageSubmitResult = messageSubmitter.submitMessage(messageData, this.getName());
             LOG.putMDC(DomibusLogger.MDC_MESSAGE_ID, messageSubmitResult.getAs4MessageId());
             LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_SUBMITTED, messageData.getFirstFromPartyId(), messageData.getFirstToPartyId());
@@ -94,6 +98,25 @@ public abstract class AbstractBackendConnector<U, T> implements BackendConnector
         }
     }
 
+
+    protected void validateSubmissionPayloadIds(Submission submission) throws MessagingProcessingException {
+        if (submission.getPayloads() == null) {
+            return;
+        }
+        for (Submission.Payload payload : submission.getPayloads()) {
+            String contentId = payload.getContentId();
+            if (StringUtils.isBlank(contentId)) {
+                continue;
+            }
+            LOG.debug("Validating payload id [{}]", contentId);
+            if (StringUtils.containsAny(contentId, '/', '\\')) {
+                throw new MessagingProcessingException("PayloadId [" + contentId + "] contains unsafe characters (path separators)");
+            }
+            if (StringUtils.contains(contentId, "..")) {
+                throw new MessagingProcessingException("PayloadId [" + contentId + "] contains unsafe characters (..)");
+            }
+        }
+    }
 
     @Override
     @Transactional(propagation = Propagation.REQUIRED)

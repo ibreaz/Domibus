@@ -142,6 +142,7 @@ public class DomibusQuartzStarter implements DomibusScheduler {
 
     @PreDestroy
     public void shutdownQuartzSchedulers() {
+        System.out.println("WLDestroy - @PreDestroy shutdownQuartzSchedulers");
         LOG.debug("Shutting down Quartz Schedulers");
 
         // General Schedulers

@@ -32,6 +32,7 @@ public class DomibusContextLoaderListener extends ContextLoaderListener {
 
     @Override
     public void contextDestroyed(ServletContextEvent servletContextEvent) {
+        System.out.println("WLDestroy - DomibusContextLoaderListener.contextDestroyed()");
         super.contextDestroyed(servletContextEvent);
         shutdownPluginClassLoader();
         shutdownLogger();

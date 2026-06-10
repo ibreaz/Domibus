@@ -17,6 +17,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import javax.annotation.PreDestroy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
@@ -231,5 +232,21 @@ public class LoggingServiceImpl implements LoggingService {
         result.setLevel(logger.getEffectiveLevel().toString());
 
         return result;
+    }
+
+    @PreDestroy
+    public void destroy() {
+        for (int i = 1; i <= 70; i++) {
+            // This does not appear in the log. LOG is no longer working here
+            LOG.info("WLDestroy - LoggingServiceImpl @PreDestroy: Still waiting... loop [{}]", i);
+            // This appears in the log. WL waits for this to end. I tried 3 mins
+            System.out.println("WLDestroy - LoggingServiceImpl @PreDestroy: Still waiting... loop [" + i + "]");
+            try {
+                Thread.sleep(10000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
     }
 }

@@ -1880,6 +1880,7 @@
                     </execution>
                 </executions>
                 <configuration>
+                    <skip>${skip.license.process}</skip>
                     <catalogHandling>local</catalogHandling>
                     <transformationSets>
                         <transformationSet>

@@ -29,8 +29,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 /**
- * @author Junie
- * @since 5.2
+ * @author idragusa
+ * @since 5.2.1
  */
 @ExtendWith(JMockitExtension.class)
 public class SetPolicyInServerInterceptorTest {

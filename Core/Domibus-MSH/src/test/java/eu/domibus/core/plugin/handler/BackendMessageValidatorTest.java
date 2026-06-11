@@ -36,6 +36,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import java.util.HashSet;
 import java.util.Set;
 
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PAYLOAD_ID_VALIDATION_ACTIVE;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PAYLOAD_LIMIT_28ATTACHMENTS_PER_MESSAGE;
 import static eu.domibus.core.plugin.handler.BackendMessageValidator.MESSAGE_WITH_ID_STR;
 
@@ -848,5 +849,42 @@ class BackendMessageValidatorTest {
 
         MatcherAssert.assertThat(ebMS3Exception.getMessage(), CoreMatchers.containsString("Maximum number of attachments Domibus can accept in a message is 28."));
 
+    }
+
+    @Test
+    void testValidateSubmissionPayloadIds_Safe(@Injectable Submission submission) throws Exception {
+        new Expectations() {{
+            domibusPropertyProvider.getBooleanProperty(DOMIBUS_PAYLOAD_ID_VALIDATION_ACTIVE); result = true;
+            submission.getPayloads(); result = new HashSet<Submission.Payload>() {{
+                add(new Submission.Payload("cid:safe", null, null, false, null, null));
+            }};
+        }};
+
+        backendMessageValidatorObj.validateSubmissionPayloadIds(submission, MSHRole.SENDING);
+    }
+
+    @Test
+    void testValidateSubmissionPayloadIds_Unsafe(@Injectable Submission submission) throws Exception {
+        new Expectations() {{
+            domibusPropertyProvider.getBooleanProperty(DOMIBUS_PAYLOAD_ID_VALIDATION_ACTIVE); result = true;
+            submission.getPayloads(); result = new HashSet<Submission.Payload>() {{
+                add(new Submission.Payload("cid:unsafe/path", null, null, false, null, null));
+            }};
+        }};
+
+        Assertions.assertThrows(EbMS3Exception.class, () -> backendMessageValidatorObj.validateSubmissionPayloadIds(submission, MSHRole.SENDING));
+    }
+
+    @Test
+    void testValidateSubmissionPayloadIds_ValidationDisabled(@Injectable Submission submission) throws Exception {
+        new Expectations() {{
+            domibusPropertyProvider.getBooleanProperty(DOMIBUS_PAYLOAD_ID_VALIDATION_ACTIVE); result = false;
+        }};
+
+        backendMessageValidatorObj.validateSubmissionPayloadIds(submission, MSHRole.SENDING);
+
+        new Verifications() {{
+            submission.getPayloads(); times = 0;
+        }};
     }
 }

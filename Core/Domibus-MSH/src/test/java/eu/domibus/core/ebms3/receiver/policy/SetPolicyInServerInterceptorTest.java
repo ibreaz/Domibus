@@ -16,6 +16,7 @@ import eu.domibus.core.property.DomibusVersionService;
 import eu.domibus.core.message.TestMessageValidator;
 import eu.domibus.core.message.UserMessageErrorCreator;
 import eu.domibus.core.util.SoapUtil;
+import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import mockit.Expectations;
 import mockit.Injectable;
 import mockit.Tested;
@@ -101,6 +102,7 @@ public class SetPolicyInServerInterceptorTest {
         Ebms3Messaging ebms3Messaging = createMessaging("cid:../traversal");
 
         new Expectations() {{
+            domibusPropertyProvider.getBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PAYLOAD_ID_VALIDATION_ACTIVE); result = true;
             soapService.getSoapEnvelope(soapMessage); result = null;
             soapService.getMessageWithSecurityProfileMetadata((org.w3c.dom.Element) any); result = metadata;
             metadata.getEbms3Messaging(); result = ebms3Messaging;
@@ -110,6 +112,33 @@ public class SetPolicyInServerInterceptorTest {
         Assertions.assertTrue(fault.getCause() instanceof EbMS3Exception);
         EbMS3Exception ebMS3Exception = (EbMS3Exception) fault.getCause();
         Assertions.assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0009, ebMS3Exception.getEbMS3ErrorCode());
+    }
+
+    @Test
+    public void testHandleMessage_InvalidPayloadId_ValidationDisabled(@Injectable Ebms3MessagingWithSecurityProfileMetadata metadata,
+                                                                      @Injectable org.apache.cxf.interceptor.InterceptorChain interceptorChain) throws Exception {
+        SoapMessage soapMessage = new SoapMessage(new MessageImpl());
+        soapMessage.setInterceptorChain(interceptorChain);
+        soapMessage.setExchange(new org.apache.cxf.message.ExchangeImpl());
+        Ebms3Messaging ebms3Messaging = createMessaging("cid:../traversal");
+
+        new Expectations() {{
+            domibusPropertyProvider.getBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PAYLOAD_ID_VALIDATION_ACTIVE); result = false;
+            soapService.getSoapEnvelope(soapMessage); result = null;
+            soapService.getMessageWithSecurityProfileMetadata((org.w3c.dom.Element) any); result = metadata;
+            metadata.getEbms3Messaging(); result = ebms3Messaging;
+        }};
+
+        try {
+            setPolicyInServerInterceptor.handleMessage(soapMessage);
+        } catch (Exception e) {
+            if (e instanceof Fault && e.getCause() instanceof EbMS3Exception) {
+                EbMS3Exception ebMS3Exception = (EbMS3Exception) e.getCause();
+                if (ebMS3Exception.getEbMS3ErrorCode() == ErrorCode.EbMS3ErrorCode.EBMS_0009) {
+                    Assertions.fail("Validation should have been disabled!");
+                }
+            }
+        }
     }
 
     private Ebms3Messaging createMessaging(String... hrefs) {

@@ -9,6 +9,7 @@ import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pmode.PModeConstants;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.security.*;
 import eu.domibus.api.ebms3.model.Ebms3SignalMessage;
 import eu.domibus.api.ebms3.model.Ebms3UserMessage;
@@ -122,7 +123,9 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
             if (messageId != null) {
                 LOG.putMDC(DomibusLogger.MDC_MESSAGE_ID, messageId);
             }
-            validatePayloadIds(ebms3Messaging);
+            if (domibusPropertyProvider.getBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PAYLOAD_ID_VALIDATION_ACTIVE)) {
+                validatePayloadIds(ebms3Messaging);
+            }
             //validate Soap Body
             soapEnvelopeValidator.validateIfSoapBodyIsEmpty(soapEnvelopeElement, ebms3Messaging != null ? messageId : "unknown");
 

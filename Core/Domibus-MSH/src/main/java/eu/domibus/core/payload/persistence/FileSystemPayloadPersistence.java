@@ -2,17 +2,17 @@ package eu.domibus.core.payload.persistence;
 
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.exceptions.DomibusCoreException;
+import eu.domibus.api.model.PartInfo;
+import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.payload.PartInfoService;
+import eu.domibus.api.payload.encryption.PayloadEncryptionService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.message.compression.CompressionService;
-import eu.domibus.api.payload.encryption.PayloadEncryptionService;
 import eu.domibus.core.payload.persistence.filesystem.PayloadFileStorage;
 import eu.domibus.core.payload.persistence.filesystem.PayloadFileStorageProvider;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
-import eu.domibus.api.model.PartInfo;
-import eu.domibus.api.model.UserMessage;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
@@ -174,6 +174,8 @@ public class FileSystemPayloadPersistence implements PayloadPersistence {
         boolean useCompression = compressionService.handleCompression(userMessage.getMessageId(), partInfo, legConfiguration);
         LOG.debug("Compression for message with id: [{}] applied: [{}]", userMessage.getMessageId(), useCompression);
 
+        long originalSize = 0;
+
         OutputStream outputStream = null;
         try {
             outputStream = new FileOutputStream(file); //NOSONAR the stream is closed in the finally block
@@ -189,15 +191,17 @@ public class FileSystemPayloadPersistence implements PayloadPersistence {
                 outputStream = new GZIPOutputStream(outputStream); //NOSONAR the stream is closed in the finally block
             }
 
-            final long total = IOUtils.copy(is, outputStream, PayloadPersistence.DEFAULT_BUFFER_SIZE);
-            LOG.debug("Done writing file [{}]. Written [{}] bytes.", file.getName(), total);
-            return total;
+            originalSize = IOUtils.copyLarge(is, outputStream, new byte[PayloadPersistence.DEFAULT_BUFFER_SIZE]);
         } finally {
             if (outputStream != null) {
                 outputStream.flush();
                 outputStream.close();
             }
         }
+
+        long finalSize = file.length();
+        LOG.info("Done writing file [{}]. Original size: [{}] bytes, Final size: [{}] bytes.", file.getName(), originalSize, finalSize);
+        return finalSize;
     }
 
 }

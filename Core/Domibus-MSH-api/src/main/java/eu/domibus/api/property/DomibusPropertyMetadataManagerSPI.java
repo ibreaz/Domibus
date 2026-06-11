@@ -187,6 +187,7 @@ public interface DomibusPropertyMetadataManagerSPI {
     String DOMIBUS_LOGGING_REMOTE_CERTIFICATES_PRINT = "domibus.logging.remote.certificates.print";
     String DOMIBUS_LOGGING_LOCAL_CERTIFICATES_PRINT = "domibus.logging.local.certificates.print";
     String DOMIBUS_LOGGING_SEND_MESSAGE_ENQUEUED_MAX_MINUTES = "domibus.logging.sendMessage.enqueued.max.minutes";
+    String DOMIBUS_LOGGING_JMS_REDELIVERY_ENABLED = "domibus.logging.jms.redelivery.enabled";
     String DOMIBUS_LOGGING_EBMS3_ERROR_PRINT = "domibus.logging.ebms3.error.print";
     String DOMIBUS_LOGGING_CXF_LIMIT = "domibus.logging.cxf.limit";
     String DOMIBUS_LOGGING_DIAGNOSTIC_ENABLED = "domibus.logging.diagnostic.enabled";
@@ -241,6 +242,7 @@ public interface DomibusPropertyMetadataManagerSPI {
     String DOMIBUS_ALERT_SENDER_EMAIL = "domibus.alert.sender.email";
     String DOMIBUS_ALERT_RECEIVER_EMAIL = "domibus.alert.receiver.email";
     String DOMIBUS_ALERT_CLEANER_ALERT_LIFETIME = "domibus.alert.cleaner.alert.lifetime";
+    String DOMIBUS_ALERT_CLEANER_EVENT_LIFETIME = "domibus.alert.cleaner.event.lifetime";
     String DOMIBUS_ALERT_RETRY_TIME = "domibus.alert.retry.time";
     String DOMIBUS_ALERT_RETRY_MAX_ATTEMPTS = "domibus.alert.retry.max_attempts";
     String DOMIBUS_ALERT_MSG_COMMUNICATION_FAILURE_ACTIVE = DOMIBUS_ALERT_MSG_COMMUNICATION_FAILURE_PREFIX + ".active";

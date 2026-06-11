@@ -11,6 +11,7 @@ import eu.domibus.ext.services.BackendConnectorProviderExtService;
 import eu.domibus.ext.services.DomainContextExtService;
 import eu.domibus.ext.services.DomainExtService;
 import eu.domibus.ext.services.DomibusPropertyExtService;
+import eu.domibus.ext.services.FileUtilExtService;
 import eu.domibus.ext.services.MessageExtService;
 import eu.domibus.ext.services.MessagePullerExtService;
 import eu.domibus.ext.services.MessageRetrieverExtService;
@@ -82,6 +83,9 @@ public class WSPluginImplTest {
 
     @Injectable
     protected MessageExtService messageExtService;
+
+    @Injectable
+    protected FileUtilExtService fileUtilExtService;
 
     @Injectable
     MessageRetrieverExtService messageRetrieverExtService;

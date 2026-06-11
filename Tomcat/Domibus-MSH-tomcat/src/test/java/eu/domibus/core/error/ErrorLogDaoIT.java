@@ -1,7 +1,6 @@
 package eu.domibus.core.error;
 
 
-import eu.domibus.test.AbstractIT;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.MSHRoleEntity;
 import eu.domibus.api.model.UserMessage;
@@ -10,6 +9,7 @@ import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.dictionary.MshRoleDao;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import eu.domibus.test.AbstractIT;
 import org.apache.commons.lang3.time.DateUtils;
 import org.junit.After;
 import org.junit.Assert;
@@ -39,12 +39,12 @@ public class ErrorLogDaoIT extends AbstractIT {
 
     @Before
     public void setUp() {
-        errorLogDao.deleteErrorLogsWithoutMessageIdOlderThan(2, 1000);
+        errorLogDao.deleteErrorLogsWithoutUserMessageOlderThan(2, 1000);
         logEntries = new ArrayList<>();
-        logEntries.add(createErrorLog(MSHRole.SENDING, "messageId_123", ErrorCode.EBMS_0003, "error test 4", new Date()));
-        logEntries.add(createErrorLog(MSHRole.SENDING, null, ErrorCode.EBMS_0001, "error test 1", DateUtils.addDays(new Date(), -1)));
-        logEntries.add(createErrorLog(MSHRole.SENDING, null, ErrorCode.EBMS_0002, "error test 2", DateUtils.addDays(new Date(), -2)));
-        logEntries.add(createErrorLog(MSHRole.SENDING, null, ErrorCode.EBMS_0002, "error test 3", DateUtils.addDays(new Date(), -5)));
+        logEntries.add(createErrorLog(MSHRole.SENDING, "messageId_123", ErrorCode.EBMS_0003, "new error", new Date()));
+        logEntries.add(createErrorLog(MSHRole.SENDING, null, ErrorCode.EBMS_0001, "new error 1", DateUtils.addDays(new Date(), -1)));
+        logEntries.add(createErrorLog(MSHRole.SENDING, null, ErrorCode.EBMS_0002, "new error 2", DateUtils.addDays(new Date(), -2)));
+        logEntries.add(createErrorLog(MSHRole.SENDING, "messageId_4", ErrorCode.EBMS_0002, "old error to delete", DateUtils.addDays(new Date(), -5)));
         logEntries.add(createErrorLog(MSHRole.RECEIVING, "messageId_2", ErrorCode.EBMS_0004, "error test filter", new Date()));
 
         LOG.putMDC(DomibusLogger.MDC_USER, "test_user");
@@ -72,9 +72,30 @@ public class ErrorLogDaoIT extends AbstractIT {
     }
 
     @Test
-    public void test_deleteErrorLogsWithoutMessageIdOlderThan() {
-        int result = errorLogDao.deleteErrorLogsWithoutMessageIdOlderThan(2, 1000);
-        Assert.assertEquals(2, result);
+    public void test_deleteErrorLogsWithoutUserMessageOlderThan() {
+        // Verify the entity to be deleted is present in DB
+        Map<String, Object> verifyFilters = new HashMap<>();
+        verifyFilters.put("errorDetail", "old error to delete");
+        List<ErrorLogEntry> beforeDelete = errorLogDao.findPaged(0, 10, "timestamp", false, verifyFilters);
+        Assert.assertEquals(1, beforeDelete.size());
+
+        // This is the entity that will be deleted by the method call below
+        ErrorLogEntry entryToDelete = logEntries.stream()
+                .filter(e -> "old error to delete".equals(e.getErrorDetail()))
+                .findFirst()
+                .orElse(null);
+
+        int result = errorLogDao.deleteErrorLogsWithoutUserMessageOlderThan(3, 1000);
+        Assert.assertEquals(1, result);
+
+        // Verify the deleted entity no longer exists: search by its unique errorDetail
+        List<ErrorLogEntry> afterDelete = errorLogDao.findPaged(0, 10, "timestamp", false, verifyFilters);
+        Assert.assertTrue(afterDelete.isEmpty());
+
+        //Remove the deleted entity from the list so tearDown() doesn't fail
+        if (entryToDelete != null) {
+            logEntries.remove(entryToDelete);
+        }
     }
 
     @Test

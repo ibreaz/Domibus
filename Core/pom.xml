@@ -8,7 +8,7 @@
     <parent>
         <groupId>eu.domibus</groupId>
         <artifactId>domibus</artifactId>
-        <version>5.1.9-SNAPSHOT</version>
+        <version>5.1.11-SNAPSHOT</version>
     </parent>
 
     <artifactId>core</artifactId>
@@ -68,6 +68,37 @@
             <modules>
                 <module>Domibus-MSH-db</module>
             </modules>
+        </profile>
+        <profile>
+            <id>override-licenses-process</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-enforcer-plugin</artifactId>
+                        <version>3.6.2</version>
+                        <executions>
+                            <execution>
+                                <id>check-required-core-profiles</id>
+                                <goals>
+                                    <goal>enforce</goal>
+                                </goals>
+                                <configuration>
+                                    <rules>
+                                        <requireActiveProfile>
+                                            <profiles>database,UI,license-generate-notice</profiles>
+                                            <all>true</all>
+                                            <message>
+                                                override-licenses-process requires weblogic-ecas tomcat sample-configuration weblogic wildfly distribution default-plugins database UI license-generate-notice
+                                            </message>
+                                        </requireActiveProfile>
+                                    </rules>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
         </profile>
         <profile>
             <id>swagger</id>

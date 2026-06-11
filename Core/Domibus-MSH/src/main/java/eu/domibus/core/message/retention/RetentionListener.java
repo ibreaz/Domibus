@@ -2,7 +2,6 @@ package eu.domibus.core.message.retention;
 
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.multitenancy.DomainContextProvider;
-import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.AuthRole;
 import eu.domibus.api.security.AuthUtils;
 import eu.domibus.core.message.UserMessageDefaultService;
@@ -38,9 +37,6 @@ public class RetentionListener implements MessageListener {
 
     @Autowired
     private DomainContextProvider domainContextProvider;
-
-    @Autowired
-    DomibusPropertyProvider domibusPropertyProvider;
 
     @Timer(clazz = RetentionListener.class,value = "onMessage.deleteMessages")
     @Counter(clazz = RetentionListener.class,value = "onMessage.deleteMessages")

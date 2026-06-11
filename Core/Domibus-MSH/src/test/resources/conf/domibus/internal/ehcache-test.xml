@@ -14,7 +14,31 @@
 
     <cache alias="policyCacheExternal" uses-template="ttl-3600-heap-5000"/>
 
+    <cache alias="jmsDestinations">
+        <expiry>
+            <ttl>180</ttl>
+        </expiry>
+        <heap unit="entries">2000</heap>
+    </cache>
 
+    <cache alias="lookupInfo">
+        <expiry>
+            <class>eu.domibus.core.cache.DomibusCacheDynamicExpiryPolicy</class>
+        </expiry>
+        <heap>5000</heap>
+    </cache>
+
+    <cache alias="crlByUrl">
+        <expiry>
+            <ttl>120</ttl>
+        </expiry>
+        <resources>
+            <heap unit="MB">10</heap>
+            <offheap unit="MB">15</offheap>
+            <!-- Having disk as unit fails with: No service found for persistable resource: disk -->
+            <!--disk unit="GB">10</disk>-->
+        </resources>
+    </cache>
 
     <cache-template name="ttl-3600-heap-5000">
         <expiry>

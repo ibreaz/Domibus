@@ -117,6 +117,29 @@ mvn clean install -Pweblogic-ecas,default-plugins,database,sample-configuration,
 
 [Top](#domibus)
 
+### Updating license files (`override-licenses-process`)
+
+By default, the `licenses-process` profile checks whether the generated third-party licenses content differs
+from the root `THIRD-PARTY.txt` file. If there is a difference, the build fails.
+
+The `override-licenses-process` profile switches to update mode and writes the generated license output to
+the root files (`THIRD-PARTY.txt` and `Notice.md`).
+
+When this profile is enabled, the build enforces a complete profile set at root and Core level.
+Use the following command to satisfy all required profiles:
+
+```shell
+mvn clean install -Poverride-licenses-process,weblogic-ecas,weblogic,tomcat,wildfly,distribution,sample-configuration,default-plugins,database,UI,license-generate-notice
+```
+
+Typical use cases for `override-licenses-process` are:
+- after updating one or more dependencies;
+- when the Bamboo license process plan fails and you need to refresh generated license files.
+
+If you only want to check for differences without writing files, use `licenses-process`.
+
+[Top](#domibus)
+
 ## Install and run
 
 How to install and run Domibus can be read in the Quick Start Guide and more advanced documentation is available in the Administration Guide, both available on the [Domibus Release Page](https://ec.europa.eu/digital-building-blocks/wikis/display/CEFDIGITAL/Domibus).

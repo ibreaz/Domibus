@@ -227,7 +227,6 @@ public class PullMessageServiceImpl implements PullMessageService {
      * {@inheritDoc}
      */
     @Override
-    @Transactional
     public void addPullMessageLock(final UserMessage userMessage, String partyIdentifier, final String pModeKey,
                                    final UserMessageLog messageLog) {
         MessagingLock messagingLock = prepareMessagingLock(userMessage, partyIdentifier, pModeKey, messageLog);
@@ -238,16 +237,10 @@ public class PullMessageServiceImpl implements PullMessageService {
      * {@inheritDoc}
      */
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void addPullMessageLock(final UserMessage userMessage,
+    @Transactional
+    public void addPullMessageLockInNewTransaction(final UserMessage userMessage, String partyIdentifier, final String pModeKey,
                                    final UserMessageLog messageLog) {
-        final String pmodeKey; // FIXME: This does not work for signalmessages
-        try {
-            pmodeKey = this.pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, true).getPmodeKey();
-        } catch (EbMS3Exception e) {
-            throw new PModeException(DomibusCoreErrorCode.DOM_001, "Could not get the PMode key for message [" + userMessage.getMessageId() + "]", e);
-        }
-        addPullMessageLock(userMessage, userMessage.getPartyInfo().getToParty(), pmodeKey, messageLog);
+        addPullMessageLock(userMessage, partyIdentifier, pModeKey, messageLog);
     }
 
     private MessagingLock prepareMessagingLock(UserMessage userMessage, String partyIdentifier, String pModeKey, UserMessageLog messageLog) {

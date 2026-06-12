@@ -65,6 +65,7 @@ import java.sql.Timestamp;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipEntry;
@@ -302,6 +303,19 @@ public class UserMessageDefaultService implements UserMessageService {
         scheduleSending(userMessage, userMessage.getMessageId(), userMessageLog, jmsMessage);
     }
 
+    // Static counter for generating sequential correlation IDs
+    private static final AtomicInteger correlationIdCounter = new AtomicInteger(10000);
+
+    /**
+     * Generates a sequential correlation ID with the "TAXUD_" prefix.
+     * This method is thread-safe due to the use of AtomicInteger.
+     *
+     * @return A unique correlation ID in the format "TAXUD_XXXXX"
+     */
+    private String generateSequentialCorrelationId() {
+        return "TAXUD_" + correlationIdCounter.incrementAndGet();
+    }
+
     @Timer(clazz = UserMessageDefaultService.class, value = "scheduleSending")
     @Counter(clazz = UserMessageDefaultService.class, value = "scheduleSending")
     protected void scheduleSending(final UserMessage userMessage, final String messageId, UserMessageLog userMessageLog, JmsMessage jmsMessage) {
@@ -311,7 +325,13 @@ public class UserMessageDefaultService implements UserMessageService {
         } else {
             Integer priority = getUserMessagePriority(userMessage);
             jmsMessage.setPriority(priority);
-            LOG.debug("Sending message to sendMessageQueue");
+
+            // Generate a sequential correlation ID with the "TAXUD_" prefix
+            String jmsCorrelationId = generateSequentialCorrelationId();
+            jmsMessage.setJmsCorrelationId(jmsCorrelationId);
+
+            LOG.warn("IMPORTANT:1 Sending message to sendMessageQueue. jmsCorrelationId ID: [{}]", jmsCorrelationId);
+            // TODO IB here messages are added to sendMessageQueue
             jmsManager.sendMessageToQueue(jmsMessage, sendMessageQueue);
         }
 

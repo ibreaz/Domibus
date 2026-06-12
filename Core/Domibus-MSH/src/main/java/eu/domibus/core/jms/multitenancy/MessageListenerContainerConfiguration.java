@@ -61,6 +61,7 @@ public class MessageListenerContainerConfiguration {
 
     public static final String EARCHIVE_NOTIF_DLQ_CONTAINER = "eArchiveNotificationDlqContainer";
 
+    //TODO IB DomibusSendMessageQueue
     @Autowired
     @Qualifier(SEND_MESSAGE_QUEUE)
     private Queue sendMessageQueue;
@@ -145,6 +146,7 @@ public class MessageListenerContainerConfiguration {
     public DefaultMessageListenerContainer createSendMessageListener(Domain domain, String selector, String concurrencyPropertyName) {
         LOG.debug("Instantiating the DefaultMessageListenerContainer for domain [{}] with selector [{}] and concurrency property [{}]", domain, selector, concurrencyPropertyName);
 
+        // TODO IB here is the listener for DomibusSendMessageQueue
         DefaultMessageListenerContainer defaultMessageListenerContainer = createDefaultMessageListenerContainer(domain, connectionFactory, sendMessageQueue,
                 messageSenderListener, concurrencyPropertyName, selector
         );

@@ -60,8 +60,6 @@ public abstract class AbstractBackendConnector<U, T> implements BackendConnector
     @Autowired
     protected DomibusPropertyExtService domibusPropertyExtService;
 
-    @Autowired
-    protected FileUtilExtService fileUtilExtService;
 
     @Autowired
     DomainExtService domainExtService;

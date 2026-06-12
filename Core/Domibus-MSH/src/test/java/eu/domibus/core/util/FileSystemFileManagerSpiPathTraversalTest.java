@@ -2,13 +2,14 @@ package eu.domibus.core.util;
 
 import eu.domibus.api.payload.DomibusPayloadException;
 import eu.domibus.api.property.DomibusPropertyProvider;
-import mockit.Injectable;
-import mockit.Tested;
 import org.apache.commons.io.FileUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.io.File;
 import java.io.IOException;
@@ -17,22 +18,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
+@ExtendWith(MockitoExtension.class)
 class FileSystemFileManagerSpiPathTraversalTest {
 
-    @Tested
-    private FileSystemFileManagerSpi fileSystemFileManagerSpi = new FileSystemFileManagerSpi(null) {
-        @Override
-        public File getStorageDirectory(String domain) {
-            return null;
-        }
+    private FileSystemFileManagerSpi fileSystemFileManagerSpi;
 
-        @Override
-        public String getAbsoluteLocation(String currentDomain, String absoluteFolderLocation) {
-            return null;
-        }
-    };
-
-    @Injectable
+    @Mock
     protected DomibusPropertyProvider domibusPropertyProvider;
 
     private Path tempDir;
@@ -40,6 +31,17 @@ class FileSystemFileManagerSpiPathTraversalTest {
     @BeforeEach
     void setUp() throws IOException {
         tempDir = Files.createTempDirectory(Paths.get("target"), "traversal-test");
+        fileSystemFileManagerSpi = new FileSystemFileManagerSpi(domibusPropertyProvider) {
+            @Override
+            public File getStorageDirectory(String domain) {
+                return null;
+            }
+
+            @Override
+            public String getAbsoluteLocation(String currentDomain, String absoluteFolderLocation) {
+                return null;
+            }
+        };
     }
 
     @AfterEach

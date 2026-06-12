@@ -17,60 +17,72 @@ import eu.domibus.core.message.TestMessageValidator;
 import eu.domibus.core.message.UserMessageErrorCreator;
 import eu.domibus.core.util.SoapUtil;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.integration.junit5.JMockitExtension;
-import org.apache.cxf.ws.security.wss4j.WSS4JInInterceptor;
 import org.apache.cxf.binding.soap.SoapMessage;
-import org.apache.cxf.message.MessageImpl;
 import org.apache.cxf.interceptor.Fault;
+import org.apache.cxf.interceptor.InterceptorChain;
+import org.apache.cxf.message.MessageImpl;
+import org.apache.cxf.ws.security.wss4j.WSS4JInInterceptor;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Mockito;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 
 /**
  * @author idragusa
  * @since 5.2.1
  */
-@ExtendWith(JMockitExtension.class)
+@ExtendWith(MockitoExtension.class)
 public class SetPolicyInServerInterceptorTest {
 
-    @Tested
+    @InjectMocks
     SetPolicyInServerInterceptor setPolicyInServerInterceptor;
 
-    @Injectable
+    @Mock
     ServerInMessageLegConfigurationFactory serverInMessageLegConfigurationFactory;
-    @Injectable
+    @Mock
     TestMessageValidator testMessageValidator;
-    @Injectable
+    @Mock
     Ebms3Converter ebms3Converter;
-    @Injectable
+    @Mock
     UserMessageErrorCreator userMessageErrorCreator;
-    @Injectable
+    @Mock
     SecurityProfileProviderImpl securityProfileProvider;
-    @Injectable
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
-    @Injectable
+    @Mock
     DomainContextProvider domainContextProvider;
-    @Injectable
+    @Mock
     SecurityProfileHelper securityProfileHelper;
-    @Injectable
+    @Mock
     HeaderLoggingInterceptor headerLoggingInterceptor;
-    @Injectable
+    @Mock
     WSS4JInInterceptor wss4JInInterceptor;
-    @Injectable
+    @Mock
     SoapUtil soapUtil;
-    @Injectable
+    @Mock
     SoapEnvelopeValidator soapEnvelopeValidator;
-    @Injectable
+    @Mock
     SoapService soapService;
-    @Injectable
+    @Mock
     DomibusVersionService domibusVersionService;
-    @Injectable
+    @Mock
     SignaturePartsValidator signaturePartsValidator;
-    @Injectable
+    @Mock
     EncryptionPartsValidator encryptionPartsValidator;
+
+    @BeforeEach
+    public void setUp() {
+        ReflectionTestUtils.setField(setPolicyInServerInterceptor, "soapService", soapService);
+        ReflectionTestUtils.setField(setPolicyInServerInterceptor, "domibusVersionService", domibusVersionService);
+    }
 
     @Test
     public void testValidatePayloadIds_HappyFlow() throws EbMS3Exception {
@@ -97,16 +109,15 @@ public class SetPolicyInServerInterceptorTest {
     }
 
     @Test
-    public void testHandleMessage_InvalidPayloadId(@Injectable Ebms3MessagingWithSecurityProfileMetadata metadata) throws Exception {
+    public void testHandleMessage_InvalidPayloadId() throws Exception {
+        Ebms3MessagingWithSecurityProfileMetadata metadata = Mockito.mock(Ebms3MessagingWithSecurityProfileMetadata.class);
         SoapMessage soapMessage = new SoapMessage(new MessageImpl());
         Ebms3Messaging ebms3Messaging = createMessaging("cid:../traversal");
 
-        new Expectations() {{
-            domibusPropertyProvider.getBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PAYLOAD_ID_VALIDATION_ACTIVE); result = true;
-            soapService.getSoapEnvelope(soapMessage); result = null;
-            soapService.getMessageWithSecurityProfileMetadata((org.w3c.dom.Element) any); result = metadata;
-            metadata.getEbms3Messaging(); result = ebms3Messaging;
-        }};
+        when(domibusPropertyProvider.getBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PAYLOAD_ID_VALIDATION_ACTIVE)).thenReturn(true);
+        when(soapService.getSoapEnvelope(soapMessage)).thenReturn(null);
+        when(soapService.getMessageWithSecurityProfileMetadata(any())).thenReturn(metadata);
+        when(metadata.getEbms3Messaging()).thenReturn(ebms3Messaging);
 
         Fault fault = Assertions.assertThrows(Fault.class, () -> setPolicyInServerInterceptor.handleMessage(soapMessage));
         Assertions.assertTrue(fault.getCause() instanceof EbMS3Exception);
@@ -115,19 +126,18 @@ public class SetPolicyInServerInterceptorTest {
     }
 
     @Test
-    public void testHandleMessage_InvalidPayloadId_ValidationDisabled(@Injectable Ebms3MessagingWithSecurityProfileMetadata metadata,
-                                                                      @Injectable org.apache.cxf.interceptor.InterceptorChain interceptorChain) throws Exception {
+    public void testHandleMessage_InvalidPayloadId_ValidationDisabled() throws Exception {
+        Ebms3MessagingWithSecurityProfileMetadata metadata = Mockito.mock(Ebms3MessagingWithSecurityProfileMetadata.class);
+        InterceptorChain interceptorChain = Mockito.mock(InterceptorChain.class);
         SoapMessage soapMessage = new SoapMessage(new MessageImpl());
         soapMessage.setInterceptorChain(interceptorChain);
         soapMessage.setExchange(new org.apache.cxf.message.ExchangeImpl());
         Ebms3Messaging ebms3Messaging = createMessaging("cid:../traversal");
 
-        new Expectations() {{
-            domibusPropertyProvider.getBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PAYLOAD_ID_VALIDATION_ACTIVE); result = false;
-            soapService.getSoapEnvelope(soapMessage); result = null;
-            soapService.getMessageWithSecurityProfileMetadata((org.w3c.dom.Element) any); result = metadata;
-            metadata.getEbms3Messaging(); result = ebms3Messaging;
-        }};
+        when(domibusPropertyProvider.getBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PAYLOAD_ID_VALIDATION_ACTIVE)).thenReturn(false);
+        when(soapService.getSoapEnvelope(soapMessage)).thenReturn(null);
+        when(soapService.getMessageWithSecurityProfileMetadata(any())).thenReturn(metadata);
+        when(metadata.getEbms3Messaging()).thenReturn(ebms3Messaging);
 
         try {
             setPolicyInServerInterceptor.handleMessage(soapMessage);

@@ -84,8 +84,6 @@ public class WSPluginImplTest {
     @Injectable
     protected MessageExtService messageExtService;
 
-    @Injectable
-    protected FileUtilExtService fileUtilExtService;
 
     @Injectable
     MessageRetrieverExtService messageRetrieverExtService;

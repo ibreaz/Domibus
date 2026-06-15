@@ -70,6 +70,16 @@ public abstract class FileSystemFileManagerSpi {
         final File file = new File(base, relativeFileLocation);
 
         try {
+            Path canonicalBase = base.getCanonicalFile().toPath();
+            Path canonicalFile = file.getCanonicalFile().toPath();
+            if (!canonicalFile.startsWith(canonicalBase)) {
+                throw new DomibusPayloadException("The target file [" + canonicalFile + "] is not within the base directory [" + canonicalBase + "]");
+            }
+        } catch (IOException e) {
+            throw new DomibusPayloadException("Could not verify the target file [" + file + "] within the base directory [" + base + "]", e);
+        }
+
+        try {
             FileUtils.forceMkdirParent(file);
         } catch (IOException e) {
             throw new DomibusPayloadException("Could not create directory structure for storing file [" + file + "]", e);

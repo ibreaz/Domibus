@@ -53,7 +53,9 @@ public class KafkaPublisher {
         kafkaQueueMessage.setPayloadClass(message == null ? null : message.getClass().getName());
         kafkaQueueMessage.setPayload(message);
 
-        publish(kafkaTopicResolver.resolveTopic(destination, currentDomain), kafkaQueueMessage);
+        final String topic = kafkaTopicResolver.resolveTopic(destination, currentDomain);
+        LOG.info("Sending Kafka queue message to topic {}", topic);
+        publish(topic, kafkaQueueMessage);
     }
 
     public void publish(String topic, Object payload) {

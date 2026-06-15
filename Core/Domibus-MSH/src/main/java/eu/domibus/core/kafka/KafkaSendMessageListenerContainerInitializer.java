@@ -122,7 +122,9 @@ public class KafkaSendMessageListenerContainerInitializer implements DomainsAwar
         if (instance == null) {
             return;
         }
-        instance.setConcurrency(getKafkaConcurrency(concurrency, getConcurrencyPropertyName(beanName)));
+        final int kafkaConcurrency = getKafkaConcurrency(concurrency, getConcurrencyPropertyName(beanName));
+        LOG.info("Setting Kafka concurrency to {}", kafkaConcurrency);
+        instance.setConcurrency(kafkaConcurrency);
     }
 
     private void createInstancesFor(Domain domain) {

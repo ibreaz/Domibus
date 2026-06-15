@@ -100,6 +100,9 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
                 DomibusPropertyMetadata childPropMeta = getComposableChildPropertyMetadata(allPropertyMetadataMap, propMeta, propertyName);
                 if (childPropMeta != null) {
                     DomibusPropertyMetadata newChildPropMeta = clonePropertyMetadata(propertyName, childPropMeta);
+                    if (newChildPropMeta.getParent() == null) {
+                        newChildPropMeta.setParent(propMeta);
+                    }
                     newChildPropMeta.setComposable(false);
                     return newChildPropMeta;
                 }
@@ -138,6 +141,9 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
 
         LOG.trace("Replacing cached metadata [{}] with declared child metadata for property [{}].", existingMetadata.getName(), propertyName);
         DomibusPropertyMetadata newChildPropMeta = clonePropertyMetadata(propertyName, childMetadata);
+        if (newChildPropMeta.getParent() == null) {
+            newChildPropMeta.setParent(parentMetadata);
+        }
         newChildPropMeta.setComposable(false);
         return newChildPropMeta;
     }

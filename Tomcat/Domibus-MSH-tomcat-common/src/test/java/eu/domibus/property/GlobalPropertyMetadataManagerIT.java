@@ -12,6 +12,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_PRIORITY;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PROPERTY_VAULT_CREDENTIALS;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PROPERTY_VAULT_PROPERTY;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_UI_TITLE_NAME;
 
@@ -98,6 +100,40 @@ public class GlobalPropertyMetadataManagerIT extends AbstractTomcatTestIT {
 
         boolean res = globalPropertyMetadataManager.hasKnownProperty(propertyName);
         Assertions.assertTrue(res);
+    }
+
+    @Test
+    public void getPropertyMetadata_pullRequestPerMpc_dynamicDirectLeaf_materialized() {
+        String propertyName = DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC + ".defaultMPC";
+
+        DomibusPropertyMetadata metadata = globalPropertyMetadataManager.getPropertyMetadata(propertyName);
+
+        Assertions.assertNotNull(metadata);
+        Assertions.assertEquals(propertyName, metadata.getName());
+        Assertions.assertEquals(DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC, metadata.getParentName());
+        Assertions.assertEquals(DomibusPropertyMetadata.Type.NUMERIC.name(), metadata.getType());
+        Assertions.assertFalse(metadata.isComposable());
+    }
+
+    @Test
+    public void getPropertyMetadata_vaultDynamicDirectLeaf_materialized() {
+        String propertyName = DOMIBUS_PROPERTY_VAULT_PROPERTY + ".managedKey";
+        String credentialPropertyName = DOMIBUS_PROPERTY_VAULT_CREDENTIALS + ".credentialAlias";
+
+        DomibusPropertyMetadata propertyMetadata = globalPropertyMetadataManager.getPropertyMetadata(propertyName);
+        DomibusPropertyMetadata credentialMetadata = globalPropertyMetadataManager.getPropertyMetadata(credentialPropertyName);
+
+        Assertions.assertNotNull(propertyMetadata);
+        Assertions.assertEquals(propertyName, propertyMetadata.getName());
+        Assertions.assertEquals(DOMIBUS_PROPERTY_VAULT_PROPERTY, propertyMetadata.getParentName());
+        Assertions.assertEquals(DomibusPropertyMetadata.Type.STRING.name(), propertyMetadata.getType());
+        Assertions.assertFalse(propertyMetadata.isComposable());
+
+        Assertions.assertNotNull(credentialMetadata);
+        Assertions.assertEquals(credentialPropertyName, credentialMetadata.getName());
+        Assertions.assertEquals(DOMIBUS_PROPERTY_VAULT_CREDENTIALS, credentialMetadata.getParentName());
+        Assertions.assertEquals(DomibusPropertyMetadata.Type.PASSWORD.name(), credentialMetadata.getType());
+        Assertions.assertFalse(credentialMetadata.isComposable());
     }
 
     @Test

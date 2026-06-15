@@ -340,6 +340,33 @@ public class GlobalPropertyMetadataManagerImplTest {
         Assertions.assertFalse(globalPropertyMetadataManager.allPropertyMetadataMap.containsKey(propertyName));
     }
 
+    @Test
+    void materializeComposableRuntimeMetadataFor_dynamicParentWithDirectLeafTemplate_materializes() {
+        String parentProperty = DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC;
+        String childPrototypeProperty = DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC + ".[mpcName]";
+        String concreteProperty = DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC + ".defaultMPC";
+
+        DomibusPropertyMetadata parentMetadata = new DomibusPropertyMetadata(parentProperty,
+                DomibusPropertyMetadata.Type.NUMERIC, eu.domibus.api.property.Module.MSH, false, DomibusPropertyMetadata.Usage.DOMAIN, true, true, false, true);
+        parentMetadata.setComposableChildrenPattern(DomibusPropertyMetadata.ComposableChildrenPattern.DYNAMIC);
+        DomibusPropertyMetadata childMetadata = new DomibusPropertyMetadata(childPrototypeProperty,
+                DomibusPropertyMetadata.Type.NUMERIC, eu.domibus.api.property.Module.MSH, false,
+                DomibusPropertyMetadata.Usage.DOMAIN, true, true, false, false);
+
+        globalPropertyMetadataManager.allPropertyMetadataMap.put(parentProperty, parentMetadata);
+        globalPropertyMetadataManager.internalPropertyMetadataMap.put(parentProperty, parentMetadata);
+        globalPropertyMetadataManager.allPropertyMetadataMap.put(childPrototypeProperty, childMetadata);
+        globalPropertyMetadataManager.internalPropertyMetadataMap.put(childPrototypeProperty, childMetadata);
+
+        globalPropertyMetadataManager.materializeComposableRuntimeMetadataFor(concreteProperty);
+
+        DomibusPropertyMetadata materializedMetadata = globalPropertyMetadataManager.allPropertyMetadataMap.get(concreteProperty);
+        Assertions.assertNotNull(materializedMetadata);
+        Assertions.assertEquals(concreteProperty, materializedMetadata.getName());
+        Assertions.assertEquals(parentProperty, materializedMetadata.getParentName());
+        Assertions.assertEquals(DomibusPropertyMetadata.Type.NUMERIC.name(), materializedMetadata.getType());
+    }
+
 //    @Test
 //    void loadExternalProperties_normalizesPluginComposableChildMetadata() {
 //        String parentProperty = "wsplugin.push.rules";

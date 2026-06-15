@@ -15,6 +15,7 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PROPERTY_VAULT_CREDENTIALS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PROPERTY_VAULT_PROPERTY;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_PROFILE;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_UI_TITLE_NAME;
 
 /**
@@ -175,5 +176,22 @@ public class GlobalPropertyMetadataManagerIT extends AbstractTomcatTestIT {
         Assertions.assertEquals(DOMIBUS_DISPATCHER_PRIORITY, concurrencyMetadata.getParentName());
         Assertions.assertEquals("rule1.concurrency", concurrencyMetadata.getChildName());
         Assertions.assertFalse(concurrencyMetadata.isComposable());
+    }
+
+    @Test
+    public void getPropertyMetadata_securityProfileChild_materializedFromCoreMetadata() {
+        String propertyName = DOMIBUS_SECURITY_PROFILE + ".rsa.enabled";
+
+        Assertions.assertTrue(globalPropertyMetadataManager.hasKnownProperty(propertyName));
+
+        DomibusPropertyMetadata metadata = globalPropertyMetadataManager.getPropertyMetadata(propertyName);
+
+        Assertions.assertNotNull(metadata);
+        Assertions.assertEquals(propertyName, metadata.getName());
+        Assertions.assertEquals(DOMIBUS_SECURITY_PROFILE, metadata.getParentName());
+        Assertions.assertEquals("rsa.enabled", metadata.getChildName());
+        Assertions.assertEquals(DomibusPropertyMetadata.Type.BOOLEAN.name(), metadata.getType());
+        Assertions.assertTrue(metadata.isWritable());
+        Assertions.assertFalse(metadata.isComposable());
     }
 }

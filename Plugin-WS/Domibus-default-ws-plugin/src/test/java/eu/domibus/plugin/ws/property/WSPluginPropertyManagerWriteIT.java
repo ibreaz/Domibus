@@ -1,7 +1,12 @@
 package eu.domibus.plugin.ws.property;
 
+import eu.domibus.api.property.DomibusProperty;
 import eu.domibus.api.property.DomibusPropertyException;
+import eu.domibus.api.property.DomibusPropertyMetadata;
 import eu.domibus.core.property.DefaultDomibusConfigurationService;
+import eu.domibus.core.property.DomibusPropertiesFilter;
+import eu.domibus.core.property.DomibusPropertyResourceHelper;
+import eu.domibus.core.property.GlobalPropertyMetadataManager;
 import eu.domibus.core.property.PropertyChangeManager;
 import eu.domibus.ext.domain.DomainDTO;
 import eu.domibus.ext.services.DomainContextExtService;
@@ -22,9 +27,20 @@ import static org.hamcrest.Matchers.containsString;
 
 class WSPluginPropertyManagerWriteIT extends AbstractWSPluginTestIT {
 
+    private static final String PUSH_RULES_PROPERTY = "wsplugin.push.rules";
     private static final String ENDPOINT_PROPERTY = "wsplugin.push.rules.all.endpoint";
     private static final String TYPE_PROPERTY = "wsplugin.push.rules.all.type";
     private static final String DEFAULT_TYPE_VALUE = "RECEIVE_SUCCESS,RECEIVE_FAIL,SEND_SUCCESS,SEND_FAILURE,MESSAGE_STATUS_CHANGE,SUBMIT_MESSAGE,DELETED,DELETED_BATCH";
+    private static final List<String> PUSH_RULE_FILTERED_PROPERTIES = List.of(
+            PUSH_RULES_PROPERTY,
+            "wsplugin.push.rules.all",
+            "wsplugin.push.rules.all.recipient",
+            "wsplugin.push.rules.all.action",
+            "wsplugin.push.rules.all.serviceType",
+            "wsplugin.push.rules.all.serviceValue",
+            ENDPOINT_PROPERTY,
+            "wsplugin.push.rules.all.retry",
+            TYPE_PROPERTY);
 
     @Autowired
     WSPluginPropertyManager wsPluginPropertyManager;
@@ -37,6 +53,12 @@ class WSPluginPropertyManagerWriteIT extends AbstractWSPluginTestIT {
 
     @Autowired
     DomainContextExtService domainContextExtService;
+
+    @Autowired
+    DomibusPropertyResourceHelper domibusPropertyResourceHelper;
+
+    @Autowired
+    GlobalPropertyMetadataManager globalPropertyMetadataManager;
 
     @Test
     void testKnownDynamicPropertyValue() throws IOException {
@@ -96,6 +118,47 @@ class WSPluginPropertyManagerWriteIT extends AbstractWSPluginTestIT {
         Assertions.assertEquals(updatedValue, persistedValue);
 
         wsPluginPropertyManager.setKnownPropertyValue(domainDefault, TYPE_PROPERTY, initialValue, false);
+    }
+
+    @Test
+    void listFilteredPushRulesProperties() {
+        authWithSuper();
+
+        DomibusPropertiesFilter filter = new DomibusPropertiesFilter();
+        filter.setName(PUSH_RULES_PROPERTY);
+        filter.setShowDomain(true);
+
+        List<DomibusProperty> listedProperties = domibusPropertyResourceHelper.getAllProperties(filter);
+        List<String> listedPropertyNames = listedProperties.stream()
+                .map(property -> property.getMetadata().getName())
+                .toList();
+
+        for (String propertyName : PUSH_RULE_FILTERED_PROPERTIES) {
+            Assertions.assertTrue(listedPropertyNames.contains(propertyName));
+        }
+    }
+
+    @Test
+    void globalPropertyMetadataManager_knowsPushRuleProperties() {
+        String concreteProperty = ENDPOINT_PROPERTY;
+
+        Assertions.assertTrue(globalPropertyMetadataManager.hasKnownProperty(PUSH_RULES_PROPERTY));
+        Assertions.assertTrue(globalPropertyMetadataManager.hasKnownProperty(concreteProperty));
+
+        DomibusPropertyMetadata parentMetadata = globalPropertyMetadataManager.getPropertyMetadata(PUSH_RULES_PROPERTY);
+        DomibusPropertyMetadata concreteMetadata = globalPropertyMetadataManager.getPropertyMetadata(concreteProperty);
+
+        Assertions.assertNotNull(parentMetadata);
+        Assertions.assertTrue(parentMetadata.isComposable());
+        Assertions.assertEquals(PUSH_RULES_PROPERTY, parentMetadata.getName());
+
+        Assertions.assertNotNull(concreteMetadata);
+        Assertions.assertEquals(concreteProperty, concreteMetadata.getName());
+        Assertions.assertEquals(PUSH_RULES_PROPERTY, concreteMetadata.getParentName());
+        Assertions.assertEquals("all.endpoint", concreteMetadata.getChildName());
+        Assertions.assertEquals(DomibusPropertyMetadata.Type.URI.name(), concreteMetadata.getType());
+        Assertions.assertTrue(concreteMetadata.isWritable());
+        Assertions.assertFalse(concreteMetadata.isComposable());
     }
 
     private File getPropertyFile() {

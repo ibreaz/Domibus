@@ -20,6 +20,10 @@ import org.mockito.quality.Strictness;
 import java.util.Map;
 
 import static eu.domibus.plugin.jms.JMSMessageConstants.JMSPLUGIN_DOMAIN_ENABLED;
+import static eu.domibus.plugin.jms.JMSMessageConstants.JMSPLUGIN_QUEUE_CONSUMER_NOTIFICATION_ERROR_ROUTING;
+import static eu.domibus.plugin.jms.JMSMessageConstants.JMSPLUGIN_QUEUE_OUT_ROUTING;
+import static eu.domibus.plugin.jms.JMSMessageConstants.JMSPLUGIN_QUEUE_PRODUCER_NOTIFICATION_ERROR_ROUTING;
+import static eu.domibus.plugin.jms.JMSMessageConstants.JMSPLUGIN_QUEUE_REPLY_ROUTING;
 import static org.mockito.Mockito.when;
 
 /**
@@ -64,9 +68,33 @@ public class JmsPluginPropertyManagerTest {
     public void getKnownProperties() {
         Map<String, DomibusPropertyMetadataDTO> properties = jmsPluginPropertyManager.getKnownProperties();
         Assertions.assertTrue(properties.containsKey(jmsProperty));
+        Assertions.assertTrue(properties.containsKey(JMSPLUGIN_QUEUE_OUT_ROUTING));
+        Assertions.assertTrue(properties.containsKey(JmsPluginPropertyManager.JMSPLUGIN_QUEUE_OUT_ROUTING_SERVICE_TEMPLATE));
+        Assertions.assertTrue(properties.containsKey(JmsPluginPropertyManager.JMSPLUGIN_QUEUE_OUT_ROUTING_ACTION_TEMPLATE));
+        Assertions.assertTrue(properties.containsKey(JmsPluginPropertyManager.JMSPLUGIN_QUEUE_OUT_ROUTING_QUEUE_TEMPLATE));
+        Assertions.assertTrue(properties.containsKey(JMSPLUGIN_QUEUE_REPLY_ROUTING));
+        Assertions.assertTrue(properties.containsKey(JmsPluginPropertyManager.JMSPLUGIN_QUEUE_REPLY_ROUTING_SERVICE_TEMPLATE));
+        Assertions.assertTrue(properties.containsKey(JmsPluginPropertyManager.JMSPLUGIN_QUEUE_REPLY_ROUTING_ACTION_TEMPLATE));
+        Assertions.assertTrue(properties.containsKey(JmsPluginPropertyManager.JMSPLUGIN_QUEUE_REPLY_ROUTING_QUEUE_TEMPLATE));
+        Assertions.assertTrue(properties.containsKey(JMSPLUGIN_QUEUE_CONSUMER_NOTIFICATION_ERROR_ROUTING));
+        Assertions.assertTrue(properties.containsKey(JmsPluginPropertyManager.JMSPLUGIN_QUEUE_CONSUMER_NOTIFICATION_ERROR_ROUTING_SERVICE_TEMPLATE));
+        Assertions.assertTrue(properties.containsKey(JmsPluginPropertyManager.JMSPLUGIN_QUEUE_CONSUMER_NOTIFICATION_ERROR_ROUTING_ACTION_TEMPLATE));
+        Assertions.assertTrue(properties.containsKey(JmsPluginPropertyManager.JMSPLUGIN_QUEUE_CONSUMER_NOTIFICATION_ERROR_ROUTING_QUEUE_TEMPLATE));
+        Assertions.assertTrue(properties.containsKey(JMSPLUGIN_QUEUE_PRODUCER_NOTIFICATION_ERROR_ROUTING));
+        Assertions.assertTrue(properties.containsKey(JmsPluginPropertyManager.JMSPLUGIN_QUEUE_PRODUCER_NOTIFICATION_ERROR_ROUTING_SERVICE_TEMPLATE));
+        Assertions.assertTrue(properties.containsKey(JmsPluginPropertyManager.JMSPLUGIN_QUEUE_PRODUCER_NOTIFICATION_ERROR_ROUTING_ACTION_TEMPLATE));
+        Assertions.assertTrue(properties.containsKey(JmsPluginPropertyManager.JMSPLUGIN_QUEUE_PRODUCER_NOTIFICATION_ERROR_ROUTING_QUEUE_TEMPLATE));
         Assertions.assertTrue(properties.containsKey(JmsPluginPropertyManager.SUBMISSION_PROCESSING_TYPE_RULES_PROPERTY));
         Assertions.assertTrue(properties.containsKey(JmsPluginPropertyManager.SUBMISSION_PROCESSING_TYPE_RULE_MPC_PATTERN_TEMPLATE));
         Assertions.assertTrue(properties.containsKey(JmsPluginPropertyManager.SUBMISSION_PROCESSING_TYPE_RULE_PROCESSING_TYPE_TEMPLATE));
+        Assertions.assertEquals(DomibusPropertyMetadataDTO.ComposableChildrenPattern.DYNAMIC,
+                properties.get(JMSPLUGIN_QUEUE_OUT_ROUTING).getComposableChildrenPattern());
+        Assertions.assertEquals(DomibusPropertyMetadataDTO.ComposableChildrenPattern.DYNAMIC,
+                properties.get(JMSPLUGIN_QUEUE_REPLY_ROUTING).getComposableChildrenPattern());
+        Assertions.assertEquals(DomibusPropertyMetadataDTO.ComposableChildrenPattern.DYNAMIC,
+                properties.get(JMSPLUGIN_QUEUE_CONSUMER_NOTIFICATION_ERROR_ROUTING).getComposableChildrenPattern());
+        Assertions.assertEquals(DomibusPropertyMetadataDTO.ComposableChildrenPattern.DYNAMIC,
+                properties.get(JMSPLUGIN_QUEUE_PRODUCER_NOTIFICATION_ERROR_ROUTING).getComposableChildrenPattern());
         Assertions.assertEquals(DomibusPropertyMetadataDTO.ComposableChildrenPattern.DYNAMIC,
                 properties.get(JmsPluginPropertyManager.SUBMISSION_PROCESSING_TYPE_RULES_PROPERTY).getComposableChildrenPattern());
     }

@@ -28,10 +28,35 @@ public class JmsPluginPropertyManager extends DomibusPropertyExtServiceDelegateA
 
     public static final String SUBMISSION_PROCESSING_TYPE_RULES_PROPERTY = JMS_PLUGIN_PROPERTY_PREFIX + "." + SUBMISSION_PROCESSING_TYPE_RULES;
     public static final String SUBMISSION_PROCESSING_TYPE_RULE_PLACEHOLDER = "[ruleName]";
+    public static final String ROUTING_RULE_PLACEHOLDER = "[ruleName]";
     public static final String SUBMISSION_PROCESSING_TYPE_RULE_MPC_PATTERN_TEMPLATE =
             SUBMISSION_PROCESSING_TYPE_RULES_PROPERTY + "." + SUBMISSION_PROCESSING_TYPE_RULE_PLACEHOLDER + ".mpcPattern";
     public static final String SUBMISSION_PROCESSING_TYPE_RULE_PROCESSING_TYPE_TEMPLATE =
             SUBMISSION_PROCESSING_TYPE_RULES_PROPERTY + "." + SUBMISSION_PROCESSING_TYPE_RULE_PLACEHOLDER + ".processingType";
+    public static final String JMSPLUGIN_QUEUE_OUT_ROUTING_SERVICE_TEMPLATE =
+            JMSPLUGIN_QUEUE_OUT_ROUTING + "." + ROUTING_RULE_PLACEHOLDER + ".service";
+    public static final String JMSPLUGIN_QUEUE_OUT_ROUTING_ACTION_TEMPLATE =
+            JMSPLUGIN_QUEUE_OUT_ROUTING + "." + ROUTING_RULE_PLACEHOLDER + ".action";
+    public static final String JMSPLUGIN_QUEUE_OUT_ROUTING_QUEUE_TEMPLATE =
+            JMSPLUGIN_QUEUE_OUT_ROUTING + "." + ROUTING_RULE_PLACEHOLDER + ".queue";
+    public static final String JMSPLUGIN_QUEUE_REPLY_ROUTING_SERVICE_TEMPLATE =
+            JMSPLUGIN_QUEUE_REPLY_ROUTING + "." + ROUTING_RULE_PLACEHOLDER + ".service";
+    public static final String JMSPLUGIN_QUEUE_REPLY_ROUTING_ACTION_TEMPLATE =
+            JMSPLUGIN_QUEUE_REPLY_ROUTING + "." + ROUTING_RULE_PLACEHOLDER + ".action";
+    public static final String JMSPLUGIN_QUEUE_REPLY_ROUTING_QUEUE_TEMPLATE =
+            JMSPLUGIN_QUEUE_REPLY_ROUTING + "." + ROUTING_RULE_PLACEHOLDER + ".queue";
+    public static final String JMSPLUGIN_QUEUE_CONSUMER_NOTIFICATION_ERROR_ROUTING_SERVICE_TEMPLATE =
+            JMSPLUGIN_QUEUE_CONSUMER_NOTIFICATION_ERROR_ROUTING + "." + ROUTING_RULE_PLACEHOLDER + ".service";
+    public static final String JMSPLUGIN_QUEUE_CONSUMER_NOTIFICATION_ERROR_ROUTING_ACTION_TEMPLATE =
+            JMSPLUGIN_QUEUE_CONSUMER_NOTIFICATION_ERROR_ROUTING + "." + ROUTING_RULE_PLACEHOLDER + ".action";
+    public static final String JMSPLUGIN_QUEUE_CONSUMER_NOTIFICATION_ERROR_ROUTING_QUEUE_TEMPLATE =
+            JMSPLUGIN_QUEUE_CONSUMER_NOTIFICATION_ERROR_ROUTING + "." + ROUTING_RULE_PLACEHOLDER + ".queue";
+    public static final String JMSPLUGIN_QUEUE_PRODUCER_NOTIFICATION_ERROR_ROUTING_SERVICE_TEMPLATE =
+            JMSPLUGIN_QUEUE_PRODUCER_NOTIFICATION_ERROR_ROUTING + "." + ROUTING_RULE_PLACEHOLDER + ".service";
+    public static final String JMSPLUGIN_QUEUE_PRODUCER_NOTIFICATION_ERROR_ROUTING_ACTION_TEMPLATE =
+            JMSPLUGIN_QUEUE_PRODUCER_NOTIFICATION_ERROR_ROUTING + "." + ROUTING_RULE_PLACEHOLDER + ".action";
+    public static final String JMSPLUGIN_QUEUE_PRODUCER_NOTIFICATION_ERROR_ROUTING_QUEUE_TEMPLATE =
+            JMSPLUGIN_QUEUE_PRODUCER_NOTIFICATION_ERROR_ROUTING + "." + ROUTING_RULE_PLACEHOLDER + ".queue";
 
     private final List<DomibusPropertyMetadataDTO> readOnlyGlobalProperties = Arrays.asList(
             new DomibusPropertyMetadataDTO(CONNECTION_FACTORY, Type.JNDI, Module.JMS_PLUGIN, false, Usage.GLOBAL, true, false, false, false),
@@ -58,7 +83,7 @@ public class JmsPluginPropertyManager extends DomibusPropertyExtServiceDelegateA
                     JMSPLUGIN_QUEUE_CONSUMER_NOTIFICATION_ERROR_ROUTING,
                     JMSPLUGIN_QUEUE_PRODUCER_NOTIFICATION_ERROR_ROUTING
             })
-            .map(name -> new DomibusPropertyMetadataDTO(name, Module.JMS_PLUGIN, false, Usage.DOMAIN, false, false, false, true))
+            .map(this::createDynamicReadOnlyComposableProperty)
             .collect(Collectors.toList());
 
 
@@ -81,6 +106,18 @@ public class JmsPluginPropertyManager extends DomibusPropertyExtServiceDelegateA
             new DomibusPropertyMetadataDTO(JMS_PLUGIN_PROPERTY_PREFIX + "." + JMSMessageConstants.ATTACHMENTS_REFERENCE_CONTEXT, Type.URI, Module.JMS_PLUGIN, Usage.DOMAIN, true),
             new DomibusPropertyMetadataDTO(JMS_PLUGIN_PROPERTY_PREFIX + "." + JMSMessageConstants.ATTACHMENTS_REFERENCE_URL, Type.URI, Module.JMS_PLUGIN, Usage.DOMAIN, true),
             new DomibusPropertyMetadataDTO(JMS_PLUGIN_PROPERTY_PREFIX + "." + SUBMISSION_PROCESSING_TYPE_DEFAULT, Type.STRING, Module.JMS_PLUGIN, Usage.DOMAIN, true),
+            new DomibusPropertyMetadataDTO(JMSPLUGIN_QUEUE_OUT_ROUTING_SERVICE_TEMPLATE, Type.STRING, Module.JMS_PLUGIN, Usage.DOMAIN, false),
+            new DomibusPropertyMetadataDTO(JMSPLUGIN_QUEUE_OUT_ROUTING_ACTION_TEMPLATE, Type.STRING, Module.JMS_PLUGIN, Usage.DOMAIN, false),
+            new DomibusPropertyMetadataDTO(JMSPLUGIN_QUEUE_OUT_ROUTING_QUEUE_TEMPLATE, Type.JNDI, Module.JMS_PLUGIN, Usage.DOMAIN, false),
+            new DomibusPropertyMetadataDTO(JMSPLUGIN_QUEUE_REPLY_ROUTING_SERVICE_TEMPLATE, Type.STRING, Module.JMS_PLUGIN, Usage.DOMAIN, false),
+            new DomibusPropertyMetadataDTO(JMSPLUGIN_QUEUE_REPLY_ROUTING_ACTION_TEMPLATE, Type.STRING, Module.JMS_PLUGIN, Usage.DOMAIN, false),
+            new DomibusPropertyMetadataDTO(JMSPLUGIN_QUEUE_REPLY_ROUTING_QUEUE_TEMPLATE, Type.JNDI, Module.JMS_PLUGIN, Usage.DOMAIN, false),
+            new DomibusPropertyMetadataDTO(JMSPLUGIN_QUEUE_CONSUMER_NOTIFICATION_ERROR_ROUTING_SERVICE_TEMPLATE, Type.STRING, Module.JMS_PLUGIN, Usage.DOMAIN, false),
+            new DomibusPropertyMetadataDTO(JMSPLUGIN_QUEUE_CONSUMER_NOTIFICATION_ERROR_ROUTING_ACTION_TEMPLATE, Type.STRING, Module.JMS_PLUGIN, Usage.DOMAIN, false),
+            new DomibusPropertyMetadataDTO(JMSPLUGIN_QUEUE_CONSUMER_NOTIFICATION_ERROR_ROUTING_QUEUE_TEMPLATE, Type.JNDI, Module.JMS_PLUGIN, Usage.DOMAIN, false),
+            new DomibusPropertyMetadataDTO(JMSPLUGIN_QUEUE_PRODUCER_NOTIFICATION_ERROR_ROUTING_SERVICE_TEMPLATE, Type.STRING, Module.JMS_PLUGIN, Usage.DOMAIN, false),
+            new DomibusPropertyMetadataDTO(JMSPLUGIN_QUEUE_PRODUCER_NOTIFICATION_ERROR_ROUTING_ACTION_TEMPLATE, Type.STRING, Module.JMS_PLUGIN, Usage.DOMAIN, false),
+            new DomibusPropertyMetadataDTO(JMSPLUGIN_QUEUE_PRODUCER_NOTIFICATION_ERROR_ROUTING_QUEUE_TEMPLATE, Type.JNDI, Module.JMS_PLUGIN, Usage.DOMAIN, false),
             createDynamicComposableProperty(SUBMISSION_PROCESSING_TYPE_RULES_PROPERTY),
             new DomibusPropertyMetadataDTO(SUBMISSION_PROCESSING_TYPE_RULE_MPC_PATTERN_TEMPLATE, Type.REGEXP, Module.JMS_PLUGIN, Usage.DOMAIN, true),
             new DomibusPropertyMetadataDTO(SUBMISSION_PROCESSING_TYPE_RULE_PROCESSING_TYPE_TEMPLATE, Type.STRING, Module.JMS_PLUGIN, Usage.DOMAIN, true)
@@ -101,6 +138,12 @@ public class JmsPluginPropertyManager extends DomibusPropertyExtServiceDelegateA
     protected String getPropertiesFileName() {
         return "jms-plugin.properties";
     }
+
+        private DomibusPropertyMetadataDTO createDynamicReadOnlyComposableProperty(String propertyName) {
+                DomibusPropertyMetadataDTO propertyMetadata = new DomibusPropertyMetadataDTO(propertyName, Module.JMS_PLUGIN, false, Usage.DOMAIN, false, false, false, true);
+                propertyMetadata.setComposableChildrenPattern(DomibusPropertyMetadataDTO.ComposableChildrenPattern.DYNAMIC);
+                return propertyMetadata;
+        }
 
         private DomibusPropertyMetadataDTO createDynamicComposableProperty(String propertyName) {
                 DomibusPropertyMetadataDTO propertyMetadata = new DomibusPropertyMetadataDTO(propertyName, Module.JMS_PLUGIN, false, Usage.DOMAIN, true, false, false, true);

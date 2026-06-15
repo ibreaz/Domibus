@@ -13,6 +13,9 @@ import org.springframework.context.ApplicationContext;
 
 import java.util.Map;
 
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PROPERTY_VAULT_CREDENTIALS;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PROPERTY_VAULT_PROPERTY;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PROXY_PASSWORD;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_UI_TITLE_NAME;
 
@@ -66,5 +69,22 @@ public class CorePropertyMetadataManagerImplTest {
         Assertions.assertEquals(DOMIBUS_PROXY_PASSWORD, actual.getName());
         Assertions.assertEquals("PASSWORD", actual.getType());
         Assertions.assertTrue(actual.isEncrypted());
+    }
+
+    @Test
+    public void getKnownProperties_dynamicDirectLeafTemplates() {
+        Map<String, DomibusPropertyMetadata> props = corePropertyMetadataManager.getKnownProperties();
+
+        Assertions.assertEquals(DomibusPropertyMetadata.ComposableChildrenPattern.DYNAMIC,
+                props.get(DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC).getComposableChildrenPattern());
+        Assertions.assertTrue(props.containsKey(DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC + ".[mpcName]"));
+
+        Assertions.assertEquals(DomibusPropertyMetadata.ComposableChildrenPattern.DYNAMIC,
+                props.get(DOMIBUS_PROPERTY_VAULT_PROPERTY).getComposableChildrenPattern());
+        Assertions.assertTrue(props.containsKey(DOMIBUS_PROPERTY_VAULT_PROPERTY + ".[propertyKey]"));
+
+        Assertions.assertEquals(DomibusPropertyMetadata.ComposableChildrenPattern.DYNAMIC,
+                props.get(DOMIBUS_PROPERTY_VAULT_CREDENTIALS).getComposableChildrenPattern());
+        Assertions.assertTrue(props.containsKey(DOMIBUS_PROPERTY_VAULT_CREDENTIALS + ".[credentialKey]"));
     }
 }

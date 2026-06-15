@@ -223,15 +223,24 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
                                                                          DomibusPropertyMetadata parentMetadata,
                                                                          String propertyName) {
         String relativeChildName = getComposableChildRelativeName(parentMetadata, propertyName);
-        if (relativeChildName == null) {
-            return null;
+        if (relativeChildName != null) {
+            DomibusPropertyMetadata relativeChildMetadata = map.values().stream()
+                    .filter(Objects::nonNull)
+                    .filter(propertyMetadata -> propertyMetadata.getParent() != null)
+                    .filter(propertyMetadata -> StringUtils.equals(propertyMetadata.getParent().getName(), parentMetadata.getName()))
+                    .filter(propertyMetadata -> StringUtils.equals(propertyMetadata.getName(), relativeChildName))
+                    .findAny()
+                    .orElse(null);
+            if (relativeChildMetadata != null) {
+                return relativeChildMetadata;
+            }
         }
 
-        return map.values().stream()
-                .filter(Objects::nonNull)
-                .filter(propertyMetadata -> propertyMetadata.getParent() != null)
-                .filter(propertyMetadata -> StringUtils.equals(propertyMetadata.getParent().getName(), parentMetadata.getName()))
-                .filter(propertyMetadata -> StringUtils.equals(propertyMetadata.getName(), relativeChildName))
+        return map.entrySet().stream()
+                .filter(entry -> entry.getValue() != null)
+                .filter(entry -> StringUtils.startsWith(entry.getKey(), parentMetadata.getName() + NAME_SEPARATOR))
+                .filter(entry -> matchesComposableChildPrototype(propertyName, entry.getKey()))
+                .map(Map.Entry::getValue)
                 .findAny()
                 .orElse(null);
     }
@@ -391,8 +400,8 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
     }
 
     protected void materializeComposableChildProperty(DomibusPropertyMetadata parentMetadata, String nestedProperty) {
-        if (StringUtils.isBlank(nestedProperty) || !StringUtils.contains(nestedProperty, NAME_SEPARATOR)) {
-            LOG.debug("Skipping runtime child materialization for parent [{}] because nested property [{}] is blank or has no dynamic segment separator.",
+        if (StringUtils.isBlank(nestedProperty)) {
+            LOG.debug("Skipping runtime child materialization for parent [{}] because nested property is blank.",
                     parentMetadata == null ? null : parentMetadata.getName(), nestedProperty);
             return;
         }
@@ -409,21 +418,17 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
             return;
         }
 
-        String dynamicSegment = StringUtils.substringBefore(nestedProperty, NAME_SEPARATOR);
-        if (StringUtils.isBlank(dynamicSegment)) {
-            LOG.debug("Skipping runtime child materialization for property [{}] because dynamic segment could not be determined from nested property [{}].",
-                    propertyName, nestedProperty);
-            return;
+        DomibusPropertyMetadata materializedChildProperty = new DomibusPropertyMetadata(propertyName, childPrototype);
+        if (materializedChildProperty.getParent() == null) {
+            materializedChildProperty.setParent(parentMetadata);
         }
-
-        DomibusPropertyMetadata materializedChildProperty = new DomibusPropertyMetadata(childPrototype, dynamicSegment);
         materializedChildProperty.setComposable(false);
         allPropertyMetadataMap.put(propertyName, materializedChildProperty);
         if (isInternalPropertyMetadata(parentMetadata)) {
             internalPropertyMetadataMap.put(propertyName, materializedChildProperty);
         }
-        LOG.debug("Materialized runtime child property [{}] from prototype [{}] and dynamic segment [{}].",
-                propertyName, childPrototype.getQualifiedName(), dynamicSegment);
+        LOG.debug("Materialized runtime child property [{}] from prototype [{}].",
+                propertyName, childPrototype.getQualifiedName());
     }
 
     protected boolean hasDeclaredComposableChildPrototypes(DomibusPropertyMetadata parentMetadata) {
@@ -433,10 +438,27 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
 
         return allPropertyMetadataMap.values().stream()
                 .filter(Objects::nonNull)
-                .map(DomibusPropertyMetadata::getParent)
-                .filter(Objects::nonNull)
-                .map(DomibusPropertyMetadata::getName)
-                .anyMatch(parentMetadata.getName()::equals);
+                .anyMatch(propertyMetadata -> isDeclaredComposableChildPrototype(parentMetadata, propertyMetadata));
+    }
+
+    protected boolean isDeclaredComposableChildPrototype(DomibusPropertyMetadata parentMetadata, DomibusPropertyMetadata propertyMetadata) {
+        if (propertyMetadata == null) {
+            LOG.debug("Returning false from isDeclaredComposableChildPrototype because property metadata is null for parent [{}].",
+                parentMetadata == null ? null : parentMetadata.getName());
+            return false;
+        }
+
+        if (propertyMetadata.getParent() != null && StringUtils.equals(propertyMetadata.getParent().getName(), parentMetadata.getName())) {
+            LOG.debug("Returning true from isDeclaredComposableChildPrototype because property [{}] is declared as child of parent [{}].",
+                propertyMetadata.getQualifiedName(), parentMetadata.getName());
+            return true;
+        }
+
+        boolean declaredPrototype = StringUtils.startsWith(propertyMetadata.getQualifiedName(), parentMetadata.getName() + NAME_SEPARATOR)
+            && COMPOSABLE_SEGMENT_PLACEHOLDER_PATTERN.matcher(propertyMetadata.getQualifiedName()).find();
+        LOG.debug("Returning [{}] from isDeclaredComposableChildPrototype for property [{}] and parent [{}] based on qualified-name dynamic prototype match.",
+            declaredPrototype, propertyMetadata.getQualifiedName(), parentMetadata.getName());
+        return declaredPrototype;
     }
 
     protected void loadExternalProperties() {

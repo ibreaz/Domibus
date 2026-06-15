@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -25,6 +26,8 @@ public class DomibusPropertyExtServiceDelegateAbstractTest {
 
     public static final String KEY_1 = "key1";
     public static final String KEY_2 = "key2";
+    public static final String DYNAMIC_TEMPLATE = "wsplugin.push.rules.[ruleName].endpoint";
+    public static final String DYNAMIC_PROPERTY = "wsplugin.push.rules.all.endpoint";
     @InjectMocks
     protected DomibusPropertyExtServiceDelegateAbstractTestingImpl domibusPropertyExtServiceDelegateAbstract = new DomibusPropertyExtServiceDelegateAbstractTestingImpl();
 
@@ -36,6 +39,9 @@ public class DomibusPropertyExtServiceDelegateAbstractTest {
 
     @Mock
     protected DomibusConfigurationExtService domibusConfigurationExtService;
+
+    @Spy
+    protected ComposablePropertyMetadataResolver composablePropertyMetadataResolver = new ComposablePropertyMetadataResolver();
 
     Map<String, DomibusPropertyMetadataDTO> props;
 
@@ -203,6 +209,28 @@ public class DomibusPropertyExtServiceDelegateAbstractTest {
     public void onGetLocalPropertyValue() {
         String result = domibusPropertyExtServiceDelegateAbstract.onGetLocalPropertyValue("property");
         assertNull(result);
+    }
+
+    @Test
+    public void hasKnownProperty_dynamicTemplateMatch() {
+        props.put(DYNAMIC_TEMPLATE, new DomibusPropertyMetadataDTO(DYNAMIC_TEMPLATE));
+
+        boolean result = domibusPropertyExtServiceDelegateAbstract.hasKnownProperty(DYNAMIC_PROPERTY);
+
+        assertEquals(true, result);
+    }
+
+    @Test
+    public void getKnownPropertyValue_dynamicTemplateMatch_global() {
+        String propValue = "http://localhost:8080/backend";
+        DomibusPropertyMetadataDTO dynamicMetadata = new DomibusPropertyMetadataDTO(DYNAMIC_TEMPLATE);
+        dynamicMetadata.setStoredGlobally(true);
+        props.put(DYNAMIC_TEMPLATE, dynamicMetadata);
+        when(domibusPropertyExtService.getProperty(DYNAMIC_PROPERTY)).thenReturn(propValue);
+
+        String result = domibusPropertyExtServiceDelegateAbstract.getKnownPropertyValue(DYNAMIC_PROPERTY);
+
+        assertEquals(propValue, result);
     }
 
     public class DomibusPropertyExtServiceDelegateAbstractTestingImpl extends DomibusPropertyExtServiceDelegateAbstract {

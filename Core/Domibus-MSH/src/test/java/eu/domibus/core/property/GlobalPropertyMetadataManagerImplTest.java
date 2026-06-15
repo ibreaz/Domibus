@@ -6,6 +6,7 @@ import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.converter.DomibusCoreMapper;
 import eu.domibus.ext.domain.DomibusPropertyMetadataDTO;
+import eu.domibus.ext.services.ComposablePropertyMetadataResolver;
 import eu.domibus.ext.services.DomibusPropertyManagerExt;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -54,6 +55,8 @@ public class GlobalPropertyMetadataManagerImplTest {
     @Mock
     protected DomibusPropertyMetadataMapper domibusPropertyMetadataMapper;
 
+    private final ComposablePropertyMetadataResolver composablePropertyMetadataResolver = new ComposablePropertyMetadataResolver();
+
     List<DomibusPropertyMetadataManagerSPI> propertyMetadataManagers = new ArrayList<>();
     private List<DomibusPropertyManagerExt> extPropertyManagers = new ArrayList<>();
 
@@ -67,7 +70,7 @@ public class GlobalPropertyMetadataManagerImplTest {
     @BeforeEach
     public void setUp() {
         extPropertyManagers = Arrays.asList(propertyManager1, propertyManager2);
-        globalPropertyMetadataManager = new GlobalPropertyMetadataManagerImpl(propertyMetadataManagers, extPropertyManagers, nestedPropertiesManager, domibusPropertyMetadataMapper);
+        globalPropertyMetadataManager = new GlobalPropertyMetadataManagerImpl(propertyMetadataManagers, extPropertyManagers, nestedPropertiesManager, domibusPropertyMetadataMapper, composablePropertyMetadataResolver);
         globalPropertyMetadataManager.loadInternalProperties();
         props1 = Arrays.stream(new DomibusPropertyMetadataDTO[]{
                 new DomibusPropertyMetadataDTO(DOMIBUS_UI_TITLE_NAME, DomibusPropertyMetadataDTO.Usage.DOMAIN, true),

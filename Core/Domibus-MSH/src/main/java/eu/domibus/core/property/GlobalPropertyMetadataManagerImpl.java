@@ -6,6 +6,7 @@ import eu.domibus.api.property.DomibusPropertyMetadata;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.common.DomibusCacheConstants;
 import eu.domibus.ext.domain.DomibusPropertyMetadataDTO;
+import eu.domibus.ext.services.ComposablePropertyMetadataResolver;
 import eu.domibus.ext.services.DomibusPropertyManagerExt;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -17,8 +18,6 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import static eu.domibus.api.property.DomibusPropertyMetadata.NAME_SEPARATOR;
@@ -32,7 +31,6 @@ import static eu.domibus.api.property.DomibusPropertyMetadata.NAME_SEPARATOR;
 @Service
 public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadataManager {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(GlobalPropertyMetadataManagerImpl.class);
-    private static final Pattern COMPOSABLE_SEGMENT_PLACEHOLDER_PATTERN = Pattern.compile("\\[[^\\]]+]");
 
     protected Map<String, DomibusPropertyMetadata> allPropertyMetadataMap;
 
@@ -50,17 +48,21 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
 
     private final NestedPropertiesManager nestedPropertiesManager;
 
+    private final ComposablePropertyMetadataResolver composablePropertyMetadataResolver;
+
     public GlobalPropertyMetadataManagerImpl(@Autowired(required = false) List<DomibusPropertyMetadataManagerSPI> propertyMetadataManagers,
                                              // needs to be lazy because we do have a conceptual cyclic dependency(and we do not control external modules):
                                              // PropertyProvider->GlobalPropertyMetadataManager->DomibusPropertyManagerExtX
                                              // ->DomibusPropertyExtServiceDelegateAbstract-DomibusPropertyServiceDelegate->DomibusPropertyProvider
                                              @Autowired(required = false) @Lazy List<DomibusPropertyManagerExt> extPropertyManagers,
                                              NestedPropertiesManager nestedPropertiesManager,
-                                             DomibusPropertyMetadataMapper domibusPropertyMetadataMapper) {
+                                             DomibusPropertyMetadataMapper domibusPropertyMetadataMapper,
+                                             ComposablePropertyMetadataResolver composablePropertyMetadataResolver) {
         this.propertyMetadataManagers = propertyMetadataManagers;
         this.extPropertyManagers = extPropertyManagers;
         this.domibusPropertyMetadataMapper = domibusPropertyMetadataMapper;
         this.nestedPropertiesManager = nestedPropertiesManager;
+        this.composablePropertyMetadataResolver = composablePropertyMetadataResolver;
     }
 
     @Override
@@ -239,7 +241,7 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
         return map.entrySet().stream()
                 .filter(entry -> entry.getValue() != null)
                 .filter(entry -> StringUtils.startsWith(entry.getKey(), parentMetadata.getName() + NAME_SEPARATOR))
-                .filter(entry -> matchesComposableChildPrototype(propertyName, entry.getKey()))
+            .filter(entry -> composablePropertyMetadataResolver.matchesComposableChildPrototype(propertyName, entry.getKey()))
                 .map(Map.Entry::getValue)
                 .findAny()
                 .orElse(null);
@@ -261,7 +263,7 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
     }
 
     protected boolean matchesComposableChildPrototype(Map<String, DomibusPropertyMetadata> map, String propertyName) {
-        return map.keySet().stream().anyMatch(propertyTemplate -> matchesComposableChildPrototype(propertyName, propertyTemplate));
+        return map.keySet().stream().anyMatch(propertyTemplate -> composablePropertyMetadataResolver.matchesComposableChildPrototype(propertyName, propertyTemplate));
     }
 
     protected boolean managerHandlesProperty(DomibusPropertyManagerExt manager, String propertyName, DomibusPropertyMetadata resolvedPropertyMetadata) {
@@ -274,27 +276,7 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
         }
 
         return manager.getKnownProperties().keySet().stream()
-                .anyMatch(propertyTemplate -> matchesComposableChildPrototype(propertyName, propertyTemplate));
-    }
-
-    protected boolean matchesComposableChildPrototype(String propertyName, String propertyTemplate) {
-        return COMPOSABLE_SEGMENT_PLACEHOLDER_PATTERN.matcher(propertyTemplate).find()
-                && propertyName.matches(toComposableChildRegex(propertyTemplate));
-    }
-
-    protected String toComposableChildRegex(String propertyTemplate) {
-        Matcher matcher = COMPOSABLE_SEGMENT_PLACEHOLDER_PATTERN.matcher(propertyTemplate);
-        StringBuilder regex = new StringBuilder();
-        int lastIndex = 0;
-
-        while (matcher.find()) {
-            regex.append(Pattern.quote(propertyTemplate.substring(lastIndex, matcher.start())));
-            regex.append("[^.]+");
-            lastIndex = matcher.end();
-        }
-
-        regex.append(Pattern.quote(propertyTemplate.substring(lastIndex)));
-        return regex.toString();
+            .anyMatch(propertyTemplate -> composablePropertyMetadataResolver.matchesComposableChildPrototype(propertyName, propertyTemplate));
     }
 
     /**
@@ -455,7 +437,7 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
         }
 
         boolean declaredPrototype = StringUtils.startsWith(propertyMetadata.getQualifiedName(), parentMetadata.getName() + NAME_SEPARATOR)
-            && COMPOSABLE_SEGMENT_PLACEHOLDER_PATTERN.matcher(propertyMetadata.getQualifiedName()).find();
+            && composablePropertyMetadataResolver.containsComposableSegmentPlaceholder(propertyMetadata.getQualifiedName());
         LOG.debug("Returning [{}] from isDeclaredComposableChildPrototype for property [{}] and parent [{}] based on qualified-name dynamic prototype match.",
             declaredPrototype, propertyMetadata.getQualifiedName(), parentMetadata.getName());
         return declaredPrototype;

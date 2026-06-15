@@ -32,6 +32,9 @@ public abstract class DomibusPropertyExtServiceDelegateAbstract implements Domib
     @Autowired
     protected DomibusConfigurationExtService domibusConfigurationExtService;
 
+    @Autowired
+    protected ComposablePropertyMetadataResolver composablePropertyMetadataResolver;
+
     public abstract Map<String, DomibusPropertyMetadataDTO> getKnownProperties();
 
     @Override
@@ -265,19 +268,16 @@ public abstract class DomibusPropertyExtServiceDelegateAbstract implements Domib
 
     @Override
     public boolean hasKnownProperty(String name) {
-        return getKnownProperties().containsKey(name);
+        return composablePropertyMetadataResolver.getMatchingValue(getKnownProperties(), name) != null;
     }
 
     protected DomibusPropertyMetadataDTO getPropertyMetadataIfExists(String propertyName) {
         checkPropertyExists(propertyName);
-        return getKnownProperties().get(propertyName);
+        return composablePropertyMetadataResolver.getMatchingValue(getKnownProperties(), propertyName);
     }
 
     protected DomibusPropertyMetadataDTO getPropertyMetadataSafely(String propertyName) {
-        if (!hasKnownProperty(propertyName)) {
-            return null;
-        }
-        return getKnownProperties().get(propertyName);
+        return composablePropertyMetadataResolver.getMatchingValue(getKnownProperties(), propertyName);
     }
 
     protected void checkPropertyExists(String propertyName) {

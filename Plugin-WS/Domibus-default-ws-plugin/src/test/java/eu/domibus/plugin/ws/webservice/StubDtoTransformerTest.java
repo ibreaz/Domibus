@@ -1,6 +1,7 @@
 package eu.domibus.plugin.ws.webservice;
 
 import eu.domibus.ext.exceptions.MessageExtException;
+import eu.domibus.ext.services.ComposablePropertyMetadataResolver;
 import eu.domibus.ext.services.MessageExtService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -11,14 +12,19 @@ import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.eb
 import eu.domibus.plugin.ws.property.WSPluginPropertyManager;
 import jakarta.activation.DataHandler;
 import jakarta.mail.util.ByteArrayDataSource;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Spy;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
 
-
+@ExtendWith(MockitoExtension.class)
 class StubDtoTransformerTest {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(StubDtoTransformerTest.class);
 
@@ -39,6 +45,17 @@ class StubDtoTransformerTest {
     private static final String PROPERTY_ENDPOINT = "endPointAddress";
     private static final String PAYLOAD_NAME = "Test_123__.txt";
     private static final String SANITIZED_PAYLOAD_NAME = "Test_123__.txt";
+
+    @InjectMocks
+    private WSPluginPropertyManager wsPluginPropertyManager = new WSPluginPropertyManager();
+
+    @Spy
+    private ComposablePropertyMetadataResolver composablePropertyMetadataResolver;
+
+    @BeforeEach
+    void setUp() {
+        wsPluginPropertyManager.getKnownProperties().get(WSPluginPropertyManager.SUBMISSION_PROCESSINGTYPE_DEFAULT).setStoredGlobally(false);
+    }
 
     /**
      * Testing the basic happy flow of transformation form Submission to UserMessage
@@ -341,8 +358,6 @@ class StubDtoTransformerTest {
     }
 
     private WSPluginPropertyManager mockWSPluginPropertyManager() {
-        WSPluginPropertyManager wsPluginPropertyManager = new WSPluginPropertyManager();
-        wsPluginPropertyManager.getKnownProperties().get(WSPluginPropertyManager.SUBMISSION_PROCESSINGTYPE_DEFAULT).setStoredGlobally(false);
         return wsPluginPropertyManager;
     }
 

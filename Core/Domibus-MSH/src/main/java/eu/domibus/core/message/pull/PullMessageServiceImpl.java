@@ -227,6 +227,7 @@ public class PullMessageServiceImpl implements PullMessageService {
      * {@inheritDoc}
      */
     @Override
+    @Transactional
     public void addPullMessageLock(final UserMessage userMessage, String partyIdentifier, final String pModeKey,
                                    final UserMessageLog messageLog) {
         MessagingLock messagingLock = prepareMessagingLock(userMessage, partyIdentifier, pModeKey, messageLog);
@@ -237,7 +238,7 @@ public class PullMessageServiceImpl implements PullMessageService {
      * {@inheritDoc}
      */
     @Override
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void addPullMessageLockInNewTransaction(final UserMessage userMessage, String partyIdentifier, final String pModeKey,
                                    final UserMessageLog messageLog) {
         addPullMessageLock(userMessage, partyIdentifier, pModeKey, messageLog);
@@ -266,7 +267,7 @@ public class PullMessageServiceImpl implements PullMessageService {
      * {@inheritDoc}
      */
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional
     public void deletePullMessageLock(final String messageId) {
         messagingLockDao.delete(messageId);
     }

@@ -50,6 +50,8 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
 
     private final GlobalPropertyMetadataManager globalPropertyMetadataManager;
 
+    private final DomibusPropertyWriteValidator domibusPropertyWriteValidator;
+
     private final DomibusPropertyValueValidator domibusPropertyValueValidator;
 
     private final FieldBlacklistValidator propertyNameBlacklistValidator;
@@ -60,12 +62,14 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
                                              AuthUtils authUtils,
                                              DomibusTaskExecutor domainTaskExecutor,
                                              GlobalPropertyMetadataManager globalPropertyMetadataManager,
+                                             DomibusPropertyWriteValidator domibusPropertyWriteValidator,
                                              DomibusPropertyValueValidator domibusPropertyValueValidator,
                                              FieldBlacklistValidator propertyNameBlacklistValidator) {
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.authUtils = authUtils;
         this.domainTaskExecutor = domainTaskExecutor;
         this.globalPropertyMetadataManager = globalPropertyMetadataManager;
+        this.domibusPropertyWriteValidator = domibusPropertyWriteValidator;
         this.domibusPropertyValueValidator = domibusPropertyValueValidator;
         this.propertyNameBlacklistValidator = propertyNameBlacklistValidator;
         this.propertyNameBlacklistValidator.init();
@@ -227,21 +231,13 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
     }
 
     protected void validatePropertyWrite(String propertyName, String propertyValue) {
-        DomibusPropertyMetadata propMeta = getPropertyMetadata(propertyName);
-
-        validatePropertyMetadata(propertyName, propMeta);
+        DomibusPropertyMetadata propMeta = domibusPropertyWriteValidator.validatePropertyWrite(propertyName, propertyValue);
 
         validateGlobal(propertyName, propMeta);
 
         checkAllowPassword(propertyName, propMeta);
 
         validatePropertyName(propMeta, propertyName);
-
-        validatePropertyLength(propertyName, propertyValue);
-
-        validatePropertyValue(propertyValue, propMeta);
-
-        validateNumericPropertyMinAndMaxValue(propertyValue, propMeta);
     }
 
     protected void validatePropertyMetadata(String propertyName, DomibusPropertyMetadata propMeta) {

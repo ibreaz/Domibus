@@ -36,6 +36,8 @@ export class PropertiesComponent extends mix(BaseListComponent)
 
   showGlobalPropertiesControl: boolean;
 
+  @ViewChild('propertyNameTpl') propertyNameTpl: TemplateRef<any>;
+  @ViewChild('parentPropertyTpl') parentPropertyTpl: TemplateRef<any>;
   @ViewChild('propertyValueTpl') propertyValueTpl: TemplateRef<any>;
   private inLostFocus: boolean;
 
@@ -62,11 +64,21 @@ export class PropertiesComponent extends mix(BaseListComponent)
   ngAfterViewInit() {
     this.columnPicker.allColumns = [
       {
+        cellTemplate: this.propertyNameTpl,
         name: 'Property Name',
         prop: 'name',
         showInitially: true,
-        width: 350,
-        minWidth: 340
+        width: 420,
+        minWidth: 410
+      },
+      {
+        cellTemplate: this.parentPropertyTpl,
+        name: 'Parent Property',
+        prop: 'parentName',
+        showInitially: false,
+        width: 260,
+        minWidth: 220,
+        sortable: false
       },
       {
         name: 'Type',
@@ -234,9 +246,15 @@ export class PropertiesComponent extends mix(BaseListComponent)
       newProp.name = propertyName;
       newProp.value = data.propertyValue;
       newProp.composable = false;
+      newProp.childProperty = true;
+      newProp.parentName = property.name;
+      newProp.childName = data.propertySuffix;
       await this.propertiesService.updateProperty(newProp, this.filter.showDomain);
 
-      super.rows = [...this.rows, newProp];
+      const refreshedProp = await this.propertiesService.getListedProperty(propertyName, this.filter.showDomain);
+      const propertyToAdd = refreshedProp || newProp;
+      propertyToAdd.originalValue = propertyToAdd.value;
+      super.rows = [...this.rows, propertyToAdd];
       super.count = this.rows.length;
     } catch (e) {
       this.alertService.exception(`Error trying to add a property with the name ${propertyName}.`, e);

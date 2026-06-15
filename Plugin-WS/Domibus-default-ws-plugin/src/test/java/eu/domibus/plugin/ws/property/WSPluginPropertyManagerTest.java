@@ -52,6 +52,10 @@ public class WSPluginPropertyManagerTest {
         Assertions.assertTrue(properties.containsKey(WSPluginPropertyManager.SCHEMA_VALIDATION_ENABLED_PROPERTY));
         Assertions.assertTrue(properties.containsKey(WSPluginPropertyManager.MTOM_ENABLED_PROPERTY));
         Assertions.assertTrue(properties.containsKey(WSPluginPropertyManager.PROP_LIST_PENDING_MESSAGES_MAXCOUNT));
+        Assertions.assertTrue(properties.containsKey(WSPluginPropertyManager.PUSH_RULES));
+        Assertions.assertTrue(properties.containsKey(WSPluginPropertyManager.PUSH_RULE_ENDPOINT_TEMPLATE));
+        Assertions.assertEquals(DomibusPropertyMetadataDTO.ComposableChildrenPattern.DYNAMIC,
+                properties.get(WSPluginPropertyManager.PUSH_RULES).getComposableChildrenPattern());
         Assertions.assertFalse(properties.containsKey("unknown.property"));
     }
 }

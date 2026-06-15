@@ -64,6 +64,11 @@ public class JmsPluginPropertyManagerTest {
     public void getKnownProperties() {
         Map<String, DomibusPropertyMetadataDTO> properties = jmsPluginPropertyManager.getKnownProperties();
         Assertions.assertTrue(properties.containsKey(jmsProperty));
+        Assertions.assertTrue(properties.containsKey(JmsPluginPropertyManager.SUBMISSION_PROCESSING_TYPE_RULES_PROPERTY));
+        Assertions.assertTrue(properties.containsKey(JmsPluginPropertyManager.SUBMISSION_PROCESSING_TYPE_RULE_MPC_PATTERN_TEMPLATE));
+        Assertions.assertTrue(properties.containsKey(JmsPluginPropertyManager.SUBMISSION_PROCESSING_TYPE_RULE_PROCESSING_TYPE_TEMPLATE));
+        Assertions.assertEquals(DomibusPropertyMetadataDTO.ComposableChildrenPattern.DYNAMIC,
+                properties.get(JmsPluginPropertyManager.SUBMISSION_PROCESSING_TYPE_RULES_PROPERTY).getComposableChildrenPattern());
     }
 
     @Test

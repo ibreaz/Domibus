@@ -64,6 +64,8 @@ public class DomibusPropertyProviderImpl implements DomibusPropertyProvider {
 
     private final PasswordEncryptionService passwordEncryptionService;
 
+    private final DomibusPropertyWriteValidator domibusPropertyWriteValidator;
+
     private final AnnotationConfigWebApplicationContext rootContext;
 
     private final DomibusConfigurationService domibusConfigurationService;
@@ -78,6 +80,7 @@ public class DomibusPropertyProviderImpl implements DomibusPropertyProvider {
                                        PropertyProviderHelper propertyProviderHelper,
                                        PasswordDecryptionService passwordDecryptionService,
                                        @Lazy PasswordEncryptionService passwordEncryptionService,
+                                       DomibusPropertyWriteValidator domibusPropertyWriteValidator,
                                        AnnotationConfigWebApplicationContext rootContext,
                                        DomibusConfigurationService domibusConfigurationService,
                                        DomibusLocalCacheService domibusLocalCacheService) {
@@ -89,6 +92,7 @@ public class DomibusPropertyProviderImpl implements DomibusPropertyProvider {
         this.propertyProviderHelper = propertyProviderHelper;
         this.passwordDecryptionService = passwordDecryptionService;
         this.passwordEncryptionService = passwordEncryptionService;
+        this.domibusPropertyWriteValidator = domibusPropertyWriteValidator;
         this.rootContext = rootContext;
         this.domibusConfigurationService = domibusConfigurationService;
         this.domibusLocalCacheService = domibusLocalCacheService;
@@ -187,6 +191,7 @@ public class DomibusPropertyProviderImpl implements DomibusPropertyProvider {
             LOG.info("The property [{}] has already the value [{}] on domain [{}]; exiting.", propertyName, propertyValue, domain);
             return;
         }
+        domibusPropertyWriteValidator.validatePropertyWrite(propertyName, propertyValue);
         propertyValue = passwordEncryptionService.encryptPropertyIfApplicable(domain, propertyName, propertyValue);
 
         propertyProviderDispatcher.setInternalOrExternalProperty(domain, propertyName, propertyValue, broadcast);
@@ -199,6 +204,7 @@ public class DomibusPropertyProviderImpl implements DomibusPropertyProvider {
             return;
         }
         Domain currentDomain = propertyProviderHelper.getCurrentDomain();
+        domibusPropertyWriteValidator.validatePropertyWrite(propertyName, propertyValue);
         propertyValue = passwordEncryptionService.encryptPropertyIfApplicable(currentDomain, propertyName, propertyValue);
         propertyProviderDispatcher.setInternalOrExternalProperty(currentDomain, propertyName, propertyValue, true);
     }

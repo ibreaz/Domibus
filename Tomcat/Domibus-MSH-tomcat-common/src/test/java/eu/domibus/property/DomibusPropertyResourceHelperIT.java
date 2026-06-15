@@ -227,10 +227,10 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
 
         Assertions.assertTrue(listedPropertyNames.contains(DOMIBUS_DISPATCHER_PRIORITY));
         for (String ruleName : DISPATCHER_PRIORITY_RULE_NAMES) {
-            Assertions.assertTrue(listedPropertyNames.contains(getDispatcherPriorityPropertyName(ruleName, "service")));
-            Assertions.assertTrue(listedPropertyNames.contains(getDispatcherPriorityPropertyName(ruleName, "action")));
-            Assertions.assertTrue(listedPropertyNames.contains(getDispatcherPriorityPropertyName(ruleName, "value")));
-            Assertions.assertTrue(listedPropertyNames.contains(getDispatcherPriorityPropertyName(ruleName, "concurrency")));
+            Assertions.assertTrue(listedPropertyNames.contains(getDispatcherPriorityPropertyName(ruleName, DOMIBUS_DISPATCHER_PRIORITY_SERVICE)));
+            Assertions.assertTrue(listedPropertyNames.contains(getDispatcherPriorityPropertyName(ruleName, DOMIBUS_DISPATCHER_PRIORITY_ACTION)));
+            Assertions.assertTrue(listedPropertyNames.contains(getDispatcherPriorityPropertyName(ruleName, DOMIBUS_DISPATCHER_PRIORITY_VALUE)));
+            Assertions.assertTrue(listedPropertyNames.contains(getDispatcherPriorityPropertyName(ruleName, DOMIBUS_DISPATCHER_PRIORITY_CONCURRENCY)));
         }
     }
 
@@ -250,10 +250,10 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
             assertDispatcherPriorityRuleProperties(DISPATCHER_PRIORITY_RULE_NAMES, initialValues);
 
             for (Map.Entry<String, String> updatedProperty : updatedValues.entrySet()) {
-                if (!updatedProperty.getKey().contains("." + "service")
-                        && !updatedProperty.getKey().contains("." + "action")
-                        && !updatedProperty.getKey().contains("." + "value")
-                        && !updatedProperty.getKey().contains("." + "concurrency")) {
+                if (!updatedProperty.getKey().contains("." + DOMIBUS_DISPATCHER_PRIORITY_SERVICE)
+                    && !updatedProperty.getKey().contains("." + DOMIBUS_DISPATCHER_PRIORITY_ACTION)
+                    && !updatedProperty.getKey().contains("." + DOMIBUS_DISPATCHER_PRIORITY_VALUE)
+                    && !updatedProperty.getKey().contains("." + DOMIBUS_DISPATCHER_PRIORITY_CONCURRENCY)) {
                     continue;
                 }
                 configurationPropertyResourceHelper.setPropertyValue(updatedProperty.getKey(), isDomain, updatedProperty.getValue());
@@ -268,7 +268,7 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
             @Test
             @WithMockUser(username = "admin", roles={"AP_ADMIN"})
             public void setProperty_dispatcherPriorityValue_rejectsInvalidNumericValue() {
-            String propertyName = getDispatcherPriorityPropertyName("rule1", "value");
+            String propertyName = getDispatcherPriorityPropertyName("rule1", DOMIBUS_DISPATCHER_PRIORITY_VALUE);
             String initialValue = domibusPropertyProvider.getProperty(propertyName);
 
             DomibusPropertyException exception = Assertions.assertThrows(DomibusPropertyException.class,
@@ -283,7 +283,7 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
             @Test
             @WithMockUser(username = "admin", roles={"AP_ADMIN"})
             public void setProperty_dispatcherPriorityConcurrency_rejectsInvalidConcurrencyValue() {
-            String propertyName = getDispatcherPriorityPropertyName("rule1", "concurrency");
+            String propertyName = getDispatcherPriorityPropertyName("rule1", DOMIBUS_DISPATCHER_PRIORITY_CONCURRENCY);
             String initialValue = domibusPropertyProvider.getProperty(propertyName);
 
             DomibusPropertyException exception = Assertions.assertThrows(DomibusPropertyException.class,
@@ -332,7 +332,7 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
         Assertions.assertEquals(propertyName, metadata.getName());
         Assertions.assertEquals(DomibusPropertyMetadata.Type.BOOLEAN.name(), metadata.getType());
         Assertions.assertEquals(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY, metadata.getParentName());
-        Assertions.assertEquals("hibernate.format_sql", metadata.getChildName());
+        Assertions.assertEquals(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_FORMAT_SQL, metadata.getChildName());
         Assertions.assertFalse(metadata.isComposable());
 
         DomibusProperty result = configurationPropertyResourceHelper.getProperty(propertyName);
@@ -362,10 +362,10 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
         List<String> expectedChildProperties = new ArrayList<>();
 
         for (String ruleName : ruleNames) {
-            expectedChildProperties.add(assertDispatcherPriorityChildProperty(ruleName, "service", DomibusPropertyMetadata.Type.STRING, expectedValues));
-            expectedChildProperties.add(assertDispatcherPriorityChildProperty(ruleName, "action", DomibusPropertyMetadata.Type.COMMA_SEPARATED_LIST, expectedValues));
-            expectedChildProperties.add(assertDispatcherPriorityChildProperty(ruleName, "value", DomibusPropertyMetadata.Type.NUMERIC, expectedValues));
-            expectedChildProperties.add(assertDispatcherPriorityChildProperty(ruleName, "concurrency", DomibusPropertyMetadata.Type.CONCURRENCY, expectedValues));
+            expectedChildProperties.add(assertDispatcherPriorityChildProperty(ruleName, DOMIBUS_DISPATCHER_PRIORITY_SERVICE, DomibusPropertyMetadata.Type.STRING, expectedValues));
+            expectedChildProperties.add(assertDispatcherPriorityChildProperty(ruleName, DOMIBUS_DISPATCHER_PRIORITY_ACTION, DomibusPropertyMetadata.Type.COMMA_SEPARATED_LIST, expectedValues));
+            expectedChildProperties.add(assertDispatcherPriorityChildProperty(ruleName, DOMIBUS_DISPATCHER_PRIORITY_VALUE, DomibusPropertyMetadata.Type.NUMERIC, expectedValues));
+            expectedChildProperties.add(assertDispatcherPriorityChildProperty(ruleName, DOMIBUS_DISPATCHER_PRIORITY_CONCURRENCY, DomibusPropertyMetadata.Type.CONCURRENCY, expectedValues));
         }
 
         DomibusPropertiesFilter filter = new DomibusPropertiesFilter();
@@ -408,10 +408,10 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
     private void addDispatcherPriorityRule(Map<String, String> properties, String ruleName, String ruleValue, String serviceValue,
                                            String actionValue, String priorityValue, String concurrencyValue) {
         properties.put(DOMIBUS_DISPATCHER_PRIORITY + "." + ruleName, ruleValue);
-        properties.put(getDispatcherPriorityPropertyName(ruleName, "service"), serviceValue);
-        properties.put(getDispatcherPriorityPropertyName(ruleName, "action"), actionValue);
-        properties.put(getDispatcherPriorityPropertyName(ruleName, "value"), priorityValue);
-        properties.put(getDispatcherPriorityPropertyName(ruleName, "concurrency"), concurrencyValue);
+        properties.put(getDispatcherPriorityPropertyName(ruleName, DOMIBUS_DISPATCHER_PRIORITY_SERVICE), serviceValue);
+        properties.put(getDispatcherPriorityPropertyName(ruleName, DOMIBUS_DISPATCHER_PRIORITY_ACTION), actionValue);
+        properties.put(getDispatcherPriorityPropertyName(ruleName, DOMIBUS_DISPATCHER_PRIORITY_VALUE), priorityValue);
+        properties.put(getDispatcherPriorityPropertyName(ruleName, DOMIBUS_DISPATCHER_PRIORITY_CONCURRENCY), concurrencyValue);
     }
 
     private Map<String, String> getDispatcherPriorityDefaultValues() {

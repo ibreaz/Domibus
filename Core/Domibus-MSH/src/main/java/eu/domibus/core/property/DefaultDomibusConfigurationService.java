@@ -70,7 +70,7 @@ public class DefaultDomibusConfigurationService implements DomibusConfigurationS
         if (dataBaseEngine == null) {
             final String property = propertyRetrieveManager.getInternalProperty(DATABASE_DIALECT);
             if (property == null) {
-                throw new IllegalStateException("Database dialect not configured, please set property: domibus.entityManagerFactory.jpaProperty.hibernate.dialect");
+                throw new IllegalStateException("Database dialect not configured, please set property: " + DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_HIBERNATE_DIALECT);
             }
             dataBaseEngine = DataBaseEngine.getDatabaseEngine(property);
             LOG.debug("Database engine:[{}]", dataBaseEngine);

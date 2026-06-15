@@ -288,11 +288,11 @@ public class GlobalPropertyMetadataManagerImplTest {
 
     @Test
     void materializeComposableRuntimeMetadataFor_dynamicParentWithDeclaredChildPrototype_materializes() {
-        String propertyName = DOMIBUS_DISPATCHER_PRIORITY + ".rule1.service";
+        String propertyName = DOMIBUS_DISPATCHER_PRIORITY + ".rule1." + DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_PRIORITY_SERVICE;
         DomibusPropertyMetadata parentMetadata = new DomibusPropertyMetadata(DOMIBUS_DISPATCHER_PRIORITY,
                 eu.domibus.api.property.Module.MSH, true, DomibusPropertyMetadata.Usage.DOMAIN, false, false, false, true);
         parentMetadata.setComposableChildrenPattern(DomibusPropertyMetadata.ComposableChildrenPattern.DYNAMIC);
-        DomibusPropertyMetadata childPrototype = new DomibusPropertyMetadata("service", DomibusPropertyMetadata.Type.STRING, parentMetadata);
+        DomibusPropertyMetadata childPrototype = new DomibusPropertyMetadata(DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_PRIORITY_SERVICE, DomibusPropertyMetadata.Type.STRING, parentMetadata);
 
         globalPropertyMetadataManager.allPropertyMetadataMap.put(parentMetadata.getQualifiedName(), parentMetadata);
         globalPropertyMetadataManager.internalPropertyMetadataMap.put(parentMetadata.getQualifiedName(), parentMetadata);
@@ -313,7 +313,7 @@ public class GlobalPropertyMetadataManagerImplTest {
         DomibusPropertyMetadata parentMetadata = new DomibusPropertyMetadata(DOMIBUS_SECURITY_PROFILE,
                 eu.domibus.api.property.Module.MSH, true, DomibusPropertyMetadata.Usage.DOMAIN, true, false, false, true);
         parentMetadata.setComposableChildrenPattern(DomibusPropertyMetadata.ComposableChildrenPattern.STATIC);
-        DomibusPropertyMetadata childPrototype = new DomibusPropertyMetadata("enabled", DomibusPropertyMetadata.Type.BOOLEAN, parentMetadata);
+        DomibusPropertyMetadata childPrototype = new DomibusPropertyMetadata(DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_PROFILE_ENABLED, DomibusPropertyMetadata.Type.BOOLEAN, parentMetadata);
 
         globalPropertyMetadataManager.allPropertyMetadataMap.put(parentMetadata.getQualifiedName(), parentMetadata);
         globalPropertyMetadataManager.internalPropertyMetadataMap.put(parentMetadata.getQualifiedName(), parentMetadata);
@@ -327,7 +327,7 @@ public class GlobalPropertyMetadataManagerImplTest {
 
     @Test
     void materializeComposableRuntimeMetadataFor_dynamicParentWithoutDeclaredChildPrototype_doesNotMaterialize() {
-        String propertyName = DOMIBUS_DISPATCHER_PRIORITY + ".rule1.service";
+        String propertyName = DOMIBUS_DISPATCHER_PRIORITY + ".rule1." + DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_PRIORITY_SERVICE;
         DomibusPropertyMetadata parentMetadata = new DomibusPropertyMetadata(DOMIBUS_DISPATCHER_PRIORITY,
                 eu.domibus.api.property.Module.MSH, true, DomibusPropertyMetadata.Usage.DOMAIN, false, false, false, true);
         parentMetadata.setComposableChildrenPattern(DomibusPropertyMetadata.ComposableChildrenPattern.DYNAMIC);

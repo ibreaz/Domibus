@@ -16,6 +16,10 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_PRIORITY;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_PRIORITY_ACTION;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_PRIORITY_CONCURRENCY;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_PRIORITY_SERVICE;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_PRIORITY_VALUE;
 
 /**
  * @author Cosmin Baciu
@@ -26,10 +30,6 @@ public class UserMessagePriorityServiceImpl implements UserMessagePriorityServic
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(UserMessagePriorityServiceImpl.class);
     public static final String ACTION_LIST_SEPARATOR = ",";
-    public static final String SERVICE = "service";
-    public static final String ACTION = "action";
-    public static final String VALUE = "value";
-    public static final String CONCURRENCY = "concurrency";
 
     protected DomainContextProvider domainContextProvider;
     protected DomibusPropertyProvider domibusPropertyProvider;
@@ -179,11 +179,11 @@ public class UserMessagePriorityServiceImpl implements UserMessagePriorityServic
     }
 
     protected String getConcurrencyPropertyName(String priorityRuleName) {
-        return getPriorityPropertyName(DOMIBUS_DISPATCHER_PRIORITY, priorityRuleName, CONCURRENCY);
+        return getPriorityPropertyName(DOMIBUS_DISPATCHER_PRIORITY, priorityRuleName, DOMIBUS_DISPATCHER_PRIORITY_CONCURRENCY);
     }
 
     protected String getConfiguredPriorityForRule(Domain domain, String priorityRuleName) {
-        String priorityPropertyName = getPriorityPropertyName(DOMIBUS_DISPATCHER_PRIORITY, priorityRuleName, VALUE);
+        String priorityPropertyName = getPriorityPropertyName(DOMIBUS_DISPATCHER_PRIORITY, priorityRuleName, DOMIBUS_DISPATCHER_PRIORITY_VALUE);
         String priorityPropertyValue = domibusPropertyProvider.getProperty(domain, priorityPropertyName);
 
         if (StringUtils.isBlank(priorityPropertyValue)) {
@@ -195,14 +195,14 @@ public class UserMessagePriorityServiceImpl implements UserMessagePriorityServic
     }
 
     protected String getConfiguredActionForRule(String priorityRuleName) {
-        String actionPropertyName = getPriorityPropertyName(DOMIBUS_DISPATCHER_PRIORITY, priorityRuleName, ACTION);
+        String actionPropertyName = getPriorityPropertyName(DOMIBUS_DISPATCHER_PRIORITY, priorityRuleName, DOMIBUS_DISPATCHER_PRIORITY_ACTION);
         String actionPropertyValue = domibusPropertyProvider.getProperty(actionPropertyName);
         LOG.debug("Determined action value [{}] using property [{}]", actionPropertyValue, actionPropertyName);
         return actionPropertyValue;
     }
 
     protected String getConfiguredServiceForRule(String priorityRuleName) {
-        String servicePropertyName = getPriorityPropertyName(DOMIBUS_DISPATCHER_PRIORITY, priorityRuleName, SERVICE);
+        String servicePropertyName = getPriorityPropertyName(DOMIBUS_DISPATCHER_PRIORITY, priorityRuleName, DOMIBUS_DISPATCHER_PRIORITY_SERVICE);
         String servicePropertyValue = domibusPropertyProvider.getProperty(servicePropertyName);
         LOG.debug("Determined service value [{}] using property [{}]", servicePropertyValue, servicePropertyName);
         return servicePropertyValue;

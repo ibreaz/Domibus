@@ -1,6 +1,8 @@
 package eu.domibus.core.kafka;
 
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.logging.DomibusLogger;
+import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.springframework.context.annotation.Bean;
@@ -19,6 +21,8 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 @Configuration
 public class KafkaConsumerConfig {
 
+    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(KafkaConsumerConfig.class);
+
     private final DomibusPropertyProvider domibusPropertyProvider;
 
     public KafkaConsumerConfig(DomibusPropertyProvider domibusPropertyProvider) {
@@ -28,7 +32,10 @@ public class KafkaConsumerConfig {
     @Bean
     public ConsumerFactory<String, String> consumerFactory() {
         Map<String, Object> props = new HashMap<>();
-        props.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, domibusPropertyProvider.getProperty(DOMIBUS_KAFKA_BOOTSTRAP_SERVERS));
+        final String kafkaServers = domibusPropertyProvider.getProperty(DOMIBUS_KAFKA_BOOTSTRAP_SERVERS);
+        LOG.info("Kafka servers: " + kafkaServers);
+
+        props.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, kafkaServers);
         props.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
         props.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
 

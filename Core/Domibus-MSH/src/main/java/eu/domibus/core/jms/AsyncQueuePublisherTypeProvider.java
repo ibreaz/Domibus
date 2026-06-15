@@ -1,6 +1,8 @@
 package eu.domibus.core.jms;
 
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.logging.DomibusLogger;
+import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 
@@ -8,6 +10,8 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 
 @Service
 public class AsyncQueuePublisherTypeProvider {
+
+    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(AsyncQueuePublisherTypeProvider.class);
 
     private final DomibusPropertyProvider domibusPropertyProvider;
 
@@ -24,6 +28,8 @@ public class AsyncQueuePublisherTypeProvider {
                 domibusPropertyProvider.getProperty(DOMIBUS_ASYNC_QUEUE_PUBLISHER_TYPE),
                 QueuePublisherType.JMS.name()
         );
+        LOG.info("Asynchronous queue publisher type: " + propertyValue);
+
         try {
             return QueuePublisherType.valueOf(StringUtils.upperCase(propertyValue));
         } catch (IllegalArgumentException e) {

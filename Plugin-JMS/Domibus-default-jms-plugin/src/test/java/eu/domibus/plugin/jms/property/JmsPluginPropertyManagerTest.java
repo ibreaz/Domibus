@@ -4,6 +4,7 @@ import eu.domibus.api.property.DomibusPropertyException;
 import eu.domibus.ext.domain.DomainDTO;
 import eu.domibus.ext.domain.DomibusPropertyMetadataDTO;
 import eu.domibus.ext.exceptions.DomibusPropertyExtException;
+import eu.domibus.ext.services.ComposablePropertyMetadataResolver;
 import eu.domibus.ext.services.DomainExtService;
 import eu.domibus.ext.services.DomibusConfigurationExtService;
 import eu.domibus.ext.services.DomibusPropertyExtService;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -46,6 +48,9 @@ public class JmsPluginPropertyManagerTest {
 
     @Mock
     DomibusConfigurationExtService domibusConfigurationExtService;
+
+    @Spy
+    ComposablePropertyMetadataResolver composablePropertyMetadataResolver;
 
     private final String jmsProperty = "jmsplugin.fromPartyId";
     private final String testValue = "new-value";

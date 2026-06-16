@@ -4,6 +4,7 @@ import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.message.UserMessageException;
 import eu.domibus.api.messaging.MessageNotFoundException;
 import eu.domibus.api.model.*;
+import eu.domibus.api.pmode.PModeException;
 import eu.domibus.api.pmode.PModeService;
 import eu.domibus.api.pmode.PModeServiceHelper;
 import eu.domibus.api.pmode.domain.LegConfiguration;
@@ -18,6 +19,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.collections4.CollectionUtils;
 import org.quartz.SchedulerException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionStatus;
@@ -124,14 +126,31 @@ public class UserMessageDefaultRestoreService implements UserMessageRestoreServi
                 userMessageService.scheduleSending(userMessage, userMessageLog);
                 LOG.businessInfo(BUS_MESSAGE_RESTORED_SUCCESS);
             } else {
-                LOG.businessError(BUS_MESSAGE_RESTORED_FAILED);
                 try {
-                    MessageExchangeConfiguration userMessageExchangeConfiguration = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, true);
-                    String pModeKey = userMessageExchangeConfiguration.getPmodeKey();
-                    LOG.debug("[restoreFailedMessage]:Message:[{}] add lock", userMessage.getMessageId());
-                    pullMessageService.addPullMessageLock(userMessage, userMessageLog);
-                } catch (EbMS3Exception ebms3Ex) {
-                    LOG.error("Error restoring user message to ready to pull[" + userMessage.getMessageId() + "]", ebms3Ex);
+                    LOG.debug("[restoreFailedMessage]: Message [{}] adding lock", userMessage.getMessageId());
+                    String toPartyIdentifier = userMessage.getPartyInfo().getToParty();
+                    String pmodeKey = this.pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, true).getPmodeKey();
+                    try {
+                        pullMessageService.addPullMessageLockInNewTransaction(userMessage, toPartyIdentifier, pmodeKey, userMessageLog);
+                    } catch(DataIntegrityViolationException e) {
+                        // Whenever a pull request for an expired pull messages arrives, the pull message is put into
+                        // the SEND_FAILED status and its messaging lock has its message state updated to 'DEL'; if the user
+                        // tries to restore this pull message using the RESEND button in the UI before the PullRetryWorker
+                        // deletes the existing messaging lock, we get this DataIntegrityViolationException exception since
+                        // we are trying to add a messaging lock when one already exists.
+                        // For performance reasons, since this is not going to happen very often (e.g. ongoing message
+                        // migration, pull retry worker triggering seldom), we are cleaning the existing lock and retrying
+                        // the add operation instead of having better messaging lock management in the first place.
+                        LOG.info("[restoreFailedMessage]: Clear existing lock for message [{}]", userMessage.getMessageId());
+                        pullMessageService.deletePullMessageLock(userMessage.getMessageId());
+
+                        LOG.debug("[restoreFailedMessage]: Message [{}] retry adding lock", userMessage.getMessageId());
+                        pullMessageService.addPullMessageLockInNewTransaction(userMessage, toPartyIdentifier, pmodeKey, userMessageLog);
+                    }
+                    LOG.businessInfo(BUS_MESSAGE_RESTORED_SUCCESS);
+                } catch (EbMS3Exception exception) {
+                    LOG.businessError(BUS_MESSAGE_RESTORED_FAILED);
+                    LOG.error("Error restoring user message to ready to pull [" + userMessage.getMessageId() + "]", exception);
                 }
             }
         } finally {

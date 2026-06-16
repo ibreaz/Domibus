@@ -10,6 +10,7 @@ import eu.domibus.ext.services.PasswordDecryptionExtService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.plugin.ws.AbstractWSPluginTestIT;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,12 @@ import static org.apache.commons.lang3.StringUtils.isNoneBlank;
 public class PasswordDecryptionExtServiceIT extends AbstractWSPluginTestIT {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(PasswordDecryptionExtServiceIT.class);
+    private static final String PASSWORD_ENCRYPTION_ACTIVE_DOMAIN_PROPERTY = "default." + PASSWORD_ENCRYPTION_ACTIVE_PROPERTY;
+    private static final String ORIGINAL_PASSWORD_ENCRYPTION_ACTIVE_VALUE = System.getProperty(PASSWORD_ENCRYPTION_ACTIVE_DOMAIN_PROPERTY);
+
+    static {
+        System.setProperty(PASSWORD_ENCRYPTION_ACTIVE_DOMAIN_PROPERTY, Boolean.TRUE.toString());
+    }
 
     @Autowired
     private WSPluginPropertyManager wsPluginPropertyManager;
@@ -46,6 +53,15 @@ public class PasswordDecryptionExtServiceIT extends AbstractWSPluginTestIT {
 
     @Autowired
     private PasswordEncryptionExtServiceImpl passwordEncryptionService;
+
+    @AfterAll
+    static void restorePasswordEncryptionActiveProperty() {
+        if (ORIGINAL_PASSWORD_ENCRYPTION_ACTIVE_VALUE == null) {
+            System.clearProperty(PASSWORD_ENCRYPTION_ACTIVE_DOMAIN_PROPERTY);
+        } else {
+            System.setProperty(PASSWORD_ENCRYPTION_ACTIVE_DOMAIN_PROPERTY, ORIGINAL_PASSWORD_ENCRYPTION_ACTIVE_VALUE);
+        }
+    }
 
     @Test
     @Disabled("EDELIVERY-16641")
@@ -74,20 +90,19 @@ public class PasswordDecryptionExtServiceIT extends AbstractWSPluginTestIT {
 
     @Test
     public void decryptPropertyIfEncrypted() {
-        String encryptionOldValue = domibusPropertyProvider.getProperty(PASSWORD_ENCRYPTION_ACTIVE_PROPERTY);
         String oldPassword = wsPluginPropertyManager.getKnownPropertyValue(DISPATCHER_PUSH_AUTH_PASSWORD);
         final DomainDTO domain = coreMapper.domainToDomainDTO(domainContextProvider.getCurrentDomainSafely());
-        domibusPropertyProvider.setProperty(PASSWORD_ENCRYPTION_ACTIVE_PROPERTY, "true");
-        domibusPropertyProvider.setProperty(DISPATCHER_PUSH_AUTH_PASSWORD, "passwordtest");
+        try {
+            domibusPropertyProvider.setProperty(DISPATCHER_PUSH_AUTH_PASSWORD, "passwordtest");
 
-        final PasswordEncryptionResultDTO passwordEncryptionResult = passwordEncryptionService.encryptProperty(domain, "wsplugin.push.auth.password", "passwordtest");
-        Assertions.assertTrue(passwordEncryptionResult.getFormattedBase64EncryptedValue().contains("ENC"));
+            final PasswordEncryptionResultDTO passwordEncryptionResult = passwordEncryptionService.encryptProperty(domain, "wsplugin.push.auth.password", "passwordtest");
+            Assertions.assertTrue(passwordEncryptionResult.getFormattedBase64EncryptedValue().contains("ENC"));
 
-        String decryptedPassword = passwordDecryptionExtService.decryptPropertyIfEncrypted(domain, "wsplugin.push.auth.password", passwordEncryptionResult.getFormattedBase64EncryptedValue());
-        Assertions.assertEquals(decryptedPassword, "passwordtest");
-
-        domibusPropertyProvider.setProperty(PASSWORD_ENCRYPTION_ACTIVE_PROPERTY, encryptionOldValue);
-        domibusPropertyProvider.setProperty(DISPATCHER_PUSH_AUTH_PASSWORD, Objects.requireNonNullElse(oldPassword, ""));
+            String decryptedPassword = passwordDecryptionExtService.decryptPropertyIfEncrypted(domain, "wsplugin.push.auth.password", passwordEncryptionResult.getFormattedBase64EncryptedValue());
+            Assertions.assertEquals(decryptedPassword, "passwordtest");
+        } finally {
+            domibusPropertyProvider.setProperty(DISPATCHER_PUSH_AUTH_PASSWORD, Objects.requireNonNullElse(oldPassword, ""));
+        }
     }
 
 }

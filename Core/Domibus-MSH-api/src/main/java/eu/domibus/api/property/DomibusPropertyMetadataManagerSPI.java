@@ -130,6 +130,7 @@ public interface DomibusPropertyMetadataManagerSPI {
     String DOMIBUS_MSH_MESSAGEID_SUFFIX = "domibus.msh.messageid.suffix";
     String DOMIBUS_MSH_MESSAGEID_RECEIPT_SUFFIX = "domibus.msh.messageid.receipt.suffix";
     String DOMIBUS_MSH_MESSAGEID_PULLREQUEST_SUFFIX = "domibus.msh.messageid.pullRequest.suffix";
+    String DOMIBUS_MSH_HEADER_ATTRIBUTES_STRIPPING_ENABLED = "domibus.msh.header.attributes.stripping.enabled";
     String DOMIBUS_MSH_RETRY_MESSAGE_EXPIRATION_DELAY = "domibus.msh.retry.messageExpirationDelay";
     String DOMIBUS_MSH_RETRY_TIMEOUT_DELAY = "domibus.msh.retry.timeoutDelay";
     String DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY = "domibus.dynamicdiscovery.useDynamicDiscovery";
@@ -197,6 +198,8 @@ public interface DomibusPropertyMetadataManagerSPI {
     String DOMIBUS_RETENTION_WORKER_MESSAGE_RETENTION_PAYLOAD_DELETED_MAX_DELETE = "domibus.retentionWorker.message.retention.payload_deleted.max.delete";
     String DOMIBUS_RETENTION_WORKER_MESSAGE_RETENTION_BATCH_DELETE = "domibus.retentionWorker.message.retention.batch.delete";
     String DOMIBUS_RETENTION_JMS_CONCURRENCY = "domibus.retention.jms.concurrency";
+    String DOMIBUS_RETENTION_CREATED_HOURS = "domibus.retention.created.hours";
+    String DOMIBUS_RETENTION_CREATED_MAX_DELETE = "domibus.retention.created.max.delete";
     String DOMIBUS_PARTITIONS_DROP_CHECK_MESSAGES_EARCHIVED = "domibus.partitions.drop.check.messages.earchived";
     String DOMIBUS_PARTITIONS_DROP_MAX_PARTITIONS = "domibus.partitions.drop.max_partitions";
     String DOMIBUS_DISPATCH_EBMS_ERROR_UNRECOVERABLE_RETRY = "domibus.dispatch.ebms.error.unrecoverable.retry";
@@ -444,6 +447,9 @@ public interface DomibusPropertyMetadataManagerSPI {
 
     String DOMIBUS_TASK_EXECUTOR_THREAD_COUNT = "domibus.taskExecutor.threadCount";
     String DOMIBUS_MSH_TASK_EXECUTOR_THREAD_COUNT = "domibus.mshTaskExecutor.threadCount";
+    String DOMIBUS_PAYLOAD_ASYNC_DOWNLOAD_MAX_IN_FLIGHT = "domibus.payload.async.download.maxInFlight";
+    String DOMIBUS_PAYLOAD_ASYNC_DOWNLOAD_CONNECT_TIMEOUT = "domibus.payload.async.download.connectTimeout";
+    String DOMIBUS_PAYLOAD_ASYNC_DOWNLOAD_READ_TIMEOUT = "domibus.payload.async.download.readTimeout";
     String ACTIVE_MQ_BROKER_HOST = "activeMQ.broker.host";
     String ACTIVE_MQ_BROKER_NAME = "activeMQ.brokerName";
     String ACTIVE_MQ_EMBEDDED_CONFIGURATION_FILE = "activeMQ.embedded.configurationFile";

@@ -80,4 +80,13 @@ public class AuthenticationServiceDelegate implements AuthenticationExtService {
     public void runWithSecurityContext(Runnable runnable, String user, String password, AuthRole authRole) {
         authUtils.runWithSecurityContext(runnable::run, user, password, eu.domibus.api.security.AuthRole.valueOf(authRole.name()));
     }
+
+    @Override
+    public void runWithSecurityContext(Runnable runnable, String user, String password, AuthRole authRole, boolean forceSecurityContext) {
+        authUtils.runWithSecurityContext(runnable::run,
+                user,
+                password,
+                eu.domibus.api.security.AuthRole.valueOf(authRole.name()),
+                forceSecurityContext);
+    }
 }

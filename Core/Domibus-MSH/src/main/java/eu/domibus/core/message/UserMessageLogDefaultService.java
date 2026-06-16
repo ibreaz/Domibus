@@ -70,6 +70,7 @@ public class UserMessageLogDefaultService implements UserMessageLogService {
                                                 ProcessingType processingType,
                                                 Integer maxAttempts,
                                                 String backendName,
+                                                Boolean autoSendIfComplete,
                                                 Boolean asyncNotificationForLeg,
                                                 DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
         UserMessageLog userMessageLog = new UserMessageLog();
@@ -86,6 +87,7 @@ public class UserMessageLogDefaultService implements UserMessageLogService {
 
         userMessageLog.setSendAttemptsMax(maxAttempts);
         userMessageLog.setBackend(backendName);
+        userMessageLog.setAutoSendIfComplete(autoSendIfComplete == null || autoSendIfComplete);
         userMessageLog.setProcessingType(processingType);
         userMessageLog.setDynamicDiscoveryValueSource(dynamicDiscoveryValueSource);
 
@@ -118,6 +120,21 @@ public class UserMessageLogDefaultService implements UserMessageLogService {
                                Integer maxAttempts,
                                String backendName,
                                DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
+        return save(legConfiguration, userMessage, messageStatus, notificationStatus, mshRole, processingType,
+                maxAttempts, backendName, null, dynamicDiscoveryValueSource);
+    }
+
+    @Transactional
+    public UserMessageLog save(LegConfiguration legConfiguration,
+                               UserMessage userMessage,
+                               String messageStatus,
+                               String notificationStatus,
+                               String mshRole,
+                               ProcessingType processingType,
+                               Integer maxAttempts,
+                               String backendName,
+                               Boolean autoSendIfComplete,
+                               DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
         final MessageStatus status = MessageStatus.valueOf(messageStatus);
         // Builds the user message log
         final UserMessageLog userMessageLog = createUserMessageLog(
@@ -128,6 +145,7 @@ public class UserMessageLogDefaultService implements UserMessageLogService {
                 processingType,
                 maxAttempts,
                 backendName,
+                autoSendIfComplete,
                 legConfiguration.isAsyncNotification(),
                 dynamicDiscoveryValueSource);
         userMessageLog.setUserMessage(userMessage);
@@ -150,7 +168,7 @@ public class UserMessageLogDefaultService implements UserMessageLogService {
         LOG.debug("Updating message status to [{}]", newStatus);
 
         if (!userMessage.isTestMessage()) {
-            boolean asyncNotificationOverride = BooleanUtils.isTrue(messageLog.getAsyncNotificationOverride()) ||  BooleanUtils.isTrue(asyncNotification);
+            boolean asyncNotificationOverride = BooleanUtils.isTrue(messageLog.getAsyncNotificationOverride()) || BooleanUtils.isTrue(asyncNotification);
             backendNotificationService.notifyOfMessageStatusChange(userMessage, messageLog, newStatus, new Timestamp(System.currentTimeMillis()), asyncNotificationOverride);
         } else {
             eventService.enqueueMonitoringEvent(userMessage.getMessageId(), messageLog.getMshRole().getRole(), messageLog.getMessageStatus(),
@@ -274,5 +292,12 @@ public class UserMessageLogDefaultService implements UserMessageLogService {
 
     public UserMessageLog findByEntityId(Long eid) {
         return userMessageLogDao.findByEntityId(eid);
+    }
+
+    /**
+     * Get the backend name for a user message.
+     */
+    public String getBackendNameForMessage(long messageEntityId) {
+        return userMessageLogDao.findBackendForMessageEntityId(messageEntityId);
     }
 }

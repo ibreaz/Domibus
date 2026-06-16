@@ -99,6 +99,9 @@ public class AbstractUserMessageSenderTest {
     MessageSenderService messageSenderService;
 
     @Injectable
+    eu.domibus.api.payload.PartInfoService partInfoService;
+
+    @Injectable
     SmartRetryService smartRetryService;
 
     @Injectable
@@ -166,7 +169,7 @@ public class AbstractUserMessageSenderTest {
             userMessageSoapEnvelopeSpiDelegate.beforeSigningAndEncryption(soapMessage);
             result = soapMessage;
 
-            pModeService.getReceiverPartyEndpoint(receiverName, receiverParty.getEndpoint(), false, finalRecipient,  null);
+            pModeService.getReceiverPartyEndpoint(receiverName, receiverParty.getEndpoint(), finalRecipient,  null);
             result = receiverURL;
 
             mshDispatcher.dispatch(soapMessage, receiverURL, false, securityProfileConfiguration, legConfiguration, pModeKey);
@@ -347,7 +350,7 @@ public class AbstractUserMessageSenderTest {
             userMessageServiceHelper.getFinalRecipientValue(userMessage);
             result = finalRecipient;
 
-            pModeService.getReceiverPartyEndpoint(receiverParty.getName(), receiverParty.getEndpoint(), false, finalRecipient, null);
+            pModeService.getReceiverPartyEndpoint(receiverParty.getName(), receiverParty.getEndpoint(), finalRecipient, null);
             result = receiverURL;
 
             mshDispatcher.dispatch(soapMessage, receiverURL, false, securityProfileConfiguration, legConfiguration, pModeKey);

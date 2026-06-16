@@ -10,14 +10,19 @@ import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.payload.PayloadProfileValidator;
+import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.pmode.validation.validators.MessagePropertyValidator;
 import eu.domibus.core.pmode.validation.validators.PropertyProfileValidator;
+import eu.domibus.core.plugin.validation.AttachmentReferenceValidationServiceImpl;
+import eu.domibus.core.spi.payload.DomibusPayloadManagerSpi;
 import eu.domibus.core.util.DomibusStringUtilImpl;
+import eu.domibus.ext.services.AttachmentReferenceValidationExtService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.DuplicateMessageException;
 import eu.domibus.messaging.MessageConstants;
+import eu.domibus.messaging.MessagingProcessingException;
 import eu.domibus.plugin.Submission;
 import eu.domibus.plugin.validation.SubmissionValidationException;
 import eu.domibus.telemetry.SpanNames;
@@ -71,10 +76,10 @@ public class BackendMessageValidator {
     protected static final String KEY_MESSAGEID_PATTERN = DOMIBUS_SEND_MESSAGE_MESSAGE_ID_PATTERN;
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(BackendMessageValidator.class);
     public static final String ALREADY_EXISTS_MESSAGE_IDENTIFIERS_MUST_BE_UNIQUE = "] already exists. Message identifiers must be unique";
-    public static final String SERVICE = "Service";
-    public static final String SERVICE_TYPE = "ServiceType";
-    public static final String ACTION = "Action";
-    public static final String PART_PROPERTY = "PartProperty";
+    private static final String SERVICE = "Service";
+    private static final String SERVICE_TYPE = "ServiceType";
+    private static final String ACTION = "Action";
+    private static final String PART_PROPERTY = "PartProperty";
 
     @Autowired
     protected DomibusPropertyProvider domibusPropertyProvider;
@@ -96,6 +101,12 @@ public class BackendMessageValidator {
 
     @Autowired
     private PModeProvider pModeProvider;
+
+    @Autowired
+    protected DomibusPayloadManagerSpiProviderImpl domibusPayloadManagerSpiProvider;
+
+    @Autowired
+    protected AttachmentReferenceValidationExtService attachmentReferenceValidationService;
 
     /**
      * Validations pertaining to the field - UserMessage/MessageInfo/MessageId<br><br>
@@ -564,6 +575,16 @@ public class BackendMessageValidator {
             return;
         }
         validateSubmissionAttachmentCount(submission, mshRole);
+        try {
+            attachmentReferenceValidationService.validateSubmissionPayloadReferences(submission);
+        } catch (SubmissionValidationException e) {
+            throw EbMS3ExceptionBuilder.getInstance()
+                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0003)
+                    .message(e.getMessage())
+                    .mshRole(mshRole)
+                    .cause(e)
+                    .build();
+        }
         for (Submission.Payload submissionPayload : submission.getPayloads()) {
             validateSubmissionPartInfoProperties(submissionPayload.getPayloadProperties(), mshRole);
         }
@@ -602,6 +623,36 @@ public class BackendMessageValidator {
                     .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0003)
                     .message(PART_PROPERTY + DomibusStringUtilImpl.ERROR_MSG_STRING_LONGER_THAN_STRING_LENGTH_1024)
                     .mshRole(mshRole)
+                    .build();
+        }
+    }
+
+    public void validateProfilesForNonDraft(UserMessage userMessage, List<PartInfo> partInfosWithContent, LegConfiguration legConfiguration) throws EbMS3Exception, MessagingProcessingException {
+        // Always validate payload profile - validator also checks for missing required payloads
+        validatePayloadProfile(userMessage, partInfosWithContent, legConfiguration);
+        validatePropertyProfile(userMessage, legConfiguration);
+    }
+
+    public void validateSplitAndJoinSubmission(UserMessage userMessage, eu.domibus.api.model.ProcessingType processingType) throws EbMS3Exception {
+        if (processingType == eu.domibus.api.model.ProcessingType.PULL) {
+            // TODO: remove this validation when implementing split&join for PULL messages - EDELIVERY-4092
+            LOG.error("SplitAndJoin feature does not work with PULL processing type");
+            throw EbMS3ExceptionBuilder.getInstance()
+                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0002)
+                    .message("SplitAndJoin feature supports only PUSH processing type")
+                    .refToMessageId(userMessage.getMessageId())
+                    .mshRole(MSHRole.SENDING)
+                    .build();
+        }
+
+        final DomibusPayloadManagerSpi domibusPayloadManagerSpiForCurrentDomain = domibusPayloadManagerSpiProvider.getDomibusPayloadManagerSpiForCurrentDomain();
+        if (domibusPayloadManagerSpiForCurrentDomain.arePayloadsStoredInDomibusDatabase()) {
+            LOG.error("SplitAndJoin feature needs payload storage on the file system");
+            throw EbMS3ExceptionBuilder.getInstance()
+                    .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0002)
+                    .message("SplitAndJoin feature needs payload storage on the file system")
+                    .refToMessageId(userMessage.getMessageId())
+                    .mshRole(MSHRole.SENDING)
                     .build();
         }
     }

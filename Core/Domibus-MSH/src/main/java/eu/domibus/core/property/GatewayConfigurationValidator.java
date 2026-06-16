@@ -17,6 +17,7 @@ import eu.domibus.core.util.WarningUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.codec.digest.DigestUtils;
+import org.apache.commons.lang3.Strings;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -28,8 +29,8 @@ import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.util.List;
 
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static eu.domibus.api.property.DomibusPropertyProvider.DOMIBUS_PROPERTY_FILE;
+import static eu.domibus.core.crypto.DefaultDomainCryptoServiceSpiImpl.CERTIFICATE_SUFFIX_FOR_HSM;
 
 /**
  * Created by idragusa on 4/14/16.
@@ -155,6 +156,9 @@ public class GatewayConfigurationValidator implements DomainsAware {
     }
 
     private void validateAlias(String certificateAlias, KeyStore keyStore, Domain domain) {
+        if (domibusPropertyProvider.isHsmDomain()) {
+            certificateAlias = Strings.CS.removeEnd(certificateAlias, CERTIFICATE_SUFFIX_FOR_HSM);
+        }
         try {
             if (keyStore.containsAlias(certificateAlias)) {
                 debugOutput(domain, "CERTIFICATE WITH THE FOLLOWING ALIAS WAS FOUND: " + certificateAlias);

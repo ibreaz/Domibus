@@ -18,6 +18,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
+import static eu.domibus.core.crypto.DefaultDomainCryptoServiceSpiImpl.CERTIFICATE_SUFFIX_FOR_HSM;
 
 /**
  * @author Cosmin Baciu
@@ -33,6 +34,7 @@ public class DomainSecurityProfileProvider {
     protected DomibusPropertyProvider domibusPropertyProvider;
     protected SecurityProfileHelper securityProfileHelper;
     protected DomibusStringUtil domibusStringUtil;
+    protected MessageSecurityPartsParser messageSecurityPartsParser;
 
     protected List<SecurityProfileConfiguration> securityProfileAliasConfigurations = new ArrayList<>();
 
@@ -42,13 +44,15 @@ public class DomainSecurityProfileProvider {
                                          SecurityProfileValidatorService securityProfileValidatorService,
                                          DomibusPropertyProvider domibusPropertyProvider,
                                          SecurityProfileHelper securityProfileHelper,
-                                         DomibusStringUtil domibusStringUtil) {
+                                         DomibusStringUtil domibusStringUtil,
+                                         MessageSecurityPartsParser messageSecurityPartsParser) {
         this.domain = domain;
         this.securityProfileService = securityProfileService;
         this.securityProfileValidatorService = securityProfileValidatorService;
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.securityProfileHelper = securityProfileHelper;
         this.domibusStringUtil = domibusStringUtil;
+        this.messageSecurityPartsParser = messageSecurityPartsParser;
     }
 
     //we synchronize this method because we call the init method at runtime when the security profile properties are changed
@@ -209,7 +213,7 @@ public class DomainSecurityProfileProvider {
         result.securityProfile(definedSecurityProfile);
         result.domain(domain);
 
-        final String securityProfilePropertyName = getSecurityProfilePropertyName(definedSecurityProfile.getCode());
+        final String securityProfilePropertyName = securityProfileHelper.getSecurityProfilePropertyNamePrefix(definedSecurityProfile.getCode());
 
         final String matchExpressionValue = domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".expression");
         final Map<String, String> matchExpresionToMap = domibusStringUtil.keyValuesToMap(matchExpressionValue, ";");
@@ -218,27 +222,38 @@ public class DomainSecurityProfileProvider {
         final boolean signatureEnabled = BooleanUtils.toBoolean(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".signature.enabled"));
         if (signatureEnabled) {
             LOG.debug("Signature is enabled for security profile [{}]", definedSecurityProfile.getCode());
+            String privateKeyAlias = domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".key.private.sign.alias");
+            if (StringUtils.isNotBlank(privateKeyAlias) && domibusPropertyProvider.isHsmDomain()) {
+                privateKeyAlias += CERTIFICATE_SUFFIX_FOR_HSM;
+            }
             result
                     .signatureEnabled(true)
                     .pkiPath(BooleanUtils.toBoolean(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".out.signature.pkipath")))
-                    .signaturePrivateKeyAlias(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".key.private.sign.alias"))
+                    .signaturePrivateKeyAlias(privateKeyAlias)
                     .signaturePrivateKeyPassword(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".key.private.sign.password"))
                     .signatureOutKeyIdentifier(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".out.signature.keyIdentifier"))
                     .signatureOutSignedParts(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".out.signature.parts"))
                     .signatureOutSignatureAlgorithm(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".out.signature.signatureAlgorithm"))
                     .signatureOutDigestAlgorithm(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".out.signature.digestAlgorithm"))
+                    .signatureInSignedPartsRawValue(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".in.signature.parts"))
+                    .signatureInSignedParts(messageSecurityPartsParser.parseMessageParts(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".in.signature.parts")))
                     .signatureInSignatureAlgorithm(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".in.signature.signatureAlgorithm"))
                     .signatureInDigestAlgorithm(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".in.signature.digestAlgorithm"))
                     .transportProfile(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".transportProfile"));
+
         }
 
         final boolean encryptionEnabled = BooleanUtils.toBoolean(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".encryption.enabled"));
         if (encryptionEnabled) {
             LOG.debug("Encryption is enabled for security profile [{}]", definedSecurityProfile.getCode());
 
+            String privateKeyAlias = domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".key.private.decrypt.alias");
+            if (StringUtils.isNotBlank(privateKeyAlias) && domibusPropertyProvider.isHsmDomain()) {
+                privateKeyAlias += CERTIFICATE_SUFFIX_FOR_HSM;
+            }
             result
                     .encryptionEnabled(true)
-                    .encryptionPrivateKeyAlias(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".key.private.decrypt.alias"))
+                    .encryptionPrivateKeyAlias(privateKeyAlias)
                     .encryptionPrivateKeyPassword(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".key.private.decrypt.password"))
                     .encryptionOutKeyIdentifier(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".out.encryption.keyIdentifier"))
                     .encryptionOutSymAlgorithm(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".out.encryption.symAlgorithm"))
@@ -246,6 +261,7 @@ public class DomainSecurityProfileProvider {
                     .encryptionOutMGFAlgorithm(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".out.encryption.mgfAlgorithm"))
                     .encryptionOutDigestAlgorithm(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".out.encryption.digestAlgorithm"))
                     .encryptionOutEncryptionParts(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".out.encryption.parts"))
+                    .encryptionInEncryptionParts(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".in.encryption.parts"))
                     //for x25519
                     .encryptionOutKeyAgreementMethod(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".out.encryption.keyAgreementMethod"))
                     .encryptionOutKeyDerivationFunction(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".out.encryption.keyDerivationFunction"))
@@ -258,6 +274,7 @@ public class DomainSecurityProfileProvider {
                     .encryptionInKeyDerivationFunction(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".in.encryption.keyDerivationFunction"))
             ;
         }
+        securityProfileValidatorService.validateSecurityProfileConfiguration(result);
         return result;
     }
 
@@ -267,23 +284,30 @@ public class DomainSecurityProfileProvider {
         result.domain(domain);
 
         //for the default profile we get the default values from the default RSA profile configuration
-        final String securityProfilePropertyName = getSecurityProfilePropertyName(SecurityProfile.RSA);
+        final String securityProfilePropertyName = securityProfileHelper.getSecurityProfilePropertyNamePrefix(SecurityProfile.RSA);
         final String securityProfileDescription = domibusPropertyProvider.getProperty(domain, securityProfilePropertyName);
         final SecurityProfile securityProfile = new SecurityProfile(SecurityProfile.RSA, securityProfileDescription, 1);
         result.securityProfile(securityProfile);
 
         final Boolean signatureEnabled = domibusPropertyProvider.getBooleanProperty(domain, DOMIBUS_SECURITY_SIGNATURE_ENABLED);
+        String keyPrivateAlias = domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS);
+        if (domibusPropertyProvider.isHsmDomain()) {
+            //the alias of private keys in PKCS11 is ignored and replaced by the alias of the certificate associated to the key
+            keyPrivateAlias += CERTIFICATE_SUFFIX_FOR_HSM;
+        }
         if (signatureEnabled) {
             LOG.debug("Signature is enabled for the default profile");
             result
                     .signatureEnabled(true)
-                    .signaturePrivateKeyAlias(domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS))
+                    .signaturePrivateKeyAlias(keyPrivateAlias)
                     .signaturePrivateKeyPassword(domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_KEY_PRIVATE_PASSWORD))
                     .signatureOutKeyIdentifier(domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_SIGNATURE_KEY_IDENTIFIER))
                     .pkiPath(domibusPropertyProvider.getBooleanProperty(domain, DOMIBUS_SECURITY_SIGNATURE_PKI_PATH))
                     .signatureOutSignedParts(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".out.signature.parts"))
                     .signatureOutSignatureAlgorithm(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".out.signature.signatureAlgorithm"))
                     .signatureOutDigestAlgorithm(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".out.signature.digestAlgorithm"))
+                    .signatureInSignedPartsRawValue(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".in.signature.parts"))
+                    .signatureInSignedParts(messageSecurityPartsParser.parseMessageParts(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".in.signature.parts")))
                     .signatureInSignatureAlgorithm(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".in.signature.signatureAlgorithm"))
                     .signatureInDigestAlgorithm(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".in.signature.digestAlgorithm"))
                     .transportProfile(domibusPropertyProvider.getProperty(domain, DOMIBUS_DYNAMICDISCOVERY_TRANSPORTPROFILEAS_4));
@@ -295,7 +319,7 @@ public class DomainSecurityProfileProvider {
 
             result
                     .encryptionEnabled(true)
-                    .encryptionPrivateKeyAlias(domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS))
+                    .encryptionPrivateKeyAlias(keyPrivateAlias)
                     .encryptionPrivateKeyPassword(domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_KEY_PRIVATE_PASSWORD))
                     .encryptionOutKeyIdentifier(domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_ENCRYPTION_KEY_IDENTIFIER))
                     .encryptionOutSymAlgorithm(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".out.encryption.symAlgorithm"))
@@ -303,17 +327,15 @@ public class DomainSecurityProfileProvider {
                     .encryptionOutMGFAlgorithm(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".out.encryption.mgfAlgorithm"))
                     .encryptionOutDigestAlgorithm(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".out.encryption.digestAlgorithm"))
                     .encryptionOutEncryptionParts(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".out.encryption.parts"))
+                    .encryptionInEncryptionParts(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".in.encryption.parts"))
                     .encryptionInSymAlgorithm(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".in.encryption.symAlgorithm"))
                     .encryptionInKeyTransportAlgorithm(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".in.encryption.keyTransportAlgorithm"))
                     .encryptionInMGFAlgorithm(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".in.encryption.mgfAlgorithm"))
                     .encryptionInDigestAlgorithm(domibusPropertyProvider.getProperty(domain, securityProfilePropertyName + ".in.encryption.digestAlgorithm"))
             ;
         }
+        securityProfileValidatorService.validateSecurityProfileConfiguration(result);
         return result;
-    }
-
-    private String getSecurityProfilePropertyName(String securityProfileCode) {
-        return DOMIBUS_SECURITY_PROFILE + "." + securityProfileCode;
     }
 
     private void addSecurityProfileAliasConfiguration(final SecurityProfileConfiguration configuration) {

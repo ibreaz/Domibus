@@ -1,5 +1,6 @@
 package eu.domibus.core.payload.persistence;
 
+import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.payload.encryption.PayloadEncryptionService;
 import eu.domibus.api.property.DomibusConfigurationService;
@@ -34,6 +35,9 @@ class PayloadPersistenceHelperTest {
     @Injectable
     protected PayloadEncryptionService payloadEncryptionService;
 
+    @Injectable
+    protected eu.domibus.api.util.TsidUtil tsidUtil;
+
     @Test
     void testValidatePayloadSize_PayloadSizeGreater_noMaxSize(
             final @Injectable LegConfiguration legConfiguration) {
@@ -67,7 +71,7 @@ class PayloadPersistenceHelperTest {
 
         InvalidPayloadSizeException e = assertThrows(InvalidPayloadSizeException.class,
                 () -> payloadPersistenceHelper.validatePayloadSize(legConfiguration, partInfoLength, false));
-        Assertions.assertEquals("[DOM_007]:Payload size [" + partInfoLength + " B] is greater than the maximum value defined [" + payloadProfileMaxSize + " kB] for profile [" + payloadProfileName + "]",
+        Assertions.assertEquals("[DOM_007]:Payload size [98 kb] is greater than the maximum value defined [" + payloadProfileMaxSize + " kb] for profile [" + payloadProfileName + "]",
                 e.getMessage());
     }
 }

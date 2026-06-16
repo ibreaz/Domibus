@@ -157,7 +157,6 @@ public class WebServicePluginImpl implements BackendInterface {
             }
             ebMSHeaderInfo.getUserMessage().getMessageInfo().setTimestamp(LocalDateTime.now());
             final String submittedMessageId = ebMSHeaderInfo.getUserMessage().getMessageInfo().getMessageId();
-
             if (StringUtils.isNotEmpty(submittedMessageId)) {
                 //if there is a submitted messageId we trim it
                 LOG.debug("Submitted messageId=[{}]", submittedMessageId);
@@ -165,7 +164,6 @@ public class WebServicePluginImpl implements BackendInterface {
                 ebMSHeaderInfo.getUserMessage().getMessageInfo().setMessageId(trimmedMessageId);
                 exampleSpan.setAttribute("message.id", trimmedMessageId);
             }
-
 
             eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.Messaging message = messagingMapper.messagingToEntity(ebMSHeaderInfo);
             exampleSpan.setAttribute(AttributeKey.stringKey("message.from"), message.getUserMessage().getPartyInfo().getFrom().getPartyId().getValue());

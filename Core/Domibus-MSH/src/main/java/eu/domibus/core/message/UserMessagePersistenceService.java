@@ -78,7 +78,7 @@ public class UserMessagePersistenceService {
                 .setAttribute("message.role", MSHRole.RECEIVING.name())
                 .startSpan();
         try (Scope scope = exampleSpan.makeCurrent()) {
-            messagingService.saveUserMessageAndPayloads(userMessage, partInfoList);
+            messagingService.saveUserMessageAndPayloads(userMessage, partInfoList, MSHRole.RECEIVING);
             LOG.putMDC(DomibusLogger.MDC_MESSAGE_ENTITY_ID, String.valueOf(userMessage.getEntityId()));
 
             userMessageLogService.save(

@@ -5,6 +5,7 @@ import eu.domibus.api.ebms3.model.mf.Ebms3MessageFragmentType;
 import eu.domibus.api.ebms3.model.mf.Ebms3MessageHeaderType;
 import eu.domibus.api.ebms3.model.mf.Ebms3TypeType;
 import eu.domibus.api.model.*;
+import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.api.model.splitandjoin.MessageFragmentEntity;
 import eu.domibus.api.model.splitandjoin.MessageGroupEntity;
 import eu.domibus.api.model.splitandjoin.MessageHeaderEntity;
@@ -78,6 +79,9 @@ public class EbMS3MessageBuilder {
 
     @Autowired
     protected XMLUtil xmlUtil;
+
+    @Autowired
+    protected FileServiceUtil fileServiceUtil;
 
     @Autowired
     protected Ebms3Converter ebms3Converter;
@@ -234,8 +238,13 @@ public class EbMS3MessageBuilder {
                 }
             }
         }
+        LOG.debug("Attaching payload: href=[{}], mime=[{}], hasDataHandler={}", 
+            partInfo.getHref(), partInfo.getMime(), partInfo.getPayloadDatahandler() != null);
         final DataHandler dataHandler = partInfo.getPayloadDatahandler();
-        if (partInfo.isInBody() && mimeType != null && mimeType.toLowerCase().contains("xml")) { //TODO: respect empty soap body config
+        if (dataHandler == null) {
+            throw new SOAPException("DataHandler is null for payload: " + partInfo.getHref());
+        }
+        if (partInfo.isInBody() && fileServiceUtil.isXmlMimeType(mimeType)) { //TODO: respect empty soap body config
             final DocumentBuilderFactory documentBuilderFactory = xmlUtil.getDocumentBuilderFactoryNamespaceAware();
             final DocumentBuilder builder = documentBuilderFactory.newDocumentBuilder();
             message.getSOAPBody().addDocument(builder.parse(dataHandler.getInputStream()));

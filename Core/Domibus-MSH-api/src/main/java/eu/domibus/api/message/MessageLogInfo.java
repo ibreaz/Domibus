@@ -1,4 +1,4 @@
-package eu.domibus.core.message;
+package eu.domibus.api.message;
 
 import eu.domibus.api.model.*;
 import org.apache.commons.lang3.builder.EqualsBuilder;
@@ -13,13 +13,21 @@ import java.util.Date;
 public class MessageLogInfo {
     // order of the fields is important for CSV generation
 
+    private Long entityId;
+
     private String messageId;
 
     private Long fromPartyIdPk;
     private String fromPartyId;
+    private String fromPartyIdType;
+    private Long fromRoleId;
+    private String fromRole;
 
     private Long toPartyIdPk;
     private String toPartyId;
+    private String toPartyIdType;
+    private Long toRoleId;
+    private String toRole;
 
     private Long messageStatusId;
 
@@ -50,6 +58,7 @@ public class MessageLogInfo {
     private Integer nextAttemptOffsetSeconds;
 
     private String conversationId;
+    private String mpc;
 
     private MessageType messageType;
 
@@ -72,6 +81,8 @@ public class MessageLogInfo {
     private Boolean messageFragment;
 
     private Boolean sourceMessage;
+
+    private Boolean autoSendIfComplete;
 
     private Long actionId;
 
@@ -108,7 +119,9 @@ public class MessageLogInfo {
                           final Date received,
                           final String conversationId,
                           final Long fromPartyIdPk,
+                          final Long fromRoleId,
                           final Long toPartyIdPk,
+                          final Long toRoleId,
                           final String originalSender,
                           final String finalRecipient,
                           final String refToMessageId,
@@ -123,7 +136,9 @@ public class MessageLogInfo {
         //message information UserMessage/SignalMessage
         this.conversationId = conversationId;
         this.fromPartyIdPk = fromPartyIdPk;
+        this.fromRoleId = fromRoleId;
         this.toPartyIdPk = toPartyIdPk;
+        this.toRoleId = toRoleId;
         this.originalSender = originalSender;
         this.finalRecipient = finalRecipient;
         this.refToMessageId = refToMessageId;
@@ -132,8 +147,31 @@ public class MessageLogInfo {
         this.modificationTime = modificationTime;
     }
 
+    //constructor for signal messages with entityId
+    public MessageLogInfo(final Long entityId,
+                          final String messageId,
+                          final Long messageStatusId,
+                          final Long mshRoleId,
+                          final Date deleted,
+                          final Date received,
+                          final String conversationId,
+                          final Long fromPartyIdPk,
+                          final Long fromRoleId,
+                          final Long toPartyIdPk,
+                          final Long toRoleId,
+                          final String originalSender,
+                          final String finalRecipient,
+                          final String refToMessageId,
+                          final Boolean testMessage,
+                          final Date modificationTime) {
+                this(messageId, messageStatusId, mshRoleId, deleted, received, conversationId, fromPartyIdPk, fromRoleId, toPartyIdPk, toRoleId,
+                originalSender, finalRecipient, refToMessageId, testMessage, modificationTime);
+        this.entityId = entityId;
+    }
+
     //constructor for user messages
-    public MessageLogInfo(final String messageId,
+    public MessageLogInfo(final Long entityId,
+                          final String messageId,
                           final Long messageStatusId,
                           final Long notificationStatusId,
                           final Long mshRoleId,
@@ -145,7 +183,9 @@ public class MessageLogInfo {
                           final Long nextAttemptTimezonePk,
                           final String conversationId,
                           final Long fromPartyIdPk,
+                          final Long fromRoleId,
                           final Long toPartyIdPk,
+                          final Long toRoleId,
                           final String originalSender,
                           final String finalRecipient,
                           final String refToMessageId,
@@ -154,6 +194,7 @@ public class MessageLogInfo {
                           final Boolean testMessage,
                           final Boolean messageFragment,
                           final Boolean sourceMessage,
+                          final Boolean autoSendIfComplete,
                           final Long actionId,
                           final Long serviceId,
                           final String pluginType,
@@ -166,9 +207,10 @@ public class MessageLogInfo {
                           final String securityProfile,
                           final Date modificationTime
     ) {
-        this(messageId, messageStatusId, mshRoleId, deleted, received, conversationId, fromPartyIdPk, toPartyIdPk,
+                this(messageId, messageStatusId, mshRoleId, deleted, received, conversationId, fromPartyIdPk, fromRoleId, toPartyIdPk, toRoleId,
                 originalSender, finalRecipient, refToMessageId, testMessage, modificationTime);
 
+        this.entityId = entityId;
         this.messageType = MessageType.USER_MESSAGE;
         this.notificationStatusId = notificationStatusId;
         this.notificationStatus = notificationStatus;
@@ -178,6 +220,7 @@ public class MessageLogInfo {
         this.nextAttemptTimezonePk = nextAttemptTimezonePk;
         this.messageFragment = messageFragment;
         this.sourceMessage = sourceMessage;
+        this.autoSendIfComplete = autoSendIfComplete;
         this.actionId = actionId;
         this.serviceId = serviceId;
         this.failed = failed;
@@ -193,8 +236,71 @@ public class MessageLogInfo {
         this.modificationTime = modificationTime;
     }
 
+    public MessageLogInfo(final Long entityId,
+                          final String messageId,
+                          final Long messageStatusId,
+                          final Long notificationStatusId,
+                          final Long mshRoleId,
+                          final Date deleted,
+                          final Date received,
+                          final int sendAttempts,
+                          final int sendAttemptsMax,
+                          final Date nextAttempt,
+                          final Long nextAttemptTimezonePk,
+                          final String conversationId,
+                          final String mpc,
+                          final Long fromPartyIdPk,
+                          final Long fromRoleId,
+                          final Long toPartyIdPk,
+                          final Long toRoleId,
+                          final String originalSender,
+                          final String finalRecipient,
+                          final String refToMessageId,
+                          final Date failed,
+                          final Date restored,
+                          final Boolean testMessage,
+                          final Boolean messageFragment,
+                          final Boolean sourceMessage,
+                          final Boolean autoSendIfComplete,
+                          final Long actionId,
+                          final Long serviceId,
+                          final String pluginType,
+                          final Long partLength,
+                          final Date archived,
+                          final Date exported,
+                          final Date downloaded,
+                          final Date acknowledged,
+                          final ProcessingType processingType,
+                          final String securityProfile,
+                          final Date modificationTime
+    ) {
+        this(entityId, messageId, messageStatusId, notificationStatusId, mshRoleId, deleted, received, sendAttempts,
+                sendAttemptsMax, nextAttempt, nextAttemptTimezonePk, conversationId, fromPartyIdPk, fromRoleId,
+                toPartyIdPk, toRoleId, originalSender, finalRecipient, refToMessageId, failed, restored,
+                testMessage, messageFragment, sourceMessage, autoSendIfComplete, actionId, serviceId, pluginType,
+                partLength, archived, exported, downloaded, acknowledged, processingType, securityProfile,
+                modificationTime);
+        this.mpc = mpc;
+    }
+
+    public Long getEntityId() {
+        return entityId;
+    }
+
+    public void setEntityId(Long entityId) {
+        this.entityId = entityId;
+    }
+
     public void setMessageId(String messageId) {
         this.messageId = messageId;
+    }
+
+    public String getMpc() {
+        return mpc;
+    }
+
+    public void setMpc(String mpc) {
+        this.mpc = mpc;
     }
 
     public void setMessageStatus(MessageStatus messageStatus) {
@@ -273,6 +379,26 @@ public class MessageLogInfo {
         this.fromPartyId = fromPartyId;
     }
 
+    public String getFromPartyIdType() {
+        return fromPartyIdType;
+    }
+
+    public void setFromPartyIdType(String fromPartyIdType) {
+        this.fromPartyIdType = fromPartyIdType;
+    }
+
+    public Long getFromRoleId() {
+        return fromRoleId;
+    }
+
+    public String getFromRole() {
+        return fromRole;
+    }
+
+    public void setFromRole(String fromRole) {
+        this.fromRole = fromRole;
+    }
+
     public Long getToPartyIdPk() {
         return toPartyIdPk;
     }
@@ -283,6 +409,26 @@ public class MessageLogInfo {
 
     public void setToPartyId(String toPartyId) {
         this.toPartyId = toPartyId;
+    }
+
+    public String getToPartyIdType() {
+        return toPartyIdType;
+    }
+
+    public void setToPartyIdType(String toPartyIdType) {
+        this.toPartyIdType = toPartyIdType;
+    }
+
+    public Long getToRoleId() {
+        return toRoleId;
+    }
+
+    public String getToRole() {
+        return toRole;
+    }
+
+    public void setToRole(String toRole) {
+        this.toRole = toRole;
     }
 
     public String getOriginalSender() {
@@ -395,6 +541,14 @@ public class MessageLogInfo {
 
     public void setSourceMessage(Boolean sourceMessage) {
         this.sourceMessage = sourceMessage;
+    }
+
+    public Boolean getAutoSendIfComplete() {
+        return autoSendIfComplete;
+    }
+
+    public void setAutoSendIfComplete(Boolean autoSendIfComplete) {
+        this.autoSendIfComplete = autoSendIfComplete;
     }
 
     public Long getActionId() {

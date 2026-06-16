@@ -5,6 +5,10 @@
      * @author Christian Koch, Stefan Mueller
      */
     public enum MessageStatus {
+    /**
+     * The message has been created but is waiting for payload content to be uploaded.
+     */
+    CREATED,
         /**
          * The message is ready to be put in the send queue .
          */

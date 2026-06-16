@@ -195,6 +195,7 @@ public class DomibusCacheConfiguration {
                 resource.getURL().toURI(),
                 getClass().getClassLoader())) {
             overridesDefaultCache(cacheManager, pluginCacheManager);
+            pluginCacheManager.close();
         } catch (IOException | URISyntaxException e) {
             LOG.error("Error while loading cache from [{}]", configurationFileName, e);
         }

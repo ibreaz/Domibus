@@ -38,8 +38,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static eu.domibus.api.property.DomibusGeneralConstants.DOMIBUS_MAX_ATTACHMENT_COUNT;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PAYLOAD_LIMIT_28ATTACHMENTS_PER_MESSAGE;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SEND_MESSAGE_MESSAGE_ID_PATTERN;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static eu.domibus.logging.DomibusMessageCode.*;
 import static org.apache.commons.collections.CollectionUtils.isEmpty;
 import static org.apache.commons.lang3.StringUtils.isBlank;
@@ -555,6 +554,7 @@ public class BackendMessageValidator {
             return;
         }
         validateSubmissionAttachmentCount(submission, mshRole);
+        validateSubmissionPayloadIds(submission, mshRole);
         try {
             attachmentReferenceValidationService.validateSubmissionPayloadReferences(submission);
         } catch (SubmissionValidationException e) {
@@ -582,6 +582,27 @@ public class BackendMessageValidator {
                     .message(BUS_ATTACHMENTS_MORE_THAN_28.getMessage())
                     .mshRole(mshRole)
                     .build();
+        }
+    }
+
+    protected void validateSubmissionPayloadIds(Submission submission, MSHRole mshRole) throws EbMS3Exception {
+        if (!domibusPropertyProvider.getBooleanProperty(DOMIBUS_PAYLOAD_ID_VALIDATION_ACTIVE)) {
+            LOG.debug("Skipping payload id validation.");
+            return;
+        }
+        for (Submission.Payload payload : submission.getPayloads()) {
+            String contentId = payload.getContentId();
+            if (StringUtils.isBlank(contentId)) {
+                continue;
+            }
+            LOG.debug("Validating payload id [{}]", contentId);
+            if (StringUtils.containsAny(contentId, '/', '\\') || StringUtils.contains(contentId, "..")) {
+                throw EbMS3ExceptionBuilder.getInstance()
+                        .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0009)
+                        .message("PayloadId [" + contentId + "] contains unsafe characters")
+                        .mshRole(mshRole)
+                        .build();
+            }
         }
     }
 

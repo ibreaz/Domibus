@@ -54,41 +54,6 @@ public class MultiDomainCryptoServiceIT extends MultiDomainCryptoServiceBase {
     }
 
     @Test
-    public void saveStoresFromDBToDisk() {
-        String initialPassword = domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD);
-
-        try {
-            //delete any leftovers from other tests
-            truststoreDao.deleteByName(DOMIBUS_TRUSTSTORE_NAME);
-            Assertions.assertFalse(truststoreDao.existsWithName(DOMIBUS_TRUSTSTORE_NAME));
-
-            createStore(DOMIBUS_TRUSTSTORE_NAME, "keystores/gateway_truststore2.jks");
-
-            boolean exists = truststoreDao.existsWithName(DOMIBUS_TRUSTSTORE_NAME);
-            Assertions.assertTrue(exists);
-
-            domibusPropertyProvider.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, "test123");
-
-            multiDomainCryptoService.saveStoresFromDBToDisk();
-
-            exists = truststoreDao.existsWithName(DOMIBUS_TRUSTSTORE_NAME);
-            Assertions.assertFalse(exists);
-
-            List<TrustStoreEntry> storeEntries = multiDomainCryptoService.getTrustStoreEntries(domain);
-            Assertions.assertEquals(2, storeEntries.size());
-            Assertions.assertTrue(storeEntries.stream().noneMatch(entry -> entry.getName().equals("cefsupportgw")));
-
-            multiDomainCryptoService.resetTrustStore(domain);
-
-            storeEntries = multiDomainCryptoService.getTrustStoreEntries(domain);
-            Assertions.assertEquals(9, storeEntries.size());
-            Assertions.assertTrue(storeEntries.stream().anyMatch(entry -> entry.getName().equals("cefsupportgw")));
-        } finally {
-            domibusPropertyProvider.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, initialPassword);
-        }
-    }
-
-    @Test
     public void replaceTrustStore() throws IOException {
         String newStoreName = "gateway_truststore2.jks";
         String storePassword = "test123";

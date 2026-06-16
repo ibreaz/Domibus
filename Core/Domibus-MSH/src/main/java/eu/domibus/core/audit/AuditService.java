@@ -117,21 +117,21 @@ public interface AuditService {
     /**
      * Add keystore downloaded
      *
-     * @param id    the id of the {@link eu.domibus.core.crypto.TruststoreEntity}
+     * @param id    the id of the store
      */
     void addKeystoreDownloadedAudit(String id);
 
     /**
      * Add Certificate added to TLS
      *
-     * @param id    the id of the {@link eu.domibus.core.crypto.TruststoreEntity}
+     * @param id    the id of the store
      */
     void addCertificateAddedAudit(String id);
 
     /**
      * Add Certificate removed from TLS
      *
-     * @param id    the id of the {@link eu.domibus.core.crypto.TruststoreEntity}
+     * @param id    the id of the store
      */
     void addCertificateRemovedAudit(String id);
 

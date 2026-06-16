@@ -13,8 +13,6 @@ public interface KeystorePersistenceService {
 
     KeyStoreContentInfo loadStore(KeystorePersistenceInfo keystorePersistenceInfo);
 
-    void saveStoreFromDBToDisk(KeystorePersistenceInfo keystorePersistenceInfo);
-
     void saveStore(KeyStoreContentInfo contentInfo, KeystorePersistenceInfo persistenceInfo);
 
     void saveStore(KeyStore store, KeystorePersistenceInfo persistenceInfo);

@@ -1,6 +1,7 @@
 package eu.domibus.core.ebms3.receiver.policy;
 
 import eu.domibus.api.ebms3.model.*;
+import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.common.ErrorCode;
@@ -12,9 +13,10 @@ import eu.domibus.core.ebms3.receiver.interceptor.HeaderLoggingInterceptor;
 import eu.domibus.core.ebms3.receiver.leg.ServerInMessageLegConfigurationFactory;
 import eu.domibus.core.message.SoapEnvelopeValidator;
 import eu.domibus.core.message.SoapService;
-import eu.domibus.core.property.DomibusVersionService;
 import eu.domibus.core.message.TestMessageValidator;
 import eu.domibus.core.message.UserMessageErrorCreator;
+import eu.domibus.core.payload.PayloadIdValidator;
+import eu.domibus.core.property.DomibusVersionService;
 import eu.domibus.core.util.SoapUtil;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import org.apache.cxf.binding.soap.SoapMessage;
@@ -77,6 +79,8 @@ public class SetPolicyInServerInterceptorTest {
     SignaturePartsValidator signaturePartsValidator;
     @Mock
     EncryptionPartsValidator encryptionPartsValidator;
+    @Mock
+    PayloadIdValidator payloadIdValidator;
 
     @BeforeEach
     public void setUp() {
@@ -88,24 +92,24 @@ public class SetPolicyInServerInterceptorTest {
     public void testValidatePayloadIds_HappyFlow() throws EbMS3Exception {
         Ebms3Messaging ebms3Messaging = createMessaging("cid:message", "cid:attachment");
         setPolicyInServerInterceptor.validatePayloadIds(ebms3Messaging);
+
+        Mockito.verify(payloadIdValidator, Mockito.times(2)).validatePayloadId(any(), any(), any());
     }
 
     @Test
-    public void testValidatePayloadIds_InvalidPathSeparator() {
-        Ebms3Messaging ebms3Messaging = createMessaging("cid:message", "cid:path/traversal");
+    public void testValidatePayloadIds_InvalidPathSeparator() throws EbMS3Exception {
+        Ebms3Messaging ebms3Messaging = createMessaging("cid:path/traversal");
+        Mockito.doThrow(EbMS3Exception.class).when(payloadIdValidator).validatePayloadId("cid:path/traversal", "messageId", MSHRole.RECEIVING);
 
-        EbMS3Exception exception = Assertions.assertThrows(EbMS3Exception.class, () -> setPolicyInServerInterceptor.validatePayloadIds(ebms3Messaging));
-        Assertions.assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0009, exception.getEbMS3ErrorCode());
-        Assertions.assertTrue(exception.getMessage().contains("path separators"));
+        Assertions.assertThrows(EbMS3Exception.class, () -> setPolicyInServerInterceptor.validatePayloadIds(ebms3Messaging));
     }
 
     @Test
-    public void testValidatePayloadIds_InvalidDotDot() {
-        Ebms3Messaging ebms3Messaging = createMessaging("cid:message", "cid:../traversal");
+    public void testValidatePayloadIds_InvalidDotDot() throws EbMS3Exception {
+        Ebms3Messaging ebms3Messaging = createMessaging("cid:../traversal");
+        Mockito.doThrow(EbMS3Exception.class).when(payloadIdValidator).validatePayloadId("cid:../traversal", "messageId", MSHRole.RECEIVING);
 
-        EbMS3Exception exception = Assertions.assertThrows(EbMS3Exception.class, () -> setPolicyInServerInterceptor.validatePayloadIds(ebms3Messaging));
-        Assertions.assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0009, exception.getEbMS3ErrorCode());
-        Assertions.assertTrue(exception.getMessage().contains(".."));
+        Assertions.assertThrows(EbMS3Exception.class, () -> setPolicyInServerInterceptor.validatePayloadIds(ebms3Messaging));
     }
 
     @Test
@@ -114,15 +118,13 @@ public class SetPolicyInServerInterceptorTest {
         SoapMessage soapMessage = new SoapMessage(new MessageImpl());
         Ebms3Messaging ebms3Messaging = createMessaging("cid:../traversal");
 
-        when(domibusPropertyProvider.getBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PAYLOAD_ID_VALIDATION_ACTIVE)).thenReturn(true);
         when(soapService.getSoapEnvelope(soapMessage)).thenReturn(null);
         when(soapService.getMessageWithSecurityProfileMetadata(any())).thenReturn(metadata);
         when(metadata.getEbms3Messaging()).thenReturn(ebms3Messaging);
+        Mockito.doThrow(EbMS3Exception.class).when(payloadIdValidator).validatePayloadId("cid:../traversal", "messageId", MSHRole.RECEIVING);
 
         Fault fault = Assertions.assertThrows(Fault.class, () -> setPolicyInServerInterceptor.handleMessage(soapMessage));
         Assertions.assertTrue(fault.getCause() instanceof EbMS3Exception);
-        EbMS3Exception ebMS3Exception = (EbMS3Exception) fault.getCause();
-        Assertions.assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0009, ebMS3Exception.getEbMS3ErrorCode());
     }
 
     @Test
@@ -134,21 +136,16 @@ public class SetPolicyInServerInterceptorTest {
         soapMessage.setExchange(new org.apache.cxf.message.ExchangeImpl());
         Ebms3Messaging ebms3Messaging = createMessaging("cid:../traversal");
 
-        when(domibusPropertyProvider.getBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PAYLOAD_ID_VALIDATION_ACTIVE)).thenReturn(false);
         when(soapService.getSoapEnvelope(soapMessage)).thenReturn(null);
         when(soapService.getMessageWithSecurityProfileMetadata(any())).thenReturn(metadata);
         when(metadata.getEbms3Messaging()).thenReturn(ebms3Messaging);
 
-        try {
-            setPolicyInServerInterceptor.handleMessage(soapMessage);
-        } catch (Exception e) {
-            if (e instanceof Fault && e.getCause() instanceof EbMS3Exception) {
-                EbMS3Exception ebMS3Exception = (EbMS3Exception) e.getCause();
-                if (ebMS3Exception.getEbMS3ErrorCode() == ErrorCode.EbMS3ErrorCode.EBMS_0009) {
-                    Assertions.fail("Validation should have been disabled!");
-                }
-            }
-        }
+        // This will now throw DomibusCoreException because we don't mock the extractor and validation is bypassed (mock does nothing)
+        Fault fault = Assertions.assertThrows(Fault.class, () -> setPolicyInServerInterceptor.handleMessage(soapMessage));
+        Assertions.assertTrue(fault.getCause() instanceof EbMS3Exception);
+        Assertions.assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0010, ((EbMS3Exception) fault.getCause()).getEbMS3ErrorCode());
+
+        Mockito.verify(payloadIdValidator).validatePayloadId("cid:../traversal", "messageId", MSHRole.RECEIVING);
     }
 
     private Ebms3Messaging createMessaging(String... hrefs) {

@@ -12,8 +12,9 @@ import eu.domibus.common.model.configuration.Party;
 import eu.domibus.common.model.configuration.Role;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.message.UserMessageLogDao;
+import eu.domibus.core.payload.PayloadIdValidator;
 import eu.domibus.core.payload.PayloadProfileValidator;
-import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl; // Add import
+import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.pmode.validation.validators.MessagePropertyValidator;
 import eu.domibus.core.pmode.validation.validators.PropertyProfileValidator;
@@ -87,6 +88,9 @@ class BackendMessageValidatorTest {
 
     @Mock
     private AttachmentReferenceValidationExtService attachmentReferenceValidationService;
+
+    @Mock
+    private PayloadIdValidator payloadIdValidator;
 
     @Test
     void validateMessageId() {
@@ -782,21 +786,24 @@ class BackendMessageValidatorTest {
     @Test
     void testValidateSubmissionPayloadIds_Safe() throws Exception {
         Submission submission = org.mockito.Mockito.mock(Submission.class);
-        org.mockito.Mockito.when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_PAYLOAD_ID_VALIDATION_ACTIVE)).thenReturn(true);
+        org.mockito.Mockito.when(submission.getMessageId()).thenReturn("messageId");
         Set<Submission.Payload> payloads = new HashSet<>();
         payloads.add(new Submission.Payload("cid:safe", null, null, false, null, null));
         org.mockito.Mockito.when(submission.getPayloads()).thenReturn(payloads);
 
         backendMessageValidatorObj.validateSubmissionPayloadIds(submission, MSHRole.SENDING);
+
+        org.mockito.Mockito.verify(payloadIdValidator).validatePayloadId("cid:safe", "messageId", MSHRole.SENDING);
     }
 
     @Test
     void testValidateSubmissionPayloadIds_Unsafe() throws Exception {
         Submission submission = org.mockito.Mockito.mock(Submission.class);
-        org.mockito.Mockito.when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_PAYLOAD_ID_VALIDATION_ACTIVE)).thenReturn(true);
+        org.mockito.Mockito.when(submission.getMessageId()).thenReturn("messageId");
         Set<Submission.Payload> payloads = new HashSet<>();
         payloads.add(new Submission.Payload("cid:unsafe/path", null, null, false, null, null));
         org.mockito.Mockito.when(submission.getPayloads()).thenReturn(payloads);
+        org.mockito.Mockito.doThrow(EbMS3Exception.class).when(payloadIdValidator).validatePayloadId("cid:unsafe/path", "messageId", MSHRole.SENDING);
 
         Assertions.assertThrows(EbMS3Exception.class, () -> backendMessageValidatorObj.validateSubmissionPayloadIds(submission, MSHRole.SENDING));
     }
@@ -804,10 +811,13 @@ class BackendMessageValidatorTest {
     @Test
     void testValidateSubmissionPayloadIds_ValidationDisabled() throws Exception {
         Submission submission = org.mockito.Mockito.mock(Submission.class);
-        org.mockito.Mockito.when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_PAYLOAD_ID_VALIDATION_ACTIVE)).thenReturn(false);
+        org.mockito.Mockito.when(submission.getMessageId()).thenReturn("messageId");
+        Set<Submission.Payload> payloads = new HashSet<>();
+        payloads.add(new Submission.Payload("cid:safe", null, null, false, null, null));
+        org.mockito.Mockito.when(submission.getPayloads()).thenReturn(payloads);
 
         backendMessageValidatorObj.validateSubmissionPayloadIds(submission, MSHRole.SENDING);
 
-        org.mockito.Mockito.verify(submission, org.mockito.Mockito.times(0)).getPayloads();
+        org.mockito.Mockito.verify(payloadIdValidator).validatePayloadId("cid:safe", "messageId", MSHRole.SENDING);
     }
 }

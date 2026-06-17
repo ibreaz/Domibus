@@ -9,6 +9,7 @@ import eu.domibus.common.model.configuration.Role;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.message.UserMessageLogDao;
+import eu.domibus.core.payload.PayloadIdValidator;
 import eu.domibus.core.payload.PayloadProfileValidator;
 import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
 import eu.domibus.core.pmode.provider.PModeProvider;
@@ -98,6 +99,9 @@ public class BackendMessageValidator {
 
     @Autowired
     protected AttachmentReferenceValidationExtService attachmentReferenceValidationService;
+
+    @Autowired
+    protected PayloadIdValidator payloadIdValidator;
 
     /**
      * Validations pertaining to the field - UserMessage/MessageInfo/MessageId<br><br>
@@ -586,23 +590,8 @@ public class BackendMessageValidator {
     }
 
     protected void validateSubmissionPayloadIds(Submission submission, MSHRole mshRole) throws EbMS3Exception {
-        if (!domibusPropertyProvider.getBooleanProperty(DOMIBUS_PAYLOAD_ID_VALIDATION_ACTIVE)) {
-            LOG.debug("Skipping payload id validation.");
-            return;
-        }
         for (Submission.Payload payload : submission.getPayloads()) {
-            String contentId = payload.getContentId();
-            if (StringUtils.isBlank(contentId)) {
-                continue;
-            }
-            LOG.debug("Validating payload id [{}]", contentId);
-            if (StringUtils.containsAny(contentId, '/', '\\') || StringUtils.contains(contentId, "..")) {
-                throw EbMS3ExceptionBuilder.getInstance()
-                        .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0009)
-                        .message("PayloadId [" + contentId + "] contains unsafe characters")
-                        .mshRole(mshRole)
-                        .build();
-            }
+            payloadIdValidator.validatePayloadId(payload.getContentId(), submission.getMessageId(), mshRole);
         }
     }
 

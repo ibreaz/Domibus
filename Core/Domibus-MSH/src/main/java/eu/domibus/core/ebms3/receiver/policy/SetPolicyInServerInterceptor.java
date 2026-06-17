@@ -29,6 +29,7 @@ import eu.domibus.core.ebms3.sender.interceptor.CxfInterceptorsConfiguration;
 import eu.domibus.core.message.SoapEnvelopeValidator;
 import eu.domibus.core.message.TestMessageValidator;
 import eu.domibus.core.message.UserMessageErrorCreator;
+import eu.domibus.core.payload.PayloadIdValidator;
 import eu.domibus.core.util.SoapUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -79,6 +80,7 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
     protected final SoapEnvelopeValidator soapEnvelopeValidator;
     protected final SignaturePartsValidator signaturePartsValidator;
     protected final EncryptionPartsValidator encryptionPartsValidator;
+    protected final PayloadIdValidator payloadIdValidator;
 
     public SetPolicyInServerInterceptor(ServerInMessageLegConfigurationFactory serverInMessageLegConfigurationFactory,
                                         TestMessageValidator testMessageValidator, Ebms3Converter ebms3Converter,
@@ -91,7 +93,8 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
                                         SoapUtil soapUtil,
                                         SoapEnvelopeValidator soapEnvelopeValidator,
                                         SignaturePartsValidator signaturePartsValidator,
-                                        EncryptionPartsValidator encryptionPartsValidator) {
+                                        EncryptionPartsValidator encryptionPartsValidator,
+                                        PayloadIdValidator payloadIdValidator) {
         this.serverInMessageLegConfigurationFactory = serverInMessageLegConfigurationFactory;
         this.testMessageValidator = testMessageValidator;
         this.ebms3Converter = ebms3Converter;
@@ -106,6 +109,7 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
         this.soapEnvelopeValidator = soapEnvelopeValidator;
         this.signaturePartsValidator = signaturePartsValidator;
         this.encryptionPartsValidator = encryptionPartsValidator;
+        this.payloadIdValidator = payloadIdValidator;
     }
 
     @Override
@@ -123,9 +127,7 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
             if (messageId != null) {
                 LOG.putMDC(DomibusLogger.MDC_MESSAGE_ID, messageId);
             }
-            if (domibusPropertyProvider.getBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_PAYLOAD_ID_VALIDATION_ACTIVE)) {
-                validatePayloadIds(ebms3Messaging);
-            }
+            validatePayloadIds(ebms3Messaging);
             //validate Soap Body
             soapEnvelopeValidator.validateIfSoapBodyIsEmpty(soapEnvelopeElement, ebms3Messaging != null ? messageId : "unknown");
 
@@ -231,28 +233,9 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
         if (ebms3Messaging == null || ebms3Messaging.getUserMessage() == null || ebms3Messaging.getUserMessage().getPayloadInfo() == null) {
             return;
         }
+        String messageId = getMessageId(ebms3Messaging);
         for (Ebms3PartInfo partInfo : ebms3Messaging.getUserMessage().getPayloadInfo().getPartInfo()) {
-            String href = partInfo.getHref();
-            if (StringUtils.isBlank(href)) {
-                continue;
-            }
-            LOG.debug("Validating payload href [{}]", href);
-            if (StringUtils.containsAny(href, '/', '\\')) {
-                throw EbMS3ExceptionBuilder.getInstance()
-                        .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0009)
-                        .message("Payload href [" + href + "] contains unsafe characters (path separators)")
-                        .refToMessageId(getMessageId(ebms3Messaging))
-                        .mshRole(MSHRole.RECEIVING)
-                        .build();
-            }
-            if (StringUtils.contains(href, "..")) {
-                throw EbMS3ExceptionBuilder.getInstance()
-                        .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0009)
-                        .message("Payload href [" + href + "] contains unsafe characters (..)")
-                        .refToMessageId(getMessageId(ebms3Messaging))
-                        .mshRole(MSHRole.RECEIVING)
-                        .build();
-            }
+            payloadIdValidator.validatePayloadId(partInfo.getHref(), messageId, MSHRole.RECEIVING);
         }
     }
 

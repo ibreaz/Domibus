@@ -1,4 +1,4 @@
 #!/bin/sh
-JAVA_OPTS="$JAVA_OPTS -Xms4096m -Xmx4096m -Ddomibus.config.location=$CATALINA_BASE/conf/domibus"
+JAVA_OPTS="$JAVA_OPTS -Xms4096m -Xmx4096m -Ddomibus.config.location=$CATALINA_BASE/conf/domibus -Djavax.xml.accessExternalDTD=none -Djavax.xml.accessExternalSchema=none"
 
 

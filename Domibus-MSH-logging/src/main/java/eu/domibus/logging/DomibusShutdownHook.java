@@ -1,6 +1,7 @@
 package eu.domibus.logging;
 
 import ch.qos.logback.core.hook.DefaultShutdownHook;
+import ch.qos.logback.core.util.Duration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -15,14 +16,10 @@ public class DomibusShutdownHook extends DefaultShutdownHook {
 
     private static final Logger LOG = LoggerFactory.getLogger(DomibusShutdownHook.class);
 
-    // If there are some messages in queue and we Shutdown when work completes
-    // then we Force Shutdown and Predestroy takes too much time to finish
-    // then the server will say: The server failed to shut down within the configured timeout of 30 seconds. The server process will now exit.
-    // and this event is not be executed
     @Override
     public void run() {
-        // Not called for Shutdown when work completes
-        // This is called only for force shut down // TODO IB write delay
+        this.setDelay(Duration.buildBySeconds(5));
+
         System.out.println("WLDestroy - Domibus shutdown hook triggered. Stopping LoggerContext [" + context.getName() + "]...");
         System.out.println("WLDestroy - DefaultShutdownHook.delay = " + this.getDelay());
         LOG.info("WLDestroy - Domibus shutdown hook triggered. Stopping LoggerContext [" + context.getName() + "]...");

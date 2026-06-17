@@ -243,6 +243,10 @@ public class LoggingServiceImpl implements LoggingService {
     public void destroy() {
         LOG.warn("WLDestroy - LoggingServiceImpl @PreDestroy");
 
+        // testWithManyAsyncLogs();
+    }
+
+    private void testWithManyAsyncLogs() {
         MonitoringAsyncAppender asyncAppender = getMonitoringAsyncAppender();
         logAsyncAppenderStatistics(asyncAppender);
 

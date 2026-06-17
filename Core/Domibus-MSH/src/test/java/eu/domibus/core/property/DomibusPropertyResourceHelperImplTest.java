@@ -233,6 +233,27 @@ public class DomibusPropertyResourceHelperImplTest {
     }
 
     @Test
+    public void filterProperties_excludesUnresolvedComposableTemplates() {
+        String templateName = "wsplugin.push.rules.[ruleName]";
+        String concreteName = "wsplugin.push.rules.received_success";
+
+        Map<String, DomibusPropertyMetadata> props = Arrays.stream(new DomibusPropertyMetadata[]{
+                new DomibusPropertyMetadata(templateName, DomibusPropertyMetadata.Usage.DOMAIN, true),
+                new DomibusPropertyMetadata(concreteName, DomibusPropertyMetadata.Usage.DOMAIN, true)
+        }).collect(Collectors.toMap(DomibusPropertyMetadata::getName, x -> x));
+
+        DomibusPropertiesFilter filter = new DomibusPropertiesFilter();
+        filter.setShowDomain(true);
+        filter.setWritable(true);
+        when(domibusPropertyProvider.isMultiTenantAware()).thenReturn(true);
+
+        List<DomibusPropertyMetadata> actual = configurationPropertyResourceHelper.filterProperties(props, filter);
+
+        Assertions.assertEquals(1, actual.size());
+        Assertions.assertEquals(concreteName, actual.get(0).getName());
+    }
+
+    @Test
     public void getValueAndCreateProperty(@Mock DomibusPropertyMetadata propMeta) {
         String propertyValue = "prop value";
         when(domibusPropertyProvider.getProperty(propMeta.getName())).thenReturn(propertyValue);

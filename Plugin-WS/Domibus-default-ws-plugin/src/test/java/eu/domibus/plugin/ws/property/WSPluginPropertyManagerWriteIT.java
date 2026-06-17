@@ -28,6 +28,7 @@ import static org.hamcrest.Matchers.containsString;
 class WSPluginPropertyManagerWriteIT extends AbstractWSPluginTestIT {
 
     private static final String PUSH_RULES_PROPERTY = "wsplugin.push.rules";
+    private static final String RULE_TITLE_PROPERTY = "wsplugin.push.rules.all";
     private static final String ENDPOINT_PROPERTY = "wsplugin.push.rules.all.endpoint";
     private static final String TYPE_PROPERTY = "wsplugin.push.rules.all.type";
     private static final String DEFAULT_TYPE_VALUE = "RECEIVE_SUCCESS,RECEIVE_FAIL,SEND_SUCCESS,SEND_FAILURE,MESSAGE_STATUS_CHANGE,SUBMIT_MESSAGE,DELETED,DELETED_BATCH";
@@ -90,6 +91,27 @@ class WSPluginPropertyManagerWriteIT extends AbstractWSPluginTestIT {
     }
 
     @Test
+    void testKnownDynamicMiddlePropertyValue() throws IOException {
+        final String domainDefault = "default";
+        final String newRuleTitle = "Updated rule title";
+
+        File propertyFile = getPropertyFile();
+        DomainDTO domain = domainContextExtService.getCurrentDomainSafely();
+
+        String oldRuleTitle = wsPluginPropertyManager.getKnownPropertyValue(domainDefault, RULE_TITLE_PROPERTY);
+
+        wsPluginPropertyManager.setKnownPropertyValue(domainDefault, RULE_TITLE_PROPERTY, newRuleTitle, false);
+
+        String currentRuleTitle = wsPluginPropertyManager.getKnownPropertyValue(domainDefault, RULE_TITLE_PROPERTY);
+        String persistedRuleTitle = findPropertyInFile(domain.getCode() + "." + RULE_TITLE_PROPERTY, propertyFile);
+
+        Assertions.assertEquals(newRuleTitle, currentRuleTitle);
+        Assertions.assertEquals(newRuleTitle, persistedRuleTitle);
+
+        wsPluginPropertyManager.setKnownPropertyValue(domainDefault, RULE_TITLE_PROPERTY, oldRuleTitle, false);
+    }
+
+    @Test
     void testKnownDynamicPropertyValueTypeValidation() {
         final String invalidEndpointValue = "this is invalid <";
 
@@ -136,29 +158,48 @@ class WSPluginPropertyManagerWriteIT extends AbstractWSPluginTestIT {
         for (String propertyName : PUSH_RULE_FILTERED_PROPERTIES) {
             Assertions.assertTrue(listedPropertyNames.contains(propertyName));
         }
+
+        DomibusProperty middleRuleProperty = listedProperties.stream()
+                .filter(property -> RULE_TITLE_PROPERTY.equals(property.getMetadata().getName()))
+                .findFirst()
+                .orElseThrow();
+
+        Assertions.assertTrue(middleRuleProperty.getMetadata().isWritable());
+        Assertions.assertFalse(middleRuleProperty.getMetadata().isComposable());
     }
 
     @Test
     void globalPropertyMetadataManager_knowsPushRuleProperties() {
-        String concreteProperty = ENDPOINT_PROPERTY;
+        String middleConcreteProperty = RULE_TITLE_PROPERTY;
+        String leafConcreteProperty = ENDPOINT_PROPERTY;
 
         Assertions.assertTrue(globalPropertyMetadataManager.hasKnownProperty(PUSH_RULES_PROPERTY));
-        Assertions.assertTrue(globalPropertyMetadataManager.hasKnownProperty(concreteProperty));
+        Assertions.assertTrue(globalPropertyMetadataManager.hasKnownProperty(middleConcreteProperty));
+        Assertions.assertTrue(globalPropertyMetadataManager.hasKnownProperty(leafConcreteProperty));
 
         DomibusPropertyMetadata parentMetadata = globalPropertyMetadataManager.getPropertyMetadata(PUSH_RULES_PROPERTY);
-        DomibusPropertyMetadata concreteMetadata = globalPropertyMetadataManager.getPropertyMetadata(concreteProperty);
+        DomibusPropertyMetadata middleConcreteMetadata = globalPropertyMetadataManager.getPropertyMetadata(middleConcreteProperty);
+        DomibusPropertyMetadata leafConcreteMetadata = globalPropertyMetadataManager.getPropertyMetadata(leafConcreteProperty);
 
         Assertions.assertNotNull(parentMetadata);
         Assertions.assertTrue(parentMetadata.isComposable());
         Assertions.assertEquals(PUSH_RULES_PROPERTY, parentMetadata.getName());
 
-        Assertions.assertNotNull(concreteMetadata);
-        Assertions.assertEquals(concreteProperty, concreteMetadata.getName());
-        Assertions.assertEquals(PUSH_RULES_PROPERTY, concreteMetadata.getParentName());
-        Assertions.assertEquals("all.endpoint", concreteMetadata.getChildName());
-        Assertions.assertEquals(DomibusPropertyMetadata.Type.URI.name(), concreteMetadata.getType());
-        Assertions.assertTrue(concreteMetadata.isWritable());
-        Assertions.assertFalse(concreteMetadata.isComposable());
+        Assertions.assertNotNull(middleConcreteMetadata);
+        Assertions.assertEquals(middleConcreteProperty, middleConcreteMetadata.getName());
+        Assertions.assertEquals(PUSH_RULES_PROPERTY, middleConcreteMetadata.getParentName());
+        Assertions.assertEquals("all", middleConcreteMetadata.getChildName());
+        Assertions.assertEquals(DomibusPropertyMetadata.Type.STRING.name(), middleConcreteMetadata.getType());
+        Assertions.assertTrue(middleConcreteMetadata.isWritable());
+        Assertions.assertFalse(middleConcreteMetadata.isComposable());
+
+        Assertions.assertNotNull(leafConcreteMetadata);
+        Assertions.assertEquals(leafConcreteProperty, leafConcreteMetadata.getName());
+        Assertions.assertEquals(PUSH_RULES_PROPERTY, leafConcreteMetadata.getParentName());
+        Assertions.assertEquals("all.endpoint", leafConcreteMetadata.getChildName());
+        Assertions.assertEquals(DomibusPropertyMetadata.Type.URI.name(), leafConcreteMetadata.getType());
+        Assertions.assertTrue(leafConcreteMetadata.isWritable());
+        Assertions.assertFalse(leafConcreteMetadata.isComposable());
     }
 
     private File getPropertyFile() {

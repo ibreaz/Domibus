@@ -18,6 +18,7 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.text.DecimalFormat;
 import java.util.*;
+import java.util.regex.Pattern;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -37,6 +38,8 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
     private static final Logger LOG = DomibusLoggerFactory.getLogger(DomibusPropertyResourceHelperImpl.class);
 
     public static final String ACCEPTED_CHARACTERS_IN_PROPERTY_NAMES = NAME_SEPARATOR;
+
+    protected static final Pattern COMPOSABLE_SEGMENT_PLACEHOLDER_PATTERN = Pattern.compile("\\[[^\\]]+]");
 
     public static final String PASSWORD_MASK = "";
 
@@ -401,6 +404,7 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
 
     protected List<DomibusPropertyMetadata> filterProperties(Map<String, DomibusPropertyMetadata> propertiesMap, DomibusPropertiesFilter filter) {
         List<DomibusPropertyMetadata> knownProps = propertiesMap.values().stream()
+                .filter(prop -> !containsComposableSegmentPlaceholder(prop.getName()))
                 .filter(prop -> filter.isWritable() == null || filter.isWritable() == prop.isWritable())
                 .filter(prop -> filter.getName() == null || StringUtils.containsIgnoreCase(prop.getName(), filter.getName()))
                 .filter(prop -> filter.getType() == null || StringUtils.equals(filter.getType(), prop.getType()))
@@ -420,6 +424,10 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
         }
 
         throw new DomibusPropertyException("Cannot request global and super properties if not a super user.");
+    }
+
+    protected boolean containsComposableSegmentPlaceholder(String propertyName) {
+        return propertyName != null && COMPOSABLE_SEGMENT_PLACEHOLDER_PATTERN.matcher(propertyName).find();
     }
 
     protected void initSortMap() {

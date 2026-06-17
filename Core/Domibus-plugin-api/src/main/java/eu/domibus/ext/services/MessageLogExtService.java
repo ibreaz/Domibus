@@ -26,10 +26,10 @@ public interface MessageLogExtService {
      */
     String FIELD_ERRORS = "errors";
 
-        /**
-         * Field name for retrieving message properties.
-         */
-        String FIELD_MESSAGE_PROPERTIES = "message_properties";
+    /**
+     * Field name for retrieving message properties.
+     */
+    String FIELD_MESSAGE_PROPERTIES = "message_properties";
 
     /**
      * Field name for retrieving failed property.
@@ -51,7 +51,7 @@ public interface MessageLogExtService {
      * @throws MessageMonitorExtException Raised in case an exception occurs while querying message logs
      * @throws AuthenticationExtException Raised in case the security is enabled and the user is not authenticated
      */
-    MessageLogResultDTO findMessages(MessageLogFilterDTO filter) 
+    MessageLogResultDTO findMessages(MessageLogFilterDTO filter)
             throws AuthenticationExtException, MessageMonitorExtException;
 
     /**
@@ -59,7 +59,7 @@ public interface MessageLogExtService {
      * User permissions are taken into account when retrieving the message.
      *
      * @param messageEntityId The entity ID of the message to retrieve
-     * @param fields List of specific fields to retrieve; null to retrieve all fields
+     * @param fields          List of specific fields to retrieve; null to retrieve all fields
      * @return MessageLogDTO containing the message details, or null if not found
      * @throws MessageMonitorExtException Raised in case an exception occurs while retrieving the message
      * @throws AuthenticationExtException Raised in case the security is enabled and the user is not authenticated

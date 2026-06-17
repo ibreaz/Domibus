@@ -80,8 +80,6 @@ public interface MultiDomainCryptoService extends DomainsAware {
 
     KeyStoreContentInfo getTrustStoreContent(Domain domain);
 
-    void saveStoresFromDBToDisk();
-
     void resetTrustStore(Domain domain);
 
     void resetSecurityProfiles(Domain domain);

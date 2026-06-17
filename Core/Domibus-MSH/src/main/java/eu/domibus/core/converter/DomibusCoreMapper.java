@@ -8,7 +8,6 @@ import eu.domibus.api.pmode.ValidationIssue;
 import eu.domibus.api.property.encryption.PasswordEncryptionResult;
 import eu.domibus.api.routing.RoutingCriteria;
 import eu.domibus.api.security.SecurityProfile;
-import eu.domibus.core.crypto.TruststoreEntity;
 import eu.domibus.core.crypto.spi.DomainSpi;
 import eu.domibus.core.crypto.spi.model.KeyStoreContentInfoDTO;
 import eu.domibus.core.logging.LoggingEntry;
@@ -67,8 +66,6 @@ public interface DomibusCoreMapper {
     LoggingEntry loggingLevelROToLoggingEntry(LoggingLevelRO loggingEntryList);
 
     List<PModeResponseRO> pModeArchiveInfoListToPModeResponseROList(List<PModeArchiveInfo> pModeArchiveInfoList);
-
-    eu.domibus.api.pki.KeyStoreContentInfo truststoreEntityToTruststoreInfo(TruststoreEntity entity);
 
     JmsFilterRequest jmsFilterRequestToJmsFilterRequestRO(JmsFilterRequestRO request);
 

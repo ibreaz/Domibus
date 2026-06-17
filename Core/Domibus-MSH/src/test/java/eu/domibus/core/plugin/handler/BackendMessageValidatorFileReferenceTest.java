@@ -3,6 +3,7 @@ package eu.domibus.core.plugin.handler;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.ebms3.EbMS3Exception;
+import eu.domibus.core.payload.PayloadIdValidator;
 import eu.domibus.core.plugin.validation.AttachmentReferenceValidationServiceImpl;
 import eu.domibus.ext.services.AttachmentReferenceValidationExtService;
 import eu.domibus.plugin.Submission;
@@ -31,6 +32,9 @@ class BackendMessageValidatorFileReferenceTest {
 
     @Spy
     private AttachmentReferenceValidationExtService attachmentReferenceValidationService = new AttachmentReferenceValidationServiceImpl();
+
+    @Mock
+    private PayloadIdValidator payloadIdValidator;
 
     @InjectMocks
     private BackendMessageValidator backendMessageValidator;

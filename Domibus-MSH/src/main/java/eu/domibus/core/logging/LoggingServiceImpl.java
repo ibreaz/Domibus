@@ -8,6 +8,7 @@ import ch.qos.logback.core.joran.spi.JoranException;
 import ch.qos.logback.core.util.StatusPrinter;
 import eu.domibus.api.cluster.SignalService;
 import eu.domibus.api.property.DomibusConfigurationService;
+import eu.domibus.core.metrics.MonitoringAsyncAppender;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.web.rest.ro.LoggingLevelRO;
@@ -236,17 +237,74 @@ public class LoggingServiceImpl implements LoggingService {
 
     @PreDestroy
     public void destroy() {
-        for (int i = 1; i <= 70; i++) {
-            // This does not appear in the log. LOG is no longer working here
-            LOG.info("WLDestroy - LoggingServiceImpl @PreDestroy: Still waiting... loop [{}]", i);
-            // This appears in the log. WL waits for this to end. I tried 3 mins
-            System.out.println("WLDestroy - LoggingServiceImpl @PreDestroy: Still waiting... loop [" + i + "]");
+        LOG.warn("WLDestroy - LoggingServiceImpl @PreDestroy");
+
+        MonitoringAsyncAppender asyncAppender = getMonitoringAsyncAppender();
+        logAsyncAppenderStatistics(asyncAppender);
+
+        if (asyncAppender != null) {
+            // Stop the async appender so its worker thread no longer drains the buffer,
+            // then fill the buffer, and start it again so the queued messages get flushed.
+            // asyncAppender.stop();
+            // System.out.println("WLDestroy - AsyncAppender stopped; filling buffer");
+
+            int fillCount = asyncAppender.getRemainingCapacity() + 100;
+            // TODO IB add here logs on 100 threads
+            for (int i = 1; i <= fillCount; i++) {
+                LOG.info("Filling asyncAppender buffer [{}]", i);
+                if (i % 10000 == 0) {
+                    System.out.println("WLDestroy - Filling asyncAppender buffer: " + i);
+                    logAsyncAppenderStatistics(asyncAppender);
+                }
+            }
+            logAsyncAppenderStatistics(asyncAppender);
+
+            // try {
+            //    asyncAppender.start();
+            //} catch (Exception e) {
+            //    System.out.println("WLDestroy - Failed to restart AsyncAppender after filling buffer: " + e.getMessage());
+            //    e.printStackTrace(System.out);
+            //}
+            // System.out.println("WLDestroy - AsyncAppender restarted after filling buffer");
+        }
+        logAsyncAppenderStatistics(asyncAppender);
+
+        for (int i = 1; i <= 100 * 1000; i++) {
+            System.out.println("WLDestroy - LoggingServiceImpl @PreDestroy: Still waiting... loop: " + i);
+            logAsyncAppenderStatistics(asyncAppender);
             try {
-                Thread.sleep(10000);
+                Thread.sleep(100);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 break;
             }
         }
+    }
+
+    private static void logAsyncAppenderStatistics(MonitoringAsyncAppender asyncAppender) {
+        if (asyncAppender != null) {
+            System.out.println("WLDestroy - AsyncAppender [" + asyncAppender.getName() + "] statistics: " +
+                    "isStarted=[" + asyncAppender.isStarted() + "], " +
+                    "queueSize=[" + asyncAppender.getNumberOfElementsInQueue() + "], " +
+                    "remainingCapacity=[" + asyncAppender.getRemainingCapacity() + "], " +
+                    "totalAppended=[" + asyncAppender.getTotalAppendedCount() + "], " +
+                    "softDropped=[" + asyncAppender.getSoftDroppedCount() + "], " +
+                    "hardDropped=[" + asyncAppender.getHardDroppedCount() + "], " +
+                    "blockingOnQueueFull=[" + asyncAppender.getBlockingOnQueueFullCount() + "]");
+        }
+    }
+
+    private MonitoringAsyncAppender getMonitoringAsyncAppender() {
+        try {
+            LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();
+            ch.qos.logback.core.Appender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                    context.getLogger(Logger.ROOT_LOGGER_NAME).getAppender("ASYNC-FILE");
+            if (appender instanceof MonitoringAsyncAppender) {
+                return (MonitoringAsyncAppender) appender;
+            }
+        } catch (Exception e) {
+            LOG.warn("Could not retrieve MonitoringAsyncAppender", e);
+        }
+        return null;
     }
 }

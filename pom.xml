@@ -79,7 +79,7 @@
         <maven-source-plugin.version>3.4.0</maven-source-plugin.version>
 
         <!-- Sonar properties -->
-        <maven.test.argLine> -XX:+EnableDynamicAgentLoading -Djavax.xml.accessExternalDTD=none -Djavax.xml.accessExternalSchema=none </maven.test.argLine>
+        <maven.test.argLine> -XX:+EnableDynamicAgentLoading </maven.test.argLine>
         <jmockit.agent.path>-javaagent:${settings.localRepository}/org/jmockit/jmockit/${jmockit.version}/jmockit-${jmockit.version}.jar</jmockit.agent.path>
         <argLine></argLine>
         <jacocoRemotePort />

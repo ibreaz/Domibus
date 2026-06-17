@@ -26,6 +26,11 @@ public interface MessageLogExtService {
      */
     String FIELD_ERRORS = "errors";
 
+        /**
+         * Field name for retrieving message properties.
+         */
+        String FIELD_MESSAGE_PROPERTIES = "message_properties";
+
     /**
      * Field name for retrieving failed property.
      */

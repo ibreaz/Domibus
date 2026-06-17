@@ -21,6 +21,10 @@ import org.springframework.stereotype.Service;
 import javax.annotation.PreDestroy;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
@@ -249,14 +253,36 @@ public class LoggingServiceImpl implements LoggingService {
             // System.out.println("WLDestroy - AsyncAppender stopped; filling buffer");
 
             int fillCount = asyncAppender.getRemainingCapacity() + 100;
-            // TODO IB add here logs on 100 threads
-            for (int i = 1; i <= fillCount; i++) {
-                LOG.info("Filling asyncAppender buffer [{}]", i);
-                if (i % 10000 == 0) {
-                    System.out.println("WLDestroy - Filling asyncAppender buffer: " + i);
-                    logAsyncAppenderStatistics(asyncAppender);
-                }
+            int threadCount = 1000;
+            int logsPerThread = (fillCount + threadCount - 1) / threadCount;
+            ExecutorService executor = Executors.newFixedThreadPool(threadCount);
+            CountDownLatch latch = new CountDownLatch(threadCount);
+            for (int t = 0; t < threadCount; t++) {
+                final int threadIndex = t;
+                executor.submit(() -> {
+                    try {
+                        for (int i = 1; i <= logsPerThread; i++) {
+                            LOG.info("Filling asyncAppender buffer thread [{}] message [{}]", threadIndex, i);
+                        }
+                    } finally {
+                        latch.countDown();
+                    }
+                });
             }
+            try {
+                long deadlineMs = System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(60);
+                while (!latch.await(1, TimeUnit.SECONDS)) {
+                    logAsyncAppenderStatistics(asyncAppender);
+                    if (System.currentTimeMillis() >= deadlineMs) {
+                        System.out.println("WLDestroy - Timed out waiting for buffer fill threads");
+                        break;
+                    }
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                System.out.println("WLDestroy - Interrupted while waiting for buffer fill threads");
+            }
+            executor.shutdown();
             logAsyncAppenderStatistics(asyncAppender);
 
             // try {
@@ -269,11 +295,11 @@ public class LoggingServiceImpl implements LoggingService {
         }
         logAsyncAppenderStatistics(asyncAppender);
 
-        for (int i = 1; i <= 100 * 1000; i++) {
+        for (int i = 1; i <= 1000 * 1000; i++) {
             System.out.println("WLDestroy - LoggingServiceImpl @PreDestroy: Still waiting... loop: " + i);
             logAsyncAppenderStatistics(asyncAppender);
             try {
-                Thread.sleep(100);
+                Thread.sleep(10);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 break;

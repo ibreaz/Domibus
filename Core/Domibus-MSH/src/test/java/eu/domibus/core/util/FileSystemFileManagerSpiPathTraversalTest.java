@@ -78,4 +78,26 @@ class FileSystemFileManagerSpiPathTraversalTest {
         File insideFile = new File(baseLocation, relativePathInside);
         Assertions.assertTrue(insideFile.exists(), "File should have been created inside base directory");
     }
+    
+    @Test
+    void testValidateFileWithinBase_Valid() throws IOException {
+        File base = tempDir.resolve("base").toFile();
+        Files.createDirectories(base.toPath());
+        File file = new File(base, "valid.txt");
+
+        Assertions.assertDoesNotThrow(() -> {
+            fileSystemFileManagerSpi.validateFileWithinBase(base, file);
+        });
+    }
+
+    @Test
+    void testValidateFileWithinBase_Traversal() throws IOException {
+        File base = tempDir.resolve("base").toFile();
+        Files.createDirectories(base.toPath());
+        File file = new File(base, "../traversal.txt");
+
+        Assertions.assertThrows(DomibusPayloadException.class, () -> {
+            fileSystemFileManagerSpi.validateFileWithinBase(base, file);
+        });
+    }
 }

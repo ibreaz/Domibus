@@ -24,18 +24,19 @@ public class MonitoringAsyncAppender extends AsyncAppender {
 
         int remainingCapacity = getRemainingCapacity();
 
-        // Detect soft drop: Logback's AsyncAppenderBase.append() will discard this event
+        // Case 1 – Soft drop: capacity below discarding threshold and event is discardable => Logback silently discards it
         if (remainingCapacity < getDiscardingThreshold() && isDiscardable(eventObject)) {
             softDropped.incrementAndGet();
         }
-        // Detect hard drop: queue full + neverBlock=true
-        else if (isNeverBlock() && remainingCapacity == 0) {
+        // Case 2 – Hard drop: queue is full and neverBlock=true => Logback drops the event without blocking
+        else if (remainingCapacity == 0 && isNeverBlock()) {
             hardDropped.incrementAndGet();
         }
-        // Detect caller blocking: queue full + neverBlock=false
-        else if (!isNeverBlock() && remainingCapacity == 0) {
+        // Case 3 – Blocking: queue is full and neverBlock=false => caller thread blocks until space is available
+        else if (remainingCapacity == 0 && !isNeverBlock()) {
             blockingOnQueueFull.incrementAndGet();
         }
+        // Case 4 – Normal: none of the above conditions apply => event is enqueued successfully
 
         // Always delegate to Logback's built-in append logic
         super.append(eventObject);

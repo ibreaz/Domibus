@@ -9,6 +9,7 @@ import eu.domibus.common.model.configuration.Role;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.message.UserMessageLogDao;
+import eu.domibus.core.payload.PayloadIdValidator;
 import eu.domibus.core.payload.PayloadProfileValidator;
 import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
 import eu.domibus.core.pmode.provider.PModeProvider;
@@ -38,8 +39,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static eu.domibus.api.property.DomibusGeneralConstants.DOMIBUS_MAX_ATTACHMENT_COUNT;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PAYLOAD_LIMIT_28ATTACHMENTS_PER_MESSAGE;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SEND_MESSAGE_MESSAGE_ID_PATTERN;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static eu.domibus.logging.DomibusMessageCode.*;
 import static org.apache.commons.collections.CollectionUtils.isEmpty;
 import static org.apache.commons.lang3.StringUtils.isBlank;
@@ -99,6 +99,9 @@ public class BackendMessageValidator {
 
     @Autowired
     protected AttachmentReferenceValidationExtService attachmentReferenceValidationService;
+
+    @Autowired
+    protected PayloadIdValidator payloadIdValidator;
 
     /**
      * Validations pertaining to the field - UserMessage/MessageInfo/MessageId<br><br>
@@ -555,6 +558,7 @@ public class BackendMessageValidator {
             return;
         }
         validateSubmissionAttachmentCount(submission, mshRole);
+        validateSubmissionPayloadIds(submission, mshRole);
         try {
             attachmentReferenceValidationService.validateSubmissionPayloadReferences(submission);
         } catch (SubmissionValidationException e) {
@@ -582,6 +586,12 @@ public class BackendMessageValidator {
                     .message(BUS_ATTACHMENTS_MORE_THAN_28.getMessage())
                     .mshRole(mshRole)
                     .build();
+        }
+    }
+
+    protected void validateSubmissionPayloadIds(Submission submission, MSHRole mshRole) throws EbMS3Exception {
+        for (Submission.Payload payload : submission.getPayloads()) {
+            payloadIdValidator.validatePayloadId(payload.getContentId(), submission.getMessageId(), mshRole);
         }
     }
 

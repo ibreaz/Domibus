@@ -59,11 +59,6 @@ public interface TLSMshCertificateManager extends DomainsAware {
      */
     boolean removeCertificate(String alias);
 
-    /**
-     * Reads the truststore from a disk location and persists it in the DB if not already there
-     */
-    void saveStoresFromDBToDisk();
-
     KeystorePersistenceInfo getPersistenceInfo();
 
     String getStoreFileExtension();

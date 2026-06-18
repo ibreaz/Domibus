@@ -6,7 +6,6 @@ import eu.domibus.api.crypto.NoKeyStoreContentInformationException;
 import eu.domibus.api.crypto.SameResourceCryptoException;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
-import eu.domibus.api.multitenancy.DomibusTaskExecutor;
 import eu.domibus.api.pki.*;
 import eu.domibus.api.pmode.ValidationIssue;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
@@ -90,8 +89,6 @@ public class CertificateServiceImpl implements CertificateService {
 
     private final KeystorePersistenceService keystorePersistenceService;
 
-    protected final DomibusTaskExecutor domainTaskExecutor;
-
     private final PasswordDecryptionService passwordDecryptionService;
 
     private final DomainContextProvider domainContextProvider;
@@ -112,7 +109,6 @@ public class CertificateServiceImpl implements CertificateService {
                                   EventService eventService,
                                   CertificateHelper certificateHelper,
                                   KeystorePersistenceService keystorePersistenceService,
-                                  DomibusTaskExecutor domainTaskExecutor,
                                   PasswordDecryptionService passwordDecryptionService,
                                   DomainContextProvider domainContextProvider,
                                   SecurityUtilImpl securityUtil,
@@ -126,7 +122,6 @@ public class CertificateServiceImpl implements CertificateService {
         this.eventService = eventService;
         this.certificateHelper = certificateHelper;
         this.keystorePersistenceService = keystorePersistenceService;
-        this.domainTaskExecutor = domainTaskExecutor;
         this.passwordDecryptionService = passwordDecryptionService;
         this.domainContextProvider = domainContextProvider;
         this.alertConfigurationService = alertConfigurationService;
@@ -539,20 +534,6 @@ public class CertificateServiceImpl implements CertificateService {
             LOG.warn("Could not extract entries from the store", ex);
             return Lists.newArrayList();
         }
-    }
-
-    @Override
-    public void saveStoresFromDBToDisk(KeystorePersistenceInfo keystorePersistenceInfo, List<Domain> domains) {
-        String name = keystorePersistenceInfo.getName();
-        LOG.info("Persisting the store [{}] for all domains if not yet exists.", name);
-        for (Domain domain : domains) {
-            try {
-                domainTaskExecutor.submit(() -> keystorePersistenceService.saveStoreFromDBToDisk(keystorePersistenceInfo), domain);
-            } catch (DomibusCertificateException dce) {
-                LOG.warn("The store [{}] for domain [{}] could not be persisted!", name, domain, dce);
-            }
-        }
-        LOG.info("Finished persisting the store [{}] for all domains.", name);
     }
 
     @Override

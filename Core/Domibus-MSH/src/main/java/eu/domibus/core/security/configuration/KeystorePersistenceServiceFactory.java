@@ -8,7 +8,6 @@ import eu.domibus.api.property.encryption.PasswordDecryptionService;
 import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.core.certificate.KeyStorePersistenceServiceImpl;
 import eu.domibus.core.certificate.pkcs11.HsmKeyStorePersistenceServiceImpl;
-import eu.domibus.core.crypto.TruststoreDao;
 import eu.domibus.core.property.DomibusRawPropertyProvider;
 import eu.domibus.core.util.backup.BackupService;
 import eu.domibus.logging.DomibusLogger;
@@ -28,8 +27,6 @@ public class KeystorePersistenceServiceFactory {
 
     private final CertificateHelper certificateHelper;
 
-    protected final TruststoreDao truststoreDao;
-
     private final PasswordDecryptionService passwordDecryptionService;
 
     private final DomainContextProvider domainContextProvider;
@@ -40,9 +37,8 @@ public class KeystorePersistenceServiceFactory {
 
     private final BackupService backupService;
 
-    public KeystorePersistenceServiceFactory(CertificateHelper certificateHelper, TruststoreDao truststoreDao, PasswordDecryptionService passwordDecryptionService, DomainContextProvider domainContextProvider, DomibusPropertyProvider domibusPropertyProvider, DomibusRawPropertyProvider domibusRawPropertyProvider, BackupService backupService) {
+    public KeystorePersistenceServiceFactory(CertificateHelper certificateHelper, PasswordDecryptionService passwordDecryptionService, DomainContextProvider domainContextProvider, DomibusPropertyProvider domibusPropertyProvider, DomibusRawPropertyProvider domibusRawPropertyProvider, BackupService backupService) {
         this.certificateHelper = certificateHelper;
-        this.truststoreDao = truststoreDao;
         this.passwordDecryptionService = passwordDecryptionService;
         this.domainContextProvider = domainContextProvider;
         this.domibusPropertyProvider = domibusPropertyProvider;
@@ -53,10 +49,10 @@ public class KeystorePersistenceServiceFactory {
     public KeystorePersistenceService getKeystorePersistenceService (Domain domain) {
         LOG.debug("Instantiating the KeystorePersistenceService for domain [{}]", domain);
         if (KEYSTORE_PERSISTENCE_TYPE_PKCS11.equals(domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_KEYSTORE_PERSISTENCE_TYPE))) {
-            HsmKeyStorePersistenceServiceImpl hsmKeyStorePersistenceService = new HsmKeyStorePersistenceServiceImpl(certificateHelper, truststoreDao, passwordDecryptionService, domainContextProvider, domibusPropertyProvider, domibusRawPropertyProvider, backupService);
+            HsmKeyStorePersistenceServiceImpl hsmKeyStorePersistenceService = new HsmKeyStorePersistenceServiceImpl(certificateHelper, passwordDecryptionService, domainContextProvider, domibusPropertyProvider, domibusRawPropertyProvider, backupService);
             hsmKeyStorePersistenceService.init();
             return hsmKeyStorePersistenceService;
         }
-        return new KeyStorePersistenceServiceImpl(certificateHelper, truststoreDao, passwordDecryptionService, domainContextProvider, domibusPropertyProvider, domibusRawPropertyProvider, backupService);
+        return new KeyStorePersistenceServiceImpl(certificateHelper, passwordDecryptionService, domainContextProvider, domibusPropertyProvider, domibusRawPropertyProvider, backupService);
     }
 }

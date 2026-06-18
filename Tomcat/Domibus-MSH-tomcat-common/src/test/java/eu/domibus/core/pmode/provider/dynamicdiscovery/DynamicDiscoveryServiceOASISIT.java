@@ -23,8 +23,6 @@ import java.math.BigInteger;
 import java.security.cert.X509Certificate;
 import java.util.Calendar;
 
-import static eu.domibus.core.crypto.MultiDomainCryptoServiceImpl.DOMIBUS_KEYSTORE_NAME;
-import static eu.domibus.core.crypto.MultiDomainCryptoServiceImpl.DOMIBUS_TRUSTSTORE_NAME;
 
 /**
  * @author François Gautier
@@ -82,8 +80,6 @@ public class DynamicDiscoveryServiceOASISIT extends AbstractTomcatTestIT {
     @BeforeEach
     public void setUp() throws Exception {
         uploadPMode(SERVICE_PORT);
-        createStore(DOMIBUS_TRUSTSTORE_NAME, "keystores/gateway_truststore.jks");
-        createStore(DOMIBUS_KEYSTORE_NAME, "keystores/gateway_keystore.jks");
     }
 
     @Test

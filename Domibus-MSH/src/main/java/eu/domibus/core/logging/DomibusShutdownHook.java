@@ -1,6 +1,8 @@
 package eu.domibus.core.logging;
 
 import ch.qos.logback.classic.LoggerContext;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.Appender;
 import ch.qos.logback.core.hook.DefaultShutdownHook;
 import eu.domibus.core.metrics.MonitoringAsyncAppender;
 import org.slf4j.Logger;
@@ -8,20 +10,13 @@ import org.slf4j.LoggerFactory;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.Iterator;
 
 /**
  * Custom shutdown hook that extends the default logback {@link DefaultShutdownHook} to provide
  * enhanced visibility into the JVM shutdown process.
- * <p>
- * During shutdown, this hook:
- * <ul>
- *   <li>Logs the start and completion of the LoggerContext stop sequence</li>
- *   <li>Reports {@link MonitoringAsyncAppender} queue statistics (before and after stopping)
- *       to help diagnose lost or dropped log events during shutdown</li>
- * </ul>
- * <p>
- * The hook is registered via the logback configuration ({@code <shutdownHook>} element).
  *
+ * @author Ionut Breaz
  * @since 5.1.11
  */
 public class DomibusShutdownHook extends DefaultShutdownHook {
@@ -48,7 +43,7 @@ public class DomibusShutdownHook extends DefaultShutdownHook {
 
     private static void logAsyncAppenderStatistics(MonitoringAsyncAppender monitoringAsyncAppender) {
         if (monitoringAsyncAppender != null) {
-            // the LOG is not always available here
+            // LOG is not always available here
             System.out.println(DATE_FORMAT.format(new Date()) + " WLDestroy - AsyncAppender [" + monitoringAsyncAppender.getName() + "] statistics: " +
                     "queueSize=[" + monitoringAsyncAppender.getNumberOfElementsInQueue() + "], " +
                     "remainingCapacity=[" + monitoringAsyncAppender.getRemainingCapacity() + "], " +
@@ -60,17 +55,16 @@ public class DomibusShutdownHook extends DefaultShutdownHook {
     }
 
     private MonitoringAsyncAppender getMonitoringAsyncAppender() {
-        try {
-            LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();
-            ch.qos.logback.core.Appender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
-                    context.getLogger(ch.qos.logback.classic.Logger.ROOT_LOGGER_NAME).getAppender("ASYNC-FILE");
+        LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();
+        ch.qos.logback.classic.Logger rootLogger = context.getLogger(ch.qos.logback.classic.Logger.ROOT_LOGGER_NAME);
+        Iterator<Appender<ILoggingEvent>> it = rootLogger.iteratorForAppenders();
+        while (it.hasNext()) {
+            Appender<ILoggingEvent> appender = it.next();
             if (appender instanceof MonitoringAsyncAppender) {
                 return (MonitoringAsyncAppender) appender;
             }
-            LOG.debug("ASYNC-FILE appender not found or is not a MonitoringAsyncAppender; async appender statistics will not be logged.");
-        } catch (Exception e) {
-            LOG.debug("Could not retrieve MonitoringAsyncAppender; async appender statistics will not be logged.", e);
         }
+        LOG.debug("No MonitoringAsyncAppender found on the root logger; async appender statistics will not be logged.");
         return null;
     }
 }

@@ -128,11 +128,4 @@ public class MetricsConfiguration {
             reporter.start(periodProperty, timeUnit);
         }
     }
-
-    @Bean
-    public AsyncAppenderMonitorRegistrar asyncAppenderMonitorRegistrar() {
-        AsyncAppenderMonitorRegistrar registrar = new AsyncAppenderMonitorRegistrar();
-        registrar.register();
-        return registrar;
-    }
 }

@@ -43,7 +43,7 @@ public class DomibusContextLoaderListener extends ContextLoaderListener {
         LoggerContext loggerContext = (LoggerContext) LoggerFactory.getILoggerFactory();
         // Run the registered shutdown hook explicitly before stopping the context,
         // since in a web application the LogbackServletContextListener removes the JVM
-        // shutdown hook during context destruction, preventing DomibusShutdownHook.run()
+        // shutdown hook during context destruction, preventing /DomibusShutdownHook.run()
         // from ever being called by the JVM.
         //
         Thread shutdownHook = (Thread) loggerContext.getObject("SHUTDOWN_HOOK");

@@ -246,6 +246,7 @@ public class LoggingServiceImpl implements LoggingService {
         // testWithManyAsyncLogs();
     }
 
+    /*
     private void testWithManyAsyncLogs() {
         MonitoringAsyncAppender asyncAppender = getMonitoringAsyncAppender();
         logAsyncAppenderStatistics(asyncAppender);
@@ -310,31 +311,5 @@ public class LoggingServiceImpl implements LoggingService {
             }
         }
     }
-
-    private static void logAsyncAppenderStatistics(MonitoringAsyncAppender asyncAppender) {
-        if (asyncAppender != null) {
-            System.out.println("WLDestroy - AsyncAppender [" + asyncAppender.getName() + "] statistics: " +
-                    "isStarted=[" + asyncAppender.isStarted() + "], " +
-                    "queueSize=[" + asyncAppender.getNumberOfElementsInQueue() + "], " +
-                    "remainingCapacity=[" + asyncAppender.getRemainingCapacity() + "], " +
-                    "totalAppended=[" + asyncAppender.getTotalAppendedCount() + "], " +
-                    "softDropped=[" + asyncAppender.getSoftDroppedCount() + "], " +
-                    "hardDropped=[" + asyncAppender.getHardDroppedCount() + "], " +
-                    "blockingOnQueueFull=[" + asyncAppender.getBlockingOnQueueFullCount() + "]");
-        }
-    }
-
-    private MonitoringAsyncAppender getMonitoringAsyncAppender() {
-        try {
-            LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();
-            ch.qos.logback.core.Appender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
-                    context.getLogger(Logger.ROOT_LOGGER_NAME).getAppender("ASYNC-FILE");
-            if (appender instanceof MonitoringAsyncAppender) {
-                return (MonitoringAsyncAppender) appender;
-            }
-        } catch (Exception e) {
-            LOG.warn("Could not retrieve MonitoringAsyncAppender", e);
-        }
-        return null;
-    }
+     */
 }

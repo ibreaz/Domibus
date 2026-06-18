@@ -1,9 +1,14 @@
 package eu.domibus.core.metrics;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.AsyncAppenderBase;
-import mockit.Mock;
-import mockit.MockUp;
+import ch.qos.logback.classic.spi.LoggingEvent;
+import ch.qos.logback.classic.util.LogbackMDCAdapter;
+import ch.qos.logback.core.Appender;
+import ch.qos.logback.core.helpers.NOPAppender;
+import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
@@ -16,46 +21,61 @@ public class MonitoringAsyncAppenderTest {
 
     /**
      * Testable subclass that overrides the methods inherited from AsyncAppender
-     * to control branch conditions without needing a started Logback appender.
+     * to control remaining capacity easier
      */
     private static class TestableMonitoringAsyncAppender extends MonitoringAsyncAppender {
-
         private int testRemainingCapacity = 256;
-        private boolean testDiscardable = false;
 
         public void setTestRemainingCapacity(int testRemainingCapacity) {
             this.testRemainingCapacity = testRemainingCapacity;
-        }
-
-        public void setTestDiscardable(boolean testDiscardable) {
-            this.testDiscardable = testDiscardable;
         }
 
         @Override
         public int getRemainingCapacity() {
             return testRemainingCapacity;
         }
-
-        @Override
-        protected boolean isDiscardable(ILoggingEvent event) {
-            return testDiscardable;
-        }
     }
+
+    private LoggerContext loggerContext;
 
     @Before
     public void setUp() {
-        // Suppress AsyncAppenderBase.append() to avoid needing a started appender with a blocking queue
-        new MockUp<AsyncAppenderBase<ILoggingEvent>>() {
-            @Mock
-            protected void append(ILoggingEvent event) {
-                // no-op
-            }
-        };
+        loggerContext = new LoggerContext();
+        loggerContext.setMDCAdapter(new LogbackMDCAdapter());
+    }
+
+    @After
+    public void tearDown() {
+        loggerContext.stop();
+    }
+
+    /**
+     * Creates a logging event with the given level.
+     * Note: ERROR and WARN levels are non-discardable, the rest are discardable.
+     */
+    private ILoggingEvent createEvent(Level level) {
+        Logger logger = loggerContext.getLogger("test");
+        LoggingEvent event = new LoggingEvent("test", logger, level, "test message", null, null);
+        return event;
+    }
+
+    private TestableMonitoringAsyncAppender createStartedAppender() {
+        TestableMonitoringAsyncAppender monitoringAsyncAppender = new TestableMonitoringAsyncAppender();
+        monitoringAsyncAppender.setContext(loggerContext);
+        monitoringAsyncAppender.setName("test-async");
+
+        Appender<ILoggingEvent> nopAppender = new NOPAppender<>();
+        nopAppender.setContext(loggerContext);
+        nopAppender.start();
+        monitoringAsyncAppender.addAppender(nopAppender);
+
+        monitoringAsyncAppender.start();
+        return monitoringAsyncAppender;
     }
 
     @Test
     public void testInitialCountersAreZero() {
-        TestableMonitoringAsyncAppender appender = new TestableMonitoringAsyncAppender();
+        TestableMonitoringAsyncAppender appender = createStartedAppender();
 
         Assert.assertEquals(0, appender.getTotalAppendedCount());
         Assert.assertEquals(0, appender.getSoftDroppedCount());
@@ -69,11 +89,11 @@ public class MonitoringAsyncAppenderTest {
      */
     @Test
     public void testAppend_normalEvent() {
-        TestableMonitoringAsyncAppender appender = new TestableMonitoringAsyncAppender();
+        TestableMonitoringAsyncAppender appender = createStartedAppender();
         appender.setTestRemainingCapacity(100);
         appender.setDiscardingThreshold(20);
 
-        appender.append(null);
+        appender.append(createEvent(Level.INFO));
 
         Assert.assertEquals(1, appender.getTotalAppendedCount());
         Assert.assertEquals(0, appender.getSoftDroppedCount());
@@ -87,12 +107,11 @@ public class MonitoringAsyncAppenderTest {
      */
     @Test
     public void testAppend_softDropped() {
-        TestableMonitoringAsyncAppender appender = new TestableMonitoringAsyncAppender();
+        TestableMonitoringAsyncAppender appender = createStartedAppender();
         appender.setTestRemainingCapacity(5);
         appender.setDiscardingThreshold(20);
-        appender.setTestDiscardable(true);
 
-        appender.append(null);
+        appender.append(createEvent(Level.INFO));
 
         Assert.assertEquals(1, appender.getTotalAppendedCount());
         Assert.assertEquals(1, appender.getSoftDroppedCount());
@@ -106,13 +125,12 @@ public class MonitoringAsyncAppenderTest {
      */
     @Test
     public void testAppend_softDropped_notDiscardable() {
-        TestableMonitoringAsyncAppender appender = new TestableMonitoringAsyncAppender();
+        TestableMonitoringAsyncAppender appender = createStartedAppender();
         appender.setTestRemainingCapacity(5);
         appender.setDiscardingThreshold(20);
-        appender.setTestDiscardable(false);
         appender.setNeverBlock(false);
 
-        appender.append(null);
+        appender.append(createEvent(Level.ERROR));
 
         Assert.assertEquals(1, appender.getTotalAppendedCount());
         Assert.assertEquals(0, appender.getSoftDroppedCount());
@@ -126,12 +144,12 @@ public class MonitoringAsyncAppenderTest {
      */
     @Test
     public void testAppend_hardDropped() {
-        TestableMonitoringAsyncAppender appender = new TestableMonitoringAsyncAppender();
+        TestableMonitoringAsyncAppender appender = createStartedAppender();
         appender.setTestRemainingCapacity(0);
         appender.setDiscardingThreshold(0);
         appender.setNeverBlock(true);
 
-        appender.append(null);
+        appender.append(createEvent(Level.INFO));
 
         Assert.assertEquals(1, appender.getTotalAppendedCount());
         Assert.assertEquals(0, appender.getSoftDroppedCount());
@@ -145,12 +163,12 @@ public class MonitoringAsyncAppenderTest {
      */
     @Test
     public void testAppend_blockingOnQueueFull() {
-        TestableMonitoringAsyncAppender appender = new TestableMonitoringAsyncAppender();
+        TestableMonitoringAsyncAppender appender = createStartedAppender();
         appender.setTestRemainingCapacity(0);
         appender.setDiscardingThreshold(0);
         appender.setNeverBlock(false);
 
-        appender.append(null);
+        appender.append(createEvent(Level.INFO));
 
         Assert.assertEquals(1, appender.getTotalAppendedCount());
         Assert.assertEquals(0, appender.getSoftDroppedCount());
@@ -165,13 +183,12 @@ public class MonitoringAsyncAppenderTest {
      */
     @Test
     public void testAppend_softDropTakesPriorityOverHardDrop() {
-        TestableMonitoringAsyncAppender appender = new TestableMonitoringAsyncAppender();
+        TestableMonitoringAsyncAppender appender = createStartedAppender();
         appender.setTestRemainingCapacity(0);
         appender.setDiscardingThreshold(20);
-        appender.setTestDiscardable(true);
         appender.setNeverBlock(true);
 
-        appender.append(null);
+        appender.append(createEvent(Level.INFO));
 
         Assert.assertEquals(1, appender.getTotalAppendedCount());
         Assert.assertEquals(1, appender.getSoftDroppedCount());
@@ -184,31 +201,29 @@ public class MonitoringAsyncAppenderTest {
      */
     @Test
     public void testAppend_multipleEvents_countersAccumulate() {
-        TestableMonitoringAsyncAppender appender = new TestableMonitoringAsyncAppender();
+        TestableMonitoringAsyncAppender appender = createStartedAppender();
 
         // Event 1 – normal (capacity=100, threshold=20)
         appender.setTestRemainingCapacity(100);
         appender.setDiscardingThreshold(20);
-        appender.setTestDiscardable(false);
-        appender.append(null);
+        appender.append(createEvent(Level.ERROR));
 
         // Event 2 – soft drop (capacity=5 < threshold=20, discardable=true)
         appender.setTestRemainingCapacity(5);
         appender.setDiscardingThreshold(20);
-        appender.setTestDiscardable(true);
-        appender.append(null);
+        appender.append(createEvent(Level.INFO));
 
         // Event 3 – hard drop (capacity=0, neverBlock=true)
         appender.setTestRemainingCapacity(0);
         appender.setDiscardingThreshold(0);
         appender.setNeverBlock(true);
-        appender.append(null);
+        appender.append(createEvent(Level.INFO));
 
         // Event 4 – blocking (capacity=0, neverBlock=false)
         appender.setTestRemainingCapacity(0);
         appender.setDiscardingThreshold(0);
         appender.setNeverBlock(false);
-        appender.append(null);
+        appender.append(createEvent(Level.INFO));
 
         Assert.assertEquals(4, appender.getTotalAppendedCount());
         Assert.assertEquals(1, appender.getSoftDroppedCount());

@@ -1,5 +1,7 @@
 package eu.domibus.ext.services;
 
+import eu.domibus.logging.DomibusLoggerFactory;
+import org.slf4j.Logger;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
@@ -10,6 +12,8 @@ import java.util.regex.Pattern;
 @Service
 public class ComposablePropertyMetadataResolver {
 
+    private static final Logger LOG = DomibusLoggerFactory.getLogger(ComposablePropertyMetadataResolver.class);
+
     private static final Pattern COMPOSABLE_SEGMENT_PLACEHOLDER_PATTERN = Pattern.compile("\\[[^\\]]+]");
 
     public boolean matchesComposableChildPrototype(String propertyName, String propertyTemplate) {
@@ -18,25 +22,33 @@ public class ComposablePropertyMetadataResolver {
     }
 
     public boolean containsComposableSegmentPlaceholder(String propertyTemplate) {
-        return COMPOSABLE_SEGMENT_PLACEHOLDER_PATTERN.matcher(propertyTemplate).find();
+        boolean containsPlaceholder = COMPOSABLE_SEGMENT_PLACEHOLDER_PATTERN.matcher(propertyTemplate).find();
+        LOG.debug("Returning [{}] from containsComposableSegmentPlaceholder for property template [{}].", containsPlaceholder, propertyTemplate);
+        return containsPlaceholder;
     }
 
     public <T> T getMatchingValue(Map<String, T> knownProperties, String propertyName) {
         T exactValue = knownProperties.get(propertyName);
         if (exactValue != null) {
+            LOG.debug("Returning exact matching value for property [{}].", propertyName);
             return exactValue;
         }
 
         Optional<String> matchingTemplate = findMatchingTemplate(knownProperties.keySet(), propertyName);
-        return matchingTemplate.map(knownProperties::get).orElse(null);
+        T resolvedValue = matchingTemplate.map(knownProperties::get).orElse(null);
+        LOG.debug("Returning [{}] from getMatchingValue for property [{}] using matching template [{}].",
+                resolvedValue != null ? "resolved value" : "null", propertyName, matchingTemplate.orElse(null));
+        return resolvedValue;
     }
 
     public Optional<String> findMatchingTemplate(Iterable<String> propertyTemplates, String propertyName) {
         for (String propertyTemplate : propertyTemplates) {
             if (matchesComposableChildPrototype(propertyName, propertyTemplate)) {
+                LOG.debug("Returning matching template [{}] for property [{}].", propertyTemplate, propertyName);
                 return Optional.of(propertyTemplate);
             }
         }
+        LOG.debug("Returning empty matching template for property [{}].", propertyName);
         return Optional.empty();
     }
 
@@ -52,6 +64,8 @@ public class ComposablePropertyMetadataResolver {
         }
 
         regex.append(Pattern.quote(propertyTemplate.substring(lastIndex)));
-        return regex.toString();
+        String resolvedRegex = regex.toString();
+        LOG.debug("Returning composable child regex [{}] for property template [{}].", resolvedRegex, propertyTemplate);
+        return resolvedRegex;
     }
 }

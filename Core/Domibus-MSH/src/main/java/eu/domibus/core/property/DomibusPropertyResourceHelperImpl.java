@@ -412,22 +412,29 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
                 .collect(Collectors.toList());
 
         if (!domibusPropertyProvider.isMultiTenantAware()) {
+            LOG.debug("Returning [{}] filtered properties because multi-tenancy is disabled.", knownProps.size());
             return knownProps;
         }
 
         if (filter.isShowDomain()) {
-            return knownProps.stream().filter(p -> p.isDomain()).collect(Collectors.toList());
+            List<DomibusPropertyMetadata> domainProperties = knownProps.stream().filter(p -> p.isDomain()).collect(Collectors.toList());
+            LOG.debug("Returning [{}] filtered domain properties.", domainProperties.size());
+            return domainProperties;
         }
 
         if (authUtils.isSuperAdmin()) {
-            return knownProps.stream().filter(p -> p.isGlobal() || p.isSuper()).collect(Collectors.toList());
+            List<DomibusPropertyMetadata> globalAndSuperProperties = knownProps.stream().filter(p -> p.isGlobal() || p.isSuper()).collect(Collectors.toList());
+            LOG.debug("Returning [{}] filtered global/super properties for super admin.", globalAndSuperProperties.size());
+            return globalAndSuperProperties;
         }
 
         throw new DomibusPropertyException("Cannot request global and super properties if not a super user.");
     }
 
     protected boolean containsComposableSegmentPlaceholder(String propertyName) {
-        return propertyName != null && COMPOSABLE_SEGMENT_PLACEHOLDER_PATTERN.matcher(propertyName).find();
+        boolean containsPlaceholder = propertyName != null && COMPOSABLE_SEGMENT_PLACEHOLDER_PATTERN.matcher(propertyName).find();
+        LOG.debug("Returning [{}] from containsComposableSegmentPlaceholder for property [{}].", containsPlaceholder, propertyName);
+        return containsPlaceholder;
     }
 
     protected void initSortMap() {

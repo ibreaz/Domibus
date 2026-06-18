@@ -268,15 +268,44 @@ public abstract class DomibusPropertyExtServiceDelegateAbstract implements Domib
 
     @Override
     public boolean hasKnownProperty(String name) {
-        return composablePropertyMetadataResolver.getMatchingValue(getKnownProperties(), name) != null;
+        if (getKnownProperties().containsKey(name)) {
+            LOG.debug("Property [{}] found by exact known-properties lookup.", name);
+            return true;
+        }
+
+        DomibusPropertyMetadataDTO composableMetadata = getComposablePropertyMetadata(name);
+        if (composableMetadata != null) {
+            LOG.debug("Property [{}] found by composable metadata lookup.", name);
+            return true;
+        }
+
+        LOG.debug("Property [{}] not found in exact or composable known-properties lookup.", name);
+        return false;
     }
 
     protected DomibusPropertyMetadataDTO getPropertyMetadataIfExists(String propertyName) {
         checkPropertyExists(propertyName);
-        return composablePropertyMetadataResolver.getMatchingValue(getKnownProperties(), propertyName);
+        return getPropertyMetadataSafely(propertyName);
     }
 
     protected DomibusPropertyMetadataDTO getPropertyMetadataSafely(String propertyName) {
+        DomibusPropertyMetadataDTO exactMetadata = getKnownProperties().get(propertyName);
+        if (exactMetadata != null) {
+            LOG.debug("Returning exact metadata for property [{}].", propertyName);
+            return exactMetadata;
+        }
+
+        DomibusPropertyMetadataDTO composableMetadata = getComposablePropertyMetadata(propertyName);
+        if (composableMetadata != null) {
+            LOG.debug("Returning composable metadata for property [{}].", propertyName);
+            return composableMetadata;
+        }
+
+        LOG.debug("No metadata found for property [{}].", propertyName);
+        return null;
+    }
+
+    protected DomibusPropertyMetadataDTO getComposablePropertyMetadata(String propertyName) {
         return composablePropertyMetadataResolver.getMatchingValue(getKnownProperties(), propertyName);
     }
 

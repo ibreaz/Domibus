@@ -159,6 +159,10 @@ public interface DomibusPropertyMetadataManagerSPI {
     String DOMIBUS_LIST_PENDING_MESSAGES_MAX_COUNT = "domibus.listPendingMessages.maxCount";
     String DOMIBUS_ASYNC_QUEUE_PUBLISHER_TYPE = "domibus.async.queue.publisher.type";
     String DOMIBUS_KAFKA_BOOTSTRAP_SERVERS = "domibus.kafka.bootstrap.servers";
+    String DOMIBUS_KAFKA_CONSUMER_MAX_POLL_RECORDS = "domibus.kafka.consumer.max.poll.records";
+    String DOMIBUS_KAFKA_CONSUMER_MAX_POLL_INTERVAL_MS = "domibus.kafka.consumer.max.poll.interval.ms";
+    String DOMIBUS_KAFKA_CONSUMER_FETCH_MIN_BYTES = "domibus.kafka.consumer.fetch.min.bytes";
+    String DOMIBUS_KAFKA_CONSUMER_FETCH_MAX_WAIT_MS = "domibus.kafka.consumer.fetch.max.wait.ms";
     String DOMIBUS_JMS_CONNECTION_FACTORY_SESSION_CACHE_SIZE = "domibus.jms.connectionFactory.session.cache.size";
     String DOMIBUS_JMS_QUEUE_MAX_BROWSE_SIZE = "domibus.jms.queue.maxBrowseSize";
     String DOMIBUS_JMS_INTERNAL_QUEUE_EXPRESSION = "domibus.jms.internalQueue.expression";

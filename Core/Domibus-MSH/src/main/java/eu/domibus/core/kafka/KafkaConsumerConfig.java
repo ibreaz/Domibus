@@ -16,6 +16,10 @@ import java.util.HashMap;
 import java.util.Map;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_KAFKA_BOOTSTRAP_SERVERS;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_KAFKA_CONSUMER_FETCH_MAX_WAIT_MS;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_KAFKA_CONSUMER_FETCH_MIN_BYTES;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_KAFKA_CONSUMER_MAX_POLL_INTERVAL_MS;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_KAFKA_CONSUMER_MAX_POLL_RECORDS;
 
 @EnableKafka
 @Configuration
@@ -44,6 +48,10 @@ public class KafkaConsumerConfig {
         props.put(ConsumerConfig.ALLOW_AUTO_CREATE_TOPICS_CONFIG, false);
         //consumers are ready only commited messages
         props.put(ConsumerConfig.ISOLATION_LEVEL_CONFIG, "read_committed");
+        props.put(ConsumerConfig.MAX_POLL_RECORDS_CONFIG, domibusPropertyProvider.getIntegerProperty(DOMIBUS_KAFKA_CONSUMER_MAX_POLL_RECORDS));
+        props.put(ConsumerConfig.MAX_POLL_INTERVAL_MS_CONFIG, domibusPropertyProvider.getIntegerProperty(DOMIBUS_KAFKA_CONSUMER_MAX_POLL_INTERVAL_MS));
+        props.put(ConsumerConfig.FETCH_MIN_BYTES_CONFIG, domibusPropertyProvider.getIntegerProperty(DOMIBUS_KAFKA_CONSUMER_FETCH_MIN_BYTES));
+        props.put(ConsumerConfig.FETCH_MAX_WAIT_MS_CONFIG, domibusPropertyProvider.getIntegerProperty(DOMIBUS_KAFKA_CONSUMER_FETCH_MAX_WAIT_MS));
 
         return new DefaultKafkaConsumerFactory<>(props);
     }

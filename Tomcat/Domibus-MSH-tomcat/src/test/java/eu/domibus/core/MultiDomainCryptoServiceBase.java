@@ -13,7 +13,6 @@ import eu.domibus.core.certificate.CertificateDaoImpl;
 import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.core.certificate.CertificateServiceImpl;
 import eu.domibus.core.crypto.MultiDomainCryptoServiceImpl;
-import eu.domibus.core.crypto.TruststoreDao;
 import eu.domibus.core.util.SecurityUtilImpl;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -56,9 +55,6 @@ public class MultiDomainCryptoServiceBase extends AbstractTomcatTestIT {
 
     @Autowired
     MultiDomainCryptoServiceImpl multiDomainCryptoService;
-
-    @Autowired
-    TruststoreDao truststoreDao;
 
     @Autowired
     CertificateServiceImpl certificateService;

@@ -11,8 +11,6 @@ import eu.domibus.api.security.AuthRole;
 import eu.domibus.api.user.User;
 import eu.domibus.api.user.UserState;
 import eu.domibus.common.JPAConstants;
-import eu.domibus.core.crypto.TruststoreDao;
-import eu.domibus.core.crypto.TruststoreEntity;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.plugin.BackendConnectorProvider;
@@ -148,9 +146,6 @@ public abstract class AbstractIT {
 
     @Autowired
     protected DomainContextProvider domainContextProvider;
-
-    @Autowired
-    protected TruststoreDao truststoreDao;
 
     @Autowired
     protected DomibusTaskExecutor domainTaskExecutor;
@@ -456,30 +451,6 @@ public abstract class AbstractIT {
             body = body.replaceAll(key, toReplace.get(key));
         }
         return body;
-    }
-
-    protected void createStore(String storeName, String filePath) {
-        if (truststoreDao.existsWithName(storeName)) {
-            LOG.info("truststore already created");
-            return;
-        }
-        LOG.info("create truststore [{}]", storeName);
-        try {
-            TruststoreEntity domibusTruststoreEntity = new TruststoreEntity();
-            domibusTruststoreEntity.setName(storeName);
-            domibusTruststoreEntity.setType("JKS");
-            domibusTruststoreEntity.setPassword("test123");
-            try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream(filePath)) {
-                if (resourceAsStream == null) {
-                    throw new IllegalStateException("File not found :" + filePath);
-                }
-                byte[] trustStoreBytes = IOUtils.toByteArray(resourceAsStream);
-                domibusTruststoreEntity.setContent(trustStoreBytes);
-                truststoreDao.create(domibusTruststoreEntity);
-            }
-        } catch (Exception ex) {
-            LOG.info("Error creating store entity [{}]", storeName, ex);
-        }
     }
 
     public static MockMultipartFile getMultiPartFile(String originalFilename, InputStream resourceAsStream) throws IOException {

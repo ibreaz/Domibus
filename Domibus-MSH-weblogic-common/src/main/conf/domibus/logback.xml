@@ -2,7 +2,9 @@
 
 <configuration>
     <!-- Post shutdown cleanup: stop the LoggerContext properly to flush async appender queues -->
-    <shutdownHook class="eu.domibus.logging.DomibusShutdownHook"/>
+    <shutdownHook class="eu.domibus.core.logging.DomibusShutdownHook">
+        <delay>6 seconds</delay>
+    </shutdownHook>
 
     <!-- pattern definition -->
     <property name="encoderPattern" value="%d{ISO8601} abc [%X{d_user}] [%X{d_domain}] [%X{d_messageId}] [%X{d_messageEntityId}] [%thread] %5p %c{1}:%L - %m%n" scope="global"/>

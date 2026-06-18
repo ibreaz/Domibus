@@ -236,6 +236,10 @@ public class CorePropertyMetadataManagerImpl implements DomibusPropertyMetadataM
             DomibusPropertyMetadata.getGlobalProperty(DOMIBUS_LIST_PENDING_MESSAGES_MAX_COUNT, Type.NUMERIC),
             DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_ASYNC_QUEUE_PUBLISHER_TYPE, Type.STRING),
             DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_KAFKA_BOOTSTRAP_SERVERS, Type.COMMA_SEPARATED_LIST),
+            DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_KAFKA_CONSUMER_MAX_POLL_RECORDS, Type.NUMERIC),
+            DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_KAFKA_CONSUMER_MAX_POLL_INTERVAL_MS, Type.NUMERIC),
+            DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_KAFKA_CONSUMER_FETCH_MIN_BYTES, Type.NUMERIC),
+            DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_KAFKA_CONSUMER_FETCH_MAX_WAIT_MS, Type.NUMERIC),
             DomibusPropertyMetadata.getGlobalProperty(DOMIBUS_JMS_QUEUE_MAX_BROWSE_SIZE, Type.NUMERIC), //there is one place at init time where it is not refreshed
             DomibusPropertyMetadata.getGlobalProperty(DOMIBUS_JMS_INTERNAL_QUEUE_EXPRESSION, Type.REGEXP),
             DomibusPropertyMetadata.getGlobalProperty(DOMIBUS_JMS_INTERNAL_ADDRESS_EXPRESSION, Type.REGEXP),

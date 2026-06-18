@@ -1,6 +1,8 @@
 package eu.domibus.property;
 
 import eu.domibus.api.security.AuthRole;
+import eu.domibus.logging.DomibusLogger;
+import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.test.AbstractIT;
 import eu.domibus.api.property.DomibusProperty;
 import eu.domibus.api.property.DomibusPropertyException;
@@ -10,9 +12,7 @@ import eu.domibus.core.property.DomibusPropertiesFilter;
 import eu.domibus.core.property.DomibusPropertyResourceHelperImpl;
 import eu.domibus.core.property.GlobalPropertyMetadataManager;
 import org.apache.commons.lang3.StringUtils;
-import org.junit.Assert;
-import org.junit.Ignore;
-import org.junit.Test;
+import org.junit.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 
@@ -32,6 +33,8 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 @Service
 public class DomibusPropertyResourceHelperIT extends AbstractIT {
 
+    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DomibusPropertyResourceHelperIT.class);
+
     @Autowired
     DomibusPropertyResourceHelperImpl configurationPropertyResourceHelper;
 
@@ -40,6 +43,11 @@ public class DomibusPropertyResourceHelperIT extends AbstractIT {
 
     @Autowired
     private DomibusPropertyProvider domibusPropertyProvider;
+
+    @BeforeClass
+    public static void setUp() {
+        Locale.setDefault(Locale.ROOT);
+    }
 
     @Test
     public void setProperty_readonly() {
@@ -180,8 +188,8 @@ public class DomibusPropertyResourceHelperIT extends AbstractIT {
     @Test
     public void testGetPropertyDefaultInvalidValue() {
         DomibusProperty result = configurationPropertyResourceHelper.getProperty(DOMIBUS_PROXY_HTTP_PORT);
-        Assert.assertEquals(StringUtils.EMPTY, result.getValue());
-        Assert.assertEquals(StringUtils.EMPTY, result.getUsedValue());
+        Assert.assertNull(result.getValue());
+        Assert.assertNull(result.getUsedValue());
     }
 
     @Test

@@ -7,7 +7,7 @@
     </shutdownHook>
 
     <!-- pattern definition -->
-    <property name="encoderPattern" value="%d{ISO8601} abc [%X{d_user}] [%X{d_domain}] [%X{d_messageId}] [%X{d_messageEntityId}] [%thread] %5p %c{1}:%L - %m%n" scope="global"/>
+    <property name="encoderPattern" value="%d{ISO8601} [%X{d_user}] [%X{d_domain}] [%X{d_messageId}] [%X{d_messageEntityId}] [%thread] %5p %c{1}:%L - %m%n" scope="global"/>
     <property name="statisticsPattern" value="%d{ISO8601} %5p %c{1}:%L - %m%n" scope="global"/>
 
     <!-- multitenancy: start include domains config files here -->
@@ -15,61 +15,70 @@
     <!-- multitenancy: end include domains config files here -->
 
     <appender name="file" class="ch.qos.logback.core.rolling.RollingFileAppender">
-       <file>logs/domibus.log</file>
-       <!-- multitenancy: uncomment this
-       <filter class="eu.domibus.logging.DomibusLoggerDomainFilter">
-           <domain></domain>
-           <OnMismatch>DENY</OnMismatch>
-       </filter>
-       -->
-       <filter class="ch.qos.logback.core.filter.EvaluatorFilter">
-           <evaluator class="ch.qos.logback.classic.boolex.OnMarkerEvaluator">
-               <marker>SECURITY</marker>
-               <marker>BUSINESS</marker>
-           </evaluator>
-           <onMismatch>NEUTRAL</onMismatch>
-           <onMatch>DENY</onMatch>
-       </filter>
-       <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
-           <!-- rollover daily -->
-           <fileNamePattern>logs/domibus-%d{yyyy-MM-dd}.%i.log</fileNamePattern>
-           <!-- each file should be at most 30MB, keep 60 days worth of history, but at most 20GB -->
-           <maxFileSize>30MB</maxFileSize>
-           <maxHistory>60</maxHistory>
+        <file>logs/domibus.log</file>
+        <!-- multitenancy: uncomment this
+        <filter class="eu.domibus.logging.DomibusLoggerDomainFilter">
+            <domain></domain>
+            <OnMismatch>DENY</OnMismatch>
+        </filter>
+        -->
+        <filter class="ch.qos.logback.core.filter.EvaluatorFilter">
+            <evaluator class="ch.qos.logback.classic.boolex.OnMarkerEvaluator">
+                <marker>SECURITY</marker>
+                <marker>BUSINESS</marker>
+            </evaluator>
+            <onMismatch>NEUTRAL</onMismatch>
+            <onMatch>DENY</onMatch>
+        </filter>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <!-- rollover daily -->
+            <fileNamePattern>logs/domibus-%d{yyyy-MM-dd}.%i.log</fileNamePattern>
+            <!-- each file should be at most 30MB, keep 60 days worth of history, but at most 20GB -->
+            <maxFileSize>30MB</maxFileSize>
+            <maxHistory>60</maxHistory>
            <totalSizeCap>30GB</totalSizeCap>
-       </rollingPolicy>
-       <immediateFlush>false</immediateFlush>
-       <encoder>
-           <pattern>${encoderPattern}</pattern>
-       </encoder>
-   </appender>
+        </rollingPolicy>
+        <encoder>
+            <pattern>${encoderPattern}</pattern>
+        </encoder>
+    </appender>
 
-   <!-- Async appender wrapping the file appender for non-blocking logging with a queue capacity of 300000 events -->
-   <appender name="ASYNC-FILE" class="eu.domibus.core.metrics.MonitoringAsyncAppender">
-       <queueSize>300000</queueSize>
-       <discardingThreshold>0</discardingThreshold>
-       <neverBlock>false</neverBlock>
-       <!-- References the 'file' appender defined above; all log events are delegated to it asynchronously -->
-       <appender-ref ref="file"/>
-   </appender>
+    <!-- Async appender wrapping the file appender for non-blocking logging with a queue capacity of 300000 events -->
+    <appender name="ASYNC-FILE" class="eu.domibus.core.metrics.MonitoringAsyncAppender">
+        <queueSize>300000</queueSize>
+        <discardingThreshold>0</discardingThreshold>
+        <neverBlock>false</neverBlock>
+        <!-- References the 'file' appender defined above; all log events are delegated to it asynchronously -->
+        <appender-ref ref="file"/>
+    </appender>
 
-<!--    <appender name="error_file" class="ch.qos.logback.core.rolling.RollingFileAppender">-->
-<!--        <file>logs/domibus-error.log</file>-->
-<!--        <filter class="ch.qos.logback.classic.filter.ThresholdFilter">-->
-<!--            <level>WARN</level>-->
-<!--        </filter>-->
-<!--        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">-->
-<!--            &lt;!&ndash; rollover daily &ndash;&gt;-->
-<!--            <fileNamePattern>logs/domibus-error-%d{yyyy-MM-dd}.%i.log</fileNamePattern>-->
-<!--            &lt;!&ndash; each file should be at most 30MB, keep 60 days worth of history, but at most 20GB &ndash;&gt;-->
-<!--            <maxFileSize>30MB</maxFileSize>-->
-<!--            <maxHistory>60</maxHistory>-->
-<!--            <totalSizeCap>20GB</totalSizeCap>-->
-<!--        </rollingPolicy>-->
-<!--        <encoder>-->
-<!--            <pattern>${encoderPattern}</pattern>-->
-<!--        </encoder>-->
-<!--    </appender>-->
+    <appender name="error_file" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>logs/domibus-error.log</file>
+        <filter class="ch.qos.logback.classic.filter.ThresholdFilter">
+            <level>WARN</level>
+        </filter>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <!-- rollover daily -->
+            <fileNamePattern>logs/domibus-error-%d{yyyy-MM-dd}.%i.log</fileNamePattern>
+            <!-- each file should be at most 30MB, keep 60 days worth of history, but at most 20GB -->
+            <maxFileSize>30MB</maxFileSize>
+            <maxHistory>60</maxHistory>
+            <totalSizeCap>20GB</totalSizeCap>
+        </rollingPolicy>
+        <encoder>
+            <pattern>${encoderPattern}</pattern>
+        </encoder>
+    </appender>
+
+    <!-- Async appender wrapping the error_file appender for non-blocking logging with a queue capacity of 300000 events -->
+    <appender name="ASYNC-ERROR-FILE" class="eu.domibus.core.metrics.MonitoringAsyncAppender">
+        <queueSize>300000</queueSize>
+        <discardingThreshold>0</discardingThreshold>
+        <neverBlock>false</neverBlock>
+        <!-- References the 'file' appender defined above; all log events are delegated to it asynchronously -->
+        <appender-ref ref="error_file"/>
+    </appender>
+
 
     <!-- Security file appender start: uncomment this-->
 <!--    <appender name="security_file" class="ch.qos.logback.core.rolling.RollingFileAppender">-->
@@ -165,10 +174,7 @@
         </encoder>
     </appender>
 
-    <!-- Logger for the eu.domibus package: logs all Domibus application events at INFO level and above -->
     <logger name="eu.domibus" level="INFO">
-        <!-- Sends eu.domibus log events to the async file appender -->
-        <appender-ref ref="ASYNC-FILE" />
         <!--  Enable for security log: uncomment this -->
 <!--        <appender-ref ref="security_file"/>-->
         <!--  Enable for business log: uncomment this -->
@@ -180,15 +186,11 @@
 <!--        <appender-ref ref="statistic_file"/>-->
 <!--    </logger>-->
     <!--  In order to enable logging of request/responses please change the loglevel to INFO -->
-    <!-- Logger for Apache CXF: controls logging of SOAP/REST request and response messages -->
     <logger name="org.apache.cxf" level="WARN"/>
 
-    <!-- Root logger: sets the default logging level to WARN for all loggers that do not have a more specific configuration -->
     <root level="WARN">
-        <!-- Directs root log output to the async file appender -->
-        <appender-ref ref="ASYNC-FILE" />
-        <!--  Enable for error log: uncomment this -->
-<!--        <appender-ref ref="error_file"/>-->
+        <appender-ref ref="ASYNC-FILE"/>
+        <appender-ref ref="ASYNC-ERROR-FILE"/>
         <appender-ref ref="stdout"/>
     </root>
 </configuration>

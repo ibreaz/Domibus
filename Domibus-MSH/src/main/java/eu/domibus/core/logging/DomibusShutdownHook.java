@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.List;
 
 /**
  * Custom shutdown hook that extends the default logback {@link DefaultShutdownHook} to provide
@@ -24,18 +25,16 @@ public class DomibusShutdownHook extends DefaultShutdownHook {
         long delay = getDelay().getMilliseconds();
         LOG.info("WLDestroy - Domibus shutdown hook triggered. Stopping LoggerContext [{}] with delay [{}] ms...", context.getName(), delay);
 
-        MonitoringAsyncAppender monitoringAsyncAppender = MonitoringAsyncAppender.findOnRootLogger();
-        if (monitoringAsyncAppender == null) {
-            LOG.debug("No MonitoringAsyncAppender found on the root logger; async appender statistics will not be logged.");
+        List<MonitoringAsyncAppender> monitoringAsyncAppenders = MonitoringAsyncAppender.findAll();
+        if (monitoringAsyncAppenders.isEmpty()) {
+            LOG.debug("No MonitoringAsyncAppender found; async appender statistics will not be logged.");
         } else {
-            monitoringAsyncAppender.logStatistics(true);
+            monitoringAsyncAppenders.forEach(appender -> appender.logStatistics(true));
         }
 
         super.run();
 
-        if (monitoringAsyncAppender != null) {
-            monitoringAsyncAppender.logStatistics(false);
-        }
+        monitoringAsyncAppenders.forEach(appender -> appender.logStatistics(false));
 
         // LOG cannot be used here since LoggerContext stopped
         System.out.println("WLDestroy - Domibus shutdown hook completed. LoggerContext stopped.");

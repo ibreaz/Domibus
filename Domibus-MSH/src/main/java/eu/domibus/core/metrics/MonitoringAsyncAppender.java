@@ -9,7 +9,9 @@ import org.slf4j.LoggerFactory;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -83,16 +85,18 @@ public class MonitoringAsyncAppender extends AsyncAppender {
         }
     }
 
-    public static MonitoringAsyncAppender findOnRootLogger() {
+    public static List<MonitoringAsyncAppender> findAll() {
+        List<MonitoringAsyncAppender> result = new ArrayList<>();
         LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();
-        ch.qos.logback.classic.Logger rootLogger = context.getLogger(ch.qos.logback.classic.Logger.ROOT_LOGGER_NAME);
-        Iterator<Appender<ILoggingEvent>> it = rootLogger.iteratorForAppenders();
-        while (it.hasNext()) {
-            Appender<ILoggingEvent> appender = it.next();
-            if (appender instanceof MonitoringAsyncAppender) {
-                return (MonitoringAsyncAppender) appender;
+        for (ch.qos.logback.classic.Logger logger : context.getLoggerList()) {
+            Iterator<Appender<ILoggingEvent>> it = logger.iteratorForAppenders();
+            while (it.hasNext()) {
+                Appender<ILoggingEvent> appender = it.next();
+                if (appender instanceof MonitoringAsyncAppender) {
+                    result.add((MonitoringAsyncAppender) appender);
+                }
             }
         }
-        return null;
+        return result;
     }
 }

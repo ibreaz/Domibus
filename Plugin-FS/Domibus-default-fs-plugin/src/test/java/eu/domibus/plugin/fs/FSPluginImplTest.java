@@ -279,7 +279,7 @@ public class FSPluginImplTest {
         Mockito.when(contentFile.getName()).thenReturn(Mockito.mock(FileName.class));
         Mockito.when(contentFile.getName().getBaseName()).thenReturn(sentFile);
         Mockito.when(fsFileNameHelper.stripStatusSuffix(sentFile)).thenReturn(file);
-        Mockito.when(sentDirectory.resolveFile(file)).thenReturn(archivedFile);
+        Mockito.when(sentDirectory.resolveFile(file, NameScope.CHILD)).thenReturn(archivedFile);
         Mockito.when(archivedFile.getName()).thenReturn(Mockito.mock(FileName.class));
         backendFS.handleSentMessage(null, messageId, true);
         Mockito.verify(fsFilesManager).moveFile(contentFile, archivedFile);

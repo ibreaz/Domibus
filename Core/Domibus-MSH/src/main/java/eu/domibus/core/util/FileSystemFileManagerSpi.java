@@ -69,6 +69,8 @@ public abstract class FileSystemFileManagerSpi {
     private FileOutputStream getFileOutputStream(File base, String relativeFileLocation) {
         final File file = new File(base, relativeFileLocation);
 
+        validateFileWithinBase(base, file);
+
         try {
             FileUtils.forceMkdirParent(file);
         } catch (IOException e) {
@@ -79,6 +81,18 @@ public abstract class FileSystemFileManagerSpi {
             return new FileOutputStream(file);
         } catch (FileNotFoundException e) {
             throw new DomibusPayloadException("Could not open file stream for storing file [" + file + "]", e);
+        }
+    }
+
+    protected void validateFileWithinBase(File base, File file) {
+        try {
+            Path canonicalBase = base.getCanonicalFile().toPath();
+            Path canonicalFile = file.getCanonicalFile().toPath();
+            if (!canonicalFile.startsWith(canonicalBase)) {
+                throw new DomibusPayloadException("The target file [" + canonicalFile + "] is not within the base directory [" + canonicalBase + "]");
+            }
+        } catch (IOException e) {
+            throw new DomibusPayloadException("Could not verify the target file [" + file + "] within the base directory [" + base + "]", e);
         }
     }
 

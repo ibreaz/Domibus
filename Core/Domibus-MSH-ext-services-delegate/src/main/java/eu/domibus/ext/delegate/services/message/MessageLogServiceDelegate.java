@@ -18,6 +18,7 @@ import eu.domibus.ext.domain.AttachmentContentStatusDTO;
 import eu.domibus.ext.domain.MessageErrorDTO;
 import eu.domibus.ext.domain.PayloadProcessingStateDTO;
 import eu.domibus.ext.domain.PayloadTypeDTO;
+import eu.domibus.ext.domain.UserMessageDTO;
 import eu.domibus.ext.domain.messagelog.MessageLogDTO;
 import eu.domibus.ext.domain.messagelog.MessageLogFilterDTO;
 import eu.domibus.ext.domain.messagelog.MessageLogResultDTO;
@@ -27,6 +28,7 @@ import eu.domibus.ext.exceptions.MessageMonitorExtException;
 import eu.domibus.ext.exceptions.OutOfScopeMessageAccessExtException;
 import eu.domibus.ext.services.MessageLogExtService;
 import eu.domibus.ext.services.MessageRetrieverExtService;
+import eu.domibus.ext.services.UserMessageExtService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.MessageNotFoundException;
@@ -56,6 +58,7 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
     private final AuthUtils authUtils;
     private final MessageRetrieverExtService messageRetrieverExtService;
     private final PartInfoService partInfoService;
+    private final UserMessageExtService userMessageExtService;
 
     private static final int DEFAULT_MESSAGES_SEARCH_INTERVAL_IN_MINUTES = 60;
 
@@ -64,13 +67,15 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
                                      DateUtil dateUtil,
                                      AuthUtils authUtils,
                                      MessageRetrieverExtService messageRetrieverExtService,
-                                     PartInfoService partInfoService) {
+                                     PartInfoService partInfoService,
+                                     UserMessageExtService userMessageExtService) {
         this.messagesLogService = messagesLogService;
         this.messageLogExtMapper = messageLogExtMapper;
         this.dateUtil = dateUtil;
         this.authUtils = authUtils;
         this.messageRetrieverExtService = messageRetrieverExtService;
         this.partInfoService = partInfoService;
+        this.userMessageExtService = userMessageExtService;
     }
 
     @Override
@@ -121,10 +126,14 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
             // Batch load attachments and errors if requested in fields
             if (!fields.isEmpty() && !messageLogs.isEmpty()) {
                 boolean loadAttachments = fields.contains(MessageLogExtService.FIELD_PAYLOAD_INFO);
+                boolean loadMessageProperties = fields.contains(MessageLogExtService.FIELD_MESSAGE_PROPERTIES);
                 boolean loadErrors = fields.contains(MessageLogExtService.FIELD_ERRORS) || fields.contains(MessageLogExtService.FIELD_FAILED) || fields.contains(MessageLogExtService.FIELD_RESTORED);
 
                 if (loadAttachments) {
                     enrichWithAttachmentsBatch(messageLogs);
+                }
+                if (loadMessageProperties) {
+                    enrichWithMessagePropertiesBatch(messageLogs);
                 }
                 if (loadErrors) {
                     enrichWithErrorsBatch(messageLogs);
@@ -173,12 +182,16 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
             // Lazy load attachments and errors if requested in fields
             if (fields != null && !fields.isEmpty()) {
                 boolean loadAttachments = fields.contains(MessageLogExtService.FIELD_PAYLOAD_INFO);
+                boolean loadMessageProperties = fields.contains(MessageLogExtService.FIELD_MESSAGE_PROPERTIES);
                 boolean loadErrors = fields.contains(MessageLogExtService.FIELD_ERRORS) || fields.contains(MessageLogExtService.FIELD_FAILED) || fields.contains(MessageLogExtService.FIELD_RESTORED);
 
-                LOG.info("getMessage() entityId={} - fields={}, loadErrors={}", messageEntityId, fields, loadErrors);
+                LOG.info("getMessage() entityId={} - fields={}, loadMessageProperties={}, loadErrors={}", messageEntityId, fields, loadMessageProperties, loadErrors);
 
                 if (loadAttachments) {
                     enrichWithAttachments(messageLogDTO);
+                }
+                if (loadMessageProperties) {
+                    enrichWithMessageProperties(messageLogDTO);
                 }
                 if (loadErrors) {
                     enrichWithErrors(messageLogDTO);
@@ -335,6 +348,40 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
                 .collect(Collectors.toList());
         log.setAttachments(attachments);
         LOG.debug("Loaded [{}] attachments from PartInfo for entityId [{}]", attachments.size(), entityId);
+    }
+
+    private void enrichWithMessageProperties(MessageLogDTO log) {
+        String messageId = log.getMessageId();
+        if (StringUtils.isBlank(messageId)) {
+            LOG.warn("Cannot load message properties: messageId is blank");
+            return;
+        }
+
+        MSHRole mshRole = parseMSHRole(log.getMshRole());
+        if (mshRole == null) {
+            LOG.warn("Cannot load message properties: invalid mshRole [{}] for messageId [{}]", log.getMshRole(), messageId);
+            return;
+        }
+
+        try {
+            UserMessageDTO userMessage = userMessageExtService.getMessage(messageId, mshRole);
+            if (userMessage == null) {
+                LOG.debug("No UserMessage found while loading message properties for messageId [{}] and mshRole [{}]", messageId, mshRole);
+                return;
+            }
+
+            log.setMessageProperties(userMessage.getMessageProperties());
+            int propertyCount = userMessage.getMessageProperties() != null && userMessage.getMessageProperties().getProperty() != null ? userMessage.getMessageProperties().getProperty().size() : 0;
+            LOG.debug("Loaded [{}] message properties for messageId [{}] and mshRole [{}]", propertyCount, messageId, mshRole);
+        } catch (MessageNotFoundException e) {
+            LOG.warn("Message not found while loading message properties for messageId [{}] and mshRole [{}]: {}", messageId, mshRole, e.getMessage());
+        }
+    }
+
+    private void enrichWithMessagePropertiesBatch(List<MessageLogDTO> messageLogs) {
+        for (MessageLogDTO messageLog : messageLogs) {
+            enrichWithMessageProperties(messageLog);
+        }
     }
 
     private AttachmentDTO getAttachment(Submission.Payload payload) {

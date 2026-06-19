@@ -45,6 +45,7 @@ import eu.domibus.plugin.Submission;
 import eu.domibus.plugin.handler.MessageSubmitResult;
 import eu.domibus.plugin.handler.MessageSubmitter;
 import eu.domibus.plugin.handler.PayloadSubmitResult;
+import eu.domibus.telemetry.SpanAttributes;
 import eu.domibus.telemetry.SpanNames;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.OpenTelemetry;
@@ -196,7 +197,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
             if (!authUtils.isUnsecureLoginAllowed()) {
                 authUtils.checkHasAdminRoleOrUserRoleWithOriginalUser();
                 exampleSpan.addEvent("message.role.checked", Attributes.of(
-                        AttributeKey.stringKey("message.id"), submission.getMessageId()
+                        AttributeKey.stringKey(SpanAttributes.MESSAGE_ID), submission.getMessageId()
                 ));
             }
 

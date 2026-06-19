@@ -26,6 +26,7 @@ import eu.domibus.plugin.ws.message.WSMessageLogEntity;
 import eu.domibus.plugin.ws.property.WSPluginPropertyManager;
 import eu.domibus.plugin.ws.webservice.WebServiceImpl;
 import eu.domibus.plugin.ws.webservice.deprecated.mapper.WSPluginMessagingMapper;
+import eu.domibus.telemetry.SpanAttributes;
 import eu.domibus.telemetry.SpanNames;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.OpenTelemetry;
@@ -162,15 +163,15 @@ public class WebServicePluginImpl implements BackendInterface {
                 LOG.debug("Submitted messageId=[{}]", submittedMessageId);
                 String trimmedMessageId = messageExtService.cleanMessageIdentifier(submittedMessageId);
                 ebMSHeaderInfo.getUserMessage().getMessageInfo().setMessageId(trimmedMessageId);
-                exampleSpan.setAttribute("message.id", trimmedMessageId);
+                exampleSpan.setAttribute(SpanAttributes.MESSAGE_ID, trimmedMessageId);
             }
 
             eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.Messaging message = messagingMapper.messagingToEntity(ebMSHeaderInfo);
-            exampleSpan.setAttribute(AttributeKey.stringKey("message.from"), message.getUserMessage().getPartyInfo().getFrom().getPartyId().getValue());
-            exampleSpan.setAttribute(AttributeKey.stringKey("message.to"), message.getUserMessage().getPartyInfo().getTo().getPartyId().getValue());
+            exampleSpan.setAttribute(AttributeKey.stringKey(SpanAttributes.MESSAGE_FROM), message.getUserMessage().getPartyInfo().getFrom().getPartyId().getValue());
+            exampleSpan.setAttribute(AttributeKey.stringKey(SpanAttributes.MESSAGE_TO), message.getUserMessage().getPartyInfo().getTo().getPartyId().getValue());
             exampleSpan.addEvent("message.converted", Attributes.of(
-                    AttributeKey.stringKey("message.from"), message.getUserMessage().getPartyInfo().getFrom().getPartyId().getValue(),
-                    AttributeKey.stringKey("message.to"), message.getUserMessage().getPartyInfo().getTo().getPartyId().getValue()
+                    AttributeKey.stringKey(SpanAttributes.MESSAGE_FROM), message.getUserMessage().getPartyInfo().getFrom().getPartyId().getValue(),
+                    AttributeKey.stringKey(SpanAttributes.MESSAGE_TO), message.getUserMessage().getPartyInfo().getTo().getPartyId().getValue()
             ));
 
             addPartInfos(submitRequest, message);
@@ -180,9 +181,9 @@ public class WebServicePluginImpl implements BackendInterface {
             try {
                 messageId = wsPlugin.submitFromOldPlugin(message);
                 exampleSpan.addEvent("message.submitted", Attributes.of(
-                        AttributeKey.stringKey("messaging.message_id"), messageId
+                        AttributeKey.stringKey(SpanAttributes.MESSAGE_ID_AS4), messageId
                 ));
-                exampleSpan.setAttribute("messaging.message_id", messageId);
+                exampleSpan.setAttribute(SpanAttributes.MESSAGE_ID_AS4, messageId);
             } catch (final MessagingProcessingException mpEx) {
                 exampleSpan.setStatus(StatusCode.ERROR, mpEx.getMessage());
                 exampleSpan.recordException(mpEx);
@@ -193,7 +194,7 @@ public class WebServicePluginImpl implements BackendInterface {
             final SubmitResponse response = WEBSERVICE_OF.createSubmitResponse();
             response.getMessageID().add(messageId);
             exampleSpan.setStatus(StatusCode.OK);
-            exampleSpan.setAttribute("processing.result", "success");
+            exampleSpan.setAttribute(SpanAttributes.PROCESSING_RESULT, "success");
             return response;
         }
         finally {

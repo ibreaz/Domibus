@@ -10,6 +10,7 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.SecurityProfileConfiguration;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.LegConfiguration;
+import eu.domibus.telemetry.SpanAttributes;
 import eu.domibus.telemetry.SpanNames;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
@@ -92,7 +93,7 @@ public class MSHDispatcher {
         long startTime = System.currentTimeMillis();
         Span exampleSpan = tracer.spanBuilder(SpanNames.PROCESS_JMS_DISPATCH)
                 .setSpanKind(SpanKind.CLIENT)
-                .setAttribute("message.id", LOG.getMDC(DomibusLogger.MDC_MESSAGE_ID))
+                .setAttribute(SpanAttributes.MESSAGE_ID, LOG.getMDC(DomibusLogger.MDC_MESSAGE_ID))
                 .startSpan();
         Context exampleContext = Context.current().with(exampleSpan);
         try (Scope scope = exampleSpan.makeCurrent()) {

@@ -34,6 +34,7 @@ import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.util.SoapUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusMessageCode;
+import eu.domibus.telemetry.SpanAttributes;
 import eu.domibus.telemetry.SpanNames;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.OpenTelemetry;
@@ -140,6 +141,7 @@ public abstract class AbstractUserMessageSender implements MessageSender {
         Context exampleContext = Context.current().with(exampleSpan);
         try (Scope scope = exampleSpan.makeCurrent()) {
             String messageId = userMessage.getMessageId();
+            exampleSpan.setAttribute(SpanAttributes.MESSAGE_ID, messageId);
 
             MessageAttempt attempt = new MessageAttempt();
             attempt.setMessageId(messageId);

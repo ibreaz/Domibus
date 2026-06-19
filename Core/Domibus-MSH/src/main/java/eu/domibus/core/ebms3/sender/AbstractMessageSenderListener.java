@@ -2,6 +2,7 @@ package eu.domibus.core.ebms3.sender;
 
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.telemetry.SpanAttributes;
 import eu.domibus.telemetry.SpanNames;
 import eu.domibus.core.message.UserMessageDefaultService;
 import eu.domibus.core.multitenancy.DomibusDomainException;
@@ -65,9 +66,9 @@ public abstract class AbstractMessageSenderListener implements MessageListener {
                 messageId = message.getStringProperty(MessageConstants.MESSAGE_ID);
                 messageEntityId = Long.valueOf(message.getStringProperty(MessageConstants.MESSAGE_ENTITY_ID));
                 domainCode = message.getStringProperty(MessageConstants.DOMAIN);
-                exampleSpan.setAttribute("message.id", messageId)
-                            .setAttribute("message.entityId", messageEntityId)
-                            .setAttribute("domain.code", domainCode);
+                exampleSpan.setAttribute(SpanAttributes.MESSAGE_ID, messageId)
+                            .setAttribute(SpanAttributes.MESSAGE_ENTITY_ID, messageEntityId)
+                            .setAttribute(SpanAttributes.DOMAIN_CODE, domainCode);
             } catch (final NumberFormatException nfe) {
                 getLogger().trace("Error getting message properties", nfe);
                 //This is ok, no delay has been set

@@ -26,6 +26,7 @@ import eu.domibus.plugin.ws.message.WSMessageLogEntity;
 import eu.domibus.plugin.ws.message.WSMessageLogService;
 import eu.domibus.plugin.ws.property.WSPluginPropertyManager;
 import eu.domibus.plugin.ws.webservice.StubDtoTransformer;
+import eu.domibus.telemetry.SpanAttributes;
 import eu.domibus.telemetry.SpanNames;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.OpenTelemetry;
@@ -143,11 +144,11 @@ public class WSPluginImpl extends AbstractBackendConnector<Messaging, UserMessag
 
             try {
                 messageData = getMessageSubmissionTransformer().transformToSubmission(message);
-                exampleSpan.setAttribute("message.id", messageData.getMessageId());
+                exampleSpan.setAttribute(SpanAttributes.MESSAGE_ID, messageData.getMessageId());
                 messageData.setProcessingType(null);
 
                 final String messageId = this.messageSubmitter.submit(messageData, this.getName());
-                exampleSpan.setAttribute("message.id.as4", messageId);
+                exampleSpan.setAttribute(SpanAttributes.MESSAGE_ID_AS4, messageId);
 
                 LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_SUBMITTED, messageData.getFirstFromPartyId(), messageData.getFirstToPartyId());
                 return messageId;

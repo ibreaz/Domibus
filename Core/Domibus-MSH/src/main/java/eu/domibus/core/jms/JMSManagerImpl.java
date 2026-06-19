@@ -23,6 +23,7 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import eu.domibus.logging.MDCKey;
 import eu.domibus.messaging.MessageConstants;
+import eu.domibus.telemetry.SpanAttributes;
 import eu.domibus.telemetry.SpanNames;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.OpenTelemetry;
@@ -227,7 +228,7 @@ public class JMSManagerImpl implements JMSManager {
         Tracer tracer = openTelemetry.getTracer(scopeName);
         Span exampleSpan = tracer.spanBuilder("sendMessageToQueue.one")
                 .setSpanKind(SpanKind.PRODUCER)
-                .setAttribute("destination", destination)
+                .setAttribute(SpanAttributes.DESTINATION, destination)
                 .startSpan();
         Context exampleContext = Context.current().with(exampleSpan);
         try (Scope scope = exampleSpan.makeCurrent()) {
@@ -245,7 +246,7 @@ public class JMSManagerImpl implements JMSManager {
         Tracer tracer = openTelemetry.getTracer(scopeName);
         Span exampleSpan = tracer.spanBuilder("sendMessageToQueue.two")
                 .setSpanKind(SpanKind.PRODUCER)
-                .setAttribute("destination", destination)
+                .setAttribute(SpanAttributes.DESTINATION, destination)
                 .startSpan();
         Context exampleContext = Context.current().with(exampleSpan);
         try (Scope scope = exampleSpan.makeCurrent()) {
@@ -288,7 +289,7 @@ public class JMSManagerImpl implements JMSManager {
         Tracer tracer = openTelemetry.getTracer(scopeName);
         Span exampleSpan = tracer.spanBuilder("sendMessageToQueue.three")
                 .setSpanKind(SpanKind.PRODUCER)
-                .setAttribute("destination", destination.toString())
+                .setAttribute(SpanAttributes.DESTINATION, destination.toString())
                 .startSpan();
         Context exampleContext = Context.current().with(exampleSpan);
         try (Scope scope = exampleSpan.makeCurrent()) {
@@ -306,7 +307,7 @@ public class JMSManagerImpl implements JMSManager {
         Tracer tracer = openTelemetry.getTracer(scopeName);
         Span exampleSpan = tracer.spanBuilder("sendMessageToQueue.four")
                 .setSpanKind(SpanKind.PRODUCER)
-                .setAttribute("destination", destination.toString())
+                .setAttribute(SpanAttributes.DESTINATION, destination.toString())
                 .startSpan();
         Context exampleContext = Context.current().with(exampleSpan);
         try (Scope scope = exampleSpan.makeCurrent()) {
@@ -373,7 +374,7 @@ public class JMSManagerImpl implements JMSManager {
         Tracer tracer = openTelemetry.getTracer(scopeName);
         Span exampleSpan = tracer.spanBuilder("sendMessageToQueue.five")
                 .setSpanKind(SpanKind.PRODUCER)
-                .setAttribute("destination", destination.toString())
+                .setAttribute(SpanAttributes.DESTINATION, destination.toString())
                 .startSpan();
         Context exampleContext = Context.current().with(exampleSpan);
         try (Scope scope = exampleSpan.makeCurrent()) {

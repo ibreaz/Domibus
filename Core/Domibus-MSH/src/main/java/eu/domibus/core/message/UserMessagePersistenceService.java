@@ -11,6 +11,7 @@ import eu.domibus.core.message.signal.SignalMessageLogDao;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
+import eu.domibus.telemetry.SpanAttributes;
 import eu.domibus.telemetry.SpanNames;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.OpenTelemetry;
@@ -73,9 +74,9 @@ public class UserMessagePersistenceService {
 
         Span exampleSpan = tracer.spanBuilder(SpanNames.SAVE_INCOMING_MESSAGE)
                 .setSpanKind(SpanKind.INTERNAL)
-                .setAttribute("message.entityId", userMessage.getEntityId())
-                .setAttribute("message.processingType", processingType.name())
-                .setAttribute("message.role", MSHRole.RECEIVING.name())
+                .setAttribute(SpanAttributes.MESSAGE_ENTITY_ID, userMessage.getEntityId())
+                .setAttribute(SpanAttributes.MESSAGE_PROCESSING_TYPE, processingType.name())
+                .setAttribute(SpanAttributes.MESSAGE_ROLE, MSHRole.RECEIVING.name())
                 .startSpan();
         try (Scope scope = exampleSpan.makeCurrent()) {
             messagingService.saveUserMessageAndPayloads(userMessage, partInfoList, MSHRole.RECEIVING);

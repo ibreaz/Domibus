@@ -45,6 +45,7 @@ import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.eb
 import eu.domibus.plugin.ws.message.WSMessageLogEntity;
 import eu.domibus.plugin.ws.message.WSMessageLogService;
 import eu.domibus.plugin.ws.property.WSPluginPropertyManager;
+import eu.domibus.telemetry.SpanAttributes;
 import eu.domibus.telemetry.SpanNames;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.OpenTelemetry;
@@ -202,7 +203,7 @@ public class WebServiceImpl implements WebServicePluginInterface {
                 LOG.debug("Submitted messageId=[{}]", submittedMessageId);
                 String trimmedMessageId = messageExtService.cleanMessageIdentifier(submittedMessageId);
                 ebMSHeaderInfo.getUserMessage().getMessageInfo().setMessageId(trimmedMessageId);
-                exampleSpan.setAttribute("message.id", trimmedMessageId);
+                exampleSpan.setAttribute(SpanAttributes.MESSAGE_ID, trimmedMessageId);
             }
 
             MessageSubmitResult messageSubmitResult = null;
@@ -217,8 +218,8 @@ public class WebServiceImpl implements WebServicePluginInterface {
             final SubmitResponse response = WEBSERVICE_OF.createSubmitResponse();
             response.getMessageID().add(messageSubmitResult.getAs4MessageId());
             response.getMessageEntityID().add(messageSubmitResult.getMessageEntityId());
-            exampleSpan.setAttribute("message.id.as4", messageSubmitResult.getAs4MessageId())
-                    .setAttribute("message.entityId", messageSubmitResult.getMessageEntityId());
+            exampleSpan.setAttribute(SpanAttributes.MESSAGE_ID_AS4, messageSubmitResult.getAs4MessageId())
+                    .setAttribute(SpanAttributes.MESSAGE_ENTITY_ID, messageSubmitResult.getMessageEntityId());
             exampleSpan.setStatus(StatusCode.OK);
             return response;
         } finally {

@@ -4,6 +4,7 @@ import eu.domibus.api.messaging.MessageNotFoundException;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.model.UserMessageLog;
+import eu.domibus.telemetry.SpanAttributes;
 import eu.domibus.telemetry.SpanNames;
 import eu.domibus.core.message.TestMessageValidator;
 import eu.domibus.core.message.UserMessageDao;
@@ -75,8 +76,8 @@ public class MessageSenderService {
         long startTime = System.currentTimeMillis();
         Span exampleSpan = tracer.spanBuilder(SpanNames.PROCESS_JMS_SEND_USER_MESSAGE)
                 .setSpanKind(SpanKind.INTERNAL)
-                .setAttribute("message.id", messageId)
-                .setAttribute("message.entityId", messageEntityId)
+                .setAttribute(SpanAttributes.MESSAGE_ID, messageId)
+                .setAttribute(SpanAttributes.MESSAGE_ENTITY_ID, messageEntityId)
                 .startSpan();
         Context exampleContext = Context.current().with(exampleSpan);
         try (Scope scope = exampleSpan.makeCurrent()) {
@@ -102,9 +103,9 @@ public class MessageSenderService {
 
             LOG.businessInfo(testMessage ? DomibusMessageCode.BUS_TEST_MESSAGE_SEND_INITIATION : DomibusMessageCode.BUS_MESSAGE_SEND_INITIATION,
                     userMessage.getPartyInfo().getFromParty(), userMessage.getPartyInfo().getToParty());
-            exampleSpan.setAttribute("toParty", userMessage.getPartyInfo().getToParty());
-            exampleSpan.setAttribute("fromParty", userMessage.getPartyInfo().getFromParty());
-            exampleSpan.setAttribute("role", userMessage.getMshRole().getRole().name());
+            exampleSpan.setAttribute(SpanAttributes.TO_PARTY, userMessage.getPartyInfo().getToParty());
+            exampleSpan.setAttribute(SpanAttributes.FROM_PARTY, userMessage.getPartyInfo().getFromParty());
+            exampleSpan.setAttribute(SpanAttributes.ROLE, userMessage.getMshRole().getRole().name());
 
             messageSender.sendMessage(userMessage, userMessageLog);
         } finally {

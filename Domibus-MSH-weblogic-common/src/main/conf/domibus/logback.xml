@@ -36,19 +36,17 @@
             <!-- each file should be at most 30MB, keep 60 days worth of history, but at most 20GB -->
             <maxFileSize>30MB</maxFileSize>
             <maxHistory>60</maxHistory>
-           <totalSizeCap>30GB</totalSizeCap>
+           <totalSizeCap>20GB</totalSizeCap>
         </rollingPolicy>
         <encoder>
             <pattern>${encoderPattern}</pattern>
         </encoder>
     </appender>
 
-    <!-- Async appender wrapping the file appender for non-blocking logging with a queue capacity of 300000 events -->
+    <!-- Async appender wrapping the file appender for non-blocking logging and monitoring -->
     <appender name="ASYNC-FILE" class="eu.domibus.core.metrics.MonitoringAsyncAppender">
         <queueSize>300000</queueSize>
         <discardingThreshold>0</discardingThreshold>
-        <neverBlock>false</neverBlock>
-        <!-- References the 'file' appender defined above; all log events are delegated to it asynchronously -->
         <appender-ref ref="file"/>
     </appender>
 
@@ -70,12 +68,10 @@
         </encoder>
     </appender>
 
-    <!-- Async appender wrapping the error_file appender for non-blocking logging with a queue capacity of 300000 events -->
+    <!-- Async appender wrapping the error_file appender for non-blocking logging and monitoring -->
     <appender name="ASYNC-ERROR-FILE" class="eu.domibus.core.metrics.MonitoringAsyncAppender">
         <queueSize>300000</queueSize>
         <discardingThreshold>0</discardingThreshold>
-        <neverBlock>false</neverBlock>
-        <!-- References the 'file' appender defined above; all log events are delegated to it asynchronously -->
         <appender-ref ref="error_file"/>
     </appender>
 

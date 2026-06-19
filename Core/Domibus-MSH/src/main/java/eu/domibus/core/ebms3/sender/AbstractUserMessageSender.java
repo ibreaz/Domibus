@@ -36,6 +36,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusMessageCode;
 import eu.domibus.telemetry.SpanAttributes;
 import eu.domibus.telemetry.SpanNames;
+import eu.domibus.telemetry.Spans;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.metrics.LongCounter;
@@ -172,9 +173,11 @@ public abstract class AbstractUserMessageSender implements MessageSender {
                 }
 
                 final DynamicDiscoveryValueSource dynamicDiscoveryValueSource = getDynamicDiscoveryValueSource(userMessageLog.getDynamicDiscoveryValueSource());
-                messageExchangeConfiguration = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH, null, dynamicDiscoveryValueSource);
+                messageExchangeConfiguration = Spans.inSpan(SpanNames.RESOLVE_PMODE, SpanKind.INTERNAL,
+                        () -> pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH, null, dynamicDiscoveryValueSource));
                 getLog().debug("PMode found [{}]", messageExchangeConfiguration);
                 legConfiguration = pModeProvider.getLegConfigurationByName(messageExchangeConfiguration.getLeg());
+                final LegConfiguration leg = legConfiguration;
 
                 try {
                     smartRetryService.smartCheckDestinationParty(userMessage, userMessageLog);
@@ -214,8 +217,10 @@ public abstract class AbstractUserMessageSender implements MessageSender {
 
                 if (!policyService.isNoSecurityPolicy(securityProfileConfiguration)) {
                     try {
-                        messageExchangeService.verifyReceiverCertificate(securityProfileConfiguration, legConfiguration, receiverParty.getName());
-                        messageExchangeService.verifySenderCertificate(securityProfileConfiguration, legConfiguration, sendingParty.getName());
+                        Spans.runInSpan(SpanNames.VERIFY_CERTIFICATES, SpanKind.INTERNAL, () -> {
+                            messageExchangeService.verifyReceiverCertificate(securityProfileConfiguration, leg, receiverParty.getName());
+                            messageExchangeService.verifySenderCertificate(securityProfileConfiguration, leg, sendingParty.getName());
+                        });
                     } catch (ChainCertificateInvalidException cciEx) {
                         getLog().securityError(DomibusMessageCode.SEC_INVALID_X509CERTIFICATE, cciEx);
                         attempt.setError(cciEx.getMessage());
@@ -229,7 +234,11 @@ public abstract class AbstractUserMessageSender implements MessageSender {
                 }
 
                 getLog().debug("PMode found : [{}]", messageExchangeConfiguration);
-                SOAPMessage requestSoapMessage = createSOAPMessage(userMessage, legConfiguration);
+                SOAPMessage requestSoapMessage = Spans.inSpan(SpanNames.BUILD_SIGN_SOAP_MESSAGE, SpanKind.INTERNAL, () -> {
+                    SOAPMessage builtMessage = createSOAPMessage(userMessage, leg);
+                    Span.current().setAttribute(SpanAttributes.MESSAGE_ATTACHMENTS, builtMessage.countAttachments());
+                    return builtMessage;
+                });
 
                 String receiverUrl = pModeService.getReceiverPartyEndpoint(receiverParty.getName(), receiverParty.getEndpoint(), userMessageServiceHelper.getFinalRecipientValue(userMessage), dynamicDiscoveryValueSource);
                 requestSoapMessage = userMessageSoapEnvelopeSpiDelegate.beforeSigningAndEncryption(requestSoapMessage);

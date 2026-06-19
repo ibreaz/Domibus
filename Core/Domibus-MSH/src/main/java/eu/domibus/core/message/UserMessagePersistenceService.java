@@ -13,16 +13,9 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import eu.domibus.telemetry.SpanAttributes;
 import eu.domibus.telemetry.SpanNames;
-import io.opentelemetry.api.GlobalOpenTelemetry;
-import io.opentelemetry.api.OpenTelemetry;
-import io.opentelemetry.api.metrics.LongCounter;
-import io.opentelemetry.api.metrics.LongHistogram;
-import io.opentelemetry.api.metrics.Meter;
+import eu.domibus.telemetry.Spans;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
-import io.opentelemetry.api.trace.Tracer;
-import io.opentelemetry.context.Context;
-import io.opentelemetry.context.Scope;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -67,18 +60,11 @@ public class UserMessagePersistenceService {
     public void saveIncomingMessage(LegConfiguration legConfiguration, UserMessage userMessage, ProcessingType processingType,
                                     List<PartInfo> partInfoList, NotificationStatus notificationStatus, String backendName,
                                     UserMessageRaw userMessageRaw, SignalMessageResult signalMessageResult, Runnable notifyBackend) {
-        final String scopeName = this.getClass().getPackageName();
-        OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();        //new
-
-        Tracer tracer = openTelemetry.getTracer(scopeName);
-
-        Span exampleSpan = tracer.spanBuilder(SpanNames.SAVE_INCOMING_MESSAGE)
-                .setSpanKind(SpanKind.INTERNAL)
-                .setAttribute(SpanAttributes.MESSAGE_ENTITY_ID, userMessage.getEntityId())
-                .setAttribute(SpanAttributes.MESSAGE_PROCESSING_TYPE, processingType.name())
-                .setAttribute(SpanAttributes.MESSAGE_ROLE, MSHRole.RECEIVING.name())
-                .startSpan();
-        try (Scope scope = exampleSpan.makeCurrent()) {
+        Spans.runInSpan(SpanNames.SAVE_INCOMING_MESSAGE, SpanKind.INTERNAL, () -> {
+            Span.current()
+                    .setAttribute(SpanAttributes.MESSAGE_ENTITY_ID, userMessage.getEntityId())
+                    .setAttribute(SpanAttributes.MESSAGE_PROCESSING_TYPE, processingType.name())
+                    .setAttribute(SpanAttributes.MESSAGE_ROLE, MSHRole.RECEIVING.name());
             messagingService.saveUserMessageAndPayloads(userMessage, partInfoList, MSHRole.RECEIVING);
             LOG.putMDC(DomibusLogger.MDC_MESSAGE_ENTITY_ID, String.valueOf(userMessage.getEntityId()));
 
@@ -109,9 +95,7 @@ public class UserMessagePersistenceService {
             new RestoreMDCContextRunnable(notifyBackend).run();
 
             LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_PERSISTED);
-        } finally {
-            exampleSpan.end();
-        }
+        });
     }
 
     private void saveSignalMessage(SignalMessageResult signalMessageResult, UserMessage userMessage) {

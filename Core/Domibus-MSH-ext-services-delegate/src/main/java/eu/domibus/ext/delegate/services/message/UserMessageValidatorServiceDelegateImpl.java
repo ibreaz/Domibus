@@ -8,13 +8,10 @@ import eu.domibus.ext.domain.UserMessageDTO;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.telemetry.SpanNames;
-import io.opentelemetry.api.GlobalOpenTelemetry;
-import io.opentelemetry.api.OpenTelemetry;
+import eu.domibus.telemetry.Spans;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.api.trace.StatusCode;
-import io.opentelemetry.api.trace.Tracer;
-import io.opentelemetry.context.Scope;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -56,12 +53,7 @@ public class UserMessageValidatorServiceDelegateImpl implements UserMessageValid
 
     @Override
     public void validate(eu.domibus.api.usermessage.domain.UserMessage userMessage, PayloadValidationMode validationMode) {
-        final String scopeName = this.getClass().getPackageName();
-        OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();
-
-        Tracer tracer = openTelemetry.getTracer(scopeName);
-        Span exampleSpan = tracer.spanBuilder(SpanNames.VALIDATE_USER_MESSAGE).setSpanKind(SpanKind.INTERNAL).startSpan();
-        try (Scope scope = exampleSpan.makeCurrent()) {
+        Spans.runInSpan(SpanNames.VALIDATE_USER_MESSAGE, SpanKind.INTERNAL, () -> {
             if (!isUserMessageValidatorActive()) {
                 LOG.debug("Validation skipped: validator SPI is not active");
                 return;
@@ -78,10 +70,8 @@ public class UserMessageValidatorServiceDelegateImpl implements UserMessageValid
             }
 
             LOG.debug("Finished validating user message in mode [{}]", mode);
-                exampleSpan.setStatus(StatusCode.OK);
-        } finally {
-            exampleSpan.end();
-        }
+            Span.current().setStatus(StatusCode.OK);
+        });
     }
 
     @Override

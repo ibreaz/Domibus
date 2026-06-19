@@ -25,6 +25,7 @@ import io.opentelemetry.api.metrics.LongHistogram;
 import io.opentelemetry.api.metrics.Meter;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.api.trace.Tracer;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
@@ -110,9 +111,15 @@ public class MSHDispatcher {
                     cacheable).get();
 
             final SOAPMessage result;
-            try {
+            Span httpSpan = tracer.spanBuilder(SpanNames.SEND_SOAP_OVER_HTTP)
+                    .setSpanKind(SpanKind.CLIENT)
+                    .setAttribute(SpanAttributes.RECEIVER_URL, endpoint)
+                    .startSpan();
+            try (Scope httpScope = httpSpan.makeCurrent()) {
                 result = dispatch.invoke(soapMessage);
             } catch (final WebServiceException e) {
+                httpSpan.recordException(e);
+                httpSpan.setStatus(StatusCode.ERROR, e.getMessage());
                 exampleSpan.recordException(e);
                 Exception exception = e;
                 if (e.getCause() instanceof ConnectException) {
@@ -133,6 +140,8 @@ public class MSHDispatcher {
                         .cause(exception)
                         .mshRole(MSHRole.SENDING)
                         .build();
+            } finally {
+                httpSpan.end();
             }
             return result;
         } finally {

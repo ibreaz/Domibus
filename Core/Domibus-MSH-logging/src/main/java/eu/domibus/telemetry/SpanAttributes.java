@@ -48,4 +48,10 @@ public class SpanAttributes {
 
     /** Outcome of a processing step. */
     public static final String PROCESSING_RESULT = "processing.result";
+
+    /** Endpoint URL the message is dispatched to (C3). */
+    public static final String RECEIVER_URL = "receiver.url";
+
+    /** Number of SOAP attachments on the outgoing message. */
+    public static final String MESSAGE_ATTACHMENTS = "message.attachments";
 }

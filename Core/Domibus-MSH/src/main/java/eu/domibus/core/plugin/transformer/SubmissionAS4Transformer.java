@@ -12,12 +12,8 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.plugin.Submission;
 import eu.domibus.telemetry.SpanNames;
-import io.opentelemetry.api.GlobalOpenTelemetry;
-import io.opentelemetry.api.OpenTelemetry;
-import io.opentelemetry.api.trace.Span;
+import eu.domibus.telemetry.Spans;
 import io.opentelemetry.api.trace.SpanKind;
-import io.opentelemetry.api.trace.Tracer;
-import io.opentelemetry.context.Scope;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -74,12 +70,7 @@ public class SubmissionAS4Transformer implements MessageTransformer<Submission> 
     protected BackendMessageValidator backendMessageValidator;
 
     public UserMessage transformFromSubmission(final Submission submission) {
-        final String scopeName = this.getClass().getPackageName();
-        OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();
-        Tracer tracer = openTelemetry.getTracer(scopeName);
-        Span exampleSpan = tracer.spanBuilder(SpanNames.TRANSFORM_SUBMISSION).setSpanKind(SpanKind.INTERNAL).startSpan();
-
-        try (Scope scope = exampleSpan.makeCurrent()) {
+        return Spans.inSpan(SpanNames.TRANSFORM_SUBMISSION, SpanKind.INTERNAL, () -> {
             final UserMessage result = new UserMessage();
             if (StringUtils.isNotBlank(submission.getMpc())) {
                 result.setMpc(mpcDictionaryService.findOrCreateMpc(submission.getMpc()));
@@ -93,9 +84,7 @@ public class SubmissionAS4Transformer implements MessageTransformer<Submission> 
             result.setMshRole(mshRoleEntity);
 
             return result;
-        } finally {
-            exampleSpan.end();
-        }
+        });
     }
 
     private void generateMessageProperties(final Submission submission, final UserMessage result) {

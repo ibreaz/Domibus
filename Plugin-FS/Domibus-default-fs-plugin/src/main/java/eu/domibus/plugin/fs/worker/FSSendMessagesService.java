@@ -174,7 +174,7 @@ public class FSSendMessagesService {
             errorMessage = fsErrorMessageHelper.buildErrorMessage("Error occurred submitting message to Domibus: " + ex.getMessage()).toString();
             LOG.error(errorMessage, ex);
         } catch (RuntimeException | IOException ex) {
-            errorMessage = fsErrorMessageHelper.buildErrorMessage("Error processing file. Skipped it. Error message is: " + ex.getMessage()).toString();
+            errorMessage = fsErrorMessageHelper.buildErrorMessage("Error processing file. Skipped it. Error message is: [" + ex.getClass().getCanonicalName() + "]" + ex.getMessage()).toString();
             LOG.error(errorMessage, ex);
         } finally {
             if (errorMessage != null) {

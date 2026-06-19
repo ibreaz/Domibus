@@ -1,7 +1,15 @@
 package eu.domibus.core.metrics;
 
 import ch.qos.logback.classic.AsyncAppender;
+import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.Appender;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Iterator;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -12,6 +20,8 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 
 public class MonitoringAsyncAppender extends AsyncAppender {
+
+    private static final Logger LOG = LoggerFactory.getLogger(MonitoringAsyncAppender.class);
 
     private final AtomicLong totalAppended = new AtomicLong(0);
     private final AtomicLong softDropped = new AtomicLong(0);
@@ -56,5 +66,33 @@ public class MonitoringAsyncAppender extends AsyncAppender {
 
     public long getBlockingOnQueueFullCount() {
         return blockingOnQueueFull.get();
+    }
+
+    public void logStatistics(boolean useLogger) {
+        String message = "WLDestroy - AsyncAppender [" + getName() + "] statistics: " +
+                "queueSize=[" + getNumberOfElementsInQueue() + "], " +
+                "remainingCapacity=[" + getRemainingCapacity() + "], " +
+                "totalAppended=[" + getTotalAppendedCount() + "], " +
+                "softDropped=[" + getSoftDroppedCount() + "], " +
+                "hardDropped=[" + getHardDroppedCount() + "], " +
+                "blockingOnQueueFull=[" + getBlockingOnQueueFullCount() + "]";
+        if (useLogger) {
+            LOG.info(message);
+        } else {
+            System.out.println(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss,SSS").format(new Date()) + " " + message);
+        }
+    }
+
+    public static MonitoringAsyncAppender findOnRootLogger() {
+        LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();
+        ch.qos.logback.classic.Logger rootLogger = context.getLogger(ch.qos.logback.classic.Logger.ROOT_LOGGER_NAME);
+        Iterator<Appender<ILoggingEvent>> it = rootLogger.iteratorForAppenders();
+        while (it.hasNext()) {
+            Appender<ILoggingEvent> appender = it.next();
+            if (appender instanceof MonitoringAsyncAppender) {
+                return (MonitoringAsyncAppender) appender;
+            }
+        }
+        return null;
     }
 }

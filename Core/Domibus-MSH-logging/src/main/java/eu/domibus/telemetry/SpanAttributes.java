@@ -54,4 +54,10 @@ public class SpanAttributes {
 
     /** Number of SOAP attachments on the outgoing message. */
     public static final String MESSAGE_ATTACHMENTS = "message.attachments";
+
+    /** Conversation id correlating the messages of an exchange. */
+    public static final String CONVERSATION_ID = "conversation.id";
+
+    /** JMS correlation id of the backend request/reply. */
+    public static final String JMS_CORRELATION_ID = "jms.correlationId";
 }

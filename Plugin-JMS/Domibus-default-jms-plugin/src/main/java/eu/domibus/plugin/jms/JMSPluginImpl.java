@@ -24,6 +24,11 @@ import eu.domibus.plugin.handler.MessageSubmitResult;
 import eu.domibus.plugin.jms.property.JmsPluginPropertyManager;
 import eu.domibus.plugin.transformer.MessageRetrievalTransformer;
 import eu.domibus.plugin.transformer.MessageSubmissionTransformer;
+import eu.domibus.telemetry.SpanAttributes;
+import eu.domibus.telemetry.SpanNames;
+import eu.domibus.telemetry.Spans;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanKind;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.jms.core.JmsOperations;
@@ -120,57 +125,67 @@ public class JMSPluginImpl extends AbstractBackendConnector<MapMessage, MapMessa
     @Timer(clazz = JMSPluginImpl.class, value = "receiveMessage")
     @Counter(clazz = JMSPluginImpl.class, value = "receiveMessage")
     public void receiveMessage(final MapMessage map) {
-        try {
-            checkEnabled();
-
-            String messageID = map.getStringProperty(MESSAGE_ID);
-            if (StringUtils.isNotBlank(messageID)) {
-                //trim the empty space
-                messageID = messageExtService.cleanMessageIdentifier(messageID);
-                LOG.putMDC(DomibusLogger.MDC_MESSAGE_ID, messageID);
-            }
-            final String conversationId = map.getStringProperty(CONVERSATION_ID);
-            final String jmsCorrelationID = map.getJMSCorrelationID();
-            LOG.putMDC(JMS_CORRELATION_ID, jmsCorrelationID);
-            final String messageType = map.getStringProperty(JMSMessageConstants.JMS_BACKEND_MESSAGE_TYPE_PROPERTY_KEY);
-            LOG.putMDC(CONVERSATION_ID, conversationId);
-            LOG.businessInfo(DomibusMessageCode.BUS_MSG_RECEIVED_FROM_JMS_IN_QUEUE, messageID, conversationId, jmsCorrelationID);
-
-            QueueContext queueContext = jmsMessageTransformer.getQueueContext(messageID, null, map);
-            LOG.debug("Extracted queue context [{}]", queueContext);
-
-            if (!MESSAGE_TYPE_SUBMIT.equals(messageType)) {
-                String wrongMessageTypeMessage = getWrongMessageTypeErrorMessage(messageID, jmsCorrelationID, messageType);
-                LOG.error(wrongMessageTypeMessage);
-                sendReplyMessage(queueContext, wrongMessageTypeMessage, jmsCorrelationID);
-                return;
-            }
-
-            String errorMessage = null;
-            MessageSubmitResult messageSubmitResult = null;
+        Spans.runInSpan(SpanNames.JMS_PLUGIN_RECEIVE_MESSAGE, SpanKind.CONSUMER, () -> {
+            final Span transaction = Span.current();
             try {
-                //in case the messageID is not sent by the user it will be generated
-                messageSubmitResult = submitMessage(map);
-                messageID = messageSubmitResult.getAs4MessageId();
-                queueContext.setMessageEntityId(messageSubmitResult.getMessageEntityId());
-            } catch (final MessagingProcessingException e) {
-                if (e instanceof DuplicateMessageException) {
-                    LOG.businessError(DUPLICATE_MESSAGEID, messageID);
-                } else {
-                    LOG.businessError(BUS_MSG_RECEIVED_FROM_JMS_IN_QUEUE_FAILED, e);
+                checkEnabled();
+
+                String messageID = map.getStringProperty(MESSAGE_ID);
+                if (StringUtils.isNotBlank(messageID)) {
+                    //trim the empty space
+                    messageID = messageExtService.cleanMessageIdentifier(messageID);
+                    LOG.putMDC(DomibusLogger.MDC_MESSAGE_ID, messageID);
                 }
-                LOG.error("Exception occurred receiving message [{}}], jmsCorrelationID [{}}]", messageID, jmsCorrelationID, e);
-                errorMessage = e.getMessage() + ": Error Code: " + (e.getEbms3ErrorCode() != null ? e.getEbms3ErrorCode().getErrorCodeName() : " not set");
+                final String conversationId = map.getStringProperty(CONVERSATION_ID);
+                final String jmsCorrelationID = map.getJMSCorrelationID();
+                LOG.putMDC(JMS_CORRELATION_ID, jmsCorrelationID);
+                final String messageType = map.getStringProperty(JMSMessageConstants.JMS_BACKEND_MESSAGE_TYPE_PROPERTY_KEY);
+                LOG.putMDC(CONVERSATION_ID, conversationId);
+                LOG.businessInfo(DomibusMessageCode.BUS_MSG_RECEIVED_FROM_JMS_IN_QUEUE, messageID, conversationId, jmsCorrelationID);
+
+                Spans.setIfNotBlank(transaction, SpanAttributes.MESSAGE_ID, messageID);
+                Spans.setIfNotBlank(transaction, SpanAttributes.CONVERSATION_ID, conversationId);
+                Spans.setIfNotBlank(transaction, SpanAttributes.JMS_CORRELATION_ID, jmsCorrelationID);
+
+                QueueContext queueContext = jmsMessageTransformer.getQueueContext(messageID, null, map);
+                LOG.debug("Extracted queue context [{}]", queueContext);
+
+                if (!MESSAGE_TYPE_SUBMIT.equals(messageType)) {
+                    String wrongMessageTypeMessage = getWrongMessageTypeErrorMessage(messageID, jmsCorrelationID, messageType);
+                    LOG.error(wrongMessageTypeMessage);
+                    transaction.setAttribute(SpanAttributes.PROCESSING_RESULT, "WRONG_MESSAGE_TYPE");
+                    sendReplyMessage(queueContext, wrongMessageTypeMessage, jmsCorrelationID);
+                    return;
+                }
+
+                String errorMessage = null;
+                try {
+                    //in case the messageID is not sent by the user it will be generated
+                    final MessageSubmitResult messageSubmitResult = Spans.inSpan(SpanNames.JMS_PLUGIN_SUBMIT_MESSAGE, SpanKind.INTERNAL,
+                            () -> submitMessage(map));
+                    messageID = messageSubmitResult.getAs4MessageId();
+                    queueContext.setMessageEntityId(messageSubmitResult.getMessageEntityId());
+                    transaction.setAttribute(SpanAttributes.MESSAGE_ENTITY_ID, messageSubmitResult.getMessageEntityId());
+                    Spans.setIfNotBlank(transaction, SpanAttributes.MESSAGE_ID, messageID);
+                } catch (final MessagingProcessingException e) {
+                    if (e instanceof DuplicateMessageException) {
+                        LOG.businessError(DUPLICATE_MESSAGEID, messageID);
+                    } else {
+                        LOG.businessError(BUS_MSG_RECEIVED_FROM_JMS_IN_QUEUE_FAILED, e);
+                    }
+                    LOG.error("Exception occurred receiving message [{}}], jmsCorrelationID [{}}]", messageID, jmsCorrelationID, e);
+                    errorMessage = e.getMessage() + ": Error Code: " + (e.getEbms3ErrorCode() != null ? e.getEbms3ErrorCode().getErrorCodeName() : " not set");
+                }
+
+                queueContext.setMessageId(messageID);
+                sendReplyMessage(queueContext, errorMessage, jmsCorrelationID);
+
+                LOG.info("Submitted message with messageId [{}], jmsCorrelationID [{}]", messageID, jmsCorrelationID);
+            } catch (Exception e) {
+                LOG.businessError(BUS_MSG_RECEIVED_FROM_JMS_IN_QUEUE_FAILED, e);
+                throw new DefaultJmsPluginException("Exception occurred while receiving message [" + map + "]", e);
             }
-
-            queueContext.setMessageId(messageID);
-            sendReplyMessage(queueContext, errorMessage, jmsCorrelationID);
-
-            LOG.info("Submitted message with messageId [{}], jmsCorrelationID [{}]", messageID, jmsCorrelationID);
-        } catch (Exception e) {
-            LOG.businessError(BUS_MSG_RECEIVED_FROM_JMS_IN_QUEUE_FAILED, e);
-            throw new DefaultJmsPluginException("Exception occurred while receiving message [" + map + "]", e);
-        }
+        });
     }
 
     protected String getWrongMessageTypeErrorMessage(String messageID, String jmsCorrelationID, String messageType) {
@@ -179,12 +194,15 @@ public class JMSPluginImpl extends AbstractBackendConnector<MapMessage, MapMessa
     }
 
     protected void sendReplyMessage(QueueContext queueContext, final String errorMessage, final String correlationId) {
-        String messageId = queueContext.getMessageId();
-        Long messageEntityId = queueContext.getMessageEntityId();;
-        LOG.info("Sending reply message with message id [{}], message entity id [{}], error message [{}] and correlation id [{}]", messageId, messageEntityId, errorMessage, correlationId);
+        Spans.runInSpan(SpanNames.JMS_PLUGIN_SEND_REPLY, SpanKind.PRODUCER, () -> {
+            String messageId = queueContext.getMessageId();
+            Long messageEntityId = queueContext.getMessageEntityId();
+            Spans.setIfNotBlank(Span.current(), SpanAttributes.JMS_CORRELATION_ID, correlationId);
+            LOG.info("Sending reply message with message id [{}], message entity id [{}], error message [{}] and correlation id [{}]", messageId, messageEntityId, errorMessage, correlationId);
 
-        final JmsMessageDTO jmsMessageDTO = new ReplyMessageCreator(messageId, messageEntityId, errorMessage, correlationId).createMessage();
-        sendJmsMessage(jmsMessageDTO, queueContext, JMSPLUGIN_QUEUE_REPLY, JMSPLUGIN_QUEUE_REPLY_ROUTING);
+            final JmsMessageDTO jmsMessageDTO = new ReplyMessageCreator(messageId, messageEntityId, errorMessage, correlationId).createMessage();
+            sendJmsMessage(jmsMessageDTO, queueContext, JMSPLUGIN_QUEUE_REPLY, JMSPLUGIN_QUEUE_REPLY_ROUTING);
+        });
     }
 
     @Override

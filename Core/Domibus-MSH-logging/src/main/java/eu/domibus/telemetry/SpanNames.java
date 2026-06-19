@@ -20,4 +20,7 @@ public class SpanNames {
     public static final String VERIFY_CERTIFICATES = "verify.certificates";
     public static final String BUILD_SIGN_SOAP_MESSAGE = "build.sign.soapMessage";
     public static final String SEND_SOAP_OVER_HTTP = "dispatch.http.send";
+    public static final String JMS_PLUGIN_RECEIVE_MESSAGE = "process.jms.receiveMessage";
+    public static final String JMS_PLUGIN_SUBMIT_MESSAGE = "process.jms.submitMessage";
+    public static final String JMS_PLUGIN_SEND_REPLY = "process.jms.sendReply";
 }

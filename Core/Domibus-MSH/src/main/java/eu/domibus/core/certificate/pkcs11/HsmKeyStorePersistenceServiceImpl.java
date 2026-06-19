@@ -9,7 +9,6 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.property.encryption.PasswordDecryptionService;
 import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.core.certificate.KeyStorePersistenceServiceImpl;
-import eu.domibus.core.crypto.TruststoreDao;
 import eu.domibus.core.property.DomibusRawPropertyProvider;
 import eu.domibus.core.util.backup.BackupService;
 import eu.domibus.logging.DomibusLogger;
@@ -43,13 +42,12 @@ public class HsmKeyStorePersistenceServiceImpl extends KeyStorePersistenceServic
     private String pin;
 
     public HsmKeyStorePersistenceServiceImpl(CertificateHelper certificateHelper,
-                                             TruststoreDao truststoreDao,
                                              PasswordDecryptionService passwordDecryptionService,
                                              DomainContextProvider domainContextProvider,
                                              DomibusPropertyProvider domibusPropertyProvider,
                                              DomibusRawPropertyProvider domibusRawPropertyProvider,
                                              BackupService backupService) {
-        super(certificateHelper, truststoreDao, passwordDecryptionService, domainContextProvider, domibusPropertyProvider, domibusRawPropertyProvider, backupService);
+        super(certificateHelper, passwordDecryptionService, domainContextProvider, domibusPropertyProvider, domibusRawPropertyProvider, backupService);
     }
 
     public void init() {
@@ -77,15 +75,6 @@ public class HsmKeyStorePersistenceServiceImpl extends KeyStorePersistenceServic
     @Override
     public KeystorePersistenceInfo getKeyStorePersistenceInfo() {
         return new KeyStorePersistenceInfoImpl();
-    }
-
-    @Override
-    public void saveStoreFromDBToDisk(KeystorePersistenceInfo persistenceInfo) {
-        if (persistenceInfo.isReadOnly()) {
-            LOG.warn(WILL_NOT_PERSIST_KEYSTORE_PKCS_11_TO_THE_DISK);
-            return;
-        }
-        super.saveStoreFromDBToDisk(persistenceInfo);
     }
 
     @Override

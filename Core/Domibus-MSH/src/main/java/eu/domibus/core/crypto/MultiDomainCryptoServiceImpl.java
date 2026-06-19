@@ -274,16 +274,8 @@ public class MultiDomainCryptoServiceImpl implements MultiDomainCryptoService {
     }
 
     @Override
-    public void saveStoresFromDBToDisk() {
-        LOG.info("Saving stores from DB to disk");
-        final List<Domain> domains = domainService.getDomains();
-        saveStoresFromDBToDisk(domains);
-        LOG.info("Saved stores from DB to disk");
-    }
-
-    @Override
     public void onDomainAdded(final Domain domain) {
-        saveStoresFromDBToDisk(Arrays.asList(domain));
+        // nothing to do
     }
 
     @Override
@@ -295,11 +287,6 @@ public class MultiDomainCryptoServiceImpl implements MultiDomainCryptoService {
     public void refreshTrustedLists(Domain domain) {
         final DomainCryptoService domainCertificateProvider = getDomainCertificateProvider(domain);
         domainCertificateProvider.refreshTrustedLists();
-    }
-
-    protected void saveStoresFromDBToDisk(List<Domain> domains) {
-        certificateService.saveStoresFromDBToDisk(keystorePersistenceService.getKeyStorePersistenceInfo(), domains);
-        certificateService.saveStoresFromDBToDisk(keystorePersistenceService.getTrustStorePersistenceInfo(), domains);
     }
 
     protected List<ValidationIssue> replaceStore(Domain domain, KeyStoreContentInfo storeInfo, Function<DomainCryptoService, List<ValidationIssue>> storeReplacer) {

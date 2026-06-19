@@ -5,7 +5,6 @@ import eu.domibus.api.cluster.SignalService;
 import eu.domibus.api.model.*;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
-import eu.domibus.api.multitenancy.DomibusTaskExecutor;
 import eu.domibus.api.pki.KeystorePersistenceService;
 import eu.domibus.api.pki.MultiDomainCryptoService;
 import eu.domibus.api.property.encryption.PasswordDecryptionService;
@@ -175,7 +174,6 @@ public class DynamicDiscoveryPModeProviderTest {
                 Mockito.spy(EventService.class),
                 Mockito.spy(CertificateHelper.class),
                 Mockito.spy(KeystorePersistenceService.class),
-                Mockito.spy(DomibusTaskExecutor.class),
                 Mockito.spy(PasswordDecryptionService.class),
                 Mockito.spy(DomainContextProvider.class),
                 Mockito.spy(SecurityUtilImpl.class),

@@ -11,10 +11,7 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.property.encryption.PasswordDecryptionService;
 import eu.domibus.configuration.spi.DomibusConfigurationManagerSpi;
 import eu.domibus.configuration.spi.DomibusResource;
-import eu.domibus.configuration.spi.DomibusResourceType;
 import eu.domibus.core.configuration.DomibusConfigurationManagerSpiProvider;
-import eu.domibus.core.crypto.TruststoreDao;
-import eu.domibus.core.crypto.TruststoreEntity;
 import eu.domibus.core.property.DomibusRawPropertyProvider;
 import eu.domibus.core.spring.DomibusResourceUtil;
 import eu.domibus.core.util.backup.BackupService;
@@ -22,7 +19,6 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -33,7 +29,6 @@ import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
 import java.security.cert.CertificateException;
-import java.util.Arrays;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static eu.domibus.core.crypto.MultiDomainCryptoServiceImpl.*;
@@ -48,8 +43,6 @@ public class KeyStorePersistenceServiceImpl implements KeystorePersistenceServic
 
     protected final CertificateHelper certificateHelper;
 
-    protected final TruststoreDao truststoreDao;
-
     private final PasswordDecryptionService passwordDecryptionService;
 
     private final DomainContextProvider domainContextProvider;
@@ -61,14 +54,12 @@ public class KeyStorePersistenceServiceImpl implements KeystorePersistenceServic
     private final BackupService backupService;
 
     public KeyStorePersistenceServiceImpl(CertificateHelper certificateHelper,
-                                          TruststoreDao truststoreDao,
                                           PasswordDecryptionService passwordDecryptionService,
                                           DomainContextProvider domainContextProvider,
                                           DomibusPropertyProvider domibusPropertyProvider,
                                           DomibusRawPropertyProvider domibusRawPropertyProvider,
                                           BackupService backupService) {
         this.certificateHelper = certificateHelper;
-        this.truststoreDao = truststoreDao;
         this.passwordDecryptionService = passwordDecryptionService;
         this.domainContextProvider = domainContextProvider;
         this.domibusPropertyProvider = domibusPropertyProvider;
@@ -140,56 +131,6 @@ public class KeyStorePersistenceServiceImpl implements KeystorePersistenceServic
     @Override
     public void saveStore(byte[] content, KeystorePersistenceInfo persistenceInfo) {
         doSaveStore(content, persistenceInfo);
-    }
-
-    @Override
-    @Transactional
-    public void saveStoreFromDBToDisk(KeystorePersistenceInfo persistenceInfo) {
-        String storeName = persistenceInfo.getName();
-        String filePath = persistenceInfo.getFileLocation();
-        LOG.info("Saving the store [{}] from database to the configuration repository [{}]", storeName, filePath);
-
-        try {
-            if (filePath == null) {
-                if (persistenceInfo.isOptional()) {
-                    LOG.debug("The store location of [{}] is missing (and optional) so exiting.", storeName);
-                    return;
-                }
-                throw new DomibusCertificateException(String.format("Truststore with type [%s] is missing and is not optional.", storeName));
-            }
-
-            certificateHelper.validateStoreType(persistenceInfo.getType(), filePath);
-
-            TruststoreEntity persisted = truststoreDao.findByNameSafely(storeName);
-            if (persisted == null) {
-                LOG.info("Store [{}] is not found in the DB.", storeName);
-                return;
-            }
-
-            final DomibusConfigurationManagerSpi domibusConfigurationProvider = DomibusConfigurationManagerSpiProvider.getConfigurationProvider();
-            try (final DomibusResource truststoreResource = domibusConfigurationProvider.getResource(filePath, DomibusResourceType.DOMIBUS_TRUSTSTORE)) {
-                if (persisted.getModificationTime().getTime() < truststoreResource.getLastModified().toEpochMilli()) {
-                    LOG.info("The store [{}] on disk [{}] is newer [{}] than the persisted one [{}], so no overwriting.",
-                            storeName, filePath, truststoreResource.getLastModified(), persisted.getModificationTime().getTime());
-                    return;
-                }
-            }
-
-            byte[] contentOnDisk = getStoreContentFromFile(filePath, persistenceInfo.getName());
-            if (!Arrays.equals(persisted.getContent(), contentOnDisk)) {
-                LOG.info("Saving the store [{}] from database to the configuration repository.", storeName);
-                DomibusResource domibusResource = new DomibusResource(persistenceInfo.getName(), persistenceInfo.getName(), filePath, null, new ByteArrayInputStream(persisted.getContent()), null);
-
-                domibusConfigurationProvider.storeResource(domibusResource);
-            } else {
-                LOG.info("The store [{}] on disk has the same content.", storeName);
-            }
-            truststoreDao.delete(persisted);
-            LOG.info("The store [{}] was deleted from the DB.", storeName);
-        } catch (Exception ex) {
-            LOG.error(String.format("The store [%s], whose file location is [%s], could not be persisted! " +
-                    "Please check that the store file is present and the location property is set accordingly.", storeName, filePath), ex);
-        }
     }
 
     private void doSaveStore(byte[] content, KeystorePersistenceInfo persistenceInfo) {

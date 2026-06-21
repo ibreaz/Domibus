@@ -10,6 +10,7 @@ import eu.domibus.core.property.DomibusPropertyResourceHelperImpl;
 import eu.domibus.core.property.GlobalPropertyMetadataManager;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,6 +18,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Locale;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 
@@ -35,6 +37,11 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
 
     @Autowired
     private DomibusPropertyProvider domibusPropertyProvider;
+
+    @BeforeAll
+    public static void setUp() {
+        Locale.setDefault(Locale.ROOT);
+    }
 
     @Test
     public void setProperty_readonly() {
@@ -183,8 +190,8 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
         authWithSuper();
 
         DomibusProperty result = configurationPropertyResourceHelper.getProperty(DOMIBUS_PROXY_HTTP_PORT);
-        Assertions.assertEquals(StringUtils.EMPTY, result.getValue());
-        Assertions.assertEquals(StringUtils.EMPTY, result.getUsedValue());
+        Assertions.assertNull(result.getValue());
+        Assertions.assertNull(result.getUsedValue());
     }
 
     @Disabled

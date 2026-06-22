@@ -71,7 +71,7 @@ public class MonitoringAsyncAppender extends AsyncAppender {
     }
 
     public void logStatistics(boolean useLogger) {
-        String message = "AsyncAppender [" + getName() + "] statistics: " +
+        String message = "MonitoringAsyncAppender [" + getName() + "] statistics: " +
                 "queueSize=[" + getNumberOfElementsInQueue() + "], " +
                 "remainingCapacity=[" + getRemainingCapacity() + "], " +
                 "totalAppended=[" + getTotalAppendedCount() + "], " +

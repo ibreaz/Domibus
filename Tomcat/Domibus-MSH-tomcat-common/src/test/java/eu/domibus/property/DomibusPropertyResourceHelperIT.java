@@ -232,7 +232,7 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
     @Test
     @WithMockUser(username = "admin", roles={"AP_ADMIN"})
     public void createChildProperties_securityProfile_arePersistedAndReadable() {
-        String profileSuffix = "it-created-profile";
+        String profileSuffix = "it-created-profile-readable";
         String enabledPropertyName = DOMIBUS_SECURITY_PROFILE + "." + profileSuffix + "." + DOMIBUS_SECURITY_PROFILE_ENABLED;
         String orderPropertyName = DOMIBUS_SECURITY_PROFILE + "." + profileSuffix + "." + DOMIBUS_SECURITY_PROFILE_ORDER;
         String expressionPropertyName = DOMIBUS_SECURITY_PROFILE + "." + profileSuffix + "." + DOMIBUS_SECURITY_PROFILE_EXPRESSION;
@@ -298,13 +298,14 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
             assertPropertyValuePersistedOnDisk(expressionPropertyName, "profile-expression");
         } finally {
             restoreDefaultDomainPropertiesFile(originalFileContent);
+            reloadDefaultDomainProperties();
         }
     }
 
     @Test
     @WithMockUser(username = "admin", roles={"AP_ADMIN"})
     public void createChildProperties_dispatcherPriority_arePersistedAndReadable() {
-        String ruleName = "it-created-rule";
+        String ruleName = "it-created-rule-readable";
         String servicePropertyName = getDispatcherPriorityPropertyName(ruleName, DOMIBUS_DISPATCHER_PRIORITY_SERVICE);
         String actionPropertyName = getDispatcherPriorityPropertyName(ruleName, DOMIBUS_DISPATCHER_PRIORITY_ACTION);
         String valuePropertyName = getDispatcherPriorityPropertyName(ruleName, DOMIBUS_DISPATCHER_PRIORITY_VALUE);
@@ -362,6 +363,7 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
             assertDispatcherPriorityCreatedProperty(concurrencyPropertyName, DomibusPropertyMetadata.Type.CONCURRENCY, ruleName + "." + DOMIBUS_DISPATCHER_PRIORITY_CONCURRENCY, "2-4");
         } finally {
             restoreDefaultDomainPropertiesFile(originalFileContent);
+            reloadDefaultDomainProperties();
         }
     }
 
@@ -422,7 +424,7 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
     @Test
     @WithMockUser(username = "admin", roles={"AP_ADMIN"})
     public void createChildProperties_securityProfile_materializesAllChildrenForExistingSuffix() {
-        String profileSuffix = "it-created-profile";
+        String profileSuffix = "it-created-profile-materialized";
         String enabledPropertyName = DOMIBUS_SECURITY_PROFILE + "." + profileSuffix + "." + DOMIBUS_SECURITY_PROFILE_ENABLED;
         String orderPropertyName = DOMIBUS_SECURITY_PROFILE + "." + profileSuffix + "." + DOMIBUS_SECURITY_PROFILE_ORDER;
         String expressionPropertyName = DOMIBUS_SECURITY_PROFILE + "." + profileSuffix + "." + DOMIBUS_SECURITY_PROFILE_EXPRESSION;
@@ -471,7 +473,7 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
     @Test
     @WithMockUser(username = "admin", roles={"AP_ADMIN"})
     public void createChildProperties_dispatcherPriority_materializesAllChildrenForExistingSuffix() {
-        String ruleName = "it-created-rule";
+        String ruleName = "it-created-rule-materialized";
         String servicePropertyName = getDispatcherPriorityPropertyName(ruleName, DOMIBUS_DISPATCHER_PRIORITY_SERVICE);
         String actionPropertyName = getDispatcherPriorityPropertyName(ruleName, DOMIBUS_DISPATCHER_PRIORITY_ACTION);
         String valuePropertyName = getDispatcherPriorityPropertyName(ruleName, DOMIBUS_DISPATCHER_PRIORITY_VALUE);
@@ -718,7 +720,8 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
 
     private void assertPropertyValuePersistedOnDisk(String propertyName, String expectedValue) {
         Properties properties = loadDefaultDomainPropertiesFromDisk();
-        Assertions.assertEquals(expectedValue, properties.getProperty(DEFAULT_DOMAIN_PREFIX + propertyName));
+        String actualValue = properties.getProperty(DEFAULT_DOMAIN_PREFIX + propertyName);
+        Assertions.assertEquals(expectedValue, actualValue);
     }
 
     private Properties loadDefaultDomainPropertiesFromDisk() {

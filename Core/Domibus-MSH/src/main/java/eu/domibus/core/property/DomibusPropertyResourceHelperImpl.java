@@ -275,7 +275,7 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
         boolean declaredChildPrototype = StringUtils.isNotBlank(propertyName)
                 && StringUtils.isNotBlank(parentName)
                 && !StringUtils.startsWith(propertyName, parentName + NAME_SEPARATOR)
-                && !COMPOSABLE_SEGMENT_PLACEHOLDER_PATTERN.matcher(propertyName).find();
+                && !composablePropertyMetadataResolver.containsComposableSegmentPlaceholder(propertyName);
         LOG.trace("Declared child prototype check for property [{}] under parent [{}]: [{}].", propertyName, parentName, declaredChildPrototype);
         return declaredChildPrototype;
     }

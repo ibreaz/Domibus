@@ -51,6 +51,7 @@ import org.springframework.transaction.annotation.Transactional;
 import jakarta.persistence.PersistenceException;
 import jakarta.xml.soap.SOAPException;
 import jakarta.xml.soap.SOAPMessage;
+
 import javax.xml.transform.TransformerException;
 import java.io.IOException;
 import java.util.List;
@@ -103,8 +104,6 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
     @Autowired
     protected MessageGroupDao messageGroupDao;
 
-    @Autowired
-    protected UserMessageDefaultService userMessageService;
 
     @Autowired
     protected AS4ReceiptService as4ReceiptService;

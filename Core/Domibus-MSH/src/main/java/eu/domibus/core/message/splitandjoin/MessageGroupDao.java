@@ -11,6 +11,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.dao.support.DataAccessUtils;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.persistence.TypedQuery;
@@ -41,6 +42,12 @@ public class MessageGroupDao extends BasicDao<MessageGroupEntity> {
 
     public MessageGroupEntity findByUserMessageEntityId(Long userMessageEntityId) {
         final TypedQuery<MessageGroupEntity> namedQuery = em.createNamedQuery("MessageGroupEntity.findByUserMessageEntityId", MessageGroupEntity.class);
+        namedQuery.setParameter("USER_MESSAGE_ENTITY_ID", userMessageEntityId);
+        return DataAccessUtils.singleResult(namedQuery.getResultList());
+    }
+
+    public String findGroupIdByUserMessageEntityId(Long userMessageEntityId) {
+        final TypedQuery<String> namedQuery = em.createNamedQuery("MessageGroupEntity.findGroupIdByUserMessageEntityId", String.class);
         namedQuery.setParameter("USER_MESSAGE_ENTITY_ID", userMessageEntityId);
         return DataAccessUtils.singleResult(namedQuery.getResultList());
     }
@@ -76,7 +83,7 @@ public class MessageGroupDao extends BasicDao<MessageGroupEntity> {
 
     @Override
     public void create(MessageGroupEntity messageGroupEntity) {
-        if(messageGroupEntity.getSourceMessage() == null) {
+        if (messageGroupEntity.getSourceMessage() == null) {
             UserMessage um = new UserMessage();
             um.setEntityId(UserMessage.DEFAULT_USER_MESSAGE_ID_PK);
             messageGroupEntity.setSourceMessage(um);
@@ -88,6 +95,14 @@ public class MessageGroupDao extends BasicDao<MessageGroupEntity> {
     public MessageGroupEntity incrementReceivedFragments(String groupId) {
         final MessageGroupEntity groupEntity = findByGroupId(groupId);
         groupEntity.incrementReceivedFragments();
+        update(groupEntity);
+        return groupEntity;
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public MessageGroupEntity incrementSentFragments(String groupId) {
+        final MessageGroupEntity groupEntity = findByGroupId(groupId);
+        groupEntity.incrementSentFragments();
         update(groupEntity);
         return groupEntity;
     }

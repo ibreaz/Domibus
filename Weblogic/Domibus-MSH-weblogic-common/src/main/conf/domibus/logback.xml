@@ -192,8 +192,8 @@
         <appender-ref ref="stdout"/>
     </root>
 
-    <!-- Post-shutdown cleanup: stop the LoggerContext properly to flush async appender queues -->
-    <shutdownHook class="eu.domibus.core.logging.DomibusShutdownHook">
-        <delay>5 seconds</delay>
-    </shutdownHook>
+    <!-- Activate the shutdownHook when using async logging -->
+    <!--    <shutdownHook class="eu.domibus.core.logging.DomibusShutdownHook">-->
+    <!--        <delay>5 seconds</delay>-->
+    <!--    </shutdownHook>-->
 </configuration>

@@ -395,9 +395,11 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
                 continue;
             }
 
-            LOG.debug("Materializing runtime metadata for [{}] using nested properties [{}]", parentMetadata.getName(), nestedProperties);
+            List<String> expandedNestedProperties = expandNestedPropertiesWithDeclaredChildren(parentMetadata, nestedProperties);
 
-            for (String nestedProperty : nestedProperties) {
+            LOG.debug("Materializing runtime metadata for [{}] using nested properties [{}]", parentMetadata.getName(), expandedNestedProperties);
+
+            for (String nestedProperty : expandedNestedProperties) {
                 materializeComposableChildProperty(parentMetadata, nestedProperty);
             }
         }
@@ -427,7 +429,10 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
         }
 
         String nestedProperty = StringUtils.substringAfter(propertyName, parentMetadata.getName() + NAME_SEPARATOR);
-        materializeComposableChildProperty(parentMetadata, nestedProperty);
+        List<String> expandedNestedProperties = expandNestedPropertiesWithDeclaredChildren(parentMetadata, Collections.singletonList(nestedProperty));
+        for (String propertyToMaterialize : expandedNestedProperties) {
+            materializeComposableChildProperty(parentMetadata, propertyToMaterialize);
+        }
     }
 
     /**
@@ -466,6 +471,61 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
                 propertyName, childPrototype.getQualifiedName());
     }
 
+    protected List<String> expandNestedPropertiesWithDeclaredChildren(DomibusPropertyMetadata parentMetadata, List<String> nestedProperties) {
+        if (CollectionUtils.isEmpty(nestedProperties)) {
+            LOG.debug("Returning nested properties unchanged for parent [{}] because the input nested property list is empty.",
+                    parentMetadata == null ? null : parentMetadata.getName());
+            return nestedProperties;
+        }
+
+        List<DomibusPropertyMetadata> declaredChildPrototypes = getDeclaredComposableChildPrototypes(parentMetadata);
+        if (CollectionUtils.isEmpty(declaredChildPrototypes)) {
+            LOG.debug("Returning nested properties unchanged for parent [{}] because no declared child prototypes were found.",
+                    parentMetadata == null ? null : parentMetadata.getName());
+            return nestedProperties;
+        }
+
+        LinkedHashSet<String> expandedNestedProperties = new LinkedHashSet<>(nestedProperties);
+        Set<String> existingSuffixes = nestedProperties.stream()
+                .map(this::getComposableSuffix)
+                .filter(StringUtils::isNotBlank)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+
+        for (String suffix : existingSuffixes) {
+            for (DomibusPropertyMetadata childPrototype : declaredChildPrototypes) {
+                expandedNestedProperties.add(suffix + NAME_SEPARATOR + childPrototype.getName());
+            }
+        }
+
+        LOG.debug("Expanded nested properties for parent [{}] from [{}] to [{}].",
+                parentMetadata.getName(), nestedProperties, expandedNestedProperties);
+        return new ArrayList<>(expandedNestedProperties);
+    }
+
+    protected List<DomibusPropertyMetadata> getDeclaredComposableChildPrototypes(DomibusPropertyMetadata parentMetadata) {
+        return allPropertyMetadataMap.values().stream()
+                .filter(Objects::nonNull)
+                .filter(propertyMetadata -> isDeclaredComposableChildPrototype(parentMetadata, propertyMetadata))
+                .collect(Collectors.toList());
+    }
+
+    protected String getComposableSuffix(String nestedPropertyName) {
+        if (StringUtils.isBlank(nestedPropertyName)) {
+            LOG.trace("Returning null composable suffix because nested property name is blank.");
+            return null;
+        }
+
+        int separatorIndex = nestedPropertyName.indexOf(NAME_SEPARATOR);
+        if (separatorIndex < 0) {
+            LOG.trace("Returning full nested property name [{}] as composable suffix because no separator was found.", nestedPropertyName);
+            return nestedPropertyName;
+        }
+
+        String composableSuffix = nestedPropertyName.substring(0, separatorIndex);
+        LOG.trace("Returning composable suffix [{}] extracted from nested property name [{}].", composableSuffix, nestedPropertyName);
+        return composableSuffix;
+    }
+
     /**
      * Checks whether the metadata map contains at least one declared child prototype for the given
      * composable parent.
@@ -476,9 +536,7 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
             return false;
         }
 
-        boolean hasDeclaredChildPrototypes = allPropertyMetadataMap.values().stream()
-                .filter(Objects::nonNull)
-                .anyMatch(propertyMetadata -> isDeclaredComposableChildPrototype(parentMetadata, propertyMetadata));
+        boolean hasDeclaredChildPrototypes = !getDeclaredComposableChildPrototypes(parentMetadata).isEmpty();
         LOG.trace("Declared composable child prototypes for parent [{}]: [{}].", parentMetadata.getName(), hasDeclaredChildPrototypes);
         return hasDeclaredChildPrototypes;
     }

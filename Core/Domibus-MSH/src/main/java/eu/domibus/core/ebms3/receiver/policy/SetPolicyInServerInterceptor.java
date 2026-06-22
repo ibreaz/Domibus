@@ -2,11 +2,14 @@ package eu.domibus.core.ebms3.receiver.policy;
 
 import eu.domibus.api.ebms3.model.Ebms3Messaging;
 import eu.domibus.api.ebms3.model.Ebms3MessagingWithSecurityProfileMetadata;
+import eu.domibus.api.ebms3.model.Ebms3PartInfo;
+import eu.domibus.api.ebms3.model.Ebms3PayloadInfo;
 import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pmode.PModeConstants;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.security.*;
 import eu.domibus.api.ebms3.model.Ebms3SignalMessage;
 import eu.domibus.api.ebms3.model.Ebms3UserMessage;
@@ -26,11 +29,13 @@ import eu.domibus.core.ebms3.sender.interceptor.CxfInterceptorsConfiguration;
 import eu.domibus.core.message.SoapEnvelopeValidator;
 import eu.domibus.core.message.TestMessageValidator;
 import eu.domibus.core.message.UserMessageErrorCreator;
+import eu.domibus.core.payload.PayloadIdValidator;
 import eu.domibus.core.util.SoapUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import eu.domibus.messaging.MessageConstants;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.io.IOUtils;
 import org.apache.cxf.binding.soap.SoapMessage;
 import org.apache.cxf.interceptor.Fault;
@@ -75,6 +80,7 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
     protected final SoapEnvelopeValidator soapEnvelopeValidator;
     protected final SignaturePartsValidator signaturePartsValidator;
     protected final EncryptionPartsValidator encryptionPartsValidator;
+    protected final PayloadIdValidator payloadIdValidator;
 
     public SetPolicyInServerInterceptor(ServerInMessageLegConfigurationFactory serverInMessageLegConfigurationFactory,
                                         TestMessageValidator testMessageValidator, Ebms3Converter ebms3Converter,
@@ -87,7 +93,8 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
                                         SoapUtil soapUtil,
                                         SoapEnvelopeValidator soapEnvelopeValidator,
                                         SignaturePartsValidator signaturePartsValidator,
-                                        EncryptionPartsValidator encryptionPartsValidator) {
+                                        EncryptionPartsValidator encryptionPartsValidator,
+                                        PayloadIdValidator payloadIdValidator) {
         this.serverInMessageLegConfigurationFactory = serverInMessageLegConfigurationFactory;
         this.testMessageValidator = testMessageValidator;
         this.ebms3Converter = ebms3Converter;
@@ -102,6 +109,7 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
         this.soapEnvelopeValidator = soapEnvelopeValidator;
         this.signaturePartsValidator = signaturePartsValidator;
         this.encryptionPartsValidator = encryptionPartsValidator;
+        this.payloadIdValidator = payloadIdValidator;
     }
 
     @Override
@@ -119,6 +127,7 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
             if (messageId != null) {
                 LOG.putMDC(DomibusLogger.MDC_MESSAGE_ID, messageId);
             }
+            validatePayloadIds(ebms3Messaging);
             //validate Soap Body
             soapEnvelopeValidator.validateIfSoapBodyIsEmpty(soapEnvelopeElement, ebms3Messaging != null ? messageId : "unknown");
 
@@ -217,6 +226,16 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
             LOG.error("EbMS3Exception [{}] caused by incoming message: [{}]", ex, xml);
         } catch (ConverterException | IOException | EbMS3Exception | TransformerException e) {
             LOG.error("Error while getting Soap Envelope", e);
+        }
+    }
+
+    protected void validatePayloadIds(Ebms3Messaging ebms3Messaging) throws EbMS3Exception {
+        if (ebms3Messaging == null || ebms3Messaging.getUserMessage() == null || ebms3Messaging.getUserMessage().getPayloadInfo() == null) {
+            return;
+        }
+        String messageId = getMessageId(ebms3Messaging);
+        for (Ebms3PartInfo partInfo : ebms3Messaging.getUserMessage().getPayloadInfo().getPartInfo()) {
+            payloadIdValidator.validatePayloadId(partInfo.getHref(), messageId, MSHRole.RECEIVING);
         }
     }
 

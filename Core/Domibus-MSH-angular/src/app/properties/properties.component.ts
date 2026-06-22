@@ -262,14 +262,8 @@ export class PropertiesComponent extends mix(BaseListComponent)
     }
 
     try {
-      const createdProperties = await this.propertiesService.createChildProperties(property.name, data as ChildPropertiesCreateModel, this.filter.showDomain);
-      const rowsByName = new Map(this.rows.map(row => [row.name, row]));
-      createdProperties.forEach(createdProperty => {
-        createdProperty.originalValue = createdProperty.value;
-        rowsByName.set(createdProperty.name, createdProperty);
-      });
-      super.rows = Array.from(rowsByName.values());
-      super.count = this.rows.length;
+      await this.propertiesService.createChildProperties(property.name, data as ChildPropertiesCreateModel, this.filter.showDomain);
+      this.filterData();
       this.alertService.success('Successfully added child properties for ' + property.name + '.' + data.suffix);
     } catch (e) {
       this.alertService.exception(`Error trying to add child properties for ${property.name}.`, e);

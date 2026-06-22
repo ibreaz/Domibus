@@ -6,7 +6,6 @@ import eu.domibus.ext.domain.DomibusPropertyMetadataDTO.Usage;
 import eu.domibus.ext.domain.Module;
 import eu.domibus.ext.services.DomibusPropertyExtServiceDelegateAbstract;
 import eu.domibus.plugin.jms.JMSMessageConstants;
-import org.apache.commons.lang3.BooleanUtils;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -121,7 +120,7 @@ public class JmsPluginPropertyManager extends DomibusPropertyExtServiceDelegateA
             createDynamicComposableProperty(SUBMISSION_PROCESSING_TYPE_RULES_PROPERTY),
             new DomibusPropertyMetadataDTO(SUBMISSION_PROCESSING_TYPE_RULE_MPC_PATTERN_TEMPLATE, Type.REGEXP, Module.JMS_PLUGIN, Usage.DOMAIN, true),
             new DomibusPropertyMetadataDTO(SUBMISSION_PROCESSING_TYPE_RULE_PROCESSING_TYPE_TEMPLATE, Type.STRING, Module.JMS_PLUGIN, Usage.DOMAIN, true)
-            );
+    );
 
     @Override
     public Map<String, DomibusPropertyMetadataDTO> getKnownProperties() {
@@ -139,16 +138,16 @@ public class JmsPluginPropertyManager extends DomibusPropertyExtServiceDelegateA
         return "jms-plugin.properties";
     }
 
-        private DomibusPropertyMetadataDTO createDynamicReadOnlyComposableProperty(String propertyName) {
-                DomibusPropertyMetadataDTO propertyMetadata = new DomibusPropertyMetadataDTO(propertyName, Module.JMS_PLUGIN, false, Usage.DOMAIN, false, false, false, true);
-                propertyMetadata.setComposableChildrenPattern(DomibusPropertyMetadataDTO.ComposableChildrenPattern.DYNAMIC);
-                return propertyMetadata;
-        }
+    private DomibusPropertyMetadataDTO createDynamicReadOnlyComposableProperty(String propertyName) {
+        DomibusPropertyMetadataDTO propertyMetadata = new DomibusPropertyMetadataDTO(propertyName, Module.JMS_PLUGIN, false, Usage.DOMAIN, false, false, false, true);
+        propertyMetadata.setComposableChildrenPattern(DomibusPropertyMetadataDTO.ComposableChildrenPattern.DYNAMIC);
+        return propertyMetadata;
+    }
 
-        private DomibusPropertyMetadataDTO createDynamicComposableProperty(String propertyName) {
-                DomibusPropertyMetadataDTO propertyMetadata = new DomibusPropertyMetadataDTO(propertyName, Module.JMS_PLUGIN, false, Usage.DOMAIN, true, false, false, true);
-                propertyMetadata.setComposableChildrenPattern(DomibusPropertyMetadataDTO.ComposableChildrenPattern.DYNAMIC);
-                return propertyMetadata;
-        }
+    private DomibusPropertyMetadataDTO createDynamicComposableProperty(String propertyName) {
+        DomibusPropertyMetadataDTO propertyMetadata = new DomibusPropertyMetadataDTO(propertyName, Module.JMS_PLUGIN, false, Usage.DOMAIN, true, false, false, true);
+        propertyMetadata.setComposableChildrenPattern(DomibusPropertyMetadataDTO.ComposableChildrenPattern.DYNAMIC);
+        return propertyMetadata;
+    }
 
 }

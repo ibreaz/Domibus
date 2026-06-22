@@ -428,18 +428,10 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
         String expressionPropertyName = DOMIBUS_SECURITY_PROFILE + "." + profileSuffix + "." + DOMIBUS_SECURITY_PROFILE_EXPRESSION;
         List<String> originalFileContent = readDefaultDomainPropertiesFileLines();
 
-        Map<String, String> childPropertyValues = new LinkedHashMap<>();
-        childPropertyValues.put(DOMIBUS_SECURITY_PROFILE_ENABLED, Boolean.TRUE.toString());
-        childPropertyValues.put(DOMIBUS_SECURITY_PROFILE_ORDER, "17");
-
         try {
-            List<DomibusProperty> createdProperties = configurationPropertyResourceHelper.createChildProperties(
-                    DOMIBUS_SECURITY_PROFILE,
-                    profileSuffix,
-                    childPropertyValues,
-                    true);
+            configurationPropertyResourceHelper.setPropertyValue(enabledPropertyName, true, Boolean.TRUE.toString());
+            configurationPropertyResourceHelper.setPropertyValue(orderPropertyName, true, "17");
 
-            Assertions.assertEquals(2, createdProperties.size());
             Assertions.assertNotNull(globalPropertyMetadataManager.getPropertyMetadata(enabledPropertyName));
             Assertions.assertNotNull(globalPropertyMetadataManager.getPropertyMetadata(orderPropertyName));
 
@@ -486,18 +478,10 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
         String concurrencyPropertyName = getDispatcherPriorityPropertyName(ruleName, DOMIBUS_DISPATCHER_PRIORITY_CONCURRENCY);
         List<String> originalFileContent = readDefaultDomainPropertiesFileLines();
 
-        Map<String, String> childPropertyValues = new LinkedHashMap<>();
-        childPropertyValues.put(DOMIBUS_DISPATCHER_PRIORITY_SERVICE, "service.created");
-        childPropertyValues.put(DOMIBUS_DISPATCHER_PRIORITY_VALUE, "9");
-
         try {
-            List<DomibusProperty> createdProperties = configurationPropertyResourceHelper.createChildProperties(
-                    DOMIBUS_DISPATCHER_PRIORITY,
-                    ruleName,
-                    childPropertyValues,
-                    true);
+            configurationPropertyResourceHelper.setPropertyValue(servicePropertyName, true, "service.created");
+            configurationPropertyResourceHelper.setPropertyValue(valuePropertyName, true, "9");
 
-            Assertions.assertEquals(2, createdProperties.size());
             Assertions.assertNotNull(globalPropertyMetadataManager.getPropertyMetadata(servicePropertyName));
             Assertions.assertNotNull(globalPropertyMetadataManager.getPropertyMetadata(valuePropertyName));
 

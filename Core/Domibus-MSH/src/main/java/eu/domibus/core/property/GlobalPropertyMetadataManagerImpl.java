@@ -121,6 +121,12 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
     }
 
     protected DomibusPropertyMetadata getResolvedComposableChildProperty(String propertyName, DomibusPropertyMetadata existingMetadata) {
+        if (existingMetadata.getParent() == null && !existingMetadata.isComposable()) {
+            LOG.trace("Skipping composable child resolution for property [{}] because existing metadata [{}] is top-level and not composable.",
+                    propertyName, existingMetadata.getName());
+            return null;
+        }
+
         DomibusPropertyMetadata parentMetadata = getComposablePropertyMetadata(allPropertyMetadataMap, propertyName);
         if (parentMetadata == null) {
             LOG.trace("No composable parent metadata found for property [{}].", propertyName);
@@ -457,7 +463,7 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
      */
     protected void materializeComposableChildProperty(DomibusPropertyMetadata parentMetadata, String nestedProperty) {
         if (StringUtils.isBlank(nestedProperty)) {
-            LOG.debug("Skipping runtime child materialization for parent [{}] because nested property is blank.",
+            LOG.debug("Skipping runtime child materialization for parent [{}] because nested property [{}] is blank.",
                     parentMetadata == null ? null : parentMetadata.getName(), nestedProperty);
             return;
         }

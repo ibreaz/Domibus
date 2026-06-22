@@ -6,6 +6,7 @@ import eu.domibus.api.property.*;
 import eu.domibus.api.security.AuthUtils;
 import eu.domibus.core.rest.validators.DomibusPropertyValueValidator;
 import eu.domibus.core.rest.validators.FieldBlacklistValidator;
+import eu.domibus.ext.services.ComposablePropertyMetadataResolver;
 import org.apache.commons.collections.map.HashedMap;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -58,11 +59,18 @@ public class DomibusPropertyResourceHelperImplTest {
     @Mock
     private FieldBlacklistValidator propertyNameBlacklistValidator;
 
+    @Mock
+    private ComposablePropertyMetadataResolver composablePropertyMetadataResolver;
+
     Map<String, DomibusPropertyMetadata> props1, props2, allProps;
     List<DomibusPropertyMetadata> propertiesMetadataList;
 
     @BeforeEach
     public void setUp() {
+        ComposablePropertyMetadataResolver realComposablePropertyMetadataResolver = new ComposablePropertyMetadataResolver();
+        lenient().when(composablePropertyMetadataResolver.containsComposableSegmentPlaceholder(anyString()))
+            .thenAnswer(invocation -> realComposablePropertyMetadataResolver.containsComposableSegmentPlaceholder(invocation.getArgument(0)));
+
         props1 = Arrays.stream(new DomibusPropertyMetadata[]{
                 new DomibusPropertyMetadata(DOMIBUS_UI_TITLE_NAME, DomibusPropertyMetadata.Usage.DOMAIN, true),
                 new DomibusPropertyMetadata(DOMIBUS_SEND_MESSAGE_MESSAGE_ID_PATTERN, DomibusPropertyMetadata.Usage.DOMAIN, false),

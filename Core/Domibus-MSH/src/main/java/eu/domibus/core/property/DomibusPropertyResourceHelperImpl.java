@@ -5,6 +5,7 @@ import eu.domibus.api.property.*;
 import eu.domibus.api.security.AuthUtils;
 import eu.domibus.core.rest.validators.DomibusPropertyValueValidator;
 import eu.domibus.core.rest.validators.FieldBlacklistValidator;
+import eu.domibus.ext.services.ComposablePropertyMetadataResolver;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.BooleanUtils;
@@ -18,7 +19,6 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.text.DecimalFormat;
 import java.util.*;
-import java.util.regex.Pattern;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -39,8 +39,6 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
 
     public static final String ACCEPTED_CHARACTERS_IN_PROPERTY_NAMES = NAME_SEPARATOR;
 
-    protected static final Pattern COMPOSABLE_SEGMENT_PLACEHOLDER_PATTERN = Pattern.compile("\\[[^\\]]+]");
-
     public static final String PASSWORD_MASK = "";
 
     DecimalFormat decimalFormat = new DecimalFormat("0.#");
@@ -59,6 +57,8 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
 
     private final FieldBlacklistValidator propertyNameBlacklistValidator;
 
+    private final ComposablePropertyMetadataResolver composablePropertyMetadataResolver;
+
     protected Map<SortMapKey, Comparator<DomibusProperty>> sortingComparatorsMap = new HashMap<>();
 
     public DomibusPropertyResourceHelperImpl(DomibusPropertyProvider domibusPropertyProvider,
@@ -67,7 +67,8 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
                                              GlobalPropertyMetadataManager globalPropertyMetadataManager,
                                              DomibusPropertyWriteValidator domibusPropertyWriteValidator,
                                              DomibusPropertyValueValidator domibusPropertyValueValidator,
-                                             FieldBlacklistValidator propertyNameBlacklistValidator) {
+                                             FieldBlacklistValidator propertyNameBlacklistValidator,
+                                             ComposablePropertyMetadataResolver composablePropertyMetadataResolver) {
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.authUtils = authUtils;
         this.domainTaskExecutor = domainTaskExecutor;
@@ -75,6 +76,7 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
         this.domibusPropertyWriteValidator = domibusPropertyWriteValidator;
         this.domibusPropertyValueValidator = domibusPropertyValueValidator;
         this.propertyNameBlacklistValidator = propertyNameBlacklistValidator;
+        this.composablePropertyMetadataResolver = composablePropertyMetadataResolver;
         this.propertyNameBlacklistValidator.init();
 
         initSortMap();
@@ -432,7 +434,7 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
     }
 
     protected boolean containsComposableSegmentPlaceholder(String propertyName) {
-        boolean containsPlaceholder = propertyName != null && COMPOSABLE_SEGMENT_PLACEHOLDER_PATTERN.matcher(propertyName).find();
+        boolean containsPlaceholder = propertyName != null && composablePropertyMetadataResolver.containsComposableSegmentPlaceholder(propertyName);
         LOG.debug("Returning [{}] from containsComposableSegmentPlaceholder for property [{}].", containsPlaceholder, propertyName);
         return containsPlaceholder;
     }

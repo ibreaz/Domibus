@@ -16,17 +16,27 @@ public class ComposablePropertyMetadataResolver {
 
     private static final Pattern COMPOSABLE_SEGMENT_PLACEHOLDER_PATTERN = Pattern.compile("\\[[^\\]]+]");
 
+    /**
+     * Checks whether a concrete property name matches a declared child-property template
+     * that contains one or more composable placeholders such as {@code [ruleName]}.
+     */
     public boolean matchesComposableChildPrototype(String propertyName, String propertyTemplate) {
         return containsComposableSegmentPlaceholder(propertyTemplate)
                 && propertyName.matches(toComposableChildRegex(propertyTemplate));
     }
 
+    /**
+     * Detects whether a property template contains at least one composable placeholder segment.
+     */
     public boolean containsComposableSegmentPlaceholder(String propertyTemplate) {
         boolean containsPlaceholder = COMPOSABLE_SEGMENT_PLACEHOLDER_PATTERN.matcher(propertyTemplate).find();
         LOG.debug("Returning [{}] from containsComposableSegmentPlaceholder for property template [{}].", containsPlaceholder, propertyTemplate);
         return containsPlaceholder;
     }
 
+    /**
+     * Resolves a property first by exact key and then by a matching composable template.
+     */
     public <T> T getMatchingValue(Map<String, T> knownProperties, String propertyName) {
         T exactValue = knownProperties.get(propertyName);
         if (exactValue != null) {
@@ -41,6 +51,9 @@ public class ComposablePropertyMetadataResolver {
         return resolvedValue;
     }
 
+    /**
+     * Returns the first declared template that matches the provided concrete property name.
+     */
     public Optional<String> findMatchingTemplate(Iterable<String> propertyTemplates, String propertyName) {
         for (String propertyTemplate : propertyTemplates) {
             if (matchesComposableChildPrototype(propertyName, propertyTemplate)) {
@@ -52,6 +65,10 @@ public class ComposablePropertyMetadataResolver {
         return Optional.empty();
     }
 
+    /**
+     * Converts a template like {@code wsplugin.push.rules.[ruleName].endpoint} into a regex
+     * that matches concrete child-property names while keeping non-placeholder segments literal.
+     */
     protected String toComposableChildRegex(String propertyTemplate) {
         Matcher matcher = COMPOSABLE_SEGMENT_PLACEHOLDER_PATTERN.matcher(propertyTemplate);
         StringBuilder regex = new StringBuilder();

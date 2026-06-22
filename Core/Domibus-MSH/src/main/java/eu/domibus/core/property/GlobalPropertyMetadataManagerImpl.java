@@ -227,7 +227,7 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
                 .findAny()
                 .orElse(null);
         LOG.trace("Composable parent metadata for property [{}]: [{}].", propertyName,
-            composablePropertyMetadata == null ? null : composablePropertyMetadata.getName());
+                composablePropertyMetadata == null ? null : composablePropertyMetadata.getName());
         return composablePropertyMetadata;
     }
 
@@ -261,7 +261,7 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
                 .findAny()
                 .orElse(null);
         LOG.trace("Prototype child metadata for property [{}] under parent [{}]: [{}].", propertyName, parentMetadata.getName(),
-            prototypeMetadata == null ? null : prototypeMetadata.getName());
+                prototypeMetadata == null ? null : prototypeMetadata.getName());
         return prototypeMetadata;
     }
 
@@ -315,7 +315,7 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
         }
 
         boolean matchesComposablePrototype = manager.getKnownProperties().keySet().stream()
-            .anyMatch(propertyTemplate -> composablePropertyMetadataResolver.matchesComposableChildPrototype(propertyName, propertyTemplate));
+                .anyMatch(propertyTemplate -> composablePropertyMetadataResolver.matchesComposableChildPrototype(propertyName, propertyTemplate));
         LOG.trace("Manager [{}] composable child prototype match for property [{}]: [{}].", manager.getClass().getName(), propertyName, matchesComposablePrototype);
         return matchesComposablePrototype;
     }
@@ -490,20 +490,20 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
     protected boolean isDeclaredComposableChildPrototype(DomibusPropertyMetadata parentMetadata, DomibusPropertyMetadata propertyMetadata) {
         if (propertyMetadata == null) {
             LOG.debug("Returning false from isDeclaredComposableChildPrototype because property metadata is null for parent [{}].",
-                parentMetadata == null ? null : parentMetadata.getName());
+                    parentMetadata == null ? null : parentMetadata.getName());
             return false;
         }
 
         if (propertyMetadata.getParent() != null && StringUtils.equals(propertyMetadata.getParent().getName(), parentMetadata.getName())) {
             LOG.debug("Returning true from isDeclaredComposableChildPrototype because property [{}] is declared as child of parent [{}].",
-                propertyMetadata.getQualifiedName(), parentMetadata.getName());
+                    propertyMetadata.getQualifiedName(), parentMetadata.getName());
             return true;
         }
 
         boolean declaredPrototype = StringUtils.startsWith(propertyMetadata.getQualifiedName(), parentMetadata.getName() + NAME_SEPARATOR)
-            && composablePropertyMetadataResolver.containsComposableSegmentPlaceholder(propertyMetadata.getQualifiedName());
+                && composablePropertyMetadataResolver.containsComposableSegmentPlaceholder(propertyMetadata.getQualifiedName());
         LOG.debug("Returning [{}] from isDeclaredComposableChildPrototype for property [{}] and parent [{}] based on qualified-name dynamic prototype match.",
-            declaredPrototype, propertyMetadata.getQualifiedName(), parentMetadata.getName());
+                declaredPrototype, propertyMetadata.getQualifiedName(), parentMetadata.getName());
         return declaredPrototype;
     }
 

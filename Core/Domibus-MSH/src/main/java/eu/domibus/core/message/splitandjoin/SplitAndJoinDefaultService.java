@@ -54,6 +54,7 @@ import org.apache.cxf.message.MessageImpl;
 import org.apache.http.entity.ContentType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -653,27 +654,21 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
     }
 
     @Override
+    @Retryable(retryFor = {ObjectOptimisticLockingFailureException.class,}, maxAttempts = 3)
     public synchronized void incrementSentFragments(String groupId) {
         LOG.debug("Incrementing the sentFragments count for group [{}]", groupId);
 
-        final MessageGroupEntity groupEntity = messageGroupDao.findByGroupId(groupId);
-        groupEntity.incrementSentFragments();
-        messageGroupDao.update(groupEntity);
+        final MessageGroupEntity groupEntity = messageGroupDao.incrementSentFragments(groupId);
+
         LOG.debug("Sent fragments [{}] out of [{}] for group [{}]", groupEntity.getSentFragments(), groupEntity.getFragmentCount(), groupId);
     }
 
     @Override
+    @Retryable(retryFor = {ObjectOptimisticLockingFailureException.class,}, maxAttempts = 3)
     public synchronized void incrementReceivedFragments(String groupId, String backendName) {
         LOG.debug("Incrementing receivedFragments count for group [{}]", groupId);
 
-        MessageGroupEntity groupEntity;
-        try {
-            groupEntity = messageGroupDao.incrementReceivedFragments(groupId);
-        } catch (ObjectOptimisticLockingFailureException e) {
-            LOG.warn("Incrementing received fragments count for group [{}] failed due to optimistic locking; we'll retry once", groupId, e);
-            groupEntity = messageGroupDao.incrementReceivedFragments(groupId);
-            LOG.info("Successfully incremented received fragments count for group [{}] after retry", groupId);
-        }
+        final MessageGroupEntity groupEntity = messageGroupDao.incrementReceivedFragments(groupId);
 
         LOG.debug("Received fragments [{}] out of expected [{}] for group [{}]", groupEntity.getReceivedFragments(), groupEntity.getFragmentCount(), groupEntity.getGroupId());
 

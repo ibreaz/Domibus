@@ -99,8 +99,8 @@ public class ReliabilityServiceImpl implements ReliabilityService {
                         userMessageLogService.setMessageAsAcknowledged(userMessage, userMessageLog);
 
                         if (userMessage.isMessageFragment()) {
-                            MessageGroupEntity messageGroupEntity = messageGroupDao.findByUserMessageEntityId(userMessage.getEntityId());
-                            splitAndJoinService.incrementSentFragments(messageGroupEntity.getGroupId());
+                            String groupId = messageGroupDao.findGroupIdByUserMessageEntityId(userMessage.getEntityId());
+                            splitAndJoinService.incrementSentFragments(groupId);
                         }
                         break;
                     case WARNING:
@@ -126,8 +126,8 @@ public class ReliabilityServiceImpl implements ReliabilityService {
                 updateRetryLoggingService.messageFailedAndDeleteRawEnvelope(userMessage, userMessageLog);
 
                 if (userMessage.isMessageFragment()) {
-                    MessageGroupEntity messageGroupEntity = messageGroupDao.findByUserMessageEntityId(userMessage.getEntityId());
-                    userMessageService.scheduleSplitAndJoinSendFailed(messageGroupEntity.getGroupId(), String.format("Message fragment [%s] has failed to be sent", userMessage.getMessageId()));
+                    String groupId = messageGroupDao.findGroupIdByUserMessageEntityId(userMessage.getEntityId());
+                    userMessageService.scheduleSplitAndJoinSendFailed(groupId, String.format("Message fragment [%s] has failed to be sent", userMessage.getMessageId()));
                 }
                 break;
         }

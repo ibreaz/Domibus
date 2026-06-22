@@ -39,6 +39,10 @@ export class PropertiesService {
     return res.count > 0 ? res.items[0] : null;
   }
 
+  async getChildrenPropertyMetadata(parentPropertyName: string): Promise<ChildPropertyMetadataModel[]> {
+    return this.http.get<ChildPropertyMetadataModel[]>(PropertiesService.PROPERTIES_URL + '/' + parentPropertyName + '/children').toPromise();
+  }
+
   async getPublicProperty(propName: string): Promise<PropertyModel> {
     const result = await this.http.get<PropertyModel>(PropertiesService.PUBLIC_PROPERTIES_URL + '/' + propName).toPromise();
     return result;
@@ -70,6 +74,16 @@ export class PropertiesService {
       }).toPromise()
   }
 
+  async createChildProperties(parentPropertyName: string,
+                              payload: ChildPropertiesCreateModel,
+                              isDomain: boolean = true): Promise<PropertyModel[]> {
+    await this.validateChildPropertyValues(parentPropertyName, payload);
+
+    const headers = new HttpHeaders({'Content-Type': 'application/json; charset=utf-8', 'force-refresh': 'true'});
+    const options = {params: {isDomain: isDomain.toString()}, headers: headers};
+    return this.http.post<PropertyModel[]>(PropertiesService.PROPERTIES_URL + '/' + parentPropertyName + '/children', payload, options).toPromise();
+  }
+
   async validateValue(prop) {
     const validationEnabled = await this.isPropertyValidationEnabled();
     if (!validationEnabled) {
@@ -83,6 +97,20 @@ export class PropertiesService {
 
     if (!regexp.test(prop.value)) {
       throw new Error(`Value '${prop.value}' for property '${prop.name}' is not of type '${prop.type}'`);
+    }
+  }
+
+  async validateChildPropertyValues(parentPropertyName: string, payload: ChildPropertiesCreateModel) {
+    if (!payload || !payload.properties || !payload.properties.length) {
+      return;
+    }
+
+    for (const property of payload.properties) {
+      await this.validateValue({
+        name: parentPropertyName + '.' + payload.suffix + '.' + property.name,
+        type: property.type,
+        value: property.value,
+      });
     }
   }
 
@@ -128,7 +156,7 @@ export class PropertiesService {
     }
   }
 
-  private async isPropertyValidationEnabled(): Promise<boolean> {
+  async isPropertyValidationEnabled(): Promise<boolean> {
     let enabledProp = await this.getProperty('domibus.property.validation.enabled');
     return enabledProp && enabledProp.value && enabledProp.value.toLowerCase() == 'true';
   }
@@ -163,4 +191,23 @@ export interface PropertyModel {
 export interface PropertyListModel {
   count: number;
   items: PropertyModel[];
+}
+
+export interface ChildPropertyMetadataModel {
+  name: string;
+  type: string;
+  title: string;
+  description: string;
+  encrypted: boolean;
+}
+
+export interface ChildPropertyCreateItemModel {
+  name: string;
+  type: string;
+  value: string;
+}
+
+export interface ChildPropertiesCreateModel {
+  suffix: string;
+  properties: ChildPropertyCreateItemModel[];
 }

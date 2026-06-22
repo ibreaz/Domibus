@@ -22,7 +22,10 @@ import org.springframework.web.bind.annotation.*;
 
 import jakarta.validation.Valid;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -146,5 +149,53 @@ public class DomibusPropertyResource extends BaseResource {
         DomibusProperty prop = domibusPropertyResourceHelper.getProperty(propertyName);
         DomibusPropertyRO convertedProp = domibusPropertyMetadataMapper.propertyApiToPropertyRO(prop);
         return convertedProp;
+    }
+
+    @GetMapping(path = "/{propertyName:.+}/children")
+    public List<ChildPropertyMetadataRO> getChildrenPropertyMetadata(@Valid @PathVariable String propertyName) {
+        return domibusPropertyResourceHelper.getChildrenPropertyMetadata(propertyName).stream()
+                .map(this::toChildPropertyMetadataRO)
+                .collect(Collectors.toList());
+    }
+
+    @PostMapping(path = "/{propertyName:.+}/children")
+    @SkipWhiteListed
+    public List<DomibusPropertyRO> createChildProperties(@Valid @PathVariable String propertyName,
+                                                         @RequestParam(required = false, defaultValue = "true") boolean isDomain,
+                                                         @Valid @RequestBody ChildPropertiesCreateRO request) {
+        Map<String, String> propertyValues = new LinkedHashMap<>();
+        if (request != null && request.getProperties() != null) {
+            for (ChildPropertiesCreateRO.PropertyValueRO propertyValue : request.getProperties()) {
+                propertyValues.put(propertyValue.getName(), StringUtils.defaultString(propertyValue.getValue()));
+            }
+        }
+
+        return domibusPropertyResourceHelper.createChildProperties(propertyName,
+                        request == null ? null : request.getSuffix(),
+                        propertyValues,
+                        isDomain).stream()
+                .map(domibusPropertyMetadataMapper::propertyApiToPropertyRO)
+                .collect(Collectors.toList());
+    }
+
+    protected ChildPropertyMetadataRO toChildPropertyMetadataRO(DomibusPropertyMetadata metadata) {
+        ChildPropertyMetadataRO result = new ChildPropertyMetadataRO();
+        result.setName(metadata.getName());
+        result.setType(metadata.getType());
+        result.setTitle(toTitle(metadata.getChildName()));
+        result.setDescription(metadata.getDescription());
+        result.setEncrypted(metadata.isEncrypted());
+        return result;
+    }
+
+    protected String toTitle(String childName) {
+        if (StringUtils.isBlank(childName)) {
+            return childName;
+        }
+
+        return Arrays.stream(childName.split("[._-]+"))
+                .filter(StringUtils::isNotBlank)
+                .map(token -> StringUtils.capitalize(token.toLowerCase(Locale.ROOT)))
+                .collect(Collectors.joining(" "));
     }
 }

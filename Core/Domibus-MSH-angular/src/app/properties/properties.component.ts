@@ -8,7 +8,12 @@ import {
   ViewChild
 } from '@angular/core';
 import {AlertService} from '../common/alert/alert.service';
-import {PropertiesService, PropertyListModel, PropertyModel} from './support/properties.service';
+import {
+  ChildPropertiesCreateModel,
+  PropertiesService,
+  PropertyListModel,
+  PropertyModel
+} from './support/properties.service';
 import {SecurityService} from '../security/security.service';
 import mix from '../common/mixins/mixin.utils';
 import BaseListComponent from '../common/mixins/base-list.component';
@@ -19,8 +24,8 @@ import {ApplicationContextService} from '../common/application-context.service';
 import {ComponentName} from '../common/component-name-decorator';
 import {DialogsService} from '../common/dialogs/dialogs.service';
 import {
-  AddNestedPropertyDialogComponent
-} from './support/add-nested-property-dialog/add-nested-property-dialog.component';
+  AddChildPropertiesDialogComponent
+} from './support/add-child-properties-dialog/add-child-properties-dialog.component';
 import {ServerSortableListMixin} from '../common/mixins/sortable-list.mixin';
 
 @Component({
@@ -230,34 +235,44 @@ export class PropertiesComponent extends mix(BaseListComponent)
     return row.writable && !row.composable;
   }
 
-  async addNewNestedProperty(property: PropertyModel) {
-    const data = await this.dialogsService.openAndThen(AddNestedPropertyDialogComponent, {data: property});
+  async addChildProperties(property: PropertyModel) {
+    if (!this.propertiesService.regularExpressions.size) {
+      await this.propertiesService.loadPropertyTypes();
+    }
+    const fields = await this.propertiesService.getChildrenPropertyMetadata(property.name);
+    const validationEnabled = await this.propertiesService.isPropertyValidationEnabled();
+    const suffixWhitelistProperty = await this.propertiesService.getProperty('domibus.userInput.whiteList');
+    const data = await this.dialogsService.openAndThen(AddChildPropertiesDialogComponent, {
+      data: {
+        property,
+        fields,
+        regularExpressions: this.propertiesService.regularExpressions,
+        validationEnabled,
+        suffixPattern: suffixWhitelistProperty?.value,
+      }
+    });
     if (!data) {
       return;
     }
-    let propertyName = property.name + '.' + data.propertySuffix;
+
+    const duplicateChildPropertyName = await this.findExistingChildPropertyName(property.name, data.suffix, fields);
+    if (duplicateChildPropertyName) {
+      this.alertService.error('A child property with this suffix already exists: ' + duplicateChildPropertyName);
+      return;
+    }
+
     try {
-      if (await this.propertyExists(propertyName)) {
-        this.alertService.error(`There is already a property with the name ${propertyName}. Please update it instead if this is the intention`);
-        return;
-      }
-
-      const newProp: PropertyModel = JSON.parse(JSON.stringify(property));
-      newProp.name = propertyName;
-      newProp.value = data.propertyValue;
-      newProp.composable = false;
-      newProp.childProperty = true;
-      newProp.parentName = property.name;
-      newProp.childName = data.propertySuffix;
-      await this.propertiesService.updateProperty(newProp, this.filter.showDomain);
-
-      const refreshedProp = await this.propertiesService.getListedProperty(propertyName, this.filter.showDomain);
-      const propertyToAdd = refreshedProp || newProp;
-      propertyToAdd.originalValue = propertyToAdd.value;
-      super.rows = [...this.rows, propertyToAdd];
+      const createdProperties = await this.propertiesService.createChildProperties(property.name, data as ChildPropertiesCreateModel, this.filter.showDomain);
+      const rowsByName = new Map(this.rows.map(row => [row.name, row]));
+      createdProperties.forEach(createdProperty => {
+        createdProperty.originalValue = createdProperty.value;
+        rowsByName.set(createdProperty.name, createdProperty);
+      });
+      super.rows = Array.from(rowsByName.values());
       super.count = this.rows.length;
+      this.alertService.success('Successfully added child properties for ' + property.name + '.' + data.suffix);
     } catch (e) {
-      this.alertService.exception(`Error trying to add a property with the name ${propertyName}.`, e);
+      this.alertService.exception(`Error trying to add child properties for ${property.name}.`, e);
     }
   }
 
@@ -273,6 +288,18 @@ export class PropertiesComponent extends mix(BaseListComponent)
   syncValues(row: PropertyModel) {
     row.value = row.usedValue;
     this.updateProperty(row);
+  }
+
+  private async findExistingChildPropertyName(parentPropertyName: string, suffix: string,
+                                              fields: {name: string}[]): Promise<string | null> {
+    for (const field of fields) {
+      const concretePropertyName = parentPropertyName + '.' + suffix + '.' + field.name;
+      if (await this.propertyExists(concretePropertyName)) {
+        return concretePropertyName;
+      }
+    }
+
+    return null;
   }
 }
 

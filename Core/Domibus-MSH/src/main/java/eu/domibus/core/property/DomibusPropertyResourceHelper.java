@@ -2,8 +2,10 @@ package eu.domibus.core.property;
 
 import eu.domibus.api.property.DomibusProperty;
 import eu.domibus.api.property.DomibusPropertyException;
+import eu.domibus.api.property.DomibusPropertyMetadata;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * @author Ion Perpegel
@@ -36,6 +38,10 @@ public interface DomibusPropertyResourceHelper {
      * @return Metadata and the current value
      */
     DomibusProperty getProperty(String propertyName);
+
+    List<DomibusPropertyMetadata> getChildrenPropertyMetadata(String parentPropertyName);
+
+    List<DomibusProperty> createChildProperties(String parentPropertyName, String suffix, Map<String, String> propertyValues, boolean isDomain);
 
     String getPasswordProperty(String propertyName);
 }

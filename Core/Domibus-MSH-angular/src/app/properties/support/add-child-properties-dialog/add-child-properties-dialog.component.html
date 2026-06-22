@@ -1,0 +1,59 @@
+<h2 mat-dialog-title>Add Child Properties</h2>
+
+<mat-dialog-content style="width: 700px; max-width: 90vw;">
+  <form #editForm="ngForm" (submit)="submitForm()">
+    <mat-card appearance="outlined">
+
+      {{property.name + '.'}}<span style="color: deepskyblue; font-weight: bold;">{{propertySuffix}}</span>
+
+      <div style="margin-top:15px;">
+        <mat-form-field [style.width]="'100%'">
+          <mat-label>Property Suffix</mat-label>
+          <input matInput name="suffix" id="suffix_id" [(ngModel)]="propertySuffix"
+                 [pattern]="suffixPattern"
+                 input-debounce #suffix="ngModel" maxlength="255" required>
+          <mat-hint *ngIf="hasSuffixPattern()">Pattern: {{suffixPattern}}</mat-hint>
+          <span class="help-block" *ngIf="shouldShowErrors(suffix)">
+            <div *ngIf="suffix.errors?.required" style="color:red; font-size: 70%">Property suffix is required.</div>
+            <div *ngIf="suffix.errors?.pattern" style="color:red; font-size: 70%">Suffix contains characters not allowed by server validation.</div>
+          </span>
+        </mat-form-field>
+      </div>
+
+      <div style="margin-top: 15px;" *ngFor="let field of fields; trackBy: trackByFieldName">
+        <mat-form-field [style.width]="'100%'" *ngIf="!isBooleanField(field)">
+          <mat-label>{{field.title}} ({{field.type}})</mat-label>
+          <input matInput [type]="isPasswordField(field) ? 'password' : 'text'"
+                 [name]="'field_' + field.name"
+                 [id]="'field_' + field.name"
+                 [pattern]="getValidationPatternSource(field)"
+                 [(ngModel)]="propertyValues[field.name]"
+                 input-debounce maxlength="255" #fieldModel="ngModel">
+          <mat-hint *ngIf="field.description">{{field.description}}</mat-hint>
+          <mat-hint *ngIf="!field.description">Type: {{field.type}}</mat-hint>
+          <mat-hint *ngIf="hasValidationPattern(field)">Pattern: {{getValidationPatternSource(field)}}</mat-hint>
+          <span class="help-block" *ngIf="shouldShowFieldErrors(fieldModel, field)">
+            <div *ngIf="fieldModel.errors?.maxlength" style="color:red; font-size: 70%">Maximum length is 255 characters.</div>
+            <div *ngIf="!fieldModel.errors?.maxlength && hasInvalidValue(field)" style="color:red; font-size: 70%">Value must match type {{field.type}}.</div>
+          </span>
+        </mat-form-field>
+
+        <mat-form-field [style.width]="'100%'" *ngIf="isBooleanField(field)">
+          <mat-label>{{field.title}} ({{field.type}})</mat-label>
+          <mat-select [name]="'field_' + field.name"
+                      [id]="'field_' + field.name"
+                      [(ngModel)]="propertyValues[field.name]">
+            <mat-option [value]="null">Not set</mat-option>
+            <mat-option value="true">True</mat-option>
+            <mat-option value="false">False</mat-option>
+          </mat-select>
+          <mat-hint *ngIf="field.description">{{field.description}}</mat-hint>
+          <mat-hint *ngIf="!field.description">Type: {{field.type}}</mat-hint>
+        </mat-form-field>
+      </div>
+
+      <popup-edit-footer [parent]="this"></popup-edit-footer>
+
+    </mat-card>
+  </form>
+</mat-dialog-content>

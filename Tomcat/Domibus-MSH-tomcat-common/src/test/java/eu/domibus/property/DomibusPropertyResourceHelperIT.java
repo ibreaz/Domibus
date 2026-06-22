@@ -1,6 +1,9 @@
 package eu.domibus.property;
 
 import eu.domibus.AbstractTomcatTestIT;
+import eu.domibus.api.multitenancy.Domain;
+import eu.domibus.api.multitenancy.DomainContextProvider;
+import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.api.property.DomibusProperty;
 import eu.domibus.api.property.DomibusPropertyException;
 import eu.domibus.api.property.DomibusPropertyMetadata;
@@ -19,6 +22,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.File;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Files;
@@ -52,6 +56,12 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
 
     @Autowired
     private DomibusPropertyProvider domibusPropertyProvider;
+
+    @Autowired
+    private DomibusConfigurationService domibusConfigurationService;
+
+    @Autowired
+    private DomainContextProvider domainContextProvider;
 
     @BeforeAll
     public static void setUp() {
@@ -215,6 +225,98 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
             assertPropertyValuePersistedOnDisk(propertyName, newValue);
         } finally {
             configurationPropertyResourceHelper.setPropertyValue(propertyName, isDomain, originalValue);
+        }
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    public void createChildProperties_securityProfile_arePersistedAndReadable() {
+        String profileSuffix = "it-created-profile";
+        String enabledPropertyName = DOMIBUS_SECURITY_PROFILE + "." + profileSuffix + "." + DOMIBUS_SECURITY_PROFILE_ENABLED;
+        String orderPropertyName = DOMIBUS_SECURITY_PROFILE + "." + profileSuffix + "." + DOMIBUS_SECURITY_PROFILE_ORDER;
+        List<String> originalFileContent = readDefaultDomainPropertiesFileLines();
+
+        Map<String, String> childPropertyValues = new LinkedHashMap<>();
+        childPropertyValues.put(DOMIBUS_SECURITY_PROFILE_ENABLED, Boolean.TRUE.toString());
+        childPropertyValues.put(DOMIBUS_SECURITY_PROFILE_ORDER, "17");
+
+        try {
+            List<DomibusProperty> createdProperties = configurationPropertyResourceHelper.createChildProperties(
+                    DOMIBUS_SECURITY_PROFILE,
+                    profileSuffix,
+                    childPropertyValues,
+                    true);
+
+            Assertions.assertEquals(2, createdProperties.size());
+
+            DomibusProperty enabledProperty = configurationPropertyResourceHelper.getProperty(enabledPropertyName);
+            Assertions.assertEquals(enabledPropertyName, enabledProperty.getMetadata().getName());
+            Assertions.assertEquals(DomibusPropertyMetadata.Type.BOOLEAN.name(), enabledProperty.getMetadata().getType());
+            Assertions.assertEquals(DOMIBUS_SECURITY_PROFILE, enabledProperty.getMetadata().getParentName());
+            Assertions.assertEquals(profileSuffix + "." + DOMIBUS_SECURITY_PROFILE_ENABLED, enabledProperty.getMetadata().getChildName());
+            Assertions.assertEquals(Boolean.TRUE.toString(), enabledProperty.getValue());
+            Assertions.assertEquals(Boolean.TRUE.toString(), enabledProperty.getUsedValue());
+            Assertions.assertEquals(Boolean.TRUE.toString(), domibusPropertyProvider.getProperty(enabledPropertyName));
+            assertPropertyValuePersistedOnDisk(enabledPropertyName, Boolean.TRUE.toString());
+
+            DomibusProperty orderProperty = configurationPropertyResourceHelper.getProperty(orderPropertyName);
+            Assertions.assertEquals(orderPropertyName, orderProperty.getMetadata().getName());
+            Assertions.assertEquals(DomibusPropertyMetadata.Type.NUMERIC.name(), orderProperty.getMetadata().getType());
+            Assertions.assertEquals(DOMIBUS_SECURITY_PROFILE, orderProperty.getMetadata().getParentName());
+            Assertions.assertEquals(profileSuffix + "." + DOMIBUS_SECURITY_PROFILE_ORDER, orderProperty.getMetadata().getChildName());
+            Assertions.assertEquals("17", orderProperty.getValue());
+            Assertions.assertEquals("17", orderProperty.getUsedValue());
+            Assertions.assertEquals("17", domibusPropertyProvider.getProperty(orderPropertyName));
+            assertPropertyValuePersistedOnDisk(orderPropertyName, "17");
+
+            DomibusPropertiesFilter filter = new DomibusPropertiesFilter();
+            filter.setName(profileSuffix);
+            filter.setShowDomain(true);
+
+            List<String> listedPropertyNames = configurationPropertyResourceHelper.getAllProperties(filter).stream()
+                    .map(property -> property.getMetadata().getName())
+                    .toList();
+
+            Assertions.assertTrue(listedPropertyNames.contains(enabledPropertyName));
+            Assertions.assertTrue(listedPropertyNames.contains(orderPropertyName));
+        } finally {
+            restoreDefaultDomainPropertiesFile(originalFileContent);
+        }
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    public void pullRequestPerMpcNestedProperty_isListedAndPersisted() {
+        String mpcName = "itMpc";
+        String propertyName = DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC + "." + mpcName;
+        String propertyValue = "5";
+        List<String> originalFileContent = readDefaultDomainPropertiesFileLines();
+
+        try {
+            configurationPropertyResourceHelper.setPropertyValue(propertyName, true, propertyValue);
+
+            DomibusProperty property = configurationPropertyResourceHelper.getProperty(propertyName);
+            Assertions.assertEquals(propertyName, property.getMetadata().getName());
+            Assertions.assertEquals(DomibusPropertyMetadata.Type.NUMERIC.name(), property.getMetadata().getType());
+            Assertions.assertEquals(DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC, property.getMetadata().getParentName());
+            Assertions.assertEquals(mpcName, property.getMetadata().getChildName());
+            Assertions.assertEquals(propertyValue, property.getValue());
+            Assertions.assertEquals(propertyValue, property.getUsedValue());
+            Assertions.assertEquals(propertyValue, domibusPropertyProvider.getProperty(propertyName));
+            assertPropertyValuePersistedOnDisk(propertyName, propertyValue);
+
+            DomibusPropertiesFilter filter = new DomibusPropertiesFilter();
+            filter.setName(DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC);
+            filter.setShowDomain(true);
+
+            List<String> listedPropertyNames = configurationPropertyResourceHelper.getAllProperties(filter).stream()
+                    .map(domibusProperty -> domibusProperty.getMetadata().getName())
+                    .toList();
+
+            Assertions.assertTrue(listedPropertyNames.contains(DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC));
+            Assertions.assertTrue(listedPropertyNames.contains(propertyName));
+        } finally {
+            restoreDefaultDomainPropertiesFile(originalFileContent);
         }
     }
 
@@ -459,6 +561,31 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
             throw new IllegalStateException("Could not read domain properties from disk", e);
         }
         return properties;
+    }
+
+    private List<String> readDefaultDomainPropertiesFileLines() {
+        try {
+            return Files.readAllLines(getDefaultDomainPropertiesFile().toPath());
+        } catch (IOException e) {
+            throw new IllegalStateException("Could not snapshot domain properties from disk", e);
+        }
+    }
+
+    private void restoreDefaultDomainPropertiesFile(List<String> originalFileContent) {
+        try {
+            Files.write(getDefaultDomainPropertiesFile().toPath(), originalFileContent);
+            Domain currentDomain = domainContextProvider.getCurrentDomainSafely();
+            domibusPropertyProvider.removeProperties(currentDomain);
+            domibusPropertyProvider.loadProperties(currentDomain);
+        } catch (IOException e) {
+            throw new IllegalStateException("Could not restore domain properties on disk", e);
+        }
+    }
+
+    private File getDefaultDomainPropertiesFile() {
+        String configurationFileName = domibusConfigurationService.getConfigurationFileName(domainContextProvider.getCurrentDomainSafely());
+        Path fullName = Paths.get(domibusConfigurationService.getConfigLocation(), configurationFileName);
+        return fullName.toFile();
     }
 
     @Disabled

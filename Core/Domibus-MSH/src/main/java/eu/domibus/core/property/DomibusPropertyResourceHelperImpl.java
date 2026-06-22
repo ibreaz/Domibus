@@ -150,6 +150,73 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
         return domibusProperty;
     }
 
+    @Override
+    public List<DomibusPropertyMetadata> getChildrenPropertyMetadata(String parentPropertyName) {
+        DomibusPropertyMetadata parentMetadata = getValidatedComposableParentMetadata(parentPropertyName);
+
+        List<DomibusPropertyMetadata> childMetadata = globalPropertyMetadataManager.getAllProperties().values().stream()
+                .filter(Objects::nonNull)
+                .filter(DomibusPropertyMetadata::isChildProperty)
+                .filter(propertyMetadata -> StringUtils.equals(parentPropertyName, propertyMetadata.getParentName()))
+                .filter(this::isDeclaredChildPrototype)
+                .sorted(Comparator.comparing(DomibusPropertyMetadata::getName))
+                .collect(Collectors.toList());
+
+        if (CollectionUtils.isEmpty(childMetadata)) {
+            LOG.debug("No declared child metadata found for composable property [{}].", parentPropertyName);
+            throw new DomibusPropertyException("No child property metadata found for composable property: " + parentPropertyName);
+        }
+
+        LOG.debug("Returning [{}] declared child metadata entries for composable property [{}].", childMetadata.size(), parentMetadata.getName());
+        return childMetadata;
+    }
+
+    @Override
+    public List<DomibusProperty> createChildProperties(String parentPropertyName, String suffix, Map<String, String> propertyValues, boolean isDomain) {
+        DomibusPropertyMetadata parentMetadata = getValidatedComposableParentMetadata(parentPropertyName);
+        String normalizedSuffix = StringUtils.trimToNull(suffix);
+        if (normalizedSuffix == null) {
+            LOG.debug("Cannot create nested properties for parent [{}] because suffix is blank.", parentPropertyName);
+            throw new DomibusPropertyException("Nested property suffix cannot be blank for composable property: " + parentPropertyName);
+        }
+        if (propertyValues == null || propertyValues.isEmpty()) {
+            LOG.debug("Cannot create nested properties for parent [{}] and suffix [{}] because no child values were provided.", parentPropertyName, normalizedSuffix);
+            throw new DomibusPropertyException("No nested property values were provided for composable property: " + parentPropertyName);
+        }
+
+        Map<String, DomibusPropertyMetadata> knownChildMetadata = getChildrenPropertyMetadata(parentPropertyName).stream()
+                .collect(Collectors.toMap(DomibusPropertyMetadata::getName, Function.identity()));
+
+        List<Map.Entry<String, String>> propertiesToCreate = new ArrayList<>();
+        for (Map.Entry<String, String> entry : propertyValues.entrySet()) {
+            String childPropertyName = StringUtils.trimToNull(entry.getKey());
+            if (childPropertyName == null) {
+                LOG.debug("Cannot create nested properties for parent [{}] because one child property name is blank.", parentPropertyName);
+                throw new DomibusPropertyException("Nested child property name cannot be blank for composable property: " + parentPropertyName);
+            }
+
+            DomibusPropertyMetadata childMetadata = knownChildMetadata.get(childPropertyName);
+            if (childMetadata == null) {
+                LOG.debug("Cannot create nested property [{}] for parent [{}] because no declared child metadata exists.", childPropertyName, parentPropertyName);
+                throw new DomibusPropertyException("Unknown nested child property: " + childPropertyName + " for composable property: " + parentPropertyName);
+            }
+
+            String concretePropertyName = parentMetadata.getName() + NAME_SEPARATOR + normalizedSuffix + NAME_SEPARATOR + childMetadata.getName();
+            String propertyValue = StringUtils.defaultString(entry.getValue());
+            validatePropertyWrite(concretePropertyName, propertyValue);
+            propertiesToCreate.add(new AbstractMap.SimpleEntry<>(concretePropertyName, propertyValue));
+        }
+
+        List<DomibusProperty> createdProperties = new ArrayList<>();
+        for (Map.Entry<String, String> propertyToCreate : propertiesToCreate) {
+            setPropertyValue(propertyToCreate.getKey(), isDomain, propertyToCreate.getValue());
+            createdProperties.add(getProperty(propertyToCreate.getKey()));
+        }
+
+        LOG.debug("Created [{}] nested properties for parent [{}] and suffix [{}].", createdProperties.size(), parentMetadata.getName(), normalizedSuffix);
+        return createdProperties;
+    }
+
     private void handlePassword(String propertyName, DomibusPropertyMetadata propertyMetadata, DomibusProperty domibusProperty) {
         if (propertyMetadata.getTypeAsEnum() != DomibusPropertyMetadata.Type.PASSWORD) {
             return;
@@ -175,6 +242,38 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
         checkAllowPassword(propertyName, propertyMetadata);
 
         return domibusPropertyProvider.getProperty(propertyName);
+    }
+
+    protected DomibusPropertyMetadata getValidatedComposableParentMetadata(String parentPropertyName) {
+        String normalizedParentPropertyName = StringUtils.trimToNull(parentPropertyName);
+        if (normalizedParentPropertyName == null) {
+            LOG.debug("Cannot resolve composable parent metadata because parent property name is blank.");
+            throw new DomibusPropertyException("Composable parent property name cannot be blank");
+        }
+
+        DomibusPropertyMetadata parentMetadata = globalPropertyMetadataManager.getAllProperties().get(normalizedParentPropertyName);
+        if (parentMetadata == null) {
+            LOG.debug("Cannot resolve composable parent metadata because property [{}] is unknown.", normalizedParentPropertyName);
+            throw new DomibusPropertyException("Unknown composable parent property: " + normalizedParentPropertyName);
+        }
+        if (!parentMetadata.isComposable()) {
+            LOG.debug("Cannot resolve composable parent metadata because property [{}] is not composable.", normalizedParentPropertyName);
+            throw new DomibusPropertyException("Property is not composable: " + normalizedParentPropertyName);
+        }
+
+        LOG.debug("Returning composable parent metadata [{}].", parentMetadata.getName());
+        return parentMetadata;
+    }
+
+    protected boolean isDeclaredChildPrototype(DomibusPropertyMetadata propertyMetadata) {
+        String propertyName = propertyMetadata.getName();
+        String parentName = propertyMetadata.getParentName();
+        boolean declaredChildPrototype = StringUtils.isNotBlank(propertyName)
+                && StringUtils.isNotBlank(parentName)
+                && !StringUtils.startsWith(propertyName, parentName + NAME_SEPARATOR)
+                && !COMPOSABLE_SEGMENT_PLACEHOLDER_PATTERN.matcher(propertyName).find();
+        LOG.trace("Declared child prototype check for property [{}] under parent [{}]: [{}].", propertyName, parentName, declaredChildPrototype);
+        return declaredChildPrototype;
     }
 
     private void checkAllowPassword(String propertyName, DomibusPropertyMetadata propMeta) {

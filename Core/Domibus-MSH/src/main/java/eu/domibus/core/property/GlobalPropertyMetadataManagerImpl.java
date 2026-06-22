@@ -382,13 +382,13 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
      * and already have nested values in the backing property bag.
      */
     protected void materializeComposableRuntimeMetadata() {
-        List<DomibusPropertyMetadata> dynamicComposableParents = allPropertyMetadataMap.values().stream()
+        List<DomibusPropertyMetadata> composableParentsWithDeclaredChildren = allPropertyMetadataMap.values().stream()
                 .filter(Objects::nonNull)
-                .filter(DomibusPropertyMetadata::hasDynamicComposableChildren)
+                .filter(DomibusPropertyMetadata::isComposable)
                 .filter(this::hasDeclaredComposableChildPrototypes)
                 .collect(Collectors.toList());
 
-        for (DomibusPropertyMetadata parentMetadata : dynamicComposableParents) {
+        for (DomibusPropertyMetadata parentMetadata : composableParentsWithDeclaredChildren) {
             List<String> nestedProperties = nestedPropertiesManager.getNestedProperties(parentMetadata);
             if (CollectionUtils.isEmpty(nestedProperties)) {
                 LOG.debug("Skipping runtime materialization for [{}] because no nested properties were found.", parentMetadata.getName());
@@ -414,8 +414,8 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
         }
 
         DomibusPropertyMetadata parentMetadata = getComposablePropertyMetadata(allPropertyMetadataMap, propertyName);
-        if (parentMetadata == null || !parentMetadata.hasDynamicComposableChildren()) {
-            LOG.debug("Skipping on-demand runtime materialization for property [{}] because parent metadata [{}] is missing or not dynamic.",
+        if (parentMetadata == null || !parentMetadata.isComposable()) {
+            LOG.debug("Skipping on-demand runtime materialization for property [{}] because parent metadata [{}] is missing or not composable.",
                     propertyName, parentMetadata == null ? null : parentMetadata.getName());
             return;
         }

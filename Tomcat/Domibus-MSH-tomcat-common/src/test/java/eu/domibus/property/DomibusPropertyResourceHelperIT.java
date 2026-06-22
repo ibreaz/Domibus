@@ -20,9 +20,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.stereotype.Service;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.File;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Files;
@@ -728,34 +728,8 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
         return DOMIBUS_DISPATCHER_PRIORITY + "." + ruleName + "." + suffix;
     }
 
-    private List<String> readDefaultDomainPropertiesFileLines() {
-        try {
-            return Files.readAllLines(getDefaultDomainPropertiesPath(), StandardCharsets.ISO_8859_1);
-        } catch (IOException e) {
-            throw new IllegalStateException("Could not read domain properties file", e);
-        }
-    }
-
-    private void restoreDefaultDomainPropertiesFile(List<String> originalFileContent) {
-        try {
-            Files.write(getDefaultDomainPropertiesPath(), originalFileContent, StandardCharsets.ISO_8859_1);
-        } catch (IOException e) {
-            throw new IllegalStateException("Could not restore domain properties file", e);
-        }
-    }
-
     private void reloadDefaultDomainProperties() {
         domibusPropertyProvider.loadProperties(domainContextProvider.getCurrentDomain());
-    }
-
-    private Path getDefaultDomainPropertiesPath() {
-        URL resource = Thread.currentThread().getContextClassLoader().getResource(DEFAULT_DOMAIN_PROPERTIES_RESOURCE);
-        Assertions.assertNotNull(resource);
-        try {
-            return Paths.get(resource.toURI());
-        } catch (URISyntaxException e) {
-            throw new IllegalStateException("Could not resolve domain properties path", e);
-        }
     }
 
     private void assertPropertyValuePersistedOnDisk(String propertyName, String expectedValue) {

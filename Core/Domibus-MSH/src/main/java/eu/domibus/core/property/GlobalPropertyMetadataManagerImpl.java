@@ -188,6 +188,22 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
         return getComposablePropertyMetadata(getAllProperties(), propertyName);
     }
 
+    @Override
+    public void materializeComposableChildrenForSuffix(String parentPropertyName, String suffix) {
+        String normalizedParentPropertyName = StringUtils.trimToNull(parentPropertyName);
+        String normalizedSuffix = StringUtils.trimToNull(suffix);
+        if (normalizedParentPropertyName == null || normalizedSuffix == null) {
+            LOG.debug("Skipping explicit child metadata materialization because parent [{}] or suffix [{}] is blank.",
+                    parentPropertyName, suffix);
+            return;
+        }
+
+        String materializationAnchorProperty = normalizedParentPropertyName + NAME_SEPARATOR + normalizedSuffix;
+        LOG.debug("Materializing explicit child metadata for parent [{}] and suffix [{}] using anchor property [{}].",
+                normalizedParentPropertyName, normalizedSuffix, materializationAnchorProperty);
+        materializeComposableRuntimeMetadataFor(materializationAnchorProperty);
+    }
+
     protected boolean hasProperty(Map<String, DomibusPropertyMetadata> map, String propertyName) {
         return map.containsKey(propertyName)
                 || hasComposableProperty(map, propertyName);

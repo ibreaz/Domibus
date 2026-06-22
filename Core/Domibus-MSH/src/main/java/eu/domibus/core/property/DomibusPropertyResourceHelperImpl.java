@@ -187,6 +187,8 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
         Map<String, DomibusPropertyMetadata> knownChildMetadata = getChildrenPropertyMetadata(parentPropertyName).stream()
                 .collect(Collectors.toMap(DomibusPropertyMetadata::getName, Function.identity()));
 
+        globalPropertyMetadataManager.materializeComposableChildrenForSuffix(parentMetadata.getName(), normalizedSuffix);
+
         List<Map.Entry<String, String>> propertiesToCreate = new ArrayList<>();
         for (Map.Entry<String, String> entry : propertyValues.entrySet()) {
             String childPropertyName = StringUtils.trimToNull(entry.getKey());

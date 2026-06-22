@@ -49,4 +49,13 @@ public interface GlobalPropertyMetadataManager {
      * @return the source metadata, if composable; otherwise null
      */
     DomibusPropertyMetadata getComposableProperty(String propertyName);
+
+    /**
+     * Materializes concrete child metadata entries for all declared children of a composable parent
+     * and the provided runtime suffix, even before any values exist for those children.
+     *
+     * @param parentPropertyName the composable parent property name
+     * @param suffix the concrete runtime suffix
+     */
+    void materializeComposableChildrenForSuffix(String parentPropertyName, String suffix);
 }

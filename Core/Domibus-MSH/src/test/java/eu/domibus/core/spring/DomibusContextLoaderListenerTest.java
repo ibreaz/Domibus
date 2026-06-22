@@ -61,6 +61,9 @@ public class DomibusContextLoaderListenerTest {
 
             LoggerFactory.getILoggerFactory();
             result = loggerContext;
+
+            loggerContext.getObject("SHUTDOWN_HOOK");
+            result = null;
         }};
 
         domibusContextLoaderListener.contextDestroyed(servletContextEvent);
@@ -77,8 +80,10 @@ public class DomibusContextLoaderListenerTest {
             domibusLogger.warn(WarningUtil.warnOutput("Domibus is stopping."));
             times = 1;
 
-            domibusLogger.info("Stop ch.qos.logback.classic.LoggerContext");
+            domibusLogger.info("Stopping ch.qos.logback.classic.LoggerContext");
             times = 1;
+
+            loggerContext.getObject("SHUTDOWN_HOOK");
 
             loggerContext.stop();
             times = 1;
@@ -136,7 +141,7 @@ public class DomibusContextLoaderListenerTest {
             domibusLogger.warn(WarningUtil.warnOutput("Domibus is stopping."));
             times = 1;
 
-            domibusLogger.info("Stop ch.qos.logback.classic.LoggerContext");
+            domibusLogger.info("Stopping ch.qos.logback.classic.LoggerContext");
             times = 1;
 
             loggerContext.stop();

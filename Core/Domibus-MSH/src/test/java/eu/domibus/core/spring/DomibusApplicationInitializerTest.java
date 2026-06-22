@@ -65,7 +65,7 @@ public class DomibusApplicationInitializerTest {
             domibusConfigLocationProvider.getDomibusConfigLocation(servletContext);
             result = domibusConfigLocation;
 
-            domibusApplicationInitializer.configureLogging(domibusConfigLocation);
+            domibusApplicationInitializer.configureLogging(servletContext, domibusConfigLocation);
             domibusApplicationInitializer.configureMetrics(servletContext);
 
             new AnnotationConfigWebApplicationContext();
@@ -127,7 +127,7 @@ public class DomibusApplicationInitializerTest {
             domibusConfigLocationProvider.getDomibusConfigLocation(servletContext);
             result = domibusConfigLocation;
 
-            domibusApplicationInitializer.configureLogging(Paths.get(domibusConfigLocation).normalize().toString());
+            domibusApplicationInitializer.configureLogging(servletContext, Paths.get(domibusConfigLocation).normalize().toString());
 
             new AnnotationConfigWebApplicationContext();
             result = annotationConfigWebApplicationContext;
@@ -186,10 +186,11 @@ public class DomibusApplicationInitializerTest {
     }
 
     @Test
-    public void configureLogging(@Mocked LogbackLoggingConfigurator logbackLoggingConfigurator) {
+    public void configureLogging(@Mocked LogbackLoggingConfigurator logbackLoggingConfigurator,
+                                   @Mocked ServletContext servletContext) {
         String domibusConfigLocation = "/home/domibus";
 
-        domibusApplicationInitializer.configureLogging(domibusConfigLocation);
+        domibusApplicationInitializer.configureLogging(servletContext, domibusConfigLocation);
 
         new Verifications() {{
             new LogbackLoggingConfigurator(domibusConfigLocation);

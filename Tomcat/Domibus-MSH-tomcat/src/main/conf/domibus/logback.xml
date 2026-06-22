@@ -41,6 +41,7 @@
         </encoder>
     </appender>
     <!--    Async logging: uncomment this-->
+    <!--    For monitoring the async appender, use eu.domibus.core.metrics.MonitoringAsyncAppender instead of ch.qos.logback.classic.AsyncAppender -->
     <!--    <appender name="DEFAULT-ASYNC-FILE" class="ch.qos.logback.classic.AsyncAppender">-->
     <!--        <queueSize>3000</queueSize>-->
     <!--        <discardingThreshold>0</discardingThreshold>-->
@@ -192,4 +193,9 @@
         <appender-ref ref="error_file"/>
         <appender-ref ref="stdout"/>
     </root>
+
+    <!-- Post-shutdown cleanup: stop the LoggerContext properly to flush async appender queues -->
+    <shutdownHook class="eu.domibus.core.logging.DomibusShutdownHook">
+        <delay>5 seconds</delay>
+    </shutdownHook>
 </configuration>

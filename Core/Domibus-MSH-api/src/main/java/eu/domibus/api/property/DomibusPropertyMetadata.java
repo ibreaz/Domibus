@@ -58,7 +58,7 @@ public class DomibusPropertyMetadata {
      */
     private boolean isComposable;
 
-    private ComposableChildrenPattern composableChildrenPattern = ComposableChildrenPattern.STATIC;
+    private ComposableChildrenPattern composableChildrenPattern = ComposableChildrenPattern.DIRECT_CHILDREN;
 
     /**
      * For domain properties(which also means super properties), this flag specifies whether the value is read
@@ -161,7 +161,7 @@ public class DomibusPropertyMetadata {
         this.module = module;
         this.encrypted = encrypted;
         this.isComposable = isComposable;
-        this.composableChildrenPattern = ComposableChildrenPattern.STATIC;
+        this.composableChildrenPattern = ComposableChildrenPattern.DIRECT_CHILDREN;
     }
 
     public DomibusPropertyMetadata(String name, Type type, DomibusPropertyMetadata parent) {
@@ -279,11 +279,7 @@ public class DomibusPropertyMetadata {
     }
 
     public void setComposableChildrenPattern(ComposableChildrenPattern composableChildrenPattern) {
-        this.composableChildrenPattern = composableChildrenPattern == null ? ComposableChildrenPattern.STATIC : composableChildrenPattern;
-    }
-
-    public boolean hasDynamicComposableChildren() {
-        return isComposable && composableChildrenPattern == ComposableChildrenPattern.DYNAMIC;
+        this.composableChildrenPattern = composableChildrenPattern == null ? ComposableChildrenPattern.DIRECT_CHILDREN : composableChildrenPattern;
     }
 
     public boolean isWithFallback() {
@@ -424,9 +420,22 @@ public class DomibusPropertyMetadata {
                 .toString();
     }
 
+    /**
+     * Declares the exact shape of the concrete child properties that can exist below a composable parent.
+     */
     public enum ComposableChildrenPattern {
-        STATIC,
-        DYNAMIC
+        /**
+         * Concrete properties have the form {@code parent.child}.
+         */
+        DIRECT_CHILDREN,
+        /**
+         * Declared metadata prototype has the form {@code parent.[key].child}, where {@code [key]} is a placeholder segment.
+         */
+        TEMPLATE_KEYED_CHILDREN,
+        /**
+         * Declared metadata prototype has the form {@code parent.[placeholder]}, with a placeholder directly in the leaf position.
+         */
+        DIRECT_LEAF_TEMPLATE
     }
 
     /**

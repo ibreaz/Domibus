@@ -75,15 +75,15 @@ public class CorePropertyMetadataManagerImplTest {
     public void getKnownProperties_dynamicDirectLeafTemplates() {
         Map<String, DomibusPropertyMetadata> props = corePropertyMetadataManager.getKnownProperties();
 
-        Assertions.assertEquals(DomibusPropertyMetadata.ComposableChildrenPattern.DYNAMIC,
+        Assertions.assertEquals(DomibusPropertyMetadata.ComposableChildrenPattern.DIRECT_LEAF_TEMPLATE,
                 props.get(DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC).getComposableChildrenPattern());
         Assertions.assertTrue(props.containsKey(DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC + ".[mpcName]"));
 
-        Assertions.assertEquals(DomibusPropertyMetadata.ComposableChildrenPattern.DYNAMIC,
+        Assertions.assertEquals(DomibusPropertyMetadata.ComposableChildrenPattern.DIRECT_LEAF_TEMPLATE,
                 props.get(DOMIBUS_PROPERTY_VAULT_PROPERTY).getComposableChildrenPattern());
         Assertions.assertTrue(props.containsKey(DOMIBUS_PROPERTY_VAULT_PROPERTY + ".[propertyKey]"));
 
-        Assertions.assertEquals(DomibusPropertyMetadata.ComposableChildrenPattern.DYNAMIC,
+        Assertions.assertEquals(DomibusPropertyMetadata.ComposableChildrenPattern.DIRECT_LEAF_TEMPLATE,
                 props.get(DOMIBUS_PROPERTY_VAULT_CREDENTIALS).getComposableChildrenPattern());
         Assertions.assertTrue(props.containsKey(DOMIBUS_PROPERTY_VAULT_CREDENTIALS + ".[credentialKey]"));
     }

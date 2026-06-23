@@ -4,6 +4,9 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import org.slf4j.Logger;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
@@ -21,8 +24,7 @@ public class ComposablePropertyMetadataResolver {
      * that contains one or more composable placeholders such as {@code [ruleName]}.
      */
     public boolean matchesComposableChildPrototype(String propertyName, String propertyTemplate) {
-        return containsComposableSegmentPlaceholder(propertyTemplate)
-                && propertyName.matches(toComposableChildRegex(propertyTemplate));
+        return getTemplateSpecificity(propertyName, propertyTemplate) >= 0;
     }
 
     /**
@@ -52,17 +54,74 @@ public class ComposablePropertyMetadataResolver {
     }
 
     /**
-     * Returns the first declared template that matches the provided concrete property name.
+     * Returns the most specific declared template that matches the provided concrete property name.
      */
     public Optional<String> findMatchingTemplate(Iterable<String> propertyTemplates, String propertyName) {
+        List<String> matchingTemplates = new ArrayList<>();
         for (String propertyTemplate : propertyTemplates) {
             if (matchesComposableChildPrototype(propertyName, propertyTemplate)) {
-                LOG.debug("Returning matching template [{}] for property [{}].", propertyTemplate, propertyName);
-                return Optional.of(propertyTemplate);
+                matchingTemplates.add(propertyTemplate);
             }
         }
-        LOG.debug("Returning empty matching template for property [{}].", propertyName);
-        return Optional.empty();
+
+        if (matchingTemplates.isEmpty()) {
+            LOG.debug("Returning empty matching template for property [{}].", propertyName);
+            return Optional.empty();
+        }
+
+        matchingTemplates.sort(Comparator
+                .comparingInt((String propertyTemplate) -> getTemplateSpecificity(propertyName, propertyTemplate))
+                .reversed()
+                .thenComparingInt(String::length)
+                .reversed());
+
+        String bestMatch = matchingTemplates.get(0);
+        if (matchingTemplates.size() > 1) {
+            String secondBestMatch = matchingTemplates.get(1);
+            int bestSpecificity = getTemplateSpecificity(propertyName, bestMatch);
+            int secondBestSpecificity = getTemplateSpecificity(propertyName, secondBestMatch);
+            if (bestSpecificity == secondBestSpecificity && bestMatch.length() == secondBestMatch.length()) {
+                throw new IllegalStateException("Ambiguous composable property templates [" + bestMatch + "] and ["
+                        + secondBestMatch + "] for property [" + propertyName + "]");
+            }
+        }
+
+        LOG.debug("Returning best matching template [{}] for property [{}].", bestMatch, propertyName);
+        return Optional.of(bestMatch);
+    }
+
+    protected int getTemplateSpecificity(String propertyName, String propertyTemplate) {
+        if (!containsComposableSegmentPlaceholder(propertyTemplate)) {
+            return -1;
+        }
+
+        String[] propertySegments = propertyName.split("\\.");
+        String[] templateSegments = propertyTemplate.split("\\.");
+        if (propertySegments.length != templateSegments.length) {
+            return -1;
+        }
+
+        int literalSegments = 0;
+        for (int index = 0; index < templateSegments.length; index++) {
+            String templateSegment = templateSegments[index];
+            String propertySegment = propertySegments[index];
+
+            if (isComposablePlaceholderSegment(templateSegment)) {
+                continue;
+            }
+
+            if (!templateSegment.equals(propertySegment)) {
+                return -1;
+            }
+
+            literalSegments++;
+        }
+
+        return literalSegments;
+    }
+
+    protected boolean isComposablePlaceholderSegment(String templateSegment) {
+        return COMPOSABLE_SEGMENT_PLACEHOLDER_PATTERN.matcher(templateSegment).matches();
     }
 
     /**

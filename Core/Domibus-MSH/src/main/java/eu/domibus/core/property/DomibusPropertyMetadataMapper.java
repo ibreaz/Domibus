@@ -33,21 +33,21 @@ public interface DomibusPropertyMetadataMapper {
 
     default DomibusPropertyRO.ComposableChildrenPattern composableChildrenPatternToPropertyRO(DomibusPropertyMetadata.ComposableChildrenPattern source) {
         if (source == null) {
-            return DomibusPropertyRO.ComposableChildrenPattern.STATIC;
+            return DomibusPropertyRO.ComposableChildrenPattern.DIRECT_CHILDREN;
         }
         return DomibusPropertyRO.ComposableChildrenPattern.valueOf(source.name());
     }
 
     default DomibusPropertyMetadataDTO.ComposableChildrenPattern composableChildrenPatternToPropertyMetadataDTO(DomibusPropertyMetadata.ComposableChildrenPattern source) {
         if (source == null) {
-            return DomibusPropertyMetadataDTO.ComposableChildrenPattern.STATIC;
+            return DomibusPropertyMetadataDTO.ComposableChildrenPattern.DIRECT_CHILDREN;
         }
         return DomibusPropertyMetadataDTO.ComposableChildrenPattern.valueOf(source.name());
     }
 
     default DomibusPropertyMetadata.ComposableChildrenPattern propertyMetadataDTOComposableChildrenPatternToPropertyMetadata(DomibusPropertyMetadataDTO.ComposableChildrenPattern source) {
         if (source == null) {
-            return DomibusPropertyMetadata.ComposableChildrenPattern.STATIC;
+            return DomibusPropertyMetadata.ComposableChildrenPattern.DIRECT_CHILDREN;
         }
         return DomibusPropertyMetadata.ComposableChildrenPattern.valueOf(source.name());
     }

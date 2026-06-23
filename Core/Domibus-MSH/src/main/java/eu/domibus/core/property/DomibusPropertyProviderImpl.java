@@ -19,7 +19,6 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.MutablePropertySources;
 import org.springframework.stereotype.Service;
-import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -66,8 +65,6 @@ public class DomibusPropertyProviderImpl implements DomibusPropertyProvider {
 
     private final DomibusPropertyWriteValidator domibusPropertyWriteValidator;
 
-    private final AnnotationConfigWebApplicationContext rootContext;
-
     private final DomibusConfigurationService domibusConfigurationService;
 
     private final DomibusLocalCacheService domibusLocalCacheService;
@@ -81,7 +78,6 @@ public class DomibusPropertyProviderImpl implements DomibusPropertyProvider {
                                        PasswordDecryptionService passwordDecryptionService,
                                        @Lazy PasswordEncryptionService passwordEncryptionService,
                                        DomibusPropertyWriteValidator domibusPropertyWriteValidator,
-                                       AnnotationConfigWebApplicationContext rootContext,
                                        DomibusConfigurationService domibusConfigurationService,
                                        DomibusLocalCacheService domibusLocalCacheService) {
         this.globalPropertyMetadataManager = globalPropertyMetadataManager;
@@ -93,7 +89,6 @@ public class DomibusPropertyProviderImpl implements DomibusPropertyProvider {
         this.passwordDecryptionService = passwordDecryptionService;
         this.passwordEncryptionService = passwordEncryptionService;
         this.domibusPropertyWriteValidator = domibusPropertyWriteValidator;
-        this.rootContext = rootContext;
         this.domibusConfigurationService = domibusConfigurationService;
         this.domibusLocalCacheService = domibusLocalCacheService;
     }
@@ -232,8 +227,7 @@ public class DomibusPropertyProviderImpl implements DomibusPropertyProvider {
             LOG.info("Exiting loading properties file for domain [{}] as properties file path is empty.", domain);
             return;
         }
-        ConfigurableEnvironment configurableEnvironment = rootContext.getEnvironment();
-        MutablePropertySources propertySources = configurableEnvironment.getPropertySources();
+        MutablePropertySources propertySources = environment.getPropertySources();
 
         String configFile = domibusConfigurationService.getConfigLocation() + File.separator + propertiesFilePath;
         LOG.debug("Loading properties file for domain [{}]: [{}]...", domain, configFile);
@@ -249,6 +243,8 @@ public class DomibusPropertyProviderImpl implements DomibusPropertyProvider {
 
         //need this eviction since the load properties puts an empty value to domain title
         domibusLocalCacheService.evict(DomibusLocalCacheService.DOMIBUS_PROPERTY_CACHE, propertyProviderHelper.getCacheKeyValue(domain, globalPropertyMetadataManager.getPropertyMetadata(DOMAIN_TITLE)));
+        globalPropertyMetadataManager.refreshMetadata();
+        domibusLocalCacheService.clearCache(DomibusLocalCacheService.DOMIBUS_PROPERTY_METADATA_CACHE);
         domain.setName(getDomainTitle(domain));
     }
 
@@ -263,13 +259,14 @@ public class DomibusPropertyProviderImpl implements DomibusPropertyProvider {
             LOG.info("Exiting removing for domain [{}] as properties file path is empty.", domain);
             return;
         }
-        ConfigurableEnvironment configurableEnvironment = rootContext.getEnvironment();
-        MutablePropertySources propertySources = configurableEnvironment.getPropertySources();
+        MutablePropertySources propertySources = environment.getPropertySources();
         String configFile = domibusConfigurationService.getConfigLocation() + File.separator + propertiesFilePath;
         LOG.debug("Removing properties file for domain [{}]: [{}].", domain, configFile);
         String propertySourceName = getSourceName(configFile);
         propertySources.remove(propertySourceName);
+        globalPropertyMetadataManager.refreshMetadata();
         domibusLocalCacheService.clearCache(DomibusLocalCacheService.DOMIBUS_PROPERTY_CACHE);
+        domibusLocalCacheService.clearCache(DomibusLocalCacheService.DOMIBUS_PROPERTY_METADATA_CACHE);
     }
 
     @Override

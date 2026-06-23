@@ -1,7 +1,9 @@
 package eu.domibus.plugin.jms.property;
 
 import eu.domibus.api.property.DomibusPropertyException;
+import eu.domibus.api.property.DomibusPropertyMetadata;
 import eu.domibus.core.property.DefaultDomibusConfigurationService;
+import eu.domibus.core.property.GlobalPropertyMetadataManager;
 import eu.domibus.core.property.PropertyChangeManager;
 import eu.domibus.ext.domain.DomainDTO;
 import eu.domibus.ext.services.DomainContextExtService;
@@ -15,6 +17,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.List;
+import java.util.Map;
 
 import static eu.domibus.core.property.PropertyChangeManager.PROPERTY_VALUE_DELIMITER;
 import static org.hamcrest.MatcherAssert.assertThat;
@@ -36,6 +39,9 @@ class JmsPluginPropertyManagerWriteIT extends AbstractJMSPluginTestIT {
 
     @Autowired
     DomainContextExtService domainContextExtService;
+
+    @Autowired
+    GlobalPropertyMetadataManager globalPropertyMetadataManager;
 
     @Test
     void testKnownDynamicPropertyValue() throws IOException {
@@ -95,6 +101,35 @@ class JmsPluginPropertyManagerWriteIT extends AbstractJMSPluginTestIT {
         Assertions.assertEquals(updatedValue, persistedValue);
 
         jmsPluginPropertyManager.setKnownPropertyValue(domainDefault, MPC_PATTERN_PROPERTY, initialValue, false);
+    }
+
+    @Test
+    void startupMetadataAlreadyContainsSubmissionProcessingRuleProperties() {
+        Map<String, DomibusPropertyMetadata> allProperties = globalPropertyMetadataManager.getAllProperties();
+
+        DomibusPropertyMetadata middleConcreteMetadata = allProperties.get("jmsplugin.submission.processingType.rules.rule1_eori");
+        DomibusPropertyMetadata processingTypeMetadata = allProperties.get(PROCESSING_TYPE_PROPERTY);
+        DomibusPropertyMetadata mpcPatternMetadata = allProperties.get(MPC_PATTERN_PROPERTY);
+
+        Assertions.assertNotNull(middleConcreteMetadata);
+        Assertions.assertEquals("jmsplugin.submission.processingType.rules", middleConcreteMetadata.getParentName());
+        Assertions.assertEquals(DomibusPropertyMetadata.Type.STRING.name(), middleConcreteMetadata.getType());
+        Assertions.assertFalse(middleConcreteMetadata.isWritable());
+        Assertions.assertFalse(middleConcreteMetadata.isComposable());
+
+        Assertions.assertNotNull(processingTypeMetadata);
+        Assertions.assertEquals("jmsplugin.submission.processingType.rules", processingTypeMetadata.getParentName());
+        Assertions.assertEquals("rule1_eori.processingType", processingTypeMetadata.getChildName());
+        Assertions.assertEquals(DomibusPropertyMetadata.Type.STRING.name(), processingTypeMetadata.getType());
+        Assertions.assertTrue(processingTypeMetadata.isWritable());
+        Assertions.assertFalse(processingTypeMetadata.isComposable());
+
+        Assertions.assertNotNull(mpcPatternMetadata);
+        Assertions.assertEquals("jmsplugin.submission.processingType.rules", mpcPatternMetadata.getParentName());
+        Assertions.assertEquals("rule1_eori.mpcPattern", mpcPatternMetadata.getChildName());
+        Assertions.assertEquals(DomibusPropertyMetadata.Type.REGEXP.name(), mpcPatternMetadata.getType());
+        Assertions.assertTrue(mpcPatternMetadata.isWritable());
+        Assertions.assertFalse(mpcPatternMetadata.isComposable());
     }
 
     private File getPropertyFile() {

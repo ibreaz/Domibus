@@ -50,7 +50,7 @@ public class DomibusPropertyMetadataDTO {
      */
     private boolean isComposable;
 
-    private ComposableChildrenPattern composableChildrenPattern = ComposableChildrenPattern.STATIC;
+    private ComposableChildrenPattern composableChildrenPattern = ComposableChildrenPattern.DIRECT_CHILDREN;
 
     /**
      * For domain properties, this flag specifies whether the value is read
@@ -171,7 +171,7 @@ public class DomibusPropertyMetadataDTO {
     }
 
     public void setComposableChildrenPattern(ComposableChildrenPattern composableChildrenPattern) {
-        this.composableChildrenPattern = composableChildrenPattern == null ? ComposableChildrenPattern.STATIC : composableChildrenPattern;
+        this.composableChildrenPattern = composableChildrenPattern == null ? ComposableChildrenPattern.DIRECT_CHILDREN : composableChildrenPattern;
     }
 
     public boolean isWithFallback() {
@@ -270,7 +270,8 @@ public class DomibusPropertyMetadataDTO {
     }
 
     public enum ComposableChildrenPattern {
-        STATIC,
-        DYNAMIC
+        DIRECT_CHILDREN,
+        TEMPLATE_KEYED_CHILDREN,
+        DIRECT_LEAF_TEMPLATE
     }
 }

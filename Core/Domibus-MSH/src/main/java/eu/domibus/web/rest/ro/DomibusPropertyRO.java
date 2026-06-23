@@ -31,7 +31,7 @@ public class DomibusPropertyRO {
 
     private boolean isComposable;
 
-    private ComposableChildrenPattern composableChildrenPattern = ComposableChildrenPattern.STATIC;
+    private ComposableChildrenPattern composableChildrenPattern = ComposableChildrenPattern.DIRECT_CHILDREN;
 
     private boolean childProperty;
 
@@ -96,7 +96,7 @@ public class DomibusPropertyRO {
     }
 
     public void setComposableChildrenPattern(ComposableChildrenPattern composableChildrenPattern) {
-        this.composableChildrenPattern = composableChildrenPattern == null ? ComposableChildrenPattern.STATIC : composableChildrenPattern;
+        this.composableChildrenPattern = composableChildrenPattern == null ? ComposableChildrenPattern.DIRECT_CHILDREN : composableChildrenPattern;
     }
 
     public boolean isChildProperty() {
@@ -180,7 +180,8 @@ public class DomibusPropertyRO {
     }
 
     public enum ComposableChildrenPattern {
-        STATIC,
-        DYNAMIC
+        DIRECT_CHILDREN,
+        TEMPLATE_KEYED_CHILDREN,
+        DIRECT_LEAF_TEMPLATE
     }
 }

@@ -26,17 +26,17 @@ public class DomibusPropertyMetadataMapperImplTest {
         Assertions.assertEquals(DOMIBUS_SECURITY_PROFILE, propertyRO.getParentName());
         Assertions.assertEquals("rsa.enabled", propertyRO.getChildName());
         Assertions.assertEquals(DomibusPropertyMetadata.Type.BOOLEAN.name(), propertyRO.getType());
-        Assertions.assertEquals(DomibusPropertyRO.ComposableChildrenPattern.STATIC, propertyRO.getComposableChildrenPattern());
+        Assertions.assertEquals(DomibusPropertyRO.ComposableChildrenPattern.DIRECT_CHILDREN, propertyRO.getComposableChildrenPattern());
     }
 
     @Test
     public void propertyMetadataToPropertyMetadataDTO_mapsComposableChildrenPattern() {
         DomibusPropertyMetadata metadata = new DomibusPropertyMetadata(DOMIBUS_SECURITY_PROFILE,
                 eu.domibus.api.property.Module.MSH, true, DomibusPropertyMetadata.Usage.DOMAIN, true, false, false, true);
-        metadata.setComposableChildrenPattern(DomibusPropertyMetadata.ComposableChildrenPattern.DYNAMIC);
+        metadata.setComposableChildrenPattern(DomibusPropertyMetadata.ComposableChildrenPattern.TEMPLATE_KEYED_CHILDREN);
 
         DomibusPropertyMetadataDTO dto = mapper.propertyMetadataToPropertyMetadataDTO(metadata);
 
-        Assertions.assertEquals(DomibusPropertyMetadataDTO.ComposableChildrenPattern.DYNAMIC, dto.getComposableChildrenPattern());
+        Assertions.assertEquals(DomibusPropertyMetadataDTO.ComposableChildrenPattern.TEMPLATE_KEYED_CHILDREN, dto.getComposableChildrenPattern());
     }
 }

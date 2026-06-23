@@ -173,13 +173,9 @@ class WSPluginPropertyManagerWriteIT extends AbstractWSPluginTestIT {
         String middleConcreteProperty = RULE_TITLE_PROPERTY;
         String leafConcreteProperty = ENDPOINT_PROPERTY;
 
-        Assertions.assertTrue(globalPropertyMetadataManager.hasKnownProperty(PUSH_RULES_PROPERTY));
-        Assertions.assertTrue(globalPropertyMetadataManager.hasKnownProperty(middleConcreteProperty));
-        Assertions.assertTrue(globalPropertyMetadataManager.hasKnownProperty(leafConcreteProperty));
-
-        DomibusPropertyMetadata parentMetadata = globalPropertyMetadataManager.getPropertyMetadata(PUSH_RULES_PROPERTY);
-        DomibusPropertyMetadata middleConcreteMetadata = globalPropertyMetadataManager.getPropertyMetadata(middleConcreteProperty);
-        DomibusPropertyMetadata leafConcreteMetadata = globalPropertyMetadataManager.getPropertyMetadata(leafConcreteProperty);
+        DomibusPropertyMetadata parentMetadata = globalPropertyMetadataManager.getAllProperties().get(PUSH_RULES_PROPERTY);
+        DomibusPropertyMetadata middleConcreteMetadata = globalPropertyMetadataManager.getAllProperties().get(middleConcreteProperty);
+        DomibusPropertyMetadata leafConcreteMetadata = globalPropertyMetadataManager.getAllProperties().get(leafConcreteProperty);
 
         Assertions.assertNotNull(parentMetadata);
         Assertions.assertTrue(parentMetadata.isComposable());

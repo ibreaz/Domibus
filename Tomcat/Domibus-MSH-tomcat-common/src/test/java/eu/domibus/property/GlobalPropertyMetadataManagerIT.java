@@ -4,12 +4,14 @@ import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.property.DomibusPropertyMetadata;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.property.GlobalPropertyMetadataManager;
+import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_PRIORITY;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PROPERTY_VAULT_CREDENTIALS;
@@ -17,6 +19,7 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_PROFILE;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_UI_TITLE_NAME;
+import static eu.domibus.api.property.DomibusPropertyMetadata.NAME_SEPARATOR;
 
 /**
  * @author Ion Perpegel
@@ -105,7 +108,7 @@ public class GlobalPropertyMetadataManagerIT extends AbstractTomcatTestIT {
 
     @Test
     public void getPropertyMetadata_pullRequestPerMpc_dynamicDirectLeaf_materialized() {
-        String propertyName = DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC + ".defaultMPC";
+        String propertyName = DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC + ".MPC_NAME";
 
         DomibusPropertyMetadata metadata = globalPropertyMetadataManager.getPropertyMetadata(propertyName);
 
@@ -192,6 +195,102 @@ public class GlobalPropertyMetadataManagerIT extends AbstractTomcatTestIT {
         Assertions.assertEquals("rsa.enabled", metadata.getChildName());
         Assertions.assertEquals(DomibusPropertyMetadata.Type.BOOLEAN.name(), metadata.getType());
         Assertions.assertTrue(metadata.isWritable());
+        Assertions.assertFalse(metadata.isComposable());
+    }
+
+    @Test
+    public void startupMetadataAlreadyContainsSecurityProfileRuntimeChild_beforeFirstLookup() {
+        String propertyName = DOMIBUS_SECURITY_PROFILE + ".rsa.enabled";
+
+        DomibusPropertyMetadata metadata = globalPropertyMetadataManager.getAllProperties().get(propertyName);
+
+        Assertions.assertNotNull(metadata);
+        Assertions.assertEquals(propertyName, metadata.getName());
+        Assertions.assertEquals(DOMIBUS_SECURITY_PROFILE, metadata.getParentName());
+        Assertions.assertEquals("rsa.enabled", metadata.getChildName());
+        Assertions.assertFalse(metadata.isComposable());
+    }
+
+    @Test
+    public void startupMetadataAlreadyContainsSecurityProfileTypeChildren_beforeFirstLookup() {
+        assertMaterializedRuntimeProperty(globalPropertyMetadataManager.getAllProperties(),
+                DOMIBUS_SECURITY_PROFILE + ".rsa_bst.key.private.sign.type",
+                DOMIBUS_SECURITY_PROFILE,
+                DomibusPropertyMetadata.Type.STRING);
+
+        assertMaterializedRuntimeProperty(globalPropertyMetadataManager.getAllProperties(),
+                DOMIBUS_SECURITY_PROFILE + ".rsa_bst.key.private.decrypt.type",
+                DOMIBUS_SECURITY_PROFILE,
+                DomibusPropertyMetadata.Type.STRING);
+    }
+
+        @Test
+        public void startupMetadataAlreadyContainsRuntimeComposableProperties_forAllPatterns() {
+        Map<String, DomibusPropertyMetadata> allProperties = globalPropertyMetadataManager.getAllProperties();
+
+        assertMaterializedRuntimeProperty(allProperties,
+            "domibus.entityManagerFactory.jpaProperty.hibernate.format_sql",
+            "domibus.entityManagerFactory.jpaProperty",
+            DomibusPropertyMetadata.Type.BOOLEAN);
+
+        assertMaterializedRuntimeProperty(allProperties,
+            DOMIBUS_SECURITY_PROFILE + ".rsa.enabled",
+            DOMIBUS_SECURITY_PROFILE,
+            DomibusPropertyMetadata.Type.BOOLEAN);
+
+        assertMaterializedRuntimeProperty(allProperties,
+            DOMIBUS_SECURITY_PROFILE + ".rsa_bst.key.private.sign.type",
+            DOMIBUS_SECURITY_PROFILE,
+            DomibusPropertyMetadata.Type.STRING);
+
+        assertMaterializedRuntimeProperty(allProperties,
+            DOMIBUS_SECURITY_PROFILE + ".rsa_bst.key.private.decrypt.type",
+            DOMIBUS_SECURITY_PROFILE,
+            DomibusPropertyMetadata.Type.STRING);
+
+        assertMaterializedRuntimeProperty(allProperties,
+            DOMIBUS_DISPATCHER_PRIORITY + ".rule1",
+            DOMIBUS_DISPATCHER_PRIORITY,
+            DomibusPropertyMetadata.Type.STRING);
+
+        assertMaterializedRuntimeProperty(allProperties,
+            DOMIBUS_DISPATCHER_PRIORITY + ".rule1.value",
+            DOMIBUS_DISPATCHER_PRIORITY,
+            DomibusPropertyMetadata.Type.NUMERIC);
+
+        assertMaterializedRuntimeProperty(allProperties,
+            DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC + ".MPC_NAME",
+            DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC,
+            DomibusPropertyMetadata.Type.NUMERIC);
+
+        assertMaterializedRuntimeProperty(allProperties,
+            DOMIBUS_PROPERTY_VAULT_PROPERTY + ".managedKey",
+            DOMIBUS_PROPERTY_VAULT_PROPERTY,
+            DomibusPropertyMetadata.Type.STRING);
+
+    }
+
+    @Test
+    public void securityProfile_runtimeMaterialization_doesNotDuplicateParentPrefixIntoChildSuffix() {
+        String duplicatedParentPrefix = NAME_SEPARATOR + DOMIBUS_SECURITY_PROFILE + NAME_SEPARATOR;
+
+        Map<String, DomibusPropertyMetadata> malformedSecurityProfileEntries = globalPropertyMetadataManager.getAllProperties().entrySet().stream()
+                .filter(entry -> entry.getKey().startsWith(DOMIBUS_SECURITY_PROFILE + NAME_SEPARATOR))
+                .filter(entry -> StringUtils.contains(entry.getKey(), duplicatedParentPrefix))
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+
+        Assertions.assertTrue(malformedSecurityProfileEntries.isEmpty(), () -> "Malformed security profile metadata entries found: " + malformedSecurityProfileEntries.keySet());
+    }
+
+    private void assertMaterializedRuntimeProperty(Map<String, DomibusPropertyMetadata> allProperties,
+                                                   String propertyName,
+                                                   String expectedParentName,
+                                                   DomibusPropertyMetadata.Type expectedType) {
+        DomibusPropertyMetadata metadata = allProperties.get(propertyName);
+
+        Assertions.assertNotNull(metadata, () -> "Missing eager metadata for property " + propertyName);
+        Assertions.assertEquals(expectedParentName, metadata.getParentName());
+        Assertions.assertEquals(expectedType.name(), metadata.getType());
         Assertions.assertFalse(metadata.isComposable());
     }
 }

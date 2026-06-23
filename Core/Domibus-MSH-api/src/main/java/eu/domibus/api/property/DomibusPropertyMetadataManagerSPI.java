@@ -51,6 +51,7 @@ public interface DomibusPropertyMetadataManagerSPI {
     String DOMIBUS_SECURITY_PROFILE_SIGNATURE_OUT_PKI_PATH = "out.signature.pkipath";
     String DOMIBUS_SECURITY_PROFILE_KEY_PRIVATE_SIGN_ALIAS = "key.private.sign.alias";
     String DOMIBUS_SECURITY_PROFILE_KEY_PRIVATE_SIGN_PASSWORD = "key.private.sign.password";
+    String DOMIBUS_SECURITY_PROFILE_KEY_PRIVATE_SIGN_TYPE = "key.private.sign.type";
     String DOMIBUS_SECURITY_PROFILE_SIGNATURE_OUT_KEY_IDENTIFIER = "out.signature.keyIdentifier";
     String DOMIBUS_SECURITY_PROFILE_SIGNATURE_OUT_PARTS = "out.signature.parts";
     String DOMIBUS_SECURITY_PROFILE_SIGNATURE_OUT_SIGNATURE_ALGORITHM = "out.signature.signatureAlgorithm";
@@ -62,6 +63,7 @@ public interface DomibusPropertyMetadataManagerSPI {
     String DOMIBUS_SECURITY_PROFILE_ENCRYPTION_ENABLED = "encryption.enabled";
     String DOMIBUS_SECURITY_PROFILE_KEY_PRIVATE_DECRYPT_ALIAS = "key.private.decrypt.alias";
     String DOMIBUS_SECURITY_PROFILE_KEY_PRIVATE_DECRYPT_PASSWORD = "key.private.decrypt.password";
+    String DOMIBUS_SECURITY_PROFILE_KEY_PRIVATE_DECRYPT_TYPE = "key.private.decrypt.type";
     String DOMIBUS_SECURITY_PROFILE_ENCRYPTION_OUT_KEY_IDENTIFIER = "out.encryption.keyIdentifier";
     String DOMIBUS_SECURITY_PROFILE_ENCRYPTION_OUT_SYM_ALGORITHM = "out.encryption.symAlgorithm";
     String DOMIBUS_SECURITY_PROFILE_ENCRYPTION_OUT_KEY_TRANSPORT_ALGORITHM = "out.encryption.keyTransportAlgorithm";

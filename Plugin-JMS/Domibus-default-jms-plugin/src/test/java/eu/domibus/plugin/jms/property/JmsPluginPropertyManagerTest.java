@@ -92,15 +92,15 @@ public class JmsPluginPropertyManagerTest {
         Assertions.assertTrue(properties.containsKey(JmsPluginPropertyManager.SUBMISSION_PROCESSING_TYPE_RULES_PROPERTY));
         Assertions.assertTrue(properties.containsKey(JmsPluginPropertyManager.SUBMISSION_PROCESSING_TYPE_RULE_MPC_PATTERN_TEMPLATE));
         Assertions.assertTrue(properties.containsKey(JmsPluginPropertyManager.SUBMISSION_PROCESSING_TYPE_RULE_PROCESSING_TYPE_TEMPLATE));
-        Assertions.assertEquals(DomibusPropertyMetadataDTO.ComposableChildrenPattern.DYNAMIC,
+        Assertions.assertEquals(DomibusPropertyMetadataDTO.ComposableChildrenPattern.TEMPLATE_KEYED_CHILDREN,
                 properties.get(JMSPLUGIN_QUEUE_OUT_ROUTING).getComposableChildrenPattern());
-        Assertions.assertEquals(DomibusPropertyMetadataDTO.ComposableChildrenPattern.DYNAMIC,
+        Assertions.assertEquals(DomibusPropertyMetadataDTO.ComposableChildrenPattern.TEMPLATE_KEYED_CHILDREN,
                 properties.get(JMSPLUGIN_QUEUE_REPLY_ROUTING).getComposableChildrenPattern());
-        Assertions.assertEquals(DomibusPropertyMetadataDTO.ComposableChildrenPattern.DYNAMIC,
+        Assertions.assertEquals(DomibusPropertyMetadataDTO.ComposableChildrenPattern.TEMPLATE_KEYED_CHILDREN,
                 properties.get(JMSPLUGIN_QUEUE_CONSUMER_NOTIFICATION_ERROR_ROUTING).getComposableChildrenPattern());
-        Assertions.assertEquals(DomibusPropertyMetadataDTO.ComposableChildrenPattern.DYNAMIC,
+        Assertions.assertEquals(DomibusPropertyMetadataDTO.ComposableChildrenPattern.TEMPLATE_KEYED_CHILDREN,
                 properties.get(JMSPLUGIN_QUEUE_PRODUCER_NOTIFICATION_ERROR_ROUTING).getComposableChildrenPattern());
-        Assertions.assertEquals(DomibusPropertyMetadataDTO.ComposableChildrenPattern.DYNAMIC,
+        Assertions.assertEquals(DomibusPropertyMetadataDTO.ComposableChildrenPattern.TEMPLATE_KEYED_CHILDREN,
                 properties.get(JmsPluginPropertyManager.SUBMISSION_PROCESSING_TYPE_RULES_PROPERTY).getComposableChildrenPattern());
     }
 

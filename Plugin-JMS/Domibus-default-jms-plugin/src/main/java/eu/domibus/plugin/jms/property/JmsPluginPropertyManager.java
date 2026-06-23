@@ -140,13 +140,13 @@ public class JmsPluginPropertyManager extends DomibusPropertyExtServiceDelegateA
 
     private DomibusPropertyMetadataDTO createDynamicReadOnlyComposableProperty(String propertyName) {
         DomibusPropertyMetadataDTO propertyMetadata = new DomibusPropertyMetadataDTO(propertyName, Module.JMS_PLUGIN, false, Usage.DOMAIN, false, false, false, true);
-        propertyMetadata.setComposableChildrenPattern(DomibusPropertyMetadataDTO.ComposableChildrenPattern.DYNAMIC);
+        propertyMetadata.setComposableChildrenPattern(DomibusPropertyMetadataDTO.ComposableChildrenPattern.TEMPLATE_KEYED_CHILDREN);
         return propertyMetadata;
     }
 
     private DomibusPropertyMetadataDTO createDynamicComposableProperty(String propertyName) {
         DomibusPropertyMetadataDTO propertyMetadata = new DomibusPropertyMetadataDTO(propertyName, Module.JMS_PLUGIN, false, Usage.DOMAIN, true, false, false, true);
-        propertyMetadata.setComposableChildrenPattern(DomibusPropertyMetadataDTO.ComposableChildrenPattern.DYNAMIC);
+        propertyMetadata.setComposableChildrenPattern(DomibusPropertyMetadataDTO.ComposableChildrenPattern.TEMPLATE_KEYED_CHILDREN);
         return propertyMetadata;
     }
 

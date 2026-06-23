@@ -42,6 +42,8 @@ public interface GlobalPropertyMetadataManager {
      */
     boolean hasKnownProperty(String propertyName);
 
+    DomibusPropertyMetadata materializeKnownProperty(String propertyName);
+
     /**
      * Checks if the name represents a composable type of property in a broad sense (any suffix is accepted) and returns the source/parent metadata
      *
@@ -60,4 +62,9 @@ public interface GlobalPropertyMetadataManager {
     void materializeComposableChildrenForSuffix(String parentPropertyName, String suffix);
 
     void removeComposableChildrenForSuffix(String parentPropertyName, String suffix);
+
+    /**
+     * Rebuilds the metadata maps so runtime composable children stay synchronized with the current property bag.
+     */
+    void refreshMetadata();
 }

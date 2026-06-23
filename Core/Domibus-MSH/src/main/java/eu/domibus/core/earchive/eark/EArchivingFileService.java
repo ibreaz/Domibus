@@ -11,6 +11,7 @@ import eu.domibus.api.model.PartProperty;
 import eu.domibus.api.model.Property;
 import eu.domibus.api.model.RawEnvelopeDto;
 import eu.domibus.api.payload.PartInfoService;
+import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.core.earchive.BatchEArchiveDTO;
 import eu.domibus.core.message.nonrepudiation.UserMessageRawEnvelopeDao;
 import eu.domibus.core.metrics.Counter;
@@ -53,13 +54,16 @@ public class EArchivingFileService {
 
     private final UserMessageRawEnvelopeDao userMessageRawEnvelopeDao;
     private final ObjectMapper objectMapper;
+    private final FileServiceUtil fileServiceUtil;
 
     public EArchivingFileService(PartInfoService partInfoService,
                                  UserMessageRawEnvelopeDao userMessageRawEnvelopeDao,
-                                 @Qualifier(JSON_MAPPER_BEAN) ObjectMapper objectMapper) {
+                                 @Qualifier(JSON_MAPPER_BEAN) ObjectMapper objectMapper,
+                                 FileServiceUtil fileServiceUtil) {
         this.partInfoService = partInfoService;
         this.userMessageRawEnvelopeDao = userMessageRawEnvelopeDao;
         this.objectMapper = objectMapper;
+        this.fileServiceUtil = fileServiceUtil;
     }
 
     @Transactional(readOnly = true)
@@ -88,11 +92,11 @@ public class EArchivingFileService {
             // TODO: François Gautier 22-02-22  [EDELIVERY-9001] Unify Compressed flag on PartInfo
             if (BooleanUtils.isNotTrue(partInfo.getCompressed()) && messageIsCompressed(props, mimeType)) {
                 files.put(
-                        getBaseName(partInfo) + ".attachment" + getExtension(mimeType),
+                        getFileName(partInfo, getExtension(mimeType)),
                         getDecompressdInputStream(entityId, partInfo, mimeType));
             } else {
                 files.put(
-                        getBaseName(partInfo) + ".attachment" + getExtension(partInfo.getMime()),
+                        getFileName(partInfo, getExtension(partInfo.getMime())),
                         getArchivingFileDTO(entityId, partInfo));
             }
         }
@@ -144,7 +148,12 @@ public class EArchivingFileService {
     }
 
     protected String getFileName(PartInfo info, String extension) {
-        return getBaseName(info) + ".attachment" + extension;
+        try {
+            return java.net.URLEncoder.encode(getBaseName(info), java.nio.charset.StandardCharsets.UTF_8.name()) + ".attachment" + extension;
+        } catch (java.io.UnsupportedEncodingException e) {
+            LOG.warn("Could not encode filename for [{}]", info.getHref(), e);
+            return getBaseName(info) + ".attachment" + extension;
+        }
     }
 
     private String getExtension(String mime) {

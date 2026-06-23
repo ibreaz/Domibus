@@ -270,6 +270,36 @@ export class PropertiesComponent extends mix(BaseListComponent)
     }
   }
 
+  canDeleteChildGroup(row: PropertyModel): boolean {
+    if (!row?.childProperty || !row.writable) {
+      return false;
+    }
+
+    const groupSuffix = this.getChildGroupSuffix(row);
+    const childLeafName = this.getChildLeafName(row);
+    if (!groupSuffix || !childLeafName) {
+      return false;
+    }
+
+    return childLeafName === this.getAnchorChildName(row.parentName, groupSuffix);
+  }
+
+  async deleteChildProperties(row: PropertyModel) {
+    const suffix = this.getChildGroupSuffix(row);
+    if (!suffix) {
+      this.alertService.error('Could not determine the child group suffix to delete.');
+      return;
+    }
+
+    try {
+      await this.propertiesService.deleteChildProperties(row.parentName, suffix, this.filter.showDomain);
+      this.filterData();
+      this.alertService.success('Successfully deleted child properties for ' + row.parentName + '.' + suffix);
+    } catch (e) {
+      this.alertService.exception(`Error trying to delete child properties for ${row.parentName}.${suffix}.`, e);
+    }
+  }
+
   async propertyExists(propertyName: string): Promise<boolean> {
     try {
       const existing = await this.propertiesService.getProperty(propertyName);
@@ -294,6 +324,44 @@ export class PropertiesComponent extends mix(BaseListComponent)
     }
 
     return null;
+  }
+
+  private getAnchorChildName(parentPropertyName: string, groupSuffix: string): string | null {
+    return this.rows
+      .filter(row => row?.childProperty)
+      .filter(row => row.parentName === parentPropertyName)
+      .filter(row => this.getChildGroupSuffix(row) === groupSuffix)
+      .map(row => this.getChildLeafName(row))
+      .filter((leafName): leafName is string => !!leafName)
+      .sort((left, right) => left.localeCompare(right))[0] || null;
+  }
+
+  private getChildLeafName(row: PropertyModel): string | null {
+    const childName = row?.childName;
+    if (!childName) {
+      return null;
+    }
+
+    const firstSeparatorIndex = childName.indexOf('.');
+    if (firstSeparatorIndex < 0 || firstSeparatorIndex === childName.length - 1) {
+      return null;
+    }
+
+    return childName.substring(firstSeparatorIndex + 1);
+  }
+
+  private getChildGroupSuffix(row: PropertyModel): string | null {
+    const childName = row?.childName;
+    if (!childName) {
+      return null;
+    }
+
+    const firstSeparatorIndex = childName.indexOf('.');
+    if (firstSeparatorIndex <= 0) {
+      return null;
+    }
+
+    return childName.substring(0, firstSeparatorIndex);
   }
 }
 

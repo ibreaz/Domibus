@@ -210,6 +210,40 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
         materializeComposableRuntimeMetadataFor(materializationAnchorProperty);
     }
 
+        @Override
+        public void removeComposableChildrenForSuffix(String parentPropertyName, String suffix) {
+        String normalizedParentPropertyName = StringUtils.trimToNull(parentPropertyName);
+        String normalizedSuffix = StringUtils.trimToNull(suffix);
+        if (normalizedParentPropertyName == null || normalizedSuffix == null) {
+            LOG.debug("Skipping explicit child metadata removal because parent [{}] or suffix [{}] is blank.",
+                parentPropertyName, suffix);
+            return;
+        }
+
+        synchronized (propertyMetadataMapLock) {
+            List<String> propertyNamesToRemove = allPropertyMetadataMap.values().stream()
+                .filter(Objects::nonNull)
+                .filter(DomibusPropertyMetadata::isChildProperty)
+                .filter(propertyMetadata -> StringUtils.equals(normalizedParentPropertyName, propertyMetadata.getParentName()))
+                .filter(propertyMetadata -> StringUtils.equals(propertyMetadata.getChildName(), normalizedSuffix)
+                    || StringUtils.startsWith(propertyMetadata.getChildName(), normalizedSuffix + NAME_SEPARATOR))
+                .map(DomibusPropertyMetadata::getName)
+                .distinct()
+                .collect(Collectors.toList());
+
+            if (CollectionUtils.isEmpty(propertyNamesToRemove)) {
+            LOG.debug("No runtime child metadata found for parent [{}] and suffix [{}] to remove.",
+                normalizedParentPropertyName, normalizedSuffix);
+            return;
+            }
+
+            propertyNamesToRemove.forEach(allPropertyMetadataMap::remove);
+            propertyNamesToRemove.forEach(internalPropertyMetadataMap::remove);
+            LOG.debug("Removed [{}] runtime child metadata entries for parent [{}] and suffix [{}].",
+                propertyNamesToRemove.size(), normalizedParentPropertyName, normalizedSuffix);
+        }
+        }
+
     protected boolean hasProperty(Map<String, DomibusPropertyMetadata> map, String propertyName) {
         return map.containsKey(propertyName)
                 || hasComposableProperty(map, propertyName);

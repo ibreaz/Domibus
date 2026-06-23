@@ -118,6 +118,33 @@ public class PropertyChangeManager {
         signalPropertyValueChanged(domain, propertyName, propertyValue, broadcast, propMeta, oldValue);
     }
 
+    protected void deletePropertyValue(Domain domain, String propertyName, boolean broadcast) throws DomibusPropertyException {
+        DomibusPropertyMetadata propMeta = globalPropertyMetadataManager.getPropertyMetadata(propertyName);
+        String oldValue = getInternalPropertyValue(domain, propertyName);
+
+        String propertyKey = getPropertyKey(domain, propertyName);
+        LOG.info("Deleting property [{}] from the environment and from the property repository.", propertyName);
+
+        removeValueInDomibusPropertySource(propertyKey);
+
+        try {
+            removeFromFileOrExternalRepository(domain, propertyName, propertyKey);
+        } catch (Exception ex) {
+            LOG.warn("Could not delete the property [{}]; reverting to [{}]", propertyName, oldValue, ex);
+            if (oldValue == null) {
+                removeValueInDomibusPropertySource(propertyKey);
+            } else {
+                setValueInDomibusPropertySource(propertyKey, oldValue);
+            }
+            throw ex;
+        }
+
+        domibusLocalCacheService.evict(DomibusLocalCacheService.DOMIBUS_PROPERTY_CACHE, propertyProviderHelper.getCacheKeyValue(domain, propMeta));
+
+        String propertyValue = getInternalPropertyValue(domain, propertyName);
+        signalPropertyValueChanged(domain, propertyName, propertyValue, broadcast, propMeta, oldValue);
+    }
+
     private String prepareValueForSaving(String propertyValue, DomibusPropertyMetadata propMeta) {
         if (propMeta.getTypeAsEnum() == DomibusPropertyMetadata.Type.REGEXP) {
             String serializableValue = propertyValue.replace("\\", "\\\\");
@@ -270,12 +297,26 @@ public class PropertyChangeManager {
         updatedDomibusPropertiesSource.setProperty(propertyKey, propertyValue);
     }
 
+    public void removeValueInDomibusPropertySource(String propertyKey) {
+        MutablePropertySources propertySources = environment.getPropertySources();
+        DomibusPropertiesPropertySource domibusPropertiesPropertySource = (DomibusPropertiesPropertySource) propertySources.get(DomibusPropertiesPropertySource.NAME);
+        domibusPropertiesPropertySource.removeProperty(propertyKey);
+
+        DomibusPropertiesPropertySource updatedDomibusPropertiesSource = (DomibusPropertiesPropertySource) propertySources.get(DomibusPropertiesPropertySource.UPDATED_PROPERTIES_NAME);
+        updatedDomibusPropertiesSource.removeProperty(propertyKey);
+    }
+
     protected void saveInFileOrExternalRepository(Domain domain, String propertyName, String propertyValue, String propertyKey) {
         DomibusPropertyMetadata propMeta = globalPropertyMetadataManager.getPropertyMetadata(propertyName);
         String formattedPropertyValue = prepareValueForSaving(propertyValue, propMeta);
 
         DomibusResource propertyFile = getConfigurationFile(domain, propertyName);
         replacePropertyInFileOrExternalRepository(propertyFile, propertyKey, formattedPropertyValue, domain);
+    }
+
+    protected void removeFromFileOrExternalRepository(Domain domain, String propertyName, String propertyKey) {
+        DomibusResource propertyFile = getConfigurationFile(domain, propertyName);
+        removePropertyInFileOrExternalRepository(propertyFile, propertyKey, domain);
     }
 
     private DomibusResource getConfigurationFile(Domain domain, String propertyName) {
@@ -412,6 +453,20 @@ public class PropertyChangeManager {
         }
     }
 
+    protected void removePropertyInFileOrExternalRepository(DomibusResource configurationFile, String propertyName, Domain domain) {
+        final List<String> lines = removeProperty(configurationFile, propertyName);
+
+        manageBackups(configurationFile, domain);
+
+        try (ByteArrayInputStream byteArrayInputStream = domibusIoUtil.linesToInputStream(lines)) {
+            configurationFile.setInputStream(byteArrayInputStream);
+            final DomibusConfigurationManagerSpi domibusConfigurationProvider = DomibusConfigurationManagerSpiProvider.getConfigurationProvider();
+            domibusConfigurationProvider.storeResource(configurationFile);
+        } catch (DomibusCoreException | IOException e) {
+            throw new DomibusPropertyException(String.format("Could not delete property [%s] from file [%s] ", propertyName, configurationFile), e);
+        }
+    }
+
     /**
      * Will close configurationFileResource.
      */
@@ -434,6 +489,22 @@ public class PropertyChangeManager {
             return lines;
         } catch (DomibusCoreException e) {
             throw new DomibusPropertyException(String.format("Could not replace property [%s] with value [%s]", propertyName, newPropertyValue), e);
+        }
+    }
+
+    protected List<String> removeProperty(DomibusResource configurationFileResource, String propertyName) {
+        try {
+            List<String> lines = getDomibusResourceLines(configurationFileResource);
+            for (int index = lines.size() - 1; index >= 0; index--) {
+                String line = lines.get(index);
+                String valueToSearch = LINE_COMMENT_PREFIX + "?" + propertyName + "\\s*" + PROPERTY_VALUE_DELIMITER + ".*";
+                if (regexUtil.matches(valueToSearch, StringUtils.trim(line))) {
+                    lines.remove(index);
+                }
+            }
+            return lines;
+        } catch (DomibusCoreException e) {
+            throw new DomibusPropertyException(String.format("Could not delete property [%s]", propertyName), e);
         }
     }
 

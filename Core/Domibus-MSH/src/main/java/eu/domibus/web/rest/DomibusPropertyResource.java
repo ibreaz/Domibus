@@ -178,6 +178,14 @@ public class DomibusPropertyResource extends BaseResource {
                 .collect(Collectors.toList());
     }
 
+    @DeleteMapping(path = "/{propertyName:.+}/children/{suffix:.+}")
+    @SkipWhiteListed
+    public void deleteChildProperties(@Valid @PathVariable String propertyName,
+                                      @Valid @PathVariable String suffix,
+                                      @RequestParam(required = false, defaultValue = "true") boolean isDomain) {
+        domibusPropertyResourceHelper.deleteChildProperties(propertyName, suffix, isDomain);
+    }
+
     protected ChildPropertyMetadataRO toChildPropertyMetadataRO(DomibusPropertyMetadata metadata) {
         ChildPropertyMetadataRO result = new ChildPropertyMetadataRO();
         result.setName(metadata.getName());

@@ -369,6 +369,59 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
 
     @Test
     @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    public void deleteChildProperties_dispatcherPriority_deletesOnlyRequestedGroup() {
+        String deletedRuleName = "it-deleted-rule";
+        String keptRuleName = "it-kept-rule";
+        String deletedServicePropertyName = getDispatcherPriorityPropertyName(deletedRuleName, DOMIBUS_DISPATCHER_PRIORITY_SERVICE);
+        String deletedValuePropertyName = getDispatcherPriorityPropertyName(deletedRuleName, DOMIBUS_DISPATCHER_PRIORITY_VALUE);
+        String keptServicePropertyName = getDispatcherPriorityPropertyName(keptRuleName, DOMIBUS_DISPATCHER_PRIORITY_SERVICE);
+        String keptValuePropertyName = getDispatcherPriorityPropertyName(keptRuleName, DOMIBUS_DISPATCHER_PRIORITY_VALUE);
+        List<String> originalFileContent = readDefaultDomainPropertiesFileLines();
+
+        Map<String, String> deletedChildPropertyValues = new LinkedHashMap<>();
+        deletedChildPropertyValues.put(DOMIBUS_DISPATCHER_PRIORITY_SERVICE, "service.deleted");
+        deletedChildPropertyValues.put(DOMIBUS_DISPATCHER_PRIORITY_VALUE, "9");
+
+        Map<String, String> keptChildPropertyValues = new LinkedHashMap<>();
+        keptChildPropertyValues.put(DOMIBUS_DISPATCHER_PRIORITY_SERVICE, "service.kept");
+        keptChildPropertyValues.put(DOMIBUS_DISPATCHER_PRIORITY_VALUE, "7");
+
+        try {
+            configurationPropertyResourceHelper.createChildProperties(DOMIBUS_DISPATCHER_PRIORITY, deletedRuleName, deletedChildPropertyValues, true);
+            configurationPropertyResourceHelper.createChildProperties(DOMIBUS_DISPATCHER_PRIORITY, keptRuleName, keptChildPropertyValues, true);
+
+            configurationPropertyResourceHelper.deleteChildProperties(DOMIBUS_DISPATCHER_PRIORITY, deletedRuleName, true);
+
+            DomibusPropertiesFilter filter = new DomibusPropertiesFilter();
+            filter.setName("it-");
+            filter.setShowDomain(true);
+
+            List<String> listedPropertyNames = configurationPropertyResourceHelper.getAllProperties(filter).stream()
+                    .map(property -> property.getMetadata().getName())
+                    .toList();
+
+            Assertions.assertFalse(listedPropertyNames.contains(deletedServicePropertyName));
+            Assertions.assertFalse(listedPropertyNames.contains(deletedValuePropertyName));
+            Assertions.assertTrue(listedPropertyNames.contains(keptServicePropertyName));
+            Assertions.assertTrue(listedPropertyNames.contains(keptValuePropertyName));
+
+            Assertions.assertNull(domibusPropertyProvider.getProperty(deletedServicePropertyName));
+            Assertions.assertNull(domibusPropertyProvider.getProperty(deletedValuePropertyName));
+            Assertions.assertEquals("service.kept", domibusPropertyProvider.getProperty(keptServicePropertyName));
+            Assertions.assertEquals("7", domibusPropertyProvider.getProperty(keptValuePropertyName));
+
+            assertPropertyMissingOnDisk(deletedServicePropertyName);
+            assertPropertyMissingOnDisk(deletedValuePropertyName);
+            assertPropertyValuePersistedOnDisk(keptServicePropertyName, "service.kept");
+            assertPropertyValuePersistedOnDisk(keptValuePropertyName, "7");
+        } finally {
+            restoreDefaultDomainPropertiesFile(originalFileContent);
+            reloadDefaultDomainProperties();
+        }
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
     public void dispatcherPriorityNestedProperties_areListedForAllRuntimeRules() {
         materializeDispatcherPriorityRuntimeMetadataFromDefaults();
 
@@ -722,6 +775,11 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
         Properties properties = loadDefaultDomainPropertiesFromDisk();
         String actualValue = properties.getProperty(DEFAULT_DOMAIN_PREFIX + propertyName);
         Assertions.assertEquals(expectedValue, actualValue);
+    }
+
+    private void assertPropertyMissingOnDisk(String propertyName) {
+        Properties properties = loadDefaultDomainPropertiesFromDisk();
+        Assertions.assertNull(properties.getProperty(DEFAULT_DOMAIN_PREFIX + propertyName));
     }
 
     private Properties loadDefaultDomainPropertiesFromDisk() {

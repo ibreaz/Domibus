@@ -1,6 +1,8 @@
 package eu.domibus.core.property;
 
 import eu.domibus.api.multitenancy.DomibusTaskExecutor;
+import eu.domibus.api.multitenancy.Domain;
+import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.property.*;
 import eu.domibus.api.security.AuthUtils;
 import eu.domibus.core.rest.validators.DomibusPropertyValueValidator;
@@ -59,6 +61,10 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
 
     private final ComposablePropertyMetadataResolver composablePropertyMetadataResolver;
 
+    private final PropertyChangeManager propertyChangeManager;
+
+    private final DomainContextProvider domainContextProvider;
+
     protected Map<SortMapKey, Comparator<DomibusProperty>> sortingComparatorsMap = new HashMap<>();
 
     public DomibusPropertyResourceHelperImpl(DomibusPropertyProvider domibusPropertyProvider,
@@ -68,7 +74,9 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
                                              DomibusPropertyWriteValidator domibusPropertyWriteValidator,
                                              DomibusPropertyValueValidator domibusPropertyValueValidator,
                                              FieldBlacklistValidator propertyNameBlacklistValidator,
-                                             ComposablePropertyMetadataResolver composablePropertyMetadataResolver) {
+                                             ComposablePropertyMetadataResolver composablePropertyMetadataResolver,
+                                             PropertyChangeManager propertyChangeManager,
+                                             DomainContextProvider domainContextProvider) {
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.authUtils = authUtils;
         this.domainTaskExecutor = domainTaskExecutor;
@@ -77,6 +85,8 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
         this.domibusPropertyValueValidator = domibusPropertyValueValidator;
         this.propertyNameBlacklistValidator = propertyNameBlacklistValidator;
         this.composablePropertyMetadataResolver = composablePropertyMetadataResolver;
+        this.propertyChangeManager = propertyChangeManager;
+        this.domainContextProvider = domainContextProvider;
         this.propertyNameBlacklistValidator.init();
 
         initSortMap();
@@ -219,6 +229,42 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
 
         LOG.debug("Created [{}] nested properties for parent [{}] and suffix [{}].", createdProperties.size(), parentMetadata.getName(), normalizedSuffix);
         return createdProperties;
+    }
+
+    @Override
+    public void deleteChildProperties(String parentPropertyName, String suffix, boolean isDomain) {
+        DomibusPropertyMetadata parentMetadata = getValidatedComposableParentMetadata(parentPropertyName);
+        String normalizedSuffix = StringUtils.trimToNull(suffix);
+        if (normalizedSuffix == null) {
+            LOG.debug("Cannot delete nested properties for parent [{}] because suffix is blank.", parentPropertyName);
+            throw new DomibusPropertyException("Nested property suffix cannot be blank for composable property: " + parentPropertyName);
+        }
+        if (!isDomain && !authUtils.isSuperAdmin()) {
+            throw new DomibusPropertyException("Cannot delete global or super properties if not a super user.");
+        }
+
+        List<String> propertyNamesToDelete = globalPropertyMetadataManager.getAllProperties().values().stream()
+                .filter(Objects::nonNull)
+                .filter(DomibusPropertyMetadata::isChildProperty)
+                .filter(propertyMetadata -> StringUtils.equals(parentMetadata.getName(), propertyMetadata.getParentName()))
+                .filter(propertyMetadata -> StringUtils.equals(propertyMetadata.getChildName(), normalizedSuffix)
+                        || StringUtils.startsWith(propertyMetadata.getChildName(), normalizedSuffix + NAME_SEPARATOR))
+                .map(DomibusPropertyMetadata::getName)
+                .sorted(Comparator.comparingInt(String::length).reversed())
+                .collect(Collectors.toList());
+
+        if (CollectionUtils.isEmpty(propertyNamesToDelete)) {
+            LOG.debug("No materialized child properties found for parent [{}] and suffix [{}].", parentMetadata.getName(), normalizedSuffix);
+            return;
+        }
+
+        Domain domain = isDomain ? domainContextProvider.getCurrentDomainSafely() : null;
+        for (String propertyNameToDelete : propertyNamesToDelete) {
+            propertyChangeManager.deletePropertyValue(domain, propertyNameToDelete, true);
+        }
+
+        globalPropertyMetadataManager.removeComposableChildrenForSuffix(parentMetadata.getName(), normalizedSuffix);
+        LOG.debug("Deleted [{}] nested properties for parent [{}] and suffix [{}].", propertyNamesToDelete.size(), parentMetadata.getName(), normalizedSuffix);
     }
 
     private void handlePassword(String propertyName, DomibusPropertyMetadata propertyMetadata, DomibusProperty domibusProperty) {

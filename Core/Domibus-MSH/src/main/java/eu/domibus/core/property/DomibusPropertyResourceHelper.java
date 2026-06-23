@@ -43,5 +43,7 @@ public interface DomibusPropertyResourceHelper {
 
     List<DomibusProperty> createChildProperties(String parentPropertyName, String suffix, Map<String, String> propertyValues, boolean isDomain);
 
+    void deleteChildProperties(String parentPropertyName, String suffix, boolean isDomain);
+
     String getPasswordProperty(String propertyName);
 }

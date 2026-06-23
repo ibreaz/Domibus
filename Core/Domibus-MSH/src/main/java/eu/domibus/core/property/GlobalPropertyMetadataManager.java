@@ -58,4 +58,6 @@ public interface GlobalPropertyMetadataManager {
      * @param suffix the concrete runtime suffix
      */
     void materializeComposableChildrenForSuffix(String parentPropertyName, String suffix);
+
+    void removeComposableChildrenForSuffix(String parentPropertyName, String suffix);
 }

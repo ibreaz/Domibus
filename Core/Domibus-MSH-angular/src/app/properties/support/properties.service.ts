@@ -84,6 +84,12 @@ export class PropertiesService {
     return this.http.post<PropertyModel[]>(PropertiesService.PROPERTIES_URL + '/' + parentPropertyName + '/children', payload, options).toPromise();
   }
 
+  async deleteChildProperties(parentPropertyName: string, suffix: string, isDomain: boolean = true): Promise<void> {
+    const headers = new HttpHeaders({'force-refresh': 'true'});
+    const options = {params: {isDomain: isDomain.toString()}, headers: headers};
+    return this.http.delete<void>(PropertiesService.PROPERTIES_URL + '/' + parentPropertyName + '/children/' + suffix, options).toPromise();
+  }
+
   async validateValue(prop) {
     const validationEnabled = await this.isPropertyValidationEnabled();
     if (!validationEnabled) {

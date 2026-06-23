@@ -45,10 +45,10 @@ public class DomibusPropertyWriteValidator {
     }
 
     protected DomibusPropertyMetadata getPropertyMetadata(String propertyName) {
-        if (globalPropertyMetadataManager.hasKnownProperty(propertyName)) {
-            return globalPropertyMetadataManager.getPropertyMetadata(propertyName);
+        if (!globalPropertyMetadataManager.hasKnownProperty(propertyName)) {
+            return null;
         }
-        return globalPropertyMetadataManager.materializeKnownProperty(propertyName);
+        return globalPropertyMetadataManager.getPropertyMetadata(propertyName);
     }
 
     protected void validatePropertyMetadata(String propertyName, DomibusPropertyMetadata propMeta) {

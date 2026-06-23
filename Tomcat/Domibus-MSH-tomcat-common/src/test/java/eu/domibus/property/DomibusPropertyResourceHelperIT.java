@@ -571,9 +571,9 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
         }
     }
 
-            @Test
-            @WithMockUser(username = "admin", roles={"AP_ADMIN"})
-            public void setProperty_dispatcherPriorityValue_rejectsInvalidNumericValue() {
+    @Test
+    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    public void setProperty_dispatcherPriorityValue_rejectsInvalidNumericValue() {
             String propertyName = getDispatcherPriorityPropertyName("rule1", DOMIBUS_DISPATCHER_PRIORITY_VALUE);
             String initialValue = domibusPropertyProvider.getProperty(propertyName);
 
@@ -584,11 +584,11 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
                 exception.getMessage());
             Assertions.assertEquals(initialValue, domibusPropertyProvider.getProperty(propertyName));
             assertPropertyValuePersistedOnDisk(propertyName, initialValue);
-            }
+    }
 
-            @Test
-            @WithMockUser(username = "admin", roles={"AP_ADMIN"})
-            public void setProperty_dispatcherPriorityConcurrency_rejectsInvalidConcurrencyValue() {
+    @Test
+    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    public void setProperty_dispatcherPriorityConcurrency_rejectsInvalidConcurrencyValue() {
             String propertyName = getDispatcherPriorityPropertyName("rule1", DOMIBUS_DISPATCHER_PRIORITY_CONCURRENCY);
             String initialValue = domibusPropertyProvider.getProperty(propertyName);
 
@@ -599,7 +599,7 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
                 exception.getMessage());
             Assertions.assertEquals(initialValue, domibusPropertyProvider.getProperty(propertyName));
             assertPropertyValuePersistedOnDisk(propertyName, initialValue);
-            }
+    }
 
     @Test
     public void getProperty_nested_notfound() {

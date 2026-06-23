@@ -35,6 +35,31 @@ public class CorePropertyMetadataManagerImpl implements DomibusPropertyMetadataM
         DOMIBUS_PROPERTY_VAULT_CREDENTIALS + "." + DOMIBUS_PROPERTY_VAULT_CREDENTIALS_PLACEHOLDER;
     private static final String DOMIBUS_SECURITY_PROFILE_PLACEHOLDER = "[profileName]";
     private static final String DOMIBUS_DISPATCHER_PRIORITY_PLACEHOLDER = "[ruleName]";
+    private static final String DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_PLACEHOLDER = "[jpaPropertyKey]";
+    private static final String DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_TEMPLATE =
+        DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY + "." + DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_PLACEHOLDER;
+    private static final String DOMIBUS_ALERT_MAIL_PROPERTY_PLACEHOLDER = "[mailProperty]";
+    private static final String DOMIBUS_ALERT_MAIL_PROPERTY_TEMPLATE =
+        DOMIBUS_ALERT_MAIL + "." + DOMIBUS_ALERT_MAIL_PROPERTY_PLACEHOLDER;
+    private static final String DOMIBUS_ALERT_MAIL_CHILD_SENDING_ACTIVE = "sending.active";
+    private static final String DOMIBUS_ALERT_MAIL_CHILD_SMTP_STARTTLS_ENABLE = "smtp.starttls.enable";
+    private static final String DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_GLOBALLY_QUOTED_IDENTIFIERS = "hibernate.globally_quoted_identifiers";
+    private static final String DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_JDBC_BATCH_SIZE = "hibernate.jdbc.batch_size";
+    private static final String DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_FORMAT_SQL = "hibernate.format_sql";
+    private static final String DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_SHOW_SQL = "hibernate.show_sql";
+    private static final String DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_USE_SQL_COMMENTS = "hibernate.use_sql_comments";
+    private static final String DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_HBM2DDL_AUTO = "hibernate.hbm2ddl.auto";
+    private static final String DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_ORDER_INSERTS = "hibernate.order_inserts";
+    private static final String DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_ORDER_UPDATES = "hibernate.order_updates";
+    private static final String DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_CONNECTION_PROVIDER_DISABLES_AUTOCOMMIT = "hibernate.connection.provider_disables_autocommit";
+    private static final String DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_CACHE_USE_QUERY_CACHE = "hibernate.cache.use_query_cache";
+    private static final String DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_CACHE_USE_SECOND_LEVEL_CACHE = "hibernate.cache.use_second_level_cache";
+    private static final String DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_CACHE_REGION_FACTORY_CLASS = "hibernate.cache.region.factory_class";
+    private static final String DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_CACHE_INFINISPAN_CFG = "hibernate.cache.infinispan.cfg";
+    private static final String DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_CACHE_KEYS_FACTORY = "hibernate.cache.keys_factory";
+    private static final String DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_CACHE_GENERATE_STATISTICS = "hibernate.cache.generate_statistics";
+    private static final String DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_CACHE_DEFAULT_CACHE_CONCURRENCY_STRATEGY = "hibernate.cache.default_cache_concurrency_strategy";
+    private static final String DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_JAVAX_CACHE_MISSING_CACHE_STRATEGY = "hibernate.javax.cache.missing_cache_strategy";
 
     private final Map<String, DomibusPropertyMetadata> knownProperties;
 
@@ -49,11 +74,15 @@ public class CorePropertyMetadataManagerImpl implements DomibusPropertyMetadataM
 
         DomibusPropertyMetadata entityManagerFactoryJpaPropertyMetadata =
                 new DomibusPropertyMetadata(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY, Type.CLASS, Module.MSH, false, Usage.GLOBAL, false, false, false, true);
-        entityManagerFactoryJpaPropertyMetadata.setComposableChildrenPattern(DomibusPropertyMetadata.ComposableChildrenPattern.DIRECT_CHILDREN);
+        entityManagerFactoryJpaPropertyMetadata.setComposableChildrenPattern(DomibusPropertyMetadata.ComposableChildrenPattern.DIRECT_LEAF_TEMPLATE);
 
         DomibusPropertyMetadata dispatcherPriorityPropertyMetadata =
                 new DomibusPropertyMetadata(DOMIBUS_DISPATCHER_PRIORITY, Module.MSH, true, Usage.DOMAIN, false, false, false, true);
         dispatcherPriorityPropertyMetadata.setComposableChildrenPattern(DomibusPropertyMetadata.ComposableChildrenPattern.TEMPLATE_KEYED_CHILDREN);
+
+        DomibusPropertyMetadata alertMailPropertyMetadata =
+            new DomibusPropertyMetadata(DOMIBUS_ALERT_MAIL, Type.STRING, Module.MSH, false, Usage.DOMAIN_AND_SUPER, true, true, false, true);
+        alertMailPropertyMetadata.setComposableChildrenPattern(DomibusPropertyMetadata.ComposableChildrenPattern.DIRECT_LEAF_TEMPLATE);
 
         DomibusPropertyMetadata pullRequestSendPerJobCyclePerMpcPropertyMetadata =
             new DomibusPropertyMetadata(DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC, Type.NUMERIC, Module.MSH, false, Usage.DOMAIN, true, true, false, true);
@@ -96,6 +125,23 @@ public class CorePropertyMetadataManagerImpl implements DomibusPropertyMetadataM
                 new DomibusPropertyMetadata(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_DIALECT, Type.CLASS, entityManagerFactoryJpaPropertyMetadata),
                 new DomibusPropertyMetadata(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_ID_NEW_GENERATOR_MAPPINGS, Type.BOOLEAN, entityManagerFactoryJpaPropertyMetadata),
                 new DomibusPropertyMetadata(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_FORMAT_SQL, Type.BOOLEAN, entityManagerFactoryJpaPropertyMetadata),
+                new DomibusPropertyMetadata(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_SHOW_SQL, Type.BOOLEAN, entityManagerFactoryJpaPropertyMetadata),
+                new DomibusPropertyMetadata(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_USE_SQL_COMMENTS, Type.BOOLEAN, entityManagerFactoryJpaPropertyMetadata),
+                new DomibusPropertyMetadata(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_GLOBALLY_QUOTED_IDENTIFIERS, Type.BOOLEAN, entityManagerFactoryJpaPropertyMetadata),
+                new DomibusPropertyMetadata(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_JDBC_BATCH_SIZE, Type.NUMERIC, entityManagerFactoryJpaPropertyMetadata),
+                new DomibusPropertyMetadata(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_HBM2DDL_AUTO, Type.STRING, entityManagerFactoryJpaPropertyMetadata),
+                new DomibusPropertyMetadata(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_ORDER_INSERTS, Type.BOOLEAN, entityManagerFactoryJpaPropertyMetadata),
+                new DomibusPropertyMetadata(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_ORDER_UPDATES, Type.BOOLEAN, entityManagerFactoryJpaPropertyMetadata),
+                new DomibusPropertyMetadata(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_CONNECTION_PROVIDER_DISABLES_AUTOCOMMIT, Type.BOOLEAN, entityManagerFactoryJpaPropertyMetadata),
+                new DomibusPropertyMetadata(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_CACHE_USE_QUERY_CACHE, Type.BOOLEAN, entityManagerFactoryJpaPropertyMetadata),
+                new DomibusPropertyMetadata(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_CACHE_USE_SECOND_LEVEL_CACHE, Type.BOOLEAN, entityManagerFactoryJpaPropertyMetadata),
+                new DomibusPropertyMetadata(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_CACHE_REGION_FACTORY_CLASS, Type.STRING, entityManagerFactoryJpaPropertyMetadata),
+                new DomibusPropertyMetadata(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_CACHE_INFINISPAN_CFG, Type.STRING, entityManagerFactoryJpaPropertyMetadata),
+                new DomibusPropertyMetadata(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_CACHE_KEYS_FACTORY, Type.CLASS, entityManagerFactoryJpaPropertyMetadata),
+                new DomibusPropertyMetadata(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_CACHE_GENERATE_STATISTICS, Type.BOOLEAN, entityManagerFactoryJpaPropertyMetadata),
+                new DomibusPropertyMetadata(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_CACHE_DEFAULT_CACHE_CONCURRENCY_STRATEGY, Type.STRING, entityManagerFactoryJpaPropertyMetadata),
+                new DomibusPropertyMetadata(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_JAVAX_CACHE_MISSING_CACHE_STRATEGY, Type.STRING, entityManagerFactoryJpaPropertyMetadata),
+                new DomibusPropertyMetadata(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_TEMPLATE, Type.STRING, Module.MSH, false, Usage.GLOBAL, false, false, false, false),
 
                 new DomibusPropertyMetadata(DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE, Type.BOOLEAN, false, Usage.GLOBAL_AND_DOMAIN, false),
                 new DomibusPropertyMetadata(DOMIBUS_PASSWORD_ENCRYPTION_PROPERTIES, false, Usage.GLOBAL_AND_DOMAIN, false),
@@ -497,9 +543,11 @@ public class CorePropertyMetadataManagerImpl implements DomibusPropertyMetadataM
                 new DomibusPropertyMetadata(DOMIBUS_MONITORING_CONNECTION_DELETE_HISTORY_FOR_PARTIES, Type.COMMA_SEPARATED_LIST, Usage.DOMAIN, true),
                 new DomibusPropertyMetadata(DOMIBUS_SMART_RETRY_ENABLED, Type.COMMA_SEPARATED_LIST, Usage.DOMAIN, true),
 
-                new DomibusPropertyMetadata(DOMIBUS_ALERT_MAIL, Type.STRING, Module.MSH, false, Usage.DOMAIN_AND_SUPER, true, true, false, true),
+                alertMailPropertyMetadata,
                 new DomibusPropertyMetadata(DOMIBUS_ALERT_ACTIVE, Type.BOOLEAN, Usage.DOMAIN_AND_SUPER, true),
-                new DomibusPropertyMetadata(DOMIBUS_ALERT_MAIL_SENDING_ACTIVE, Type.BOOLEAN, Usage.DOMAIN_AND_SUPER, true),
+                new DomibusPropertyMetadata(DOMIBUS_ALERT_MAIL_CHILD_SENDING_ACTIVE, Type.BOOLEAN, alertMailPropertyMetadata),
+                new DomibusPropertyMetadata(DOMIBUS_ALERT_MAIL_CHILD_SMTP_STARTTLS_ENABLE, Type.BOOLEAN, alertMailPropertyMetadata),
+                new DomibusPropertyMetadata(DOMIBUS_ALERT_MAIL_PROPERTY_TEMPLATE, Type.STRING, Module.MSH, false, Usage.DOMAIN_AND_SUPER, true, true, false, false),
                 DomibusPropertyMetadata.getGlobalProperty(DOMIBUS_MAIL_SMTP_TIMEOUT, Type.NUMERIC),
                 DomibusPropertyMetadata.getGlobalProperty(DOMIBUS_MAIL_SMTP_URL, Type.URI),
                 DomibusPropertyMetadata.getGlobalProperty(DOMIBUS_MAIL_SMTP_PORT, Type.NUMERIC),

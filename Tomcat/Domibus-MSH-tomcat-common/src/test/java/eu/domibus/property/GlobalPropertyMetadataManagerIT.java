@@ -69,21 +69,6 @@ public class GlobalPropertyMetadataManagerIT extends AbstractTomcatTestIT {
     }
 
     @Test
-    public void getProperty_createNested() {
-        String composablePropertyName = "composable_property";
-        String nestedPropertyName = composablePropertyName + ".prop1";
-        DomibusPropertyMetadata propertyMetadata = DomibusPropertyMetadata.getGlobalProperty(composablePropertyName);
-        propertyMetadata.setComposable(true);
-        globalPropertyMetadataManager.getAllProperties().put(composablePropertyName, propertyMetadata);
-
-        DomibusPropertyMetadata res = globalPropertyMetadataManager.getPropertyMetadata(nestedPropertyName);
-
-        Assertions.assertNotNull(res);
-        Assertions.assertEquals(nestedPropertyName, res.getName());
-        Assertions.assertEquals(false, res.isComposable());
-    }
-
-    @Test
     public void getComposableProperty_createNested() {
         String composablePropertyName = "composable_property";
         String nestedPropertyName = composablePropertyName + ".prop1";

@@ -107,15 +107,8 @@ class JmsPluginPropertyManagerWriteIT extends AbstractJMSPluginTestIT {
     void startupMetadataAlreadyContainsSubmissionProcessingRuleProperties() {
         Map<String, DomibusPropertyMetadata> allProperties = globalPropertyMetadataManager.getAllProperties();
 
-        DomibusPropertyMetadata middleConcreteMetadata = allProperties.get("jmsplugin.submission.processingType.rules.rule1_eori");
         DomibusPropertyMetadata processingTypeMetadata = allProperties.get(PROCESSING_TYPE_PROPERTY);
         DomibusPropertyMetadata mpcPatternMetadata = allProperties.get(MPC_PATTERN_PROPERTY);
-
-        Assertions.assertNotNull(middleConcreteMetadata);
-        Assertions.assertEquals("jmsplugin.submission.processingType.rules", middleConcreteMetadata.getParentName());
-        Assertions.assertEquals(DomibusPropertyMetadata.Type.STRING.name(), middleConcreteMetadata.getType());
-        Assertions.assertFalse(middleConcreteMetadata.isWritable());
-        Assertions.assertFalse(middleConcreteMetadata.isComposable());
 
         Assertions.assertNotNull(processingTypeMetadata);
         Assertions.assertEquals("jmsplugin.submission.processingType.rules", processingTypeMetadata.getParentName());

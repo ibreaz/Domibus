@@ -56,7 +56,7 @@ public class DomibusApplicationInitializer implements WebApplicationInitializer 
     @Override
     public void onStartup(ServletContext servletContext) throws ServletException {
         System.setProperty("javax.xml.accessExternalDTD", "");
-        System.setProperty("javax.xml.accessExternalSchema", "");
+        System.setProperty("javax.xml.accessExternalSchema", "file,jar:file");
 
         String domibusConfigLocation = new DomibusConfigLocationProvider().getDomibusConfigLocation(servletContext);
         String normalizedDomibusConfigLocation = Paths.get(domibusConfigLocation).normalize().toString();

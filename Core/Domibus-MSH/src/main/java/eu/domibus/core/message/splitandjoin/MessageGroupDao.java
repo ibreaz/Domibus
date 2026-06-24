@@ -99,6 +99,13 @@ public class MessageGroupDao extends BasicDao<MessageGroupEntity> {
         return groupEntity;
     }
 
+    /*
+     * We need REQUIRES_NEW here to prevent joining the outer transaction so the optimistic lock exception is not deferred to the outer commit.
+     *
+     * The outer transaction is started in ReliabilityServiceImpl.handleReliability() with propagation=REQUIRED;
+     * if incrementSentFragments joins this outer transaction, any optimistic lock exception triggered by this update here would be deferred to the outer commit,
+     * and we wouldn't be able to catch and handle it with the @Retryable annotation in the calling method.
+     */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public MessageGroupEntity incrementSentFragments(String groupId) {
         final MessageGroupEntity groupEntity = findByGroupId(groupId);

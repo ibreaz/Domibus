@@ -117,62 +117,6 @@ public class GlobalPropertyMetadataManagerImplTest {
         Mockito.verify(propMeta).setName(propertyName);
     }
 
-//    @Test
-//    public void getPropertyMetadataWithComposableChildMetadataTest() {
-//        String propertyName = DOMIBUS_SECURITY_PROFILE + ".rsa.key.private.sign.password";
-//        DomibusPropertyMetadata parentMetadata = new DomibusPropertyMetadata(DOMIBUS_SECURITY_PROFILE, eu.domibus.api.property.Module.MSH, true, DomibusPropertyMetadata.Usage.DOMAIN, true, false, false, true);
-//        DomibusPropertyMetadata childMetadata = new DomibusPropertyMetadata("key.private.sign.password", DomibusPropertyMetadata.Type.PASSWORD, parentMetadata);
-//        childMetadata.setEncrypted(true);
-//
-//        globalPropertyMetadataManager.allPropertyMetadataMap.put(parentMetadata.getQualifiedName(), parentMetadata);
-//        globalPropertyMetadataManager.internalPropertyMetadataMap.put(parentMetadata.getQualifiedName(), parentMetadata);
-//        globalPropertyMetadataManager.allPropertyMetadataMap.put(childMetadata.getQualifiedName(), childMetadata);
-//        globalPropertyMetadataManager.internalPropertyMetadataMap.put(childMetadata.getQualifiedName(), childMetadata);
-//
-//        new Expectations(globalPropertyMetadataManager) {{
-//            globalPropertyMetadataManager.loadPropertiesIfNotFound(propertyName);
-//            times = 1;
-//        }};
-//
-//        DomibusPropertyMetadata metadata = globalPropertyMetadataManager.getPropertyMetadata(propertyName);
-//
-//        Assertions.assertNotNull(metadata);
-//        Assertions.assertEquals(propertyName, metadata.getName());
-//        Assertions.assertEquals(DomibusPropertyMetadata.Type.PASSWORD.name(), metadata.getType());
-//        Assertions.assertFalse(metadata.isComposable());
-//        Assertions.assertTrue(metadata.isEncrypted());
-//        Assertions.assertNotNull(metadata.getParent());
-//        Assertions.assertEquals(DOMIBUS_SECURITY_PROFILE, metadata.getParent().getName());
-//    }
-
-//    @Test
-//    public void getPropertyMetadataWithComposableJpaChildMetadataTest() {
-//        String propertyName = DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_HIBERNATE_DIALECT;
-//        DomibusPropertyMetadata parentMetadata = new DomibusPropertyMetadata(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY,
-//                DomibusPropertyMetadata.Type.CLASS, eu.domibus.api.property.Module.MSH, false, DomibusPropertyMetadata.Usage.GLOBAL, false, false, false, true);
-//        DomibusPropertyMetadata childMetadata = new DomibusPropertyMetadata("hibernate.dialect", DomibusPropertyMetadata.Type.CLASS, parentMetadata);
-//
-//        globalPropertyMetadataManager.allPropertyMetadataMap.put(parentMetadata.getQualifiedName(), parentMetadata);
-//        globalPropertyMetadataManager.internalPropertyMetadataMap.put(parentMetadata.getQualifiedName(), parentMetadata);
-//        globalPropertyMetadataManager.allPropertyMetadataMap.put(childMetadata.getQualifiedName(), childMetadata);
-//        globalPropertyMetadataManager.internalPropertyMetadataMap.put(childMetadata.getQualifiedName(), childMetadata);
-//
-//        new Expectations(globalPropertyMetadataManager) {{
-//            globalPropertyMetadataManager.loadPropertiesIfNotFound(propertyName);
-//            times = 1;
-//        }};
-//
-//        DomibusPropertyMetadata metadata = globalPropertyMetadataManager.getPropertyMetadata(propertyName);
-//
-//        Assertions.assertNotNull(metadata);
-//        Assertions.assertEquals(propertyName, metadata.getName());
-//        Assertions.assertEquals(DomibusPropertyMetadata.Type.CLASS.name(), metadata.getType());
-//        Assertions.assertFalse(metadata.isComposable());
-//        Assertions.assertNotNull(metadata.getParent());
-//        Assertions.assertEquals(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY, metadata.getParent().getName());
-//        Assertions.assertFalse(metadata.isWritable());
-//    }
-
     @Test
     public void initializeIfNeededTest_loadExternalProps() {
         String propertyName = DOMIBUS_UI_TITLE_NAME;

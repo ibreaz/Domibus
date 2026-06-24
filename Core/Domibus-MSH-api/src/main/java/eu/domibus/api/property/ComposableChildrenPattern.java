@@ -9,13 +9,16 @@ package eu.domibus.api.property;
  */
 public enum ComposableChildrenPattern {
     /**
-     * Concrete properties have the form {@code parent.child}.
+        * Concrete properties have the form {@code parent.child}.
+        * Example: {@code domibus.jms.activemq.broker.url} under parent {@code domibus.jms.activemq}.
      */
     DIRECT_CHILDREN(false, false, false),
 
     /**
      * Declared child prototypes have the form {@code parent.[key].child}, where {@code [key]}
      * is a placeholder segment materialized from runtime-discovered nested keys.
+        * Example: declared prototype {@code domibus.security.profile.[key].key.private.sign.password}
+        * materialized as {@code domibus.security.profile.rsa.key.private.sign.password}.
      */
     TEMPLATE_KEYED_CHILDREN(true, true, false),
 
@@ -23,6 +26,8 @@ public enum ComposableChildrenPattern {
      * Declared metadata has the form {@code parent.[placeholder]}, where the placeholder itself
      * is the concrete leaf. In this shape the parent metadata acts as the fallback prototype when
      * no more specific child prototype exists.
+        * Example: declared template {@code domibus.entityManagerFactory.jpa.property.[propertyName]}
+        * materialized as {@code domibus.entityManagerFactory.jpa.property.hibernate.dialect}.
      */
     DIRECT_LEAF_TEMPLATE(true, false, true);
 

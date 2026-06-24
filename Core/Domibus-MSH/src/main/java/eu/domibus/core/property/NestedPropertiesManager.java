@@ -74,8 +74,9 @@ public class NestedPropertiesManager {
     protected Set<String> getDomainPrefixedFirstLevelProperties(DomibusPropertyMetadata propertyMetadata) {
         String propertyName = propertyMetadata.getName();
         String regex = "[^.]+\\." + Pattern.quote(propertyName) + "\\..+";
+        Pattern domainPrefixedPropertyPattern = Pattern.compile(regex);
 
-        Set<String> propertiesStartingWithPrefix = propertyProviderHelper.filterPropertyNames(property -> property.matches(regex));
+        Set<String> propertiesStartingWithPrefix = propertyProviderHelper.filterPropertyNames(property -> domainPrefixedPropertyPattern.matcher(property).matches());
         if (CollectionUtils.isEmpty(propertiesStartingWithPrefix)) {
             LOG.debug("No domain-prefixed properties found for property [{}]", propertyName);
             return new LinkedHashSet<>();

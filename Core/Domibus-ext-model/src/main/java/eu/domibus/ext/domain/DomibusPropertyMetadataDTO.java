@@ -50,6 +50,9 @@ public class DomibusPropertyMetadataDTO {
      */
     private boolean isComposable;
 
+    /**
+     * Describes how child properties are declared and materialized for a composable property.
+     */
     private ComposableChildrenPattern composableChildrenPattern = ComposableChildrenPattern.DIRECT_CHILDREN;
 
     /**
@@ -269,9 +272,31 @@ public class DomibusPropertyMetadataDTO {
         public static final String FREE_TEXT = "FREE_TEXT";
     }
 
+    /**
+     * Declares the runtime shape of the concrete child properties that can exist below a
+     * composable parent metadata entry.
+     */
     public enum ComposableChildrenPattern {
+        /**
+         * Concrete properties have the form {@code parent.child}.
+         * Example: {@code domibus.jms.activemq.broker.url} under parent {@code domibus.jms.activemq}.
+         */
         DIRECT_CHILDREN,
+
+        /**
+         * Declared child prototypes have the form {@code parent.[key].child}, where {@code [key]}
+         * is a placeholder segment materialized from runtime-discovered nested keys.
+         * Example: declared prototype {@code domibus.security.profile.[key].key.private.sign.password}
+         * materialized as {@code domibus.security.profile.rsa.key.private.sign.password}.
+         */
         TEMPLATE_KEYED_CHILDREN,
+
+        /**
+         * Declared metadata has the form {@code parent.[placeholder]}, where the placeholder itself
+         * is the concrete leaf.
+         * Example: declared template {@code domibus.entityManagerFactory.jpa.property.[propertyName]}
+         * materialized as {@code domibus.entityManagerFactory.jpa.property.hibernate.dialect}.
+         */
         DIRECT_LEAF_TEMPLATE
     }
 }

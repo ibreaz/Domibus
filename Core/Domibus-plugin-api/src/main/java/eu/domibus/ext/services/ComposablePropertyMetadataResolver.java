@@ -70,10 +70,9 @@ public class ComposablePropertyMetadataResolver {
         }
 
         matchingTemplates.sort(Comparator
-                .comparingInt((String propertyTemplate) -> getTemplateSpecificity(propertyName, propertyTemplate))
-                .reversed()
-                .thenComparingInt(String::length)
-                .reversed());
+            .comparingInt((String propertyTemplate) -> getTemplateSpecificity(propertyName, propertyTemplate))
+            .reversed()
+            .thenComparing(Comparator.comparingInt(String::length).reversed()));
 
         String bestMatch = matchingTemplates.get(0);
         if (matchingTemplates.size() > 1) {

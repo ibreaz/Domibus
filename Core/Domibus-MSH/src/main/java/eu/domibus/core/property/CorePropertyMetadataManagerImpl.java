@@ -1,5 +1,6 @@
 package eu.domibus.core.property;
 
+import eu.domibus.api.property.ComposableChildrenPattern;
 import eu.domibus.api.property.DomibusPropertyMetadata;
 import eu.domibus.api.property.DomibusPropertyMetadata.Type;
 import eu.domibus.api.property.DomibusPropertyMetadata.Usage;
@@ -70,31 +71,31 @@ public class CorePropertyMetadataManagerImpl implements DomibusPropertyMetadataM
     private Map<String, DomibusPropertyMetadata> buildKnownProperties() {
         DomibusPropertyMetadata securityProfilePropertyMetadata =
                 new DomibusPropertyMetadata(DOMIBUS_SECURITY_PROFILE, Module.MSH, true, Usage.DOMAIN, true, false, false, true);
-        securityProfilePropertyMetadata.setComposableChildrenPattern(DomibusPropertyMetadata.ComposableChildrenPattern.TEMPLATE_KEYED_CHILDREN);
+        securityProfilePropertyMetadata.setComposableChildrenPattern(ComposableChildrenPattern.TEMPLATE_KEYED_CHILDREN);
 
         DomibusPropertyMetadata entityManagerFactoryJpaPropertyMetadata =
                 new DomibusPropertyMetadata(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY, Type.CLASS, Module.MSH, false, Usage.GLOBAL, false, false, false, true);
-        entityManagerFactoryJpaPropertyMetadata.setComposableChildrenPattern(DomibusPropertyMetadata.ComposableChildrenPattern.DIRECT_LEAF_TEMPLATE);
+        entityManagerFactoryJpaPropertyMetadata.setComposableChildrenPattern(ComposableChildrenPattern.DIRECT_LEAF_TEMPLATE);
 
         DomibusPropertyMetadata dispatcherPriorityPropertyMetadata =
                 new DomibusPropertyMetadata(DOMIBUS_DISPATCHER_PRIORITY, Module.MSH, true, Usage.DOMAIN, false, false, false, true);
-        dispatcherPriorityPropertyMetadata.setComposableChildrenPattern(DomibusPropertyMetadata.ComposableChildrenPattern.TEMPLATE_KEYED_CHILDREN);
+        dispatcherPriorityPropertyMetadata.setComposableChildrenPattern(ComposableChildrenPattern.TEMPLATE_KEYED_CHILDREN);
 
         DomibusPropertyMetadata alertMailPropertyMetadata =
             new DomibusPropertyMetadata(DOMIBUS_ALERT_MAIL, Type.STRING, Module.MSH, false, Usage.DOMAIN_AND_SUPER, true, true, false, true);
-        alertMailPropertyMetadata.setComposableChildrenPattern(DomibusPropertyMetadata.ComposableChildrenPattern.DIRECT_LEAF_TEMPLATE);
+        alertMailPropertyMetadata.setComposableChildrenPattern(ComposableChildrenPattern.DIRECT_LEAF_TEMPLATE);
 
         DomibusPropertyMetadata pullRequestSendPerJobCyclePerMpcPropertyMetadata =
             new DomibusPropertyMetadata(DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC, Type.NUMERIC, Module.MSH, false, Usage.DOMAIN, true, true, false, true);
-        pullRequestSendPerJobCyclePerMpcPropertyMetadata.setComposableChildrenPattern(DomibusPropertyMetadata.ComposableChildrenPattern.DIRECT_LEAF_TEMPLATE);
+        pullRequestSendPerJobCyclePerMpcPropertyMetadata.setComposableChildrenPattern(ComposableChildrenPattern.DIRECT_LEAF_TEMPLATE);
 
         DomibusPropertyMetadata vaultPropertyMetadata =
             new DomibusPropertyMetadata(DOMIBUS_PROPERTY_VAULT_PROPERTY, Type.STRING, Module.MSH, false, Usage.GLOBAL_AND_DOMAIN, true, true, false, true);
-        vaultPropertyMetadata.setComposableChildrenPattern(DomibusPropertyMetadata.ComposableChildrenPattern.DIRECT_LEAF_TEMPLATE);
+        vaultPropertyMetadata.setComposableChildrenPattern(ComposableChildrenPattern.DIRECT_LEAF_TEMPLATE);
 
         DomibusPropertyMetadata vaultCredentialsPropertyMetadata =
             new DomibusPropertyMetadata(DOMIBUS_PROPERTY_VAULT_CREDENTIALS, Type.PASSWORD, Module.MSH, false, Usage.GLOBAL_AND_DOMAIN, true, true, false, true);
-        vaultCredentialsPropertyMetadata.setComposableChildrenPattern(DomibusPropertyMetadata.ComposableChildrenPattern.DIRECT_LEAF_TEMPLATE);
+        vaultCredentialsPropertyMetadata.setComposableChildrenPattern(ComposableChildrenPattern.DIRECT_LEAF_TEMPLATE);
 
         DomibusPropertyMetadata securityProfileSignPasswordPropertyMetadata =
             createEncryptedChildMetadata(templateChildName(DOMIBUS_SECURITY_PROFILE_PLACEHOLDER, DOMIBUS_SECURITY_PROFILE_KEY_PRIVATE_SIGN_PASSWORD), Type.PASSWORD, securityProfilePropertyMetadata);

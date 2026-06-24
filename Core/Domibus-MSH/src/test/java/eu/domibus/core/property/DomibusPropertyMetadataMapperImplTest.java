@@ -1,5 +1,6 @@
 package eu.domibus.core.property;
 
+import eu.domibus.api.property.ComposableChildrenPattern;
 import eu.domibus.api.property.DomibusPropertyMetadata;
 import eu.domibus.ext.domain.DomibusPropertyMetadataDTO;
 import eu.domibus.web.rest.ro.DomibusPropertyRO;
@@ -33,7 +34,7 @@ public class DomibusPropertyMetadataMapperImplTest {
     public void propertyMetadataToPropertyMetadataDTO_mapsComposableChildrenPattern() {
         DomibusPropertyMetadata metadata = new DomibusPropertyMetadata(DOMIBUS_SECURITY_PROFILE,
                 eu.domibus.api.property.Module.MSH, true, DomibusPropertyMetadata.Usage.DOMAIN, true, false, false, true);
-        metadata.setComposableChildrenPattern(DomibusPropertyMetadata.ComposableChildrenPattern.TEMPLATE_KEYED_CHILDREN);
+        metadata.setComposableChildrenPattern(ComposableChildrenPattern.TEMPLATE_KEYED_CHILDREN);
 
         DomibusPropertyMetadataDTO dto = mapper.propertyMetadataToPropertyMetadataDTO(metadata);
 

@@ -157,13 +157,14 @@ public class PropertyRetrieveManager {
         }
 
         DomibusPropertyMetadata prop = globalPropertyMetadataManager.getPropertyMetadata(propertyName);
+        String qualifiedPropertyName = prop.getName();
 
         if (currentDomain != null) {
-            String domainPropertyKey = propertyProviderHelper.getPropertyKeyForDomain(currentDomain, prop.getName());
+            String domainPropertyKey = propertyProviderHelper.getPropertyKeyForDomain(currentDomain, qualifiedPropertyName);
             String domainPropertyValue = getPropertyValueFromEnvironment(domainPropertyKey);
             if (domainPropertyValue != null) {
                 // found a value->return it
-                LOG.trace("Returned specific value for property [{}] on domain [{}].", prop.getName(), currentDomain);
+                LOG.trace("Returned specific value for property [{}] on domain [{}].", qualifiedPropertyName, currentDomain);
                 return domainPropertyValue;
             }
             // didn't find a domain-specific value, try to fallback if acceptable
@@ -172,7 +173,7 @@ public class PropertyRetrieveManager {
                 domainPropertyValue = getPropertyValueFromEnvironment(propertyName);
                 if (domainPropertyValue != null) {
                     // found a value->return it
-                    LOG.trace("Returned fallback value for property [{}] on domain [{}].", prop.getName(), currentDomain);
+                    LOG.trace("Returned fallback value for property [{}] on domain [{}].", qualifiedPropertyName, currentDomain);
                     return domainPropertyValue;
                 }
             }

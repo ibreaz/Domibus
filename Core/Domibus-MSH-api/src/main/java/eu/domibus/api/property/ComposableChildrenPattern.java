@@ -1,0 +1,52 @@
+package eu.domibus.api.property;
+
+/**
+ * Declares the exact runtime shape of the concrete child properties that can exist below a
+ * composable parent metadata entry.
+ *
+ * The enum also exposes the few pattern-specific behaviors needed by the eager materialization
+ * logic, so callers can avoid scattering the same branching rules across multiple services.
+ */
+public enum ComposableChildrenPattern {
+    /**
+     * Concrete properties have the form {@code parent.child}.
+     */
+    DIRECT_CHILDREN(false, false, false),
+
+    /**
+     * Declared child prototypes have the form {@code parent.[key].child}, where {@code [key]}
+     * is a placeholder segment materialized from runtime-discovered nested keys.
+     */
+    TEMPLATE_KEYED_CHILDREN(true, true, false),
+
+    /**
+     * Declared metadata has the form {@code parent.[placeholder]}, where the placeholder itself
+     * is the concrete leaf. In this shape the parent metadata acts as the fallback prototype when
+     * no more specific child prototype exists.
+     */
+    DIRECT_LEAF_TEMPLATE(true, false, true);
+
+    private final boolean templatePrototypeLookup;
+    private final boolean materializeConcreteKeyNode;
+    private final boolean fallbackToParentPrototype;
+
+    ComposableChildrenPattern(boolean templatePrototypeLookup,
+                              boolean materializeConcreteKeyNode,
+                              boolean fallbackToParentPrototype) {
+        this.templatePrototypeLookup = templatePrototypeLookup;
+        this.materializeConcreteKeyNode = materializeConcreteKeyNode;
+        this.fallbackToParentPrototype = fallbackToParentPrototype;
+    }
+
+    public boolean usesTemplatePrototypeLookup() {
+        return templatePrototypeLookup;
+    }
+
+    public boolean materializesConcreteKeyNode() {
+        return materializeConcreteKeyNode;
+    }
+
+    public boolean fallsBackToParentPrototype() {
+        return fallbackToParentPrototype;
+    }
+}

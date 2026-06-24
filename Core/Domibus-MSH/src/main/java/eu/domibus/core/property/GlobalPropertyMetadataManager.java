@@ -64,8 +64,4 @@ public interface GlobalPropertyMetadataManager {
      */
     void refreshMetadata();
 
-    /**
-     * Loads and materializes all property metadata eagerly for both internal and external managers.
-     */
-    void initializeMetadata();
 }

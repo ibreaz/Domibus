@@ -209,8 +209,8 @@ public class GlobalPropertyMetadataManagerImplTest {
     @Test
     public void loadExternalPropertiesOnce() {
         Mockito.doNothing().when(globalPropertyMetadataManager).loadExternalProperties();
-        globalPropertyMetadataManager.initializeMetadataIfNeeded();
-        globalPropertyMetadataManager.initializeMetadataIfNeeded();
+        globalPropertyMetadataManager.initializeFullMetadataIfNeeded();
+        globalPropertyMetadataManager.initializeFullMetadataIfNeeded();
         Mockito.verify(globalPropertyMetadataManager, Mockito.times(1)).loadExternalProperties();
     }
 

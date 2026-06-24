@@ -287,11 +287,11 @@ public class DomibusPropertyResourceHelperImplTest {
     public void getPropertyMetadataComposable(@Mock DomibusPropertyMetadata propMeta) {
         String propertyName = "propName";
         when(globalPropertyMetadataManager.hasKnownProperty(propertyName)).thenReturn(false);
-        when(globalPropertyMetadataManager.getComposableProperty(propertyName)).thenReturn(propMeta);
 
         DomibusPropertyMetadata result = configurationPropertyResourceHelper.getPropertyMetadata(propertyName);
-        Assertions.assertEquals(propMeta, result);
+        Assertions.assertNull(result);
         verify(globalPropertyMetadataManager, never()).getPropertyMetadata(propertyName);
+        verify(globalPropertyMetadataManager, never()).getComposableProperty(propertyName);
     }
 
     @Test

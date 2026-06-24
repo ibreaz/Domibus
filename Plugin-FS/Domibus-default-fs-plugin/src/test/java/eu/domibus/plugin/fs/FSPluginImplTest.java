@@ -601,7 +601,7 @@ public class FSPluginImplTest {
             fsFileNameHelper.stripStatusSuffix(sentFile);
             result = file;
 
-            sentDirectory.resolveFile(file);
+            sentDirectory.resolveFile(file, NameScope.CHILD);
             result = archivedFile;
 
         }};

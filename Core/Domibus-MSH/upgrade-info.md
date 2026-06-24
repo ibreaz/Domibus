@@ -16,6 +16,8 @@ Release checklist:
                   If the REST Plugin is deployed on WildFly, add the REST JMS queues below:
                       <jms-queue name="DomibusNotifyBackendRestQueue" entries="java:/jms/domibus.notification.rest java:/jms/queue/DomibusNotifyBackendRestQueue" durable="true"/>
                       <jms-queue name="DomibusRestPluginSendQueue" entries="java:/jms/domibus.rest.plugin.send.queue java:/jms/queue/DomibusRestPluginSendQueue" durable="true"/>
+                      <address-setting name="jms.queue.DomibusNotifyBackendRestQueue" dead-letter-address="jms.queue.DomibusDLQ" expiry-address="jms.queue.ExpiryQueue" redelivery-delay="300000" max-delivery-attempts="10"/>
+                      <address-setting name="jms.queue.DomibusRestPluginSendQueue" expiry-address="jms.queue.ExpiryQueue" max-delivery-attempts="0"/>
                   These changes are optional for installations that do not use the REST Plugin.
     WebLogic only: Execute the WLST API script import.py (from "/conf/domibus/scripts/upgrades") 5.0-to-5.0.8-WeblogicCluster.properties or 5.0-to-5.0.8-WeblogicSingleServer.properties
                      wlstapi.cmd ../scripts/import.py --property ../5.0-to-5.0.8-WeblogicCluster.properties

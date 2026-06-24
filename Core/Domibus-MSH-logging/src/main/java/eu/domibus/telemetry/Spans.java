@@ -1,5 +1,6 @@
 package eu.domibus.telemetry;
 
+import eu.domibus.logging.DomibusLogger;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
@@ -7,6 +8,7 @@ import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.api.trace.Tracer;
 import io.opentelemetry.context.Scope;
 import org.apache.commons.lang3.StringUtils;
+import org.slf4j.MDC;
 
 /**
  * Helper for wrapping a block of code in a child span. The span is nested under the
@@ -29,6 +31,15 @@ public final class Spans {
         }
     }
 
+    public static void stampContext(Span span) {
+        setIfNotBlank(span, SpanAttributes.MESSAGE_ID, getMDC(DomibusLogger.MDC_MESSAGE_ID));
+        setIfNotBlank(span, SpanAttributes.DOMAIN_CODE, getMDC(DomibusLogger.MDC_DOMAIN));
+    }
+
+    private static String getMDC(String key) {
+        return MDC.get(DomibusLogger.MDC_PROPERTY_PREFIX + key);
+    }
+
     @FunctionalInterface
     public interface ThrowingSupplier<T> {
         T get() throws Exception;
@@ -49,6 +60,7 @@ public final class Spans {
             span.setStatus(StatusCode.ERROR, t.getMessage());
             return sneakyThrow(t);
         } finally {
+            stampContext(span);
             span.end();
         }
     }

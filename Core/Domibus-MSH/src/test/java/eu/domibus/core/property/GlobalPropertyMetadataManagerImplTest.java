@@ -70,7 +70,9 @@ public class GlobalPropertyMetadataManagerImplTest {
     @BeforeEach
     public void setUp() {
         extPropertyManagers = Arrays.asList(propertyManager1, propertyManager2);
-        globalPropertyMetadataManager = new GlobalPropertyMetadataManagerImpl(propertyMetadataManagers, extPropertyManagers, nestedPropertiesManager, domibusPropertyMetadataMapper, composablePropertyMetadataResolver);
+        globalPropertyMetadataManager = new GlobalPropertyMetadataManagerImpl(propertyMetadataManagers, extPropertyManagers,
+            nestedPropertiesManager, domibusPropertyMetadataMapper, composablePropertyMetadataResolver,
+            new ComposablePropertyMetadataHelper(nestedPropertiesManager, composablePropertyMetadataResolver));
         globalPropertyMetadataManager.loadInternalProperties();
         props1 = Arrays.stream(new DomibusPropertyMetadataDTO[]{
                 new DomibusPropertyMetadataDTO(DOMIBUS_UI_TITLE_NAME, DomibusPropertyMetadataDTO.Usage.DOMAIN, true),
@@ -184,7 +186,7 @@ public class GlobalPropertyMetadataManagerImplTest {
         String propertyName = DOMIBUS_UI_TITLE_NAME;
         Mockito.doReturn(true).when(globalPropertyMetadataManager).hasProperty(allPropertyMetadataMap, propertyName);
         globalPropertyMetadataManager.loadPropertiesIfNotFound(propertyName);
-        Mockito.verify(globalPropertyMetadataManager, Mockito.never()).loadExternalPropertiesIfNeeded();
+        Mockito.verify(globalPropertyMetadataManager, Mockito.never()).loadExternalProperties();
     }
 
     @Test
@@ -205,10 +207,10 @@ public class GlobalPropertyMetadataManagerImplTest {
     }
 
     @Test
-    public void loadExternalPropertiesIfNeeded() {
+    public void loadExternalPropertiesOnce() {
         Mockito.doNothing().when(globalPropertyMetadataManager).loadExternalProperties();
-        globalPropertyMetadataManager.loadExternalPropertiesIfNeeded();
-        globalPropertyMetadataManager.loadExternalPropertiesIfNeeded();
+        globalPropertyMetadataManager.initializeMetadataIfNeeded();
+        globalPropertyMetadataManager.initializeMetadataIfNeeded();
         Mockito.verify(globalPropertyMetadataManager, Mockito.times(1)).loadExternalProperties();
     }
 

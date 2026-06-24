@@ -1,6 +1,7 @@
 package eu.domibus.core.property;
 
 import eu.domibus.api.property.DomibusProperty;
+import eu.domibus.api.property.ComposableChildrenPattern;
 import eu.domibus.api.property.DomibusPropertyMetadata;
 import eu.domibus.ext.domain.DomibusPropertyMetadataDTO;
 import eu.domibus.web.rest.ro.DomibusPropertyRO;
@@ -31,25 +32,25 @@ public interface DomibusPropertyMetadataMapper {
     @Mapping(target = "childName", expression = "java( meta.getChildName() )")
     DomibusPropertyRO propertyMetadataApiToPropertyRO(DomibusPropertyMetadata meta);
 
-    default DomibusPropertyRO.ComposableChildrenPattern composableChildrenPatternToPropertyRO(DomibusPropertyMetadata.ComposableChildrenPattern source) {
+    default DomibusPropertyRO.ComposableChildrenPattern composableChildrenPatternToPropertyRO(ComposableChildrenPattern source) {
         if (source == null) {
             return DomibusPropertyRO.ComposableChildrenPattern.DIRECT_CHILDREN;
         }
         return DomibusPropertyRO.ComposableChildrenPattern.valueOf(source.name());
     }
 
-    default DomibusPropertyMetadataDTO.ComposableChildrenPattern composableChildrenPatternToPropertyMetadataDTO(DomibusPropertyMetadata.ComposableChildrenPattern source) {
+    default DomibusPropertyMetadataDTO.ComposableChildrenPattern composableChildrenPatternToPropertyMetadataDTO(ComposableChildrenPattern source) {
         if (source == null) {
             return DomibusPropertyMetadataDTO.ComposableChildrenPattern.DIRECT_CHILDREN;
         }
         return DomibusPropertyMetadataDTO.ComposableChildrenPattern.valueOf(source.name());
     }
 
-    default DomibusPropertyMetadata.ComposableChildrenPattern propertyMetadataDTOComposableChildrenPatternToPropertyMetadata(DomibusPropertyMetadataDTO.ComposableChildrenPattern source) {
+    default ComposableChildrenPattern propertyMetadataDTOComposableChildrenPatternToPropertyMetadata(DomibusPropertyMetadataDTO.ComposableChildrenPattern source) {
         if (source == null) {
-            return DomibusPropertyMetadata.ComposableChildrenPattern.DIRECT_CHILDREN;
+            return ComposableChildrenPattern.DIRECT_CHILDREN;
         }
-        return DomibusPropertyMetadata.ComposableChildrenPattern.valueOf(source.name());
+        return ComposableChildrenPattern.valueOf(source.name());
     }
 
     default DomibusPropertyTypeRO domibusPropertyMetadataTypeTOdomibusPropertyTypeRO(DomibusPropertyMetadata.Type type){

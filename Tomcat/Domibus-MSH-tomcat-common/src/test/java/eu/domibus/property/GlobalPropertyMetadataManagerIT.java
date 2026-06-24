@@ -19,6 +19,7 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_PROFILE;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_UI_TITLE_NAME;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.ACTIVE_MQ_JMXURL;
 import static eu.domibus.api.property.DomibusPropertyMetadata.NAME_SEPARATOR;
 
 /**
@@ -66,6 +67,15 @@ public class GlobalPropertyMetadataManagerIT extends AbstractTomcatTestIT {
         DomibusPropertyMetadata res = globalPropertyMetadataManager.getPropertyMetadata(propertyName);
         Assertions.assertNotNull(res);
         Assertions.assertEquals(propertyName, res.getName());
+    }
+
+    @Test
+    public void getPropertyMetadata_activeMqJmxUrl_keepsTomcatMetadataType() {
+        DomibusPropertyMetadata metadata = globalPropertyMetadataManager.getPropertyMetadata(ACTIVE_MQ_JMXURL);
+
+        Assertions.assertNotNull(metadata);
+        Assertions.assertEquals(ACTIVE_MQ_JMXURL, metadata.getName());
+        Assertions.assertEquals(DomibusPropertyMetadata.Type.COMMA_SEPARATED_LIST.name(), metadata.getType());
     }
 
     @Test

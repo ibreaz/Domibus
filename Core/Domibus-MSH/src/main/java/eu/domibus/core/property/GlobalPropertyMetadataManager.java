@@ -52,4 +52,9 @@ public interface GlobalPropertyMetadataManager {
      * Rebuilds the metadata maps so runtime composable children stay synchronized with the current property bag.
      */
     void refreshMetadata();
+
+    /**
+     * Loads and materializes all property metadata eagerly for both internal and external managers.
+     */
+    void initializeMetadata();
 }

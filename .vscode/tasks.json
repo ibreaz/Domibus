@@ -1,0 +1,37 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "core-property-its-after-composable-extraction",
+			"type": "shell",
+			"command": "mvn",
+			"args": [
+				"-f",
+				"/Users/ionperpegel/projects/domibus/Tomcat/Domibus-MSH-tomcat-common/pom.xml",
+				"-Dit.test=GlobalPropertyMetadataManagerIT,ComposablePropertyTypesIT,DomibusPropertyProviderIT,DomibusPropertyResourceHelperIT,DomibusPropertyValidatorServiceIT,DomibusPropertyResourceIT,DomibusVaultPropertyProviderInitializerTestIT",
+				"-DskipITs=false",
+				"failsafe:integration-test",
+				"failsafe:verify"
+			],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "test"
+		},
+		{
+			"label": "ws-property-it-after-composable-extraction",
+			"type": "shell",
+			"command": "mvn",
+			"args": [
+				"-f",
+				"/Users/ionperpegel/projects/domibus/Plugin-WS/Domibus-default-ws-plugin/pom.xml",
+				"-Dit.test=WSPluginPropertyManagerWriteIT",
+				"-DskipITs=false",
+				"failsafe:integration-test",
+				"failsafe:verify"
+			],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "test"
+		}
+	]
+}

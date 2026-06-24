@@ -369,6 +369,10 @@ public class DomibusPropertyMetadata {
         if (parent == null) {
             return name;
         }
+        String propertyPrefix = parent.getName() + NAME_SEPARATOR;
+        if (name.startsWith(propertyPrefix)) {
+            return name;
+        }
         return parent.getName() + NAME_SEPARATOR + name;
     }
 
@@ -418,24 +422,6 @@ public class DomibusPropertyMetadata {
                 .append("clusterAware", this.clusterAware)
                 .append("writable", this.writable)
                 .toString();
-    }
-
-    /**
-     * Declares the exact shape of the concrete child properties that can exist below a composable parent.
-     */
-    public enum ComposableChildrenPattern {
-        /**
-         * Concrete properties have the form {@code parent.child}.
-         */
-        DIRECT_CHILDREN,
-        /**
-         * Declared metadata prototype has the form {@code parent.[key].child}, where {@code [key]} is a placeholder segment.
-         */
-        TEMPLATE_KEYED_CHILDREN,
-        /**
-         * Declared metadata prototype has the form {@code parent.[placeholder]}, with a placeholder directly in the leaf position.
-         */
-        DIRECT_LEAF_TEMPLATE
     }
 
     /**

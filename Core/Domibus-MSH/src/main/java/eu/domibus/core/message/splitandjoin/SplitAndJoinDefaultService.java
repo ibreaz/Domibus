@@ -655,7 +655,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
     }
 
     @Override
-    @Retryable(retryFor = {ObjectOptimisticLockingFailureException.class,}, maxAttempts = 3)
+    @Retryable(retryFor = {ObjectOptimisticLockingFailureException.class}, maxAttempts = 3)
     public synchronized void incrementSentFragments(String groupId) {
         LOG.debug("Incrementing the sentFragments count for group [{}]", groupId);
 
@@ -665,7 +665,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
     }
 
     @Override
-    @Retryable(retryFor = {ObjectOptimisticLockingFailureException.class,}, maxAttempts = 3)
+    @Retryable(retryFor = {ObjectOptimisticLockingFailureException.class}, maxAttempts = 3)
     public synchronized void incrementReceivedFragments(String groupId, String backendName) {
         LOG.debug("Incrementing receivedFragments count for group [{}]", groupId);
 

@@ -149,7 +149,7 @@ public class NestedPropertiesManager {
                 LOG.trace("In multi-tenancy mode, property [{}] has domain usage, thus returning the property key for domain [{}].", propertyName, currentDomain);
                 return propertyProviderHelper.getPropertyKeyForDomain(currentDomain, propertyName);
             }
-            LOG.error("Property [{}] is not applicable for a specific domain so null was returned.", propertyName);
+            LOG.debug("Property [{}] is not applicable for a specific domain so null was returned.", propertyName);
             return null;
         }
         //current domain being null, it is super or global property (but not both)
@@ -161,7 +161,7 @@ public class NestedPropertiesManager {
             LOG.trace("In multi-tenancy mode, property [{}] has super usage, thus returning the property key for super.", propertyName);
             return propertyProviderHelper.getPropertyKeyForSuper(propertyName);
         }
-        LOG.error("Property [{}] is not applicable for super users so null was returned.", propertyName);
+        LOG.debug("Property [{}] is not applicable for super users so null was returned.", propertyName);
         return null;
     }
 

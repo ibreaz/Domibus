@@ -21,7 +21,6 @@ import eu.domibus.core.payload.persistence.PayloadPersistence;
 import eu.domibus.core.plugin.initializer.PluginInitializerProvider;
 import eu.domibus.core.plugin.routing.BackendFilterInitializerService;
 import eu.domibus.core.plugin.routing.RoutingService;
-import eu.domibus.core.property.GlobalPropertyMetadataManager;
 import eu.domibus.core.property.DomibusPropertyValidatorService;
 import eu.domibus.core.property.GatewayConfigurationValidator;
 import eu.domibus.core.scheduler.DomibusQuartzStarter;
@@ -79,8 +78,6 @@ public class DomibusApplicationContextListener {
 
     protected final DomibusPropertyValidatorService domibusPropertyValidatorService;
 
-    protected final GlobalPropertyMetadataManager globalPropertyMetadataManager;
-
     protected final BackendConnectorService backendConnectorService;
 
     protected final MessageListenerContainerInitializer messageListenerContainerInitializer;
@@ -114,7 +111,6 @@ public class DomibusApplicationContextListener {
                                              UserManagementServiceImpl userManagementService,
                                              SuperUserManagementServiceImpl superUserManagementService,
                                              DomibusPropertyValidatorService domibusPropertyValidatorService,
-                                             GlobalPropertyMetadataManager globalPropertyMetadataManager,
                                              BackendConnectorService backendConnectorService,
                                              MessageListenerContainerInitializer messageListenerContainerInitializer,
                                              JmsQueueCountSetScheduler jmsQueueCountSetScheduler,
@@ -137,7 +133,6 @@ public class DomibusApplicationContextListener {
         this.userManagementService = userManagementService;
         this.superUserManagementService = superUserManagementService;
         this.domibusPropertyValidatorService = domibusPropertyValidatorService;
-        this.globalPropertyMetadataManager = globalPropertyMetadataManager;
         this.backendConnectorService = backendConnectorService;
         this.messageListenerContainerInitializer = messageListenerContainerInitializer;
         this.jmsQueueCountSetScheduler = jmsQueueCountSetScheduler;
@@ -235,7 +230,6 @@ public class DomibusApplicationContextListener {
     protected void executeNonSynchronized(boolean completeInitialization) {
         LOG.info("Executing in non-synchronized mode");
 
-        globalPropertyMetadataManager.initializeMetadata();
         domibusPropertyValidatorService.enforceValidation();
         routingService.initialize();
         gatewayConfigurationValidator.validateConfiguration();

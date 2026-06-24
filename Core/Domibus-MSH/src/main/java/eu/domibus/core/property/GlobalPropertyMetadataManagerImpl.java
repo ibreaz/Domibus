@@ -36,8 +36,8 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
 
     protected Map<String, DomibusPropertyMetadata> internalPropertyMetadataMap;
 
-    private volatile boolean internalPropertiesLoaded = false;
-    private volatile boolean externalPropertiesLoaded = false;
+    private volatile boolean coreMetadataLoaded = false;
+    private volatile boolean fullMetadataLoaded = false;
     private final Object propertyMetadataMapLock = new Object();
 
     private final List<DomibusPropertyMetadataManagerSPI> propertyMetadataManagers;
@@ -72,15 +72,8 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
 
     @Override
     public Map<String, DomibusPropertyMetadata> getAllProperties() {
-        initializeMetadataIfNeeded();
+        initializeFullMetadataIfNeeded();
         return allPropertyMetadataMap;
-    }
-
-    @Override
-    public void initializeMetadata() {
-        synchronized (propertyMetadataMapLock) {
-            initializeMetadataLocked();
-        }
     }
 
     @Override
@@ -227,33 +220,54 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
      * later on, the properties from all managers will be added to the map.
      */
     protected void loadPropertiesIfNotFound(String propertyName) {
-        initializeMetadataIfNeeded();
+        initializeCoreMetadataIfNeeded();
         if (allPropertyMetadataMap.containsKey(propertyName)) {
-            LOG.trace("Found property metadata [{}] in core properties. Returning.", propertyName);
+            LOG.trace("Found property metadata [{}] in core metadata. Returning.", propertyName);
             return;
+        }
+
+        initializeFullMetadataIfNeeded();
+        if (allPropertyMetadataMap.containsKey(propertyName)) {
+            LOG.trace("Found property metadata [{}] after full metadata initialization. Returning.", propertyName);
         }
     }
 
-    protected void initializeMetadataIfNeeded() {
-        if (internalPropertiesLoaded) {
-            LOG.trace("Skipping internal metadata initialization because it is already loaded.");
+    protected void initializeCoreMetadataIfNeeded() {
+        if (coreMetadataLoaded) {
+            LOG.trace("Skipping core metadata initialization because it is already loaded.");
             return;
         }
 
         synchronized (propertyMetadataMapLock) {
-            if (internalPropertiesLoaded) {
-                LOG.trace("Skipping internal metadata initialization inside lock because it is already loaded.");
+            if (coreMetadataLoaded) {
+                LOG.trace("Skipping core metadata initialization inside lock because it is already loaded.");
                 return;
             }
 
-            initializeInternalMetadataLocked();
+            initializeCoreMetadataLocked();
         }
     }
 
-    protected void initializeInternalMetadataLocked() {
-        LOG.trace("Initializing internal property metadata only.");
+    protected void initializeFullMetadataIfNeeded() {
+        if (fullMetadataLoaded) {
+            LOG.trace("Skipping full metadata initialization because it is already loaded.");
+            return;
+        }
+
+        synchronized (propertyMetadataMapLock) {
+            if (fullMetadataLoaded) {
+                LOG.trace("Skipping full metadata initialization inside lock because it is already loaded.");
+                return;
+            }
+
+            initializeMetadataLocked();
+        }
+    }
+
+    protected void initializeCoreMetadataLocked() {
+        LOG.trace("Initializing core property metadata only.");
         loadInternalProperties();
-        internalPropertiesLoaded = true;
+        coreMetadataLoaded = true;
     }
 
     protected void initializeMetadataLocked() {
@@ -261,8 +275,8 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
         loadInternalProperties();
         loadExternalProperties();
         materializeComposableRuntimeMetadata();
-        internalPropertiesLoaded = true;
-        externalPropertiesLoaded = true;
+        coreMetadataLoaded = true;
+        fullMetadataLoaded = true;
         LOG.trace("Finished loading property metadata for internal and external property managers.");
     }
 

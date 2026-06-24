@@ -9,6 +9,7 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.ebms3.sender.retry.SmartRetryService;
 import eu.domibus.core.util.WarningUtil;
 import eu.domibus.ext.domain.ErrorDTO;
+import eu.domibus.ext.services.ComposablePropertyMetadataResolver;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.BooleanUtils;
@@ -37,16 +38,19 @@ public class DomibusPropertyValidatorService {
     private final DomibusTaskExecutor domibusTaskExecutor;
     private final GlobalPropertyMetadataManager globalPropertyMetadataManager;
     private final SmartRetryService smartRetryService;
+    private final ComposablePropertyMetadataResolver composablePropertyMetadataResolver;
 
     public DomibusPropertyValidatorService(DomibusPropertyProvider domibusPropertyProvider,
                                            DomainService domainService, DomibusTaskExecutor domibusTaskExecutor,
                                            GlobalPropertyMetadataManager globalPropertyMetadataManager,
-                                           SmartRetryService smartRetryService) {
+                                           SmartRetryService smartRetryService,
+                                           ComposablePropertyMetadataResolver composablePropertyMetadataResolver) {
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.domainService = domainService;
         this.domibusTaskExecutor = domibusTaskExecutor;
         this.globalPropertyMetadataManager = globalPropertyMetadataManager;
         this.smartRetryService = smartRetryService;
+        this.composablePropertyMetadataResolver = composablePropertyMetadataResolver;
     }
 
     public void enforceValidation() {
@@ -169,7 +173,7 @@ public class DomibusPropertyValidatorService {
     }
 
     private boolean containsComposablePlaceholder(String propertyName) {
-        return StringUtils.contains(propertyName, "[") && StringUtils.contains(propertyName, "]");
+        return propertyName != null && composablePropertyMetadataResolver.containsComposableSegmentPlaceholder(propertyName);
     }
 
     public boolean passwordMatchesPasswordPolicy(String password, Pattern passwordPolicyPattern) {

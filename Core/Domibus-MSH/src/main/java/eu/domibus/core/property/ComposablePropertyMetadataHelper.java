@@ -78,6 +78,8 @@ public class ComposablePropertyMetadataHelper {
         }
 
         if (parentKind != null && parentKind.fallsBackToParentPrototype()) {
+            LOG.debug("Taking DIRECT_LEAF_TEMPLATE branch while resolving child metadata for property [{}] under parent [{}].",
+                propertyName, parentMetadata.getQualifiedName());
             DomibusPropertyMetadata resolvedChildMetadata = clonePropertyMetadata.apply(propertyName, parentMetadata);
             LOG.trace("Property metadata [{}] is not preloaded yet; materializing it from direct-leaf parent prototype [{}].",
                     propertyName, parentMetadata.getQualifiedName());
@@ -104,6 +106,8 @@ public class ComposablePropertyMetadataHelper {
         List<DomibusPropertyMetadata> explicitChildPrototypes = getExplicitComposableChildPrototypes(map, parentMetadata);
 
         if (parentKind == ComposableChildrenPattern.DIRECT_CHILDREN) {
+            LOG.debug("Taking DIRECT_CHILDREN branch while resolving child prototype for property [{}] under parent [{}].",
+                propertyName, parentMetadata.getName());
             DomibusPropertyMetadata resolvedPrototype = explicitChildPrototypes.stream()
                     .filter(childMetadata -> StringUtils.equals(propertyName, buildStaticChildPropertyName(parentMetadata, childMetadata)))
                     .findFirst()
@@ -114,6 +118,8 @@ public class ComposablePropertyMetadataHelper {
         }
 
         if (parentKind.usesTemplatePrototypeLookup()) {
+            LOG.debug("Taking TEMPLATE_KEYED_CHILDREN branch while resolving child prototype for property [{}] under parent [{}].",
+                propertyName, parentMetadata.getName());
             DomibusPropertyMetadata resolvedPrototype = findMatchingComposableChildPrototype(map, parentMetadata, propertyName);
             LOG.debug("Resolved template-based child prototype for property [{}] under parent [{}]: [{}].",
                     propertyName, parentMetadata.getName(), resolvedPrototype == null ? null : resolvedPrototype.getQualifiedName());
@@ -167,6 +173,8 @@ public class ComposablePropertyMetadataHelper {
         }
 
         if (parentKind == ComposableChildrenPattern.DIRECT_CHILDREN) {
+            LOG.debug("Taking DIRECT_CHILDREN branch while materializing runtime metadata for parent [{}].",
+                    parentMetadata.getName());
             for (DomibusPropertyMetadata childPrototype : getExplicitComposableChildPrototypes(allPropertyMetadataMap, parentMetadata)) {
                 materializeComposableChildProperty(allPropertyMetadataMap, internalPropertyMetadataMap, parentMetadata,
                         childPrototype.getChildName(), isInternalPropertyMetadata, clonePropertyMetadata);
@@ -182,6 +190,8 @@ public class ComposablePropertyMetadataHelper {
         }
 
         if (parentKind.materializesConcreteKeyNode()) {
+            LOG.debug("Taking TEMPLATE_KEYED_CHILDREN branch while materializing runtime metadata for parent [{}].",
+                parentMetadata.getName());
             LinkedHashSet<String> dynamicKeys = nestedProperties.stream()
                     .map(this::getTemplateKeyedDynamicKey)
                     .filter(StringUtils::isNotBlank)
@@ -391,11 +401,20 @@ public class ComposablePropertyMetadataHelper {
         if (!StringUtils.startsWith(propertyName, propertyPrefix)) {
             LOG.debug("Cannot derive declared child name for property [{}] because it does not start with parent prefix [{}].",
                     propertyName, propertyPrefix);
+            LOG.trace("Returning [null] while deriving declared child name for property [{}] under parent [{}] because the property does not start with prefix [{}].",
+                propertyName, parentMetadata.getName(), propertyPrefix);
             return null;
         }
 
         String remainingName = StringUtils.substring(propertyName, propertyPrefix.length());
         ComposableChildrenPattern pattern = parentMetadata.getComposableChildrenPattern();
+        if (pattern == ComposableChildrenPattern.TEMPLATE_KEYED_CHILDREN
+                || pattern == ComposableChildrenPattern.DIRECT_LEAF_TEMPLATE) {
+            LOG.trace("Taking [{}] branch while deriving declared child name [{}] for property [{}] under parent [{}].",
+                    pattern, remainingName, propertyName, parentMetadata.getName());
+        }
+        LOG.trace("Returning declared child name [{}] for property [{}] under parent [{}] with composable pattern [{}].",
+            remainingName, propertyName, parentMetadata.getName(), pattern);
         return pattern == null ? null : remainingName;
     }
 }

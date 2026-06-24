@@ -195,7 +195,7 @@ public class DomibusPropertyMetadata {
             throw new DomibusPropertyException("The property metadata prototype cannot be null");
         }
         if (prototype.getParent() == null) {
-            throw new DomibusPropertyException("The property metadata prototype must have a parent to be materialized");
+            throw new DomibusPropertyException("The property metadata prototype [" + prototype.getName() + "] must have a parent to be materialized");
         }
 
         StringBuilder propertyName = new StringBuilder(prototype.getParent().getName())
@@ -360,6 +360,9 @@ public class DomibusPropertyMetadata {
         }
         String propertyPrefix = parent.getName() + NAME_SEPARATOR;
         if (name.startsWith(propertyPrefix)) {
+            if (name.length() == propertyPrefix.length()) {
+                throw new DomibusPropertyException("Invalid child property name [" + name + "] for parent [" + parent.getName() + "]");
+            }
             return name.substring(propertyPrefix.length());
         }
         return name;

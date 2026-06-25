@@ -10,10 +10,12 @@ import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.regex.Pattern;
 
 import static eu.domibus.api.property.DomibusPropertyMetadata.NAME_SEPARATOR;
 
@@ -44,7 +46,16 @@ public class NestedPropertiesManager {
         String propertyPrefix = getPropertyPrefix(domain, propertyMetadata);
         LOG.debug("Getting nested properties for prefix [{}]", propertyPrefix);
 
-        Set<String> result = getFirstLevelProperties(propertyPrefix);
+        Set<String> result = new LinkedHashSet<>(getFirstLevelProperties(propertyPrefix));
+
+        if (domain == null && propertyProviderHelper.isMultiTenantAware() && propertyMetadata.isDomain()) {
+            Set<String> domainPrefixedProperties = getDomainPrefixedFirstLevelProperties(propertyMetadata);
+            if (CollectionUtils.isNotEmpty(domainPrefixedProperties)) {
+                LOG.debug("Adding domain-prefixed nested properties [{}] for property [{}] without current domain context.",
+                        domainPrefixedProperties, propertyMetadata.getName());
+                result.addAll(domainPrefixedProperties);
+            }
+        }
 
         //adding the fallback properties in case of multi-tenancy
         if (propertyProviderHelper.isMultiTenantAware() && propertyMetadata.isWithFallback()) {
@@ -58,6 +69,25 @@ public class NestedPropertiesManager {
         }
 
         return new ArrayList<>(result);
+    }
+
+    protected Set<String> getDomainPrefixedFirstLevelProperties(DomibusPropertyMetadata propertyMetadata) {
+        String propertyName = propertyMetadata.getName();
+        String regex = "[^.]+\\." + Pattern.quote(propertyName) + "\\..+";
+        Pattern domainPrefixedPropertyPattern = Pattern.compile(regex);
+
+        Set<String> propertiesStartingWithPrefix = propertyProviderHelper.filterPropertyNames(property -> domainPrefixedPropertyPattern.matcher(property).matches());
+        if (CollectionUtils.isEmpty(propertiesStartingWithPrefix)) {
+            LOG.debug("No domain-prefixed properties found for property [{}]", propertyName);
+            return new LinkedHashSet<>();
+        }
+
+        String propertyPrefix = propertyName + NAME_SEPARATOR;
+        Set<String> result = propertiesStartingWithPrefix.stream()
+                .map(property -> StringUtils.substringAfter(property, propertyPrefix))
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        LOG.debug("Found domain-prefixed first level properties [{}] for property [{}]", result, propertyName);
+        return result;
     }
 
     private Set<String> getFirstLevelProperties(String propertyPrefix) {
@@ -120,7 +150,7 @@ public class NestedPropertiesManager {
                 LOG.trace("In multi-tenancy mode, property [{}] has domain usage, thus returning the property key for domain [{}].", propertyName, currentDomain);
                 return propertyProviderHelper.getPropertyKeyForDomain(currentDomain, propertyName);
             }
-            LOG.error("Property [{}] is not applicable for a specific domain so null was returned.", propertyName);
+            LOG.debug("Property [{}] is not applicable for a specific domain so null was returned.", propertyName);
             return null;
         }
         //current domain being null, it is super or global property (but not both)
@@ -132,7 +162,7 @@ public class NestedPropertiesManager {
             LOG.trace("In multi-tenancy mode, property [{}] has super usage, thus returning the property key for super.", propertyName);
             return propertyProviderHelper.getPropertyKeyForSuper(propertyName);
         }
-        LOG.error("Property [{}] is not applicable for super users so null was returned.", propertyName);
+        LOG.debug("Property [{}] is not applicable for super users so null was returned.", propertyName);
         return null;
     }
 

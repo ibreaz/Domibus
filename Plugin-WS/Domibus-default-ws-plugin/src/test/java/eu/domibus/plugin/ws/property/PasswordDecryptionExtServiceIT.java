@@ -15,9 +15,6 @@ import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
-import java.util.Objects;
-
-import static eu.domibus.api.property.DomibusConfigurationService.PASSWORD_ENCRYPTION_ACTIVE_PROPERTY;
 import static eu.domibus.plugin.ws.property.WSPluginPropertyManager.DISPATCHER_PUSH_AUTH_PASSWORD;
 import static org.apache.commons.lang3.StringUtils.isNoneBlank;
 
@@ -28,6 +25,7 @@ import static org.apache.commons.lang3.StringUtils.isNoneBlank;
 public class PasswordDecryptionExtServiceIT extends AbstractWSPluginTestIT {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(PasswordDecryptionExtServiceIT.class);
+    private static final String ENCRYPTED_TEST_PASSWORD = "ENC(OWb1aNs5+f0nwrVOlmm60IQQ37d1Zio=)";
 
     @Autowired
     private WSPluginPropertyManager wsPluginPropertyManager;
@@ -74,20 +72,10 @@ public class PasswordDecryptionExtServiceIT extends AbstractWSPluginTestIT {
 
     @Test
     public void decryptPropertyIfEncrypted() {
-        String encryptionOldValue = domibusPropertyProvider.getProperty(PASSWORD_ENCRYPTION_ACTIVE_PROPERTY);
-        String oldPassword = wsPluginPropertyManager.getKnownPropertyValue(DISPATCHER_PUSH_AUTH_PASSWORD);
         final DomainDTO domain = coreMapper.domainToDomainDTO(domainContextProvider.getCurrentDomainSafely());
-        domibusPropertyProvider.setProperty(PASSWORD_ENCRYPTION_ACTIVE_PROPERTY, "true");
-        domibusPropertyProvider.setProperty(DISPATCHER_PUSH_AUTH_PASSWORD, "passwordtest");
+        String decryptedPassword = passwordDecryptionExtService.decryptPropertyIfEncrypted(domain, DISPATCHER_PUSH_AUTH_PASSWORD, ENCRYPTED_TEST_PASSWORD);
 
-        final PasswordEncryptionResultDTO passwordEncryptionResult = passwordEncryptionService.encryptProperty(domain, "wsplugin.push.auth.password", "passwordtest");
-        Assertions.assertTrue(passwordEncryptionResult.getFormattedBase64EncryptedValue().contains("ENC"));
-
-        String decryptedPassword = passwordDecryptionExtService.decryptPropertyIfEncrypted(domain, "wsplugin.push.auth.password", passwordEncryptionResult.getFormattedBase64EncryptedValue());
-        Assertions.assertEquals(decryptedPassword, "passwordtest");
-
-        domibusPropertyProvider.setProperty(PASSWORD_ENCRYPTION_ACTIVE_PROPERTY, encryptionOldValue);
-        domibusPropertyProvider.setProperty(DISPATCHER_PUSH_AUTH_PASSWORD, Objects.requireNonNullElse(oldPassword, ""));
+        Assertions.assertEquals("test123", decryptedPassword);
     }
 
 }

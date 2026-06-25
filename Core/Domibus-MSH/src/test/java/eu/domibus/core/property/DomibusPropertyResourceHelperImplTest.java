@@ -6,6 +6,7 @@ import eu.domibus.api.property.*;
 import eu.domibus.api.security.AuthUtils;
 import eu.domibus.core.rest.validators.DomibusPropertyValueValidator;
 import eu.domibus.core.rest.validators.FieldBlacklistValidator;
+import eu.domibus.ext.services.ComposablePropertyMetadataResolver;
 import org.apache.commons.collections.map.HashedMap;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -58,11 +59,18 @@ public class DomibusPropertyResourceHelperImplTest {
     @Mock
     private FieldBlacklistValidator propertyNameBlacklistValidator;
 
+    @Mock
+    private ComposablePropertyMetadataResolver composablePropertyMetadataResolver;
+
     Map<String, DomibusPropertyMetadata> props1, props2, allProps;
     List<DomibusPropertyMetadata> propertiesMetadataList;
 
     @BeforeEach
     public void setUp() {
+        ComposablePropertyMetadataResolver realComposablePropertyMetadataResolver = new ComposablePropertyMetadataResolver();
+        lenient().when(composablePropertyMetadataResolver.containsComposableSegmentPlaceholder(anyString()))
+            .thenAnswer(invocation -> realComposablePropertyMetadataResolver.containsComposableSegmentPlaceholder(invocation.getArgument(0)));
+
         props1 = Arrays.stream(new DomibusPropertyMetadata[]{
                 new DomibusPropertyMetadata(DOMIBUS_UI_TITLE_NAME, DomibusPropertyMetadata.Usage.DOMAIN, true),
                 new DomibusPropertyMetadata(DOMIBUS_SEND_MESSAGE_MESSAGE_ID_PATTERN, DomibusPropertyMetadata.Usage.DOMAIN, false),
@@ -233,6 +241,27 @@ public class DomibusPropertyResourceHelperImplTest {
     }
 
     @Test
+    public void filterProperties_excludesUnresolvedComposableTemplates() {
+        String templateName = "wsplugin.push.rules.[ruleName]";
+        String concreteName = "wsplugin.push.rules.received_success";
+
+        Map<String, DomibusPropertyMetadata> props = Arrays.stream(new DomibusPropertyMetadata[]{
+                new DomibusPropertyMetadata(templateName, DomibusPropertyMetadata.Usage.DOMAIN, true),
+                new DomibusPropertyMetadata(concreteName, DomibusPropertyMetadata.Usage.DOMAIN, true)
+        }).collect(Collectors.toMap(DomibusPropertyMetadata::getName, x -> x));
+
+        DomibusPropertiesFilter filter = new DomibusPropertiesFilter();
+        filter.setShowDomain(true);
+        filter.setWritable(true);
+        when(domibusPropertyProvider.isMultiTenantAware()).thenReturn(true);
+
+        List<DomibusPropertyMetadata> actual = configurationPropertyResourceHelper.filterProperties(props, filter);
+
+        Assertions.assertEquals(1, actual.size());
+        Assertions.assertEquals(concreteName, actual.get(0).getName());
+    }
+
+    @Test
     public void getValueAndCreateProperty(@Mock DomibusPropertyMetadata propMeta) {
         String propertyValue = "prop value";
         when(domibusPropertyProvider.getProperty(propMeta.getName())).thenReturn(propertyValue);
@@ -258,11 +287,11 @@ public class DomibusPropertyResourceHelperImplTest {
     public void getPropertyMetadataComposable(@Mock DomibusPropertyMetadata propMeta) {
         String propertyName = "propName";
         when(globalPropertyMetadataManager.hasKnownProperty(propertyName)).thenReturn(false);
-        when(globalPropertyMetadataManager.getComposableProperty(propertyName)).thenReturn(propMeta);
 
         DomibusPropertyMetadata result = configurationPropertyResourceHelper.getPropertyMetadata(propertyName);
-        Assertions.assertEquals(propMeta, result);
+        Assertions.assertNull(result);
         verify(globalPropertyMetadataManager, never()).getPropertyMetadata(propertyName);
+        verify(globalPropertyMetadataManager, never()).getComposableProperty(propertyName);
     }
 
     @Test

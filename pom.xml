@@ -23,6 +23,7 @@
         <spring.security.version>5.8.16</spring.security.version>
         <spring.session.core.version>2.7.4</spring.session.core.version>
         <spring.session.jdbc.version>2.7.4</spring.session.jdbc.version>
+        <spring.retry.version>2.0.13</spring.retry.version>
         <springdoc.version>1.8.0</springdoc.version>
         <io.swagger.core.v3.version>2.2.48</io.swagger.core.v3.version>
         <swagger-ui.version>5.32.4</swagger-ui.version>
@@ -566,6 +567,11 @@
                 <groupId>org.springframework</groupId>
                 <artifactId>spring-webmvc</artifactId>
                 <version>${spring.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework.retry</groupId>
+                <artifactId>spring-retry</artifactId>
+                <version>${spring.retry.version}</version>
             </dependency>
             <!-- End Spring -->
 

@@ -171,6 +171,15 @@ public interface DomibusPropertyMetadataManagerSPI {
     String DOMIBUS_LIST_PENDING_MESSAGES_MAX_COUNT = "domibus.listPendingMessages.maxCount";
     String DOMIBUS_ASYNC_QUEUE_PUBLISHER_TYPE = "domibus.async.queue.publisher.type";
     String DOMIBUS_KAFKA_BOOTSTRAP_SERVERS = "domibus.kafka.bootstrap.servers";
+    String DOMIBUS_KAFKA_PRODUCER_ACKS = "domibus.kafka.producer.acks";
+    String DOMIBUS_KAFKA_PRODUCER_ENABLE_IDEMPOTENCE = "domibus.kafka.producer.enable.idempotence";
+    String DOMIBUS_KAFKA_PRODUCER_LINGER_MS = "domibus.kafka.producer.linger.ms";
+    String DOMIBUS_KAFKA_PRODUCER_BATCH_SIZE = "domibus.kafka.producer.batch.size";
+    String DOMIBUS_KAFKA_PRODUCER_COMPRESSION_TYPE = "domibus.kafka.producer.compression.type";
+    String DOMIBUS_KAFKA_PRODUCER_BUFFER_MEMORY = "domibus.kafka.producer.buffer.memory";
+    String DOMIBUS_KAFKA_PRODUCER_MAX_IN_FLIGHT_REQUESTS_PER_CONNECTION = "domibus.kafka.producer.max.in.flight.requests.per.connection";
+    String DOMIBUS_KAFKA_PRODUCER_REQUEST_TIMEOUT_MS = "domibus.kafka.producer.request.timeout.ms";
+    String DOMIBUS_KAFKA_PRODUCER_DELIVERY_TIMEOUT_MS = "domibus.kafka.producer.delivery.timeout.ms";
     String DOMIBUS_KAFKA_CONSUMER_MAX_POLL_RECORDS = "domibus.kafka.consumer.max.poll.records";
     String DOMIBUS_KAFKA_CONSUMER_MAX_POLL_INTERVAL_MS = "domibus.kafka.consumer.max.poll.interval.ms";
     String DOMIBUS_KAFKA_CONSUMER_FETCH_MIN_BYTES = "domibus.kafka.consumer.fetch.min.bytes";

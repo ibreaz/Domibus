@@ -19,6 +19,7 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 import static eu.domibus.api.property.DomibusPropertyMetadata.NAME_SEPARATOR;
 
@@ -145,45 +146,50 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
             return;
         }
 
-        String materializationAnchorProperty = normalizedParentPropertyName + NAME_SEPARATOR + normalizedSuffix;
-        LOG.debug("Materializing explicit child metadata for parent [{}] and suffix [{}] using anchor property [{}].",
-                normalizedParentPropertyName, normalizedSuffix, materializationAnchorProperty);
-    materializeKnownProperty(materializationAnchorProperty);
+        DomibusPropertyMetadata parentMetadata = allPropertyMetadataMap.get(normalizedParentPropertyName);
+        if (parentMetadata == null) {
+            LOG.debug("Skipping explicit child metadata materialization because parent [{}] is not present in the metadata map.",
+                    normalizedParentPropertyName);
+            return;
+        }
+
+        composablePropertyMetadataHelper.materializeComposableChildrenForSuffix(allPropertyMetadataMap, internalPropertyMetadataMap,
+                parentMetadata, normalizedSuffix, this::isInternalPropertyMetadata, this::clonePropertyMetadata);
     }
 
-        @Override
-        public void removeComposableChildrenForSuffix(String parentPropertyName, String suffix) {
+    @Override
+    public void removeComposableChildrenForSuffix(String parentPropertyName, String suffix) {
         String normalizedParentPropertyName = StringUtils.trimToNull(parentPropertyName);
         String normalizedSuffix = StringUtils.trimToNull(suffix);
         if (normalizedParentPropertyName == null || normalizedSuffix == null) {
             LOG.debug("Skipping explicit child metadata removal because parent [{}] or suffix [{}] is blank.",
-                parentPropertyName, suffix);
+                    parentPropertyName, suffix);
             return;
         }
 
         synchronized (propertyMetadataMapLock) {
             List<String> propertyNamesToRemove = allPropertyMetadataMap.values().stream()
-                .filter(Objects::nonNull)
-                .filter(DomibusPropertyMetadata::isChildProperty)
-                .filter(propertyMetadata -> StringUtils.equals(normalizedParentPropertyName, propertyMetadata.getParentName()))
-                .filter(propertyMetadata -> StringUtils.equals(propertyMetadata.getChildName(), normalizedSuffix)
-                    || StringUtils.startsWith(propertyMetadata.getChildName(), normalizedSuffix + NAME_SEPARATOR))
-                .map(DomibusPropertyMetadata::getName)
-                .distinct()
-                .collect(Collectors.toList());
+                    .filter(Objects::nonNull)
+                    .filter(DomibusPropertyMetadata::isChildProperty)
+                    .filter(propertyMetadata -> StringUtils.equals(normalizedParentPropertyName, propertyMetadata.getParentName()))
+                    .filter(propertyMetadata -> StringUtils.equals(propertyMetadata.getChildName(), normalizedSuffix)
+                            || StringUtils.startsWith(propertyMetadata.getChildName(), normalizedSuffix + NAME_SEPARATOR))
+                    .map(DomibusPropertyMetadata::getName)
+                    .distinct()
+                    .collect(Collectors.toList());
 
             if (CollectionUtils.isEmpty(propertyNamesToRemove)) {
-            LOG.debug("No runtime child metadata found for parent [{}] and suffix [{}] to remove.",
-                normalizedParentPropertyName, normalizedSuffix);
-            return;
+                LOG.debug("No runtime child metadata found for parent [{}] and suffix [{}] to remove.",
+                        normalizedParentPropertyName, normalizedSuffix);
+                return;
             }
 
             propertyNamesToRemove.forEach(allPropertyMetadataMap::remove);
             propertyNamesToRemove.forEach(internalPropertyMetadataMap::remove);
             LOG.debug("Removed [{}] runtime child metadata entries for parent [{}] and suffix [{}].",
-                propertyNamesToRemove.size(), normalizedParentPropertyName, normalizedSuffix);
+                    propertyNamesToRemove.size(), normalizedParentPropertyName, normalizedSuffix);
         }
-        }
+    }
 
     protected boolean hasProperty(Map<String, DomibusPropertyMetadata> map, String propertyName) {
         return map.containsKey(propertyName)

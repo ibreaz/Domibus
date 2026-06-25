@@ -10,7 +10,8 @@ import {EditPopupBaseComponent} from '../../../common/edit-popup-base.component'
  */
 @Component({
   selector: 'app-add-child-properties-dialog',
-  templateUrl: './add-child-properties-dialog.component.html'
+  templateUrl: './add-child-properties-dialog.component.html',
+  styleUrls: ['./add-child-properties-dialog.component.css']
 })
 export class AddChildPropertiesDialogComponent extends EditPopupBaseComponent {
   @ViewChild('editForm')
@@ -36,7 +37,7 @@ export class AddChildPropertiesDialogComponent extends EditPopupBaseComponent {
   }
 
   public override isFormDisabled() {
-    return super.isFormDisabled() || !this.hasAtLeastOneValue() || this.hasInvalidChildValues();
+    return super.isFormDisabled() || !this.hasAtLeastOneValue() || this.hasInvalidChildValues() || this.hasMissingRequiredValues();
   }
 
   isBooleanField(field: ChildPropertyMetadataModel): boolean {
@@ -56,8 +57,20 @@ export class AddChildPropertiesDialogComponent extends EditPopupBaseComponent {
     return this.fields.some(field => this.hasValue(field));
   }
 
+  hasRequiredFields(): boolean {
+    return this.fields.some(field => field.required);
+  }
+
   hasSuffixPattern(): boolean {
     return !!this.suffixPattern;
+  }
+
+  isRequiredField(field: ChildPropertyMetadataModel): boolean {
+    return !!field.required;
+  }
+
+  hasMissingRequiredValues(): boolean {
+    return this.fields.some(field => this.isRequiredField(field) && !this.hasValue(field));
   }
 
   hasValidationPattern(field: ChildPropertyMetadataModel): boolean {
@@ -91,6 +104,29 @@ export class AddChildPropertiesDialogComponent extends EditPopupBaseComponent {
 
   shouldShowFieldErrors(fieldControl: NgControl | AbstractControl, field: ChildPropertyMetadataModel): boolean {
     return this.shouldShowErrors(fieldControl) || this.hasInvalidValue(field);
+  }
+
+  getFieldLabel(field: ChildPropertyMetadataModel): string {
+    return this.getDisplayTitle(field) + (this.isRequiredField(field) ? ' *' : '') + ' (' + field.type + ')';
+  }
+
+  getDisplayTitle(field: ChildPropertyMetadataModel): string {
+    const title = (field.title || '').trim();
+    const placeholderMatch = title.match(/^\[([^\]]+)]\s*(.*)$/);
+    if (!placeholderMatch) {
+      return title;
+    }
+
+    const [, placeholderName, remainder] = placeholderMatch;
+    return remainder ? remainder.trim() : this.humanizeToken(placeholderName);
+  }
+
+  humanizeToken(token: string): string {
+    return (token || '')
+      .replace(/([a-z])([A-Z])/g, '$1 $2')
+      .replace(/[._-]+/g, ' ')
+      .trim()
+      .replace(/\b\w/g, char => char.toUpperCase());
   }
 
   trackByFieldName(index: number, field: ChildPropertyMetadataModel): string {

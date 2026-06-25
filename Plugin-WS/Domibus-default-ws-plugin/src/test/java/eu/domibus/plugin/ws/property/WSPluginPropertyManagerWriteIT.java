@@ -19,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.Objects;
 import java.util.List;
 
 import static eu.domibus.core.property.PropertyChangeManager.PROPERTY_VALUE_DELIMITER;
@@ -167,6 +168,54 @@ class WSPluginPropertyManagerWriteIT extends AbstractWSPluginTestIT {
         Assertions.assertTrue(middleRuleProperty.getMetadata().isWritable());
         Assertions.assertFalse(middleRuleProperty.getMetadata().isComposable());
     }
+
+        @Test
+        void listFilteredPushRulesProperties_returnsParentRowAndAllChildFields() {
+        authWithSuper();
+
+        DomibusPropertiesFilter filter = new DomibusPropertiesFilter();
+        filter.setName(PUSH_RULES_PROPERTY);
+        filter.setShowDomain(true);
+
+        List<DomibusProperty> listedProperties = domibusPropertyResourceHelper.getAllProperties(filter);
+        List<String> listedPropertyNames = listedProperties.stream()
+            .map(property -> property.getMetadata().getName())
+            .toList();
+
+        Assertions.assertEquals(PUSH_RULE_FILTERED_PROPERTIES.size(), listedPropertyNames.size());
+        Assertions.assertTrue(listedPropertyNames.containsAll(PUSH_RULE_FILTERED_PROPERTIES));
+
+        DomibusProperty parentProperty = listedProperties.stream()
+            .filter(property -> PUSH_RULES_PROPERTY.equals(property.getMetadata().getName()))
+            .findFirst()
+            .orElseThrow();
+
+        Assertions.assertTrue(parentProperty.getMetadata().isComposable());
+        Assertions.assertTrue(parentProperty.getMetadata().isDomain());
+        }
+
+        @Test
+        void getChildrenPropertyMetadata_pushRules_returnsAllDeclaredChildFields() {
+        authWithSuper();
+
+        List<DomibusPropertyMetadata> actualChildMetadata = domibusPropertyResourceHelper.getChildrenPropertyMetadata(PUSH_RULES_PROPERTY);
+        List<String> actualChildNames = actualChildMetadata.stream()
+            .map(DomibusPropertyMetadata::getName)
+            .sorted()
+            .toList();
+
+        List<String> expectedChildNames = globalPropertyMetadataManager.getAllProperties().values().stream()
+            .filter(Objects::nonNull)
+            .filter(DomibusPropertyMetadata::isChildProperty)
+            .filter(propertyMetadata -> PUSH_RULES_PROPERTY.equals(propertyMetadata.getParentName()))
+            .map(DomibusPropertyMetadata::getName)
+            .sorted()
+            .toList();
+
+        Assertions.assertEquals(expectedChildNames, actualChildNames);
+        Assertions.assertTrue(actualChildNames.contains("wsplugin.push.rules.[ruleName]"));
+        Assertions.assertTrue(actualChildNames.contains("wsplugin.push.rules.[ruleName].endpoint"));
+        }
 
     @Test
     void globalPropertyMetadataManager_knowsPushRuleProperties() {

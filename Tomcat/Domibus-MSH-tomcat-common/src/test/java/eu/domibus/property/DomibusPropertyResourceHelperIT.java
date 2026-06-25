@@ -2,6 +2,7 @@ package eu.domibus.property;
 
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.multitenancy.Domain;
+import eu.domibus.api.property.ComposableChildrenPattern;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.api.property.DomibusProperty;
@@ -35,6 +36,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Properties;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
@@ -498,6 +500,25 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
 
     @Test
     @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    public void getChildrenPropertyMetadata_securityProfile_returnsAllDeclaredChildFields() {
+        assertChildrenPropertyMetadataMatchesDeclaredPrototypes(DOMIBUS_SECURITY_PROFILE);
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    public void getChildrenPropertyMetadata_dispatcherPriority_returnsAllDeclaredChildFields() {
+        assertChildrenPropertyMetadataMatchesDeclaredPrototypes(DOMIBUS_DISPATCHER_PRIORITY);
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    public void getChildrenPropertyMetadata_entityManagerFactoryJpaProperty_returnsAllDeclaredChildFields() {
+        authWithSuper();
+        assertChildrenPropertyMetadataMatchesDeclaredPrototypes(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY);
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
     public void loadProperties_securityProfile_materializesAllChildrenForExistingSuffixFromDisk() {
         String profileSuffix = "it-loaded-profile";
         String enabledPropertyName = DOMIBUS_SECURITY_PROFILE + "." + profileSuffix + "." + DOMIBUS_SECURITY_PROFILE_ENABLED;
@@ -722,6 +743,27 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
         Assertions.assertEquals(expectedValue, property.getUsedValue());
         Assertions.assertEquals(expectedValue, domibusPropertyProvider.getProperty(propertyName));
         assertPropertyValuePersistedOnDisk(propertyName, expectedValue);
+    }
+
+    private void assertChildrenPropertyMetadataMatchesDeclaredPrototypes(String parentPropertyName) {
+        DomibusPropertyMetadata parentMetadata = globalPropertyMetadataManager.getPropertyMetadata(parentPropertyName);
+        List<DomibusPropertyMetadata> actualChildMetadata = configurationPropertyResourceHelper.getChildrenPropertyMetadata(parentPropertyName);
+        List<String> actualChildNames = actualChildMetadata.stream()
+                .map(DomibusPropertyMetadata::getName)
+                .sorted()
+                .toList();
+
+        List<String> expectedChildNames = globalPropertyMetadataManager.getAllProperties().values().stream()
+                .filter(Objects::nonNull)
+                .filter(DomibusPropertyMetadata::isChildProperty)
+                .filter(propertyMetadata -> StringUtils.equals(parentPropertyName, propertyMetadata.getParentName()))
+                .filter(propertyMetadata -> parentMetadata.getComposableChildrenPattern() == ComposableChildrenPattern.DIRECT_CHILDREN
+                || propertyMetadata.getName().contains("["))
+                .map(DomibusPropertyMetadata::getName)
+                .sorted()
+                .toList();
+
+        Assertions.assertEquals(expectedChildNames, actualChildNames);
     }
 
     private void addDispatcherPriorityRule(Map<String, String> properties, String ruleName, String ruleValue, String serviceValue,

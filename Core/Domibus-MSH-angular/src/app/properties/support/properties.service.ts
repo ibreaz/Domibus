@@ -205,6 +205,7 @@ export interface ChildPropertyMetadataModel {
   title: string;
   description: string;
   encrypted: boolean;
+  required?: boolean;
 }
 
 export interface ChildPropertyCreateItemModel {

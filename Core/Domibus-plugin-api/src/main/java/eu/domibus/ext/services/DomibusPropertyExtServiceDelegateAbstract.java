@@ -32,6 +32,9 @@ public abstract class DomibusPropertyExtServiceDelegateAbstract implements Domib
     @Autowired
     protected DomibusConfigurationExtService domibusConfigurationExtService;
 
+    @Autowired
+    protected ComposablePropertyMetadataResolver composablePropertyMetadataResolver;
+
     public abstract Map<String, DomibusPropertyMetadataDTO> getKnownProperties();
 
     @Override
@@ -155,7 +158,13 @@ public abstract class DomibusPropertyExtServiceDelegateAbstract implements Domib
             LOG.info("The property [{}] has already the value [{}] on domain [{}]; exiting.", propertyName, propertyValue, domainCode);
             return;
         }
-        DomibusPropertyMetadataDTO propMeta = getPropertyMetadataIfExists(propertyName);
+        DomibusPropertyMetadataDTO propMeta = getPropertyMetadataSafely(propertyName);
+        if (propMeta == null) {
+            LOG.warn("Metadata not found for property [{}] so we fallback to core property provider on domain [{}].", propertyName, domainCode);
+            final DomainDTO domain = domainExtService.getDomain(domainCode);
+            domibusPropertyExtService.setProperty(domain, propertyName, propertyValue, broadcast);
+            return;
+        }
         if (propMeta.isStoredGlobally()) {
             final DomainDTO domain = domainExtService.getDomain(domainCode);
             domibusPropertyExtService.setProperty(domain, propertyName, propertyValue, broadcast);
@@ -182,7 +191,12 @@ public abstract class DomibusPropertyExtServiceDelegateAbstract implements Domib
             LOG.info("The property [{}] has already the value [{}]; exiting.", propertyName, propertyValue);
             return;
         }
-        DomibusPropertyMetadataDTO propMeta = getPropertyMetadataIfExists(propertyName);
+        DomibusPropertyMetadataDTO propMeta = getPropertyMetadataSafely(propertyName);
+        if (propMeta == null) {
+            LOG.warn("Metadata not found for property [{}] so we fallback to core property provider.", propertyName);
+            domibusPropertyExtService.setProperty(propertyName, propertyValue);
+            return;
+        }
         if (propMeta.isStoredGlobally()) {
             domibusPropertyExtService.setProperty(propertyName, propertyValue);
         } else {
@@ -254,19 +268,45 @@ public abstract class DomibusPropertyExtServiceDelegateAbstract implements Domib
 
     @Override
     public boolean hasKnownProperty(String name) {
-        return getKnownProperties().containsKey(name);
+        if (getKnownProperties().containsKey(name)) {
+            LOG.debug("Property [{}] found by exact known-properties lookup.", name);
+            return true;
+        }
+
+        DomibusPropertyMetadataDTO composableMetadata = getComposablePropertyMetadata(name);
+        if (composableMetadata != null) {
+            LOG.debug("Property [{}] found by composable metadata lookup.", name);
+            return true;
+        }
+
+        LOG.debug("Property [{}] not found in exact or composable known-properties lookup.", name);
+        return false;
     }
 
     protected DomibusPropertyMetadataDTO getPropertyMetadataIfExists(String propertyName) {
         checkPropertyExists(propertyName);
-        return getKnownProperties().get(propertyName);
+        return getPropertyMetadataSafely(propertyName);
     }
 
     protected DomibusPropertyMetadataDTO getPropertyMetadataSafely(String propertyName) {
-        if (!hasKnownProperty(propertyName)) {
-            return null;
+        DomibusPropertyMetadataDTO exactMetadata = getKnownProperties().get(propertyName);
+        if (exactMetadata != null) {
+            LOG.debug("Returning exact metadata for property [{}].", propertyName);
+            return exactMetadata;
         }
-        return getKnownProperties().get(propertyName);
+
+        DomibusPropertyMetadataDTO composableMetadata = getComposablePropertyMetadata(propertyName);
+        if (composableMetadata != null) {
+            LOG.debug("Returning composable metadata for property [{}].", propertyName);
+            return composableMetadata;
+        }
+
+        LOG.debug("No metadata found for property [{}].", propertyName);
+        return null;
+    }
+
+    protected DomibusPropertyMetadataDTO getComposablePropertyMetadata(String propertyName) {
+        return composablePropertyMetadataResolver.getMatchingValue(getKnownProperties(), propertyName);
     }
 
     protected void checkPropertyExists(String propertyName) {

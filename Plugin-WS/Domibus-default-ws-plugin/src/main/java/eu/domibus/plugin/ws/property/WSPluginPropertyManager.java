@@ -49,6 +49,16 @@ public class WSPluginPropertyManager extends DomibusPropertyExtServiceDelegateAb
     public static final String DISPATCHER_SEND_QUEUE_CONCURRENCY = "wsplugin.send.queue.concurrency";
     public static final String DISPATCHER_PUSH_AUTH_USERNAME = "wsplugin.push.auth.username";
     public static final String DISPATCHER_PUSH_AUTH_PASSWORD = "wsplugin.push.auth.password";
+    public static final String PUSH_RULES = "wsplugin.push.rules";
+    public static final String PUSH_RULE_PLACEHOLDER = "[ruleName]";
+    public static final String PUSH_RULE_DESCRIPTION_TEMPLATE = PUSH_RULES + "." + PUSH_RULE_PLACEHOLDER;
+    public static final String PUSH_RULE_RECIPIENT_TEMPLATE = PUSH_RULE_DESCRIPTION_TEMPLATE + ".recipient";
+    public static final String PUSH_RULE_ACTION_TEMPLATE = PUSH_RULE_DESCRIPTION_TEMPLATE + ".action";
+    public static final String PUSH_RULE_SERVICE_TYPE_TEMPLATE = PUSH_RULE_DESCRIPTION_TEMPLATE + ".serviceType";
+    public static final String PUSH_RULE_SERVICE_VALUE_TEMPLATE = PUSH_RULE_DESCRIPTION_TEMPLATE + ".serviceValue";
+    public static final String PUSH_RULE_ENDPOINT_TEMPLATE = PUSH_RULE_DESCRIPTION_TEMPLATE + ".endpoint";
+    public static final String PUSH_RULE_RETRY_TEMPLATE = PUSH_RULE_DESCRIPTION_TEMPLATE + ".retry";
+    public static final String PUSH_RULE_TYPE_TEMPLATE = PUSH_RULE_DESCRIPTION_TEMPLATE + ".type";
 
     public static final String PUSH_MARK_AS_DOWNLOADED = "wsplugin.push.markAsDownloaded";
     public static final String DOMAIN_ENABLED = "wsplugin.domain.enabled";
@@ -88,9 +98,24 @@ public class WSPluginPropertyManager extends DomibusPropertyExtServiceDelegateAb
                 new DomibusPropertyMetadataDTO(DISPATCHER_SEND_QUEUE_CONCURRENCY, Type.CONCURRENCY, Module.WS_PLUGIN, Usage.DOMAIN, true),
                 new DomibusPropertyMetadataDTO(DISPATCHER_PUSH_AUTH_USERNAME, Type.STRING, Module.WS_PLUGIN, Usage.DOMAIN),
                 new DomibusPropertyMetadataDTO(DISPATCHER_PUSH_AUTH_PASSWORD, Type.PASSWORD, Module.WS_PLUGIN, Usage.DOMAIN),
+                createDynamicComposableProperty(PUSH_RULES),
+                new DomibusPropertyMetadataDTO(PUSH_RULE_DESCRIPTION_TEMPLATE, Type.STRING, Module.WS_PLUGIN, Usage.DOMAIN, true),
+                new DomibusPropertyMetadataDTO(PUSH_RULE_RECIPIENT_TEMPLATE, Type.STRING, Module.WS_PLUGIN, Usage.DOMAIN, true),
+                new DomibusPropertyMetadataDTO(PUSH_RULE_ACTION_TEMPLATE, Type.STRING, Module.WS_PLUGIN, Usage.DOMAIN, true),
+                new DomibusPropertyMetadataDTO(PUSH_RULE_SERVICE_TYPE_TEMPLATE, Type.STRING, Module.WS_PLUGIN, Usage.DOMAIN, true),
+                new DomibusPropertyMetadataDTO(PUSH_RULE_SERVICE_VALUE_TEMPLATE, Type.STRING, Module.WS_PLUGIN, Usage.DOMAIN, true),
+                new DomibusPropertyMetadataDTO(PUSH_RULE_ENDPOINT_TEMPLATE, Type.URI, Module.WS_PLUGIN, Usage.DOMAIN, true),
+                new DomibusPropertyMetadataDTO(PUSH_RULE_RETRY_TEMPLATE, Type.STRING, Module.WS_PLUGIN, Usage.DOMAIN, true),
+                new DomibusPropertyMetadataDTO(PUSH_RULE_TYPE_TEMPLATE, Type.COMMA_SEPARATED_LIST, Module.WS_PLUGIN, Usage.DOMAIN, true),
                 new DomibusPropertyMetadataDTO(PUSH_MARK_AS_DOWNLOADED, Type.BOOLEAN, Module.WS_PLUGIN, Usage.DOMAIN, true)
         );
         knownProperties = allProperties.stream().collect(toMap(DomibusPropertyMetadataDTO::getName, identity()));
+    }
+
+    private DomibusPropertyMetadataDTO createDynamicComposableProperty(String propertyName) {
+        DomibusPropertyMetadataDTO propertyMetadata = new DomibusPropertyMetadataDTO(propertyName, Module.WS_PLUGIN, false, Usage.DOMAIN, true, false, false, true);
+        propertyMetadata.setComposableChildrenPattern(DomibusPropertyMetadataDTO.ComposableChildrenPattern.TEMPLATE_KEYED_CHILDREN);
+        return propertyMetadata;
     }
 
     @Override

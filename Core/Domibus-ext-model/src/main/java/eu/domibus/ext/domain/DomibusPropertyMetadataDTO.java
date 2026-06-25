@@ -51,6 +51,11 @@ public class DomibusPropertyMetadataDTO {
     private boolean isComposable;
 
     /**
+     * Describes how child properties are declared and materialized for a composable property.
+     */
+    private ComposableChildrenPattern composableChildrenPattern = ComposableChildrenPattern.DIRECT_CHILDREN;
+
+    /**
      * For domain properties, this flag specifies whether the value is read
      * from the default domain if not found in the current domain.
      * This is subject to change in the near future.
@@ -164,6 +169,14 @@ public class DomibusPropertyMetadataDTO {
         isComposable = composable;
     }
 
+    public ComposableChildrenPattern getComposableChildrenPattern() {
+        return composableChildrenPattern;
+    }
+
+    public void setComposableChildrenPattern(ComposableChildrenPattern composableChildrenPattern) {
+        this.composableChildrenPattern = composableChildrenPattern == null ? ComposableChildrenPattern.DIRECT_CHILDREN : composableChildrenPattern;
+    }
+
     public boolean isWithFallback() {
         return withFallback;
     }
@@ -257,5 +270,33 @@ public class DomibusPropertyMetadataDTO {
         public static final String COMMA_SEPARATED_LIST = "COMMA_SEPARATED_LIST";
         public static final String JNDI = "JNDI";
         public static final String FREE_TEXT = "FREE_TEXT";
+    }
+
+    /**
+     * Declares the runtime shape of the concrete child properties that can exist below a
+     * composable parent metadata entry.
+     */
+    public enum ComposableChildrenPattern {
+        /**
+         * Concrete properties have the form {@code parent.child}.
+         * Example: {@code domibus.jms.activemq.broker.url} under parent {@code domibus.jms.activemq}.
+         */
+        DIRECT_CHILDREN,
+
+        /**
+         * Declared child prototypes have the form {@code parent.[key].child}, where {@code [key]}
+         * is a placeholder segment materialized from runtime-discovered nested keys.
+         * Example: declared prototype {@code domibus.security.profile.[key].key.private.sign.password}
+         * materialized as {@code domibus.security.profile.rsa.key.private.sign.password}.
+         */
+        TEMPLATE_KEYED_CHILDREN,
+
+        /**
+         * Declared metadata has the form {@code parent.[placeholder]}, where the placeholder itself
+         * is the concrete leaf.
+         * Example: declared template {@code domibus.entityManagerFactory.jpa.property.[propertyName]}
+         * materialized as {@code domibus.entityManagerFactory.jpa.property.hibernate.dialect}.
+         */
+        DIRECT_LEAF_TEMPLATE
     }
 }

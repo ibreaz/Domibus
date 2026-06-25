@@ -16,9 +16,7 @@ public interface GlobalPropertyMetadataManager {
     Map<String, DomibusPropertyMetadata> getAllProperties();
 
     /**
-     * Returns the metadata for a given propertyName by interrogating all property managers known to Domibus in order to find it.
-     * If not found, it checks for a possible composable property and creates if it is
-     * If still not found, it assumes it is a global property and it creates the corresponding metadata on-the-fly.
+        * Returns the metadata for a given propertyName from the preloaded metadata maps.
      *
      * @param propertyName
      * @return DomibusPropertyMetadata
@@ -35,7 +33,7 @@ public interface GlobalPropertyMetadataManager {
     DomibusPropertyManagerExt getManagerForProperty(String propertyName) throws DomibusPropertyException;
 
     /**
-     * Checks if a domibus property exists with the exact specified name or a composable property that matches and has a value defined
+        * Checks if a domibus property exists with the exact specified name in the preloaded metadata maps.
      *
      * @param propertyName the name of the propertyto check
      * @return true if it exists; otherwise false
@@ -49,4 +47,10 @@ public interface GlobalPropertyMetadataManager {
      * @return the source metadata, if composable; otherwise null
      */
     DomibusPropertyMetadata getComposableProperty(String propertyName);
+
+    /**
+     * Rebuilds the metadata maps so runtime composable children stay synchronized with the current property bag.
+     */
+    void refreshMetadata();
+
 }

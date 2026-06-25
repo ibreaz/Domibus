@@ -27,8 +27,6 @@ public class DefaultDomibusConfigurationService implements DomibusConfigurationS
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DefaultDomibusConfigurationService.class);
 
-    private static final String DATABASE_DIALECT = DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_HIBERNATE_DIALECT;
-
     private DataBaseEngine dataBaseEngine;
 
     // this is intentionally not domibusPropertyProvider: to cut the cyclic dependency
@@ -68,7 +66,7 @@ public class DefaultDomibusConfigurationService implements DomibusConfigurationS
     @Override
     public DataBaseEngine getDataBaseEngine() {
         if (dataBaseEngine == null) {
-            final String property = propertyRetrieveManager.getInternalProperty(DATABASE_DIALECT);
+            final String property = propertyRetrieveManager.getInternalProperty(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_HIBERNATE_DIALECT);
             if (property == null) {
                 throw new IllegalStateException("Database dialect not configured, please set property: " + DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_HIBERNATE_DIALECT);
             }

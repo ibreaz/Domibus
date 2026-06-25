@@ -122,7 +122,7 @@ When this profile is enabled, the build enforces a complete profile set at root 
 Use the following command to satisfy all required profiles:
 
 ```shell
-mvn clean install -Poverride-licenses-process,weblogic-ecas,weblogic,tomcat,wildfly,distribution,sample-configuration,default-plugins,database,UI,license-generate-notice
+mvn clean install -Poverride-licenses-process,weblogic-ecas,weblogic,tomcat,tomcat-cas,wildfly,distribution,sample-configuration,default-plugins,database,UI,license-generate-notice
 ```
 
 Typical use cases for `override-licenses-process` are:

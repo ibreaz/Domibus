@@ -16,6 +16,10 @@ import java.math.BigInteger;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PROPERTY_LENGTH_MAX;
 
+/**
+ * @author Ion Perpegel
+ * @since 5.2
+ */
 @Service
 public class DomibusPropertyWriteValidator {
 
@@ -84,7 +88,7 @@ public class DomibusPropertyWriteValidator {
         }
         Integer maxLength = domibusPropertyProvider.getIntegerProperty(DOMIBUS_PROPERTY_LENGTH_MAX);
         if (maxLength <= 0) {
-            LOG.debug("Property max length value is [{}] not positive, exiting.", maxLength);
+            LOG.debug("Property max length value is [{}] not positive; skipping property length validation.", maxLength);
             return;
         }
 

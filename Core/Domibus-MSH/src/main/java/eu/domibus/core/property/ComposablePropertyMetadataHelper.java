@@ -166,7 +166,12 @@ public class ComposablePropertyMetadataHelper {
                                                            DomibusPropertyMetadata parentMetadata,
                                                            Predicate<DomibusPropertyMetadata> isInternalPropertyMetadata,
                                                            BiFunction<String, DomibusPropertyMetadata, DomibusPropertyMetadata> clonePropertyMetadata) {
-        ComposableChildrenPattern parentKind = parentMetadata == null ? null : parentMetadata.getComposableChildrenPattern();
+        if (parentMetadata == null) {
+            LOG.warn("Skipping runtime materialization because parent metadata is null.");
+            return;
+        }
+
+        ComposableChildrenPattern parentKind = parentMetadata.getComposableChildrenPattern();
         if (parentKind == null) {
             LOG.warn("Skipping runtime materialization for composable property [{}] because no supported child metadata declarations were found.", parentMetadata.getName());
             return;

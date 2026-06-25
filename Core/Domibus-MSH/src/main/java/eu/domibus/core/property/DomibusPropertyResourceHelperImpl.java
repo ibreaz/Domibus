@@ -432,7 +432,7 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
         }
         Integer maxLength = domibusPropertyProvider.getIntegerProperty(DOMIBUS_PROPERTY_LENGTH_MAX);
         if (maxLength <= 0) {
-            LOG.debug("Property max length value is [{}] not positive, exiting.", maxLength);
+            LOG.debug("Property max length value is [{}] not positive; skipping property length validation.", maxLength);
             return;
         }
 

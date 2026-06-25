@@ -414,7 +414,7 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
             DomibusPropertyMetadata domibusProp = domibusPropertyMetadataMapper.propertyMetadataDTOTopropertyMetadata(extProp);
             allPropertyMetadataMap.put(entry.getKey(), normalizeLoadedPropertyMetadata(entry.getKey(), domibusProp));
         }
-        normalizeComposableChildMetadata(allPropertyMetadataMap);
+        composablePropertyMetadataHelper.normalizeComposableChildMetadata(allPropertyMetadataMap);
     }
 
     protected void loadProperties(DomibusPropertyMetadataManagerSPI propertyManager, String managerName) {
@@ -440,14 +440,6 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
         DomibusPropertyMetadata newPropMeta = new DomibusPropertyMetadata(propertyName, propMeta);
         LOG.trace("Cloned property metadata from [{}] to [{}].", propMeta.getQualifiedName(), propertyName);
         return newPropMeta;
-    }
-
-    protected void normalizeComposableChildMetadata(Map<String, DomibusPropertyMetadata> map) {
-        composablePropertyMetadataHelper.normalizeComposableChildMetadata(map);
-    }
-
-    protected String getDeclaredChildNameForNormalization(DomibusPropertyMetadata parentMetadata, String propertyName) {
-        return composablePropertyMetadataHelper.getDeclaredChildNameForNormalization(parentMetadata, propertyName);
     }
 
     protected boolean isInternalPropertyMetadata(DomibusPropertyMetadata propertyMetadata) {

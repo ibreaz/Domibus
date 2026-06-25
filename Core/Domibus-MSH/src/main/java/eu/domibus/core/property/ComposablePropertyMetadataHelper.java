@@ -106,18 +106,6 @@ public class ComposablePropertyMetadataHelper {
 
         List<DomibusPropertyMetadata> explicitChildPrototypes = getExplicitComposableChildPrototypes(map, parentMetadata);
 
-        if (parentKind == ComposableChildrenPattern.DIRECT_CHILDREN) {
-            LOG.debug("Taking DIRECT_CHILDREN branch while resolving child prototype for property [{}] under parent [{}].",
-                    propertyName, parentMetadata.getName());
-            DomibusPropertyMetadata resolvedPrototype = explicitChildPrototypes.stream()
-                    .filter(childMetadata -> StringUtils.equals(propertyName, buildStaticChildPropertyName(parentMetadata, childMetadata)))
-                    .findFirst()
-                    .orElse(null);
-            LOG.debug("Resolved direct child prototype for property [{}] under parent [{}]: [{}].",
-                    propertyName, parentMetadata.getName(), resolvedPrototype == null ? null : resolvedPrototype.getQualifiedName());
-            return resolvedPrototype;
-        }
-
         if (parentKind.usesTemplatePrototypeLookup()) {
             LOG.debug("Taking TEMPLATE_KEYED_CHILDREN branch while resolving child prototype for property [{}] under parent [{}].",
                     propertyName, parentMetadata.getName());
@@ -175,17 +163,6 @@ public class ComposablePropertyMetadataHelper {
         ComposableChildrenPattern parentKind = parentMetadata.getComposableChildrenPattern();
         if (parentKind == null) {
             LOG.warn("Skipping runtime materialization for composable property [{}] because no supported child metadata declarations were found.", parentMetadata.getName());
-            return;
-        }
-
-        if (parentKind == ComposableChildrenPattern.DIRECT_CHILDREN) {
-            LOG.debug("Taking DIRECT_CHILDREN branch while materializing runtime metadata for parent [{}].",
-                    parentMetadata.getName());
-            for (DomibusPropertyMetadata childPrototype : getExplicitComposableChildPrototypes(allPropertyMetadataMap, parentMetadata)) {
-                materializeComposableChildProperty(allPropertyMetadataMap, internalPropertyMetadataMap, parentMetadata,
-                        childPrototype.getChildName(), isInternalPropertyMetadata, clonePropertyMetadata);
-            }
-            LOG.debug("Finished direct-children runtime materialization for parent [{}].", parentMetadata.getName());
             return;
         }
 
@@ -403,10 +380,6 @@ public class ComposablePropertyMetadataHelper {
                 .filter(entry -> StringUtils.equals(entry.getKey(), entry.getValue().getQualifiedName()))
                 .map(Map.Entry::getValue)
                 .collect(Collectors.toList());
-    }
-
-    private String buildStaticChildPropertyName(DomibusPropertyMetadata parentMetadata, DomibusPropertyMetadata childMetadata) {
-        return parentMetadata.getName() + NAME_SEPARATOR + childMetadata.getChildName();
     }
 
     public String buildConcreteChildPropertyName(DomibusPropertyMetadata parentMetadata,

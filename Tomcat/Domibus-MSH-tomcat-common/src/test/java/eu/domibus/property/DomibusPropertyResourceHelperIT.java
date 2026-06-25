@@ -845,8 +845,7 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
                 .filter(Objects::nonNull)
                 .filter(DomibusPropertyMetadata::isChildProperty)
                 .filter(propertyMetadata -> StringUtils.equals(parentPropertyName, propertyMetadata.getParentName()))
-                .filter(propertyMetadata -> parentMetadata.getComposableChildrenPattern() == ComposableChildrenPattern.DIRECT_CHILDREN
-                || propertyMetadata.getName().contains("["))
+            .filter(propertyMetadata -> propertyMetadata.getName().contains("["))
                 .map(DomibusPropertyMetadata::getName)
                 .sorted()
                 .toList();

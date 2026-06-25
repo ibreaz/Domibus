@@ -34,21 +34,21 @@ public interface DomibusPropertyMetadataMapper {
 
     default DomibusPropertyRO.ComposableChildrenPattern composableChildrenPatternToPropertyRO(ComposableChildrenPattern source) {
         if (source == null) {
-            return DomibusPropertyRO.ComposableChildrenPattern.DIRECT_CHILDREN;
+            return null;
         }
         return DomibusPropertyRO.ComposableChildrenPattern.valueOf(source.name());
     }
 
     default DomibusPropertyMetadataDTO.ComposableChildrenPattern composableChildrenPatternToPropertyMetadataDTO(ComposableChildrenPattern source) {
         if (source == null) {
-            return DomibusPropertyMetadataDTO.ComposableChildrenPattern.DIRECT_CHILDREN;
+            return null;
         }
         return DomibusPropertyMetadataDTO.ComposableChildrenPattern.valueOf(source.name());
     }
 
     default ComposableChildrenPattern propertyMetadataDTOComposableChildrenPatternToPropertyMetadata(DomibusPropertyMetadataDTO.ComposableChildrenPattern source) {
         if (source == null) {
-            return ComposableChildrenPattern.DIRECT_CHILDREN;
+            return null;
         }
         return ComposableChildrenPattern.valueOf(source.name());
     }

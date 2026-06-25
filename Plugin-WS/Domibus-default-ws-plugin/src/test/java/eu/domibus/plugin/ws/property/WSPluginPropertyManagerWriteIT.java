@@ -329,8 +329,7 @@ class WSPluginPropertyManagerWriteIT extends AbstractWSPluginTestIT {
                 .filter(Objects::nonNull)
                 .filter(DomibusPropertyMetadata::isChildProperty)
                 .filter(propertyMetadata -> PUSH_RULES_PROPERTY.equals(propertyMetadata.getParentName()))
-                .filter(propertyMetadata -> parentMetadata.getComposableChildrenPattern() == ComposableChildrenPattern.DIRECT_CHILDREN
-                    || propertyMetadata.getName().contains("["))
+                .filter(propertyMetadata -> propertyMetadata.getName().contains("["))
                 .map(DomibusPropertyMetadata::getName)
                 .sorted()
                 .toList();

@@ -27,21 +27,21 @@ public class CorePropertyMetadataManagerImpl implements DomibusPropertyMetadataM
     private static final String DOMIBUS_PAYLOAD_ASYNC_DOWNLOAD_READ_TIMEOUT = "domibus.payload.async.download.readTimeout";
     private static final String DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC_PLACEHOLDER = "[mpcName]";
     private static final String DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC_TEMPLATE =
-        DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC + "." + DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC_PLACEHOLDER;
+            DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC + "." + DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC_PLACEHOLDER;
     private static final String DOMIBUS_PROPERTY_VAULT_PROPERTY_PLACEHOLDER = "[propertyKey]";
     private static final String DOMIBUS_PROPERTY_VAULT_PROPERTY_TEMPLATE =
-        DOMIBUS_PROPERTY_VAULT_PROPERTY + "." + DOMIBUS_PROPERTY_VAULT_PROPERTY_PLACEHOLDER;
+            DOMIBUS_PROPERTY_VAULT_PROPERTY + "." + DOMIBUS_PROPERTY_VAULT_PROPERTY_PLACEHOLDER;
     private static final String DOMIBUS_PROPERTY_VAULT_CREDENTIALS_PLACEHOLDER = "[credentialKey]";
     private static final String DOMIBUS_PROPERTY_VAULT_CREDENTIALS_TEMPLATE =
-        DOMIBUS_PROPERTY_VAULT_CREDENTIALS + "." + DOMIBUS_PROPERTY_VAULT_CREDENTIALS_PLACEHOLDER;
+            DOMIBUS_PROPERTY_VAULT_CREDENTIALS + "." + DOMIBUS_PROPERTY_VAULT_CREDENTIALS_PLACEHOLDER;
     private static final String DOMIBUS_SECURITY_PROFILE_PLACEHOLDER = "[profileName]";
     private static final String DOMIBUS_DISPATCHER_PRIORITY_PLACEHOLDER = "[ruleName]";
     private static final String DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_PLACEHOLDER = "[jpaPropertyKey]";
     private static final String DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_TEMPLATE =
-        DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY + "." + DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_PLACEHOLDER;
+            DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY + "." + DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_PLACEHOLDER;
     private static final String DOMIBUS_ALERT_MAIL_PROPERTY_PLACEHOLDER = "[mailProperty]";
     private static final String DOMIBUS_ALERT_MAIL_PROPERTY_TEMPLATE =
-        DOMIBUS_ALERT_MAIL + "." + DOMIBUS_ALERT_MAIL_PROPERTY_PLACEHOLDER;
+            DOMIBUS_ALERT_MAIL + "." + DOMIBUS_ALERT_MAIL_PROPERTY_PLACEHOLDER;
     private static final String DOMIBUS_ALERT_MAIL_CHILD_SENDING_ACTIVE = "sending.active";
     private static final String DOMIBUS_ALERT_MAIL_CHILD_SMTP_STARTTLS_ENABLE = "smtp.starttls.enable";
     private static final String DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY_CHILD_HIBERNATE_GLOBALLY_QUOTED_IDENTIFIERS = "hibernate.globally_quoted_identifiers";
@@ -74,7 +74,7 @@ public class CorePropertyMetadataManagerImpl implements DomibusPropertyMetadataM
         securityProfilePropertyMetadata.setComposableChildrenPattern(ComposableChildrenPattern.TEMPLATE_KEYED_CHILDREN);
 
         DomibusPropertyMetadata entityManagerFactoryJpaPropertyMetadata =
-                new DomibusPropertyMetadata(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY, Type.CLASS, Module.MSH, false, Usage.GLOBAL, false, false, false, true);
+                new DomibusPropertyMetadata(DOMIBUS_ENTITY_MANAGER_FACTORY_JPA_PROPERTY, Type.CLASS, Module.MSH, true, Usage.GLOBAL, false, false, false, true);
         entityManagerFactoryJpaPropertyMetadata.setComposableChildrenPattern(ComposableChildrenPattern.DIRECT_LEAF_TEMPLATE);
 
         DomibusPropertyMetadata dispatcherPriorityPropertyMetadata =
@@ -82,26 +82,26 @@ public class CorePropertyMetadataManagerImpl implements DomibusPropertyMetadataM
         dispatcherPriorityPropertyMetadata.setComposableChildrenPattern(ComposableChildrenPattern.TEMPLATE_KEYED_CHILDREN);
 
         DomibusPropertyMetadata alertMailPropertyMetadata =
-            new DomibusPropertyMetadata(DOMIBUS_ALERT_MAIL, Type.STRING, Module.MSH, false, Usage.DOMAIN_AND_SUPER, true, true, false, true);
+                new DomibusPropertyMetadata(DOMIBUS_ALERT_MAIL, Type.STRING, Module.MSH, true, Usage.DOMAIN_AND_SUPER, true, true, false, true);
         alertMailPropertyMetadata.setComposableChildrenPattern(ComposableChildrenPattern.DIRECT_LEAF_TEMPLATE);
 
         DomibusPropertyMetadata pullRequestSendPerJobCyclePerMpcPropertyMetadata =
-            new DomibusPropertyMetadata(DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC, Type.NUMERIC, Module.MSH, false, Usage.DOMAIN, true, true, false, true);
+                new DomibusPropertyMetadata(DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC, Type.NUMERIC, Module.MSH, true, Usage.DOMAIN, true, true, false, true);
         pullRequestSendPerJobCyclePerMpcPropertyMetadata.setComposableChildrenPattern(ComposableChildrenPattern.DIRECT_LEAF_TEMPLATE);
 
         DomibusPropertyMetadata vaultPropertyMetadata =
-            new DomibusPropertyMetadata(DOMIBUS_PROPERTY_VAULT_PROPERTY, Type.STRING, Module.MSH, false, Usage.GLOBAL_AND_DOMAIN, true, true, false, true);
+                new DomibusPropertyMetadata(DOMIBUS_PROPERTY_VAULT_PROPERTY, Type.STRING, Module.MSH, true, Usage.GLOBAL_AND_DOMAIN, true, true, false, true);
         vaultPropertyMetadata.setComposableChildrenPattern(ComposableChildrenPattern.DIRECT_LEAF_TEMPLATE);
 
         DomibusPropertyMetadata vaultCredentialsPropertyMetadata =
-            new DomibusPropertyMetadata(DOMIBUS_PROPERTY_VAULT_CREDENTIALS, Type.PASSWORD, Module.MSH, false, Usage.GLOBAL_AND_DOMAIN, true, true, false, true);
+                new DomibusPropertyMetadata(DOMIBUS_PROPERTY_VAULT_CREDENTIALS, Type.PASSWORD, Module.MSH, true, Usage.GLOBAL_AND_DOMAIN, true, true, false, true);
         vaultCredentialsPropertyMetadata.setComposableChildrenPattern(ComposableChildrenPattern.DIRECT_LEAF_TEMPLATE);
 
         DomibusPropertyMetadata securityProfileSignPasswordPropertyMetadata =
-            createEncryptedChildMetadata(templateChildName(DOMIBUS_SECURITY_PROFILE_PLACEHOLDER, DOMIBUS_SECURITY_PROFILE_KEY_PRIVATE_SIGN_PASSWORD), Type.PASSWORD, securityProfilePropertyMetadata);
+                createEncryptedChildMetadata(templateChildName(DOMIBUS_SECURITY_PROFILE_PLACEHOLDER, DOMIBUS_SECURITY_PROFILE_KEY_PRIVATE_SIGN_PASSWORD), Type.PASSWORD, securityProfilePropertyMetadata);
 
         DomibusPropertyMetadata securityProfileDecryptPasswordPropertyMetadata =
-            createEncryptedChildMetadata(templateChildName(DOMIBUS_SECURITY_PROFILE_PLACEHOLDER, DOMIBUS_SECURITY_PROFILE_KEY_PRIVATE_DECRYPT_PASSWORD), Type.PASSWORD, securityProfilePropertyMetadata);
+                createEncryptedChildMetadata(templateChildName(DOMIBUS_SECURITY_PROFILE_PLACEHOLDER, DOMIBUS_SECURITY_PROFILE_KEY_PRIVATE_DECRYPT_PASSWORD), Type.PASSWORD, securityProfilePropertyMetadata);
 
         return Arrays.stream(new DomibusPropertyMetadata[]{
                 //read-only properties
@@ -177,7 +177,7 @@ public class CorePropertyMetadataManagerImpl implements DomibusPropertyMetadataM
                 new DomibusPropertyMetadata(DOMIBUS_DIAGNOSTICS_LIST, Type.COMMA_SEPARATED_LIST, Usage.DOMAIN, true),
 
                 pullRequestSendPerJobCyclePerMpcPropertyMetadata,
-                new DomibusPropertyMetadata(DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC_TEMPLATE, Type.NUMERIC, Module.MSH, false, Usage.DOMAIN, true, true, false, false),
+                new DomibusPropertyMetadata(DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC_TEMPLATE, Type.NUMERIC, Module.MSH, true, Usage.DOMAIN, true, true, false, false),
 
                 DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_SECURITY_EXT_AUTH_PROVIDER_ENABLED, Type.BOOLEAN),
                 DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_SECURITY_PROVIDER_BOUNCY_CASTLE_POSITION, Type.POSITIVE_INTEGER),
@@ -464,9 +464,9 @@ public class CorePropertyMetadataManagerImpl implements DomibusPropertyMetadataM
                 new DomibusPropertyMetadata(DOMIBUS_PROPERTY_VAULT_EXCLUDE_REGEX, Type.REGEXP, Usage.GLOBAL_AND_DOMAIN, true),
                 //composable property
                 vaultPropertyMetadata,
-                new DomibusPropertyMetadata(DOMIBUS_PROPERTY_VAULT_PROPERTY_TEMPLATE, Type.STRING, Module.MSH, false, Usage.GLOBAL_AND_DOMAIN, true, true, false, false),
+                new DomibusPropertyMetadata(DOMIBUS_PROPERTY_VAULT_PROPERTY_TEMPLATE, Type.STRING, Module.MSH, true, Usage.GLOBAL_AND_DOMAIN, true, true, false, false),
                 vaultCredentialsPropertyMetadata,
-                new DomibusPropertyMetadata(DOMIBUS_PROPERTY_VAULT_CREDENTIALS_TEMPLATE, Type.PASSWORD, Module.MSH, false, Usage.GLOBAL_AND_DOMAIN, true, true, false, false),
+                new DomibusPropertyMetadata(DOMIBUS_PROPERTY_VAULT_CREDENTIALS_TEMPLATE, Type.PASSWORD, Module.MSH, true, Usage.GLOBAL_AND_DOMAIN, true, true, false, false),
 
                 new DomibusPropertyMetadata(DOMIBUS_PROPERTY_VALIDATION_ENABLED, Type.BOOLEAN, Usage.GLOBAL_AND_DOMAIN, true),
                 new DomibusPropertyMetadata(DOMIBUS_PROPERTY_BACKUP_PERIOD_MIN, Type.POSITIVE_DECIMAL, Usage.GLOBAL_AND_DOMAIN, true),
@@ -548,7 +548,7 @@ public class CorePropertyMetadataManagerImpl implements DomibusPropertyMetadataM
                 new DomibusPropertyMetadata(DOMIBUS_ALERT_ACTIVE, Type.BOOLEAN, Usage.DOMAIN_AND_SUPER, true),
                 new DomibusPropertyMetadata(DOMIBUS_ALERT_MAIL_CHILD_SENDING_ACTIVE, Type.BOOLEAN, alertMailPropertyMetadata),
                 new DomibusPropertyMetadata(DOMIBUS_ALERT_MAIL_CHILD_SMTP_STARTTLS_ENABLE, Type.BOOLEAN, alertMailPropertyMetadata),
-                new DomibusPropertyMetadata(DOMIBUS_ALERT_MAIL_PROPERTY_TEMPLATE, Type.STRING, Module.MSH, false, Usage.DOMAIN_AND_SUPER, true, true, false, false),
+                new DomibusPropertyMetadata(DOMIBUS_ALERT_MAIL_PROPERTY_TEMPLATE, Type.STRING, Module.MSH, true, Usage.DOMAIN_AND_SUPER, true, true, false, false),
                 DomibusPropertyMetadata.getGlobalProperty(DOMIBUS_MAIL_SMTP_TIMEOUT, Type.NUMERIC),
                 DomibusPropertyMetadata.getGlobalProperty(DOMIBUS_MAIL_SMTP_URL, Type.URI),
                 DomibusPropertyMetadata.getGlobalProperty(DOMIBUS_MAIL_SMTP_PORT, Type.NUMERIC),

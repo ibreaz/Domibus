@@ -113,7 +113,7 @@ public class WSPluginPropertyManager extends DomibusPropertyExtServiceDelegateAb
     }
 
     private DomibusPropertyMetadataDTO createDynamicComposableProperty(String propertyName) {
-        DomibusPropertyMetadataDTO propertyMetadata = new DomibusPropertyMetadataDTO(propertyName, Module.WS_PLUGIN, false, Usage.DOMAIN, true, false, false, true);
+        DomibusPropertyMetadataDTO propertyMetadata = new DomibusPropertyMetadataDTO(propertyName, Module.WS_PLUGIN, true, Usage.DOMAIN, true, false, false, true);
         propertyMetadata.setComposableChildrenPattern(DomibusPropertyMetadataDTO.ComposableChildrenPattern.TEMPLATE_KEYED_CHILDREN);
         return propertyMetadata;
     }

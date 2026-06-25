@@ -277,6 +277,59 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
 
     @Test
     @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    public void deleteChildProperties_securityProfile_deletesOnlyRequestedGroup() {
+        String deletedProfileSuffix = "it-deleted-profile";
+        String keptProfileSuffix = "it-kept-profile";
+        String deletedEnabledPropertyName = DOMIBUS_SECURITY_PROFILE + "." + deletedProfileSuffix + "." + DOMIBUS_SECURITY_PROFILE_ENABLED;
+        String deletedOrderPropertyName = DOMIBUS_SECURITY_PROFILE + "." + deletedProfileSuffix + "." + DOMIBUS_SECURITY_PROFILE_ORDER;
+        String keptEnabledPropertyName = DOMIBUS_SECURITY_PROFILE + "." + keptProfileSuffix + "." + DOMIBUS_SECURITY_PROFILE_ENABLED;
+        String keptOrderPropertyName = DOMIBUS_SECURITY_PROFILE + "." + keptProfileSuffix + "." + DOMIBUS_SECURITY_PROFILE_ORDER;
+        List<String> originalFileContent = readDefaultDomainPropertiesFileLines();
+
+        Map<String, String> deletedChildPropertyValues = new LinkedHashMap<>();
+        deletedChildPropertyValues.put(DOMIBUS_SECURITY_PROFILE_ENABLED, Boolean.TRUE.toString());
+        deletedChildPropertyValues.put(DOMIBUS_SECURITY_PROFILE_ORDER, "13");
+
+        Map<String, String> keptChildPropertyValues = new LinkedHashMap<>();
+        keptChildPropertyValues.put(DOMIBUS_SECURITY_PROFILE_ENABLED, Boolean.FALSE.toString());
+        keptChildPropertyValues.put(DOMIBUS_SECURITY_PROFILE_ORDER, "27");
+
+        try {
+            configurationPropertyResourceHelper.createChildProperties(DOMIBUS_SECURITY_PROFILE, deletedProfileSuffix, deletedChildPropertyValues, true);
+            configurationPropertyResourceHelper.createChildProperties(DOMIBUS_SECURITY_PROFILE, keptProfileSuffix, keptChildPropertyValues, true);
+
+            configurationPropertyResourceHelper.deleteChildProperties(DOMIBUS_SECURITY_PROFILE, deletedProfileSuffix, true);
+
+            DomibusPropertiesFilter filter = new DomibusPropertiesFilter();
+            filter.setName(DOMIBUS_SECURITY_PROFILE);
+            filter.setShowDomain(true);
+
+            List<String> listedPropertyNames = configurationPropertyResourceHelper.getAllProperties(filter).stream()
+                    .map(property -> property.getMetadata().getName())
+                    .toList();
+
+            Assertions.assertFalse(listedPropertyNames.contains(deletedEnabledPropertyName));
+            Assertions.assertFalse(listedPropertyNames.contains(deletedOrderPropertyName));
+            Assertions.assertTrue(listedPropertyNames.contains(keptEnabledPropertyName));
+            Assertions.assertTrue(listedPropertyNames.contains(keptOrderPropertyName));
+
+            Assertions.assertNull(domibusPropertyProvider.getProperty(deletedEnabledPropertyName));
+            Assertions.assertNull(domibusPropertyProvider.getProperty(deletedOrderPropertyName));
+            Assertions.assertEquals(Boolean.FALSE.toString(), domibusPropertyProvider.getProperty(keptEnabledPropertyName));
+            Assertions.assertEquals("27", domibusPropertyProvider.getProperty(keptOrderPropertyName));
+
+            assertPropertyMissingOnDisk(deletedEnabledPropertyName);
+            assertPropertyMissingOnDisk(deletedOrderPropertyName);
+            assertPropertyValuePersistedOnDisk(keptEnabledPropertyName, Boolean.FALSE.toString());
+            assertPropertyValuePersistedOnDisk(keptOrderPropertyName, "27");
+        } finally {
+            restoreDefaultDomainPropertiesFile(originalFileContent);
+            reloadDefaultDomainProperties();
+        }
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
     public void createChildProperties_dispatcherPriority_arePersistedAndReadable() {
         String ruleName = "it-created-rule-readable";
         String servicePropertyName = getDispatcherPriorityPropertyName(ruleName, DOMIBUS_DISPATCHER_PRIORITY_SERVICE);
@@ -395,6 +448,26 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
 
     @Test
     @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    public void createChildProperties_directLeafTemplateParents_arePersistedAndReadable() {
+        authWithSuper();
+
+        assertDirectLeafChildCreatedAndReadable(DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC, "it-created-mpc", "5", true, DomibusPropertyMetadata.Type.NUMERIC);
+        assertDirectLeafChildCreatedAndReadable(DOMIBUS_PROPERTY_VAULT_PROPERTY, "it-created-vault-key", "managedValue", true, DomibusPropertyMetadata.Type.STRING);
+        assertDirectLeafChildCreatedAndReadable(DOMIBUS_ALERT_MAIL, "it.created.mail.setting", "mailValue", true, DomibusPropertyMetadata.Type.STRING);
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    public void deleteChildProperties_directLeafTemplateParents_deleteOnlyRequestedSuffix() {
+        authWithSuper();
+
+        assertDirectLeafChildDeletedForParent(DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE_PER_MPC, "it-deleted-mpc", "3", "it-kept-mpc", "7", true);
+        assertDirectLeafChildDeletedForParent(DOMIBUS_PROPERTY_VAULT_PROPERTY, "it-deleted-vault-key", "deletedManagedValue", "it-kept-vault-key", "keptManagedValue", true);
+        assertDirectLeafChildDeletedForParent(DOMIBUS_ALERT_MAIL, "it.deleted.mail.setting", "deletedMailValue", "it.kept.mail.setting", "keptMailValue", true);
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
     public void dispatcherPriorityNestedProperties_areListedForAllRuntimeRules() {
         materializeDispatcherPriorityRuntimeMetadataFromDefaults();
 
@@ -438,6 +511,21 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
             Assertions.assertTrue(listedPropertyNames.contains(getDispatcherPriorityPropertyName(ruleName, DOMIBUS_DISPATCHER_PRIORITY_VALUE)));
             Assertions.assertTrue(listedPropertyNames.contains(getDispatcherPriorityPropertyName(ruleName, DOMIBUS_DISPATCHER_PRIORITY_CONCURRENCY)));
         }
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles={"AP_ADMIN"})
+    public void writableDomainFilter_includesComposableParentRows() {
+        DomibusPropertiesFilter filter = new DomibusPropertiesFilter();
+        filter.setShowDomain(true);
+        filter.setWritable(true);
+
+        List<String> listedPropertyNames = configurationPropertyResourceHelper.getAllProperties(filter).stream()
+                .map(property -> property.getMetadata().getName())
+                .toList();
+
+        Assertions.assertTrue(listedPropertyNames.contains(DOMIBUS_SECURITY_PROFILE));
+        Assertions.assertTrue(listedPropertyNames.contains(DOMIBUS_DISPATCHER_PRIORITY));
     }
 
     @Test
@@ -764,6 +852,98 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
                 .toList();
 
         Assertions.assertEquals(expectedChildNames, actualChildNames);
+    }
+
+    private void assertDirectLeafChildCreatedAndReadable(String parentPropertyName,
+                                                         String suffix,
+                                                         String expectedValue,
+                                                         boolean isDomain,
+                                                         DomibusPropertyMetadata.Type expectedType) {
+        String concretePropertyName = parentPropertyName + "." + suffix;
+        String templateChildInputName = getTemplateChildInputName(parentPropertyName);
+
+        try {
+            List<DomibusProperty> createdProperties = configurationPropertyResourceHelper.createChildProperties(
+                    parentPropertyName,
+                    suffix,
+                    Map.of(templateChildInputName, expectedValue),
+                    isDomain);
+
+            Assertions.assertEquals(1, createdProperties.size());
+
+            DomibusProperty createdProperty = configurationPropertyResourceHelper.getProperty(concretePropertyName);
+            Assertions.assertEquals(concretePropertyName, createdProperty.getMetadata().getName());
+            Assertions.assertEquals(expectedType.name(), createdProperty.getMetadata().getType());
+            Assertions.assertEquals(parentPropertyName, createdProperty.getMetadata().getParentName());
+            Assertions.assertEquals(suffix, createdProperty.getMetadata().getChildName());
+            Assertions.assertEquals(expectedValue, createdProperty.getValue());
+            Assertions.assertEquals(expectedValue, createdProperty.getUsedValue());
+            Assertions.assertEquals(expectedValue, domibusPropertyProvider.getProperty(concretePropertyName));
+
+            DomibusPropertiesFilter filter = new DomibusPropertiesFilter();
+            filter.setName(parentPropertyName);
+            filter.setShowDomain(isDomain);
+
+            List<String> listedPropertyNames = configurationPropertyResourceHelper.getAllProperties(filter).stream()
+                    .map(property -> property.getMetadata().getName())
+                    .toList();
+
+            Assertions.assertTrue(listedPropertyNames.contains(concretePropertyName));
+            if (isDomain) {
+                assertPropertyValuePersistedOnDisk(concretePropertyName, expectedValue);
+            }
+        } finally {
+            configurationPropertyResourceHelper.deleteChildProperties(parentPropertyName, suffix, isDomain);
+        }
+    }
+
+    private void assertDirectLeafChildDeletedForParent(String parentPropertyName,
+                                                       String deletedSuffix,
+                                                       String deletedValue,
+                                                       String keptSuffix,
+                                                       String keptValue,
+                                                       boolean isDomain) {
+        String templateChildInputName = getTemplateChildInputName(parentPropertyName);
+        String deletedPropertyName = parentPropertyName + "." + deletedSuffix;
+        String keptPropertyName = parentPropertyName + "." + keptSuffix;
+
+        try {
+            configurationPropertyResourceHelper.createChildProperties(parentPropertyName, deletedSuffix, Map.of(templateChildInputName, deletedValue), isDomain);
+            configurationPropertyResourceHelper.createChildProperties(parentPropertyName, keptSuffix, Map.of(templateChildInputName, keptValue), isDomain);
+
+            configurationPropertyResourceHelper.deleteChildProperties(parentPropertyName, deletedSuffix, isDomain);
+
+            DomibusPropertiesFilter filter = new DomibusPropertiesFilter();
+            filter.setName(parentPropertyName);
+            filter.setShowDomain(isDomain);
+
+            List<String> listedPropertyNames = configurationPropertyResourceHelper.getAllProperties(filter).stream()
+                    .map(property -> property.getMetadata().getName())
+                    .toList();
+
+            Assertions.assertFalse(listedPropertyNames.contains(deletedPropertyName));
+            Assertions.assertTrue(listedPropertyNames.contains(keptPropertyName));
+
+            Assertions.assertNull(domibusPropertyProvider.getProperty(deletedPropertyName));
+            Assertions.assertEquals(keptValue, domibusPropertyProvider.getProperty(keptPropertyName));
+
+            if (isDomain) {
+                assertPropertyMissingOnDisk(deletedPropertyName);
+                assertPropertyValuePersistedOnDisk(keptPropertyName, keptValue);
+            }
+        } finally {
+            configurationPropertyResourceHelper.deleteChildProperties(parentPropertyName, deletedSuffix, isDomain);
+            configurationPropertyResourceHelper.deleteChildProperties(parentPropertyName, keptSuffix, isDomain);
+        }
+    }
+
+    private String getTemplateChildInputName(String parentPropertyName) {
+        return configurationPropertyResourceHelper.getChildrenPropertyMetadata(parentPropertyName).stream()
+                .map(DomibusPropertyMetadata::getChildName)
+                .filter(Objects::nonNull)
+                .filter(childName -> childName.contains("["))
+                .findFirst()
+                .orElseThrow();
     }
 
     private void addDispatcherPriorityRule(Map<String, String> properties, String ruleName, String ruleValue, String serviceValue,

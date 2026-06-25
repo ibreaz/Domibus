@@ -28,7 +28,7 @@ public class DomibusContextLoaderListener extends ContextLoaderListener {
         super.contextInitialized(servletContextEvent);
         // Set after Spring/CXF context refresh completes so CXF can load spring-beans.xsd during startup,
         // but before the servlet container accepts requests — CVE-2026-49875 workaround.
-        //TODO: remove after the Cxf library is upgraded to a Jaxp hardened one
+        //TODO: EDELIVERY-16973: remove after the Cxf library is upgraded to a JAXP hardened one
         System.setProperty("javax.xml.accessExternalDTD", "");
         System.setProperty("javax.xml.accessExternalSchema", "");
         LOG.info("JAXP external DTD and schema access restricted (CVE-2026-49875 workaround)");

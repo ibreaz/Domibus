@@ -1,3 +1,11 @@
+Domibus 5.2.1
+Domibus changes to support REST Plugin
+Fixed HSM decryption (using custom jar). Contribution to CXF/WSS4J for SunPKCS11 RSA‑OAEP key unwrap support.
+Resolved intermittent incorrect non‑repudiation envelopes produced by pooled threads during message rejoin (SplitAndJoin).
+Libraries upgraded.
+Fixed missing H2 database scripts.
+Addressed Tomcat vs Tomcat‑CAS missing properties for Domibus 5.2.1.
+Fixed cluster PMode update failure when a dynamic party has not yet propagated.
 Domibus 5.2
 - Added interceptor to optionally strip inherited SOAP header attributes from incoming messages. Added property domibus.msh.header.attributes.stripping.enabled to enable/disable this behaviour. By default, this behaviour is disabled.
 - Default Plugins 5.1.x are not functional with Domibus 5.2-JEE10.

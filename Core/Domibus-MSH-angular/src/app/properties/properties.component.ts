@@ -275,6 +275,10 @@ export class PropertiesComponent extends mix(BaseListComponent)
       return false;
     }
 
+    if (this.isDirectLeafChild(row)) {
+      return true;
+    }
+
     const groupSuffix = this.getChildGroupSuffix(row);
     const childLeafName = this.getChildLeafName(row);
     if (!groupSuffix || !childLeafName) {
@@ -337,6 +341,10 @@ export class PropertiesComponent extends mix(BaseListComponent)
   }
 
   private getChildLeafName(row: PropertyModel): string | null {
+    if (this.isDirectLeafChild(row)) {
+      return row?.childName || null;
+    }
+
     const childName = row?.childName;
     if (!childName) {
       return null;
@@ -351,6 +359,10 @@ export class PropertiesComponent extends mix(BaseListComponent)
   }
 
   private getChildGroupSuffix(row: PropertyModel): string | null {
+    if (this.isDirectLeafChild(row)) {
+      return row?.childName || null;
+    }
+
     const childName = row?.childName;
     if (!childName) {
       return null;
@@ -362,6 +374,15 @@ export class PropertiesComponent extends mix(BaseListComponent)
     }
 
     return childName.substring(0, firstSeparatorIndex);
+  }
+
+  private isDirectLeafChild(row: PropertyModel): boolean {
+    if (!row?.childProperty || !row?.parentName) {
+      return false;
+    }
+
+    const parentRow = this.rows.find(candidate => candidate?.name === row.parentName);
+    return parentRow?.composableChildrenPattern === 'DIRECT_LEAF_TEMPLATE';
   }
 }
 

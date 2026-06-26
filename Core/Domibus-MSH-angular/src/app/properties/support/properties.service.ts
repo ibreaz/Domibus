@@ -185,6 +185,7 @@ export interface PropertyModel {
   parentName: string;
   childName: string;
   composable: boolean;
+  composableChildrenPattern?: string;
   withFallback: boolean;
   clusterAware: boolean;
   section: string;

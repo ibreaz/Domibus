@@ -107,7 +107,15 @@ export class AddChildPropertiesDialogComponent extends EditPopupBaseComponent {
   }
 
   getFieldLabel(field: ChildPropertyMetadataModel): string {
+    if (this.isDirectLeafValueField(field)) {
+      return 'Value' + (this.isRequiredField(field) ? ' *' : '') + ' (' + field.type + ')';
+    }
+
     return this.getDisplayTitle(field) + (this.isRequiredField(field) ? ' *' : '') + ' (' + field.type + ')';
+  }
+
+  isDirectLeafValueField(field: ChildPropertyMetadataModel): boolean {
+    return this.fields.length === 1 && !!field?.name && field.name.includes('[');
   }
 
   getDisplayTitle(field: ChildPropertyMetadataModel): string {

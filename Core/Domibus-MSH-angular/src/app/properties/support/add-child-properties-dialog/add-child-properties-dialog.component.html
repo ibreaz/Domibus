@@ -30,6 +30,7 @@
                  [id]="'field_' + field.name"
                  [pattern]="getValidationPatternSource(field)"
                  [(ngModel)]="propertyValues[field.name]"
+               [placeholder]="isDirectLeafValueField(field) ? 'Property value' : null"
                  input-debounce maxlength="255" [required]="isRequiredField(field)" #fieldModel="ngModel">
           <mat-hint *ngIf="field.description">{{field.description}}</mat-hint>
           <mat-hint *ngIf="!field.description" class="field-type-hint">Type: {{field.type}}</mat-hint>

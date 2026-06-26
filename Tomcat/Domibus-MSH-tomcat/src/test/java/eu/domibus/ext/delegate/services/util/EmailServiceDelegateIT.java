@@ -19,7 +19,6 @@ import java.io.ByteArrayInputStream;
 import java.util.Arrays;
 import java.util.List;
 
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_ALERT_MAIL_SENDING_ACTIVE;
 import static org.mockito.Mockito.doNothing;
 
 /**
@@ -42,7 +41,6 @@ public class EmailServiceDelegateIT extends AbstractTomcatTestIT {
     @Test
     public void sendEmail() {
         ReflectionTestUtils.setField(emailDefaultService, "javaMailSender", javaMailSender);
-        domibusPropertyProvider.setProperty(DOMIBUS_ALERT_MAIL_SENDING_ACTIVE, "true");
 
         doNothing().when(javaMailSender).send(Mockito.any(MimeMessage.class));
 
@@ -54,7 +52,6 @@ public class EmailServiceDelegateIT extends AbstractTomcatTestIT {
                 List.of(getEmailAttachmentDTO()));
 
         Mockito.verify(javaMailSender).send(Mockito.any(MimeMessage.class));
-        domibusPropertyProvider.setProperty(DOMIBUS_ALERT_MAIL_SENDING_ACTIVE, "false");
     }
 
     private EmailAttachmentDTO getEmailAttachmentDTO() {

@@ -2,6 +2,7 @@ package eu.domibus.core.property;
 
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.property.DomibusPropertyException;
+import eu.domibus.api.property.DomibusPropertyMetadata;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
@@ -54,6 +55,17 @@ public class PropertyProviderHelperTest {
         verify(propertyProviderHelper).filterPropertySource(predicate, propertySource);
 
         verify(propertyProviderHelper).filterPropertySource(any(Predicate.class), any(PropertySource.class));
+    }
+
+    @Test
+    public void getCacheKeyValue_globalMetadata_usesGlobalPrefix() {
+        DomibusPropertyMetadata propertyMetadata = mock(DomibusPropertyMetadata.class);
+        when(propertyMetadata.isDomain()).thenReturn(false);
+        when(propertyMetadata.getName()).thenReturn(propertyName);
+
+        String cacheKey = propertyProviderHelper.getCacheKeyValue(domain, propertyMetadata);
+
+        assertEquals("global:" + propertyName, cacheKey);
     }
 
 }

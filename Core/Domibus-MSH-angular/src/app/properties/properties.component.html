@@ -58,6 +58,26 @@
     <page-grid [parent]="this"  [sortedColumns]="[{prop: 'name', dir: 'asc'}]"></page-grid>
   </div>
 
+  <ng-template #propertyNameTpl let-row="row" let-value="value" ngx-datatable-cell-template>
+    <div class="property-name-cell">
+      <div>
+        <span>{{value}}</span>
+        <span *ngIf="row.childProperty" class="property-badge property-badge-child"
+              [matTooltip]="row.childName ? 'Child suffix: ' + row.childName : 'Child property'"
+              matTooltipPosition="above">Child</span>
+      </div>
+      <div *ngIf="row.childProperty" class="property-parent-name">
+        Parent: {{row.parentName}}
+      </div>
+    </div>
+  </ng-template>
+
+  <ng-template #parentPropertyTpl let-row="row" ngx-datatable-cell-template>
+    <div class="property-parent-column" [class.property-parent-column-empty]="!row.childProperty">
+      {{row.childProperty ? row.parentName : '-'}}
+    </div>
+  </ng-template>
+
   <ng-template #propertyValueTpl let-row="row" let-value="value" ngx-datatable-cell-template>
     <div class="input-group property-view" *ngIf="row.composable">
       <button mat-icon-button [disabled]="!row.writable" (click)="addNewNestedProperty(row)" button-click-behaviour style="float: right;">

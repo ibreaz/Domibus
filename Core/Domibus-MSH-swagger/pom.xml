@@ -8,7 +8,7 @@
     <parent>
         <groupId>eu.domibus</groupId>
         <artifactId>core</artifactId>
-        <version>5.2.1-JEE-10-SNAPSHOT</version>
+        <version>5.2.1-JEE10</version>
     </parent>
 
     <artifactId>domibus-msh-swagger</artifactId>
@@ -192,7 +192,7 @@
                                 <!-- generate openAPI document using springdoc -->
                                 <!-- start maven plugin with java instead of mvn because some maven applications does not have execute permission as example
                                    maven in intellij -->
-                                <exec dir="${project.basedir}" executable="${java.home}/bin/java">
+                                <exec dir="${project.basedir}" executable="${java.home}/bin/java" resultproperty="test.result" failonerror="false">
                                     <arg value="-cp"/>
                                     <!--suppress UnresolvedMavenProperty -->
                                     <arg value='${maven.home}/boot/*'/>

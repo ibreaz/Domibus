@@ -24,6 +24,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.validation.constraints.NotNull;
+
 import java.util.Date;
 
 import static eu.domibus.api.model.ProcessingType.PUSH;
@@ -110,7 +111,7 @@ public class UpdateRetryLoggingService {
      * Set a message as failed if it has expired
      *
      * @param userMessage      The userMessage to be checked for expiration
-     * @param userMessageLog    The userMessageLog to be checked for expiration
+     * @param userMessageLog   The userMessageLog to be checked for expiration
      * @param legConfiguration
      * @return true in case the message was set as expired
      */
@@ -144,8 +145,8 @@ public class UpdateRetryLoggingService {
         messageFailed(userMessage, userMessageLog, PUSH);
 
         if (userMessage.isMessageFragment()) {
-            MessageGroupEntity messageGroup = messageGroupDao.findByUserMessageEntityId(userMessage.getEntityId());
-            userMessageService.scheduleSplitAndJoinSendFailed(messageGroup.getGroupId(), "Message fragment [" + messageId + "] has failed to be sent");
+            String groupId = messageGroupDao.findGroupIdByUserMessageEntityId(userMessage.getEntityId());
+            userMessageService.scheduleSplitAndJoinSendFailed(groupId, "Message fragment [" + messageId + "] has failed to be sent");
         }
     }
 

@@ -7,9 +7,7 @@ import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.UserMessage;
 import org.springframework.stereotype.Service;
 
-import jakarta.activation.DataHandler;
 import jakarta.xml.soap.SOAPMessage;
-import java.util.HashSet;
 import java.util.List;
 
 @Service

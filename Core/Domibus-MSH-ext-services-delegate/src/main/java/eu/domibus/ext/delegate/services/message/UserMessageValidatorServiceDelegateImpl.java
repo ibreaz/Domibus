@@ -17,8 +17,8 @@ import eu.domibus.messaging.MessageConstants;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import jakarta.xml.soap.SOAPMessage;
 import jakarta.activation.DataHandler;
+import jakarta.xml.soap.SOAPMessage;
 import java.io.InputStream;
 import java.util.HashSet;
 import java.util.List;

@@ -51,7 +51,7 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
 
     private final ComposablePropertyMetadataResolver composablePropertyMetadataResolver;
 
-    private final ComposablePropertyMetadataHelper composablePropertyMetadataHelper;
+    private final ComposablePropertyHelper composablePropertyHelper;
 
     @Autowired
     public GlobalPropertyMetadataManagerImpl(@Autowired(required = false) List<DomibusPropertyMetadataManagerSPI> propertyMetadataManagers,
@@ -62,13 +62,13 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
                                              NestedPropertiesManager nestedPropertiesManager,
                                              DomibusPropertyMetadataMapper domibusPropertyMetadataMapper,
                                              ComposablePropertyMetadataResolver composablePropertyMetadataResolver,
-                                             ComposablePropertyMetadataHelper composablePropertyMetadataHelper) {
+                                             ComposablePropertyHelper composablePropertyHelper) {
         this.propertyMetadataManagers = propertyMetadataManagers;
         this.extPropertyManagers = extPropertyManagers;
         this.domibusPropertyMetadataMapper = domibusPropertyMetadataMapper;
         this.nestedPropertiesManager = nestedPropertiesManager;
         this.composablePropertyMetadataResolver = composablePropertyMetadataResolver;
-        this.composablePropertyMetadataHelper = composablePropertyMetadataHelper;
+        this.composablePropertyHelper = composablePropertyHelper;
     }
 
     @Override
@@ -163,7 +163,7 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
             return;
         }
 
-        composablePropertyMetadataHelper.materializeComposableChildrenForSuffix(allPropertyMetadataMap, internalPropertyMetadataMap,
+        composablePropertyHelper.materializeComposableChildrenForSuffix(allPropertyMetadataMap, internalPropertyMetadataMap,
                 parentMetadata, normalizedSuffix, this::isInternalPropertyMetadata, this::clonePropertyMetadata);
     }
 
@@ -185,7 +185,7 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
         }
 
         synchronized (propertyMetadataMapLock) {
-            List<String> propertyNamesToRemove = composablePropertyMetadataHelper.getMaterializedChildPropertyNamesForSuffix(
+            List<String> propertyNamesToRemove = composablePropertyHelper.getMaterializedChildPropertyNamesForSuffix(
                 allPropertyMetadataMap, parentMetadata, normalizedSuffix);
 
             if (CollectionUtils.isEmpty(propertyNamesToRemove)) {
@@ -216,12 +216,12 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
     protected boolean hasComposableProperty(Map<String, DomibusPropertyMetadata> map, String propertyName) {
         synchronized (propertyMetadataMapLock) {
             LOG.trace("Acquired lock to search new property: [{}]", propertyName);
-            return composablePropertyMetadataHelper.hasComposableProperty(map, propertyName);
+            return composablePropertyHelper.hasComposableProperty(map, propertyName);
         }
     }
 
     protected DomibusPropertyMetadata getComposablePropertyMetadata(Map<String, DomibusPropertyMetadata> map, String propertyName) {
-        return composablePropertyMetadataHelper.getComposablePropertyMetadata(map, propertyName);
+        return composablePropertyHelper.getComposablePropertyMetadata(map, propertyName);
     }
 
     protected DomibusPropertyMetadata resolveComposableChildMetadata(String propertyName) {
@@ -235,7 +235,7 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
     }
 
     protected DomibusPropertyMetadata resolveComposableChildMetadata(DomibusPropertyMetadata parentMetadata, String propertyName) {
-        return composablePropertyMetadataHelper.resolveComposableChildMetadata(allPropertyMetadataMap, parentMetadata,
+        return composablePropertyHelper.resolveComposableChildMetadata(allPropertyMetadataMap, parentMetadata,
                 propertyName, this::clonePropertyMetadata);
     }
 
@@ -246,13 +246,13 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
     protected DomibusPropertyMetadata getComposableChildPropertyMetadata(Map<String, DomibusPropertyMetadata> map,
                                                                          DomibusPropertyMetadata parentMetadata,
                                                                          String propertyName) {
-        return composablePropertyMetadataHelper.getComposableChildPropertyMetadata(map, parentMetadata, propertyName);
+        return composablePropertyHelper.getComposableChildPropertyMetadata(map, parentMetadata, propertyName);
     }
 
     protected DomibusPropertyMetadata findMatchingComposableChildPrototype(Map<String, DomibusPropertyMetadata> map,
                                                                            DomibusPropertyMetadata parentMetadata,
                                                                            String propertyName) {
-        return composablePropertyMetadataHelper.findMatchingComposableChildPrototype(map, parentMetadata, propertyName);
+        return composablePropertyHelper.findMatchingComposableChildPrototype(map, parentMetadata, propertyName);
     }
 
     /**
@@ -358,12 +358,12 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
      * and already have nested values in the backing property bag.
      */
     protected void materializeComposableRuntimeMetadata() {
-        composablePropertyMetadataHelper.materializeComposableRuntimeMetadata(allPropertyMetadataMap, internalPropertyMetadataMap,
+        composablePropertyHelper.materializeComposableRuntimeMetadata(allPropertyMetadataMap, internalPropertyMetadataMap,
                 this::isInternalPropertyMetadata, this::clonePropertyMetadata);
     }
 
     protected void materializeComposableParentRuntimeMetadata(DomibusPropertyMetadata parentMetadata) {
-        composablePropertyMetadataHelper.materializeComposableParentRuntimeMetadata(allPropertyMetadataMap, internalPropertyMetadataMap,
+        composablePropertyHelper.materializeComposableParentRuntimeMetadata(allPropertyMetadataMap, internalPropertyMetadataMap,
                 parentMetadata, this::isInternalPropertyMetadata, this::clonePropertyMetadata);
     }
 
@@ -378,7 +378,7 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
             DomibusPropertyMetadata domibusProp = domibusPropertyMetadataMapper.propertyMetadataDTOTopropertyMetadata(extProp);
             allPropertyMetadataMap.put(entry.getKey(), normalizeLoadedPropertyMetadata(entry.getKey(), domibusProp));
         }
-        composablePropertyMetadataHelper.normalizeComposableChildMetadata(allPropertyMetadataMap);
+        composablePropertyHelper.normalizeComposableChildMetadata(allPropertyMetadataMap);
     }
 
     protected void loadProperties(DomibusPropertyMetadataManagerSPI propertyManager, String managerName) {

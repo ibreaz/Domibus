@@ -198,6 +198,7 @@ public class DomibusPropertyResource extends BaseResource {
 
     protected String toTitle(String childName) {
         if (StringUtils.isBlank(childName)) {
+            LOG.debug("Returning child title [{}] unchanged because child name is blank.", childName);
             return childName;
         }
 

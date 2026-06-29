@@ -1,11 +1,10 @@
 package eu.domibus.ext.delegate.services.authorization;
 
-import org.apache.commons.lang3.StringUtils;
+import eu.domibus.api.model.PartyId;
+import eu.domibus.api.model.ServiceEntity;
+import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.pmode.PModeService;
 import eu.domibus.api.security.SecurityProfile;
-import eu.domibus.api.usermessage.domain.PartyId;
-import eu.domibus.api.usermessage.domain.Service;
-import eu.domibus.api.usermessage.domain.UserMessage;
 import eu.domibus.core.crypto.spi.PullRequestPmodeData;
 import eu.domibus.core.crypto.spi.model.AuthorizationException;
 import eu.domibus.core.crypto.spi.model.UserMessagePmodeData;
@@ -16,7 +15,6 @@ import eu.domibus.ext.domain.UserMessageDTO;
 
 import java.security.cert.X509Certificate;
 import java.util.List;
-import java.util.Set;
 
 /**
  * @author Thomas Dussart
@@ -42,16 +40,13 @@ public class AuthorizationServiceDelegate implements eu.domibus.api.authorizatio
             X509Certificate signingCertificate,
             UserMessage userMessage,
             SecurityProfile securityProfile) {
-        Service service = userMessage.getCollaborationInfo().getService();
+        ServiceEntity service = userMessage.getService();
         String serviceName = pModeService.findServiceName(service.getValue(), service.getType());
-        String actionName = pModeService.findActionName(userMessage.getCollaborationInfo().getAction());
+        String actionName = pModeService.findActionName(userMessage.getActionValue());
         String partyName = null;
-        Set<PartyId> partyIds = userMessage.getPartyInfo().getFrom().getPartyId();
-        for (PartyId partyId : partyIds) {
-            partyName = pModeService.findPartyName(partyId.getValue(), partyId.getType());
-            if (StringUtils.isNotEmpty(partyName)) {
-                break;
-            }
+        PartyId fromPartyId = userMessage.getPartyInfo().getFrom().getFromPartyId();
+        if (fromPartyId != null) {
+            partyName = pModeService.findPartyName(fromPartyId.getValue(), fromPartyId.getType());
         }
         UserMessageDTO userMessageDTO = domibusExtMapper.userMessageToUserMessageDTO(userMessage);
         SecurityProfileDTO securityProfileDTO = domibusExtMapper.securityProfileApiToDTO(securityProfile);

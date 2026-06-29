@@ -22,7 +22,7 @@ public interface ErrorLogService {
 
     void createErrorLog(EbMS3Exception exception, MSHRole mshRole, UserMessage userMessage);
 
-    void createErrorLog(Ebms3Messaging ebms3Messaging, MSHRole mshRole, UserMessage userMessage);
+    void createErrorLog(Ebms3Messaging ebms3Messaging, MSHRole mshRole, UserMessage userMessage, String userMessageInErrorId);
 
     /**
      * delete ErrorLogEntry records not having messageId and older than x days

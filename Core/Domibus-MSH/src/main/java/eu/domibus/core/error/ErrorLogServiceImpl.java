@@ -12,6 +12,7 @@ import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.message.dictionary.MshRoleDao;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,17 +47,17 @@ public class ErrorLogServiceImpl implements ErrorLogService {
         this.errorLogDao = errorLogDao;
         this.mshRoleDao = mshRoleDao;
     }
-    
+
     public void create(ErrorLogEntry errorLogEntry) {
         errorLogEntryTruncateUtil.truncate(errorLogEntry);
-        if(errorLogEntry.getUserMessage() == null) {
+        if (errorLogEntry.getUserMessage() == null) {
             UserMessage um = new UserMessage();
             um.setEntityId(UserMessage.DEFAULT_USER_MESSAGE_ID_PK);
             errorLogEntry.setUserMessage(um);
         }
         errorLogDao.create(errorLogEntry);
     }
-    
+
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void createErrorLog(EbMS3Exception exception, MSHRole mshRole, UserMessage userMessage) {
@@ -69,10 +70,14 @@ public class ErrorLogServiceImpl implements ErrorLogService {
 
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void createErrorLog(Ebms3Messaging ebms3Messaging, MSHRole mshRole, UserMessage userMessage) {
+    public void createErrorLog(Ebms3Messaging ebms3Messaging, MSHRole mshRole, UserMessage userMessage, String userMessageInErrorId) {
         ErrorLogEntry errorLogEntry = ErrorLogEntry.parse(ebms3Messaging);
         MSHRoleEntity role = mshRoleDao.findOrCreate(mshRole);
         errorLogEntry.setMshRole(role);
+        errorLogEntry.setUserMessage(userMessage);
+        if (StringUtils.isBlank(errorLogEntry.getMessageInErrorId()) && StringUtils.isNotBlank(userMessageInErrorId)) {
+            errorLogEntry.setMessageInErrorId(userMessageInErrorId); // use the id from context only if the parsed ebms message did not have a RefToMessageInError
+        }
         create(errorLogEntry);
     }
 

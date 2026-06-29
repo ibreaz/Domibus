@@ -67,7 +67,7 @@ public class FaultInHandlerTestIT extends AbstractIT {
             Mockito.when(soapMessageContext.get(Mockito.any())).thenReturn(new RuntimeException("Simulating an error"));
 
             faultInHandler.handleFault(soapMessageContext);
-            Mockito.verify(errorLogService).createErrorLog(isA(Ebms3Messaging.class), ArgumentMatchers.eq(MSHRole.RECEIVING), isNull());
+            Mockito.verify(errorLogService).createErrorLog(isA(Ebms3Messaging.class), ArgumentMatchers.eq(MSHRole.RECEIVING), isNull(), isNull());
 
         } finally {
             //we put back the old values

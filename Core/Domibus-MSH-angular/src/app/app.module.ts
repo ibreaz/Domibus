@@ -105,8 +105,8 @@ import {SessionExpiredDialogComponent} from './security/session-expired-dialog/s
 import {SessionService} from './security/session.service';
 import {AuthInternalProviderGuard} from './common/guards/auth-internal-provider.guard';
 import {
-  AddNestedPropertyDialogComponent
-} from './properties/support/add-nested-property-dialog/add-nested-property-dialog.component';
+  AddChildPropertiesDialogComponent
+} from './properties/support/add-child-properties-dialog/add-child-properties-dialog.component';
 import {TLSTruststoreComponent} from './truststore/tls.truststore.component';
 import {TLSGenericTruststoreComponent} from './truststore/tls.generic.truststore.component';
 import {TruststoreComponent} from './truststore/truststore.component';
@@ -207,7 +207,7 @@ const CUSTOM_MOMENT_FORMATS: NgxMatDateFormats = {
     ConnectionsComponent,
     ConnectionDetailsComponent,
     SessionExpiredDialogComponent,
-    AddNestedPropertyDialogComponent,
+    AddChildPropertiesDialogComponent,
     DomainsComponent,
     DataTablePagerComponent,
     CacheManagementComponent

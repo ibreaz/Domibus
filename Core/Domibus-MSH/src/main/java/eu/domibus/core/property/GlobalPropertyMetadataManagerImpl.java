@@ -97,6 +97,16 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
         synchronized (propertyMetadataMapLock) {
             LOG.trace("Acquired lock to search new property: [{}]", propertyName);
 
+            DomibusPropertyMetadata resolvedComposableChildMetadata = resolveComposableChildMetadata(propertyName);
+            if (resolvedComposableChildMetadata != null) {
+                allPropertyMetadataMap.put(propertyName, resolvedComposableChildMetadata);
+                if (isInternalPropertyMetadata(resolvedComposableChildMetadata.getParent())) {
+                    internalPropertyMetadataMap.put(propertyName, resolvedComposableChildMetadata);
+                }
+                LOG.trace("Resolved property metadata [{}] on-demand from composable child prototype.", propertyName);
+                return resolvedComposableChildMetadata;
+            }
+
             // if still not found, initialize metadata on-the-fly
             LOG.warn("Cannot find property metadata for property [{}]. Creating on-the-fly metadata for it.", propertyName);
             DomibusPropertyMetadata newProp = DomibusPropertyMetadata.getOnTheFlyProperty(propertyName);
@@ -127,12 +137,67 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
 
     @Override
     public boolean hasKnownProperty(String propertyName) {
-        return getAllProperties().containsKey(propertyName);
+        return hasProperty(getAllProperties(), propertyName);
     }
 
     @Override
     public DomibusPropertyMetadata getComposableProperty(String propertyName) {
         return getComposablePropertyMetadata(getAllProperties(), propertyName);
+    }
+
+    @Override
+    public void materializeComposableChildrenForSuffix(String parentPropertyName, String suffix) {
+        String normalizedParentPropertyName = StringUtils.trimToNull(parentPropertyName);
+        String normalizedSuffix = StringUtils.trimToNull(suffix);
+        if (normalizedParentPropertyName == null || normalizedSuffix == null) {
+            LOG.debug("Skipping explicit child metadata materialization because parent [{}] or suffix [{}] is blank.",
+                    parentPropertyName, suffix);
+            return;
+        }
+
+        DomibusPropertyMetadata parentMetadata = allPropertyMetadataMap.get(normalizedParentPropertyName);
+        if (parentMetadata == null) {
+            LOG.debug("Skipping explicit child metadata materialization because parent [{}] is not present in the metadata map.",
+                    normalizedParentPropertyName);
+            return;
+        }
+
+        composablePropertyMetadataHelper.materializeComposableChildrenForSuffix(allPropertyMetadataMap, internalPropertyMetadataMap,
+                parentMetadata, normalizedSuffix, this::isInternalPropertyMetadata, this::clonePropertyMetadata);
+    }
+
+    @Override
+    public void removeComposableChildrenForSuffix(String parentPropertyName, String suffix) {
+        String normalizedParentPropertyName = StringUtils.trimToNull(parentPropertyName);
+        String normalizedSuffix = StringUtils.trimToNull(suffix);
+        if (normalizedParentPropertyName == null || normalizedSuffix == null) {
+            LOG.debug("Skipping explicit child metadata removal because parent [{}] or suffix [{}] is blank.",
+                    parentPropertyName, suffix);
+            return;
+        }
+
+        DomibusPropertyMetadata parentMetadata = allPropertyMetadataMap.get(normalizedParentPropertyName);
+        if (parentMetadata == null) {
+            LOG.debug("Skipping explicit child metadata removal because parent [{}] is not present in the metadata map.",
+                    normalizedParentPropertyName);
+            return;
+        }
+
+        synchronized (propertyMetadataMapLock) {
+            List<String> propertyNamesToRemove = composablePropertyMetadataHelper.getMaterializedChildPropertyNamesForSuffix(
+                    allPropertyMetadataMap, parentMetadata, normalizedSuffix);
+
+            if (CollectionUtils.isEmpty(propertyNamesToRemove)) {
+                LOG.debug("No runtime child metadata found for parent [{}] and suffix [{}] to remove.",
+                        normalizedParentPropertyName, normalizedSuffix);
+                return;
+            }
+
+            propertyNamesToRemove.forEach(allPropertyMetadataMap::remove);
+            propertyNamesToRemove.forEach(internalPropertyMetadataMap::remove);
+            LOG.debug("Removed [{}] runtime child metadata entries for parent [{}] and suffix [{}].",
+                    propertyNamesToRemove.size(), normalizedParentPropertyName, normalizedSuffix);
+        }
     }
 
     protected boolean hasProperty(Map<String, DomibusPropertyMetadata> map, String propertyName) {
@@ -323,26 +388,6 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
     protected void materializeComposableConcreteKeyedProperty(DomibusPropertyMetadata parentMetadata, String concreteKey) {
         composablePropertyMetadataHelper.materializeComposableConcreteKeyedProperty(allPropertyMetadataMap, internalPropertyMetadataMap,
                 parentMetadata, concreteKey, this::isInternalPropertyMetadata, this::clonePropertyMetadata);
-    }
-
-    protected List<DomibusPropertyMetadata> getDeclaredComposableChildPrototypes(DomibusPropertyMetadata parentMetadata) {
-        return composablePropertyMetadataHelper.getDeclaredComposableChildPrototypes(allPropertyMetadataMap, parentMetadata);
-    }
-
-    protected List<DomibusPropertyMetadata> getExplicitComposableChildPrototypes(DomibusPropertyMetadata parentMetadata) {
-        return composablePropertyMetadataHelper.getExplicitComposableChildPrototypes(allPropertyMetadataMap, parentMetadata);
-    }
-
-    protected String buildStaticChildPropertyName(DomibusPropertyMetadata parentMetadata, DomibusPropertyMetadata childMetadata) {
-        return composablePropertyMetadataHelper.buildStaticChildPropertyName(parentMetadata, childMetadata);
-    }
-
-    protected String buildTemplateKeyedNestedPropertyName(String dynamicKey, String childPrototypeName) {
-        return composablePropertyMetadataHelper.buildTemplateKeyedNestedPropertyName(dynamicKey, childPrototypeName);
-    }
-
-    protected String getTemplateKeyedDynamicKey(String nestedProperty) {
-        return composablePropertyMetadataHelper.getTemplateKeyedDynamicKey(nestedProperty);
     }
 
     /**

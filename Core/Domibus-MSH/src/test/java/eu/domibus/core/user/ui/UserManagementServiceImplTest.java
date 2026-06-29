@@ -22,6 +22,7 @@ import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
@@ -40,6 +41,7 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 public class UserManagementServiceImplTest {
 
+    @Spy
     @InjectMocks
     private UserManagementServiceImpl userManagementService;
 
@@ -223,7 +225,6 @@ public class UserManagementServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void prepareUsers() {
         User userEntity = new User();
         userEntity.setPassword("user1");
@@ -233,7 +234,7 @@ public class UserManagementServiceImplTest {
         List<eu.domibus.api.user.User> users = Collections.singletonList(user);
         @SuppressWarnings("unchecked")
         Function<eu.domibus.api.user.User, String> getDomainForUserFn = mock(Function.class);
-        when(userManagementService.convertAndPrepareUser(getDomainForUserFn, userEntity)).thenReturn(user);
+        doReturn(user).when(userManagementService).convertAndPrepareUser(getDomainForUserFn, userEntity);
         List<eu.domibus.api.user.User> result = userManagementService.prepareUsers(getDomainForUserFn, userEntities);
         Assertions.assertEquals(users, result);
     }
@@ -258,7 +259,6 @@ public class UserManagementServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void updateUsers() {
         ArrayList<eu.domibus.api.user.User> users = new ArrayList<>();
         when(domibusPropertyProvider.isMultiTenantAware()).thenReturn(false);
@@ -293,7 +293,6 @@ public class UserManagementServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void findUsersWithFiltersTest() {
         User userEntity = mock(User.class);
         eu.domibus.api.user.User user = mock(eu.domibus.api.user.User.class);
@@ -304,23 +303,20 @@ public class UserManagementServiceImplTest {
         Map<String, Object> filters = new HashMap<>();
         when(userManagementService.createFilterMap("admin", "true", AuthRole.ROLE_ADMIN)).thenReturn(filters);
         when(userFilteringDao.findPaged(1 * 10, 10, "entityId", true, filters)).thenReturn(userEntities);
-        when(userManagementService.prepareUsers(getDomainForUserFn, userEntities)).thenReturn(users);
+        doReturn(users).when(userManagementService).prepareUsers(getDomainForUserFn, userEntities);
         List<eu.domibus.api.user.User> result = userManagementService.findUsersWithFilters(AuthRole.ROLE_ADMIN, "admin", "true", 1, 10, getDomainForUserFn);
         Assertions.assertEquals(users, result);
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void findUsersWithFilters() {
-        @SuppressWarnings("unchecked")
-        Function<eu.domibus.api.user.User, String> getDomainForUserFn = mock(Function.class);
-        doNothing().when(userManagementService).findUsersWithFilters(AuthRole.ROLE_ADMIN, "admin", "true", 1, 10, getDomainForUserFn);
+        doReturn(Collections.emptyList()).when(userManagementService)
+                .findUsersWithFilters(eq(AuthRole.ROLE_ADMIN), eq("admin"), eq("true"), eq(1), eq(10), any(Function.class));
         userManagementService.findUsersWithFilters(AuthRole.ROLE_ADMIN, "admin", "true", 1, 10);
-        verify(userManagementService, times(1)).findUsersWithFilters(AuthRole.ROLE_ADMIN, "admin", "true", 1, 10, getDomainForUserFn);
+        verify(userManagementService).findUsersWithFilters(eq(AuthRole.ROLE_ADMIN), eq("admin"), eq("true"), eq(1), eq(10), any(Function.class));
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void countUsers() {
         Map<String, Object> filters = new HashMap<>();
         when(userManagementService.createFilterMap("admin", "true", AuthRole.ROLE_ADMIN)).thenReturn(filters);

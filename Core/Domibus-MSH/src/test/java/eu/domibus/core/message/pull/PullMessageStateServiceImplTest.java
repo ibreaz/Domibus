@@ -8,14 +8,13 @@ import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageLogDefaultService;
 import eu.domibus.core.message.nonrepudiation.UserMessageRawEnvelopeDao;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
-import org.junit.jupiter.api.Disabled;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Spy;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import static eu.domibus.api.model.ProcessingType.PULL;
 import static eu.domibus.api.model.ProcessingType.PUSH;
@@ -28,6 +27,7 @@ import static eu.domibus.api.model.ProcessingType.PUSH;
 @ExtendWith(MockitoExtension.class)
 public class PullMessageStateServiceImplTest {
 
+    @Spy
     @InjectMocks
     PullMessageStateServiceImpl pullMessageStateService;
 
@@ -53,7 +53,6 @@ public class PullMessageStateServiceImplTest {
     protected ErrorLogService errorLogService;
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void expirePullMessageTest() {
         final String messageId = "messageId";
         UserMessageLog userMessageLog = org.mockito.Mockito.mock(UserMessageLog.class);

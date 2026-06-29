@@ -3,7 +3,6 @@ package eu.domibus.core.crypto;
 import eu.domibus.api.cluster.Command;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -42,11 +41,9 @@ public class ReloadTLSTruststoreCommandTaskTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
-    public void execute(@Mock Domain domain, @Mock String domainCode) {
-
+    public void execute(@Mock Domain domain) {
+        String domainCode = "testDomain";
         when(domainContextProvider.getCurrentDomain()).thenReturn(domain);
-
         when(domain.getCode()).thenReturn(domainCode);
 
         reloadTLSTruststoreCommandTask.execute(new HashMap<>());

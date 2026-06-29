@@ -2,7 +2,6 @@ package eu.domibus.core.jms;
 
 import eu.domibus.api.jms.JMSDestination;
 import eu.domibus.jms.spi.InternalJMSDestination;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -14,8 +13,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 /**
  * @author Cosmin Baciu
@@ -29,18 +29,18 @@ public class JMSDestinationMapperTest {
     JMSDestinationMapper destinationMapper;
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void testConvertJMSDestinationMap() throws Exception {
         Map<String, InternalJMSDestination> destinations = new HashMap<>();
         final InternalJMSDestination internalJmsDestination = new InternalJMSDestination();
         final JMSDestination jmsDestination = new JMSDestination();
         destinations.put("destinationkey", internalJmsDestination);
-        when(destinationMapper.convert(internalJmsDestination)).thenReturn(jmsDestination);
+        JMSDestinationMapper spyMapper = spy(destinationMapper);
+        doReturn(jmsDestination).when(spyMapper).convert(internalJmsDestination);
 
-        Map<String, JMSDestination> convert = destinationMapper.convert(destinations);
+        Map<String, JMSDestination> convert = spyMapper.convert(destinations);
         assertEquals(convert.size(), 1);
         // Verifies an expected invocation:
-        verify(destinationMapper).convert(internalJmsDestination);
+        verify(spyMapper).convert(internalJmsDestination);
     }
 
     @Test

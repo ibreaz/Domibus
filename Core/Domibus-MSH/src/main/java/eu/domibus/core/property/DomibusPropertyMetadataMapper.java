@@ -4,6 +4,8 @@ import eu.domibus.api.property.DomibusProperty;
 import eu.domibus.api.property.ComposableChildrenPattern;
 import eu.domibus.api.property.DomibusPropertyMetadata;
 import eu.domibus.ext.domain.DomibusPropertyMetadataDTO;
+import eu.domibus.logging.DomibusLogger;
+import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.web.rest.ro.DomibusPropertyRO;
 import eu.domibus.web.rest.ro.DomibusPropertyTypeRO;
 import eu.domibus.web.rest.ro.PropertyFilterRequestRO;
@@ -15,6 +17,8 @@ import java.util.List;
 
 @Mapper(componentModel = "spring")
 public interface DomibusPropertyMetadataMapper {
+
+    DomibusLogger LOG = DomibusLoggerFactory.getLogger(DomibusPropertyMetadataMapper.class);
 
     //cloning mappings
     DomibusPropertyMetadata clonePropertyMetadata(DomibusPropertyMetadata src);
@@ -34,6 +38,7 @@ public interface DomibusPropertyMetadataMapper {
 
     default DomibusPropertyRO.ComposableChildrenPattern composableChildrenPatternToPropertyRO(ComposableChildrenPattern source) {
         if (source == null) {
+            LOG.trace("Returning null property RO composable children pattern because source pattern is null.");
             return null;
         }
         return DomibusPropertyRO.ComposableChildrenPattern.valueOf(source.name());
@@ -41,6 +46,7 @@ public interface DomibusPropertyMetadataMapper {
 
     default DomibusPropertyMetadataDTO.ComposableChildrenPattern composableChildrenPatternToPropertyMetadataDTO(ComposableChildrenPattern source) {
         if (source == null) {
+            LOG.trace("Returning null property metadata DTO composable children pattern because source pattern is null.");
             return null;
         }
         return DomibusPropertyMetadataDTO.ComposableChildrenPattern.valueOf(source.name());
@@ -48,6 +54,7 @@ public interface DomibusPropertyMetadataMapper {
 
     default ComposableChildrenPattern propertyMetadataDTOComposableChildrenPatternToPropertyMetadata(DomibusPropertyMetadataDTO.ComposableChildrenPattern source) {
         if (source == null) {
+            LOG.trace("Returning null property metadata composable children pattern because DTO source pattern is null.");
             return null;
         }
         return ComposableChildrenPattern.valueOf(source.name());

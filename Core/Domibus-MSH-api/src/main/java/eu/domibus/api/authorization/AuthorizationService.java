@@ -1,7 +1,7 @@
 package eu.domibus.api.authorization;
 
+import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.security.SecurityProfile;
-import eu.domibus.api.usermessage.domain.UserMessage;
 
 import java.security.cert.X509Certificate;
 import java.util.List;

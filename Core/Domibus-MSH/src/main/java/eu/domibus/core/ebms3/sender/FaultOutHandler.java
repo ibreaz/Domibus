@@ -87,7 +87,11 @@ public class FaultOutHandler extends AbstractFaultHandler {
             LOG.debug("Message id is present [{}]; saving it in error log.", messageId);
             userMessage = userMessageDao.findByMessageId(messageId, MSHRole.SENDING);
         }
-        this.errorLogService.createErrorLog(ebms3Messaging, MSHRole.RECEIVING, userMessage);
+
+        // NOTE: sometimes, the messageId in the incoming fault is simply wrong, and we can't find the `SENDING` userMessage in our database;
+        // if this happens, we record in the errorLog the userMessageId from the MDC context (since we know this is the message we were trying to send)
+        final String userMessageInErrorId = LOG.getMDC(DomibusLogger.MDC_MESSAGE_ID);
+        this.errorLogService.createErrorLog(ebms3Messaging, MSHRole.RECEIVING, userMessage, userMessageInErrorId);
 
         return true;
     }

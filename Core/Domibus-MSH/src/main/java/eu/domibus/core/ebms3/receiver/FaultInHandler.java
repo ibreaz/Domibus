@@ -303,7 +303,7 @@ public class FaultInHandler extends AbstractFaultHandler {
         final Boolean testMessage = testMessageValidator.checkTestMessage(service, action);
         LOG.businessError(testMessage ? DomibusMessageCode.BUS_TEST_MESSAGE_RECEIVE_FAILED : DomibusMessageCode.BUS_MESSAGE_RECEIVE_FAILED, ebMS3Exception, senderParty, receiverParty, ebms3Messaging.getSignalMessage().getMessageInfo().getMessageId());
 
-        errorLogService.createErrorLog(ebms3Messaging, MSHRole.RECEIVING, null);
+        errorLogService.createErrorLog(ebms3Messaging, MSHRole.RECEIVING, null, null);
     }
 
     private void notifyPlugins(EbMS3Exception faultCause, SOAPMessage message, LegConfiguration legConfiguration) {

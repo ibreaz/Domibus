@@ -4,7 +4,6 @@ import eu.domibus.api.messaging.MessageNotFoundException;
 import eu.domibus.api.messaging.MessagingException;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.UserMessageLog;
-import eu.domibus.api.usermessage.domain.UserMessage;
 
 import java.io.IOException;
 import java.util.List;
@@ -159,14 +158,6 @@ public interface UserMessageService {
      * @param retryCount      the number of current attempts to send the receipt
      */
     void scheduleSendingPullReceipt(String messageId, final Long messageEntityId, String pmodeKey, int retryCount);
-
-    /**
-     * Gets a User Message based on the {@code messageId}
-     *
-     * @param messageId User Message Identifier
-     * @return User Message {@link UserMessage}
-     */
-    UserMessage getMessage(String messageId, MSHRole mshRole);
 
     eu.domibus.api.model.UserMessage getMessageEntity(String messageId, MSHRole mshRole);
 

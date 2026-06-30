@@ -8,11 +8,9 @@ import eu.domibus.api.model.PartProperty;
 import eu.domibus.api.model.RawEnvelopeDto;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.usermessage.UserMessageService;
+import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.core.message.nonrepudiation.UserMessageRawEnvelopeDao;
-import mockit.Expectations;
-import mockit.Injectable;
-import mockit.Tested;
-import mockit.Verifications;
+import mockit.*;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.tika.mime.MimeTypes;
@@ -56,6 +54,9 @@ public class EArchivingFileServiceTest {
     private ObjectMapper objectMapper;
 
     @Injectable
+    private FileServiceUtil fileServiceUtil;
+
+    @Injectable
     private UserMessageRawEnvelopeDao userMessageRawEnvelopeDao;
     private long entityId;
 
@@ -92,6 +93,7 @@ public class EArchivingFileServiceTest {
 
             partInfo1.getHref();
             result = CID + MESSAGE;
+
         }};
 
         Map<String, ArchivingFileDTO> archivingFiles = eArchivingFileService.getArchivingFiles(entityId);
@@ -128,6 +130,7 @@ public class EArchivingFileServiceTest {
 
             partInfo1.getHref();
             result = CID + MESSAGE;
+
         }};
 
         Map<String, ArchivingFileDTO> archivingFiles = eArchivingFileService.getArchivingFiles(entityId);

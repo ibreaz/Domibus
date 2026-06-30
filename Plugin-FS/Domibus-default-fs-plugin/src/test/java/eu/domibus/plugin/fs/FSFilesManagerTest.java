@@ -109,7 +109,7 @@ public class FSFilesManagerTest {
             mockedRootDir.exists();
             result = true;
 
-            mockedRootDir.resolveFile(folderName);
+            mockedRootDir.resolveFile(folderName, NameScope.DESCENDENT);
             result = new FileSystemException("some unexpected error");
         }};
 

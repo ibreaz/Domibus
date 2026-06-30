@@ -17,6 +17,7 @@ import eu.domibus.core.ebms3.receiver.leg.ServerInMessageLegConfigurationFactory
 import eu.domibus.core.ebms3.sender.client.DispatchClientDefaultProvider;
 import eu.domibus.core.message.TestMessageValidator;
 import eu.domibus.core.message.UserMessageErrorCreator;
+import eu.domibus.core.payload.PayloadIdValidator;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
@@ -68,18 +69,22 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
 
     private final SecurityProfileService securityProfileService;
 
+    protected final PayloadIdValidator payloadIdValidator;
+
     public SetPolicyInServerInterceptor(ServerInMessageLegConfigurationFactory serverInMessageLegConfigurationFactory,
                                         TestMessageValidator testMessageValidator,
                                         Ebms3Converter ebms3Converter,
                                         HeaderLoggingInterceptor headerLoggingInterceptor,
                                         UserMessageErrorCreator userMessageErrorCreator,
-                                        SecurityProfileService securityProfileService) {
+                                        SecurityProfileService securityProfileService,
+                                        PayloadIdValidator payloadIdValidator) {
         this.serverInMessageLegConfigurationFactory = serverInMessageLegConfigurationFactory;
         this.testMessageValidator = testMessageValidator;
         this.ebms3Converter = ebms3Converter;
         this.headerLoggingInterceptor = headerLoggingInterceptor;
         this.userMessageErrorCreator = userMessageErrorCreator;
         this.securityProfileService = securityProfileService;
+        this.payloadIdValidator = payloadIdValidator;
     }
 
     @Override
@@ -119,6 +124,8 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
 
             LOG.businessInfo(DomibusMessageCode.BUS_SECURITY_POLICY_INCOMING_USE, policyName);
 
+            validatePayloadIds(ebms3Messaging);
+
             message.getExchange().put(PolicyConstants.POLICY_OVERRIDE, policy);
             message.put(PolicyConstants.POLICY_OVERRIDE, policy);
             message.getInterceptorChain().add(new CheckEBMSHeaderInterceptor());
@@ -150,6 +157,16 @@ public class SetPolicyInServerInterceptor extends SetPolicyInInterceptor {
                     .cause(e)
                     .mshRole(MSHRole.RECEIVING)
                     .build());
+        }
+    }
+
+    protected void validatePayloadIds(Ebms3Messaging ebms3Messaging) throws EbMS3Exception {
+        if (ebms3Messaging == null || ebms3Messaging.getUserMessage() == null || ebms3Messaging.getUserMessage().getPayloadInfo() == null || ebms3Messaging.getUserMessage().getPayloadInfo().getPartInfo() == null) {
+            return;
+        }
+        String messageId = ebms3Messaging.getUserMessage().getMessageInfo().getMessageId();
+        for (eu.domibus.api.ebms3.model.Ebms3PartInfo partInfo : ebms3Messaging.getUserMessage().getPayloadInfo().getPartInfo()) {
+            payloadIdValidator.validatePayloadId(partInfo.getHref(), messageId, MSHRole.RECEIVING);
         }
     }
 

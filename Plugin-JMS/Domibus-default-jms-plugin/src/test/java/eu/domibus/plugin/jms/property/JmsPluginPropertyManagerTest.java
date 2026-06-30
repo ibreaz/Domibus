@@ -102,6 +102,7 @@ public class JmsPluginPropertyManagerTest {
                 properties.get(JMSPLUGIN_QUEUE_PRODUCER_NOTIFICATION_ERROR_ROUTING).getComposableChildrenPattern());
         Assertions.assertEquals(DomibusPropertyMetadataDTO.ComposableChildrenPattern.TEMPLATE_KEYED_CHILDREN,
                 properties.get(JmsPluginPropertyManager.SUBMISSION_PROCESSING_TYPE_RULES_PROPERTY).getComposableChildrenPattern());
+        Assertions.assertTrue(properties.get(JmsPluginPropertyManager.SUBMISSION_PROCESSING_TYPE_RULES_PROPERTY).isWritable());
     }
 
     @Test

@@ -58,7 +58,7 @@ public class DomibusPropertyMetadata {
      */
     private boolean isComposable;
 
-    private ComposableChildrenPattern composableChildrenPattern = ComposableChildrenPattern.DIRECT_CHILDREN;
+    private ComposableChildrenPattern composableChildrenPattern;
 
     /**
      * For domain properties(which also means super properties), this flag specifies whether the value is read
@@ -161,7 +161,7 @@ public class DomibusPropertyMetadata {
         this.module = module;
         this.encrypted = encrypted;
         this.isComposable = isComposable;
-        this.composableChildrenPattern = ComposableChildrenPattern.DIRECT_CHILDREN;
+        this.composableChildrenPattern = null;
     }
 
     public DomibusPropertyMetadata(String name, Type type, DomibusPropertyMetadata parent) {
@@ -279,7 +279,7 @@ public class DomibusPropertyMetadata {
     }
 
     public void setComposableChildrenPattern(ComposableChildrenPattern composableChildrenPattern) {
-        this.composableChildrenPattern = composableChildrenPattern == null ? ComposableChildrenPattern.DIRECT_CHILDREN : composableChildrenPattern;
+        this.composableChildrenPattern = composableChildrenPattern;
     }
 
     public boolean isWithFallback() {

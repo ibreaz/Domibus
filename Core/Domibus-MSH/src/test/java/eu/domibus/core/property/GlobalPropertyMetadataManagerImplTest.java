@@ -72,7 +72,7 @@ public class GlobalPropertyMetadataManagerImplTest {
         extPropertyManagers = Arrays.asList(propertyManager1, propertyManager2);
         globalPropertyMetadataManager = new GlobalPropertyMetadataManagerImpl(propertyMetadataManagers, extPropertyManagers,
             nestedPropertiesManager, domibusPropertyMetadataMapper, composablePropertyMetadataResolver,
-            new ComposablePropertyMetadataHelper(nestedPropertiesManager, composablePropertyMetadataResolver));
+            new ComposablePropertyHelper(nestedPropertiesManager, composablePropertyMetadataResolver));
         globalPropertyMetadataManager.loadInternalProperties();
         props1 = Arrays.stream(new DomibusPropertyMetadataDTO[]{
                 new DomibusPropertyMetadataDTO(DOMIBUS_UI_TITLE_NAME, DomibusPropertyMetadataDTO.Usage.DOMAIN, true),

@@ -16,7 +16,6 @@ import eu.domibus.api.util.DateUtil;
 import eu.domibus.api.util.DomibusStringUtil;
 import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.core.audit.AuditService;
-import eu.domibus.core.converter.MessageCoreMapper;
 import eu.domibus.core.jms.DispatchMessageCreator;
 import eu.domibus.core.message.converter.MessageConverterService;
 import eu.domibus.core.message.nonrepudiation.NonRepudiationService;
@@ -107,9 +106,6 @@ public class UserMessageDefaultService implements UserMessageService {
 
     @Autowired
     private JMSManager jmsManager;
-
-    @Autowired
-    private MessageCoreMapper messageCoreMapper;
 
     @Autowired
     MessageConverterService messageConverterService;
@@ -456,13 +452,6 @@ public class UserMessageDefaultService implements UserMessageService {
                 .build();
         LOG.debug("Sending message to sendPullReceiptQueue");
         jmsManager.sendMessageToQueue(jmsMessage, sendPullReceiptQueue);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public eu.domibus.api.usermessage.domain.UserMessage getMessage(String messageId, MSHRole mshRole) {
-        final UserMessage userMessageByMessageId = getMessageEntity(messageId, mshRole);
-        return messageCoreMapper.userMessageToUserMessageApi(userMessageByMessageId);
     }
 
     @Override

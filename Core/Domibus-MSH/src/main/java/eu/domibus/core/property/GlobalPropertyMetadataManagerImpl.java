@@ -156,15 +156,17 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
             return;
         }
 
-        DomibusPropertyMetadata parentMetadata = allPropertyMetadataMap.get(normalizedParentPropertyName);
-        if (parentMetadata == null) {
-            LOG.debug("Skipping explicit child metadata materialization because parent [{}] is not present in the metadata map.",
-                    normalizedParentPropertyName);
-            return;
-        }
+        synchronized (propertyMetadataMapLock) {
+            DomibusPropertyMetadata parentMetadata = allPropertyMetadataMap.get(normalizedParentPropertyName);
+            if (parentMetadata == null) {
+                LOG.debug("Skipping explicit child metadata materialization because parent [{}] is not present in the metadata map.",
+                        normalizedParentPropertyName);
+                return;
+            }
 
-        composablePropertyHelper.materializeComposableChildrenForSuffix(allPropertyMetadataMap, internalPropertyMetadataMap,
-                parentMetadata, normalizedSuffix, this::isInternalPropertyMetadata, this::clonePropertyMetadata);
+            composablePropertyHelper.materializeComposableChildrenForSuffix(allPropertyMetadataMap, internalPropertyMetadataMap,
+                    parentMetadata, normalizedSuffix, this::isInternalPropertyMetadata, this::clonePropertyMetadata);
+        }
     }
 
     @Override
@@ -177,16 +179,16 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
             return;
         }
 
-        DomibusPropertyMetadata parentMetadata = allPropertyMetadataMap.get(normalizedParentPropertyName);
-        if (parentMetadata == null) {
-            LOG.debug("Skipping explicit child metadata removal because parent [{}] is not present in the metadata map.",
-                normalizedParentPropertyName);
-            return;
-        }
-
         synchronized (propertyMetadataMapLock) {
+            DomibusPropertyMetadata parentMetadata = allPropertyMetadataMap.get(normalizedParentPropertyName);
+            if (parentMetadata == null) {
+                LOG.debug("Skipping explicit child metadata removal because parent [{}] is not present in the metadata map.",
+                        normalizedParentPropertyName);
+                return;
+            }
+
             List<String> propertyNamesToRemove = composablePropertyHelper.getMaterializedChildPropertyNamesForSuffix(
-                allPropertyMetadataMap, parentMetadata, normalizedSuffix);
+                    allPropertyMetadataMap, parentMetadata, normalizedSuffix);
 
             if (CollectionUtils.isEmpty(propertyNamesToRemove)) {
                 LOG.debug("No runtime child metadata found for parent [{}] and suffix [{}] to remove.",

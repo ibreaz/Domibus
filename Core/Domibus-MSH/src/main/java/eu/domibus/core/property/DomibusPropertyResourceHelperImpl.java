@@ -1,5 +1,7 @@
 package eu.domibus.core.property;
 
+import eu.domibus.api.multitenancy.Domain;
+import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomibusTaskExecutor;
 import eu.domibus.api.property.DomibusProperty;
 import eu.domibus.api.property.DomibusPropertyException;
@@ -62,6 +64,12 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
 
     private final ComposablePropertyMetadataResolver composablePropertyMetadataResolver;
 
+    private final ComposablePropertyHelper composablePropertyHelper;
+
+    private final PropertyChangeManager propertyChangeManager;
+
+    private final DomainContextProvider domainContextProvider;
+
     protected Map<SortMapKey, Comparator<DomibusProperty>> sortingComparatorsMap = new HashMap<>();
 
     public DomibusPropertyResourceHelperImpl(DomibusPropertyProvider domibusPropertyProvider,
@@ -71,7 +79,10 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
                                              DomibusPropertyWriteValidator domibusPropertyWriteValidator,
                                              DomibusPropertyValueValidator domibusPropertyValueValidator,
                                              FieldBlacklistValidator propertyNameBlacklistValidator,
-                                             ComposablePropertyMetadataResolver composablePropertyMetadataResolver) {
+                                             ComposablePropertyMetadataResolver composablePropertyMetadataResolver,
+                                             ComposablePropertyHelper composablePropertyHelper,
+                                             PropertyChangeManager propertyChangeManager,
+                                             DomainContextProvider domainContextProvider) {
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.authUtils = authUtils;
         this.domainTaskExecutor = domainTaskExecutor;
@@ -80,6 +91,9 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
         this.domibusPropertyValueValidator = domibusPropertyValueValidator;
         this.propertyNameBlacklistValidator = propertyNameBlacklistValidator;
         this.composablePropertyMetadataResolver = composablePropertyMetadataResolver;
+        this.composablePropertyHelper = composablePropertyHelper;
+        this.propertyChangeManager = propertyChangeManager;
+        this.domainContextProvider = domainContextProvider;
         this.propertyNameBlacklistValidator.init();
 
         initSortMap();
@@ -153,6 +167,59 @@ public class DomibusPropertyResourceHelperImpl implements DomibusPropertyResourc
         handlePassword(propertyName, propertyMetadata, domibusProperty);
 
         return domibusProperty;
+    }
+
+    @Override
+    public List<DomibusPropertyMetadata> getChildrenPropertyMetadata(String parentPropertyName) {
+        return composablePropertyHelper.getChildrenPropertyMetadata(globalPropertyMetadataManager.getAllProperties(), parentPropertyName);
+    }
+
+    @Override
+    public List<DomibusProperty> createChildProperties(String parentPropertyName, String suffix, Map<String, String> propertyValues, boolean isDomain) {
+        DomibusPropertyMetadata parentMetadata = composablePropertyHelper.getValidatedComposableParentMetadata(
+                globalPropertyMetadataManager.getAllProperties(), parentPropertyName);
+        String normalizedSuffix = StringUtils.trimToNull(suffix);
+
+        globalPropertyMetadataManager.materializeComposableChildrenForSuffix(parentMetadata.getName(), normalizedSuffix);
+
+        List<Map.Entry<String, String>> propertiesToCreate = composablePropertyHelper.buildChildPropertiesToCreate(
+                globalPropertyMetadataManager.getAllProperties(), parentMetadata, normalizedSuffix, propertyValues);
+        for (Map.Entry<String, String> propertyToCreate : propertiesToCreate) {
+            validatePropertyWrite(propertyToCreate.getKey(), propertyToCreate.getValue());
+        }
+
+        List<DomibusProperty> createdProperties = new ArrayList<>();
+        for (Map.Entry<String, String> propertyToCreate : propertiesToCreate) {
+            setPropertyValue(propertyToCreate.getKey(), isDomain, propertyToCreate.getValue());
+            createdProperties.add(getProperty(propertyToCreate.getKey()));
+        }
+
+        LOG.debug("Created [{}] nested properties for parent [{}] and suffix [{}].", createdProperties.size(), parentMetadata.getName(), normalizedSuffix);
+        return createdProperties;
+    }
+
+    @Override
+    public void deleteChildProperties(String parentPropertyName, String suffix, boolean isDomain) {
+        DomibusPropertyMetadata parentMetadata = composablePropertyHelper.getValidatedComposableParentMetadata(
+                globalPropertyMetadataManager.getAllProperties(), parentPropertyName);
+        String normalizedSuffix = StringUtils.trimToNull(suffix);
+        if (!isDomain && !authUtils.isSuperAdmin()) {
+            throw new DomibusPropertyException("Cannot delete global or super properties if not a super user.");
+        }
+
+        List<String> propertyNamesToDelete = composablePropertyHelper.getChildPropertyNamesToDelete(
+                globalPropertyMetadataManager.getAllProperties(), parentMetadata, normalizedSuffix);
+        if (CollectionUtils.isEmpty(propertyNamesToDelete)) {
+            return;
+        }
+
+        Domain domain = isDomain ? domainContextProvider.getCurrentDomainSafely() : null;
+        for (String propertyNameToDelete : propertyNamesToDelete) {
+            propertyChangeManager.deletePropertyValue(domain, propertyNameToDelete, true);
+        }
+
+        globalPropertyMetadataManager.removeComposableChildrenForSuffix(parentMetadata.getName(), normalizedSuffix);
+        LOG.debug("Deleted [{}] nested properties for parent [{}] and suffix [{}].", propertyNamesToDelete.size(), parentMetadata.getName(), normalizedSuffix);
     }
 
     private void handlePassword(String propertyName, DomibusPropertyMetadata propertyMetadata, DomibusProperty domibusProperty) {

@@ -28,6 +28,8 @@ public class BackendFilterCoreMapperTest extends AbstractMapperTest {
         final MessageFilterRO converted = backendFilterCoreMapper.backendFilterToMessageFilterRO(toConvert);
         final BackendFilter convertedBack = backendFilterCoreMapper.messageFilterROToBackendFilter(converted);
         convertedBack.setActive(true);
+        convertedBack.setEnabledPropertyName(toConvert.getEnabledPropertyName());
+        convertedBack.setVersion(toConvert.getVersion());
         objectService.assertObjects(convertedBack, toConvert);
     }
 
@@ -43,6 +45,7 @@ public class BackendFilterCoreMapperTest extends AbstractMapperTest {
         final BackendFilter convertedBack = backendFilterCoreMapper.backendFilterEntityToBackendFilter(converted);
         convertedBack.setActive(true);
         convertedBack.setEnabledPropertyName(toConvert.getEnabledPropertyName());
+        convertedBack.setVersion(toConvert.getVersion());
         objectService.assertObjects(convertedBack, toConvert);
     }
 

@@ -1,5 +1,6 @@
 package eu.domibus.plugin;
 
+import eu.domibus.api.diagnostics.VersionInfo;
 import eu.domibus.common.*;
 import eu.domibus.ext.domain.DomainDTO;
 import eu.domibus.ext.exceptions.DomibusErrorCode;
@@ -39,6 +40,8 @@ public abstract class AbstractBackendConnector<U, T> implements BackendConnector
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(AbstractBackendConnector.class);
 
+    private final BackendConnectorVersionService backendConnectorVersionService = new BackendConnectorVersionService();
+
     protected final String name;
     protected List<NotificationType> requiredNotifications;
 
@@ -66,6 +69,11 @@ public abstract class AbstractBackendConnector<U, T> implements BackendConnector
 
     public AbstractBackendConnector(final String name) {
         this.name = name;
+    }
+
+    @Override
+    public VersionInfo getVersionInfo() {
+        return backendConnectorVersionService.getVersionInfo(getClass());
     }
 
     @Override

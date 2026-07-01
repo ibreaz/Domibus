@@ -2,8 +2,8 @@ package eu.domibus.ext.delegate.services.usermessage;
 
 import eu.domibus.api.message.UserMessageSecurityService;
 import eu.domibus.api.model.MSHRole;
+import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.usermessage.UserMessageService;
-import eu.domibus.api.usermessage.domain.*;
 import eu.domibus.core.spi.validation.UserMessageValidatorSpi;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
 import eu.domibus.ext.domain.UserMessageDTO;
@@ -16,8 +16,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
-
-import java.util.Date;
 
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -50,30 +48,13 @@ public class UserMessageServiceDelegateTest {
         final String messageId = "messageId";
 
         final UserMessage userMessage = new UserMessage();
-        final MessageInfo messageInfo = new MessageInfo();
-        messageInfo.setMessageId(messageId);
-        messageInfo.setRefToMessageId("refToMessageId");
-        messageInfo.setTimestamp(new Date());
-        userMessage.setMessageInfo(messageInfo);
-        CollaborationInfo collaborationInfo = new CollaborationInfo();
-        collaborationInfo.setAction("action");
-        AgreementRef agreementRef = new AgreementRef();
-        agreementRef.setPmode("pmode");
-        agreementRef.setType("type");
-        agreementRef.setValue("value");
-        collaborationInfo.setAgreementRef(agreementRef);
-        collaborationInfo.setConversationId("conversationId");
-        Service service = new Service();
-        service.setType("type");
-        service.setValue("value");
-        collaborationInfo.setService(service);
-        userMessage.setCollaborationInfo(collaborationInfo);
-        when(userMessageService.getMessage(messageId, MSHRole.RECEIVING)).thenReturn(userMessage);
+        userMessage.setMessageId(messageId);
+        when(userMessageService.getMessageEntity(messageId, MSHRole.RECEIVING)).thenReturn(userMessage);
 
 
         // When
         userMessageServiceDelegate.getMessage(messageId, eu.domibus.common.MSHRole.RECEIVING);
-        verify(userMessageService).getMessage(messageId, MSHRole.RECEIVING);
+        verify(userMessageService).getMessageEntity(messageId, MSHRole.RECEIVING);
         verify(domibusExtMapper).userMessageToUserMessageDTO(userMessage);
         verify(userMessageSecurityService).checkMessageAuthorization(messageId, MSHRole.RECEIVING);
     }
@@ -82,7 +63,7 @@ public class UserMessageServiceDelegateTest {
     public void testGetMessageException() {
         // Given
         final MessageNotFoundException notFoundException = new MessageNotFoundException(MESSAGE_ID);
-        when(userMessageService.getMessage(MESSAGE_ID, MSHRole.RECEIVING)).thenThrow(notFoundException);
+        when(userMessageService.getMessageEntity(MESSAGE_ID, MSHRole.RECEIVING)).thenThrow(notFoundException);
 
         // When
         try {
@@ -98,7 +79,7 @@ public class UserMessageServiceDelegateTest {
     @Test
     public void testGetMessage_null() throws MessageNotFoundException {
 
-        when(userMessageService.getMessage(MESSAGE_ID, MSHRole.RECEIVING)).thenReturn(null);
+        when(userMessageService.getMessageEntity(MESSAGE_ID, MSHRole.RECEIVING)).thenReturn(null);
 
         UserMessageDTO message = null;
         try {

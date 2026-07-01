@@ -27,7 +27,7 @@ public class DomibusPropertyMetadataMapperImplTest {
         Assertions.assertEquals(DOMIBUS_SECURITY_PROFILE, propertyRO.getParentName());
         Assertions.assertEquals("rsa.enabled", propertyRO.getChildName());
         Assertions.assertEquals(DomibusPropertyMetadata.Type.BOOLEAN.name(), propertyRO.getType());
-        Assertions.assertEquals(DomibusPropertyRO.ComposableChildrenPattern.DIRECT_CHILDREN, propertyRO.getComposableChildrenPattern());
+        Assertions.assertNull(propertyRO.getComposableChildrenPattern());
     }
 
     @Test

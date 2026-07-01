@@ -80,7 +80,7 @@
 
   <ng-template #propertyValueTpl let-row="row" let-value="value" ngx-datatable-cell-template>
     <div class="input-group property-view" *ngIf="row.composable">
-      <button mat-icon-button [disabled]="!row.writable" (click)="addNewNestedProperty(row)" button-click-behaviour style="float: right;">
+      <button mat-icon-button [disabled]="!row.writable" (click)="addChildProperties(row)" button-click-behaviour style="float: right;">
         <mat-icon matTooltip="New" matTooltipPosition="above">note_add</mat-icon>
       </button>
     </div>
@@ -111,6 +111,10 @@
 
           <button mat-icon-button (click)="revertProperty(row)" [disabled]="!canUpdate(row)" matTooltip="Undo" button-click-behaviour>
             <mat-icon matTooltipPosition="above">undo</mat-icon>
+          </button>
+
+          <button mat-icon-button *ngIf="canDeleteChildGroup(row)" (click)="deleteChildProperties(row)" matTooltip="Delete child group" button-click-behaviour>
+            <mat-icon matTooltipPosition="above">delete</mat-icon>
           </button>
         </div>
 

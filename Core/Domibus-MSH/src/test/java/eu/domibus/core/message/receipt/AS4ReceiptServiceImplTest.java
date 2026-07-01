@@ -3,7 +3,6 @@ package eu.domibus.core.message.receipt;
 import eu.domibus.api.ebms3.model.Ebms3Messaging;
 import eu.domibus.api.model.*;
 import eu.domibus.api.usermessage.UserMessageService;
-import eu.domibus.api.usermessage.domain.MessageInfo;
 import eu.domibus.api.util.xml.XMLUtil;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.LegConfiguration;
@@ -91,9 +90,6 @@ public class AS4ReceiptServiceImplTest {
 
     @Mock
     private SignalMessageResult signalMessageResult;
-
-    @Mock
-    private MessageInfo messageInfo;
 
     @Mock
     private UserMessage userMessage;

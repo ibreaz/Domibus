@@ -1,6 +1,7 @@
 package eu.domibus.core.plugin.routing;
 
 import eu.domibus.api.cluster.SignalService;
+import eu.domibus.api.diagnostics.VersionInfo;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
@@ -214,6 +215,7 @@ public class RoutingService {
         }
         backendFilter.setActive(isEnabled(backendConnector));
         backendFilter.setEnabledPropertyName(getEnabledPropertyName(backendConnector));
+        backendFilter.setVersion(getVersion(backendConnector));
     }
 
     private boolean isEnabled(BackendConnector<?, ?> backendConnector) {
@@ -230,6 +232,21 @@ public class RoutingService {
             return null;
         }
         return ((EnableAware) backendConnector).getDomainEnabledPropertyName();
+    }
+
+    private String getVersion(BackendConnector<?, ?> backendConnector) {
+        VersionInfo versionInfo = backendConnector.getVersionInfo();
+        if (versionInfo == null) {
+            LOG.debug("BackEndConnector [{}] returned no version info", backendConnector.getName());
+            return null;
+        }
+
+        if (StringUtils.isAnyBlank(versionInfo.getArtifactName(), versionInfo.getArtifactVersion(), versionInfo.getBuiltTime())) {
+            LOG.debug("BackEndConnector [{}] returned incomplete version info [{}]", backendConnector.getName(), versionInfo);
+            return versionInfo.getArtifactVersion();
+        }
+
+        return versionInfo.getArtifactName() + " Version [" + versionInfo.getArtifactVersion() + "] Build-Time [" + versionInfo.getBuiltTime() + "]";
     }
 
     public BackendFilter getMatchingBackendFilter(final UserMessage userMessage) {

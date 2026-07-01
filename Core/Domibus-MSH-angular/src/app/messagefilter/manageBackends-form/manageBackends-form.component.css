@@ -1,3 +1,68 @@
 .mat-mdc-card-content>:first-child, .mat-card>:first-child {
   margin-bottom: 20px !important;
 }
+
+.manage-backends-content {
+  width: 980px;
+  max-width: 92vw;
+  height: 470px;
+  overflow: hidden;
+}
+
+.manage-backends-card {
+  width: 100%;
+  height: 100%;
+}
+
+.manage-backends-card-content {
+  height: 100%;
+}
+
+.domibus-grid-container {
+  width: 100%;
+  height: 100%;
+}
+
+.manage-backends-grid {
+  width: 100%;
+  height: 100%;
+}
+
+.plugin-cell-text {
+  display: inline-block;
+  white-space: normal;
+  word-break: break-word;
+  line-height: 1.45;
+}
+
+.plugin-version-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 0;
+}
+
+.plugin-version-title {
+  font-weight: 500;
+}
+
+.plugin-version-details {
+  color: rgba(0, 0, 0, 0.7);
+}
+
+.plugin-enabled-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 64px;
+}
+
+:host ::ng-deep .manage-backends-grid .ngx-datatable,
+:host ::ng-deep .manage-backends-grid.scroll-vertical,
+:host ::ng-deep .manage-backends-grid .datatable-header,
+:host ::ng-deep .manage-backends-grid .datatable-header-inner,
+:host ::ng-deep .manage-backends-grid .datatable-body,
+:host ::ng-deep .manage-backends-grid .datatable-row-wrapper,
+:host ::ng-deep .manage-backends-grid .datatable-body-row {
+  width: 100% !important;
+}

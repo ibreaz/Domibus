@@ -40,7 +40,8 @@ public abstract class AbstractBackendConnector<U, T> implements BackendConnector
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(AbstractBackendConnector.class);
 
-    private final BackendConnectorVersionService backendConnectorVersionService = new BackendConnectorVersionService();
+    @Autowired
+    protected BackendConnectorVersionService backendConnectorVersionService;
 
     protected final String name;
     protected List<NotificationType> requiredNotifications;
@@ -73,7 +74,7 @@ public abstract class AbstractBackendConnector<U, T> implements BackendConnector
 
     @Override
     public VersionInfo getVersionInfo() {
-        return backendConnectorVersionService.getVersionInfo(getClass());
+        return backendConnectorVersionService.getVersionInfo(getClass(), getName());
     }
 
     @Override

@@ -208,7 +208,9 @@ public interface BackendConnector<U, T> {
      *
      * @return plugin version info loaded from the connector artifact metadata
      */
-    VersionInfo getVersionInfo();
+    default VersionInfo getVersionInfo() {
+        return null;
+    }
 
     /**
      * Configured notifications sent to the plugin, depending on their MODE (PULL or PUSH)

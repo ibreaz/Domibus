@@ -1,7 +1,7 @@
 package eu.domibus.core.jms;
 
-import eu.domibus.api.jms.JMSManager;
 import eu.domibus.api.jms.BrokerMessage;
+import eu.domibus.api.jms.JMSManager;
 import eu.domibus.api.jms.QueueMessagePublisher;
 import eu.domibus.core.kafka.KafkaPublisher;
 import org.springframework.context.annotation.Primary;
@@ -25,6 +25,28 @@ public class QueueMessagePublisherImpl implements QueueMessagePublisher {
 
     @Override
     public void sendMessageToQueue(BrokerMessage message, String destination) {
+        if (!asyncQueuePublisherTypeProvider.isKafkaQueuePublisher()) {
+            jmsManager.sendMessageToQueue(message, destination);
+            return;
+        }
+        kafkaPublisher.sendMessageToQueue(message, destination);
+    }
+
+    @eu.domibus.core.metrics.Timer(clazz = KafkaPublisher.class, value = "sendMessageToKafkaNotificationQueue")
+    @eu.domibus.core.metrics.Counter(clazz = KafkaPublisher.class, value = "sendMessageToKafkaNotificationQueue")
+    @Override
+    public void sendMessageToNotificationQueue(BrokerMessage message, String destination) {
+        if (!asyncQueuePublisherTypeProvider.isKafkaQueuePublisher()) {
+            jmsManager.sendMessageToQueue(message, destination);
+            return;
+        }
+        kafkaPublisher.sendMessageToQueue(message, destination);
+    }
+
+    @eu.domibus.core.metrics.Timer(clazz = KafkaPublisher.class, value = "sendMessageToKafkaDispatchQueue")
+    @eu.domibus.core.metrics.Counter(clazz = KafkaPublisher.class, value = "sendMessageToKafkaDispatchQueue")
+    @Override
+    public void sendMessageToDispatchQueue(BrokerMessage message, String destination) {
         if (!asyncQueuePublisherTypeProvider.isKafkaQueuePublisher()) {
             jmsManager.sendMessageToQueue(message, destination);
             return;

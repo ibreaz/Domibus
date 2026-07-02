@@ -489,6 +489,7 @@ public interface DomibusPropertyMetadataManagerSPI {
     String COMPRESSION_BLACKLIST = "compressionBlacklist";
     String DOMIBUS_JMS_INTERNAL_COMMAND_CONCURENCY = "domibus.jms.internal.command.concurrency";
     String DOMIBUS_INTERNAL_QUEUE_CONCURENCY = "domibus.internal.queue.concurency";
+    String DOMIBUS_INTERNAL_QUEUE = "jmsplugin.queue.notification";
     String DOMIBUS_METRICS_JMX_REPORTER_ENABLE = "domibus.metrics.jmx.reporter.enable";
     String DOMIBUS_METRICS_SLF4J_REPORTER_ENABLE = "domibus.metrics.slf4j.reporter.enable";
     String DOMIBUS_METRICS_SLF4J_REPORTER_PERIOD_TIME_UNIT = "domibus.metrics.slf4j.reporter.period.time.unit";

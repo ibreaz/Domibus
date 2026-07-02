@@ -5,11 +5,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.domibus.api.jms.BrokerMessage;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
+import eu.domibus.core.metrics.Counter;
+import eu.domibus.core.metrics.Timer;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.MessageConstants;
-import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 
 import static eu.domibus.api.property.DomibusGeneralConstants.JSON_MAPPER_BEAN;
@@ -34,10 +36,14 @@ public class KafkaPublisher {
         this.kafkaTopicResolver = kafkaTopicResolver;
     }
 
+    @Timer(clazz = KafkaPublisher.class, value = "sendMessageToKafkaQueue_text")
+    @Counter(clazz = KafkaPublisher.class, value = "sendMessageToKafkaQueue_text")
     public void sendMessageToQueue(BrokerMessage message, String destination) {
         publishMessage(message, destination, KafkaQueueMessage.MessageType.TEXT_MESSAGE);
     }
 
+    @Timer(clazz = KafkaPublisher.class, value = "sendMessageToKafkaQueue_map")
+    @Counter(clazz = KafkaPublisher.class, value = "sendMessageToKafkaQueue_map")
     public void sendMapMessageToQueue(BrokerMessage message, String destination) {
         publishMessage(message, destination, KafkaQueueMessage.MessageType.MAP_MESSAGE);
     }

@@ -302,7 +302,7 @@ public class UserMessageDefaultService implements UserMessageService {
             Integer priority = getUserMessagePriority(userMessage);
             brokerMessage.setPriority(priority);
             LOG.debug("Sending message to sendMessageQueue");
-            queueMessagePublisher.sendMessageToQueue(brokerMessage, getSendMessageQueue());
+            queueMessagePublisher.sendMessageToDispatchQueue(brokerMessage, getSendMessageQueue());
         }
 
         LOG.debug("Updating UserMessageLog for message id [{}]", messageId);

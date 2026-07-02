@@ -53,6 +53,7 @@ public class MessageListenerContainerConfiguration {
     private static final String PROPERTY_RETENTION_JMS_CONCURRENCY = DOMIBUS_RETENTION_JMS_CONCURRENCY;
 
     public static final String DISPATCH_CONTAINER = "dispatchContainer";
+    public static final String NOTIFICATION_CONTAINER = "notificationContainer";
     public static final String SEND_LARGE_MESSAGE_CONTAINER = "sendLargeMessageContainer";
     public static final String SPLIT_AND_JOIN_CONTAINER = "splitAndJoinContainer";
     public static final String PULL_RECEIPT_CONTAINER = "pullReceiptContainer";

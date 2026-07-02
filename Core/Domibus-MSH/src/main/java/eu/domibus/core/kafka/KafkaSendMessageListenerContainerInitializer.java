@@ -12,6 +12,7 @@ import eu.domibus.core.ebms3.sender.MessageSenderListener;
 import eu.domibus.core.jms.AsyncQueuePublisherTypeProvider;
 import eu.domibus.core.jms.multitenancy.MessageListenerContainerConfiguration;
 import eu.domibus.core.message.BrokerMessageListener;
+import eu.domibus.core.message.notification.NotificationListener;
 import eu.domibus.core.message.pull.PullReceiptListener;
 import eu.domibus.core.message.pull.PullRequestSender;
 import eu.domibus.core.message.retention.RetentionListener;
@@ -54,6 +55,7 @@ public class KafkaSendMessageListenerContainerInitializer implements DomainsAwar
     private final EArchiveNotificationListener eArchiveNotificationListener;
     private final EArchiveNotificationDlqListener eArchiveNotificationDlqListener;
     private final RetentionListener retentionListener;
+    private final NotificationListener notificationListener;
 
     private final List<DomainKafkaListenerContainer> instances = new ArrayList<>();
 
@@ -70,7 +72,8 @@ public class KafkaSendMessageListenerContainerInitializer implements DomainsAwar
                                                         EArchiveListener eArchiveListener,
                                                         EArchiveNotificationListener eArchiveNotificationListener,
                                                         EArchiveNotificationDlqListener eArchiveNotificationDlqListener,
-                                                        RetentionListener retentionListener) {
+                                                        RetentionListener retentionListener,
+                                                        NotificationListener notificationListener) {
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.domainService = domainService;
         this.kafkaListenerContainerFactory = kafkaListenerContainerFactory;
@@ -85,6 +88,7 @@ public class KafkaSendMessageListenerContainerInitializer implements DomainsAwar
         this.eArchiveNotificationListener = eArchiveNotificationListener;
         this.eArchiveNotificationDlqListener = eArchiveNotificationDlqListener;
         this.retentionListener = retentionListener;
+        this.notificationListener = notificationListener;
     }
 
     public void initialize() {
@@ -129,6 +133,7 @@ public class KafkaSendMessageListenerContainerInitializer implements DomainsAwar
 
     private void createInstancesFor(Domain domain) {
         createSendMessageListenerContainer(domain);
+        createNotificationMessageListenerContainer(domain);
         createSendLargeMessageListenerContainer(domain);
         createSplitAndJoinListenerContainer(domain);
         createPullReceiptListenerContainer(domain);
@@ -144,6 +149,17 @@ public class KafkaSendMessageListenerContainerInitializer implements DomainsAwar
                 DOMIBUS_JMS_QUEUE_DISPATCH,
                 DOMIBUS_DISPATCHER_CONCURENCY,
                 messageSenderListener
+        );
+    }
+
+
+    protected void createNotificationMessageListenerContainer(Domain domain) {
+        createKafkaListenerContainer(
+                domain,
+                MessageListenerContainerConfiguration.NOTIFICATION_CONTAINER,
+                DOMIBUS_INTERNAL_QUEUE,
+                DOMIBUS_INTERNAL_QUEUE_CONCURENCY,
+                notificationListener
         );
     }
 
@@ -312,6 +328,8 @@ public class KafkaSendMessageListenerContainerInitializer implements DomainsAwar
                 return DOMIBUS_EARCHIVE_NOTIFICATION_DLQ_CONCURRENCY;
             case MessageListenerContainerConfiguration.RETENTION_CONTAINER:
                 return DOMIBUS_RETENTION_JMS_CONCURRENCY;
+            case MessageListenerContainerConfiguration.NOTIFICATION_CONTAINER:
+                return DOMIBUS_INTERNAL_QUEUE_CONCURENCY;
             default:
                 throw new IllegalArgumentException("Unknown Kafka listener container bean name [" + beanName + "]");
         }

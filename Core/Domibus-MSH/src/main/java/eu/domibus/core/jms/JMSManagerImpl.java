@@ -24,6 +24,7 @@ import eu.domibus.logging.DomibusMessageCode;
 import eu.domibus.logging.MDCKey;
 import eu.domibus.messaging.MessageConstants;
 import eu.domibus.telemetry.SpanAttributes;
+import eu.domibus.telemetry.SpanNames;
 import eu.domibus.telemetry.Spans;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
@@ -45,6 +46,8 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_JMS_QUEUE_MAX_BROWSE_SIZE;
+import static eu.domibus.telemetry.SpanNames.SEND_MESSAGE_TO_QUEUE_FOUR;
+import static eu.domibus.telemetry.SpanNames.SEND_MESSAGE_TO_QUEUE_THREE;
 
 /**
  * @author Cosmin Baciu
@@ -214,7 +217,7 @@ public class JMSManagerImpl implements JMSManager {
     }
 
     protected void sendMessageToQueue(JmsMessage message, String destination, InternalJmsMessage.MessageType messageType) {
-        Spans.runInSpan("sendMessageToQueue.one", SpanKind.PRODUCER, () -> {
+        Spans.runInSpan(SpanNames.SEND_MESSAGE_TO_QUEUE_ONE, SpanKind.PRODUCER, () -> {
             Span.current().setAttribute(SpanAttributes.DESTINATION, destination);
             InternalJmsMessage internalJmsMessage = getInternalJmsMessage(message, destination, messageType);
             internalJmsManager.sendMessage(internalJmsMessage, destination);
@@ -222,7 +225,7 @@ public class JMSManagerImpl implements JMSManager {
     }
 
     protected void sendMessageToQueue(JmsMessage message, String destination, InternalJmsMessage.MessageType messageType, JmsOperations jmsOperations) {
-        Spans.runInSpan("sendMessageToQueue.two", SpanKind.PRODUCER, () -> {
+        Spans.runInSpan(SpanNames.SEND_MESSAGE_TO_QUEUE_TWO, SpanKind.PRODUCER, () -> {
             Span.current().setAttribute(SpanAttributes.DESTINATION, destination);
             InternalJmsMessage internalJmsMessage = getInternalJmsMessage(message, destination, messageType);
             internalJmsManager.sendMessage(internalJmsMessage, destination, jmsOperations);
@@ -255,7 +258,7 @@ public class JMSManagerImpl implements JMSManager {
     }
 
     protected void sendMessageToDestination(JmsMessage message, Destination destination, InternalJmsMessage.MessageType messageType, JmsOperations jmsOperations) {
-        Spans.runInSpan("sendMessageToQueue.three", SpanKind.PRODUCER, () -> {
+        Spans.runInSpan(SEND_MESSAGE_TO_QUEUE_THREE, SpanKind.PRODUCER, () -> {
             Span.current().setAttribute(SpanAttributes.DESTINATION, destination.toString());
             InternalJmsMessage internalJmsMessage = getInternalJmsMessage(message, messageType);
             internalJmsManager.sendMessage(internalJmsMessage, destination, jmsOperations);
@@ -263,7 +266,7 @@ public class JMSManagerImpl implements JMSManager {
     }
 
     protected void sendMessageToDestination(JmsMessage message, Destination destination, InternalJmsMessage.MessageType messageType) {
-        Spans.runInSpan("sendMessageToQueue.four", SpanKind.PRODUCER, () -> {
+        Spans.runInSpan(SEND_MESSAGE_TO_QUEUE_FOUR, SpanKind.PRODUCER, () -> {
             Span.current().setAttribute(SpanAttributes.DESTINATION, destination.toString());
             InternalJmsMessage internalJmsMessage = getInternalJmsMessage(message, messageType);
             internalJmsManager.sendMessage(internalJmsMessage, destination);
@@ -320,7 +323,7 @@ public class JMSManagerImpl implements JMSManager {
 
     @Override
     public void sendMessageToTopic(JmsMessage message, Topic destination, boolean excludeOrigin) {
-        Spans.runInSpan("sendMessageToQueue.five", SpanKind.PRODUCER, () -> {
+        Spans.runInSpan(SpanNames.SEND_MESSAGE_TO_QUEUE_FIVE, SpanKind.PRODUCER, () -> {
             Span.current().setAttribute(SpanAttributes.DESTINATION, destination.toString());
             InternalJmsMessage internalJmsMessage = getInternalJmsMessage(message, null, InternalJmsMessage.MessageType.TEXT_MESSAGE);
             internalJmsManager.sendMessageToTopic(internalJmsMessage, destination, excludeOrigin);

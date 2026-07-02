@@ -23,4 +23,9 @@ public class SpanNames {
     public static final String JMS_PLUGIN_RECEIVE_MESSAGE = "process.jms.receiveMessage";
     public static final String JMS_PLUGIN_SUBMIT_MESSAGE = "process.jms.submitMessage";
     public static final String JMS_PLUGIN_SEND_REPLY = "process.jms.sendReply";
+    public static final String SEND_MESSAGE_TO_QUEUE_FOUR = "sendMessageToQueue.four";
+    public static final String SEND_MESSAGE_TO_QUEUE_THREE = "sendMessageToQueue.three";
+    public static final String SEND_MESSAGE_TO_QUEUE_ONE = "sendMessageToQueue.one";
+    public static final String SEND_MESSAGE_TO_QUEUE_TWO = "sendMessageToQueue.two";
+    public static final String SEND_MESSAGE_TO_QUEUE_FIVE = "sendMessageToQueue.five";
 }

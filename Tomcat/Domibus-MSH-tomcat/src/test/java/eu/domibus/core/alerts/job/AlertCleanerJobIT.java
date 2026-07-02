@@ -11,6 +11,7 @@ import eu.domibus.core.alerts.model.persist.StringEventProperty;
 import eu.domibus.test.AbstractIT;
 import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationContext;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.ZoneOffset;
@@ -35,7 +36,7 @@ public class AlertCleanerJobIT extends AbstractIT {
     private static final String DATE_PROPERTY_KEY = "DATE_KEY";
 
     @Autowired
-    private AlertCleanerJob alertCleanerJob;
+    private ApplicationContext applicationContext;
 
     private final List<Long> recentEventIds = new ArrayList<>();
 
@@ -50,6 +51,8 @@ public class AlertCleanerJobIT extends AbstractIT {
         persistRecentBatch();
         persistOldBatch();
 
+        AlertCleanerJob alertCleanerJob = new AlertCleanerJob();
+        applicationContext.getAutowireCapableBeanFactory().autowireBean(alertCleanerJob);
         alertCleanerJob.executeJob(null, null);
         em.flush();
         em.clear();

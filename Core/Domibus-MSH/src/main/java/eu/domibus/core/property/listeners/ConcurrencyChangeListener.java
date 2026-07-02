@@ -35,6 +35,7 @@ public class ConcurrencyChangeListener implements DomibusPropertyChangeListener 
     public boolean handlesProperty(String propertyName) {
         return StringUtils.equalsAnyIgnoreCase(propertyName,
                 DOMIBUS_DISPATCHER_CONCURENCY,
+                DOMIBUS_INTERNAL_QUEUE_CONCURENCY,
                 DOMIBUS_DISPATCHER_LARGE_FILES_CONCURRENCY,
                 DOMIBUS_RETENTION_JMS_CONCURRENCY,
                 DOMIBUS_DISPATCHER_SPLIT_AND_JOIN_CONCURRENCY,
@@ -85,6 +86,10 @@ public class ConcurrencyChangeListener implements DomibusPropertyChangeListener 
             case DOMIBUS_EARCHIVE_NOTIFICATION_DLQ_CONCURRENCY:
                 messageListenerContainerInitializer.setConcurrency(domain, EARCHIVE_NOTIF_DLQ_CONTAINER, propertyValue);
                 kafkaSendMessageListenerContainerInitializer.setConcurrency(domain, EARCHIVE_NOTIF_DLQ_CONTAINER, propertyValue);
+                break;
+            case DOMIBUS_INTERNAL_QUEUE_CONCURENCY:
+                messageListenerContainerInitializer.setConcurrency(domain, NOTIFICATION_CONTAINER, propertyValue);
+                kafkaSendMessageListenerContainerInitializer.setConcurrency(domain, NOTIFICATION_CONTAINER, propertyValue);
                 break;
             default:
                 throw new IllegalArgumentException("Unknown property: " + propertyName);

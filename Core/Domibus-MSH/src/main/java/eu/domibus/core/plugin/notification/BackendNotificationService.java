@@ -562,7 +562,7 @@ public class BackendNotificationService {
         metricRegistry.timer(name("sendMessageToQueue.timer")).time(
                 () -> {
                     NotifyMessageCreator notifyMessageCreator = new NotifyMessageCreator(mshRole, notificationType, properties, objectMapper);
-                    queueMessagePublisher.sendMessageToQueue(notifyMessageCreator.createMessage(messageEvent), backendNotificationQueue);
+                    queueMessagePublisher.sendMessageToNotificationQueue(notifyMessageCreator.createMessage(messageEvent), backendNotificationQueue);
                 }
         );
     }

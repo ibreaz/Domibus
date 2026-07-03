@@ -29,6 +29,8 @@ public class MessageFilterRO implements Serializable {
 
     private String enabledPropertyName;
 
+    private String version;
+
     public String getEntityId() {
         return entityId;
     }
@@ -85,6 +87,14 @@ public class MessageFilterRO implements Serializable {
         this.enabledPropertyName = enabledPropertyName;
     }
 
+    public String getVersion() {
+        return version;
+    }
+
+    public void setVersion(String version) {
+        this.version = version;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -100,6 +110,7 @@ public class MessageFilterRO implements Serializable {
                 .append(routingCriterias, that.routingCriterias)
                 .append(backendName, that.backendName)
                 .append(enabledPropertyName, that.enabledPropertyName)
+                .append(version, that.version)
                 .isEquals();
     }
 
@@ -111,6 +122,7 @@ public class MessageFilterRO implements Serializable {
                 .append(routingCriterias)
                 .append(backendName)
                 .append(enabledPropertyName)
+                .append(version)
                 .append(isPersisted)
                 .toHashCode();
     }
@@ -124,6 +136,7 @@ public class MessageFilterRO implements Serializable {
                 ", backendName='" + backendName + '\'' +
                 ", isPersisted=" + isPersisted +
                 ", enabledPropertyName=" + enabledPropertyName +
+                ", version='" + version + '\'' +
                 '}';
     }
 }

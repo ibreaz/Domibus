@@ -18,6 +18,7 @@ import eu.domibus.core.metrics.Timer;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -82,11 +83,14 @@ public class ErrorLogServiceImpl implements ErrorLogService, ErrorLogInfoService
 
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void createErrorLog(Ebms3Messaging ebms3Messaging, MSHRole mshRole, UserMessage userMessage) {
+    public void createErrorLog(Ebms3Messaging ebms3Messaging, MSHRole mshRole, UserMessage userMessage, String userMessageInErrorId) {
         ErrorLogEntry errorLogEntry = ErrorLogEntry.parse(ebms3Messaging);
         MSHRoleEntity role = mshRoleDao.findByValue(mshRole);
         errorLogEntry.setMshRole(role);
         errorLogEntry.setUserMessage(userMessage);
+        if (StringUtils.isBlank(errorLogEntry.getMessageInErrorId()) && StringUtils.isNotBlank(userMessageInErrorId)) {
+            errorLogEntry.setMessageInErrorId(userMessageInErrorId); // use the id from context only if the parsed ebms message did not have a RefToMessageInError
+        }
         create(errorLogEntry);
     }
 

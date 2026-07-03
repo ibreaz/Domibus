@@ -4,7 +4,6 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.web.rest.validators.FieldWhiteListed;
 import org.apache.commons.collections4.CollectionUtils;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -19,6 +18,7 @@ import java.util.regex.Pattern;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_USER_INPUT_BLACK_LIST;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_USER_INPUT_WHITE_LIST;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -61,18 +61,19 @@ public class BaseBlacklistValidatorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
-    public void testIsValidWhenValidationIsDisabled(@Mock String testValue, @Mock ConstraintValidatorContext mockContext) {
+    public void testIsValidWhenValidationIsDisabled(@Mock ConstraintValidatorContext mockContext) {
+        String testValue = "anyValue";
         boolean result = validator.isValid(testValue, mockContext);
         Assertions.assertEquals(true, result);
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
-    public void testValidateWithEmptyWhitelistWithInvalidValue(@Mock ConstraintValidatorContext mockContext) {
+    public void testValidateWithEmptyWhitelistWithInvalidValue(@Mock ConstraintValidatorContext mockContext,
+            @Mock ConstraintValidatorContext.ConstraintViolationBuilder mockBuilder) {
         String testValue = "'";
         when(domibusPropertyProvider.getProperty(DOMIBUS_USER_INPUT_WHITE_LIST)).thenReturn("\\w*");
         when(domibusPropertyProvider.getProperty(DOMIBUS_USER_INPUT_BLACK_LIST)).thenReturn("'\\u0022(){}[];,+=%&*#<>/");
+        when(mockContext.buildConstraintViolationWithTemplate(any())).thenReturn(mockBuilder);
         validator.reset();
 
         boolean result = validator.isValid(testValue, mockContext);

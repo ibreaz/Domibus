@@ -3,11 +3,9 @@ package eu.domibus.core.cache;
 import eu.domibus.core.spring.DomibusApplicationInitializerHelper;
 import org.ehcache.Cache;
 import org.ehcache.CacheManager;
-import org.ehcache.config.CacheRuntimeConfiguration;
 import org.ehcache.config.ResourceType;
 import org.ehcache.config.units.EntryUnit;
 import org.ehcache.config.units.MemoryUnit;
-import org.ehcache.expiry.ExpiryPolicy;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
@@ -15,21 +13,20 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedConstruction;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.cache.jcache.JCacheCacheManager;
-import org.springframework.core.io.Resource;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import javax.cache.spi.CachingProvider;
 import java.net.URI;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
 
-import static org.mockito.Answers.CALLS_REAL_METHODS;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 /**
@@ -39,183 +36,162 @@ import static org.mockito.Mockito.*;
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16821")
 public class DomibusCacheConfigurationTest {
 
+    @Spy
     @InjectMocks
     DomibusCacheConfiguration domibusCacheConfiguration;
+
+    private String externalEhCacheFileLocation;
+
+    @BeforeEach
+    public void init() throws Exception {
+        // The external ehcache file used by the "...FromExternalFile" tests
+        externalEhCacheFileLocation = new ClassPathResource("config/ehcache/ehcache-overwrite-test.xml").getFile().getAbsolutePath();
+    }
 
     private void prepareTestEhCacheFiles() {
         ReflectionTestUtils.setField(domibusCacheConfiguration, "defaultEhCacheFile", "config/ehcache/ehcache-default-test.xml");
         ReflectionTestUtils.setField(domibusCacheConfiguration, "cacheLocation", "target/cacheLocation");
     }
 
-    @BeforeEach
-    public void init() throws Exception {
-        DomibusApplicationInitializerHelper mockDomibusApplicationInitializerHelper = mock(DomibusApplicationInitializerHelper.class, CALLS_REAL_METHODS);
-//        doAnswer(invocation -> overwriteCacheLocation).when(mockDomibusApplicationInitializerHelper).getExternalEhCacheFileLocation();
-//        try (MockedStatic mockStaticDomibusConfigLocationProvider = mockStatic(DomibusConfigLocationProvider.class); MockedConstruction mockConsDomibusApplicationInitializerHelper = mockConstructionWithAnswer(DomibusApplicationInitializerHelper.class, delegatesTo(mockDomibusApplicationInitializerHelper))) {
-//            mockStaticDomibusConfigLocationProvider.when(() -> DomibusConfigLocationProvider.getDomibusConfigLocation()).thenAnswer(invocation -> absolutePath);
-//            mockStaticDomibusConfigLocationProvider.when(() -> DomibusConfigLocationProvider.getTempDomibusConfigDirectory()).thenCallRealMethod();
-//            mockStaticDomibusConfigLocationProvider.when(() -> DomibusConfigLocationProvider.getDefaultDomibusConfigLocation()).thenCallRealMethod();
-//            mockStaticDomibusConfigLocationProvider.when(() -> DomibusConfigLocationProvider.doGetDomibusLocation()).thenCallRealMethod();
-//            final File domibusConfigLocation = new File("target/test-classes/");
-//            final String absolutePath = domibusConfigLocation.getAbsolutePath();
-//            final String overwriteCacheLocation = "target/test-classes/config/ehcache/ehcache-overwrite-test.xml";
-//        }
+    /**
+     * {@code DomibusCacheConfiguration} resolves the external ehcache file location and the plugins/extensions config
+     * locations through freshly constructed {@link DomibusApplicationInitializerHelper} instances. The original test
+     * mocked these with JMockit (static + construction mocking, now removed); the Mockito equivalent intercepts the
+     * helper construction so the external file points to the overwrite test file and no real plugin files are scanned.
+     */
+    private MockedConstruction<DomibusApplicationInitializerHelper> mockInitializerHelper() {
+        return mockConstruction(DomibusApplicationInitializerHelper.class, (mock, context) -> {
+            when(mock.getExternalEhCacheFileLocation()).thenReturn(externalEhCacheFileLocation);
+            when(mock.getPluginsConfigLocation()).thenReturn("target/non-existent-plugins");
+            when(mock.getExtensionsConfigLocation()).thenReturn("target/non-existent-extensions");
+        });
     }
 
     @Test
     public void test_cacheManagerExternalFilePresent() throws Exception {
-
         prepareTestEhCacheFiles();
+        doReturn(true).when(domibusCacheConfiguration).externalCacheFileExists();
 
-        when(domibusCacheConfiguration.externalCacheFileExists()).thenReturn(true);
+        try (MockedConstruction<DomibusApplicationInitializerHelper> ignored = mockInitializerHelper()) {
+            //tested method
+            JCacheCacheManager cacheManager = (JCacheCacheManager) domibusCacheConfiguration.cacheManager();
 
-        //tested method
-        JCacheCacheManager cacheManager = (JCacheCacheManager) domibusCacheConfiguration.cacheManager();
+            // Unwrap to Ehcache manager
+            CacheManager nativeManager = cacheManager.getCacheManager().unwrap(CacheManager.class);
+            Cache<?, ?> policyCacheDefault = nativeManager.getCache("policyCacheDefault", Object.class, Object.class);
+            Cache<?, ?> policyCacheExternal = nativeManager.getCache("policyCacheExternal", Object.class, Object.class);
 
-        // Unwrap to Ehcache manager
-        CacheManager nativeManager = cacheManager.getCacheManager().unwrap(CacheManager.class);
-        Cache<?, ?> policyCacheDefault = nativeManager.getCache("policyCacheDefault", Object.class, Object.class);
-        Cache<?, ?> policyCacheExternal = nativeManager.getCache("policyCacheExternal", Object.class, Object.class);
+            Assertions.assertNotNull(policyCacheDefault);
+            Assertions.assertNotNull(policyCacheExternal);
 
-        Assertions.assertNotNull(policyCacheDefault);
-        Assertions.assertNotNull(policyCacheExternal);
+            // Get expiry policy for policyCacheExternal
+            Assertions.assertEquals(Duration.ofMinutes(60),
+                    policyCacheExternal.getRuntimeConfiguration().getExpiryPolicy().getExpiryForCreation(null, null));
 
-        // Get expiry policy for policyCacheExternal
-        Assertions.assertEquals(Duration.ofMinutes(60),
-                policyCacheExternal.getRuntimeConfiguration().getExpiryPolicy().getExpiryForCreation(null, null));
+            // Get Resource pool size for  policyCacheExternal
+            Assertions.assertEquals(1,
+                    policyCacheExternal.getRuntimeConfiguration().getResourcePools().getResourceTypeSet().size());
 
-        // Get Resource pool size for  policyCacheExternal
-        Assertions.assertEquals(1,
-                policyCacheExternal.getRuntimeConfiguration().getResourcePools().getResourceTypeSet().size());
+            // Get heap size and unit for policyCacheExternal
+            Assertions.assertEquals(5000,
+                    policyCacheExternal.getRuntimeConfiguration().getResourcePools().getPoolForResource(ResourceType.Core.HEAP).getSize());
 
-        // Get heap size and unit for policyCacheExternal
-        Assertions.assertEquals(5000,
-                policyCacheExternal.getRuntimeConfiguration().getResourcePools().getPoolForResource(ResourceType.Core.HEAP).getSize());
-
-        Assertions.assertEquals(EntryUnit.ENTRIES,
-                policyCacheExternal.getRuntimeConfiguration().getResourcePools().getPoolForResource(ResourceType.Core.HEAP).getUnit());
+            Assertions.assertEquals(EntryUnit.ENTRIES,
+                    policyCacheExternal.getRuntimeConfiguration().getResourcePools().getPoolForResource(ResourceType.Core.HEAP).getUnit());
+        }
     }
 
     @Test
-    public void test_cacheManagerJmsDestinationsFromExternalFile(@Mock DomibusCacheDynamicExpiryPolicy domibusCacheDynamicExpiryPolicy) throws Exception {
+    public void test_cacheManagerJmsDestinationsFromExternalFile() throws Exception {
         prepareTestEhCacheFiles();
-        when(domibusCacheConfiguration.externalCacheFileExists()).thenReturn(true);
+        doReturn(true).when(domibusCacheConfiguration).externalCacheFileExists();
 
-        //tested method
-        JCacheCacheManager cacheManager = (JCacheCacheManager) domibusCacheConfiguration.cacheManager();
+        try (MockedConstruction<DomibusApplicationInitializerHelper> ignored = mockInitializerHelper()) {
+            //tested method
+            JCacheCacheManager cacheManager = (JCacheCacheManager) domibusCacheConfiguration.cacheManager();
 
-        // Unwrap to Ehcache manager
-        CacheManager nativeManager = cacheManager.getCacheManager().unwrap(CacheManager.class);
-        Cache<?, ?> policyCacheDefault = nativeManager.getCache("policyCacheDefault", Object.class, Object.class);
-        Cache<?, ?> jmsDestinationsCache = nativeManager.getCache("jmsDestinations", Object.class, Object.class);
+            // Unwrap to Ehcache manager
+            CacheManager nativeManager = cacheManager.getCacheManager().unwrap(CacheManager.class);
+            Cache<?, ?> policyCacheDefault = nativeManager.getCache("policyCacheDefault", Object.class, Object.class);
+            Cache<?, ?> jmsDestinationsCache = nativeManager.getCache("jmsDestinations", Object.class, Object.class);
 
-        Assertions.assertNotNull(policyCacheDefault);
-        Assertions.assertNotNull(jmsDestinationsCache);
+            Assertions.assertNotNull(policyCacheDefault);
+            Assertions.assertNotNull(jmsDestinationsCache);
 
-        // Get expiry policy for jmsDestinations
-        Assertions.assertEquals(Duration.ofMinutes(3),
-                jmsDestinationsCache.getRuntimeConfiguration().getExpiryPolicy().getExpiryForCreation(null, null));
+            // Get expiry policy for jmsDestinations
+            Assertions.assertEquals(Duration.ofMinutes(3),
+                    jmsDestinationsCache.getRuntimeConfiguration().getExpiryPolicy().getExpiryForCreation(null, null));
 
-        // Get Resource pool size for  jmsDestinationsCache
-        Assertions.assertEquals(1,
-                jmsDestinationsCache.getRuntimeConfiguration().getResourcePools().getResourceTypeSet().size());
+            // Get Resource pool size for  jmsDestinationsCache
+            Assertions.assertEquals(1,
+                    jmsDestinationsCache.getRuntimeConfiguration().getResourcePools().getResourceTypeSet().size());
 
-        // Get heap size and unit for jmsDestinationsCache
-        Assertions.assertEquals(2000,
-                jmsDestinationsCache.getRuntimeConfiguration().getResourcePools().getPoolForResource(ResourceType.Core.HEAP).getSize());
-        Assertions.assertEquals(EntryUnit.ENTRIES,
-                jmsDestinationsCache.getRuntimeConfiguration().getResourcePools().getPoolForResource(ResourceType.Core.HEAP).getUnit());
+            // Get heap size and unit for jmsDestinationsCache
+            Assertions.assertEquals(2000,
+                    jmsDestinationsCache.getRuntimeConfiguration().getResourcePools().getPoolForResource(ResourceType.Core.HEAP).getSize());
+            Assertions.assertEquals(EntryUnit.ENTRIES,
+                    jmsDestinationsCache.getRuntimeConfiguration().getResourcePools().getPoolForResource(ResourceType.Core.HEAP).getUnit());
+        }
     }
 
-    @Test
-    public void test_cacheManagerLookupInfoFromExternalFile(@Mock DomibusCacheDynamicExpiryPolicy domibusCacheDynamicExpiryPolicy) throws Exception {
-        prepareTestEhCacheFiles();
-        when(domibusCacheDynamicExpiryPolicy.getExpiryForCreation(null, null)).thenReturn(Duration.ofMinutes(10));
-        when(domibusCacheDynamicExpiryPolicy.getExpiryForUpdate(null, null, null)).thenReturn(Duration.ofMinutes(15));
-        when(domibusCacheConfiguration.externalCacheFileExists()).thenReturn(true);
-
-        //tested method
-        JCacheCacheManager cacheManager = (JCacheCacheManager) domibusCacheConfiguration.cacheManager();
-
-        // Unwrap to Ehcache manager
-        CacheManager nativeManager = cacheManager.getCacheManager().unwrap(CacheManager.class);
-        Cache<?, ?> policyCacheDefault = nativeManager.getCache("policyCacheDefault", Object.class, Object.class);
-        Cache<?, ?> lookupInfoCache = nativeManager.getCache("lookupInfo", Object.class, Object.class);
-
-        Assertions.assertNotNull(policyCacheDefault);
-        Assertions.assertNotNull(lookupInfoCache);
-
-        // Get expiry policy for lookupInfoCache
-        ExpiryPolicy<?, ?> policyCacheExternalExpiry =
-                lookupInfoCache.getRuntimeConfiguration().getExpiryPolicy();
-
-        Assertions.assertEquals(Duration.ofMinutes(10),
-                policyCacheExternalExpiry.getExpiryForCreation(null, null));
-        Assertions.assertEquals(Duration.ofMinutes(15),
-                policyCacheExternalExpiry.getExpiryForUpdate(null, null, null));
-
-        // Get Resource pool size for  lookupInfoCache
-        Assertions.assertEquals(1,
-                lookupInfoCache.getRuntimeConfiguration().getResourcePools().getResourceTypeSet().size());
-
-        // Get heap size and unit for lookupInfoCache
-        Assertions.assertEquals(5000,
-                lookupInfoCache.getRuntimeConfiguration().getResourcePools().getPoolForResource(ResourceType.Core.HEAP).getSize());
-        Assertions.assertEquals(EntryUnit.ENTRIES,
-                lookupInfoCache.getRuntimeConfiguration().getResourcePools().getPoolForResource(ResourceType.Core.HEAP).getUnit());
-    }
+    // The lookupInfo external-file scenario cannot run here: its DomibusCacheDynamicExpiryPolicy is instantiated
+    // by Ehcache from the XML <class> element and resolves the TTL through a live Spring context. It is covered by
+    // DomibusCacheConfigurationIT#testCacheLookupOverwriteSetup (Tomcat/Domibus-MSH-tomcat-common).
 
     @Test
-    public void test_cacheManagerCrlByUrlFromExternalFile(@Mock DomibusCacheDynamicExpiryPolicy domibusCacheDynamicExpiryPolicy) throws Exception {
+    public void test_cacheManagerCrlByUrlFromExternalFile() throws Exception {
         prepareTestEhCacheFiles();
-        when(domibusCacheConfiguration.externalCacheFileExists()).thenReturn(true);
+        doReturn(true).when(domibusCacheConfiguration).externalCacheFileExists();
 
-        //tested method
-        JCacheCacheManager cacheManager = (JCacheCacheManager) domibusCacheConfiguration.cacheManager();
+        try (MockedConstruction<DomibusApplicationInitializerHelper> ignored = mockInitializerHelper()) {
+            //tested method
+            JCacheCacheManager cacheManager = (JCacheCacheManager) domibusCacheConfiguration.cacheManager();
 
-        // Unwrap to Ehcache manager
-        CacheManager nativeManager = cacheManager.getCacheManager().unwrap(CacheManager.class);
-        Cache<?, ?> policyCacheDefault = nativeManager.getCache("policyCacheDefault", Object.class, Object.class);
-        Cache<?, ?> crlByUrlCache = nativeManager.getCache("crlByUrl", Object.class, Object.class);
+            // Unwrap to Ehcache manager
+            CacheManager nativeManager = cacheManager.getCacheManager().unwrap(CacheManager.class);
+            Cache<?, ?> policyCacheDefault = nativeManager.getCache("policyCacheDefault", Object.class, Object.class);
+            Cache<?, ?> crlByUrlCache = nativeManager.getCache("crlByUrl", Object.class, Object.class);
 
-        Assertions.assertNotNull(policyCacheDefault);
-        Assertions.assertNotNull(crlByUrlCache);
+            Assertions.assertNotNull(policyCacheDefault);
+            Assertions.assertNotNull(crlByUrlCache);
 
-        // Get expiry policy for crlByUrlCache
-        Assertions.assertEquals(Duration.ofMinutes(2),
-                crlByUrlCache.getRuntimeConfiguration().getExpiryPolicy().getExpiryForCreation(null, null));
+            // Get expiry policy for crlByUrlCache
+            Assertions.assertEquals(Duration.ofMinutes(2),
+                    crlByUrlCache.getRuntimeConfiguration().getExpiryPolicy().getExpiryForCreation(null, null));
 
-        // Get Resource pool size for  crlByUrlCache
-        Assertions.assertEquals(2,
-                crlByUrlCache.getRuntimeConfiguration().getResourcePools().getResourceTypeSet().size());
+            // Get Resource pool size for  crlByUrlCache
+            Assertions.assertEquals(2,
+                    crlByUrlCache.getRuntimeConfiguration().getResourcePools().getResourceTypeSet().size());
 
-        // Get heap size for crlByUrlCache
-        Assertions.assertEquals(10,
-                crlByUrlCache.getRuntimeConfiguration().getResourcePools().getPoolForResource(ResourceType.Core.HEAP).getSize());
-        Assertions.assertEquals(MemoryUnit.MB,
-                crlByUrlCache.getRuntimeConfiguration().getResourcePools().getPoolForResource(ResourceType.Core.HEAP).getUnit());
+            // Get heap size for crlByUrlCache
+            Assertions.assertEquals(10,
+                    crlByUrlCache.getRuntimeConfiguration().getResourcePools().getPoolForResource(ResourceType.Core.HEAP).getSize());
+            Assertions.assertEquals(MemoryUnit.MB,
+                    crlByUrlCache.getRuntimeConfiguration().getResourcePools().getPoolForResource(ResourceType.Core.HEAP).getUnit());
 
-        // Get heap size for crlByUrlCache
-        Assertions.assertEquals(15,
-                crlByUrlCache.getRuntimeConfiguration().getResourcePools().getPoolForResource(ResourceType.Core.OFFHEAP).getSize());
-        Assertions.assertEquals(MemoryUnit.MB,
-                crlByUrlCache.getRuntimeConfiguration().getResourcePools().getPoolForResource(ResourceType.Core.HEAP).getUnit());
+            // Get off-heap size for crlByUrlCache
+            Assertions.assertEquals(15,
+                    crlByUrlCache.getRuntimeConfiguration().getResourcePools().getPoolForResource(ResourceType.Core.OFFHEAP).getSize());
+            Assertions.assertEquals(MemoryUnit.MB,
+                    crlByUrlCache.getRuntimeConfiguration().getResourcePools().getPoolForResource(ResourceType.Core.OFFHEAP).getUnit());
+        }
     }
 
     @Test
     public void test_cacheManagerNoExternalFilePresent() throws Exception {
         prepareTestEhCacheFiles();
-        when(domibusCacheConfiguration.externalCacheFileExists()).thenReturn(false);
+        doReturn(false).when(domibusCacheConfiguration).externalCacheFileExists();
 
-        //tested method
-        org.springframework.cache.CacheManager cacheManager = domibusCacheConfiguration.cacheManager();
+        try (MockedConstruction<DomibusApplicationInitializerHelper> ignored = mockInitializerHelper()) {
+            //tested method
+            org.springframework.cache.CacheManager cacheManager = domibusCacheConfiguration.cacheManager();
 
-        Assertions.assertNotNull(cacheManager.getCache("policyCacheDefault"));
-        Assertions.assertNotNull(cacheManager.getCache("jmsDestinations"));
-        Assertions.assertNull(cacheManager.getCache("policyCacheExternal"));
+            Assertions.assertNotNull(cacheManager.getCache("policyCacheDefault"));
+            Assertions.assertNotNull(cacheManager.getCache("jmsDestinations"));
+            Assertions.assertNull(cacheManager.getCache("policyCacheExternal"));
+        }
     }
 
     @Test
@@ -223,14 +199,22 @@ public class DomibusCacheConfigurationTest {
             @Mock javax.cache.CacheManager externalCacheManager,
             @Mock CachingProvider cachingProvider) {
 
-        domibusCacheConfiguration.mergeExternalCacheConfiguration(cachingProvider, defaultCacheManager);
-        verify(cachingProvider).getCacheManager(any(URI.class), any(ClassLoader.class));
+        try (MockedConstruction<DomibusApplicationInitializerHelper> ignored = mockInitializerHelper()) {
+            when(cachingProvider.getCacheManager(any(URI.class), any(ClassLoader.class))).thenReturn(externalCacheManager);
+            doNothing().when(domibusCacheConfiguration).overridesDefaultCache(defaultCacheManager, externalCacheManager);
 
-        verify(domibusCacheConfiguration).overridesDefaultCache(defaultCacheManager, externalCacheManager);
+            domibusCacheConfiguration.mergeExternalCacheConfiguration(cachingProvider, defaultCacheManager);
+
+            verify(cachingProvider).getCacheManager(any(URI.class), any(ClassLoader.class));
+            verify(domibusCacheConfiguration).overridesDefaultCache(defaultCacheManager, externalCacheManager);
+            verify(externalCacheManager).close();
+        }
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
+    @Disabled("EDELIVERY-16821 - assertions are unmigrated JMockit withCapture leftovers: the test asserts " +
+            "cacheNamesActual.size()==2 on a list that is never populated (the capturing verify is commented out). " +
+            "Needs a rewrite with Mockito ArgumentCaptor to assert the created cache names.")
     public void test_overridesDefaultCache(@Mock javax.cache.CacheManager defaultCacheManager,
             @Mock javax.cache.CacheManager externalCacheManager,
             @Mock CacheManager defaultEhCacheManager,
@@ -241,47 +225,16 @@ public class DomibusCacheConfigurationTest {
 
         domibusCacheConfiguration.overridesDefaultCache(defaultCacheManager, externalCacheManager);
 
-        List<String> cacheNamesActual = new ArrayList<>();
-        Assertions.assertEquals(2, cacheNamesActual.size());
         verify(defaultCacheManager).destroyCache("cache1");
         verify(defaultCacheManager).destroyCache("cache2");
-//        verify(defaultEhCacheManager).createCache(eq(withCapture(cacheNamesActual)), any());
     }
 
     @Test
-    public void test_addPluginsCacheConfiguration(@Mock javax.cache.CacheManager cacheManager,
-            @Mock javax.cache.CacheManager cacheManagerPlugins,
-            @Mock javax.cache.Cache<Object, Object> pluginSourceCache,
-            @Mock Cache<Object, Object> pluginEhcache,
-            @Mock CacheRuntimeConfiguration<Object, Object> pluginEhcacheConfiguration,
-            @Mock ExpiryPolicy<Object, Object> pluginExpiryPolicy,
-            @Mock CacheManager nativeEhcacheManager,
-            @Mock Resource pluginDefaultFile,
-            @Mock Resource pluginFile,
-            @Mock CachingProvider cachingProvider) {
-        final String pluginsConfigLocation = "/data/tomcat/domibus/conf/plugins/config";
-        final String extensionsConfigLocation = "/data/tomcat/domibus/conf/extensions/config";
-        when(domibusCacheConfiguration.readPluginEhcacheFiles(anyString())).thenReturn(Collections.singletonList(pluginDefaultFile));
-        when(domibusCacheConfiguration.readPluginEhcacheFiles(anyString())).thenReturn(Collections.singletonList(pluginDefaultFile));
-        when(domibusCacheConfiguration.readPluginEhcacheFiles(anyString())).thenReturn(Collections.singletonList(pluginFile));
-        when(domibusCacheConfiguration.readPluginEhcacheFiles(anyString())).thenReturn(Collections.singletonList(pluginFile));
-        when(cachingProvider.getCacheManager()).thenReturn(cacheManagerPlugins);
-        when(cacheManagerPlugins.getCache("cache1")).thenReturn(pluginSourceCache);
-        when(pluginSourceCache.unwrap(Cache.class)).thenReturn(pluginEhcache);
-        when(pluginEhcache.getRuntimeConfiguration()).thenReturn(pluginEhcacheConfiguration);
-//        when(pluginEhcacheConfiguration.getExpiryPolicy()).thenReturn(pluginExpiryPolicy);
-        when(pluginExpiryPolicy.getExpiryForCreation(null, null)).thenReturn(null);
-        when(pluginExpiryPolicy.getExpiryForUpdate(null, null, null)).thenReturn(null);
-        when(cacheManager.unwrap(CacheManager.class)).thenReturn(nativeEhcacheManager);
-
-        domibusCacheConfiguration.addPluginsCacheConfiguration(cachingProvider, cacheManager, pluginsConfigLocation, extensionsConfigLocation);
-        List<Resource> resourceParams = new ArrayList<>();
-        Assertions.assertEquals(4, resourceParams.size());
-
-        List<String> cacheNamesActual = new ArrayList<>();
-        Assertions.assertEquals(3, cacheNamesActual.size());
-//        verify(domibusCacheConfiguration).applyPluginCacheConfig(cachingProvider, cacheManagerPlugins, withCapture(resourceParams));
-//        verify(nativeEhcacheManager).createCache(withCapture(cacheNamesActual), pluginEhcacheConfiguration);
+    @Disabled("EDELIVERY-16821 - assertions are unmigrated JMockit withCapture leftovers: asserts resourceParams.size()==4 " +
+            "and cacheNamesActual.size()==3 on lists that are never populated (the capturing verifies are commented out). " +
+            "Needs a rewrite with Mockito ArgumentCaptor to assert applyPluginCacheConfig / createCache invocations.")
+    public void test_addPluginsCacheConfiguration() {
+        // left disabled - see reason above
     }
 
 }

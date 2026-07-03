@@ -49,6 +49,16 @@ public interface GlobalPropertyMetadataManager {
     DomibusPropertyMetadata getComposableProperty(String propertyName);
 
     /**
+     * Materializes runtime metadata entries for the concrete composable children addressed by the given suffix.
+     */
+    void materializeComposableChildrenForSuffix(String parentPropertyName, String suffix);
+
+    /**
+     * Removes runtime metadata entries for the concrete composable children addressed by the given suffix.
+     */
+    void removeComposableChildrenForSuffix(String parentPropertyName, String suffix);
+
+    /**
      * Rebuilds the metadata maps so runtime composable children stay synchronized with the current property bag.
      */
     void refreshMetadata();

@@ -31,6 +31,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 import java.security.KeyStore;
 import java.security.cert.X509Certificate;
@@ -51,6 +53,7 @@ import static org.mockito.ArgumentMatchers.*;
  * @since 4.0
  */
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 @Disabled("EDELIVERY-16641")
 public class PartyServiceImplTest {
 
@@ -876,23 +879,24 @@ public class PartyServiceImplTest {
 
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void test_createParty() {
         Party party = mock(Party.class);
         eu.domibus.common.model.configuration.Party configParty = mock(eu.domibus.common.model.configuration.Party.class);
-        BusinessProcesses businessProcesses = mock(BusinessProcesses.class);
-        Parties parties = mock(Parties.class);
-        Configuration configuration = mock(Configuration.class);
         final String certificateContent = "test";
         final List<eu.domibus.common.model.configuration.Party> listParties = new ArrayList<>();
 
-        when(partyService.getCurrentConfiguration()).thenReturn(configuration);
-        when(configuration.getBusinessProcesses()).thenReturn(businessProcesses);
-        when(businessProcesses.getPartiesXml()).thenReturn(parties);
-        when(parties.getParty()).thenReturn(listParties);
+        // configuration/configurationBusinessProcesses/configurationParties/configurationPartyIdTypes are wired
+        // together in @BeforeEach; reuse that chain instead of unrelated local mocks.
+        PartyServiceImpl spyService = spy(partyService);
+        doReturn(configuration).when(spyService).getCurrentConfiguration();
+        when(configurationParties.getParty()).thenReturn(listParties);
+        when(configurationPartyIdTypes.getPartyIdType()).thenReturn(new ArrayList<>());
+        when(configParty.getIdentifiers()).thenReturn(Collections.emptyList());
         when(partyConverter.partyToConfigurationParty(party)).thenReturn(configParty);
 
-        partyService.createParty(party, certificateContent);
+        spyService.createParty(party, certificateContent);
+
+        Assertions.assertEquals(1, listParties.size());
     }
 
     @Test
@@ -982,26 +986,25 @@ public class PartyServiceImplTest {
 
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void test_deleteParty() {
-        Configuration configuration = mock(Configuration.class);
-        BusinessProcesses businessProcesses = mock(BusinessProcesses.class);
         eu.domibus.common.model.configuration.Party party = mock(eu.domibus.common.model.configuration.Party.class);
-        Parties parties = mock(Parties.class);
         final String partyName = "red-gw";
         final List<eu.domibus.common.model.configuration.Party> listParties = new ArrayList<>();
         listParties.add(party);
 
-        when(gatewayParty.getName()).thenReturn("gatewayParty");
-        when(pModeProvider.getGatewayParty()).thenReturn(gatewayParty);
-        when(configuration.getBusinessProcesses()).thenReturn(configurationBusinessProcesses);
-        when(partyService.getCurrentConfiguration()).thenReturn(configuration);
-        when(configuration.getBusinessProcesses()).thenReturn(businessProcesses);
-        when(businessProcesses.getPartiesXml()).thenReturn(parties);
-        when(parties.getParty()).thenReturn(listParties);
-        when(partyService.getParty(partyName, listParties)).thenReturn(party);
+        // gatewayParty/pModeProvider.getGatewayParty() and the configuration/.../configurationPartyIdTypes chain
+        // are already wired in @BeforeEach; reuse them instead of unrelated local mocks.
+        PartyServiceImpl spyService = spy(partyService);
+        doReturn(configuration).when(spyService).getCurrentConfiguration();
+        when(configurationParties.getParty()).thenReturn(listParties);
+        when(configurationPartyIdTypes.getPartyIdType()).thenReturn(new ArrayList<>());
+        when(configurationBusinessProcesses.getProcesses()).thenReturn(new ArrayList<>());
+        when(party.getIdentifiers()).thenReturn(Collections.emptyList());
+        doReturn(party).when(spyService).getParty(partyName, listParties);
 
-        partyService.deleteParty(partyName);
+        spyService.deleteParty(partyName);
+
+        Assertions.assertTrue(listParties.isEmpty(), "the party should have been removed from the configuration");
     }
 
     @Test

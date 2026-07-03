@@ -10,7 +10,6 @@ import eu.domibus.api.pki.SecurityProfileService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.xml.XMLUtil;
 import eu.domibus.core.ebms3.SoapElementsExtractorUtilImpl;
-import jakarta.xml.soap.SOAPHeader;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Assertions;
@@ -22,14 +21,14 @@ import static org.mockito.Mockito.*;
 import org.w3c.dom.NamedNodeMap;
 import org.w3c.dom.Node;
 import javax.xml.namespace.QName;
+import javax.xml.soap.SOAPException;
+import javax.xml.soap.SOAPHeader;
 
-import jakarta.xml.bind.JAXBContext;
-import jakarta.xml.bind.JAXBElement;
-import jakarta.xml.bind.JAXBException;
-import jakarta.xml.bind.Unmarshaller;
-import javax.xml.namespace.QName;
-import jakarta.xml.soap.SOAPException;
-import jakarta.xml.soap.SOAPMessage;
+import javax.xml.bind.JAXBContext;
+import javax.xml.bind.JAXBElement;
+import javax.xml.bind.JAXBException;
+import javax.xml.bind.Unmarshaller;
+import javax.xml.soap.SOAPMessage;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 import javax.xml.transform.TransformerException;
@@ -55,7 +54,7 @@ public class MessageUtilTest {
     XMLUtil xmlUtil;
 
     @Mock
-    JAXBContext jaxbContextEBMS;
+    JAXBContext jaxbContext;
 
     @Mock
     JAXBContext jaxbContextMessageFragment;
@@ -79,7 +78,6 @@ public class MessageUtilTest {
     SoapElementsExtractorUtilImpl soapElementsExtractorUtil;
 
     @Test
-    @Disabled("EDELIVERY-16821")
     @SuppressWarnings("unchecked")
     public void getMessaging() throws Exception {
         SOAPMessage soapMessage = mock(SOAPMessage.class);
@@ -93,10 +91,11 @@ public class MessageUtilTest {
         when(soapMessage.getSOAPHeader()).thenReturn(header);
         Iterator<Node> iterator = mock(Iterator.class);
         when(header.getChildElements(ObjectFactory._Messaging_QNAME)).thenReturn((Iterator) iterator);
-        when(iterator.hasNext()).thenReturn(true, false);
         when(iterator.next()).thenReturn(node);
         when(xmlUtil.getXmlStreamReaderFromNode(node)).thenReturn(reader);
-        when(jaxbContextEBMS.createUnmarshaller()).thenReturn(unmarshaller);
+        // The two JAXBContext mocks are ambiguous for Mockito constructor injection; stub on the
+        // mock actually injected into the (final) field, read directly as the test is same-package.
+        when(messageUtil.jaxbContext.createUnmarshaller()).thenReturn(unmarshaller);
         when(unmarshaller.unmarshal(reader)).thenReturn(root);
         when(root.getValue()).thenReturn(expectedMessaging);
 
@@ -184,7 +183,6 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void createPartProperties() {
         Node partInfoNode = mock(Node.class);
         Node partPropertiesNode = mock(Node.class);
@@ -196,27 +194,27 @@ public class MessageUtilTest {
 
         when(domibusDomUtil.getFirstChild(partInfoNode, PART_PROPERTIES)).thenReturn(partPropertiesNode);
         when(domibusDomUtil.getChildren(partPropertiesNode, PROPERTY)).thenReturn(propertyNodes);
-        when(messageUtil.createProperty(propertyNodes.get(0))).thenReturn(property);
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn(property).when(spyUtil).createProperty(propertyNodes.get(0));
 
-        assertNotNull(messageUtil.createPartProperties(partInfoNode));
+        assertNotNull(spyUtil.createPartProperties(partInfoNode));
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void createProperty() {
         Node propertyNode = mock(Node.class);
         final String NAME = "name";
         final String TYPE = "type";
 
-        when(messageUtil.getAttribute(propertyNode, NAME)).thenReturn("name1");
-        when(messageUtil.getAttribute(propertyNode, TYPE)).thenReturn("type1");
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn("name1").when(spyUtil).getAttribute(propertyNode, NAME);
+        doReturn("type1").when(spyUtil).getAttribute(propertyNode, TYPE);
         when(domibusDomUtil.getTextContent(propertyNode)).thenReturn("value1");
 
-        assertNotNull(messageUtil.createProperty(propertyNode));
+        assertNotNull(spyUtil.createProperty(propertyNode));
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void createMessageProperties() {
         Node messagePropertiesNode = mock(Node.class);
         Node userMessageNode = mock(Node.class);
@@ -227,9 +225,10 @@ public class MessageUtilTest {
 
         when(domibusDomUtil.getFirstChild(userMessageNode, MESSAGE_PROPERTIES)).thenReturn(messagePropertiesNode);
         when(domibusDomUtil.getChildren(messagePropertiesNode, PROPERTY)).thenReturn(propertyNodes);
-        when(messageUtil.createProperty(propertyNodes.get(0))).thenReturn(property);
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn(property).when(spyUtil).createProperty(propertyNodes.get(0));
 
-        assertNotNull(messageUtil.createMessageProperties(userMessageNode));
+        assertNotNull(spyUtil.createMessageProperties(userMessageNode));
     }
 
     @Test
@@ -240,7 +239,6 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void createCollaborationInfo() {
         Node collaborationInfoNode = mock(Node.class);
         Node userMessageNode = mock(Node.class);
@@ -250,12 +248,13 @@ public class MessageUtilTest {
         final String ACTION = "Action";
 
         when(domibusDomUtil.getFirstChild(userMessageNode, COLLABORATION_INFO)).thenReturn(collaborationInfoNode);
-        when(messageUtil.createService(collaborationInfoNode)).thenReturn(service);
         when(domibusDomUtil.getFirstChildValue(collaborationInfoNode, CONVERSATION_ID)).thenReturn("id");
         when(domibusDomUtil.getFirstChildValue(collaborationInfoNode, ACTION)).thenReturn("action1");
-        when(messageUtil.createAgreementRef(collaborationInfoNode)).thenReturn(agreement);
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn(service).when(spyUtil).createService(collaborationInfoNode);
+        doReturn(agreement).when(spyUtil).createAgreementRef(collaborationInfoNode);
 
-        assertNotNull(messageUtil.createCollaborationInfo(userMessageNode));
+        assertNotNull(spyUtil.createCollaborationInfo(userMessageNode));
     }
 
     @Test
@@ -266,14 +265,14 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void createAgreementRef() {
         Node collaborationInfoNode = mock(Node.class);
         Node agreementRefNode = mock(Node.class);
         when(domibusDomUtil.getFirstChild(collaborationInfoNode, "AgreementRef")).thenReturn(agreementRefNode);
-        when(messageUtil.getAttribute(agreementRefNode, "type")).thenReturn("serviceType");
         when(domibusDomUtil.getTextContent(agreementRefNode)).thenReturn("serviceValue");
-        assertNotNull(messageUtil.createAgreementRef(collaborationInfoNode));
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn("serviceType").when(spyUtil).getAttribute(agreementRefNode, "type");
+        assertNotNull(spyUtil.createAgreementRef(collaborationInfoNode));
     }
 
     @Test
@@ -284,14 +283,14 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void createService() {
         Node collaborationInfoNode = mock(Node.class);
         Node serviceNode = mock(Node.class);
         when(domibusDomUtil.getFirstChild(collaborationInfoNode, "Service")).thenReturn(serviceNode);
-        when(messageUtil.getAttribute(serviceNode, "type")).thenReturn("serviceType");
         when(domibusDomUtil.getTextContent(serviceNode)).thenReturn("serviceValue");
-        assertNotNull(messageUtil.createService(collaborationInfoNode));
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn("serviceType").when(spyUtil).getAttribute(serviceNode, "type");
+        assertNotNull(spyUtil.createService(collaborationInfoNode));
     }
 
     @Test
@@ -302,16 +301,16 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void createPartyInfo() {
         Node userMessageNode = mock(Node.class);
         Node partyInfoNode = mock(Node.class);
         Ebms3From from = mock(Ebms3From.class);
         Ebms3To to = mock(Ebms3To.class);
         when(domibusDomUtil.getFirstChild(userMessageNode, "PartyInfo")).thenReturn(partyInfoNode);
-        when(messageUtil.createFrom(partyInfoNode)).thenReturn(from);
-        when(messageUtil.createTo(partyInfoNode)).thenReturn(to);
-        assertNotNull(messageUtil.createPartyInfo(userMessageNode));
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn(from).when(spyUtil).createFrom(partyInfoNode);
+        doReturn(to).when(spyUtil).createTo(partyInfoNode);
+        assertNotNull(spyUtil.createPartyInfo(userMessageNode));
     }
 
     @Test
@@ -378,16 +377,15 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void createPartyId() {
         Node partyIdNode = mock(Node.class);
-        when(messageUtil.getAttribute(partyIdNode, "type")).thenReturn("partyType");
         when(domibusDomUtil.getTextContent(partyIdNode)).thenReturn("partyValue");
-        assertNotNull(messageUtil.createPartyId(partyIdNode));
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn("partyType").when(spyUtil).getAttribute(partyIdNode, "type");
+        assertNotNull(spyUtil.createPartyId(partyIdNode));
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void createSignalMessage() throws SOAPException {
         Node messagingNode = mock(Node.class);
         Node signalNode = mock(Node.class);
@@ -398,11 +396,12 @@ public class MessageUtilTest {
         Set<Ebms3Error> errors = new HashSet<>();
         errors.add(error);
         when(domibusDomUtil.getFirstChild(messagingNode, "SignalMessage")).thenReturn(signalNode);
-        when(messageUtil.createMessageInfo(signalNode)).thenReturn(messageInfo);
-        when(messageUtil.createReceipt(signalNode)).thenReturn(receipt);
-        when(messageUtil.createPullRequest(signalNode)).thenReturn(pullRequest);
-        when(messageUtil.createErrors(signalNode)).thenReturn(errors);
-        assertNotNull(messageUtil.createSignalMessage(messagingNode));
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn(messageInfo).when(spyUtil).createMessageInfo(signalNode);
+        doReturn(receipt).when(spyUtil).createReceipt(signalNode);
+        doReturn(pullRequest).when(spyUtil).createPullRequest(signalNode);
+        doReturn(errors).when(spyUtil).createErrors(signalNode);
+        assertNotNull(spyUtil.createSignalMessage(messagingNode));
     }
 
     @Test
@@ -441,7 +440,6 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void createErrors() {
         Node signalNode = mock(Node.class);
         Node errorNode = mock(Node.class);
@@ -449,8 +447,9 @@ public class MessageUtilTest {
         final List<Node> errorNodeList = new ArrayList<>();
         errorNodeList.add(errorNode);
         when(domibusDomUtil.getChildren(signalNode, "Error")).thenReturn(errorNodeList);
-        when(messageUtil.createError(errorNode)).thenReturn(error);
-        assertNotNull(messageUtil.createErrors(signalNode));
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn(error).when(spyUtil).createError(errorNode);
+        assertNotNull(spyUtil.createErrors(signalNode));
     }
 
     @Test
@@ -462,7 +461,6 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void createError() {
         Node errorNode = mock(Node.class);
         Ebms3Description description = mock(Ebms3Description.class);
@@ -472,15 +470,16 @@ public class MessageUtilTest {
         final String REF_TO_MESSAGE_IN_ERROR = "refToMessageInError";
         final String SEVERITY = "severity";
         final String SHORT_DESCRIPTION = "shortDescription";
-        when(messageUtil.getAttribute(errorNode, CATEGORY)).thenReturn("category1");
-        when(messageUtil.getAttribute(errorNode, ERROR_CODE)).thenReturn("Error_001");
-        when(messageUtil.getAttribute(errorNode, ORIGIN)).thenReturn("origin1");
-        when(messageUtil.getAttribute(errorNode, REF_TO_MESSAGE_IN_ERROR)).thenReturn("ref");
-        when(messageUtil.getAttribute(errorNode, SEVERITY)).thenReturn("severity1");
-        when(messageUtil.getAttribute(errorNode, SHORT_DESCRIPTION)).thenReturn("shortDesc");
-        when(messageUtil.createDescription(errorNode)).thenReturn(description);
-        when(messageUtil.getErrorDetail(errorNode)).thenReturn("error1");
-        assertNotNull(messageUtil.createError(errorNode));
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn("category1").when(spyUtil).getAttribute(errorNode, CATEGORY);
+        doReturn("Error_001").when(spyUtil).getAttribute(errorNode, ERROR_CODE);
+        doReturn("origin1").when(spyUtil).getAttribute(errorNode, ORIGIN);
+        doReturn("ref").when(spyUtil).getAttribute(errorNode, REF_TO_MESSAGE_IN_ERROR);
+        doReturn("severity1").when(spyUtil).getAttribute(errorNode, SEVERITY);
+        doReturn("shortDesc").when(spyUtil).getAttribute(errorNode, SHORT_DESCRIPTION);
+        doReturn(description).when(spyUtil).createDescription(errorNode);
+        doReturn("error1").when(spyUtil).getErrorDetail(errorNode);
+        assertNotNull(spyUtil.createError(errorNode));
     }
 
     @Test
@@ -495,16 +494,16 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void createDescription() {
         Node errorNode = mock(Node.class);
         Node description = mock(Node.class);
         final String LANG = "lang";
         final String textContent = "Error1";
         when(domibusDomUtil.getFirstChild(errorNode, DESCRIPTION)).thenReturn(description);
-        when(messageUtil.getAttribute(description, LANG)).thenReturn("English");
         when(domibusDomUtil.getTextContent(description)).thenReturn(textContent);
-        assertNotNull(messageUtil.createDescription(errorNode));
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn("English").when(spyUtil).getAttribute(description, LANG);
+        assertNotNull(spyUtil.createDescription(errorNode));
     }
 
     @Test
@@ -551,7 +550,6 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void createReceipt() throws SOAPException {
         Node signalNode = mock(Node.class);
         Node receiptNode = mock(Node.class);
@@ -559,10 +557,11 @@ public class MessageUtilTest {
         String userMessageFromReceipt = "userMessageFromReceipt";
 
         when(domibusDomUtil.getFirstChild(signalNode, RECEIPT)).thenReturn(receiptNode);
-        when(messageUtil.getNonRepudiationInformationFromReceipt(receiptNode)).thenReturn(nonRepudiationInformation);
-        when(messageUtil.getUserMessageFromReceipt(receiptNode)).thenReturn(userMessageFromReceipt);
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn(nonRepudiationInformation).when(spyUtil).getNonRepudiationInformationFromReceipt(receiptNode);
+        doReturn(userMessageFromReceipt).when(spyUtil).getUserMessageFromReceipt(receiptNode);
 
-        assertNotNull(messageUtil.createReceipt(signalNode));
+        assertNotNull(spyUtil.createReceipt(signalNode));
     }
 
     @Test
@@ -573,15 +572,15 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void getNonRepudiationInformationFromReceipt_ok() throws TransformerException, SOAPException {
         Node nonRepudiationInformationNode = mock(Node.class);
         Node receiptNode = mock(Node.class);
 
         when(domibusDomUtil.getFirstChild(receiptNode, NON_REPUDIATION_INFORMATION)).thenReturn(nonRepudiationInformationNode);
-        when(messageUtil.nodeToString(nonRepudiationInformationNode)).thenReturn(NON_REPUDIATION_INFORMATION);
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn(NON_REPUDIATION_INFORMATION).when(spyUtil).nodeToString(nonRepudiationInformationNode);
 
-        assertThat(messageUtil.getNonRepudiationInformationFromReceipt(receiptNode), is(NON_REPUDIATION_INFORMATION));
+        assertThat(spyUtil.getNonRepudiationInformationFromReceipt(receiptNode), is(NON_REPUDIATION_INFORMATION));
     }
 
     @Test
@@ -592,27 +591,27 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     void getNonRepudiationInformationFromReceipt_exception() throws TransformerException {
         Node nonRepudiationInformationNode = mock(Node.class);
         Node receiptNode = mock(Node.class);
 
         when(domibusDomUtil.getFirstChild(receiptNode, NON_REPUDIATION_INFORMATION)).thenReturn(nonRepudiationInformationNode);
-        when(messageUtil.nodeToString(nonRepudiationInformationNode)).thenThrow(new TransformerException("Error when transform Node to String"));
+        MessageUtil spyUtil = spy(messageUtil);
+        doThrow(new TransformerException("Error when transform Node to String")).when(spyUtil).nodeToString(nonRepudiationInformationNode);
 
-        Assertions.assertThrows(SOAPException.class, () -> messageUtil.getNonRepudiationInformationFromReceipt(receiptNode));
+        Assertions.assertThrows(javax.xml.soap.SOAPException.class, () -> spyUtil.getNonRepudiationInformationFromReceipt(receiptNode));
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void getUserMessageFromReceipt_ok() throws TransformerException, SOAPException {
         Node userMessageNode = mock(Node.class);
         Node receiptNode = mock(Node.class);
 
         when(domibusDomUtil.getFirstChild(receiptNode, USER_MESSAGE)).thenReturn(userMessageNode);
-        when(messageUtil.nodeToString(userMessageNode)).thenReturn(USER_MESSAGE);
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn(USER_MESSAGE).when(spyUtil).nodeToString(userMessageNode);
 
-        assertThat(messageUtil.getUserMessageFromReceipt(receiptNode), is(USER_MESSAGE));
+        assertThat(spyUtil.getUserMessageFromReceipt(receiptNode), is(USER_MESSAGE));
     }
 
     @Test
@@ -623,28 +622,28 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     void getUserMessageFromReceipt_exception() throws TransformerException {
         Node userMessageNode = mock(Node.class);
         Node receiptNode = mock(Node.class);
 
         when(domibusDomUtil.getFirstChild(receiptNode, USER_MESSAGE)).thenReturn(userMessageNode);
-        when(messageUtil.nodeToString(userMessageNode)).thenThrow(new TransformerException("Error when transform Node to String"));
+        MessageUtil spyUtil = spy(messageUtil);
+        doThrow(new TransformerException("Error when transform Node to String")).when(spyUtil).nodeToString(userMessageNode);
 
-        Assertions.assertThrows(SOAPException.class, () -> messageUtil.getUserMessageFromReceipt(receiptNode));
+        Assertions.assertThrows(javax.xml.soap.SOAPException.class, () -> spyUtil.getUserMessageFromReceipt(receiptNode));
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void createPullRequest() {
         Node signalNode = mock(Node.class);
         Node pullRequestNode = mock(Node.class);
         final String PULL_REQUEST = "PullRequest";
 
         when(domibusDomUtil.getFirstChild(signalNode, PULL_REQUEST)).thenReturn(pullRequestNode);
-        when(messageUtil.getAttribute(pullRequestNode, "mpc")).thenReturn("mpc");
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn("mpc").when(spyUtil).getAttribute(pullRequestNode, "mpc");
 
-        assertNotNull(messageUtil.createPullRequest(signalNode));
+        assertNotNull(spyUtil.createPullRequest(signalNode));
     }
 
     @Test
@@ -685,7 +684,6 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void getMessageFragment() throws SOAPException, JAXBException, XMLStreamException, TransformerException {
         SOAPMessage soapMessage = mock(SOAPMessage.class);
         XMLStreamReader reader = mock(XMLStreamReader.class);
@@ -701,7 +699,10 @@ public class MessageUtilTest {
         when(iterator.hasNext()).thenReturn(true, false);
         when(iterator.next()).thenReturn(messagingXml);
         when(xmlUtil.getXmlStreamReaderFromNode(messagingXml)).thenReturn(reader);
-        when(jaxbContextMessageFragment.createUnmarshaller()).thenReturn(unmarshaller);
+        // See comment above in getMessaging(): stub on the mock actually injected into the
+        // (final) field, read directly, since the two JAXBContext mocks are ambiguous for
+        // Mockito constructor injection.
+        when(messageUtil.jaxbContextMessageFragment.createUnmarshaller()).thenReturn(unmarshaller);
         when(unmarshaller.unmarshal(reader)).thenReturn(root);
         when(root.getValue()).thenReturn(new Ebms3MessageFragmentType());
 
@@ -725,14 +726,11 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void getMessageFragment_exception() throws SOAPException {
         SOAPMessage soapMessage = mock(SOAPMessage.class);
-        final QName _MessageFragment_QNAME = new QName("http://docs.oasis-open.org/ebxml-msg/ns/v3.0/mf/2010/04/", "MessageFragment");
-        SOAPHeader header = mock(SOAPHeader.class);
 
-        when(soapMessage.getSOAPHeader()).thenReturn(header);
-        when(header.getChildElements(_MessageFragment_QNAME)).thenThrow(new SOAPException("ERROR"));
+        // getChildElements does not declare SOAPException; the production code's getSOAPHeader() does.
+        when(soapMessage.getSOAPHeader()).thenThrow(new SOAPException("ERROR"));
 
         try {
             messageUtil.getMessageFragment(soapMessage);
@@ -743,31 +741,31 @@ public class MessageUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void getMessage_exception() throws SOAPException, JAXBException, XMLStreamException, TransformerException {
         SOAPMessage request = mock(SOAPMessage.class);
         // Messaging messaging = mock(Messaging.class); // Not used
 
-        when(messageUtil.getMessaging(request)).thenThrow(new JAXBException("Error marshalling the message", "DOM_001"));
+        MessageUtil spyUtil = spy(messageUtil);
+        doThrow(new JAXBException("Error marshalling the message", "DOM_001")).when(spyUtil).getMessaging(request);
 
-        assertThrows(MessagingException.class, () -> messageUtil.getMessage(request));
+        assertThrows(MessagingException.class, () -> spyUtil.getMessage(request));
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void getMessage_ok() throws SOAPException, JAXBException, XMLStreamException, TransformerException {
         SOAPMessage request = mock(SOAPMessage.class);
         Ebms3Messaging messaging = mock(Ebms3Messaging.class);
 
-        when(messageUtil.getMessaging(request)).thenReturn(messaging);
+        MessageUtil spyUtil = spy(messageUtil);
+        doReturn(messaging).when(spyUtil).getMessaging(request);
 
-        assertNotNull(messageUtil.getMessage(request));
+        assertNotNull(spyUtil.getMessage(request));
     }
 
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void nodeToString() throws TransformerException {
+        when(xmlUtil.getTransformerFactory()).thenReturn(javax.xml.transform.TransformerFactory.newInstance());
         assertThat(messageUtil.nodeToString(null), is(""));
     }
 }

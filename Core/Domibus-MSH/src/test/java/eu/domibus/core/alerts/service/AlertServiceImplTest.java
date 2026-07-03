@@ -3,7 +3,10 @@ package eu.domibus.core.alerts.service;
 import eu.domibus.api.alerts.AlertLevel;
 import eu.domibus.api.jms.JMSManager;
 import eu.domibus.api.model.MessageStatus;
+import eu.domibus.api.multitenancy.DomainContextProvider;
+import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.server.ServerInfoService;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.core.alerts.configuration.common.AlertConfigurationService;
 import eu.domibus.core.alerts.configuration.common.AlertModuleConfiguration;
@@ -73,6 +76,12 @@ public class AlertServiceImplTest {
     private ReprogrammableService reprogrammableService;
     @Mock
     private Queue alertMessageQueue;
+    @Mock
+    private ServerInfoService serverInfoService;
+    @Mock
+    private DomibusConfigurationService domibusConfigurationService;
+    @Mock
+    private DomainContextProvider domainContextProvider;
 
     @Test
     public void createAlertOnEvent() {
@@ -105,7 +114,6 @@ public class AlertServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void createAlertOnPluginEvent() {
         Event event = mock(Event.class);
         Alert alert = mock(Alert.class);
@@ -118,7 +126,6 @@ public class AlertServiceImplTest {
         when(event.findOptionalProperty(ALERT_ACTIVE)).thenReturn(of(Boolean.TRUE.toString()));
         when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_ALERT_RETRY_MAX_ATTEMPTS)).thenReturn(5);
         when(alertCoreMapper.alertPersistToAlertService(any(eu.domibus.core.alerts.model.persist.Alert.class))).thenReturn(alert);
-        doNothing().when(alertService).enqueueAlert(alert);
 
         alertService.createAndEnqueueAlertOnPluginEvent(event);
 
@@ -143,7 +150,6 @@ public class AlertServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void getMailModelForAlert() {
         final String mailSubject = "Message failure";
         final String mailSubjectServerName = "localhost";
@@ -173,6 +179,9 @@ public class AlertServiceImplTest {
         when(alertDao.read(entityId)).thenReturn(persistedAlert);
         when(alertConfigurationService.getMailSubject(alertType)).thenReturn(mailSubject);
         when(domibusPropertyProvider.getProperty(DOMIBUS_ALERT_SUPER_INSTANCE_NAME_SUBJECT)).thenReturn(mailSubjectServerName);
+        when(serverInfoService.getServerName()).thenReturn("server");
+        when(domibusConfigurationService.isMultiTenantAware()).thenReturn(false);
+        when(domainContextProvider.getCurrentDomainSafely()).thenReturn(null);
 
         final MailModel<Map<String, String>> mailModelForAlert = alertService.getMailModelForAlert(alert);
 
@@ -260,7 +269,6 @@ public class AlertServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void retrieveAndResendFailedAlerts() {
         eu.domibus.core.alerts.model.persist.Alert firstRetryAlert = new eu.domibus.core.alerts.model.persist.Alert();
         firstRetryAlert.setEntityId(1);
@@ -270,13 +278,18 @@ public class AlertServiceImplTest {
         final Alert secondConvertedAlert = new Alert();
         final List<eu.domibus.core.alerts.model.persist.Alert> alerts = Arrays.asList(firstRetryAlert, secondRetryAlert);
         when(alertDao.findRetryAlerts()).thenReturn(alerts);
-        when(alertCoreMapper.alertPersistToAlertService(firstRetryAlert)).thenReturn(firstConvertedAlert);
-        when(alertCoreMapper.alertPersistToAlertService(secondRetryAlert)).thenReturn(secondConvertedAlert);
+        // AbstractBaseAuditEntity.equals() considers any two instances of the same class equal,
+        // so a plain when(...).thenReturn(...) stub would match both alerts; use same() to
+        // stub by reference identity instead.
+        when(alertCoreMapper.alertPersistToAlertService(same(firstRetryAlert))).thenReturn(firstConvertedAlert);
+        when(alertCoreMapper.alertPersistToAlertService(same(secondRetryAlert))).thenReturn(secondConvertedAlert);
 
         alertService.retrieveAndResendFailedAlerts(() -> false);
 
-        verify(jmsManager, times(1)).convertAndSendToQueue(firstConvertedAlert, alertMessageQueue, ALERT_SELECTOR);
-        verify(jmsManager, times(1)).convertAndSendToQueue(secondConvertedAlert, alertMessageQueue, ALERT_SELECTOR);
+        ArgumentCaptor<Alert> alertCaptor = ArgumentCaptor.forClass(Alert.class);
+        verify(jmsManager, times(2)).convertAndSendToQueue(alertCaptor.capture(), eq(alertMessageQueue), eq(ALERT_SELECTOR));
+        assertSame(firstConvertedAlert, alertCaptor.getAllValues().get(0));
+        assertSame(secondConvertedAlert, alertCaptor.getAllValues().get(1));
     }
 
     @Test

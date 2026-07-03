@@ -32,7 +32,7 @@ import java.util.Properties;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static eu.domibus.core.property.PropertyChangeManager.PROPERTY_VALUE_DELIMITER;
 import static eu.domibus.property.ExternalTestModulePropertyManager.*;
-import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.assertThat;
 
 /**
  * @author Ion Perpegel
@@ -86,7 +86,6 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
             Assertions.fail();
         }
     }
-
 
     @Test
     public void testEncryptedPassword() {

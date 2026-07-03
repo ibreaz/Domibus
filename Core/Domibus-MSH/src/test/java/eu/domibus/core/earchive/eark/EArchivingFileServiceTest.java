@@ -7,19 +7,18 @@ import eu.domibus.api.model.RawEnvelopeDto;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.usermessage.UserMessageService;
+import eu.domibus.api.util.FileServiceUtil;
 import eu.domibus.core.message.nonrepudiation.UserMessageRawEnvelopeDao;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.tika.mime.MimeTypes;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
-import org.mockito.MockitoAnnotations;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import jakarta.activation.DataHandler;
@@ -63,16 +62,20 @@ public class EArchivingFileServiceTest {
 
     @Mock
     private UserMessageRawEnvelopeDao userMessageRawEnvelopeDao;
+
+    @Mock
+    private FileServiceUtil fileServiceUtil;
     private long entityId;
 
     @BeforeEach
-    public void setUp() throws Exception {
-        MockitoAnnotations.openMocks(this);
+    public void setUp() {
+        // @Mock/@InjectMocks are already initialized by @ExtendWith(MockitoExtension.class); calling
+        // MockitoAnnotations.openMocks(this) here re-creates a second set of mocks that eArchivingFileService
+        // (injected once, by the extension) never gets wired to, silently leaving it on unstubbed mocks.
         entityId = new Random().nextLong();
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void getArchivingFiles_compressedAttachment() throws IOException {
         PartInfo partInfo1 = Mockito.mock(PartInfo.class);
         DataHandler dataHandler = Mockito.mock(DataHandler.class);
@@ -86,6 +89,7 @@ public class EArchivingFileServiceTest {
         Mockito.when(dataHandler.getInputStream()).thenReturn(inputStream);
         Mockito.when(partInfo1.getMime()).thenReturn(MimeTypes.XML);
         Mockito.when(partInfo1.getHref()).thenReturn(CID + MESSAGE);
+        Mockito.when(fileServiceUtil.urlEncode(Mockito.anyString())).thenAnswer(invocation -> invocation.getArgument(0));
 
         Map<String, ArchivingFileDTO> archivingFiles = eArchivingFileService.getArchivingFiles(entityId);
 
@@ -94,24 +98,26 @@ public class EArchivingFileServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void getArchivingFiles_partInfoWithoutDataHandler() {
         RawEnvelopeDto rawEnvelopeDto = Mockito.mock(RawEnvelopeDto.class);
         PartInfo partInfo1 = Mockito.mock(PartInfo.class);
         List<PartInfo> partInfos = Collections.singletonList(partInfo1);
 
         Mockito.when(rawEnvelopeDto.getRawXmlMessageAsStream()).thenReturn(new ByteArrayInputStream(RAW_ENVELOPE_CONTENT.getBytes(StandardCharsets.UTF_8)));
+        Mockito.when(rawEnvelopeDto.getRawMessage()).thenReturn(RAW_ENVELOPE_CONTENT.getBytes(StandardCharsets.UTF_8));
         Mockito.when(userMessageRawEnvelopeDao.findRawXmlByEntityId(entityId)).thenReturn(rawEnvelopeDto);
         Mockito.when(partInfoService.findPartInfo(entityId)).thenReturn(partInfos);
         Mockito.when(partInfo1.getPayloadDatahandler()).thenReturn(null);
         Mockito.when(partInfo1.getHref()).thenReturn(CID + MESSAGE);
         Mockito.when(partInfo1.getMime()).thenReturn(MimeTypes.XML);
+        Mockito.when(partInfo1.getUserMessage()).thenReturn(Mockito.mock(UserMessage.class));
+        Mockito.when(partInfo1.getUserMessage().getMessageId()).thenReturn("messageId");
+        Mockito.when(fileServiceUtil.urlEncode(Mockito.anyString())).thenAnswer(invocation -> invocation.getArgument(0));
 
         Assertions.assertThrows(DomibusEArchiveExportException.class, () -> eArchivingFileService.getArchivingFiles(entityId));
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void getArchivingFiles_partInfoIOException() throws IOException {
         RawEnvelopeDto rawEnvelopeDto = Mockito.mock(RawEnvelopeDto.class);
         PartInfo partInfo1 = Mockito.mock(PartInfo.class);
@@ -119,6 +125,7 @@ public class EArchivingFileServiceTest {
         List<PartInfo> partInfos = Collections.singletonList(partInfo1);
 
         Mockito.when(rawEnvelopeDto.getRawXmlMessageAsStream()).thenReturn(new ByteArrayInputStream(RAW_ENVELOPE_CONTENT.getBytes(StandardCharsets.UTF_8)));
+        Mockito.when(rawEnvelopeDto.getRawMessage()).thenReturn(RAW_ENVELOPE_CONTENT.getBytes(StandardCharsets.UTF_8));
         Mockito.when(userMessageRawEnvelopeDao.findRawXmlByEntityId(entityId)).thenReturn(rawEnvelopeDto);
         Mockito.when(partInfoService.findPartInfo(entityId)).thenReturn(partInfos);
         Mockito.when(partInfo1.getPayloadDatahandler()).thenReturn(dataHandler);
@@ -127,6 +134,7 @@ public class EArchivingFileServiceTest {
         Mockito.when(partInfo1.getHref()).thenReturn(CID + MESSAGE);
         Mockito.when(partInfo1.getUserMessage()).thenReturn(Mockito.mock(UserMessage.class));
         Mockito.when(partInfo1.getUserMessage().getMessageId()).thenReturn("messageId");
+        Mockito.when(fileServiceUtil.urlEncode(Mockito.anyString())).thenAnswer(invocation -> invocation.getArgument(0));
 
         Assertions.assertThrows(DomibusEArchiveExportException.class, () -> eArchivingFileService.getArchivingFiles(entityId));
     }

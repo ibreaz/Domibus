@@ -31,7 +31,7 @@ public class DomibusPropertyRO {
 
     private boolean isComposable;
 
-    private ComposableChildrenPattern composableChildrenPattern = ComposableChildrenPattern.DIRECT_CHILDREN;
+    private ComposableChildrenPattern composableChildrenPattern;
 
     private boolean childProperty;
 
@@ -96,7 +96,7 @@ public class DomibusPropertyRO {
     }
 
     public void setComposableChildrenPattern(ComposableChildrenPattern composableChildrenPattern) {
-        this.composableChildrenPattern = composableChildrenPattern == null ? ComposableChildrenPattern.DIRECT_CHILDREN : composableChildrenPattern;
+        this.composableChildrenPattern = composableChildrenPattern;
     }
 
     public boolean isChildProperty() {
@@ -188,8 +188,6 @@ public class DomibusPropertyRO {
          * Concrete properties have the form {@code parent.child}.
          * Example: {@code domibus.jms.activemq.broker.url} under parent {@code domibus.jms.activemq}.
          */
-        DIRECT_CHILDREN,
-
         /**
          * Declared child prototypes have the form {@code parent.[key].child}, where {@code [key]}
          * is a placeholder segment materialized from runtime-discovered nested keys.

@@ -1,5 +1,6 @@
 package eu.domibus.core.message.pull;
 
+import eu.domibus.api.ebms3.model.Ebms3Messaging;
 import eu.domibus.api.ebms3.model.Ebms3SignalMessage;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.security.SecurityProfile;
@@ -15,13 +16,14 @@ import eu.domibus.core.ebms3.sender.client.MSHDispatcher;
 import eu.domibus.core.ebms3.ws.policy.PolicyService;
 import eu.domibus.core.generator.id.MessageIdGenerator;
 import eu.domibus.core.message.*;
+import eu.domibus.api.message.validation.UserMessageValidatorSpiService;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.pulling.PullRequestDao;
+import eu.domibus.api.security.SecurityProfileConfiguration;
+import eu.domibus.core.security.AuthorizationServiceImpl;
 import eu.domibus.core.status.DomibusStatusService;
 import eu.domibus.core.util.MessageUtil;
-import eu.domibus.messaging.MessageConstants;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -31,18 +33,24 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.slf4j.MDC;
 
-import jakarta.jms.JMSException;
-import jakarta.jms.Message;
+import javax.jms.JMSException;
+import javax.jms.Message;
+import javax.xml.soap.SOAPMessage;
 
 import static eu.domibus.logging.DomibusLogger.MDC_PROPERTY_PREFIX;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verify;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+/**
+ * The end-to-end pull exchange (dispatch, response handling, receipt building) is covered by the integration test
+ * {@code eu.domibus.message.pull.PullRequestSenderIT} (Tomcat/Domibus-MSH-tomcat-common). This unit test only keeps
+ * the MDC-cleanup contract, which the IT does not assert.
+ */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16821")
 class PullRequestSenderTest {
     @InjectMocks
     private PullRequestSender pullRequestSender;
@@ -104,10 +112,16 @@ class PullRequestSenderTest {
     @Mock
     MessageIdGenerator messageIdGenerator;
 
+    @Mock
+    private AuthorizationServiceImpl authorizationService;
+
+    @Mock
+    private UserMessageValidatorSpiService userMessageValidatorSpiService;
+
     MessageExchangeConfiguration messageExchangeConfiguration = new MessageExchangeConfiguration("agreementName", "senderParty", "receiverParty", "service", "action", "leg");
 
     @Test
-    void processPullRequestClearCustomKeys(@Mock Message map) throws JMSException {
+    void processPullRequestClearCustomKeys(@Mock Message map) throws JMSException, javax.xml.soap.SOAPException, EbMS3Exception {
         String domibusKey = MDC_PROPERTY_PREFIX + "some_key";
         String otherKey = "some_key";
         MDC.put(domibusKey, "val1");
@@ -115,47 +129,29 @@ class PullRequestSenderTest {
         when(domibusStatusService.isNotReady()).thenReturn(false);
         when(map.getStringProperty(PullContext.PMODE_KEY)).thenReturn(messageExchangeConfiguration.getPmodeKey());
 
+        LegConfiguration legConfiguration = new LegConfiguration();
+        legConfiguration.setDefaultMpc(new Mpc());
+        Security security = new Security();
+        security.setSecurityProfile(SecurityProfile.RSA);
+        legConfiguration.setSecurity(security);
+        when(pModeProvider.getLegConfigurationByName("leg")).thenReturn(legConfiguration);
+        when(pModeProvider.getPartyByName("receiverParty")).thenReturn(new Party());
+        when(securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(SecurityProfile.RSA))
+                .thenReturn(mock(SecurityProfileConfiguration.class));
+
+        SOAPMessage response = mock(SOAPMessage.class);
+        when(mshDispatcher.dispatch(any(), any(), eq(false), any(), any(), any())).thenReturn(response);
+
+        Ebms3Messaging ebms3Messaging = mock(Ebms3Messaging.class);
+        Ebms3SignalMessage ebms3SignalMessage = mock(Ebms3SignalMessage.class);
+        when(ebms3SignalMessage.getError()).thenReturn(java.util.Collections.emptySet());
+        when(ebms3Messaging.getSignalMessage()).thenReturn(ebms3SignalMessage);
+        when(messageUtil.getMessage(response)).thenReturn(ebms3Messaging);
+
         pullRequestSender.processPullRequest(map);
 
         assertNull(MDC.get(domibusKey));
         assertNotNull(MDC.get(otherKey));
-    }
-
-    @Test
-    void test(@Mock Message map) throws JMSException, EbMS3Exception {
-        String domainCode = "domainCode";
-        String mpcQualifiedName = "mpcQualifiedName";
-        String pullRequestId = "pullRequestId";
-        final Security security = new Security();
-        security.setSecurityProfile(SecurityProfile.RSA);
-        String notifyBusinessOnError = "false";
-        LegConfiguration legConfiguration = new LegConfiguration();
-        legConfiguration.setDefaultMpc(new Mpc());
-        legConfiguration.getDefaultMpc().setName(mpcQualifiedName);
-        legConfiguration.setSecurity(security);
-
-        Party receiverParty = new Party();
-
-        when(map.getStringProperty(MessageConstants.DOMAIN)).thenReturn(domainCode);
-
-        when(map.getStringProperty(PullContext.MPC)).thenReturn(mpcQualifiedName);
-
-        when(map.getStringProperty(PullContext.PMODE_KEY)).thenReturn(messageExchangeConfiguration.getPmodeKey());
-
-        when(map.getStringProperty(PullContext.PULL_REQUEST_ID)).thenReturn(pullRequestId);
-
-        when(map.getStringProperty(PullContext.NOTIFY_BUSINNES_ON_ERROR)).thenReturn(notifyBusinessOnError);
-
-        when(pModeProvider.getLegConfigurationByName("leg")).thenReturn(legConfiguration);
-
-        when(pModeProvider.getPartyByName("receiverParty")).thenReturn(receiverParty);
-
-        pullRequestSender.processPullRequest(map);
-        Ebms3SignalMessage signalMessage;
-        verify(messageBuilder).buildSOAPMessage(signalMessage = any(), null);
-        assertEquals(mpcQualifiedName, signalMessage.getPullRequest().getMpc());
-        verify(pullFrequencyHelper).success(mpcQualifiedName);
-        verify(domainContextProvider).setCurrentDomainWithValidation(domainCode);
     }
 
 }

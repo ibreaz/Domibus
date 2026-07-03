@@ -20,10 +20,9 @@ import eu.domibus.core.user.ui.UserManagementServiceImpl;
 import eu.domibus.core.user.ui.UserRoleDao;
 import eu.domibus.core.user.ui.security.ConsoleUserSecurityPolicyManager;
 
-import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -41,8 +40,12 @@ import static org.mockito.Mockito.*;
 @MockitoSettings(strictness = Strictness.WARN)
 public class AllUsersManagementServiceImplTest {
 
-    @InjectMocks
     private AllUsersManagementServiceImpl allUsersManagementService;
+
+    @BeforeEach
+    public void setUp() {
+        allUsersManagementService = new AllUsersManagementServiceImpl(superUserManagementService, userManagementService, userDomainService);
+    }
 
     @Mock
     @Qualifier(SuperUserManagementServiceImpl.BEAN_NAME)
@@ -98,7 +101,6 @@ public class AllUsersManagementServiceImplTest {
     AuthCoreMapper authCoreMapper;
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void findUsers() {
         List<User> users = new ArrayList<>();
         users.add(new User() {
@@ -138,7 +140,6 @@ public class AllUsersManagementServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void updateUsers() {
         eu.domibus.api.user.User user = new User();
         eu.domibus.api.user.User superUser = new User();
@@ -162,7 +163,6 @@ public class AllUsersManagementServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void changePassword() {
         String username = "username";
         String currentPassword = "currentPassword";

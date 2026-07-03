@@ -20,6 +20,9 @@ import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 
 /**
+ * @author Ion Perpegel
+ * @since 5.2.2
+ * <p>
  * Loads version metadata from the artifact containing the backend connector implementation.
  */
 @Service

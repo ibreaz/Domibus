@@ -1,6 +1,8 @@
 package eu.domibus.core.alerts.job;
 
+import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.alerts.AlertLevel;
+import eu.domibus.core.alerts.job.AlertCleanerJob;
 import eu.domibus.core.alerts.model.common.AlertStatus;
 import eu.domibus.core.alerts.model.common.AlertType;
 import eu.domibus.core.alerts.model.common.EventType;
@@ -27,7 +29,7 @@ import static org.junit.Assert.assertEquals;
  * @since 5.1.11
  */
 @Transactional
-public class AlertCleanerJobIT extends AbstractIT {
+public class AlertCleanerJobIT extends AbstractTomcatTestIT {
 
     private static final int BATCH_SIZE = 5;
 

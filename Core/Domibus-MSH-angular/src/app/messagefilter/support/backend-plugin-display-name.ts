@@ -1,13 +1,13 @@
 export function getBackendPluginDisplayName(name: string): string {
   switch (name) {
     case 'domibusRestPlugin':
-      return 'Rest Plugin';
+      return 'REST Plugin';
     case 'backendWSPlugin':
-      return 'Ws Plugin';
+      return 'WS Plugin';
     case 'backendFSPlugin':
-      return 'Fs Plugin';
+      return 'FS Plugin';
     case 'Jms':
-      return 'Jms Plugin';
+      return 'JMS Plugin';
     default:
       return name;
   }

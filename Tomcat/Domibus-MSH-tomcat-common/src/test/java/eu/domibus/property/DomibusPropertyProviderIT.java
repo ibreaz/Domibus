@@ -86,7 +86,7 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
             Assertions.fail();
         }
     }
-    
+
     @Test
     public void testEncryptedPassword() {
         String originalEncryptionActive = domibusPropertyProvider.getProperty(DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE);
@@ -106,7 +106,7 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
         propertyProviderDispatcher.setInternalOrExternalProperty(defaultDomain, DOMIBUS_PASSWORD_ENCRYPTION_PROPERTIES, Objects.requireNonNullElse(originalEncryptionProperties, ""), true);
         propertyProviderDispatcher.setInternalOrExternalProperty(defaultDomain, DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE, Objects.requireNonNullElse(originalEncryptionActive, "false"), true);
     }
-
+    
     @Test
     public void testCacheDomain() {
         //test a domain property here

@@ -4,6 +4,7 @@ import eu.domibus.api.jms.JMSManager;
 import eu.domibus.api.model.*;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.common.model.configuration.LegConfiguration;
+import eu.domibus.common.model.configuration.ReceptionAwareness;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.sender.ResponseHandler;
 import eu.domibus.core.ebms3.sender.retry.UpdateRetryLoggingService;
@@ -22,9 +23,11 @@ import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -97,6 +100,7 @@ public class PullMessageServiceImplTest {
     @Mock
     private ErrorLogService errorLogService;
 
+    @Spy
     @InjectMocks
     private PullMessageServiceImpl pullMessageService;
 
@@ -137,7 +141,6 @@ public class PullMessageServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void getPullMessageIdRetry(@Mock final PullMessageId pullMessageId,
             @Mock UserMessage userMessage) {
         final String initiator = "initiator";
@@ -148,6 +151,7 @@ public class PullMessageServiceImplTest {
         when(pullMessageId.getMessageId()).thenReturn(messageId);
         when(pullMessageId.getState()).thenReturn(PullMessageState.RETRY);
         when(userMessage.getEntityId()).thenReturn(id);
+        when(userMessageService.getByMessageId(messageId, MSHRole.SENDING)).thenReturn(userMessage);
         final String returnedMessageId = pullMessageService.getPullMessageId(initiator, mpc);
         assertEquals(messageId, returnedMessageId);
         verify(userMessageService).getByMessageId(messageId, MSHRole.SENDING);
@@ -156,9 +160,7 @@ public class PullMessageServiceImplTest {
     }
 
 
-    @SuppressWarnings("DataFlowIssue")
     @Test
-    @Disabled("EDELIVERY-16821")
     public void addPullMessageLock(@Mock final UserMessage userMessage,
             @Mock final UserMessageLog messageLog) {
         final String partyId = "partyId";
@@ -172,8 +174,10 @@ public class PullMessageServiceImplTest {
         when(updateRetryLoggingService.getMessageExpirationDate(messageLog, legConfiguration)).thenReturn(staledDate);
 
         pullMessageService.addPullMessageLock(userMessage, partyId, legConfiguration, messageLog);
-        MessagingLock messagingLock;
-        verify(messagingLockDao).save(messagingLock = any());
+
+        ArgumentCaptor<MessagingLock> lockCaptor = ArgumentCaptor.forClass(MessagingLock.class);
+        verify(messagingLockDao).save(lockCaptor.capture());
+        MessagingLock messagingLock = lockCaptor.getValue();
         assertEquals(StringUtils.lowerCase(partyId), messagingLock.getInitiator());
         assertEquals(mpc, messagingLock.getMpc());
         assertEquals(messageId, messagingLock.getMessageId());
@@ -235,11 +239,12 @@ public class PullMessageServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void hasAttemptsLeftTrueBecauseOfSendAttempt(@Mock final UserMessageLog userMessageLog,
-            @Mock final LegConfiguration legConfiguration) {
+            @Mock final LegConfiguration legConfiguration,
+            @Mock final ReceptionAwareness receptionAwareness) {
         when(userMessageLog.getSendAttempts()).thenReturn(1);
         when(userMessageLog.getSendAttemptsMax()).thenReturn(2);
+        when(legConfiguration.getReceptionAwareness()).thenReturn(receptionAwareness);
         when(updateRetryLoggingService.isExpired(legConfiguration, userMessageLog)).thenReturn(false);
         assertTrue(pullMessageService.attemptNumberLeftIsLowerOrEqualThenMaxAttempts(userMessageLog, legConfiguration));
     }
@@ -254,11 +259,12 @@ public class PullMessageServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void equalAttemptsButNotExpired(@Mock final UserMessageLog userMessageLog,
-            @Mock final LegConfiguration legConfiguration) {
+            @Mock final LegConfiguration legConfiguration,
+            @Mock final ReceptionAwareness receptionAwareness) {
         when(userMessageLog.getSendAttempts()).thenReturn(2);
         when(userMessageLog.getSendAttemptsMax()).thenReturn(2);
+        when(legConfiguration.getReceptionAwareness()).thenReturn(receptionAwareness);
         when(updateRetryLoggingService.isExpired(legConfiguration, userMessageLog)).thenReturn(false);
         final boolean actual = pullMessageService.attemptNumberLeftIsLowerOrEqualThenMaxAttempts(userMessageLog, legConfiguration);
         assertTrue(actual);
@@ -275,7 +281,6 @@ public class PullMessageServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void pullFailedOnRequestWithNoAttempt(@Mock final MessagingLock lock,
             @Mock final LegConfiguration legConfiguration,
             @Mock final UserMessage userMessage,
@@ -287,7 +292,7 @@ public class PullMessageServiceImplTest {
 
         when(messagingLockDao.findMessagingLockForMessageId(userMessage.getMessageId())).thenReturn(lock);
 
-        when(pullMessageService.attemptNumberLeftIsStrictlyLowerThanMaxAttempts(userMessageLog, legConfiguration)).thenReturn(false);
+        doReturn(false).when(pullMessageService).attemptNumberLeftIsStrictlyLowerThanMaxAttempts(userMessageLog, legConfiguration);
 
         when(userMessageLog.getSendAttempts()).thenReturn(1);
 
@@ -301,7 +306,6 @@ public class PullMessageServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void pullFailedOnRequestWithAttempt(@Mock final MessagingLock lock,
             @Mock final UserMessage userMessage,
             @Mock final LegConfiguration legConfiguration,
@@ -311,7 +315,7 @@ public class PullMessageServiceImplTest {
         final Date nextAttempt = new Date(1528110891749L);
         when(userMessage.getMessageId()).thenReturn(messageID);
         when(messagingLockDao.findMessagingLockForMessageId(messageID)).thenReturn(lock);
-        when(pullMessageService.attemptNumberLeftIsStrictlyLowerThanMaxAttempts(userMessageLog, legConfiguration)).thenReturn(true);
+        doReturn(true).when(pullMessageService).attemptNumberLeftIsStrictlyLowerThanMaxAttempts(userMessageLog, legConfiguration);
         when(userMessageLog.getSendAttempts()).thenReturn(3);
         when(userMessageLog.getNextAttempt()).thenReturn(nextAttempt);
 
@@ -326,28 +330,24 @@ public class PullMessageServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void pullFailedOnReceiptWithAttemptLeft(@Mock final LegConfiguration legConfiguration,
             @Mock final UserMessage userMessage,
             @Mock final UserMessageLog userMessageLog) {
         final String messageID = "123456";
         when(userMessage.getMessageId()).thenReturn(messageID);
-        when(pullMessageService.attemptNumberLeftIsStrictlyLowerThanMaxAttempts(userMessageLog, legConfiguration)).thenReturn(true);
+        doReturn(true).when(pullMessageService).attemptNumberLeftIsStrictlyLowerThanMaxAttempts(userMessageLog, legConfiguration);
         pullMessageService.pullFailedOnReceipt(userMessage, legConfiguration, userMessageLog);
-//        inOrder.verify(pullMessageStateService).reset(userMessageLog, userMessage);
-
+        verify(pullMessageStateService).reset(userMessageLog, userMessage);
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void pullFailedOnReceiptWithNoAttemptLeft(@Mock final LegConfiguration legConfiguration,
             @Mock final UserMessage userMessage,
             @Mock final UserMessageLog userMessageLog) {
         final String messageID = "123456";
         when(userMessage.getMessageId()).thenReturn(messageID);
-        when(pullMessageService.attemptNumberLeftIsStrictlyLowerThanMaxAttempts(userMessageLog, legConfiguration)).thenReturn(false);
+        doReturn(false).when(pullMessageService).attemptNumberLeftIsStrictlyLowerThanMaxAttempts(userMessageLog, legConfiguration);
         pullMessageService.pullFailedOnReceipt(userMessage, legConfiguration, userMessageLog);
-//        inOrder.verify(pullMessageStateService).sendFailed(userMessageLog, userMessage);
-
+        verify(pullMessageStateService).sendFailed(userMessageLog, userMessage);
     }
 }

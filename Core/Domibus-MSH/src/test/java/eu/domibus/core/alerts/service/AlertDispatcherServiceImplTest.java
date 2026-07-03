@@ -4,7 +4,6 @@ import eu.domibus.core.alerts.dao.AlertDao;
 import eu.domibus.core.alerts.model.common.AlertStatus;
 import eu.domibus.core.alerts.model.service.Alert;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
@@ -37,26 +36,28 @@ public class AlertDispatcherServiceImplTest {
     protected AlertMethodFactory alertMethodFactory;
 
     @Test
-    @Disabled("EDELIVERY-16821")
-    public void dispatch(@Mock final Alert alert) {
+    public void dispatch(@Mock final Alert alert, @Mock final AlertMethod alertMethod) {
+        when(alertDao.read(alert.getEntityId())).thenReturn(new eu.domibus.core.alerts.model.persist.Alert());
+        when(alertMethodFactory.getAlertMethod()).thenReturn(alertMethod);
 
         alertDispatcherService.dispatch(alert);
 
-        InOrder inOrder = inOrder(alert, alertService);
+        InOrder inOrder = inOrder(alert, alertMethod, alertService);
 
-//        when(alert.setAlertStatus(AlertStatus.FAILED)).thenReturn(alert);
         inOrder.verify(alert).setAlertStatus(AlertStatus.FAILED);
-
+        inOrder.verify(alertMethod).sendAlert(alert);
         inOrder.verify(alert).setAlertStatus(AlertStatus.SUCCESS);
         inOrder.verify(alertService).handleAlertStatus(alert);
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
-    void dispatchWithError(@Mock final Alert alert) {
-        Assertions.assertThrows(RuntimeException. class, () -> alertDispatcherService.dispatch(alert));
+    void dispatchWithError(@Mock final Alert alert, @Mock final AlertMethod alertMethod) {
+        when(alertDao.read(alert.getEntityId())).thenReturn(new eu.domibus.core.alerts.model.persist.Alert());
+        when(alertMethodFactory.getAlertMethod()).thenReturn(alertMethod);
+        doThrow(new RuntimeException("send failed")).when(alertMethod).sendAlert(alert);
+
+        Assertions.assertThrows(RuntimeException.class, () -> alertDispatcherService.dispatch(alert));
         InOrder inOrder = inOrder(alert, alertService);
-//        when(alert.setAlertStatus(AlertStatus.FAILED)).thenReturn(alert);
         inOrder.verify(alert).setAlertStatus(AlertStatus.FAILED);
 
         inOrder.verify(alert, never()).setAlertStatus(AlertStatus.SUCCESS);

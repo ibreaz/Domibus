@@ -28,9 +28,9 @@ import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.user.ui.User;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -56,7 +56,6 @@ import static org.mockito.Mockito.*;
 @SuppressWarnings("ResultOfMethodCallIgnored")
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16821")
 public class EventServiceImplTest {
 
     @InjectMocks
@@ -87,7 +86,7 @@ public class EventServiceImplTest {
     private AlertConfigurationService alertConfigurationService;
 
     @Test
-    public void enqueueMessageEvent(@Mock MessagingModuleConfiguration configuration) {
+    public void enqueueMessageEvent(@Mock MessagingModuleConfiguration configuration, @Mock UserMessage userMessage, @Mock MessageExchangeConfiguration exchangeConfig) throws EbMS3Exception {
         final String messageId = "messageId";
         final MessageStatus oldMessageStatus = MessageStatus.SEND_ENQUEUED;
         final MessageStatus newMessageStatus = MessageStatus.ACKNOWLEDGED;
@@ -95,10 +94,14 @@ public class EventServiceImplTest {
         when(alertConfigurationService.getConfiguration(AlertType.MSG_STATUS_CHANGED)).thenReturn(configuration);
         when(configuration.isActive()).thenReturn(true);
         when(configuration.shouldMonitorMessageStatus(newMessageStatus)).thenReturn(true);
+        when(userMessageDao.findByMessageId(messageId, mshRole)).thenReturn(userMessage);
+        when(pModeProvider.findUserMessageExchangeContext(userMessage, mshRole, ProcessingType.PUSH)).thenReturn(exchangeConfig);
+        when(errorLogService.getErrorsForMessage(messageId, mshRole)).thenReturn(Lists.newArrayList());
 
         eventService.enqueueMessageStatusChangedEvent(messageId, oldMessageStatus, newMessageStatus, mshRole, ProcessingType.PUSH);
-        Event event;
-        verify(jmsManager).convertAndSendToQueue(event = any(), alertMessageQueue, EventType.MSG_STATUS_CHANGED.getQueueSelector());
+        ArgumentCaptor<Event> eventCaptor = ArgumentCaptor.forClass(Event.class);
+        verify(jmsManager).convertAndSendToQueue(eventCaptor.capture(), eq(alertMessageQueue), eq(EventType.MSG_STATUS_CHANGED.getQueueSelector()));
+        Event event = eventCaptor.getValue();
         Assertions.assertEquals(oldMessageStatus.name(), event.getProperties().get(OLD_STATUS.name()).getValue());
         Assertions.assertEquals(newMessageStatus.name(), event.getProperties().get(NEW_STATUS.name()).getValue());
         Assertions.assertEquals(messageId, event.getProperties().get(MESSAGE_ID.name()).getValue());
@@ -115,8 +118,9 @@ public class EventServiceImplTest {
         when(alertConfigurationService.getConfiguration(AlertType.USER_LOGIN_FAILURE)).thenReturn(configuration);
 
         eventService.enqueueEvent(EventType.USER_LOGIN_FAILURE, userName, new EventProperties(userName, UserEntityBase.Type.CONSOLE, loginTime, accountDisabled));
-        Event event;
-        verify(jmsManager).convertAndSendToQueue(event = any(), alertMessageQueue, EventType.USER_LOGIN_FAILURE.getQueueSelector());
+        ArgumentCaptor<Event> eventCaptor = ArgumentCaptor.forClass(Event.class);
+        verify(jmsManager).convertAndSendToQueue(eventCaptor.capture(), eq(alertMessageQueue), eq(EventType.USER_LOGIN_FAILURE.getQueueSelector()));
+        Event event = eventCaptor.getValue();
         Assertions.assertEquals(userName, event.getProperties().get(USER.name()).getValue());
         Assertions.assertEquals(loginTime, event.getProperties().get(LOGIN_TIME.name()).getValue());
         Assertions.assertEquals("false", event.getProperties().get(ACCOUNT_DISABLED.name()).getValue());
@@ -132,8 +136,9 @@ public class EventServiceImplTest {
         when(alertConfigurationService.getConfiguration(AlertType.USER_ACCOUNT_DISABLED)).thenReturn(configuration);
 
         eventService.enqueueEvent(EventType.USER_ACCOUNT_DISABLED, userName, new EventProperties(userName, UserEntityBase.Type.CONSOLE, loginTime, true));
-        Event event;
-        verify(jmsManager).convertAndSendToQueue(event = any(), alertMessageQueue, EventType.USER_ACCOUNT_DISABLED.getQueueSelector());
+        ArgumentCaptor<Event> eventCaptor = ArgumentCaptor.forClass(Event.class);
+        verify(jmsManager).convertAndSendToQueue(eventCaptor.capture(), eq(alertMessageQueue), eq(EventType.USER_ACCOUNT_DISABLED.getQueueSelector()));
+        Event event = eventCaptor.getValue();
         Assertions.assertEquals(userName, event.getProperties().get(USER.name()).getValue());
         Assertions.assertEquals(loginTime, event.getProperties().get(LOGIN_TIME.name()).getValue());
         Assertions.assertEquals("true", event.getProperties().get(ACCOUNT_DISABLED.name()).getValue());
@@ -148,8 +153,9 @@ public class EventServiceImplTest {
         when(alertConfigurationService.getConfiguration(AlertType.USER_ACCOUNT_ENABLED)).thenReturn(configuration);
 
         eventService.enqueueEvent(EventType.USER_ACCOUNT_ENABLED, userName, new EventProperties(userName, UserEntityBase.Type.CONSOLE, loginTime, true));
-        Event event;
-        verify(jmsManager).convertAndSendToQueue(event = any(), alertMessageQueue, EventType.USER_ACCOUNT_ENABLED.getQueueSelector());
+        ArgumentCaptor<Event> eventCaptor = ArgumentCaptor.forClass(Event.class);
+        verify(jmsManager).convertAndSendToQueue(eventCaptor.capture(), eq(alertMessageQueue), eq(EventType.USER_ACCOUNT_ENABLED.getQueueSelector()));
+        Event event = eventCaptor.getValue();
         Assertions.assertEquals(userName, event.getProperties().get(USER.name()).getValue());
         Assertions.assertEquals(loginTime, event.getProperties().get(LOGIN_TIME.name()).getValue());
         Assertions.assertEquals("true", event.getProperties().get(ACCOUNT_ENABLED.name()).getValue());
@@ -164,8 +170,9 @@ public class EventServiceImplTest {
         when(alertConfigurationService.getConfiguration(AlertType.CERT_IMMINENT_EXPIRATION)).thenReturn(configuration);
 
         eventService.enqueueImminentCertificateExpirationEvent(alias, expirationDate);
-        Event event;
-        verify(jmsManager).convertAndSendToQueue(event = any(), alertMessageQueue, EventType.CERT_IMMINENT_EXPIRATION.getQueueSelector());
+        ArgumentCaptor<Event> eventCaptor = ArgumentCaptor.forClass(Event.class);
+        verify(jmsManager).convertAndSendToQueue(eventCaptor.capture(), eq(alertMessageQueue), eq(EventType.CERT_IMMINENT_EXPIRATION.getQueueSelector()));
+        Event event = eventCaptor.getValue();
         Assertions.assertEquals(alias, event.getProperties().get("ALIAS").getValue());
         Assertions.assertEquals(expirationDate, event.getProperties().get("EXPIRATION_DATE").getValue());
     }
@@ -179,8 +186,9 @@ public class EventServiceImplTest {
         when(alertConfigurationService.getConfiguration(AlertType.CERT_EXPIRED)).thenReturn(configuration);
 
         eventService.enqueueCertificateExpiredEvent(alias, expirationDate);
-        Event event;
-        verify(jmsManager).convertAndSendToQueue(event = any(), alertMessageQueue, EventType.CERT_EXPIRED.getQueueSelector());
+        ArgumentCaptor<Event> eventCaptor = ArgumentCaptor.forClass(Event.class);
+        verify(jmsManager).convertAndSendToQueue(eventCaptor.capture(), eq(alertMessageQueue), eq(EventType.CERT_EXPIRED.getQueueSelector()));
+        Event event = eventCaptor.getValue();
         Assertions.assertEquals(alias, event.getProperties().get("ALIAS").getValue());
         Assertions.assertEquals(expirationDate, event.getProperties().get("EXPIRATION_DATE").getValue());
     }
@@ -198,9 +206,9 @@ public class EventServiceImplTest {
         persistedEvent.getProperties().put(key, stringEventProperty);
         when(eventMapper.eventServiceToEventPersist(event)).thenReturn(persistedEvent);
         eventService.persistEvent(event);
-        eu.domibus.core.alerts.model.persist.Event capture;
-        verify(eventDao).create(capture = any());
-        final AbstractEventProperty stringEventProperty1 = capture.getProperties().get(key);
+        ArgumentCaptor<eu.domibus.core.alerts.model.persist.Event> persistCaptor = ArgumentCaptor.forClass(eu.domibus.core.alerts.model.persist.Event.class);
+        verify(eventDao).create(persistCaptor.capture());
+        final AbstractEventProperty stringEventProperty1 = persistCaptor.getValue().getProperties().get(key);
         Assertions.assertEquals(key, stringEventProperty1.getKey());
         Assertions.assertEquals(persistedEvent.getType(), stringEventProperty1.getEvent().getType());
         Assertions.assertEquals(1, event.getEntityId());
@@ -253,9 +261,10 @@ public class EventServiceImplTest {
         when(eventMapper.eventServiceToEventPersist(any(Event.class))).thenReturn(persistedEvent);
 
         eventService.enqueuePasswordExpirationEvent(EventType.PASSWORD_EXPIRED, user, maxPasswordAge);
-        Event event;
+        ArgumentCaptor<Event> eventCaptor = ArgumentCaptor.forClass(Event.class);
         InOrder inOrder = inOrder(jmsManager);
-        inOrder.verify(jmsManager).convertAndSendToQueue(eq(event = any()), eq(alertMessageQueue), anyString());
+        inOrder.verify(jmsManager).convertAndSendToQueue(eventCaptor.capture(), eq(alertMessageQueue), anyString());
+        Event event = eventCaptor.getValue();
         Assertions.assertEquals(user.getUserName(), event.getProperties().get("USER").getValue());
     }
 

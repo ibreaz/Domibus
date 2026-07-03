@@ -8,11 +8,11 @@ import eu.domibus.plugin.Submission;
 import eu.domibus.plugin.handler.MessageRetriever;
 import eu.domibus.plugin.jms.property.JmsPluginPropertyManager;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -30,6 +30,7 @@ import static org.mockito.Mockito.*;
 @MockitoSettings(strictness = Strictness.WARN)
 public class JMSPluginQueueServiceTest {
 
+    @Spy
     @InjectMocks
     JMSPluginQueueService jmsPluginQueueService;
 
@@ -46,7 +47,6 @@ public class JMSPluginQueueServiceTest {
     MessageRetriever messageRetriever;
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void getJMSQueue(@Mock Submission submission) throws MessageNotFoundException {
         String messageId = "123";
         long messageEntityId = 123;
@@ -57,6 +57,7 @@ public class JMSPluginQueueServiceTest {
         String jmsCorrelationId = "myJmsCorrelationId";
 
         final QueueContext queueContext = new QueueContext(messageId, null, service, action, jmsCorrelationId);
+        when(domibusPropertyExtService.getProperty(any(), anyString())).thenReturn("someQueue");
         jmsPluginQueueService.getJMSQueue(queueContext, defaultQueueProperty, routingQueuePrefixProperty);
         {
 //            QueueContext queueContext = null;
@@ -71,7 +72,6 @@ public class JMSPluginQueueServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void getQueueValueWithRouting(@Mock QueueContext queueContext,
             @Mock DomainDTO domainDTO) throws MessageNotFoundException {
         String messageId = "123";
@@ -84,7 +84,7 @@ public class JMSPluginQueueServiceTest {
         routingQueuePrefixNameList.add("routing.rule1");
         when(domainContextExtService.getCurrentDomain()).thenReturn(domainDTO);
         when(domibusPropertyExtService.getNestedProperties(routingQueuePrefixProperty)).thenReturn(routingQueuePrefixNameList);
-        when(jmsPluginQueueService.getRoutingQueueValue(routingQueuePrefixNameList, routingQueuePrefixProperty, queueContext, domainDTO)).thenReturn(routingQueueValue);
+        doReturn(routingQueueValue).when(jmsPluginQueueService).getRoutingQueueValue(routingQueuePrefixNameList, routingQueuePrefixProperty, queueContext, domainDTO);
 
         String queueValue = jmsPluginQueueService.getQueueValue(queueContext, defaultQueueProperty, routingQueuePrefixProperty);
         Assertions.assertEquals(queueValue, routingQueueValue);
@@ -103,7 +103,7 @@ public class JMSPluginQueueServiceTest {
         routingQueuePrefixNameList.add("routing.rule1");
         when(domainContextExtService.getCurrentDomain()).thenReturn(domainDTO);
         when(domibusPropertyExtService.getNestedProperties(routingQueuePrefixProperty)).thenReturn(routingQueuePrefixNameList);
-        when(jmsPluginQueueService.getRoutingQueueValue(routingQueuePrefixNameList, routingQueuePrefixProperty, queueContext, domainDTO)).thenReturn(null);
+        doReturn(null).when(jmsPluginQueueService).getRoutingQueueValue(routingQueuePrefixNameList, routingQueuePrefixProperty, queueContext, domainDTO);
         when(domibusPropertyExtService.getProperty(domainDTO, defaultQueueProperty)).thenReturn(defaultQueueValue);
 
         String queueValue = jmsPluginQueueService.getQueueValue(queueContext, defaultQueueProperty, routingQueuePrefixProperty);
@@ -111,7 +111,6 @@ public class JMSPluginQueueServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void getRoutingQueueValue(@Mock QueueContext queueContext,
             @Mock DomainDTO domainDTO) {
         List<String> routingQueuePrefixNameList = new ArrayList<>();
@@ -119,14 +118,13 @@ public class JMSPluginQueueServiceTest {
         routingQueuePrefixNameList.add(prefix);
         String routingQueuePrefixProperty = "domibus.defaultQueue.routing.";
         String queueValue = "domibus.myQueue";
-        when(jmsPluginQueueService.getRoutingQueue(routingQueuePrefixProperty, prefix, queueContext, domainDTO)).thenReturn(queueValue);
+        doReturn(queueValue).when(jmsPluginQueueService).getRoutingQueue(routingQueuePrefixProperty, prefix, queueContext, domainDTO);
 
         String routingQueueValue = jmsPluginQueueService.getRoutingQueueValue(routingQueuePrefixNameList, routingQueuePrefixProperty, queueContext, domainDTO);
         Assertions.assertEquals(queueValue, routingQueueValue);
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void getRoutingQueue(@Mock QueueContext queueContext,
             @Mock DomainDTO domainDTO) {
 
@@ -142,12 +140,12 @@ public class JMSPluginQueueServiceTest {
 
         String actionProperty = "actionProperty";
         String actionValue = "actionValue";
-        when(jmsPluginQueueService.getQueuePropertyName(routingQueuePrefixProperty, routingQueuePrefixName, "service")).thenReturn(serviceProperty);
+        doReturn(serviceProperty).when(jmsPluginQueueService).getQueuePropertyName(routingQueuePrefixProperty, routingQueuePrefixName, "service");
         when(domibusPropertyExtService.getProperty(domainDTO, serviceProperty)).thenReturn(serviceValue);
-        when(jmsPluginQueueService.getQueuePropertyName(routingQueuePrefixProperty, routingQueuePrefixName, "action")).thenReturn(actionProperty);
+        doReturn(actionProperty).when(jmsPluginQueueService).getQueuePropertyName(routingQueuePrefixProperty, routingQueuePrefixName, "action");
         when(domibusPropertyExtService.getProperty(domainDTO, actionProperty)).thenReturn(actionValue);
-        when(jmsPluginQueueService.matchesQueueContext(serviceValue, actionValue, queueContext)).thenReturn(true);
-        when(jmsPluginQueueService.getQueuePropertyName(routingQueuePrefixProperty, routingQueuePrefixName, "queue")).thenReturn(queueProperty);
+        doReturn(true).when(jmsPluginQueueService).matchesQueueContext(serviceValue, actionValue, queueContext);
+        doReturn(queueProperty).when(jmsPluginQueueService).getQueuePropertyName(routingQueuePrefixProperty, routingQueuePrefixName, "queue");
         when(domibusPropertyExtService.getProperty(domainDTO, queueProperty)).thenReturn(queueValue);
 
         String routingQueue = jmsPluginQueueService.getRoutingQueue(routingQueuePrefixProperty, routingQueuePrefixName, queueContext, domainDTO);

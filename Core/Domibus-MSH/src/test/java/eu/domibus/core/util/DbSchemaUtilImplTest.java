@@ -8,7 +8,6 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.FaultyDatabaseSchemaNameException;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -200,35 +199,34 @@ public class DbSchemaUtilImplTest {
         Assertions.assertThrows(FaultyDatabaseSchemaNameException.class, () -> dbSchemaUtilImpl.getSchemaChangeSQL(dbSchemaName));
     }
 
-    @SuppressWarnings("MismatchedQueryAndUpdateOfCollection")
     @Test
-    @Disabled("EDELIVERY-16821")
     public void getDatabaseSchemaWhenItIsAlreadyCached() {
         Domain defaultDomain = DomainService.DEFAULT_DOMAIN;
-        dbSchemaUtilImpl.domainSchemas = domainSchemas;
-
-        Map<Domain, String> domainSchemas = new HashMap<>();
-        domainSchemas.put(defaultDomain, "defaultSchema");
-        when(dbSchemaUtilImpl.getDBSchemaFromPropertyFile(defaultDomain)).thenReturn("defaultSchema");
+        //pre-populate the cache so the schema is resolved from it (the property file must not be read)
+        Map<Domain, String> cachedSchemas = new HashMap<>();
+        cachedSchemas.put(defaultDomain, "defaultSchema");
+        dbSchemaUtilImpl.domainSchemas = cachedSchemas;
 
         dbSchemaUtilImpl.getDatabaseSchema(defaultDomain);
         verify(domibusPropertyProvider, never()).getProperty(defaultDomain, DOMIBUS_DATABASE_SCHEMA);
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void getDatabaseSchema() {
         Domain defaultDomain = DomainService.DEFAULT_DOMAIN;
-        dbSchemaUtilImpl.domainSchemas = new HashMap<>();
+        DbSchemaUtilImpl spyUtil = spy(dbSchemaUtilImpl);
+        spyUtil.domainSchemas = new HashMap<>();
         String defaultSchema = "defaultSchema";
-        when(dbSchemaUtilImpl.getDBSchemaFromPropertyFile(defaultDomain)).thenReturn(defaultSchema);
+        doReturn(defaultSchema).when(spyUtil).getDBSchemaFromPropertyFile(defaultDomain);
 
         //first call puts the schema in the cache
-        Assertions.assertEquals(defaultSchema, dbSchemaUtilImpl.getDatabaseSchema(defaultDomain));
+        Assertions.assertEquals(defaultSchema, spyUtil.getDatabaseSchema(defaultDomain));
 
-        //second call retrieves the schema in the cache
-        Assertions.assertEquals(defaultSchema, dbSchemaUtilImpl.getDatabaseSchema(defaultDomain));
-        dbSchemaUtilImpl.getDBSchemaFromPropertyFile(defaultDomain);
+        //second call retrieves the schema from the cache
+        Assertions.assertEquals(defaultSchema, spyUtil.getDatabaseSchema(defaultDomain));
+
+        //the property file is read only once - subsequent calls are served from the cache
+        verify(spyUtil, times(1)).getDBSchemaFromPropertyFile(defaultDomain);
     }
 
     @Test

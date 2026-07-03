@@ -16,7 +16,10 @@ import org.junit.jupiter.api.Disabled;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.apache.commons.codec.binary.Base64;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -35,6 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
  */
 
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.WARN)
 public class PasswordDecryptionServiceImplTest {
 
     @Mock
@@ -64,6 +68,7 @@ public class PasswordDecryptionServiceImplTest {
     @Mock
     PasswordDecryptionHelper passwordDecryptionHelper;
 
+    @Spy
     @InjectMocks
     PasswordDecryptionServiceImpl passwordDecryptorService;
 
@@ -80,7 +85,6 @@ public class PasswordDecryptionServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void decryptProperty() {
         String propertyName = "myProperty";
         String encryptedFormatValue = PasswordEncryptionServiceImpl.ENC_START + "myValue" + PasswordEncryptionServiceImpl.ENC_END;
@@ -90,19 +94,14 @@ public class PasswordDecryptionServiceImplTest {
         Mockito.when(passwordDecryptionContext.getEncryptedKeyLocation(domain)).thenReturn("encryptedKeyFile");
         try (var mocked = Mockito.mockStatic(DomibusConfigurationManagerSpiProvider.class)) {
             mocked.when(DomibusConfigurationManagerSpiProvider::getConfigurationProvider).thenReturn(domibusConfigurationManagerSpi);
+            Mockito.when(domibusConfigurationManagerSpi.exists("encryptedKeyFile")).thenReturn(true);
             Mockito.doReturn("result").when(passwordDecryptorService).decryptProperty("encryptedKeyFile", propertyName, encryptedFormatValue);
             passwordDecryptorService.decryptProperty(domain, propertyName, encryptedFormatValue);
             Mockito.verify(passwordDecryptorService, Mockito.times(1)).decryptProperty("encryptedKeyFile", propertyName, encryptedFormatValue);
         }
-        Mockito.when(domibusConfigurationManagerSpi.exists("encryptedKeyFile")).thenReturn(true);
-        Mockito.doReturn("result").when(passwordDecryptorService).decryptProperty("encryptedKeyFile", propertyName, encryptedFormatValue);
-
-        passwordDecryptorService.decryptProperty(domain, propertyName, encryptedFormatValue);
-        Mockito.verify(passwordDecryptorService, Mockito.times(1)).decryptProperty("encryptedKeyFile", propertyName, encryptedFormatValue);
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void decryptProperty1() {
         String propertyName = "myProperty";
         String encryptedFormatValue = PasswordEncryptionServiceImpl.ENC_START + "myValue" + PasswordEncryptionServiceImpl.ENC_END;

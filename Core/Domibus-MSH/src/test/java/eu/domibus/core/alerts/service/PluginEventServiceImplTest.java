@@ -8,9 +8,9 @@ import eu.domibus.core.alerts.model.common.EventType;
 import eu.domibus.core.alerts.model.service.Event;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -22,7 +22,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_ALERT_ACTIVE;
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -33,7 +33,6 @@ import static org.mockito.Mockito.when;
 @SuppressWarnings("ResultOfMethodCallIgnored")
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16821")
 public class PluginEventServiceImplTest {
 
 
@@ -62,9 +61,10 @@ public class PluginEventServiceImplTest {
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_ALERT_ACTIVE)).thenReturn(true);
 
         eventService.enqueueMessageEvent(alertEvent);
-        Event event;
-        verify(jmsManager).convertAndSendToQueue(event = any(), alertMessageQueue, EventType.PLUGIN.getQueueSelector());
-        Assertions.assertEquals(EventType.PLUGIN, event.getType());
+
+        ArgumentCaptor<Event> eventCaptor = ArgumentCaptor.forClass(Event.class);
+        verify(jmsManager).convertAndSendToQueue(eventCaptor.capture(), eq(alertMessageQueue), eq(EventType.PLUGIN.getQueueSelector()));
+        Assertions.assertEquals(EventType.PLUGIN, eventCaptor.getValue().getType());
     }
 
     @Test
@@ -79,7 +79,10 @@ public class PluginEventServiceImplTest {
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_ALERT_ACTIVE)).thenReturn(true);
 
         eventService.enqueueMessageEvent(alertEvent);
-        Event event = null;
+
+        ArgumentCaptor<Event> eventCaptor = ArgumentCaptor.forClass(Event.class);
+        verify(jmsManager).convertAndSendToQueue(eventCaptor.capture(), eq(alertMessageQueue), eq(EventType.PLUGIN.getQueueSelector()));
+        Event event = eventCaptor.getValue();
         Assertions.assertEquals(EventType.PLUGIN, event.getType());
         Assertions.assertEquals(AlertLevel.MEDIUM.name(), event.getProperties().get(AlertServiceImpl.ALERT_LEVEL).toString());
         Assertions.assertEquals(ALERT_NAME, event.getProperties().get(AlertServiceImpl.ALERT_NAME).toString());
@@ -87,6 +90,5 @@ public class PluginEventServiceImplTest {
         Assertions.assertEquals(EMAIL_SUBJECT, event.getProperties().get(AlertServiceImpl.ALERT_SUBJECT).toString());
         Assertions.assertEquals(StringUtils.substring(EMAIL_BODY_300_LONG, 0, 255), event.getProperties().get(AlertServiceImpl.ALERT_DESCRIPTION).toString());
         Assertions.assertEquals(StringUtils.substring(EMAIL_BODY_300_LONG, 255), event.getProperties().get(AlertServiceImpl.ALERT_DESCRIPTION + "_1").toString());
-        verify(jmsManager).convertAndSendToQueue(event = any(), alertMessageQueue, EventType.PLUGIN.getQueueSelector());
     }
 }

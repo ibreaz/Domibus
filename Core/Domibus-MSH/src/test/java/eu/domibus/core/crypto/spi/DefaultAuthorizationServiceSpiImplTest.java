@@ -11,9 +11,7 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.api.security.SecurityProfileException;
 import eu.domibus.api.util.RegexUtil;
-import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.Party;
-import eu.domibus.common.model.configuration.Security;
 import eu.domibus.core.converter.DomibusCoreMapper;
 import eu.domibus.core.crypto.SecurityProfileProviderImpl;
 import eu.domibus.core.crypto.spi.model.AuthorizationError;
@@ -27,20 +25,22 @@ import eu.domibus.ext.domain.SecurityProfileDTO;
 import eu.domibus.test.common.MessageTestUtility;
 import eu.domibus.test.common.PKIUtil;
 import org.hamcrest.CoreMatchers;
+import eu.domibus.api.security.SecurityProfileConfiguration;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigInteger;
+import java.security.Principal;
 import java.security.cert.X509Certificate;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.Set;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static eu.domibus.core.certificate.CertificateTestUtils.loadCertificateFromJKSFile;
@@ -63,6 +63,7 @@ public class DefaultAuthorizationServiceSpiImplTest {
     private static final String TEST_KEYSTORE_PASSWORD = "test123";
 
 
+    @Spy
     @InjectMocks
     DefaultAuthorizationServiceSpiImpl defaultAuthorizationServiceSpi;
 
@@ -159,26 +160,28 @@ public class DefaultAuthorizationServiceSpiImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void authorizeAgainstCertificateSubjectExpressionTestNotOk() {
         X509Certificate signingCertificate = mock(X509Certificate.class);
+        Principal dn = mock(Principal.class);
         String TRUST_EXP1 = ".*TEST.EU.*";
         String TRUST_EXP2 = ".*TEST1.EU";
         when(domibusPropertyProvider.getRegexCommaSeparatedProperty(DOMIBUS_SENDER_TRUST_VALIDATION_EXPRESSION)).thenReturn(List.of(TRUST_EXP1));
-        when(signingCertificate.getSubjectDN().getName()).thenReturn(TRUST_EXP2);
+        when(signingCertificate.getSubjectDN()).thenReturn(dn);
+        when(dn.getName()).thenReturn(TRUST_EXP2);
 
         Assertions.assertThrows(AuthorizationException.class, () -> defaultAuthorizationServiceSpi.authorizeAgainstCertificateSubjectExpression(signingCertificate));
 
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void authorizeAgainstCertificateSubjectExpressionListTestOK() {
         X509Certificate signingCertificate = mock(X509Certificate.class);
+        Principal dn = mock(Principal.class);
         String TRUST_EXP1 = ".*TEST.EU";
         String TRUST_EXP2 = ".*TEST1.EU";
         when(domibusPropertyProvider.getRegexCommaSeparatedProperty(DOMIBUS_SENDER_TRUST_VALIDATION_EXPRESSION)).thenReturn(List.of(TRUST_EXP1, TRUST_EXP2));
-        when(signingCertificate.getSubjectDN().getName()).thenReturn(TRUST_EXP1);
+        when(signingCertificate.getSubjectDN()).thenReturn(dn);
+        when(dn.getName()).thenReturn(TRUST_EXP1);
         when(regexUtil.matches(TRUST_EXP1, TRUST_EXP1)).thenReturn(true);
 
         defaultAuthorizationServiceSpi.authorizeAgainstCertificateSubjectExpression(signingCertificate);
@@ -339,7 +342,6 @@ public class DefaultAuthorizationServiceSpiImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void doAuthorizeTest() {
         X509Certificate signingCertificate = loadCertificateFromJKSFile(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_TEST_AUTH, TEST_KEYSTORE_PASSWORD);
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_TRUST_VALIDATION_TRUSTSTORE_ALIAS)).thenReturn(false);
@@ -354,13 +356,13 @@ public class DefaultAuthorizationServiceSpiImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void authorizeUserMessageTest() {
         UserMessagePmodeData userMessagePmodeData = new UserMessagePmodeData("service", "action", ALIAS_TEST_AUTH);
         X509Certificate signingCertificate = loadCertificateFromJKSFile(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_TEST_AUTH, TEST_KEYSTORE_PASSWORD);
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_TRUST_VALIDATION_TRUSTSTORE_ALIAS)).thenReturn(false);
         when(domibusPropertyProvider.getRegexCommaSeparatedProperty(DOMIBUS_SENDER_TRUST_VALIDATION_EXPRESSION)).thenReturn(Collections.emptyList());
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_SUBJECT_CHECK)).thenReturn(false);
+        when(securityProfileService.getCertificateAliasForPurpose(eq(ALIAS_TEST_AUTH), any(), any())).thenReturn(ALIAS_TEST_AUTH);
 
         defaultAuthorizationServiceSpi.authorize(null, signingCertificate, null, MessageTestUtility.SECURITY_PROFILE_DTO_RSA, userMessagePmodeData);
 
@@ -375,30 +377,17 @@ public class DefaultAuthorizationServiceSpiImplTest {
     final SecurityProfileDTO securityProfileDTO = new SecurityProfileDTO(SecurityProfile.RSA, SecurityProfile.RSA, 1);
 
     @Test
-    @Disabled("EDELIVERY-16821")
-    public void authorizePullTest() throws Exception {
+    public void authorizePullTest(@Mock SecurityProfileConfiguration securityProfileConfig) throws Exception {
         X509Certificate signingCertificate = loadCertificateFromJKSFile(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_TEST_AUTH, TEST_KEYSTORE_PASSWORD);
 
-        LegConfiguration legConfiguration = new LegConfiguration();
-        legConfiguration.setName("myLegConfiguration");
-        Security security = new Security();
-        security.setSecurityProfile(SecurityProfile.RSA);
-        legConfiguration.setSecurity(security);
-        Set<LegConfiguration> legConfigurations = Collections.singleton(legConfiguration);
+        when(securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(any())).thenReturn(securityProfileConfig);
+        when(messageExchangeService.extractPullContextByMpc(eq(testQualifiedMpc), any())).thenReturn(pullContext);
+        when(securityProfileService.getCertificateAliasForPurpose(any(), any(), any())).thenReturn(ALIAS_TEST_AUTH);
+        doNothing().when(defaultAuthorizationServiceSpi).doAuthorize(signingCertificate, ALIAS_TEST_AUTH);
 
-        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_TRUST_VALIDATION_TRUSTSTORE_ALIAS)).thenReturn(false);
-        when(domibusPropertyProvider.getRegexCommaSeparatedProperty(DOMIBUS_SENDER_TRUST_VALIDATION_EXPRESSION)).thenReturn(Collections.emptyList());
-        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_SUBJECT_CHECK)).thenReturn(false);
-        when(messageExchangeService.extractPullContextByMpc(eq(testQualifiedMpc), any(SecurityProfile.class))).thenReturn(pullContext);
-        when(legConfigurations.iterator().next().getSecurity().getSecurityProfile()).thenReturn(SecurityProfile.RSA);
+        defaultAuthorizationServiceSpi.authorize(null, signingCertificate, pullRequestDTO, securityProfileDTO, pullRequestPmodeData);
 
-        // Spy the SUT to verify internal calls
-        DefaultAuthorizationServiceSpiImpl spyAuthorizationService = spy(defaultAuthorizationServiceSpi);
-        doNothing().when(spyAuthorizationService).doAuthorize(signingCertificate, ALIAS_TEST_AUTH);
-
-        spyAuthorizationService.authorize(null, signingCertificate, pullRequestDTO, securityProfileDTO, pullRequestPmodeData);
-
-        verify(spyAuthorizationService, times(1)).doAuthorize(signingCertificate, ALIAS_TEST_AUTH);
+        verify(defaultAuthorizationServiceSpi, times(1)).doAuthorize(signingCertificate, ALIAS_TEST_AUTH);
     }
 
     @Test

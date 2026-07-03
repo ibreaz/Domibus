@@ -2,7 +2,6 @@ package eu.domibus.core.alerts.job;
 
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.alerts.AlertLevel;
-import eu.domibus.core.alerts.job.AlertCleanerJob;
 import eu.domibus.core.alerts.model.common.AlertStatus;
 import eu.domibus.core.alerts.model.common.AlertType;
 import eu.domibus.core.alerts.model.common.EventType;
@@ -10,8 +9,7 @@ import eu.domibus.core.alerts.model.persist.Alert;
 import eu.domibus.core.alerts.model.persist.DateEventProperty;
 import eu.domibus.core.alerts.model.persist.Event;
 import eu.domibus.core.alerts.model.persist.StringEventProperty;
-import eu.domibus.test.AbstractIT;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,7 +20,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * @author G. Maier

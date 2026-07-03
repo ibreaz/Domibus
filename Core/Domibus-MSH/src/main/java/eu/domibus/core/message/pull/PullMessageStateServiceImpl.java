@@ -114,7 +114,11 @@ public class PullMessageStateServiceImpl implements PullMessageStateService {
     @Transactional
     @Override
     public void reset(final UserMessageLog userMessageLog, UserMessage userMessage) {
+        MessageStatus previousStatus = userMessageLog == null ? null : userMessageLog.getMessageStatus();
         userMessageLogService.updateUserMessageStatus(userMessage, userMessageLog, MessageStatus.READY_TO_PULL);
+        LOG.debug("Reset pull message [{}] from status [{}] to status [{}] for message entity [{}]",
+                userMessage == null ? null : userMessage.getMessageId(), previousStatus, MessageStatus.READY_TO_PULL,
+                userMessageLog == null ? null : userMessageLog.getEntityId());
 
         // Note: UserMessageLog is a Hibernate managed entity retrieved in an upper method which is also marked as transactional.
         // We don't need to explicitly update it here, it will be automatically updated when the transaction is committed.

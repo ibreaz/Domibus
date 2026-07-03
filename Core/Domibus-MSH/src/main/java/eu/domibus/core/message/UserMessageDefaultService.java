@@ -441,7 +441,8 @@ public class UserMessageDefaultService implements UserMessageService {
                 .property(MessageConstants.RETRY_COUNT, String.valueOf(retryCount))
                 .property(PModeConstants.PMODE_KEY_CONTEXT_PROPERTY, pmodeKey)
                 .build();
-        LOG.debug("Sending message to sendPullReceiptQueue");
+        LOG.debug("Scheduling pull receipt for messageId [{}], messageEntityId [{}], retryCount [{}], pModeKey [{}] on queue [{}]",
+            messageId, messageEntityId, retryCount, pmodeKey, sendPullReceiptQueue);
         jmsManager.sendMessageToQueue(jmsMessage, sendPullReceiptQueue);
     }
 

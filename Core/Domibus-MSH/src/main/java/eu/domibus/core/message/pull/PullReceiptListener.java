@@ -126,10 +126,12 @@ public class PullReceiptListener implements MessageListener {
             if (receipt == null) {
                 if (retryCount < MAX_RETRY_COUNT) {
                     userMessageService.scheduleSendingPullReceipt(refToMessageId, messageEntityId, pModeKey, retryCount + 1);
-                    LOG.warn("Pull receipt not found, retry count is [{}] -> reschedule sending", retryCount);
+                    LOG.warn("Pull receipt not found for messageId [{}], messageEntityId [{}], retryCount [{}], pModeKey [{}], domain [{}] -> reschedule sending",
+                            refToMessageId, messageEntityId, retryCount, pModeKey, domainCode);
                     return;
                 }
-                LOG.warn("Pull receipt for [{}] not found for [{}] times and will not be sent", refToMessageId, retryCount);
+                LOG.warn("Pull receipt for messageId [{}], messageEntityId [{}], retryCount [{}], pModeKey [{}], domain [{}] was not found and will not be sent",
+                        refToMessageId, messageEntityId, retryCount, pModeKey, domainCode);
                 return;
             }
 

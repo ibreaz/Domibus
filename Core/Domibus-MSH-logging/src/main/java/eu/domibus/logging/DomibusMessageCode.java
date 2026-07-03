@@ -121,6 +121,7 @@ public enum DomibusMessageCode implements MessageCode {
     BUS_MESSAGE_PULL_REQUEST_RECEIVED_FAILED("BUS-110", "Pull request received [FAIL]"),
     BUS_MESSAGE_RESTORED_SUCCESS("BUS-111", "Message restored [SUCCESS]"),
     BUS_MESSAGE_RESTORED_FAILED("BUS-112", "Message restored [FAIL]"),
+    BUS_MESSAGE_PULL_REQUEST_FULFILLED("BUS-114", "Pull request fulfilled [SUCCESS] for message [{}] on MPC [{}] to initiator [{}]"),
 
     SEC_UNSECURED_LOGIN_ALLOWED("SEC-001", "Unsecure login is allowed, no authentication will be performed"),
     SEC_BASIC_AUTHENTICATION_USE("SEC-002", "Basic authentication is used"),

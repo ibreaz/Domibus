@@ -36,6 +36,7 @@ import java.sql.Timestamp;
 import java.util.List;
 
 import static eu.domibus.core.message.reliability.ReliabilityChecker.CheckResult.*;
+import static eu.domibus.logging.DomibusMessageCode.BUS_MESSAGE_PULL_REQUEST_FULFILLED;
 import static eu.domibus.logging.DomibusMessageCode.BUS_MESSAGE_PULL_REQUEST_RECEIVED_FAILED;
 import static eu.domibus.logging.DomibusMessageCode.BUS_MESSAGE_PULL_REQUEST_RECEIVED_SUCCESS;
 
@@ -83,7 +84,9 @@ public class PullRequestHandler {
             LOG.info("Message id [{}] for received pull request [{}] with pull context mpc [{}]", messageId, refToMessageId, pullContext.getMpcQualifiedName());
             return handleRequest(messageId, pullContext);
         } else {
-            LOG.trace("No message for received pull request [{}] with pull context mpc [{}]", refToMessageId, pullContext.getMpcQualifiedName());
+            String initiatorName = getInitiatorName(pullContext);
+            LOG.debug("No message available for received pull request [{}] with pull context mpc [{}] and initiator [{}]",
+                    refToMessageId, pullContext.getMpcQualifiedName(), initiatorName);
             return notifyNoMessage(pullContext, refToMessageId);
         }
     }
@@ -174,6 +177,7 @@ public class PullRequestHandler {
                 LOG.businessError(BUS_MESSAGE_PULL_REQUEST_RECEIVED_FAILED, throwable);
             } else {
                 LOG.businessInfo(BUS_MESSAGE_PULL_REQUEST_RECEIVED_SUCCESS);
+                LOG.businessInfo(BUS_MESSAGE_PULL_REQUEST_FULFILLED, messageId, pullContext.getMpcQualifiedName(), getInitiatorName(pullContext));
             }
             if (checkResult != ABORT) {
                 try {
@@ -191,6 +195,10 @@ public class PullRequestHandler {
             }
         }
         return soapMessage;
+    }
+
+    private String getInitiatorName(PullContext pullContext) {
+        return pullContext.getInitiator() == null ? null : pullContext.getInitiator().getName();
     }
 
 }

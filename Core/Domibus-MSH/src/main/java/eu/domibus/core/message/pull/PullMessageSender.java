@@ -114,6 +114,7 @@ public class PullMessageSender {
     @Counter(clazz = PullMessageSender.class, value = "outgoing_pull_request")
     public void processPullRequest(final Message map) {
         if (domibusStatusService.isNotReady()) {
+            LOG.debug("Skipping pull request JMS message because node is not ready");
             return;
         }
         LOG.clearCustomKeys();
@@ -161,7 +162,7 @@ public class PullMessageSender {
             if (ebms3Messaging.getUserMessage() == null && ebms3Messaging.getSignalMessage() != null) {
                 LOG.trace("No message for sent pull request [{}] with mpc:[{}]", signalMessage.getMessageInfo() == null ? null : signalMessage.getMessageInfo().getMessageId(), mpcQualifiedName);
                 pullFrequencyHelper.increaseError(mpcName);
-                logError(ebms3Messaging.getSignalMessage());
+                logError(ebms3Messaging.getSignalMessage(), pullRequestId, mpcName, domainCode, messageId);
                 return;
             }
             pullFrequencyHelper.success(legConfiguration.getDefaultMpc().getName());
@@ -188,11 +189,14 @@ public class PullMessageSender {
             try {
                 if (notifyBusinessOnError && userMessage != null) {
                     backendNotificationService.notifyMessageReceivedFailure(userMessage, userMessageErrorCreator.createErrorResult(e));
+                } else {
+                    LOG.debug("Skipping backend notification for failed pull request: notifyBusinessOnError=[{}], messageId=[{}], mpc=[{}], pullRequestId=[{}], domain=[{}], userMessageAvailable=[{}]",
+                            notifyBusinessOnError, messageId, mpcName, pullRequestId, domainCode, userMessage != null);
                 }
             } catch (Exception ex) {
                 LOG.businessError(DomibusMessageCode.BUS_BACKEND_NOTIFICATION_FAILED, ex, messageId);
             }
-            checkConnectionProblem(e, mpcName);
+            checkConnectionProblem(e, mpcName, pullRequestId, domainCode, messageId);
         } finally {
             LOG.trace("Delete pull request with UUID:[{}]", pullRequestId);
             pullRequestDao.deletePullRequest(pullRequestId);
@@ -232,16 +236,18 @@ public class PullMessageSender {
     }
 
 
-    private void logError(Ebms3SignalMessage signalMessage) {
+    private void logError(Ebms3SignalMessage signalMessage, String pullRequestId, String mpcName, String domainCode, String messageId) {
         Set<Ebms3Error> error = signalMessage.getError();
         for (Ebms3Error error1 : error) {
-            LOG.info(error1.getErrorCode() + " " + error1.getShortDescription());
+            LOG.warn("Received pull signal error code [{}] shortDescription [{}] for pullRequestId [{}], mpc [{}], domain [{}], messageId [{}]",
+                    error1.getErrorCode(), error1.getShortDescription(), pullRequestId, mpcName, domainCode, messageId);
         }
     }
 
-    private void checkConnectionProblem(EbMS3Exception e, String mpcName) {
+    private void checkConnectionProblem(EbMS3Exception e, String mpcName, String pullRequestId, String domainCode, String messageId) {
         if (e.getErrorCode() == ErrorCode.EbMS3ErrorCode.EBMS_0005) {
-            LOG.warn("ConnectionFailure ", e);
+            LOG.warn("Connection failure while sending pull request [{}] on mpc [{}], domain [{}], messageId [{}]",
+                    pullRequestId, mpcName, domainCode, messageId, e);
             pullFrequencyHelper.increaseError(mpcName);
         } else {
             throw new WebServiceException(e);

@@ -1,4 +1,5 @@
 import {RoutingCriteriaEntry} from './routingcriteriaentry';
+import {getBackendPluginDisplayName} from './backend-plugin-display-name';
 
 export class BackendFilterEntry {
 
@@ -8,6 +9,7 @@ export class BackendFilterEntry {
   to: RoutingCriteriaEntry;
   action: RoutingCriteriaEntry;
   service: RoutingCriteriaEntry;
+  displayBackendName: string;
 
   public constructor(public entityId: number,
                      public index: number,
@@ -15,7 +17,9 @@ export class BackendFilterEntry {
                      public routingCriterias: Array<RoutingCriteriaEntry>,
                      public persisted: boolean,
                      public active: boolean,
-                     public enabledPropertyName: string) {
+                     public enabledPropertyName: string,
+                     public version?: string) {
+    this.displayBackendName = getBackendPluginDisplayName(backendName);
     this.initRoutingCriteria();
   }
 

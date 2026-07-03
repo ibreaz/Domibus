@@ -7,7 +7,6 @@ import eu.domibus.api.pki.CertificateService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.core.certificate.CertificateExchangeType;
-import eu.domibus.core.converter.MessageCoreMapper;
 import eu.domibus.core.crypto.spi.model.AuthorizationError;
 import eu.domibus.core.crypto.spi.model.AuthorizationException;
 import eu.domibus.core.ebms3.EbMS3Exception;
@@ -42,9 +41,6 @@ public class AuthorizationServiceImpl {
     protected DomibusPropertyProvider domibusPropertyProvider;
 
     @Autowired
-    private MessageCoreMapper messageCoreMapper;
-
-    @Autowired
     private AuthorizationService authorizationService;
 
 
@@ -63,7 +59,7 @@ public class AuthorizationServiceImpl {
         final CertificateTrust certificateTrust = getCertificateTrust(request);
 
         authorizationService.authorize(certificateTrust.getTrustChain(), certificateTrust.getSigningCertificate(),
-                messageCoreMapper.userMessageToUserMessageApi(userMessage), securityProfile);
+                userMessage, securityProfile);
     }
 
     private boolean isAuthorizationEnabled(SOAPMessage request) {

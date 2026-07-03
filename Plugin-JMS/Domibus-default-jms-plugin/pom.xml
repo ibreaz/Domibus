@@ -16,6 +16,8 @@
     <name>Domibus MSH Default JMS Plugin</name>
 
     <properties>
+        <timestamp>${maven.build.timestamp}</timestamp>
+        <maven.build.timestamp.format>yyyy-MM-dd HH:mm</maven.build.timestamp.format>
         <test.config.location>${project.build.directory}/test-classes</test.config.location>
         <test.resources.location>${project.basedir}/../../Core/Domibus-MSH-test/src/main/resources
         </test.resources.location>
@@ -149,6 +151,12 @@
 
     </dependencies>
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>true</filtering>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

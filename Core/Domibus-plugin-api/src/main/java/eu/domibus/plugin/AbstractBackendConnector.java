@@ -395,13 +395,13 @@ public abstract class AbstractBackendConnector<U, T> implements BackendConnector
         String domainEnabledPropertyName = getDomainEnabledPropertyName();
         if (propertyManager != null) {
             LOG.info("Calling plugin [{}] property manager: setting property [{}]=[{}] to enabled or disable plugin.", pluginName, domainEnabledPropertyName, enabled);
-            propertyManager.setKnownPropertyValue(domainEnabledPropertyName, BooleanUtils.toStringTrueFalse(enabled));
+            propertyManager.setKnownBooleanPropertyValue(domainEnabledPropertyName, enabled);
             return;
         }
         // fallback to the domibus property provider delegate
         DomainDTO domain = domainExtService.getDomain(domainCode);
         LOG.info("Calling domibus [{}] property manager: setting property [{}]=[{}] to enabled or disable plugin.", pluginName, domainEnabledPropertyName, enabled);
-        domibusPropertyExtService.setProperty(domain, domainEnabledPropertyName, BooleanUtils.toStringTrueFalse(enabled), true);
+        domibusPropertyExtService.setBooleanProperty(domain, domainEnabledPropertyName, enabled, true);
     }
 
     public void checkEnabled() {

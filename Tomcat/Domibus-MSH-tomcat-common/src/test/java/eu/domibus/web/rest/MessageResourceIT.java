@@ -257,7 +257,7 @@ class MessageResourceIT extends BaseResourceIT {
         String previousDelayValue = domibusPropertyProvider.getProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES);
         try {
             // Delay is considered from the last modification, which is actually now
-            domibusPropertyProvider.setProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, "0");
+            domibusPropertyProvider.setIntegerProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, 0);
             mockMvc.perform(put(TEST_ENDPOINT_RESTORE_MESSAGE)
                             .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
                             .with(csrfCookie())
@@ -306,7 +306,7 @@ class MessageResourceIT extends BaseResourceIT {
         String previousDelayValue = domibusPropertyProvider.getProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES);
         try {
             // Delay is considered from the last modification, which is actually now
-            domibusPropertyProvider.setProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, "0");
+            domibusPropertyProvider.setIntegerProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES, 0);
             mockMvc.perform(put(TEST_ENDPOINT_RESTORE_MESSAGE)
                             .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
                             .with(csrfCookie())

@@ -90,7 +90,7 @@ class ChangeListenersTestIT extends AbstractFSPluginTestIT {
         boolean handlesProperty = enabledChangeListener.handlesProperty(DOMAIN_ENABLED);
         Assertions.assertTrue(handlesProperty);
 
-        Assertions.assertThrows(DomibusPropertyException.class, () -> fsPluginProperties.setKnownPropertyValue(DOMAIN_ENABLED, "false"));
+        Assertions.assertThrows(DomibusPropertyException.class, () -> fsPluginProperties.setKnownBooleanPropertyValue(DOMAIN_ENABLED, false));
     }
 
     @Test
@@ -100,7 +100,7 @@ class ChangeListenersTestIT extends AbstractFSPluginTestIT {
         boolean handlesProperty = enabledChangeListener.handlesProperty(DOMAIN_ENABLED);
         Assertions.assertTrue(handlesProperty);
 
-        DomibusPropertyException ex = Assertions.assertThrows(DomibusPropertyException.class, () -> fsPluginProperties.setKnownPropertyValue(DOMAIN_ENABLED, "false"));
+        DomibusPropertyException ex = Assertions.assertThrows(DomibusPropertyException.class, () -> fsPluginProperties.setKnownBooleanPropertyValue(DOMAIN_ENABLED, false));
         assertThat(ex.getCause().getMessage(), containsString("Cannot disable the plugin [backendFSPlugin] on domain [default] because there won't remain any enabled"));
 
         Assertions.assertTrue(fsPlugin.isEnabled(domainCode));

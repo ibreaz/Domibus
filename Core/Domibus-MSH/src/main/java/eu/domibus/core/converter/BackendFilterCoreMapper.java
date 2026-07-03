@@ -22,9 +22,13 @@ public interface BackendFilterCoreMapper {
     List<BackendFilter> messageFilterROListToBackendFilterList(List<MessageFilterRO> messageFilterROList);
 
     @Mapping(ignore = true, target = "active")
+    @Mapping(ignore = true, target = "enabledPropertyName")
+    @Mapping(ignore = true, target = "version")
     BackendFilter backendFilterEntityToBackendFilter(BackendFilterEntity backendFilterEntity);
 
     @Mapping(ignore = true, target = "active")
+    @Mapping(ignore = true, target = "enabledPropertyName")
+    @Mapping(ignore = true, target = "version")
     BackendFilter messageFilterROToBackendFilter(MessageFilterRO messageFilterRO);
 
     @Mapping(ignore = true, target = "persisted")

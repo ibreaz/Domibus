@@ -1,28 +1,40 @@
   <h2 mat-dialog-title>{{formTitle}}</h2>
 
-  <mat-dialog-content style="height:auto;width:550px">
-    <mat-card appearance="outlined">
-      <mat-card-content>
+  <mat-dialog-content class="manage-backends-content">
+    <mat-card appearance="outlined" class="manage-backends-card">
+      <mat-card-content class="manage-backends-card-content">
         <div *ngIf="backendConnectors" class="domibus-grid-container">
-          <ngx-datatable
-            class="material striped"
+          <ngx-datatable #table style="height: 100%"
+            class="material striped manage-backends-grid"
             [columnMode]="'force'"
+            [scrollbarH]="false"
+            [scrollbarV]="true"
             [headerHeight]="50"
             [footerHeight]="50"
-            [rowHeight]="'auto'"
+            [rowHeight]="88"
             [rows]="backendConnectors"
             [selected]="selected"
             id="pageGridId">
-            <ngx-datatable-column name="Plugin Name" prop="name" minWidth="350" [sortable]="true">
-              <ng-template ngx-datatable-cell-template let-value="value" let-row="row" >
-                    <span class="justified, clickable" style="word-wrap: break-word;">
-                      {{value}}
+            <ngx-datatable-column name="Plugin Name" prop="displayName" [width]="190" [sortable]="true">
+              <ng-template ngx-datatable-cell-template let-value="value">
+                    <span class="plugin-cell-text">
+                      {{value || '-'}}
                     </span>
               </ng-template>
             </ngx-datatable-column>
-            <ngx-datatable-column name="Enabled" prop="active"  maxWidth="160" [sortable]="false" width="100">
-              <ng-template ngx-datatable-cell-template let-value="value" let-row="row">
-                <mat-slide-toggle [(ngModel)]="row.active" (change)="toggleActive(row)" style="margin-left: 20px;"></mat-slide-toggle>
+            <ngx-datatable-column name="Version" prop="version" [width]="640" [sortable]="true">
+              <ng-template ngx-datatable-cell-template let-row="row">
+                    <div class="plugin-version-block">
+                      <div *ngIf="row.versionLabel" class="plugin-cell-text plugin-version-details">{{row.versionLabel}}</div>
+                      <div *ngIf="row.buildTimeLabel" class="plugin-cell-text plugin-version-details">{{row.buildTimeLabel}}</div>
+                    </div>
+              </ng-template>
+            </ngx-datatable-column>
+            <ngx-datatable-column name="Enabled" prop="active" [width]="120" [sortable]="false">
+              <ng-template ngx-datatable-cell-template let-row="row">
+                <div class="plugin-enabled-cell">
+                  <mat-slide-toggle [(ngModel)]="row.active" (change)="toggleActive(row)"></mat-slide-toggle>
+                </div>
               </ng-template>
             </ngx-datatable-column>
           </ngx-datatable>

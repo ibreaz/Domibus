@@ -26,6 +26,8 @@ public class BackendFilter implements Serializable, Comparable {
 
     private String enabledPropertyName;
 
+    private String version;
+
     public String getEntityId() {
         return entityId;
     }
@@ -74,6 +76,14 @@ public class BackendFilter implements Serializable, Comparable {
         this.enabledPropertyName = enabledPropertyName;
     }
 
+    public String getVersion() {
+        return version;
+    }
+
+    public void setVersion(String version) {
+        this.version = version;
+    }
+
     @Override
     public int compareTo(Object o) {
         return StringUtils.compareIgnoreCase(entityId, ((BackendFilter)o).getEntityId());
@@ -94,6 +104,7 @@ public class BackendFilter implements Serializable, Comparable {
                 .append(routingCriterias, that.routingCriterias)
                 .append(backendName, that.backendName)
                 .append(enabledPropertyName, that.enabledPropertyName)
+                .append(version, that.version)
                 .isEquals();
     }
 
@@ -106,6 +117,7 @@ public class BackendFilter implements Serializable, Comparable {
                 .append(backendName)
                 .append(active)
                 .append(enabledPropertyName)
+                .append(version)
                 .toHashCode();
     }
 
@@ -118,6 +130,7 @@ public class BackendFilter implements Serializable, Comparable {
                 .append("backendName", backendName)
                 .append("active", active)
                 .append("enabledPropertyName", enabledPropertyName)
+                .append("version", version)
                 .toString();
     }
 }

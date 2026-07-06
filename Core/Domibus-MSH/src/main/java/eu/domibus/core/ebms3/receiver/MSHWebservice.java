@@ -24,6 +24,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.MDCKey;
 import eu.domibus.messaging.MessageConstants;
+import eu.domibus.telemetry.Spans;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.metrics.LongCounter;
@@ -90,15 +91,10 @@ public class MSHWebservice implements Provider<SOAPMessage> {
         OpenTelemetry openTelemetry = GlobalOpenTelemetry.get();        //new
 
         Tracer tracer = openTelemetry.getTracer(scopeName);
-        Meter meter = openTelemetry.getMeter(scopeName);
-        LongCounter counter = meter.counterBuilder("example_counter").build();
-        LongHistogram histogram = meter.histogramBuilder("super_timer").ofLongs().setUnit("ms").build();
 
-        long startTime = System.currentTimeMillis();
         Span exampleSpan = tracer.spanBuilder(SpanNames.INVOKE_INCOMING_USER_MESSAGE)
                 .setSpanKind(SpanKind.SERVER)
                 .startSpan();
-        Context exampleContext = Context.current().with(exampleSpan);
         try (Scope scope = exampleSpan.makeCurrent()) {
             LOG.trace("Message received");
             setCurrentDomain(request);
@@ -142,6 +138,7 @@ public class MSHWebservice implements Provider<SOAPMessage> {
 
             return soapMessage;
         } finally {
+            Spans.stampContext(exampleSpan);
             exampleSpan.end();
         }
     }

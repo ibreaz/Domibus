@@ -54,6 +54,7 @@ import static eu.domibus.logging.DomibusMessageCode.DUPLICATE_MESSAGEID;
 import static eu.domibus.logging.DomibusMessageCode.*;
 import static eu.domibus.messaging.MessageConstants.MESSAGE_DELETE_SCOPE;
 import static eu.domibus.plugin.jms.JMSMessageConstants.*;
+import static eu.domibus.telemetry.SpanNames.PROCESS_JMS_DELIVER_MESSAGE;
 import static java.util.stream.Collectors.*;
 import static java.util.stream.Collectors.toSet;
 
@@ -210,9 +211,11 @@ public class JMSPluginImpl extends AbstractBackendConnector<MapMessage, MapMessa
     @Counter(clazz = JMSPluginImpl.class, value = "deliverMessage")
     @MDCKey({DomibusLogger.MDC_CONVERSATION_ID})
     public void deliverMessage(final DeliverMessageEvent event) {
-        // an administrative user for delivering a received message to the OUT queue.
-        authenticationExtService.runWithSecurityContext(() -> doDeliverMessage(event),
-                "jms_deliver_user", "jms_deliver_password", AuthRole.ROLE_ADMIN);
+        Spans.runInSpan(PROCESS_JMS_DELIVER_MESSAGE, SpanKind.PRODUCER, () ->
+            // an administrative user for delivering a received message to the OUT queue.
+            authenticationExtService.runWithSecurityContext(() -> doDeliverMessage(event),
+                    "jms_deliver_user", "jms_deliver_password", AuthRole.ROLE_ADMIN)
+        );
     }
 
     protected void doDeliverMessage(final DeliverMessageEvent event) {

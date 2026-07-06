@@ -5,6 +5,7 @@ public class SpanNames {
     public static final String PROCESS_JMS_SEND_USER_MESSAGE = "process.jms.sendUserMessage";
     public static final String PROCESS_JMS_DISPATCH = "process.jms.dispatch";
     public static final String INVOKE_INCOMING_USER_MESSAGE = "invoke.incoming_user_message";
+    public static final String PROCESS_JMS_DELIVER_MESSAGE = "process.jms.deliverMessage";
     public static final String PROCESS_SUBMIT_REQUEST = "process.SubmitRequest";
     public static final String PROCESS_JMS_OUTGOING_USER_MESSAGE = "process.jms.outgoing_user_message";
     public static final String SAVE_USER_MESSAGE = "save.UserMessage";

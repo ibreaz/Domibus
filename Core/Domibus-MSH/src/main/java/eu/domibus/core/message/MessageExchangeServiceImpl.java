@@ -172,11 +172,9 @@ public class MessageExchangeServiceImpl implements MessageExchangeService {
         UserMessageLog userMessageLog = userMessageLogDao.findByMessageId(messageId, role);
         if (userMessageLog != null && userMessageLog.getProcessingType() != null) {
             MessageStatus messageStatusAfterRestore = userMessageLog.getProcessingType() == eu.domibus.api.model.ProcessingType.PULL ? MessageStatus.READY_TO_PULL : MessageStatus.SEND_ENQUEUED;
-            LOG.debug("Message status after restore will be [{}] for message [{}] with processing type [{}]", messageStatusAfterRestore, messageId, userMessageLog.getProcessingType());
             return messageStatusDao.findOrCreate(messageStatusAfterRestore);
         }
 
-        LOG.warn("Processing type not found for message id [{}] with role [{}]; determining processing type from PMode again", messageId, role);
         final UserMessage userMessage = userMessageDao.findByMessageId(messageId, role);
         try {
             if (forcePullOnMpc(userMessage)) {

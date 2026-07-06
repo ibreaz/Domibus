@@ -6,6 +6,7 @@ import eu.domibus.api.crypto.TLSMshCertificateManager;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
+import eu.domibus.api.property.encryption.PasswordEncryptionService;
 import eu.domibus.core.exception.ConfigurationException;
 import eu.domibus.ext.services.CacheExtService;
 import org.apache.cxf.configuration.jsse.TLSClientParameters;
@@ -22,6 +23,9 @@ public class TLSMshCertificateManagerImplIT extends AbstractTomcatTestIT {
 
     @Autowired
     private CacheExtService cacheExtService;
+
+    @Autowired
+    PasswordEncryptionService passwordEncryptionService;
 
 
     @Test
@@ -68,4 +72,41 @@ public class TLSMshCertificateManagerImplIT extends AbstractTomcatTestIT {
             domibusPropertyProvider.setProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_PRIVATE_PASSWORD, prevKeyPassword);
         }
     }
+
+            @Test
+            void getTlsClientParametersWithEncryptedTlsPasswords() {
+            cacheExtService.evictCaches();
+
+            Domain currentDomain = domainContextProvider.getCurrentDomain();
+            String previousEncryptionActive = domibusPropertyProvider.getProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE);
+            String previousKeystorePassword = domibusPropertyProvider.getProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_KEYSTORE_PASSWORD);
+            String previousKeyPassword = domibusPropertyProvider.getProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_PRIVATE_PASSWORD);
+            try {
+                propertyProviderDispatcher.setInternalOrExternalProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE, "true", true);
+
+                String encryptedKeystorePassword = passwordEncryptionService.encryptProperty(currentDomain,
+                    DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_KEYSTORE_PASSWORD, previousKeystorePassword).getFormattedBase64EncryptedValue();
+                String encryptedKeyPassword = passwordEncryptionService.encryptProperty(currentDomain,
+                    DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_PRIVATE_PASSWORD, previousKeyPassword).getFormattedBase64EncryptedValue();
+
+                propertyProviderDispatcher.setInternalOrExternalProperty(currentDomain,
+                    DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_KEYSTORE_PASSWORD, encryptedKeystorePassword, true);
+                propertyProviderDispatcher.setInternalOrExternalProperty(currentDomain,
+                    DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_PRIVATE_PASSWORD, encryptedKeyPassword, true);
+
+                    TLSClientParameters tlsClientParameters = tlsMshCertificateManager.getTlsClientParameters(currentDomain.getCode());
+
+                    Assertions.assertEquals(1, tlsClientParameters.getKeyManagers().length);
+                    Assertions.assertEquals(1, tlsClientParameters.getTrustManagers().length);
+                    Assertions.assertFalse(tlsClientParameters.isDisableCNCheck());
+                    Assertions.assertEquals("blue_tls", tlsClientParameters.getCertAlias());
+                    Assertions.assertEquals("TLS", tlsClientParameters.getSecureSocketProtocol());
+            } finally {
+                domibusPropertyProvider.setProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_KEYSTORE_PASSWORD, previousKeystorePassword);
+                domibusPropertyProvider.setProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_TLS_PRIVATE_PASSWORD, previousKeyPassword);
+                propertyProviderDispatcher.setInternalOrExternalProperty(currentDomain,
+                    DomibusPropertyMetadataManagerSPI.DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE, previousEncryptionActive, true);
+                cacheExtService.evictCaches();
+            }
+            }
 }

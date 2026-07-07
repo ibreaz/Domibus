@@ -49,9 +49,12 @@ public class AlertContextConfiguration {
 
     @Bean("jackson2MessageConverter")
     public MappingJackson2MessageConverter jackson2MessageConverter() {
-        final MappingJackson2MessageConverter mappingJackson2MessageConverter = new MappingJackson2MessageConverter();
+        final TrustedMappingJackson2MessageConverter mappingJackson2MessageConverter = new TrustedMappingJackson2MessageConverter();
         mappingJackson2MessageConverter.setTargetType(TEXT);
         mappingJackson2MessageConverter.setTypeIdPropertyName("_type");
+        // Workaround for CVE-2026-41855: restrict deserialization from the _type header to the Domibus packages,
+        // preventing the resolution of arbitrary classes from the classpath.
+        mappingJackson2MessageConverter.setTrustedPackages("eu.domibus");
         ObjectMapper objectMapper = new ObjectMapper();
         objectMapper.registerModule(new JavaTimeModule());
         mappingJackson2MessageConverter.setObjectMapper(objectMapper);

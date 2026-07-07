@@ -1,11 +1,7 @@
 package eu.domibus.property;
 
 import eu.domibus.AbstractTomcatTestIT;
-import eu.domibus.api.property.DomibusProperty;
-import eu.domibus.api.property.DomibusConfigurationService;
-import eu.domibus.api.property.DomibusPropertyException;
-import eu.domibus.api.property.DomibusPropertyMetadata;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.*;
 import eu.domibus.core.property.DomibusPropertiesFilter;
 import eu.domibus.core.property.DomibusPropertyResourceHelperImpl;
 import eu.domibus.core.property.GlobalPropertyMetadataManager;
@@ -20,18 +16,11 @@ import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URISyntaxException;
-import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Locale;
-import java.util.Properties;
+import java.util.*;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 
@@ -62,7 +51,6 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
     public static void setUp() {
         Locale.setDefault(Locale.ROOT);
     }
-
     @Test
     public void setProperty_readonly() {
         boolean isDomain = true;
@@ -401,8 +389,8 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
         authWithSuper();
 
         DomibusProperty result = configurationPropertyResourceHelper.getProperty(DOMIBUS_PROXY_HTTP_PORT);
-        Assertions.assertNull(result.getValue());
-        Assertions.assertNull(result.getUsedValue());
+        Assertions.assertEquals(StringUtils.EMPTY, result.getValue());
+        Assertions.assertEquals(StringUtils.EMPTY, result.getUsedValue());
     }
 
     private void assertDispatcherPriorityRuleProperties(List<String> ruleNames, Map<String, String> expectedValues) {

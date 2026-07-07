@@ -16,7 +16,7 @@ import eu.domibus.plugin.ws.message.WSMessageLogService;
 import eu.domibus.plugin.ws.property.WSPluginPropertyManager;
 import eu.domibus.messaging.MessageNotFoundException;
 import eu.domibus.plugin.handler.MessageSubmitResult;
-import javax.xml.ws.Holder;
+import jakarta.xml.ws.Holder;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.mockito.ArgumentCaptor;
@@ -24,19 +24,16 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import javax.xml.ws.Holder;
 import java.util.ArrayList;
 import java.util.List;
 
 import static eu.domibus.plugin.ws.property.WSPluginPropertyManager.PROP_LIST_REPUSH_MESSAGES_MAXCOUNT;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Cosmin Baciu
@@ -82,7 +79,15 @@ public class WebServicePluginImplTest {
     private DateExtService dateUtil;
 
     @Mock
+    WSPluginDateUtil wsPluginDateUtil;
+
+    @Mock
     MessageSubmitResult messageSubmitResult;
+
+    @BeforeEach
+    void injectDateUtil() {
+        ReflectionTestUtils.setField(webServicePlugin, "wsPluginDateUtil", wsPluginDateUtil);
+    }
 
     @Mock SubmitRequest submitRequest;
     @Mock LargePayloadType payload1;

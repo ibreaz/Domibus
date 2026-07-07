@@ -19,6 +19,7 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 import static eu.domibus.api.property.DomibusPropertyMetadata.NAME_SEPARATOR;
 
@@ -177,6 +178,7 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
                     parentPropertyName, suffix);
             return;
         }
+
         synchronized (propertyMetadataMapLock) {
             DomibusPropertyMetadata parentMetadata = allPropertyMetadataMap.get(normalizedParentPropertyName);
             if (parentMetadata == null) {
@@ -365,38 +367,6 @@ public class GlobalPropertyMetadataManagerImpl implements GlobalPropertyMetadata
     protected void materializeComposableParentRuntimeMetadata(DomibusPropertyMetadata parentMetadata) {
         composablePropertyHelper.materializeComposableParentRuntimeMetadata(allPropertyMetadataMap, internalPropertyMetadataMap,
                 parentMetadata, this::isInternalPropertyMetadata, this::clonePropertyMetadata);
-    }
-
-    protected void materializeTemplateKeyedConcreteChildProperties(DomibusPropertyMetadata parentMetadata, String concreteKey) {
-        composablePropertyHelper.materializeTemplateKeyedConcreteChildProperties(allPropertyMetadataMap, internalPropertyMetadataMap,
-                parentMetadata, concreteKey, this::isInternalPropertyMetadata, this::clonePropertyMetadata);
-    }
-
-    protected void materializeTemplateKeyedFamilyForDynamicKey(DomibusPropertyMetadata parentMetadata, String dynamicKey) {
-        composablePropertyHelper.materializeTemplateKeyedFamilyForDynamicKey(allPropertyMetadataMap, internalPropertyMetadataMap,
-                parentMetadata, dynamicKey, this::isInternalPropertyMetadata, this::clonePropertyMetadata);
-    }
-
-    /**
-     * Creates and stores one concrete child metadata entry from a declared child prototype and a
-     * runtime-discovered nested property name.
-     */
-    protected void materializeComposableChildProperty(DomibusPropertyMetadata parentMetadata, String nestedProperty) {
-        composablePropertyHelper.materializeComposableChildProperty(allPropertyMetadataMap, internalPropertyMetadataMap,
-                parentMetadata, nestedProperty, this::isInternalPropertyMetadata, this::clonePropertyMetadata);
-    }
-
-    protected void materializeComposableConcreteKeyedProperty(DomibusPropertyMetadata parentMetadata, String concreteKey) {
-        composablePropertyHelper.materializeComposableConcreteKeyedProperty(allPropertyMetadataMap, internalPropertyMetadataMap,
-                parentMetadata, concreteKey, this::isInternalPropertyMetadata, this::clonePropertyMetadata);
-    }
-
-    /**
-     * Treats a metadata entry as a declared child prototype when it is either explicitly linked to
-     * the parent or declared as a placeholder-based child template below that parent.
-     */
-    protected boolean isDeclaredComposableChildPrototype(DomibusPropertyMetadata parentMetadata, DomibusPropertyMetadata propertyMetadata) {
-        return composablePropertyHelper.isDeclaredComposableChildPrototype(parentMetadata, propertyMetadata);
     }
 
     protected void loadExternalProperties() {

@@ -278,10 +278,6 @@ public class DomibusPropertyMetadataDTO {
      */
     public enum ComposableChildrenPattern {
         /**
-         * Concrete properties have the form {@code parent.child}.
-         * Example: {@code domibus.jms.activemq.broker.url} under parent {@code domibus.jms.activemq}.
-         */
-        /**
          * Declared child prototypes have the form {@code parent.[key].child}, where {@code [key]}
          * is a placeholder segment materialized from runtime-discovered nested keys.
          * Example: declared prototype {@code domibus.security.profile.[key].key.private.sign.password}

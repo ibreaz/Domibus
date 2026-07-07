@@ -33,9 +33,9 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.slf4j.MDC;
 
-import javax.jms.JMSException;
-import javax.jms.Message;
-import javax.xml.soap.SOAPMessage;
+import jakarta.jms.JMSException;
+import jakarta.jms.Message;
+import jakarta.xml.soap.SOAPMessage;
 
 import static eu.domibus.logging.DomibusLogger.MDC_PROPERTY_PREFIX;
 import static org.junit.jupiter.api.Assertions.*;
@@ -121,7 +121,7 @@ class PullRequestSenderTest {
     MessageExchangeConfiguration messageExchangeConfiguration = new MessageExchangeConfiguration("agreementName", "senderParty", "receiverParty", "service", "action", "leg");
 
     @Test
-    void processPullRequestClearCustomKeys(@Mock Message map) throws JMSException, javax.xml.soap.SOAPException, EbMS3Exception {
+    void processPullRequestClearCustomKeys(@Mock Message map) throws JMSException, jakarta.xml.soap.SOAPException, EbMS3Exception {
         String domibusKey = MDC_PROPERTY_PREFIX + "some_key";
         String otherKey = "some_key";
         MDC.put(domibusKey, "val1");

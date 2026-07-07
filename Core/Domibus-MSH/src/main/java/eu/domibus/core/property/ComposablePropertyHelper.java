@@ -196,7 +196,7 @@ public class ComposablePropertyHelper {
 
         if (parentKind != null && parentKind.fallsBackToParentPrototype()) {
             LOG.debug("Taking DIRECT_LEAF_TEMPLATE branch while resolving child metadata for property [{}] under parent [{}].",
-                propertyName, parentMetadata.getQualifiedName());
+                    propertyName, parentMetadata.getQualifiedName());
             DomibusPropertyMetadata resolvedChildMetadata = clonePropertyMetadata.apply(propertyName, parentMetadata);
             LOG.trace("Property metadata [{}] is not preloaded yet; materializing it from direct-leaf parent prototype [{}].",
                     propertyName, parentMetadata.getQualifiedName());
@@ -222,7 +222,7 @@ public class ComposablePropertyHelper {
 
         if (parentKind.usesTemplatePrototypeLookup()) {
             LOG.debug("Taking TEMPLATE_KEYED_CHILDREN branch while resolving child prototype for property [{}] under parent [{}].",
-                propertyName, parentMetadata.getName());
+                    propertyName, parentMetadata.getName());
             DomibusPropertyMetadata resolvedPrototype = findMatchingComposableChildPrototype(map, parentMetadata, propertyName);
             LOG.debug("Resolved template-based child prototype for property [{}] under parent [{}]: [{}].",
                     propertyName, parentMetadata.getName(), resolvedPrototype == null ? null : resolvedPrototype.getQualifiedName());
@@ -288,7 +288,7 @@ public class ComposablePropertyHelper {
 
         if (parentKind.materializesConcreteKeyNode()) {
             LOG.debug("Taking TEMPLATE_KEYED_CHILDREN branch while materializing runtime metadata for parent [{}].",
-                parentMetadata.getName());
+                    parentMetadata.getName());
             LinkedHashSet<String> dynamicKeys = nestedProperties.stream()
                     .map(nestedProperty -> parentKind.getDynamicKey(nestedProperty, NAME_SEPARATOR))
                     .filter(StringUtils::isNotBlank)
@@ -365,26 +365,26 @@ public class ComposablePropertyHelper {
         }
         if (StringUtils.isBlank(suffix)) {
             LOG.debug("Skipping explicit child metadata materialization because suffix is blank for parent [{}].",
-                parentMetadata.getName());
+                    parentMetadata.getName());
             return;
         }
 
         ComposableChildrenPattern parentKind = parentMetadata.getComposableChildrenPattern();
         LOG.debug("Materializing explicit child metadata for parent [{}] and suffix [{}] with pattern [{}].",
-            parentMetadata.getName(), suffix, parentKind);
+                parentMetadata.getName(), suffix, parentKind);
         if (parentKind != null && parentKind.materializesConcreteKeyNode()) {
             LOG.debug("Delegating explicit child metadata materialization to template-keyed family materialization for parent [{}] and suffix [{}].",
-                parentMetadata.getName(), suffix);
+                    parentMetadata.getName(), suffix);
             materializeTemplateKeyedFamilyForDynamicKey(allPropertyMetadataMap, internalPropertyMetadataMap, parentMetadata,
-                suffix, isInternalPropertyMetadata, clonePropertyMetadata);
+                    suffix, isInternalPropertyMetadata, clonePropertyMetadata);
             return;
         }
 
         LOG.debug("Delegating explicit child metadata materialization to direct child materialization for parent [{}] and suffix [{}].",
-            parentMetadata.getName(), suffix);
+                parentMetadata.getName(), suffix);
         materializeComposableChildProperty(allPropertyMetadataMap, internalPropertyMetadataMap, parentMetadata,
-            suffix, isInternalPropertyMetadata, clonePropertyMetadata);
-        }
+                suffix, isInternalPropertyMetadata, clonePropertyMetadata);
+    }
 
     public void materializeComposableChildProperty(Map<String, DomibusPropertyMetadata> allPropertyMetadataMap,
                                                    Map<String, DomibusPropertyMetadata> internalPropertyMetadataMap,
@@ -419,12 +419,12 @@ public class ComposablePropertyHelper {
                 propertyName, materializedChildProperty.getQualifiedName());
     }
 
-    public void materializeComposableConcreteKeyedProperty(Map<String, DomibusPropertyMetadata> allPropertyMetadataMap,
-                                                           Map<String, DomibusPropertyMetadata> internalPropertyMetadataMap,
-                                                           DomibusPropertyMetadata parentMetadata,
-                                                           String concreteKey,
-                                                           Predicate<DomibusPropertyMetadata> isInternalPropertyMetadata,
-                                                           BiFunction<String, DomibusPropertyMetadata, DomibusPropertyMetadata> clonePropertyMetadata) {
+    private void materializeComposableConcreteKeyedProperty(Map<String, DomibusPropertyMetadata> allPropertyMetadataMap,
+                                                            Map<String, DomibusPropertyMetadata> internalPropertyMetadataMap,
+                                                            DomibusPropertyMetadata parentMetadata,
+                                                            String concreteKey,
+                                                            Predicate<DomibusPropertyMetadata> isInternalPropertyMetadata,
+                                                            BiFunction<String, DomibusPropertyMetadata, DomibusPropertyMetadata> clonePropertyMetadata) {
         if (StringUtils.isBlank(concreteKey)) {
             LOG.debug("Skipping concrete keyed materialization because concrete key is blank for parent [{}].",
                     parentMetadata == null ? null : parentMetadata.getName());
@@ -543,7 +543,7 @@ public class ComposablePropertyHelper {
                 .collect(Collectors.toList());
     }
 
-    public boolean isDeclaredComposableChildPrototype(DomibusPropertyMetadata parentMetadata, DomibusPropertyMetadata propertyMetadata) {
+    private boolean isDeclaredComposableChildPrototype(DomibusPropertyMetadata parentMetadata, DomibusPropertyMetadata propertyMetadata) {
         if (propertyMetadata == null) {
             LOG.debug("Returning false from isDeclaredComposableChildPrototype because property metadata is null for parent [{}].",
                     parentMetadata == null ? null : parentMetadata.getName());
@@ -605,7 +605,7 @@ public class ComposablePropertyHelper {
             LOG.debug("Cannot derive declared child name for property [{}] because it does not start with parent prefix [{}].",
                     propertyName, propertyPrefix);
             LOG.trace("Returning [null] while deriving declared child name for property [{}] under parent [{}] because the property does not start with prefix [{}].",
-                propertyName, parentMetadata.getName(), propertyPrefix);
+                    propertyName, parentMetadata.getName(), propertyPrefix);
             return null;
         }
 

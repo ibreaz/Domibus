@@ -10,6 +10,7 @@ import eu.domibus.api.pki.SecurityProfileService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.xml.XMLUtil;
 import eu.domibus.core.ebms3.SoapElementsExtractorUtilImpl;
+import jakarta.xml.soap.SOAPHeader;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Assertions;
@@ -21,14 +22,14 @@ import static org.mockito.Mockito.*;
 import org.w3c.dom.NamedNodeMap;
 import org.w3c.dom.Node;
 import javax.xml.namespace.QName;
-import javax.xml.soap.SOAPException;
-import javax.xml.soap.SOAPHeader;
 
-import javax.xml.bind.JAXBContext;
-import javax.xml.bind.JAXBElement;
-import javax.xml.bind.JAXBException;
-import javax.xml.bind.Unmarshaller;
-import javax.xml.soap.SOAPMessage;
+import jakarta.xml.bind.JAXBContext;
+import jakarta.xml.bind.JAXBElement;
+import jakarta.xml.bind.JAXBException;
+import jakarta.xml.bind.Unmarshaller;
+import javax.xml.namespace.QName;
+import jakarta.xml.soap.SOAPException;
+import jakarta.xml.soap.SOAPMessage;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 import javax.xml.transform.TransformerException;
@@ -599,7 +600,7 @@ public class MessageUtilTest {
         MessageUtil spyUtil = spy(messageUtil);
         doThrow(new TransformerException("Error when transform Node to String")).when(spyUtil).nodeToString(nonRepudiationInformationNode);
 
-        Assertions.assertThrows(javax.xml.soap.SOAPException.class, () -> spyUtil.getNonRepudiationInformationFromReceipt(receiptNode));
+        Assertions.assertThrows(jakarta.xml.soap.SOAPException.class, () -> spyUtil.getNonRepudiationInformationFromReceipt(receiptNode));
     }
 
     @Test
@@ -630,7 +631,7 @@ public class MessageUtilTest {
         MessageUtil spyUtil = spy(messageUtil);
         doThrow(new TransformerException("Error when transform Node to String")).when(spyUtil).nodeToString(userMessageNode);
 
-        Assertions.assertThrows(javax.xml.soap.SOAPException.class, () -> spyUtil.getUserMessageFromReceipt(receiptNode));
+        Assertions.assertThrows(jakarta.xml.soap.SOAPException.class, () -> spyUtil.getUserMessageFromReceipt(receiptNode));
     }
 
     @Test

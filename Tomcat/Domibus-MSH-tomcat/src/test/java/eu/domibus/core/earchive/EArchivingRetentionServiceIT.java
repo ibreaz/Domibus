@@ -101,8 +101,8 @@ public class EArchivingRetentionServiceIT extends AbstractTomcatTestIT {
 
         domibusPropertyProvider.setProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_EARCHIVE_STORAGE_LOCATION, temp.getAbsolutePath());
         domibusPropertyProvider.setProperty(DOMIBUS_EARCHIVE_STORAGE_LOCATION, temp.getAbsolutePath());
-        domibusPropertyProvider.setProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_EARCHIVE_ACTIVE, "true");
-        domibusPropertyProvider.setProperty(DOMIBUS_EARCHIVE_ACTIVE, "true");
+        domibusPropertyProvider.setBooleanProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_EARCHIVE_ACTIVE, true);
+        domibusPropertyProvider.setBooleanProperty(DOMIBUS_EARCHIVE_ACTIVE, true);
 
         storageProvider.initialize();
 
@@ -214,7 +214,7 @@ public class EArchivingRetentionServiceIT extends AbstractTomcatTestIT {
                 LOG.error("Error reading eark structure for batch [{}]", batch4.getBatchId(), e);
             }
 
-            domibusPropertyProvider.setProperty(DOMIBUS_EARCHIVE_RETENTION_DELETE_DB, "false");
+            domibusPropertyProvider.setBooleanProperty(DOMIBUS_EARCHIVE_RETENTION_DELETE_DB, false);
 
             eArchivingRetentionService.cleanStoredBatches(() -> false);
         });

@@ -15,7 +15,6 @@ import eu.domibus.api.security.TrustStoreEntry;
 import eu.domibus.common.DomibusCacheConstants;
 import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.core.exception.ConfigurationException;
-import eu.domibus.core.property.DomibusRawPropertyProvider;
 import eu.domibus.core.util.TLSMshTrustManager;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -58,8 +57,6 @@ public class TLSMshCertificateManagerImpl implements TLSMshCertificateManager {
 
     protected final DomibusPropertyProvider domibusPropertyProvider;
 
-    protected final DomibusRawPropertyProvider domibusRawPropertyProvider;
-
     protected final DomainContextProvider domainContextProvider;
 
     protected final TLSMshTrustManager tlsMshTrustManager;
@@ -73,7 +70,6 @@ public class TLSMshCertificateManagerImpl implements TLSMshCertificateManager {
                                         DomainService domainService,
                                         CertificateHelper certificateHelper,
                                         DomibusPropertyProvider domibusPropertyProvider,
-                                        DomibusRawPropertyProvider domibusRawPropertyProvider,
                                         DomainContextProvider domainContextProvider,
                                         TLSMshCertificateManagerHelper tlsMshCertificateManagerHelper,
                                         TLSMshTrustManager tlsMshTrustManager,
@@ -84,7 +80,6 @@ public class TLSMshCertificateManagerImpl implements TLSMshCertificateManager {
         this.domainService = domainService;
         this.certificateHelper = certificateHelper;
         this.domibusPropertyProvider = domibusPropertyProvider;
-        this.domibusRawPropertyProvider = domibusRawPropertyProvider;
         this.domainContextProvider = domainContextProvider;
         this.tlsMshCertificateManagerHelper = tlsMshCertificateManagerHelper;
         this.tlsMshTrustManager = tlsMshTrustManager;

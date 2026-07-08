@@ -40,6 +40,7 @@ public class TrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
 
     public static final String TEST_ENDPOINT_RESOURCE = "/ext/truststore";
     public static final String TEST_ENDPOINT_DOWNLOAD = TEST_ENDPOINT_RESOURCE + "/download";
+    public static final String TEST_ENDPOINT_ENTRIES = TEST_ENDPOINT_RESOURCE + "/entries";
     public static final String TEST_ENDPOINT_ADD = TEST_ENDPOINT_RESOURCE + "/entries";
     public static final String TEST_ENDPOINT_ADD_WITH_SECURITY_PROFILES = TEST_ENDPOINT_RESOURCE + "/certificates";
     public static final String TEST_ENDPOINT_DELETE = TEST_ENDPOINT_RESOURCE + "/entries/{alias}";
@@ -112,6 +113,34 @@ public class TrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
     }
 
     @Test
+    public void downloadTrustStoreContainsExpectedFilename() throws Exception {
+        //given
+        uploadTrustStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
+
+        //when
+        MvcResult result = downloadTrustStore(TEST_ENDPOINT_DOWNLOAD);
+
+        //then
+        String contentDisposition = result.getResponse().getHeader("Content-Disposition");
+        Assertions.assertNotNull(contentDisposition);
+        MatcherAssert.assertThat(contentDisposition, StringContains.containsString("attachment; filename=" + TruststoreExtResource.DOMIBUS_TRUSTSTORE));
+        MatcherAssert.assertThat(contentDisposition, StringContains.containsString(".jks"));
+    }
+
+    @Test
+    public void getEntries() throws Exception {
+        //given
+        uploadTrustStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
+
+        //when
+        MvcResult result = getTrustStoreEntries(TEST_ENDPOINT_ENTRIES);
+
+        //then
+        String content = result.getResponse().getContentAsString();
+        MatcherAssert.assertThat(content, StringContains.containsString("blue_gw"));
+    }
+
+    @Test
     public void add() throws Exception {
         //given
         uploadTrustStore("keystores/gateway_truststore2.jks", "gateway_truststore2.jks", TEST_ENDPOINT_RESOURCE);
@@ -122,6 +151,28 @@ public class TrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
         //then
         String content = result.getResponse().getContentAsString();
         Assertions.assertEquals("\"Certificate [red_gw] has been successfully added to the truststore.\"", content);
+    }
+
+    @Test
+    public void addCertificateMissingAlias() throws Exception {
+        //given
+        uploadTrustStore("keystores/gateway_truststore2.jks", "gateway_truststore2.jks", TEST_ENDPOINT_RESOURCE);
+
+        MvcResult result;
+        try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream("keystores/red_gw.cer")) {
+            MockMultipartFile multiPartFile = getMultiPartFile("red_gw.cer", resourceAsStream);
+
+            result = mockMvc.perform(multipart(TEST_ENDPOINT_ADD)
+                            .file(multiPartFile)
+                            .param("alias", "")
+                            .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
+                            .with(csrfCookie()))
+                    .andExpect(status().is4xxClientError())
+                    .andReturn();
+        }
+
+        String content = result.getResponse().getContentAsString();
+        MatcherAssert.assertThat(content, StringContains.containsString("Forbidden characters found in the parameter"));
     }
 
     @Test

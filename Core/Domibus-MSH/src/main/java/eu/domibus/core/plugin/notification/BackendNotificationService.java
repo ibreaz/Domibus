@@ -206,7 +206,7 @@ public class BackendNotificationService {
                 ? maxDelay :
                 ThreadLocalRandom.current().nextInt(minDelay, maxDelay);
 
-        LOG.info("Sleeping for {} milliseconds...", millis);
+        LOG.warn("Sleeping for {} milliseconds...", millis);
 
         try {
             Thread.sleep(millis);
@@ -214,7 +214,7 @@ public class BackendNotificationService {
             throw new RuntimeException(e);
         }
 
-        LOG.info("Send message response");
+        LOG.warn("Send message response...");
 
         notifyOfIncoming(messageResponseSentEvent, matchingBackendFilter, notificationType, asyncNotification);
     }

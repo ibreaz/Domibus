@@ -40,7 +40,7 @@ public class SoapEnvelopeValidatorTestIT extends AbstractTomcatTestIT {
         final Domain currentDomain = domainContextProvider.getCurrentDomain();
         final String soapBodyInitialValue = domibusPropertyProvider.getProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_EBMS3_SOAP_BODY_VALIDATION_ENABLED);
         try {
-            domibusPropertyProvider.setProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_EBMS3_SOAP_BODY_VALIDATION_ENABLED, "true");
+            domibusPropertyProvider.setBooleanProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_EBMS3_SOAP_BODY_VALIDATION_ENABLED, true);
             String filename = "SOAPMessage.xml";
             SoapMessage sm = soapSampleUtil.createSoapMessage(filename, UUID.randomUUID() + "@domibus.eu");
             final Element soapEnvelopeElement = soapService.getSoapEnvelope(sm);
@@ -57,7 +57,7 @@ public class SoapEnvelopeValidatorTestIT extends AbstractTomcatTestIT {
         final Domain currentDomain = domainContextProvider.getCurrentDomain();
         final String soapBodyInitialValue = domibusPropertyProvider.getProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_EBMS3_SOAP_BODY_VALIDATION_ENABLED);
         try {
-            domibusPropertyProvider.setProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_EBMS3_SOAP_BODY_VALIDATION_ENABLED, "true");
+            domibusPropertyProvider.setBooleanProperty(currentDomain, DomibusPropertyMetadataManagerSPI.DOMIBUS_EBMS3_SOAP_BODY_VALIDATION_ENABLED, true);
             String filename = "SOAPMessageWithBodyContent.xml";
             SoapMessage sm = soapSampleUtil.createSoapMessage(filename, UUID.randomUUID() + "@domibus.eu");
             final Element soapEnvelopeElement = soapService.getSoapEnvelope(sm);

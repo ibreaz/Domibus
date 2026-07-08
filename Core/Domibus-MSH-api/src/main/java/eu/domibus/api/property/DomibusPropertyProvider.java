@@ -141,6 +141,42 @@ public interface DomibusPropertyProvider {
     void setProperty(String propertyName, String propertyValue) throws DomibusPropertyException;
 
     /**
+     * Replaces/Sets the current boolean property value in the current domain.
+     *
+     * @param propertyName the property name whose value is set
+     * @param propertyValue the new property value
+     * @throws DomibusPropertyException in case the value cannot be set because the property change listener fails
+     */
+    void setBooleanProperty(String propertyName, Boolean propertyValue) throws DomibusPropertyException;
+
+    /**
+     * Replaces/Sets the current integer property value in the current domain.
+     *
+     * @param propertyName the property name whose value is set
+     * @param propertyValue the new property value
+     * @throws DomibusPropertyException in case the value cannot be set because the property change listener fails
+     */
+    void setIntegerProperty(String propertyName, Integer propertyValue) throws DomibusPropertyException;
+
+    /**
+     * Replaces/Sets the current long property value in the current domain.
+     *
+     * @param propertyName the property name whose value is set
+     * @param propertyValue the new property value
+     * @throws DomibusPropertyException in case the value cannot be set because the property change listener fails
+     */
+    void setLongProperty(String propertyName, Long propertyValue) throws DomibusPropertyException;
+
+    /**
+     * Replaces/Sets the current decimal property value in the current domain.
+     *
+     * @param propertyName the property name whose value is set
+     * @param propertyValue the new property value
+     * @throws DomibusPropertyException in case the value cannot be set because the property change listener fails
+     */
+    void setDecimalProperty(String propertyName, Double propertyValue) throws DomibusPropertyException;
+
+    /**
      * Sets a new property value for the given property, in the given domain.
      * In case the value cannot be set because the property change listener fails or if the domain is null, the DomibusPropertyException is raised
      *
@@ -150,6 +186,46 @@ public interface DomibusPropertyProvider {
      * @throws DomibusPropertyException in case the value cannot be set because the property change listener fails
      */
     void setProperty(Domain domain, String propertyName, String propertyValue) throws DomibusPropertyException;
+
+    /**
+     * Sets a new boolean property value for the given property, in the given domain.
+     *
+     * @param domain the domain of the property
+     * @param propertyName the name of the property
+     * @param propertyValue the new value of the property
+     * @throws DomibusPropertyException in case the value cannot be set because the property change listener fails
+     */
+    void setBooleanProperty(Domain domain, String propertyName, Boolean propertyValue) throws DomibusPropertyException;
+
+    /**
+     * Sets a new integer property value for the given property, in the given domain.
+     *
+     * @param domain the domain of the property
+     * @param propertyName the name of the property
+     * @param propertyValue the new value of the property
+     * @throws DomibusPropertyException in case the value cannot be set because the property change listener fails
+     */
+    void setIntegerProperty(Domain domain, String propertyName, Integer propertyValue) throws DomibusPropertyException;
+
+    /**
+     * Sets a new long property value for the given property, in the given domain.
+     *
+     * @param domain the domain of the property
+     * @param propertyName the name of the property
+     * @param propertyValue the new value of the property
+     * @throws DomibusPropertyException in case the value cannot be set because the property change listener fails
+     */
+    void setLongProperty(Domain domain, String propertyName, Long propertyValue) throws DomibusPropertyException;
+
+    /**
+     * Sets a new decimal property value for the given property, in the given domain.
+     *
+     * @param domain the domain of the property
+     * @param propertyName the name of the property
+     * @param propertyValue the new value of the property
+     * @throws DomibusPropertyException in case the value cannot be set because the property change listener fails
+     */
+    void setDecimalProperty(Domain domain, String propertyName, Double propertyValue) throws DomibusPropertyException;
 
     /**
      * Sets a new property value for the given property, in the given domain.

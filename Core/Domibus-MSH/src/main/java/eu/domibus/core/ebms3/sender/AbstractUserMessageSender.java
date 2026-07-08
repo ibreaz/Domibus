@@ -19,6 +19,7 @@ import eu.domibus.core.crypto.SecurityProfileProviderImpl;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.ebms3.sender.client.MSHDispatcher;
+import eu.domibus.core.ebms3.sender.retry.SmartRetryService;
 import eu.domibus.core.ebms3.ws.policy.PolicyService;
 import eu.domibus.core.error.ErrorLogService;
 import eu.domibus.core.message.MessageExchangeConfiguration;
@@ -27,7 +28,6 @@ import eu.domibus.core.message.UserMessageServiceHelper;
 import eu.domibus.core.message.reliability.ReliabilityChecker;
 import eu.domibus.core.message.reliability.ReliabilityDTOBuilder;
 import eu.domibus.core.message.reliability.ReliabilityService;
-import eu.domibus.core.ebms3.sender.retry.SmartRetryService;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.core.pmode.provider.PModeProvider;
@@ -42,11 +42,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 
 import javax.xml.soap.SOAPMessage;
+import javax.xml.ws.AsyncHandler;
 import javax.xml.ws.soap.SOAPFaultException;
 import java.sql.Timestamp;
+import java.util.Map;
+import java.util.concurrent.Future;
 
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_LOOKUP_SOURCE;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static eu.domibus.logging.DomibusMessageCode.BUS_MESSAGE_RECEIPT_RECEIVED_FAILED;
 import static eu.domibus.logging.DomibusMessageCode.BUS_MESSAGE_RECEIPT_RECEIVED_SUCCESS;
 
@@ -114,6 +116,13 @@ public abstract class AbstractUserMessageSender implements MessageSender {
     @Timer(clazz = AbstractUserMessageSender.class, value = "outgoing_user_message")
     @Counter(clazz = AbstractUserMessageSender.class, value = "outgoing_user_message")
     public void sendMessage(final UserMessage userMessage, final UserMessageLog userMessageLog) {
+
+        boolean shouldSendMessagesAsync = domibusPropertyProvider.getBooleanProperty(DOMIBUS_DISPATCH_ASYNC_ENABLED);
+        if (shouldSendMessagesAsync) {
+            sendMessageAsync(userMessage, userMessageLog);
+            return;
+        }
+
         String messageId = userMessage.getMessageId();
 
         MessageAttempt attempt = new MessageAttempt();
@@ -279,6 +288,240 @@ public abstract class AbstractUserMessageSender implements MessageSender {
         }
         getLog().debug("Using dynamic discovery value source [{}] for dynamic discovery", dynamicDiscoveryValueSource);
         return dynamicDiscoveryValueSource;
+    }
+
+    @Timer(clazz = AbstractUserMessageSender.class, value = "outgoing_user_message_async")
+    @Counter(clazz = AbstractUserMessageSender.class, value = "outgoing_user_message_async")
+    public void sendMessageAsync(final UserMessage userMessage, final UserMessageLog userMessageLog) {
+        boolean beforeDispatchCall = true;
+
+        String messageId = userMessage.getMessageId();
+
+        MessageAttempt attempt = new MessageAttempt();
+        attempt.setMessageId(messageId);
+        attempt.setStartDate(new Timestamp(System.currentTimeMillis()));
+        attempt.setStatus(MessageAttemptStatus.SUCCESS);
+
+        ReliabilityChecker.CheckResult reliabilityCheckResult = ReliabilityChecker.CheckResult.SEND_FAIL;
+        ResponseResult responseResult = null;
+        SOAPMessage responseSoapMessage = null;
+        String requestRawXMLMessage = null;
+
+        LegConfiguration legConfiguration = null;
+        final MessageExchangeConfiguration messageExchangeConfiguration;
+
+        ReliabilityDTOBuilder reliabilityDTOBuilder = ReliabilityDTOBuilder.builder()
+                .userMessage(userMessage)
+                .userMessageLog(userMessageLog);
+        try {
+            try {
+                validateBeforeSending(userMessage);
+            } catch (DomibusCoreException e) {
+                getLog().error("Validation exception: message [{}] will not be send", messageId, e);
+                attempt.setError(e.getMessage());
+                attempt.setStatus(MessageAttemptStatus.ABORT);
+                // this flag is used in the final clause
+                reliabilityCheckResult = ReliabilityChecker.CheckResult.ABORT;
+                return;
+            }
+
+            final DynamicDiscoveryValueSource dynamicDiscoveryValueSource = getDynamicDiscoveryValueSource(userMessageLog.getDynamicDiscoveryValueSource());
+            messageExchangeConfiguration = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH, null, dynamicDiscoveryValueSource);
+            getLog().debug("PMode found [{}]", messageExchangeConfiguration);
+            legConfiguration = pModeProvider.getLegConfigurationByName(messageExchangeConfiguration.getLeg());
+
+            try {
+                smartRetryService.smartCheckDestinationParty(userMessage, userMessageLog);
+            } catch (PartyNotReachableException e) {
+                getLog().debug("Retry attempt for message [{}] skipped because destination party [{}] is not yet reachable. Calculating the next attempt ...", userMessage.getMessageId(), userMessage.getPartyInfo().getToParty());
+                attempt.setError("Destination party not reachable");
+                attempt.setStatus(MessageAttemptStatus.ERROR);
+                // this flag is used in the final clause
+                reliabilityCheckResult = ReliabilityChecker.CheckResult.SEND_FAIL;
+                return;
+            }
+
+            getLog().debug("Message exchange configuration is [{}]", messageExchangeConfiguration);
+            Party sendingParty = pModeProvider.getPartyByName(messageExchangeConfiguration.getSenderParty());
+            Validate.notNull(sendingParty, "Initiator party was not found");
+            Party receiverParty = pModeProvider.getPartyByName(messageExchangeConfiguration.getReceiverParty());
+            Validate.notNull(receiverParty, "Responder party was not found");
+
+
+            SecurityProfileConfiguration securityProfileConfiguration;
+            try {
+                //get the security profile configured in the receiver party or in the leg configuration
+                final String configuredSecurityProfile = getSecurityProfile(legConfiguration, receiverParty);
+
+                //set the security profile in the user message log to be saved in the database
+                userMessageLog.setSecurityProfile(configuredSecurityProfile);
+                securityProfileConfiguration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(configuredSecurityProfile);
+                Validate.notNull(securityProfileConfiguration, "Security Profile configuration was not found for security profile: " + configuredSecurityProfile);
+            } catch (final SecurityProfileException | NullPointerException e) {
+                throw EbMS3ExceptionBuilder.getInstance()
+                        .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0010)
+                        .message("No security configuration found")
+                        .mshRole(MSHRole.SENDING)
+                        .cause(e)
+                        .build();
+            }
+
+            if (!policyService.isNoSecurityPolicy(securityProfileConfiguration)) {
+                try {
+                    messageExchangeService.verifyReceiverCertificate(securityProfileConfiguration, legConfiguration, receiverParty.getName());
+                    messageExchangeService.verifySenderCertificate(securityProfileConfiguration, legConfiguration, sendingParty.getName());
+                } catch (ChainCertificateInvalidException cciEx) {
+                    getLog().securityError(DomibusMessageCode.SEC_INVALID_X509CERTIFICATE, cciEx);
+                    attempt.setError(cciEx.getMessage());
+                    attempt.setStatus(MessageAttemptStatus.ERROR);
+                    // this flag is used in the finally clause
+                    reliabilityCheckResult = ReliabilityChecker.CheckResult.SEND_FAIL;
+                    getLog().error("Cannot handle request for message:[{}], Certificate is not valid or it has been revoked ", messageId, cciEx);
+                    errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0004, cciEx.getMessage(), MSHRole.SENDING, userMessage);
+                    return;
+                }
+            }
+
+            getLog().debug("PMode found : [{}]", messageExchangeConfiguration);
+            String receiverUrl = pModeService.getReceiverPartyEndpoint(receiverParty.getName(), receiverParty.getEndpoint(), userMessageServiceHelper.getFinalRecipientValue(userMessage), dynamicDiscoveryValueSource);
+
+            SOAPMessage requestSoapMessage = userMessageSoapEnvelopeSpiDelegate.beforeSigningAndEncryption(createSOAPMessage(userMessage, legConfiguration));
+
+            boolean hasAttachments = requestSoapMessage.countAttachments() > 0;
+            /* This would be sync:
+            responseSoapMessage = mshDispatcher.dispatch(requestSoapMessage, receiverUrl, hasAttachments, securityProfileConfiguration, legConfiguration, messageExchangeConfiguration.getPmodeKey());
+
+            signalMessageSoapEnvelopeSpiDelegate.afterReceiving(responseSoapMessage);
+
+            requestRawXMLMessage = soapUtil.getRawXMLMessage(requestSoapMessage);
+            responseResult = responseHandler.verifyResponse(responseSoapMessage, messageId);
+
+            reliabilityCheckResult = reliabilityChecker.check(requestSoapMessage, responseSoapMessage, responseResult, legConfiguration.getReliability());
+
+             */
+            LegConfiguration finalLegConfiguration = legConfiguration;
+            Map<String, String> copyOfContextMap = getLog().getCopyOfContextMap();
+            AsyncHandler<SOAPMessage> asyncHandler = response -> {
+
+                getLog().setContextMap(copyOfContextMap);
+
+                String requestRawXMLMessage1 = null;
+                ResponseResult responseResult1 = null;
+                SOAPMessage responseSoapMessage1 = null;
+
+                ReliabilityChecker.CheckResult reliabilityCheckResult1 = ReliabilityChecker.CheckResult.SEND_FAIL;
+                try {
+                    responseSoapMessage1 = response.get();
+                    // handle result
+
+                    signalMessageSoapEnvelopeSpiDelegate.afterReceiving(responseSoapMessage1);
+
+                    requestRawXMLMessage1 = soapUtil.getRawXMLMessage(requestSoapMessage);
+                    responseResult1 = responseHandler.verifyResponse(responseSoapMessage1, messageId);
+
+                    reliabilityCheckResult1 = reliabilityChecker.check(requestSoapMessage, responseSoapMessage1, responseResult1, finalLegConfiguration.getReliability());
+                } catch (final SOAPFaultException soapFEx) {
+                    getLog().error("A SOAP fault occurred when sending message with ID [{}]", messageId, soapFEx);
+                    if (soapFEx.getCause() instanceof Fault && soapFEx.getCause().getCause() instanceof EbMS3Exception) {
+                        reliabilityChecker.handleEbms3Exception((EbMS3Exception) soapFEx.getCause().getCause(), userMessage);
+                    }
+                    attempt.setError(soapFEx.getMessage());
+                    attempt.setStatus(MessageAttemptStatus.ERROR);
+                    reliabilityDTOBuilder.throwable(soapFEx);
+                } catch (final EbMS3Exception e) {
+                    getLog().error("EbMS3 exception occurred when sending message with ID [{}]", messageId, e);
+                    reliabilityChecker.handleEbms3Exception(e, userMessage);
+                    attempt.setError(e.getMessage());
+                    attempt.setStatus(MessageAttemptStatus.ERROR);
+                    reliabilityDTOBuilder.throwable(e);
+                } catch (Throwable t) {
+                    //NOSONAR: Catching Throwable is done on purpose in order to even catch out of memory exceptions in case large files are sent.
+                    getLog().error("Error occurred when sending message with ID [{}]", messageId, t);
+                    attempt.setError(t.getMessage());
+                    attempt.setStatus(MessageAttemptStatus.ERROR);
+                    reliabilityDTOBuilder.throwable(t);
+                } finally {
+                    final Boolean isTestMessage = userMessage.isTestMessage();
+                    if (isTestMessage) {
+                        String destinationParty = userMessage.getPartyInfo().getToParty();
+                        if (smartRetryService.isSmartRetryEnabledForParty(destinationParty)) {
+                            smartRetryService.updatePartyState(attempt.getStatus().name(), destinationParty);
+                        }
+                    }
+                    reliabilityDTOBuilder
+                            .reliabilityCheckStatus(reliabilityCheckResult1)
+                            .requestRawXMLMessage(requestRawXMLMessage1)
+                            .responseSoapMessage(responseSoapMessage1)
+                            .responseResult(responseResult1)
+                            .legConfiguration(finalLegConfiguration)
+                            .attempt(attempt);
+
+                    getLog().debug("Finally handle reliability");
+                    reliabilityService.handleReliability(reliabilityDTOBuilder.build());
+                    if (ReliabilityChecker.CheckResult.OK == reliabilityCheckResult1) {
+                        getLog().businessInfo(BUS_MESSAGE_RECEIPT_RECEIVED_SUCCESS, ProcessingType.PUSH);
+                        getLog().businessInfo(isTestMessage ? DomibusMessageCode.BUS_TEST_MESSAGE_SEND_SUCCESS : DomibusMessageCode.BUS_MESSAGE_SEND_SUCCESS,
+                                ProcessingType.PUSH,
+                                userMessage.getPartyInfo().getFromParty(), userMessage.getPartyInfo().getToParty());
+                    } else {
+                        getLog().businessError(BUS_MESSAGE_RECEIPT_RECEIVED_FAILED, null, ProcessingType.PUSH);
+                    }
+                }
+            };
+            beforeDispatchCall = false;
+            Future<?> future = mshDispatcher.dispatchAsync2(requestSoapMessage, receiverUrl, hasAttachments, securityProfileConfiguration, legConfiguration, messageExchangeConfiguration.getPmodeKey(), asyncHandler);
+
+        } catch (final SOAPFaultException soapFEx) {
+            getLog().error("A SOAP fault occurred when sending message with ID [{}]", messageId, soapFEx);
+            if (soapFEx.getCause() instanceof Fault && soapFEx.getCause().getCause() instanceof EbMS3Exception) {
+                reliabilityChecker.handleEbms3Exception((EbMS3Exception) soapFEx.getCause().getCause(), userMessage);
+            }
+            attempt.setError(soapFEx.getMessage());
+            attempt.setStatus(MessageAttemptStatus.ERROR);
+            reliabilityDTOBuilder.throwable(soapFEx);
+        } catch (final EbMS3Exception e) {
+            getLog().error("EbMS3 exception occurred when sending message with ID [{}]", messageId, e);
+            reliabilityChecker.handleEbms3Exception(e, userMessage);
+            attempt.setError(e.getMessage());
+            attempt.setStatus(MessageAttemptStatus.ERROR);
+            reliabilityDTOBuilder.throwable(e);
+        } catch (Throwable t) {
+            //NOSONAR: Catching Throwable is done on purpose in order to even catch out of memory exceptions in case large files are sent.
+            getLog().error("Error occurred when sending message with ID [{}]", messageId, t);
+            attempt.setError(t.getMessage());
+            attempt.setStatus(MessageAttemptStatus.ERROR);
+            reliabilityDTOBuilder.throwable(t);
+        } finally {
+            if (beforeDispatchCall) {
+                final Boolean isTestMessage = userMessage.isTestMessage();
+                if (isTestMessage) {
+                    String destinationParty = userMessage.getPartyInfo().getToParty();
+                    if (smartRetryService.isSmartRetryEnabledForParty(destinationParty)) {
+                        smartRetryService.updatePartyState(attempt.getStatus().name(), destinationParty);
+                    }
+                }
+                reliabilityDTOBuilder
+                        .reliabilityCheckStatus(reliabilityCheckResult)
+                        .requestRawXMLMessage(requestRawXMLMessage)
+                        .responseSoapMessage(responseSoapMessage)
+                        .responseResult(responseResult)
+                        .legConfiguration(legConfiguration)
+                        .attempt(attempt);
+
+                getLog().debug("Finally handle reliability");
+                reliabilityService.handleReliability(reliabilityDTOBuilder.build());
+                if (ReliabilityChecker.CheckResult.OK == reliabilityCheckResult) {
+                    getLog().businessInfo(BUS_MESSAGE_RECEIPT_RECEIVED_SUCCESS, ProcessingType.PUSH);
+                    getLog().businessInfo(isTestMessage ? DomibusMessageCode.BUS_TEST_MESSAGE_SEND_SUCCESS : DomibusMessageCode.BUS_MESSAGE_SEND_SUCCESS,
+                            ProcessingType.PUSH,
+                            userMessage.getPartyInfo().getFromParty(), userMessage.getPartyInfo().getToParty());
+                } else {
+                    getLog().businessError(BUS_MESSAGE_RECEIPT_RECEIVED_FAILED, null, ProcessingType.PUSH);
+                }
+            } else {
+                getLog().debug("The reliability handling will be done in the async handler after receiving the response or in case of timeout"); // TODO: check this!!
+            }
+        }
     }
 
     /**

@@ -26,7 +26,8 @@ public class AlertCommonConfigurationChangeListener implements DomibusPropertyCh
                 DOMIBUS_ALERT_MAIL_SENDING_ACTIVE,
                 DOMIBUS_ALERT_SENDER_EMAIL,
                 DOMIBUS_ALERT_RECEIVER_EMAIL,
-                DOMIBUS_ALERT_CLEANER_ALERT_LIFETIME);
+                DOMIBUS_ALERT_CLEANER_ALERT_LIFETIME,
+                DOMIBUS_ALERT_CLEANER_EVENT_LIFETIME);
     }
 
     @Override

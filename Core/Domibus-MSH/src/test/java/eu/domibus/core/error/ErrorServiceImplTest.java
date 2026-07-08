@@ -126,7 +126,7 @@ public class ErrorServiceImplTest {
         when(mshRoleDao.findByValue(MSHRole.RECEIVING)).thenReturn(mshRole);
         // errorLogEntryTruncateUtil.truncate is void — Mockito does nothing by default, no stub needed
 
-        errorService.createErrorLog(ebms3Messaging, MSHRole.RECEIVING, userMessage);
+        errorService.createErrorLog(ebms3Messaging, MSHRole.RECEIVING, userMessage, "msg-in-error");
 
         ArgumentCaptor<ErrorLogEntry> capturedEntryCaptor = ArgumentCaptor.forClass(ErrorLogEntry.class);
         verify(errorLogDao).create(capturedEntryCaptor.capture());

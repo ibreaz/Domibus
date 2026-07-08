@@ -40,6 +40,7 @@ public class TrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
 
     public static final String TEST_ENDPOINT_RESOURCE = "/ext/truststore";
     public static final String TEST_ENDPOINT_DOWNLOAD = TEST_ENDPOINT_RESOURCE + "/download";
+    public static final String TEST_ENDPOINT_ENTRIES = TEST_ENDPOINT_RESOURCE + "/entries";
     public static final String TEST_ENDPOINT_ADD = TEST_ENDPOINT_RESOURCE + "/entries";
     public static final String TEST_ENDPOINT_ADD_WITH_SECURITY_PROFILES = TEST_ENDPOINT_RESOURCE + "/certificates";
     public static final String TEST_ENDPOINT_DELETE = TEST_ENDPOINT_RESOURCE + "/entries/{alias}";
@@ -109,6 +110,19 @@ public class TrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
         // then
         String content = result.getResponse().getContentAsString();
         Assertions.assertNotNull(content);
+    }
+
+    @Test
+    public void getEntries() throws Exception {
+        //given
+        uploadTrustStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
+
+        //when
+        MvcResult result = getTrustStoreEntries(TEST_ENDPOINT_ENTRIES);
+
+        //then
+        String content = result.getResponse().getContentAsString();
+        MatcherAssert.assertThat(content, StringContains.containsString("blue_gw"));
     }
 
     @Test

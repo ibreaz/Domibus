@@ -66,6 +66,21 @@ public class TLSMshTrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
     }
 
     @Test
+    public void downloadTrustStoreContainsExpectedFilename() throws Exception {
+        //given
+        uploadTrustStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
+
+        //when
+        MvcResult result = downloadTrustStore(TEST_ENDPOINT_DOWNLOAD);
+
+        //then
+        String contentDisposition = result.getResponse().getHeader("Content-Disposition");
+        Assertions.assertNotNull(contentDisposition);
+        MatcherAssert.assertThat(contentDisposition, StringContains.containsString("attachment; filename=TLS.MSH.truststore"));
+        MatcherAssert.assertThat(contentDisposition, StringContains.containsString(".jks"));
+    }
+
+    @Test
     public void getEntries() throws Exception {
         //given
         uploadTrustStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
@@ -111,6 +126,28 @@ public class TLSMshTrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
         //then
         String content = result.getResponse().getContentAsString();
         Assertions.assertEquals("\"Certificate [red_gw] has been successfully added to the TLS truststore.\"", content);
+    }
+
+    @Test
+    public void addCertificateMissingAlias() throws Exception {
+        //given
+        uploadTrustStore("keystores/gateway_truststore2.jks", "gateway_truststore2.jks", TEST_ENDPOINT_RESOURCE);
+
+        MvcResult result;
+        try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream("keystores/red_gw.cer")) {
+            MockMultipartFile multiPartFile = getMultiPartFile("red_gw.cer", resourceAsStream);
+
+            result = mockMvc.perform(multipart(TEST_ENDPOINT_ADD)
+                            .file(multiPartFile)
+                            .param("alias", "")
+                            .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
+                            .with(csrfCookie()))
+                    .andExpect(status().is4xxClientError())
+                    .andReturn();
+        }
+
+        String content = result.getResponse().getContentAsString();
+        MatcherAssert.assertThat(content, StringContains.containsString("Please provide an alias for the certificate."));
     }
 
     @Test

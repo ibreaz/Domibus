@@ -193,6 +193,26 @@ public class DomibusPropertyProviderImpl implements DomibusPropertyProvider {
     }
 
     @Override
+    public void setBooleanProperty(Domain domain, String propertyName, Boolean propertyValue) throws DomibusPropertyException {
+        setProperty(domain, propertyName, getTypedPropertyValue(propertyValue));
+    }
+
+    @Override
+    public void setIntegerProperty(Domain domain, String propertyName, Integer propertyValue) throws DomibusPropertyException {
+        setProperty(domain, propertyName, getTypedPropertyValue(propertyValue));
+    }
+
+    @Override
+    public void setLongProperty(Domain domain, String propertyName, Long propertyValue) throws DomibusPropertyException {
+        setProperty(domain, propertyName, getTypedPropertyValue(propertyValue));
+    }
+
+    @Override
+    public void setDecimalProperty(Domain domain, String propertyName, Double propertyValue) throws DomibusPropertyException {
+        setProperty(domain, propertyName, getTypedPropertyValue(propertyValue));
+    }
+
+    @Override
     public void setProperty(String propertyName, String propertyValue) throws DomibusPropertyException {
         if (Strings.CS.equals(propertyValue, getProperty(propertyName))) {
             LOG.info("The property [{}] has already the value [{}] on domain [{}]; exiting.", propertyName, propertyValue, null);
@@ -205,8 +225,32 @@ public class DomibusPropertyProviderImpl implements DomibusPropertyProvider {
     }
 
     @Override
+    public void setBooleanProperty(String propertyName, Boolean propertyValue) throws DomibusPropertyException {
+        setProperty(propertyName, getTypedPropertyValue(propertyValue));
+    }
+
+    @Override
+    public void setIntegerProperty(String propertyName, Integer propertyValue) throws DomibusPropertyException {
+        setProperty(propertyName, getTypedPropertyValue(propertyValue));
+    }
+
+    @Override
+    public void setLongProperty(String propertyName, Long propertyValue) throws DomibusPropertyException {
+        setProperty(propertyName, getTypedPropertyValue(propertyValue));
+    }
+
+    @Override
+    public void setDecimalProperty(String propertyName, Double propertyValue) throws DomibusPropertyException {
+        setProperty(propertyName, getTypedPropertyValue(propertyValue));
+    }
+
+    @Override
     public void setProperty(Domain domain, String propertyName, String propertyValue) throws DomibusPropertyException {
         setProperty(domain, propertyName, propertyValue, true);
+    }
+
+    protected String getTypedPropertyValue(Object propertyValue) {
+        return propertyValue == null ? null : String.valueOf(propertyValue);
     }
 
     @Override

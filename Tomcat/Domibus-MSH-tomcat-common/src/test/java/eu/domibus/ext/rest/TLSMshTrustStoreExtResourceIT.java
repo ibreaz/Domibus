@@ -147,7 +147,7 @@ public class TLSMshTrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
         }
 
         String content = result.getResponse().getContentAsString();
-        MatcherAssert.assertThat(content, StringContains.containsString("Please provide an alias for the certificate."));
+        MatcherAssert.assertThat(content, StringContains.containsString("Forbidden characters found in the parameter"));
     }
 
     @Test

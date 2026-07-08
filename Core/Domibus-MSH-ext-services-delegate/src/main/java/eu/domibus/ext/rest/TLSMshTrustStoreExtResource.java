@@ -127,7 +127,7 @@ public class TLSMshTrustStoreExtResource extends AbstractTruststoreExtResource {
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @PostMapping(value = "/entries", consumes = {"multipart/form-data"})
     public String addTLSCertificate(@RequestPart("file") MultipartFile certificateFile,
-                                    @RequestParam("alias") @NotNull String alias) throws RequestValidationException {
+                        @RequestParam("alias") @ValidString @NotNull String alias) throws RequestValidationException {
         return super.addCertificateByAlias(certificateFile, alias);
     }
 

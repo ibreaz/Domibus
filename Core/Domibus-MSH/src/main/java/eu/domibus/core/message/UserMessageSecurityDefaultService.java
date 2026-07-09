@@ -4,6 +4,7 @@ import eu.domibus.api.message.UserMessageSecurityService;
 import eu.domibus.api.messaging.MessageNotFoundException;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.AuthUtils;
 import eu.domibus.api.security.AuthenticationException;
 import eu.domibus.api.security.OutOfScopeMessageAccessException;
@@ -11,10 +12,13 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.MessageConstants;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_AUTH_ORIGINAL_USER_MATCH_TYPE_AND_VALUE_ENABLED;
 
 /**
  * @author Cosmin Baciu
@@ -26,11 +30,18 @@ public class UserMessageSecurityDefaultService implements UserMessageSecuritySer
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(UserMessageSecurityDefaultService.class);
 
     protected final AuthUtils authUtils;
+    protected final DomibusPropertyProvider domibusPropertyProvider;
     protected final UserMessageServiceHelper userMessageServiceHelper;
     protected final UserMessageDao userMessageDao;
 
     public UserMessageSecurityDefaultService(AuthUtils authUtils, UserMessageServiceHelper userMessageServiceHelper, UserMessageDao userMessageDao) {
+        this(authUtils, null, userMessageServiceHelper, userMessageDao);
+    }
+
+    @Autowired
+    public UserMessageSecurityDefaultService(AuthUtils authUtils, DomibusPropertyProvider domibusPropertyProvider, UserMessageServiceHelper userMessageServiceHelper, UserMessageDao userMessageDao) {
         this.authUtils = authUtils;
+        this.domibusPropertyProvider = domibusPropertyProvider;
         this.userMessageServiceHelper = userMessageServiceHelper;
         this.userMessageDao = userMessageDao;
     }
@@ -75,9 +86,10 @@ public class UserMessageSecurityDefaultService implements UserMessageSecuritySer
         }
         LOG.trace("OriginalUser is [{}] not admin", authOriginalUser);
         /* check the message belongs to the authenticated user */
-        String originalUser = userMessageServiceHelper.getPropertyValue(userMessage, propertyName);
-        if (!StringUtils.equalsIgnoreCase(originalUser, authOriginalUser)) {
-            LOG.debug("Could not validate originalUser. User [{}] is trying to submit/access a message having the originalUser: [{}]", authOriginalUser, originalUser);
+        if (!matchesOriginalUser(userMessage, propertyName, authOriginalUser)) {
+            String originalUser = userMessageServiceHelper.getPropertyValue(userMessage, propertyName);
+            String originalUserType = userMessageServiceHelper.getPropertyType(userMessage, propertyName);
+            LOG.debug("Could not validate originalUser. User [{}] is trying to submit/access a message having the originalUser [{}] and type [{}]", authOriginalUser, originalUser, originalUserType);
             throw new OutOfScopeMessageAccessException("You are not allowed to handle this message [" + userMessage.getMessageId() + "].. You are authorized as [" + authOriginalUser + "]");
         }
     }
@@ -145,8 +157,7 @@ public class UserMessageSecurityDefaultService implements UserMessageSecuritySer
         /* check the message belongs to the authenticated user */
         boolean found = false;
         for (String propertyName : propertyNames) {
-            String originalUser = userMessageServiceHelper.getPropertyValue(userMessage, propertyName);
-            if (StringUtils.equalsIgnoreCase(originalUser, authOriginalUser)) {
+            if (matchesOriginalUser(userMessage, propertyName, authOriginalUser)) {
                 found = true;
                 break;
             }
@@ -156,5 +167,31 @@ public class UserMessageSecurityDefaultService implements UserMessageSecuritySer
             throw new OutOfScopeMessageAccessException("You are not allowed to handle this message [" + userMessage.getMessageId() + "]. You are authorized as [" + authOriginalUser + "]");
         }
         LOG.trace("Could validate originalUser for [{}]", authOriginalUser);
+    }
+
+    protected boolean matchesOriginalUser(UserMessage userMessage, String propertyName, String authOriginalUser) {
+        String propertyValue = userMessageServiceHelper.getPropertyValue(userMessage, propertyName);
+        String propertyType = userMessageServiceHelper.getPropertyType(userMessage, propertyName);
+        return matchesOriginalUser(propertyValue, propertyType, authOriginalUser);
+    }
+
+    protected boolean matchesOriginalUser(String propertyValue, String propertyType, String authOriginalUser) {
+        if (StringUtils.isBlank(authOriginalUser) || StringUtils.isBlank(propertyValue)) {
+            return false;
+        }
+
+        if (!isStrictOriginalUserMatchEnabled()) {
+            return StringUtils.equalsIgnoreCase(propertyValue, authOriginalUser);
+        }
+
+        if (StringUtils.isBlank(propertyType)) {
+            return StringUtils.equalsIgnoreCase(propertyValue, authOriginalUser);
+        }
+
+        return StringUtils.equalsIgnoreCase(propertyType + ":" + propertyValue, authOriginalUser);
+    }
+
+    protected boolean isStrictOriginalUserMatchEnabled() {
+        return domibusPropertyProvider != null && domibusPropertyProvider.getBooleanProperty(DOMIBUS_AUTH_ORIGINAL_USER_MATCH_TYPE_AND_VALUE_ENABLED);
     }
 }

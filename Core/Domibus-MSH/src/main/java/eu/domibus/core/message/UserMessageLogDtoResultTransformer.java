@@ -30,10 +30,16 @@ public class UserMessageLogDtoResultTransformer implements ResultTransformer {
 
         Object propValue = tuple[aliasToIndexMap.get(UserMessageLogDto.PROP_VALUE)];
         if (propValue != null) {
+            String propertyName = (String) tuple[aliasToIndexMap.get(UserMessageLogDto.PROP_NAME)];
             userMessageLogDto.getProperties().put(
-                    (String) tuple[aliasToIndexMap.get(UserMessageLogDto.PROP_NAME)],
+                    propertyName,
                     (String) propValue
             );
+
+            Integer propertyTypeIndex = aliasToIndexMap.get(UserMessageLogDto.PROP_TYPE);
+            if (propertyTypeIndex != null) {
+                userMessageLogDto.getTypes().put(propertyName, (String) tuple[propertyTypeIndex]);
+            }
         }
 
         return userMessageLogDto;

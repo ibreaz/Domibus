@@ -129,6 +129,7 @@ public interface DomibusPropertyMetadataManagerSPI {
     String DOMIBUS_SECURITY_TLS_GENERIC_SECURE_SOCKET_PROTOCOL = "domibus.security.tls.generic.secureSocketProtocol";
     String DOMIBUS_SECURITY_TLS_GENERIC_SUPPORTED_PROTOCOLS = "domibus.security.tls.generic.supportedProtocols";
     String DOMIBUS_AUTH_UNSECURE_LOGIN_ALLOWED = "domibus.auth.unsecureLoginAllowed";
+    String DOMIBUS_AUTH_ORIGINAL_USER_MATCH_TYPE_AND_VALUE_ENABLED = "domibus.auth.originalUser.matchTypeAndValue.enabled";
     String DOMIBUS_CONSOLE_LOGIN_MAXIMUM_ATTEMPT = "domibus.console.login.maximum.attempt";
     String DOMIBUS_CONSOLE_LOGIN_SUSPENSION_TIME = "domibus.console.login.suspension.time";
     String DOMIBUS_CERTIFICATE_REVOCATION_OFFSET = "domibus.certificate.revocation.offset";

@@ -4,6 +4,7 @@ import com.google.common.collect.Maps;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.model.ServiceEntity;
+import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.TsidUtil;
 import eu.domibus.core.dao.SingleValueDictionaryDao;
 import eu.domibus.core.message.dictionary.*;
@@ -18,6 +19,7 @@ import java.time.ZonedDateTime;
 import java.util.*;
 import java.util.stream.Stream;
 
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_AUTH_ORIGINAL_USER_MATCH_TYPE_AND_VALUE_ENABLED;
 import static eu.domibus.web.rest.MessageLogResource.*;
 
 /**
@@ -91,6 +93,9 @@ public abstract class MessageLogInfoFilter {
 
     @Autowired
     private ActionDao actionDao;
+
+    @Autowired
+    private DomibusPropertyProvider domibusPropertyProvider;
 
     public MessageLogInfoFilter() {
         parameterExtractors.put(MIN_ENTITY_ID, (filter) -> handleMinEntityId(filter));
@@ -196,11 +201,7 @@ public abstract class MessageLogInfoFilter {
 
         if (ROLE_USER_OWNERSHIP.equals(filter.getKey())) {
             setSeparator(query, result);
-            result.append("(")
-                    .append(PROPS_FROM_VALUE).append(" = :").append(ROLE_USER_OWNERSHIP)
-                    .append(" or ")
-                    .append(PROPS_TO_VALUE).append(" = :").append(ROLE_USER_OWNERSHIP)
-                    .append(")");
+            result.append(getRoleUserOwnershipExpression());
             return;
         }
 
@@ -242,6 +243,21 @@ public abstract class MessageLogInfoFilter {
         } else {
             result.append(" where ");
         }
+    }
+
+    private String getRoleUserOwnershipExpression() {
+        if (!isStrictOriginalUserMatchEnabled()) {
+            return "(" + PROPS_FROM_VALUE + " = :" + ROLE_USER_OWNERSHIP + " or " + PROPS_TO_VALUE + " = :" + ROLE_USER_OWNERSHIP + ")";
+        }
+
+        return "(((propsFrom.type is not null and propsFrom.type <> '') and concat(concat(propsFrom.type, ':'), propsFrom.value) = :" + ROLE_USER_OWNERSHIP + ")"
+                + " or ((propsFrom.type is null or propsFrom.type = '') and propsFrom.value = :" + ROLE_USER_OWNERSHIP + ")"
+                + " or ((propsTo.type is not null and propsTo.type <> '') and concat(concat(propsTo.type, ':'), propsTo.value) = :" + ROLE_USER_OWNERSHIP + ")"
+                + " or ((propsTo.type is null or propsTo.type = '') and propsTo.value = :" + ROLE_USER_OWNERSHIP + "))";
+    }
+
+    private boolean isStrictOriginalUserMatchEnabled() {
+        return domibusPropertyProvider != null && domibusPropertyProvider.getBooleanProperty(DOMIBUS_AUTH_ORIGINAL_USER_MATCH_TYPE_AND_VALUE_ENABLED);
     }
 
     public <E> TypedQuery<E> applyParameters(TypedQuery<E> query, Map<String, Object> filters) {
@@ -523,8 +539,8 @@ public abstract class MessageLogInfoFilter {
 
         String messageCriteria = " 1=1 ";
         mappings.put("message", Arrays.asList(messageCriteria));
-        mappings.put("propsFrom", Arrays.asList(messageCriteria, "and propsFrom.name = 'originalSender' "));
-        mappings.put("propsTo", Arrays.asList(messageCriteria, "and propsTo.name = 'finalRecipient' "));
+        mappings.put("propsFrom", Arrays.asList(messageCriteria, "and propsFrom.name = '" + ORIGINAL_SENDER + "' "));
+        mappings.put("propsTo", Arrays.asList(messageCriteria, "and propsTo.name = '" + FINAL_RECIPIENT + "' "));
 
         return mappings;
     }

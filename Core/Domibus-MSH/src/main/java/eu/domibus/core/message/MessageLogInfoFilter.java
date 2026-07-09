@@ -247,13 +247,26 @@ public abstract class MessageLogInfoFilter {
 
     private String getRoleUserOwnershipExpression() {
         if (!isStrictOriginalUserMatchEnabled()) {
-            return "(" + PROPS_FROM_VALUE + " = :" + ROLE_USER_OWNERSHIP + " or " + PROPS_TO_VALUE + " = :" + ROLE_USER_OWNERSHIP + ")";
+            return getLegacyRoleUserOwnershipExpression();
         }
 
-        return "(((propsFrom.type is not null and propsFrom.type <> '') and concat(concat(propsFrom.type, ':'), propsFrom.value) = :" + ROLE_USER_OWNERSHIP + ")"
-                + " or ((propsFrom.type is null or propsFrom.type = '') and propsFrom.value = :" + ROLE_USER_OWNERSHIP + ")"
-                + " or ((propsTo.type is not null and propsTo.type <> '') and concat(concat(propsTo.type, ':'), propsTo.value) = :" + ROLE_USER_OWNERSHIP + ")"
-                + " or ((propsTo.type is null or propsTo.type = '') and propsTo.value = :" + ROLE_USER_OWNERSHIP + "))";
+        return getStrictRoleUserOwnershipExpression();
+    }
+
+    private String getLegacyRoleUserOwnershipExpression() {
+        return "(" + PROPS_FROM_VALUE + " = :" + ROLE_USER_OWNERSHIP + " or " + PROPS_TO_VALUE + " = :" + ROLE_USER_OWNERSHIP + ")";
+    }
+
+    private String getStrictRoleUserOwnershipExpression() {
+        return "(" + buildStrictOriginalUserMatch("propsFrom")
+                + " or " + buildStrictOriginalUserMatch("propsTo") + ")";
+    }
+
+    private String buildStrictOriginalUserMatch(String propertyAlias) {
+        return "(((" + propertyAlias + ".type is not null and " + propertyAlias + ".type <> '') and concat(concat("
+                + propertyAlias + ".type, ':'), " + propertyAlias + ".value) = :" + ROLE_USER_OWNERSHIP + ")"
+                + " or ((" + propertyAlias + ".type is null or " + propertyAlias + ".type = '') and " + propertyAlias
+                + ".value = :" + ROLE_USER_OWNERSHIP + "))";
     }
 
     private boolean isStrictOriginalUserMatchEnabled() {

@@ -177,18 +177,26 @@ public class UserMessageSecurityDefaultService implements UserMessageSecuritySer
 
     protected boolean matchesOriginalUser(String propertyValue, String propertyType, String authOriginalUser) {
         if (StringUtils.isBlank(authOriginalUser) || StringUtils.isBlank(propertyValue)) {
+            LOG.debug("Original user match skipped because authOriginalUser [{}] or propertyValue [{}] is blank", authOriginalUser, propertyValue);
             return false;
         }
 
         if (!isStrictOriginalUserMatchEnabled()) {
-            return StringUtils.equalsIgnoreCase(propertyValue, authOriginalUser);
+            boolean matches = StringUtils.equalsIgnoreCase(propertyValue, authOriginalUser);
+            LOG.debug("Original user match evaluated in legacy mode for value [{}]: [{}]", propertyValue, matches);
+            return matches;
         }
 
         if (StringUtils.isBlank(propertyType)) {
-            return StringUtils.equalsIgnoreCase(propertyValue, authOriginalUser);
+            boolean matches = StringUtils.equalsIgnoreCase(propertyValue, authOriginalUser);
+            LOG.debug("Original user match evaluated in strict mode with blank property type for value [{}]: [{}]", propertyValue, matches);
+            return matches;
         }
 
-        return StringUtils.equalsIgnoreCase(propertyType + ":" + propertyValue, authOriginalUser);
+        String typedPropertyValue = propertyType + ":" + propertyValue;
+        boolean matches = StringUtils.equalsIgnoreCase(typedPropertyValue, authOriginalUser);
+        LOG.debug("Original user match evaluated in strict mode for typed value [{}]: [{}]", typedPropertyValue, matches);
+        return matches;
     }
 
     protected boolean isStrictOriginalUserMatchEnabled() {

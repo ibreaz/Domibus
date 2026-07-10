@@ -3,6 +3,7 @@ package eu.domibus.core.alerts.service;
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.alerts.AlertLevel;
 import eu.domibus.api.multitenancy.Domain;
+import eu.domibus.core.alerts.configuration.global.CommonConfigurationManager;
 import eu.domibus.core.alerts.dao.AlertDao;
 import eu.domibus.core.alerts.model.common.AlertStatus;
 import eu.domibus.core.alerts.model.common.AlertType;
@@ -22,11 +23,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import java.util.Collections;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.Set;
 
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_ALERT_MAIL_SENDING_ACTIVE;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_ALERT_RECEIVER_EMAIL;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_ALERT_SENDER_EMAIL;
 import static org.mockito.ArgumentMatchers.any;
@@ -40,12 +41,17 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
  * The {@link EmailDefaultService} is mocked at runtime (swapped into the {@link AlertMethodEmail} bean) rather than
  * through a nested {@code @Configuration} bean: the latter would be picked up by the {@code eu.domibus} component scan
  * and would replace the real {@link EmailDefaultService} in every test context. For the same reason no
- * {@code @TestPropertySource} is used here, so this test keeps sharing the common integration test application context.
+ * {@code @TestPropertySource} is used here, so this test keeps sharing the common integration test application context;
+ * the alert mail properties are set at runtime instead and the created data is removed in {@link #cleanup()} so it does
+ * not leak into other tests sharing the same database.
  */
 public class AlertMethodEmailTestIT extends AbstractTomcatTestIT {
 
     @Autowired
     private AlertMethodEmail alertMethodEmail;
+
+    @Autowired
+    private CommonConfigurationManager commonConfigurationManager;
 
     @Autowired
     private AlertDao alertDao;
@@ -61,6 +67,9 @@ public class AlertMethodEmailTestIT extends AbstractTomcatTestIT {
 
     private User persistedUser;
 
+    private UserRole persistedUserRole;
+
+    private String prevMailSendingActive;
     private String prevSenderEmail;
     private String prevReceiverEmail;
 
@@ -71,17 +80,23 @@ public class AlertMethodEmailTestIT extends AbstractTomcatTestIT {
         ReflectionTestUtils.setField(target, "emailService", emailService);
 
         Domain currentDomain = domainContextProvider.getCurrentDomain();
+        prevMailSendingActive = domibusPropertyProvider.getProperty(currentDomain, DOMIBUS_ALERT_MAIL_SENDING_ACTIVE);
         prevSenderEmail = domibusPropertyProvider.getProperty(currentDomain, DOMIBUS_ALERT_SENDER_EMAIL);
         prevReceiverEmail = domibusPropertyProvider.getProperty(currentDomain, DOMIBUS_ALERT_RECEIVER_EMAIL);
+        domibusPropertyProvider.setProperty(currentDomain, DOMIBUS_ALERT_MAIL_SENDING_ACTIVE, "true");
         domibusPropertyProvider.setProperty(currentDomain, DOMIBUS_ALERT_SENDER_EMAIL, "office@domibus.eu");
         domibusPropertyProvider.setProperty(currentDomain, DOMIBUS_ALERT_RECEIVER_EMAIL, "peppol@peppol.eu");
+        commonConfigurationManager.reset();
     }
 
     @AfterEach
     public void cleanup() {
         Domain currentDomain = domainContextProvider.getCurrentDomain();
+        domibusPropertyProvider.setProperty(currentDomain, DOMIBUS_ALERT_MAIL_SENDING_ACTIVE,
+                prevMailSendingActive != null ? prevMailSendingActive : "false");
         domibusPropertyProvider.setProperty(currentDomain, DOMIBUS_ALERT_SENDER_EMAIL, prevSenderEmail);
         domibusPropertyProvider.setProperty(currentDomain, DOMIBUS_ALERT_RECEIVER_EMAIL, prevReceiverEmail);
+        commonConfigurationManager.reset();
 
         AlertMethodEmail target = AopTestUtils.getUltimateTargetObject(alertMethodEmail);
         ReflectionTestUtils.setField(target, "emailService", originalEmailService);
@@ -91,9 +106,23 @@ public class AlertMethodEmailTestIT extends AbstractTomcatTestIT {
             alertDao.delete(persistedAlert);
             persistedAlert = null;
         }
+        // hard-delete the user and its role (userDao.delete only performs a soft delete) so they do not
+        // pollute the shared database for the other integration tests
         if (persistedUser != null) {
-            executeInTransaction(() -> userDao.delete(Collections.singletonList(persistedUser)));
+            executeInTransaction(() -> {
+                User managedUser = em.find(User.class, persistedUser.getEntityId());
+                if (managedUser != null) {
+                    em.remove(managedUser);
+                }
+                if (persistedUserRole != null) {
+                    UserRole managedRole = em.find(UserRole.class, persistedUserRole.getEntityId());
+                    if (managedRole != null) {
+                        em.remove(managedRole);
+                    }
+                }
+            });
             persistedUser = null;
+            persistedUserRole = null;
         }
     }
 
@@ -167,6 +196,7 @@ public class AlertMethodEmailTestIT extends AbstractTomcatTestIT {
         user.setPassword("test");
         UserRole userRole = new UserRole("ROLE_USER_" + name);
         executeInTransaction(() -> em.persist(userRole));
+        persistedUserRole = userRole;
         user.addRole(userRole);
         user.setEmail(email);
         user.setActive(true);

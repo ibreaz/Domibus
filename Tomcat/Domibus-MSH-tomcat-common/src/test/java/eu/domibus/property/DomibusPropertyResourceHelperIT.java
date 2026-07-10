@@ -389,8 +389,8 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
         authWithSuper();
 
         DomibusProperty result = configurationPropertyResourceHelper.getProperty(DOMIBUS_PROXY_HTTP_PORT);
-        Assertions.assertEquals(StringUtils.EMPTY, result.getValue());
-        Assertions.assertEquals(StringUtils.EMPTY, result.getUsedValue());
+        Assertions.assertNull(result.getValue());
+        Assertions.assertNull(result.getUsedValue());
     }
 
     private void assertDispatcherPriorityRuleProperties(List<String> ruleNames, Map<String, String> expectedValues) {

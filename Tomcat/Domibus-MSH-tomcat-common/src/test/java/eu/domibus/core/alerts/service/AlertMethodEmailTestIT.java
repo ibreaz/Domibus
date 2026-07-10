@@ -19,9 +19,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.util.AopTestUtils;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Collections;
 import java.util.Date;
@@ -37,28 +36,26 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 
-@TestPropertySource(properties = "domibus.alert.mail.sending.active=true")
+/**
+ * The {@link EmailDefaultService} is mocked at runtime (swapped into the {@link AlertMethodEmail} bean) rather than
+ * through a nested {@code @Configuration} bean: the latter would be picked up by the {@code eu.domibus} component scan
+ * and would replace the real {@link EmailDefaultService} in every test context. For the same reason no
+ * {@code @TestPropertySource} is used here, so this test keeps sharing the common integration test application context.
+ */
 public class AlertMethodEmailTestIT extends AbstractTomcatTestIT {
-
-    @Configuration
-    static class ContextConfiguration {
-        @Bean
-        public EmailDefaultService emailDefaultService() {
-            return Mockito.mock(EmailDefaultService.class);
-        }
-    }
 
     @Autowired
     private AlertMethodEmail alertMethodEmail;
-
-    @Autowired
-    private EmailDefaultService emailService;
 
     @Autowired
     private AlertDao alertDao;
 
     @Autowired
     private UserDao userDao;
+
+    private final EmailDefaultService emailService = Mockito.mock(EmailDefaultService.class);
+
+    private EmailDefaultService originalEmailService;
 
     private eu.domibus.core.alerts.model.persist.Alert persistedAlert;
 
@@ -69,6 +66,10 @@ public class AlertMethodEmailTestIT extends AbstractTomcatTestIT {
 
     @BeforeEach
     public void setUpAlertMailProperties() {
+        AlertMethodEmail target = AopTestUtils.getUltimateTargetObject(alertMethodEmail);
+        originalEmailService = (EmailDefaultService) ReflectionTestUtils.getField(target, "emailService");
+        ReflectionTestUtils.setField(target, "emailService", emailService);
+
         Domain currentDomain = domainContextProvider.getCurrentDomain();
         prevSenderEmail = domibusPropertyProvider.getProperty(currentDomain, DOMIBUS_ALERT_SENDER_EMAIL);
         prevReceiverEmail = domibusPropertyProvider.getProperty(currentDomain, DOMIBUS_ALERT_RECEIVER_EMAIL);
@@ -82,7 +83,10 @@ public class AlertMethodEmailTestIT extends AbstractTomcatTestIT {
         domibusPropertyProvider.setProperty(currentDomain, DOMIBUS_ALERT_SENDER_EMAIL, prevSenderEmail);
         domibusPropertyProvider.setProperty(currentDomain, DOMIBUS_ALERT_RECEIVER_EMAIL, prevReceiverEmail);
 
+        AlertMethodEmail target = AopTestUtils.getUltimateTargetObject(alertMethodEmail);
+        ReflectionTestUtils.setField(target, "emailService", originalEmailService);
         Mockito.reset(emailService);
+
         if (persistedAlert != null) {
             alertDao.delete(persistedAlert);
             persistedAlert = null;

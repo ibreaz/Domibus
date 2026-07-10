@@ -93,7 +93,7 @@ public class RePushFailedMessagesIT extends AbstractWSPluginTestIT {
     @Test
     public void testDisableDomain() {
         try {
-            wsPluginPropertyManager.setKnownPropertyValue(DOMAIN_ENABLED, "false");
+            wsPluginPropertyManager.setKnownBooleanPropertyValue(DOMAIN_ENABLED, false);
             Assertions.fail();
         } catch (DomibusPropertyException ex) {
             Assertions.assertEquals("Cannot disable the plugin [backendWSPlugin] on domain [default] because there won't remain any enabled plugins.",

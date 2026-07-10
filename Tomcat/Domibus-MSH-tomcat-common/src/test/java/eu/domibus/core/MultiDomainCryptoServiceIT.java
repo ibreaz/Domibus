@@ -6,6 +6,7 @@ import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.pki.CertificateEntry;
 import eu.domibus.api.pki.KeyStoreContentInfo;
 import eu.domibus.api.pki.KeystorePersistenceInfo;
+import eu.domibus.api.property.encryption.PasswordEncryptionService;
 import eu.domibus.api.security.TrustStoreEntry;
 import eu.domibus.core.crypto.spi.CryptoSpiException;
 import eu.domibus.logging.DomibusLogger;
@@ -14,6 +15,7 @@ import org.apache.commons.collections.EnumerationUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import eu.domibus.test.common.PKIUtil;
 import org.apache.commons.lang3.time.DateUtils;
 
@@ -47,6 +49,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 public class MultiDomainCryptoServiceIT extends MultiDomainCryptoServiceBase {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(MultiDomainCryptoServiceIT.class);
+
+    @Autowired
+    PasswordEncryptionService passwordEncryptionService;
 
     @BeforeEach
     public void initializeTest() {
@@ -181,6 +186,32 @@ public class MultiDomainCryptoServiceIT extends MultiDomainCryptoServiceBase {
             Assertions.assertEquals(2, trustStoreEntries.size());
         } finally {
             domibusPropertyProvider.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, initialPassword);
+        }
+    }
+
+    @Test
+    public void getTrustStoreEntriesWithEncryptedTruststorePassword() {
+        String initialPassword = domibusPropertyProvider.getProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD);
+        String initialEncryptionActive = domibusPropertyProvider.getProperty(domain, DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE);
+
+        try {
+            propertyProviderDispatcher.setInternalOrExternalProperty(domain, DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE, "true", true);
+
+            String encryptedPassword = passwordEncryptionService.encryptProperty(domain,
+                    DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, initialPassword).getFormattedBase64EncryptedValue();
+            propertyProviderDispatcher.setInternalOrExternalProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, encryptedPassword, true);
+
+            List<TrustStoreEntry> trustStoreEntries = multiDomainCryptoService.getTrustStoreEntries(DomainService.DEFAULT_DOMAIN);
+
+            KeystorePersistenceInfo trustPersistInfo = keystorePersistenceService.getTrustStorePersistenceInfo();
+            List<TrustStoreEntry> trustStoreEntries2 = certificateService.getStoreEntries(trustPersistInfo);
+
+            Assertions.assertEquals(trustStoreEntries2.size(), trustStoreEntries.size());
+            Assertions.assertEquals(trustStoreEntries2.get(0), trustStoreEntries.get(0));
+            Assertions.assertEquals(2, trustStoreEntries.size());
+        } finally {
+            domibusPropertyProvider.setProperty(domain, DOMIBUS_SECURITY_TRUSTSTORE_PASSWORD, initialPassword);
+            propertyProviderDispatcher.setInternalOrExternalProperty(domain, DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE, initialEncryptionActive, true);
         }
     }
 

@@ -1,5 +1,6 @@
 package eu.domibus.plugin;
 
+import eu.domibus.api.diagnostics.VersionInfo;
 import eu.domibus.common.*;
 import eu.domibus.ext.domain.DomainDTO;
 import eu.domibus.ext.exceptions.DomibusErrorCode;
@@ -39,6 +40,9 @@ public abstract class AbstractBackendConnector<U, T> implements BackendConnector
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(AbstractBackendConnector.class);
 
+    @Autowired
+    protected BackendConnectorVersionService backendConnectorVersionService;
+
     protected final String name;
     protected List<NotificationType> requiredNotifications;
 
@@ -66,6 +70,11 @@ public abstract class AbstractBackendConnector<U, T> implements BackendConnector
 
     public AbstractBackendConnector(final String name) {
         this.name = name;
+    }
+
+    @Override
+    public VersionInfo getVersionInfo() {
+        return backendConnectorVersionService.getVersionInfo(getClass(), getName());
     }
 
     @Override
@@ -386,13 +395,13 @@ public abstract class AbstractBackendConnector<U, T> implements BackendConnector
         String domainEnabledPropertyName = getDomainEnabledPropertyName();
         if (propertyManager != null) {
             LOG.info("Calling plugin [{}] property manager: setting property [{}]=[{}] to enabled or disable plugin.", pluginName, domainEnabledPropertyName, enabled);
-            propertyManager.setKnownPropertyValue(domainEnabledPropertyName, BooleanUtils.toStringTrueFalse(enabled));
+            propertyManager.setKnownBooleanPropertyValue(domainEnabledPropertyName, enabled);
             return;
         }
         // fallback to the domibus property provider delegate
         DomainDTO domain = domainExtService.getDomain(domainCode);
         LOG.info("Calling domibus [{}] property manager: setting property [{}]=[{}] to enabled or disable plugin.", pluginName, domainEnabledPropertyName, enabled);
-        domibusPropertyExtService.setProperty(domain, domainEnabledPropertyName, BooleanUtils.toStringTrueFalse(enabled), true);
+        domibusPropertyExtService.setBooleanProperty(domain, domainEnabledPropertyName, enabled, true);
     }
 
     public void checkEnabled() {

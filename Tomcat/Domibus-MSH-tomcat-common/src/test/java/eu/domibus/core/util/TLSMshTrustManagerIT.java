@@ -46,11 +46,11 @@ class TLSMshTrustManagerIT extends AbstractTomcatTestIT {
             Assertions.assertTrue(allAcceptedIssuers.length > 1);
 
 
-            domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_USE_CACERTS, "false");
+            domibusPropertyProvider.setBooleanProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_USE_CACERTS, false);
             X509Certificate[] tlsTruststoreAcceptedIssuers = tlsMshTrustManager.getAcceptedIssuers();
             Assertions.assertEquals(1, tlsTruststoreAcceptedIssuers.length);
         } finally {
-            domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_USE_CACERTS, "true");
+            domibusPropertyProvider.setBooleanProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_USE_CACERTS, true);
             domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_LOCATION, initialTruststoreLocation);
             domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_TYPE, initialTruststoreType);
             domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_PASSWORD, initialTruststorePassword);

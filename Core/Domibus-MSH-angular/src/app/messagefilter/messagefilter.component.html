@@ -29,7 +29,7 @@
       (select)='onSelect($event)'
       (activate)="onActivate($event)"
       id="pageGridId" style="width: 100%; height: 100%;">
-      <ngx-datatable-column name="Plugin" prop="backendName" [sortable]="false">
+      <ngx-datatable-column name="Plugin" prop="displayBackendName" [sortable]="false">
         <ng-template ngx-datatable-cell-template let-value="value" let-row="row">
               <span class="justified, clickable" style="word-wrap: break-word" id="pluginRow{{rows.indexOf(row)}}_id">
                 {{value}}

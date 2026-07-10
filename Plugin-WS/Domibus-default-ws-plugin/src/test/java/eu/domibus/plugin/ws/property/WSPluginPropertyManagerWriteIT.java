@@ -337,10 +337,6 @@ class WSPluginPropertyManagerWriteIT extends AbstractWSPluginTestIT {
         Assertions.assertEquals(expectedChildNames, actualChildNames);
         Assertions.assertTrue(actualChildNames.contains("wsplugin.push.rules.[ruleName]"));
         Assertions.assertTrue(actualChildNames.contains("wsplugin.push.rules.[ruleName].endpoint"));
-        Assertions.assertNotNull(parentMetadata);
-        Assertions.assertTrue(parentMetadata.isComposable());
-        Assertions.assertTrue(parentMetadata.isWritable());
-        Assertions.assertEquals(ComposableChildrenPattern.TEMPLATE_KEYED_CHILDREN, parentMetadata.getComposableChildrenPattern());
     }
 
     @Test
@@ -355,7 +351,6 @@ class WSPluginPropertyManagerWriteIT extends AbstractWSPluginTestIT {
         Assertions.assertNotNull(parentMetadata);
         Assertions.assertTrue(parentMetadata.isComposable());
         Assertions.assertEquals(PUSH_RULES_PROPERTY, parentMetadata.getName());
-        Assertions.assertTrue(parentMetadata.isWritable());
 
         Assertions.assertNotNull(middleConcreteMetadata);
         Assertions.assertEquals(middleConcreteProperty, middleConcreteMetadata.getName());

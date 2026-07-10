@@ -13,6 +13,8 @@ public class SpanAttributes {
     /** Message identifier of the user message flowing through the pipeline. */
     public static final String MESSAGE_ID = "message.id";
 
+    public static final String CORRELATION_ID = "correlation.id";
+
     /** AS4 message identifier returned after submission (distinct from {@link #MESSAGE_ID}). */
     public static final String MESSAGE_ID_AS4 = "message.id.as4";
 

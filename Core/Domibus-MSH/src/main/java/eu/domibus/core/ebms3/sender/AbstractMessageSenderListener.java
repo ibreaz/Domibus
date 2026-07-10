@@ -10,6 +10,7 @@ import eu.domibus.core.util.DateUtilImpl;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.MDCKey;
 import eu.domibus.messaging.MessageConstants;
+import eu.domibus.telemetry.Spans;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.trace.Span;
@@ -69,6 +70,7 @@ public abstract class AbstractMessageSenderListener implements MessageListener {
                 exampleSpan.setAttribute(SpanAttributes.MESSAGE_ID, messageId)
                             .setAttribute(SpanAttributes.MESSAGE_ENTITY_ID, messageEntityId)
                             .setAttribute(SpanAttributes.DOMAIN_CODE, domainCode);
+                Spans.stampCorrelationId(exampleSpan, message.getStringProperty(MessageConstants.REF_TO_MESSAGE_ID));
             } catch (final NumberFormatException nfe) {
                 getLogger().trace("Error getting message properties", nfe);
                 //This is ok, no delay has been set

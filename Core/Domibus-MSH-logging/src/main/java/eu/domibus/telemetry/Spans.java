@@ -40,6 +40,10 @@ public final class Spans {
         return MDC.get(DomibusLogger.MDC_PROPERTY_PREFIX + key);
     }
 
+    public static void stampCorrelationId(Span span, String correlationId) {
+        setIfNotBlank(span, SpanAttributes.CORRELATION_ID, correlationId);
+    }
+
     @FunctionalInterface
     public interface ThrowingSupplier<T> {
         T get() throws Exception;

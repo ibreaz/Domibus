@@ -308,7 +308,11 @@ public class UserMessageDefaultService implements UserMessageService {
 
 
     public void scheduleSending(UserMessage userMessage, UserMessageLog userMessageLog) {
-        scheduleSending(userMessage, userMessageLog, getDispatchMessageCreator(userMessage.getMessageId(), userMessage.getEntityId()).createMessage());
+        scheduleSending(userMessage, userMessageLog, getDispatchMessageCreator(userMessage).createMessage());
+    }
+
+    protected DispatchMessageCreator getDispatchMessageCreator(UserMessage userMessage) {
+        return new DispatchMessageCreator(userMessage.getMessageId(), userMessage.getEntityId(), userMessage.getRefToMessageId());
     }
 
     protected DispatchMessageCreator getDispatchMessageCreator(String userMessageId, long userMessageEntityId) {

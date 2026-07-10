@@ -268,6 +268,7 @@ public class JMSManagerImpl implements JMSManager {
     protected void sendMessageToDestination(JmsMessage message, Destination destination, InternalJmsMessage.MessageType messageType) {
         Spans.runInSpan(SEND_MESSAGE_TO_QUEUE_FOUR, SpanKind.PRODUCER, () -> {
             Span.current().setAttribute(SpanAttributes.DESTINATION, destination.toString());
+            Spans.stampCorrelationId(Span.current(), message.getStringProperty(MessageConstants.REF_TO_MESSAGE_ID));
             InternalJmsMessage internalJmsMessage = getInternalJmsMessage(message, messageType);
             internalJmsManager.sendMessage(internalJmsMessage, destination);
         });

@@ -129,6 +129,7 @@ public class JMSPluginImpl extends AbstractBackendConnector<MapMessage, MapMessa
         Spans.runInSpan(SpanNames.JMS_PLUGIN_RECEIVE_MESSAGE, SpanKind.CONSUMER, () -> {
             final Span transaction = Span.current();
             try {
+                Spans.stampCorrelationId(transaction, map.getStringProperty(REF_TO_MESSAGE_ID));
                 checkEnabled();
 
                 String messageID = map.getStringProperty(MESSAGE_ID);
@@ -222,6 +223,7 @@ public class JMSPluginImpl extends AbstractBackendConnector<MapMessage, MapMessa
         checkEnabled();
 
         final String messageId = event.getMessageId();
+        Spans.stampCorrelationId(Span.current(), messageId);
         final Long messageEntityId = event.getMessageEntityId();
         final String conversationId = event.getProps().get(MessageConstants.CONVERSATION_ID);
         LOG.putMDC(DomibusLogger.MDC_CONVERSATION_ID, conversationId);

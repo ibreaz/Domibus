@@ -37,6 +37,7 @@ import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import org.apache.cxf.phase.PhaseInterceptorChain;
 import org.apache.cxf.transport.http.AbstractHTTPDestination;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import javax.annotation.Resource;
@@ -47,6 +48,8 @@ import javax.xml.soap.SOAPMessage;
 import javax.xml.ws.*;
 import javax.xml.ws.handler.MessageContext;
 import javax.xml.ws.soap.SOAPBinding;
+
+import static eu.domibus.logging.DomibusLogger.MDC_MESSAGE_ID;
 
 
 /**
@@ -139,6 +142,7 @@ public class MSHWebservice implements Provider<SOAPMessage> {
             return soapMessage;
         } finally {
             Spans.stampContext(exampleSpan);
+            Spans.stampCorrelationId(exampleSpan, MDC.get(DomibusLogger.MDC_PROPERTY_PREFIX + MDC_MESSAGE_ID));
             exampleSpan.end();
         }
     }

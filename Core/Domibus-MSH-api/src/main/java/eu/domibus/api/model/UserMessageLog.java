@@ -53,17 +53,17 @@ import java.util.Date;
                         "    (:ORIGINAL_USER is null)                                                                 " +
                         "    OR (                                                                                     " +
                         "         (p.name = 'finalRecipient' and (                                                             " +
-                        "             (:STRICT_ORIGINAL_USER_MATCH = false and p.value = :ORIGINAL_USER)              " +
+                        "             (:STRICT_ORIGINAL_USER_MATCH = false and lower(p.value) = lower(:ORIGINAL_USER))              " +
                         "             or (:STRICT_ORIGINAL_USER_MATCH = true and (                                   " +
-                        "                 ((p.type is not null and p.type <> '') and concat(concat(p.type, ':'), p.value) = :ORIGINAL_USER) " +
-                        "                 or ((p.type is null or p.type = '') and p.value = :ORIGINAL_USER)           " +
+                        "                 ((p.type is not null and p.type <> '') and lower(concat(concat(p.type, ':'), p.value)) = lower(:ORIGINAL_USER)) " +
+                        "                 or ((p.type is null or p.type = '') and lower(p.value) = lower(:ORIGINAL_USER))           " +
                         "             ))                                                                              " +
                         "         ))                                                                                  " +
                         "         OR (p.name = 'originalSender' and (                                                          " +
-                        "             (:STRICT_ORIGINAL_USER_MATCH = false and p.value = :ORIGINAL_USER)              " +
+                        "             (:STRICT_ORIGINAL_USER_MATCH = false and lower(p.value) = lower(:ORIGINAL_USER))              " +
                         "             or (:STRICT_ORIGINAL_USER_MATCH = true and (                                   " +
-                        "                 ((p.type is not null and p.type <> '') and concat(concat(p.type, ':'), p.value) = :ORIGINAL_USER) " +
-                        "                 or ((p.type is null or p.type = '') and p.value = :ORIGINAL_USER)           " +
+                        "                 ((p.type is not null and p.type <> '') and lower(concat(concat(p.type, ':'), p.value)) = lower(:ORIGINAL_USER)) " +
+                        "                 or ((p.type is null or p.type = '') and lower(p.value) = lower(:ORIGINAL_USER))           " +
                         "             ))                                                                              " +
                         "         ))                                                                                  " +
                         "        )                                                                                    " +
@@ -81,17 +81,17 @@ import java.util.Date;
                         "    (:ORIGINAL_USER is null)                                                                 " +
                         "    OR (                                                                                     " +
                         "         (p.name = 'finalRecipient' and (                                                             " +
-                        "             (:STRICT_ORIGINAL_USER_MATCH = false and p.value = :ORIGINAL_USER)              " +
+                        "             (:STRICT_ORIGINAL_USER_MATCH = false and lower(p.value) = lower(:ORIGINAL_USER))              " +
                         "             or (:STRICT_ORIGINAL_USER_MATCH = true and (                                   " +
-                        "                 ((p.type is not null and p.type <> '') and concat(concat(p.type, ':'), p.value) = :ORIGINAL_USER) " +
-                        "                 or ((p.type is null or p.type = '') and p.value = :ORIGINAL_USER)           " +
+                        "                 ((p.type is not null and p.type <> '') and lower(concat(concat(p.type, ':'), p.value)) = lower(:ORIGINAL_USER)) " +
+                        "                 or ((p.type is null or p.type = '') and lower(p.value) = lower(:ORIGINAL_USER))           " +
                         "             ))                                                                              " +
                         "         ))                                                                                  " +
                         "         OR (p.name = 'originalSender' and (                                                          " +
-                        "             (:STRICT_ORIGINAL_USER_MATCH = false and p.value = :ORIGINAL_USER)              " +
+                        "             (:STRICT_ORIGINAL_USER_MATCH = false and lower(p.value) = lower(:ORIGINAL_USER))              " +
                         "             or (:STRICT_ORIGINAL_USER_MATCH = true and (                                   " +
-                        "                 ((p.type is not null and p.type <> '') and concat(concat(p.type, ':'), p.value) = :ORIGINAL_USER) " +
-                        "                 or ((p.type is null or p.type = '') and p.value = :ORIGINAL_USER)           " +
+                        "                 ((p.type is not null and p.type <> '') and lower(concat(concat(p.type, ':'), p.value)) = lower(:ORIGINAL_USER)) " +
+                        "                 or ((p.type is null or p.type = '') and lower(p.value) = lower(:ORIGINAL_USER))           " +
                         "             ))                                                                              " +
                         "         ))                                                                                  " +
                         "        )                                                                                    " +
@@ -106,12 +106,12 @@ import java.util.Date;
                         "LEFT JOIN um.messageProperties originalSenderProp ON originalSenderProp.name = 'originalSender'       " +
                         "WHERE uml.messageStatus.entityId = :MESSAGE_STATUS_ID                                      " +
                         "AND uml.deleted IS NULL                                                                      " +
-                        "AND (:FINAL_RECIPIENT is null OR finalRecipientProp.value = :FINAL_RECIPIENT)               " +
+                        "AND (:FINAL_RECIPIENT is null OR lower(finalRecipientProp.value) = lower(:FINAL_RECIPIENT))               " +
                         "AND (:ORIGINAL_USER is null OR (                                                            " +
-                        "       (:STRICT_ORIGINAL_USER_MATCH = false and originalSenderProp.value = :ORIGINAL_USER)   " +
+                        "       (:STRICT_ORIGINAL_USER_MATCH = false and lower(originalSenderProp.value) = lower(:ORIGINAL_USER))   " +
                         "       OR (:STRICT_ORIGINAL_USER_MATCH = true AND (                                          " +
-                        "            ((originalSenderProp.type is not null and originalSenderProp.type <> '') and concat(concat(originalSenderProp.type, ':'), originalSenderProp.value) = :ORIGINAL_USER) " +
-                        "            OR ((originalSenderProp.type is null or originalSenderProp.type = '') and originalSenderProp.value = :ORIGINAL_USER) " +
+                        "            ((originalSenderProp.type is not null and originalSenderProp.type <> '') and lower(concat(concat(originalSenderProp.type, ':'), originalSenderProp.value)) = lower(:ORIGINAL_USER)) " +
+                        "            OR ((originalSenderProp.type is null or originalSenderProp.type = '') and lower(originalSenderProp.value) = lower(:ORIGINAL_USER)) " +
                         "       ))                                                                                   " +
                         "))                                                                                           " +
                         "AND (:START_DATE is null or uml.userMessage.entityId >= :START_DATE)                         " +

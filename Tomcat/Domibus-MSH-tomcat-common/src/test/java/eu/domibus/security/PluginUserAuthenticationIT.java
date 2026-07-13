@@ -220,6 +220,30 @@ public class PluginUserAuthenticationIT extends AbstractTomcatTestIT {
 
     @Test
     @Transactional
+    public void checkMessageAuthorizationWithStrictOriginalUserMatching_roleUser_typeAndValueIgnoreCaseMatch() {
+        final UserMessage userMessage = UserMessageSampleUtil.createUserMessage();
+        updateProperty(userMessage, MessageLogInfoFilter.ORIGINAL_SENDER, "C1", ORIGINAL_USER_PROPERTY_TYPE);
+        setStrictOriginalUserMatchProperty("true");
+
+        setRoleUserAuthentication((ORIGINAL_USER_PROPERTY_TYPE + ":c1").toUpperCase());
+
+        userMessageSecurityDefaultService.checkMessageAuthorizationWithUnsecureLoginAllowed(userMessage, MessageLogInfoFilter.ORIGINAL_SENDER);
+    }
+
+    @Test
+    @Transactional
+    public void checkMessageAuthorizationWithStrictOriginalUserMatching_roleUser_finalRecipientTypeAndValueIgnoreCaseMatch() {
+        final UserMessage userMessage = UserMessageSampleUtil.createUserMessage();
+        updateProperty(userMessage, MessageLogInfoFilter.FINAL_RECIPIENT, "C4", ORIGINAL_USER_PROPERTY_TYPE);
+        setStrictOriginalUserMatchProperty("true");
+
+        setRoleUserAuthentication((ORIGINAL_USER_PROPERTY_TYPE + ":c4").toUpperCase());
+
+        userMessageSecurityDefaultService.checkMessageAuthorizationWithUnsecureLoginAllowed(userMessage, MessageLogInfoFilter.FINAL_RECIPIENT);
+    }
+
+    @Test
+    @Transactional
     public void checkMessageAuthorizationWithStrictOriginalUserMatching_roleUser_untypedOriginalSenderValueMatch() {
         final UserMessage userMessage = UserMessageSampleUtil.createUserMessage();
         updateProperty(userMessage, MessageLogInfoFilter.ORIGINAL_SENDER, "C1", "");

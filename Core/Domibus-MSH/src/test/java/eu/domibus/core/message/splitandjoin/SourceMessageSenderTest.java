@@ -12,6 +12,7 @@ import eu.domibus.api.multitenancy.DomibusTaskExecutor;
 import eu.domibus.api.security.SecurityProfileConfiguration;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.Party;
+import eu.domibus.common.model.configuration.Security;
 import eu.domibus.core.crypto.SecurityProfileProviderImpl;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.sender.EbMS3MessageBuilder;
@@ -21,7 +22,6 @@ import eu.domibus.core.message.MessageExchangeService;
 import eu.domibus.core.message.PartInfoDao;
 import eu.domibus.core.message.reliability.ReliabilityChecker;
 import eu.domibus.core.pmode.provider.PModeProvider;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -38,6 +38,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -47,7 +49,6 @@ import static org.mockito.Mockito.when;
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16821")
 public class SourceMessageSenderTest {
 
     @InjectMocks
@@ -100,7 +101,7 @@ public class SourceMessageSenderTest {
 
         sourceMessageSender.sendMessage(userMessage, userMessageLog);
         verify(domainContextProvider).getCurrentDomain();
-        verify(domainTaskExecutor).submitLongRunningTask(any(), any(), null, null);
+        verify(domainTaskExecutor).submitLongRunningTask(any(), any(), isNull(), isNull());
     }
 
     @Test
@@ -110,6 +111,7 @@ public class SourceMessageSenderTest {
             @Mock Party party,
             @Mock SOAPMessage soapMessage,
             @Mock MessageAttempt attempt,
+            @Mock Security security,
             @Mock SecurityProfileConfiguration securityProfileConfiguration) throws EbMS3Exception {
         MessageExchangeConfiguration exchangeConfig = new MessageExchangeConfiguration("OAE", "blue_gw", "red_gw", "service", "action", "leg");
         String messageId = "test";
@@ -120,6 +122,9 @@ public class SourceMessageSenderTest {
         when(party.getName()).thenReturn(senderParty);
         when(pModeProvider.getPartyByName(exchangeConfig.getSenderParty())).thenReturn(party);
         when(pModeProvider.getPartyByName(exchangeConfig.getReceiverParty())).thenReturn(party);
+        when(legConfiguration.getSecurity()).thenReturn(security);
+        when(security.getSecurityProfile()).thenReturn("RSA");
+        when(securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(anyString())).thenReturn(securityProfileConfiguration);
 
         sourceMessageSender.doSendMessage(userMessage);
         verify(messageAttemptService).create(any());

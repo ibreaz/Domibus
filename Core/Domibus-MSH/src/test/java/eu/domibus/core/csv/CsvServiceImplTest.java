@@ -75,12 +75,12 @@ public class CsvServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void getPageSizeForExport() {
-        Mockito.when(csvServiceImpl.getMaxNumberRowsToExport()).thenReturn(1);
-        int pageSizeForExport = csvServiceImpl.getPageSizeForExport();
+        CsvServiceImpl spyService = Mockito.spy(csvServiceImpl);
+        Mockito.doReturn(1).when(spyService).getMaxNumberRowsToExport();
+        int pageSizeForExport = spyService.getPageSizeForExport();
         assertThat(pageSizeForExport, Is.is(2));
-        Mockito.verify(csvServiceImpl).getMaxNumberRowsToExport();
+        Mockito.verify(spyService).getMaxNumberRowsToExport();
     }
 
     @Test
@@ -104,13 +104,11 @@ public class CsvServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void testExportToCsv() throws CsvException {
         testExportCsvBySubtype(null);
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void testExportToCsvTest() throws CsvException {
         testExportCsvBySubtype(true);
     }
@@ -122,15 +120,15 @@ public class CsvServiceImplTest {
         List<Field> activeFields = new ArrayList<>();
         activeFields.add(field);
         Mockito.when(field.getName()).thenReturn("messageId");
-        Mockito.when(csvServiceImpl.getExportedFields(messageLogInfoList, MessageLogInfo.class, null)).thenReturn(activeFields);
+        CsvServiceImpl spyService = Mockito.spy(csvServiceImpl);
+        Mockito.doReturn(activeFields).when(spyService).getExportedFields(messageLogInfoList, MessageLogInfo.class, null);
         Mockito.when(domibusStringUtil.unCamelCase("messageId")).thenReturn("Message Id");
-        final String exportToCSV = csvServiceImpl.exportToCSV(messageLogInfoList, MessageLogInfo.class, null, null);
+        final String exportToCSV = spyService.exportToCSV(messageLogInfoList, MessageLogInfo.class, null, null);
         Assertions.assertTrue(exportToCSV.contains("Message Id"));
         Assertions.assertFalse(exportToCSV.contains("messageId"));
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void testExportCsvWitTwoActiveFields() throws CsvException, NoSuchFieldException {
         Date date = new Date();
         List<MessageLogInfo> messageLogInfoList = getMessageList(date, true);
@@ -142,10 +140,11 @@ public class CsvServiceImplTest {
         activeFields.add(field2);
         Mockito.when(field1.getName()).thenReturn("messageId");
         Mockito.when(field2.getName()).thenReturn("conversationId");
-        Mockito.when(csvServiceImpl.getExportedFields(messageLogInfoList, MessageLogInfo.class, null)).thenReturn(activeFields);
+        CsvServiceImpl spyService = Mockito.spy(csvServiceImpl);
+        Mockito.doReturn(activeFields).when(spyService).getExportedFields(messageLogInfoList, MessageLogInfo.class, null);
         Mockito.when(domibusStringUtil.unCamelCase("messageId")).thenReturn("Message Id");
         Mockito.when(domibusStringUtil.unCamelCase("conversationId")).thenReturn("Conversation Id");
-        final String exportToCSV = csvServiceImpl.exportToCSV(messageLogInfoList, MessageLogInfo.class, null, null);
+        final String exportToCSV = spyService.exportToCSV(messageLogInfoList, MessageLogInfo.class, null, null);
         Assertions.assertTrue(exportToCSV.contains("Message Id"));
         Assertions.assertTrue(exportToCSV.contains("Conversation Id"));
     }
@@ -277,7 +276,6 @@ public class CsvServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void testExportToCsv_ErrorLog() throws CsvException {
         Date date = new Date();
         List<ErrorLogRO> errorLogROList = getErrorLogList(date);
@@ -286,9 +284,10 @@ public class CsvServiceImplTest {
         List<Field> activeFields = new ArrayList<>();
         activeFields.add(mockField);
         Mockito.when(mockField.getName()).thenReturn("errorSignalMessageId");
-        Mockito.when(csvServiceImpl.getExportedFields(errorLogROList, ErrorLogRO.class, null)).thenReturn(activeFields);
+        CsvServiceImpl spyService = Mockito.spy(csvServiceImpl);
+        Mockito.doReturn(activeFields).when(spyService).getExportedFields(errorLogROList, ErrorLogRO.class, null);
         Mockito.when(domibusStringUtil.unCamelCase("errorSignalMessageId")).thenReturn("Error Signal Message Id");
-        final String exportToCSV = csvServiceImpl.exportToCSV(errorLogROList, ErrorLogRO.class, null, null);
+        final String exportToCSV = spyService.exportToCSV(errorLogROList, ErrorLogRO.class, null, null);
         Assertions.assertTrue(exportToCSV.contains("Error Signal Message Id"));
     }
 

@@ -8,7 +8,6 @@ import eu.domibus.configuration.spi.DomibusConfigurationManagerSpi;
 import eu.domibus.configuration.spi.DomibusResource;
 import eu.domibus.core.configuration.DomibusConfigurationManagerSpiProvider;
 import eu.domibus.core.util.DateUtilImpl;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -20,8 +19,6 @@ import org.mockito.quality.Strictness;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Paths;
 import java.time.LocalDateTime;
 
 import static eu.domibus.core.util.backup.BackupServiceImpl.BACKUP_EXT;
@@ -71,7 +68,6 @@ public class BackupServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void backupFileInLocation(@Mock Domain currentDomain,
             @Mock DomibusConfigurationManagerSpi domibusConfigurationManagerSpi) throws IOException {
         try (MockedStatic mockStaticDomibusConfigurationManagerSpiProvider = mockStatic(DomibusConfigurationManagerSpiProvider.class)) {
@@ -91,15 +87,19 @@ public class BackupServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void createBackupFileInLocation() throws IOException {
         File originalFile = new File("testfile");
         final String backupLocation = "test_backupFile";
         File backupFile = new File(backupLocation);
-        Files.exists(Paths.get(backupLocation).normalize());
 
-        backupService.createBackupFileInLocation(originalFile, backupLocation);
-        verify(backupService).getBackupFile(originalFile, backupFile);
+        BackupServiceImpl spyService = spy(backupService);
+        try {
+            spyService.createBackupFileInLocation(originalFile, backupLocation);
+            verify(spyService).getBackupFile(originalFile, backupFile);
+        } finally {
+            // createBackupFileInLocation creates the backup directory on disk - remove the artifact
+            backupFile.delete();
+        }
     }
 
     @Test

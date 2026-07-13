@@ -6,6 +6,7 @@ import eu.domibus.ext.domain.DomibusPropertyMetadataDTO;
 import eu.domibus.web.rest.ro.DomibusPropertyRO;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SECURITY_PROFILE;
 
@@ -19,6 +20,9 @@ public class DomibusPropertyMetadataMapperImplTest {
                 eu.domibus.api.property.Module.MSH, true, DomibusPropertyMetadata.Usage.DOMAIN, true, false, false, true);
         DomibusPropertyMetadata declaredChildMetadata = new DomibusPropertyMetadata("enabled", DomibusPropertyMetadata.Type.BOOLEAN, parentMetadata);
         DomibusPropertyMetadata concreteChildMetadata = new DomibusPropertyMetadata(DOMIBUS_SECURITY_PROFILE + ".rsa.enabled", declaredChildMetadata);
+        // The setter always coerces null→DIRECT_CHILDREN, but DIRECT_CHILDREN was removed from the RO enum.
+        // A concrete child property has no composable-children pattern; bypass the setter to set null directly.
+        ReflectionTestUtils.setField(concreteChildMetadata, "composableChildrenPattern", null);
 
         DomibusPropertyRO propertyRO = mapper.propertyMetadataApiToPropertyRO(concreteChildMetadata);
 

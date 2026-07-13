@@ -2,9 +2,9 @@ package eu.domibus.core.clustering;
 
 import eu.domibus.api.server.ServerInfoService;
 import eu.domibus.core.converter.CommandCoreMapper;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -12,7 +12,6 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 
 /**
@@ -37,17 +36,17 @@ public class CommandServiceImplTest {
 
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void testCreateClusterCommand() {
         String command = "command1";
         String server = "server1";
 
         commandService.createClusterCommand(command, server, null);
-        CommandEntity entity = null;
 
+        ArgumentCaptor<CommandEntity> entityCaptor = ArgumentCaptor.forClass(CommandEntity.class);
+        verify(commandDao).create(entityCaptor.capture());
+        CommandEntity entity = entityCaptor.getValue();
         assertEquals(entity.getCommandName(), command);
         assertEquals(entity.getServerName(), server);
-        verify(commandDao).create(entity = any());
     }
 
     @Test

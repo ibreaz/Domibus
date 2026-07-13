@@ -13,6 +13,7 @@ import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.Security;
 import eu.domibus.core.crypto.SecurityProfileServiceImpl;
 import eu.domibus.core.ebms3.EbMS3Exception;
+import eu.domibus.core.ehcache.IgnoreSizeOfWrapper;
 import eu.domibus.core.ebms3.ws.policy.PolicyService;
 import eu.domibus.core.message.nonrepudiation.UserMessageRawEnvelopeDao;
 import eu.domibus.core.pmode.provider.PModeProvider;
@@ -55,7 +56,6 @@ import static org.mockito.Mockito.when;
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16821")
 public class MSHDispatcherTest {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(MSHDispatcherTest.class);
@@ -150,11 +150,11 @@ public class MSHDispatcherTest {
             @Mock final Dispatch<SOAPMessage> dispatch,
             @Mock SecurityProfileConfiguration securityProfileConfiguration) throws InvocationTargetException, NoSuchMethodException, IllegalAccessException, JAXBException, EbMS3Exception, IOException, ParserConfigurationException, SAXException {
         final String endPoint = "http://localhost";
-        final String algorithm = "RSA";
         final String pModeKey = "myPmodeKey";
-        final boolean cacheable = true;
         final Domain domain = new Domain("default", "Default");
         when(domainContextProvider.getCurrentDomain()).thenReturn(domain);
+        when(dispatchClientProvider.getClient(domain.getCode(), endPoint, false, securityProfileConfiguration, pModeKey, false))
+                .thenReturn(new IgnoreSizeOfWrapper<>(dispatch));
 
         mshDispatcher.dispatch(requestSoapMessage, endPoint, false, securityProfileConfiguration, legConfiguration, pModeKey);
         verify(dispatch).invoke(requestSoapMessage);
@@ -181,10 +181,11 @@ public class MSHDispatcherTest {
             @Mock final Dispatch<SOAPMessage> dispatch,
             @Mock SecurityProfileConfiguration securityProfileConfiguration) throws InvocationTargetException, NoSuchMethodException, IllegalAccessException, JAXBException, EbMS3Exception, IOException, ParserConfigurationException, SAXException {
         final String endPoint = "http://localhost";
-        final String algorithm = "RSA";
         final String pModeKey = "myPmodeKey";
-        final boolean cacheable = false;
         final Domain domain = new Domain("default", "Default");
+        when(domainContextProvider.getCurrentDomain()).thenReturn(domain);
+        when(dispatchClientProvider.getClient(domain.getCode(), endPoint, false, securityProfileConfiguration, pModeKey, false))
+                .thenReturn(new IgnoreSizeOfWrapper<>(dispatch));
         when(dispatch.invoke(requestSoapMessage)).thenThrow(new WebServiceException());
 
         try {

@@ -10,13 +10,17 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import eu.domibus.api.model.UserMessage;
+
 import java.util.ArrayList;
 import java.util.List;
 
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -28,6 +32,7 @@ import static org.mockito.Mockito.when;
 @MockitoSettings(strictness = Strictness.WARN)
 class MessageAttemptDefaultServiceTest {
 
+    @Spy
     @InjectMocks
     MessageAttemptDefaultService messageAttemptDefaultService;
 
@@ -44,22 +49,19 @@ class MessageAttemptDefaultServiceTest {
     UserMessageDao userMessageDao;
 
     @Test
-    @Disabled("EDELIVERY-16821")
-    void testGetAttemptsHistory() {
+    void testGetAttemptsHistory(@Mock UserMessage userMessage) {
         final String messageId = "1";
         List<MessageAttemptEntity> entities = new ArrayList<>();
         when(messageAttemptDao.findByMessageId(messageId, MSHRole.SENDING)).thenReturn(entities);
+        when(userMessageDao.findByMessageId(messageId, MSHRole.SENDING)).thenReturn(userMessage);
 
         messageAttemptDefaultService.getAttemptsHistory(messageId);
         verify(messageCoreConverter).messageAttemptEntityListToMessageAttemptList(entities);
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     void testCreate(@Mock final MessageAttemptEntity entity, @Mock final MessageAttempt attempt) {
-
-        when(messageAttemptDefaultService.isMessageAttemptAuditDisabled()).thenReturn(false);
-
+        doReturn(false).when(messageAttemptDefaultService).isMessageAttemptAuditDisabled();
         when(messageCoreConverter.messageAttemptToMessageAttemptEntity(attempt)).thenReturn(entity);
 
         messageAttemptDefaultService.create(attempt);

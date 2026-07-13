@@ -20,6 +20,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import jakarta.activation.DataHandler;
+import jakarta.mail.util.ByteArrayDataSource;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
@@ -122,7 +124,7 @@ class StubDtoTransformerTest {
 
         /*UserMessage.MessageInfo population start*/
         MessageInfo messageInfoObj = new MessageInfo();
-//        messageInfoObj.setTimestamp(LocalDateTime.now());
+        messageInfoObj.setTimestamp(new WSPluginDateUtil().fromNow());
         userMessageObj.setMessageInfo(messageInfoObj);
         /*UserMessage.MessageInfo population end*/
 
@@ -260,7 +262,7 @@ class StubDtoTransformerTest {
 
         /*UserMessage.MessageInfo population start*/
         MessageInfo messageInfoObj = new MessageInfo();
-//        messageInfoObj.setTimestamp(LocalDateTime.now());
+        messageInfoObj.setTimestamp(new WSPluginDateUtil().fromNow());
         userMessageObj.setMessageInfo(messageInfoObj);
         /*UserMessage.MessageInfo population end*/
 

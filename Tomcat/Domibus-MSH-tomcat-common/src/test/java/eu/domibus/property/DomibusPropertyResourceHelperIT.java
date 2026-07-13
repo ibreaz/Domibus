@@ -2,14 +2,8 @@ package eu.domibus.property;
 
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.multitenancy.Domain;
-import eu.domibus.api.property.ComposableChildrenPattern;
 import eu.domibus.api.multitenancy.DomainContextProvider;
-import eu.domibus.api.property.DomibusConfigurationService;
-import eu.domibus.api.property.DomibusProperty;
-import eu.domibus.api.property.DomibusConfigurationService;
-import eu.domibus.api.property.DomibusPropertyException;
-import eu.domibus.api.property.DomibusPropertyMetadata;
-import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.property.*;
 import eu.domibus.core.property.DomibusPropertiesFilter;
 import eu.domibus.core.property.DomibusPropertyResourceHelperImpl;
 import eu.domibus.core.property.GlobalPropertyMetadataManager;
@@ -25,19 +19,11 @@ import org.springframework.stereotype.Service;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URISyntaxException;
-import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Locale;
-import java.util.Objects;
-import java.util.Properties;
+import java.util.*;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 
@@ -71,7 +57,6 @@ public class DomibusPropertyResourceHelperIT extends AbstractTomcatTestIT {
     public static void setUp() {
         Locale.setDefault(Locale.ROOT);
     }
-
     @Test
     public void setProperty_readonly() {
         boolean isDomain = true;

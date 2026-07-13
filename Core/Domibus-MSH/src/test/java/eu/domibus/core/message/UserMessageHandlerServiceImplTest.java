@@ -1,6 +1,7 @@
 package eu.domibus.core.message;
 
 import com.codahale.metrics.MetricRegistry;
+import com.codahale.metrics.Timer;
 import eu.domibus.api.ebms3.model.Ebms3PartInfo;
 import eu.domibus.api.ebms3.model.Ebms3PartProperties;
 import eu.domibus.api.ebms3.model.Ebms3Property;
@@ -32,33 +33,33 @@ import eu.domibus.core.pmode.validation.validators.PropertyProfileValidator;
 import eu.domibus.core.spi.payload.DomibusPayloadManagerSpi;
 import eu.domibus.core.util.SoapUtil;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.Spy;
 
-import jakarta.xml.soap.SOAPException;
 import jakarta.xml.soap.SOAPMessage;
-import javax.xml.transform.TransformerException;
-import java.io.IOException;
 import java.math.BigInteger;
 import java.util.HashSet;
 
-import static eu.domibus.core.message.UserMessageContextKeyProvider.BACKEND_FILTER;
-import static eu.domibus.core.message.UserMessageContextKeyProvider.USER_MESSAGE;
 import static org.junit.jupiter.api.Assertions.fail;
 
 /**
+ * The full happy-path reception flow ({@code handleNewUserMessage} through receipt generation) is covered
+ * end-to-end by {@code eu.domibus.core.message.MshWebServiceTestIT} (Tomcat/Domibus-MSH-tomcat-common), which
+ * invokes the real MSH endpoint with real SOAP messages. This unit test keeps the branch and error-path
+ * coverage (fragment validation, payload/compression failures, duplicate detection) that the IT does not reach.
+ *
  * @author Thomas Dussart
  * @author Catalin Enache
  * @since 3.3
  */
 @SuppressWarnings({"ResultOfMethodCallIgnored", "ConstantConditions"})
 @ExtendWith(MockitoExtension.class)
-@Disabled("EDELIVERY-16821")
 public class UserMessageHandlerServiceImplTest {
 
     @Mock
@@ -87,8 +88,6 @@ public class UserMessageHandlerServiceImplTest {
     PropertyProfileValidator propertyProfileValidator;
     @Mock
     SOAPMessage soapRequestMessage;
-    @Mock
-    SOAPMessage soapResponseMessage;
     @Mock
     MessageGroupDao messageGroupDao;
     @Mock
@@ -126,14 +125,13 @@ public class UserMessageHandlerServiceImplTest {
     @Mock
     MessageGroupEntity messageGroupEntity;
     @Mock
-    Reliability reliability;
-    @Mock
     TestMessageValidator testMessageValidator;
     @Mock
     Party to;
     @Mock
     MetricRegistry metricRegistry;
 
+    @Spy
     @InjectMocks
     UserMessageHandlerServiceImpl userMessageHandlerService;
 
@@ -146,6 +144,11 @@ public class UserMessageHandlerServiceImplTest {
     private static final String FINAL_RECEIPIENT_VALUE = "urn:oasis:names:tc:ebcore:partyid-type:unregistered:C4";
 
 
+    @BeforeEach
+    public void setUp() {
+        Mockito.lenient().when(metricRegistry.timer(Mockito.anyString())).thenReturn(new Timer());
+    }
+
     protected MessageProperty createMessageProperty(String name, String value) {
         MessageProperty aProperty = new MessageProperty();
         aProperty.setValue(value);
@@ -156,55 +159,22 @@ public class UserMessageHandlerServiceImplTest {
 
 
     @Test
-    public void testInvoke_tc1Process_HappyFlow() throws Exception {
-        Mockito.when(pModeProvider.checkSelfSending(exchangeConfig)).thenReturn(false);
-        Mockito.when(userMessage.getMessageId()).thenReturn("messageId");
-        Mockito.when(routingService.getMatchingBackendFilter(userMessage)).thenReturn(matchingBackendFilter);
-        Mockito.when(pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg())).thenReturn(legConfiguration);
-        Mockito.when(legConfiguration.getReliability()).thenReturn(reliability);
-        Mockito.when(reliability.getReplyPattern()).thenReturn(ReplyPattern.RESPONSE);
-        Mockito.when(reliability.isNonRepudiation()).thenReturn(true);
-        Mockito.when(as4ReceiptService.generateReceipt(soapRequestMessage, userMessage, ReplyPattern.RESPONSE, true, false, false)).thenReturn(soapResponseMessage);
-        Mockito.when(as4ReceiptService.generateResponse(soapResponseMessage, false)).thenReturn(new SignalMessageResult());
-
-        userMessageHandlerService.handleNewUserMessage(exchangeConfig, ProcessingType.PUSH, soapRequestMessage, userMessage, null, null);
-
-        Mockito.verify(soapUtil, Mockito.times(1)).logMessage(soapRequestMessage);
-        Mockito.verify(messagePropertyValidator, Mockito.times(1)).validate(userMessage, MSHRole.RECEIVING);
-        Mockito.verify(userMessageContextKeyProvider, Mockito.times(1)).setObjectOnTheCurrentMessage(BACKEND_FILTER, matchingBackendFilter);
-        Mockito.verify(userMessageContextKeyProvider, Mockito.times(1)).setObjectOnTheCurrentMessage(USER_MESSAGE, userMessage);
-    }
-
-    @Test
     public void testInvoke_tc1Process_SelfSending_HappyFlow_withFragment() throws Exception {
+        Mockito.when(routingService.getMatchingBackendFilter(userMessage)).thenReturn(matchingBackendFilter);
         Mockito.when(matchingBackendFilter.getBackendName()).thenReturn("backEndName");
         Mockito.when(userMessage.getMessageId()).thenReturn("1234");
         Mockito.doNothing().when(partInfoService).checkPartInfoCharset(userMessage, null);
+        Mockito.when(pModeProvider.getPartyByName(exchangeConfig.getReceiverParty())).thenReturn(to);
+        Ebms3MessageFragmentType fragment = new Ebms3MessageFragmentType();
+        fragment.setMessageHeader(new Ebms3MessageHeaderType());
+        Mockito.when(legConfiguration.getSplitting()).thenReturn(Mockito.mock(Splitting.class));
+        stubPayloadsNotStoredInDatabase();
 
-        userMessageHandlerService.handleIncomingMessage(legConfiguration, exchangeConfig, ProcessingType.PUSH, soapRequestMessage, userMessage, new Ebms3MessageFragmentType(), null, false, null);
+        userMessageHandlerService.handleIncomingMessage(legConfiguration, exchangeConfig, ProcessingType.PUSH, soapRequestMessage, userMessage, fragment, null, false, null);
 
         Mockito.verify(soapUtil, Mockito.times(1)).logMessage(soapRequestMessage);
         Mockito.verify(messagePropertyValidator, Mockito.times(1)).validate(userMessage, MSHRole.RECEIVING);
         Mockito.verify(splitAndJoinService, Mockito.times(1)).incrementReceivedFragments(null, "backEndName");
-    }
-
-    @Test
-    public void testInvoke_TestMessage() throws EbMS3Exception, TransformerException, IOException, SOAPException {
-        boolean selfSending = false;
-        Mockito.when(pModeProvider.checkSelfSending(exchangeConfig)).thenReturn(false);
-        Mockito.when(userMessage.getMessageId()).thenReturn("TestMessage123");
-        Mockito.doNothing().when(partInfoService).checkPartInfoCharset(userMessage, null);
-        Mockito.when(pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg())).thenReturn(legConfiguration);
-        Mockito.when(legConfiguration.getReliability()).thenReturn(reliability);
-        Mockito.when(reliability.getReplyPattern()).thenReturn(ReplyPattern.RESPONSE);
-        Mockito.when(reliability.isNonRepudiation()).thenReturn(true);
-        Mockito.when(as4ReceiptService.generateReceipt(soapRequestMessage, userMessage, ReplyPattern.RESPONSE, true, false, selfSending)).thenReturn(soapResponseMessage);
-        Mockito.when(as4ReceiptService.generateResponse(soapResponseMessage, false)).thenReturn(new SignalMessageResult());
-
-        userMessageHandlerService.handleNewUserMessage(exchangeConfig, ProcessingType.PUSH, soapRequestMessage, userMessage, null, null);
-
-        Mockito.verify(soapUtil).logMessage(soapRequestMessage);
-        Mockito.verify(messagePropertyValidator).validate(userMessage, MSHRole.RECEIVING);
     }
 
     public static Ebms3PartInfo getPartInfo(String name, String value, String href) {
@@ -409,6 +379,9 @@ public class UserMessageHandlerServiceImplTest {
         Mockito.when(legConfiguration.getPayloadProfile()).thenReturn(payloadProfile);
         Mockito.when(payloadProfile.getMaxSize()).thenReturn(10L);
         Mockito.when(payloadProfile.getName()).thenReturn("payloadProfileName");
+        DomibusPayloadManagerSpi domibusPayloadManagerSpiForCurrentDomain = Mockito.mock(DomibusPayloadManagerSpi.class);
+        Mockito.when(domibusPayloadManagerSpiProvider.getDomibusPayloadManagerSpiForCurrentDomain()).thenReturn(domibusPayloadManagerSpiForCurrentDomain);
+        Mockito.when(domibusPayloadManagerSpiForCurrentDomain.arePayloadsStoredInDomibusDatabase()).thenReturn(false);
 
         EbMS3Exception thrown = Assertions.assertThrows(EbMS3Exception.class, () ->
                 userMessageHandlerService.saveReceivedMessage(request, legConfiguration, exchangeConfig, ProcessingType.PUSH, null, backendName, userMessage, null, null, () -> {})
@@ -431,6 +404,9 @@ public class UserMessageHandlerServiceImplTest {
         Mockito.when(legConfiguration.getPayloadProfile()).thenReturn(payloadProfile);
         Mockito.when(payloadProfile.getMaxSize()).thenReturn(10L);
         Mockito.when(payloadProfile.getName()).thenReturn("payloadProfileName");
+        DomibusPayloadManagerSpi domibusPayloadManagerSpiForCurrentDomain = Mockito.mock(DomibusPayloadManagerSpi.class);
+        Mockito.when(domibusPayloadManagerSpiProvider.getDomibusPayloadManagerSpiForCurrentDomain()).thenReturn(domibusPayloadManagerSpiForCurrentDomain);
+        Mockito.when(domibusPayloadManagerSpiForCurrentDomain.arePayloadsStoredInDomibusDatabase()).thenReturn(true);
 
         EbMS3Exception thrown = Assertions.assertThrows(EbMS3Exception.class, () ->
                 userMessageHandlerService.saveReceivedMessage(request, legConfiguration, exchangeConfig, ProcessingType.PUSH, null, backendName, userMessage, null, null, () -> {})
@@ -439,6 +415,7 @@ public class UserMessageHandlerServiceImplTest {
 
         Mockito.verify(payloadProfileValidator, Mockito.times(1)).validate(userMessage, null, legConfiguration);
         Mockito.verify(propertyProfileValidator, Mockito.times(1)).validate(userMessage, legConfiguration);
+        Mockito.verify(partInfoService, Mockito.never()).clearFileSystemPayloadsPartInfo(Mockito.any());
     }
 
 
@@ -465,7 +442,6 @@ public class UserMessageHandlerServiceImplTest {
         Mockito.when(ebms3MessageFragmentType.getMessageSize()).thenReturn(BigInteger.TEN);
         Mockito.when(ebms3MessageFragmentType.getCompressedMessageSize()).thenReturn(BigInteger.TEN);
         Mockito.when(ebms3MessageFragmentType.getFragmentCount()).thenReturn(5L);
-        Mockito.when(userMessage.toString()).thenReturn("userMessage");
         Mockito.doNothing().when(userMessageHandlerService).validateUserMessageFragment(Mockito.eq(userMessage), Mockito.any(), Mockito.eq(ebms3MessageFragmentType), Mockito.eq(legConfiguration));
         Mockito.when(ebms3MessageFragmentType.getFragmentNum()).thenReturn(41L);
 
@@ -495,10 +471,17 @@ public class UserMessageHandlerServiceImplTest {
         Assertions.assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0002, thrown.getEbMS3ErrorCode());
     }
 
+    private void stubPayloadsNotStoredInDatabase() {
+        DomibusPayloadManagerSpi domibusPayloadManagerSpiForCurrentDomain = Mockito.mock(DomibusPayloadManagerSpi.class);
+        Mockito.when(domibusPayloadManagerSpiProvider.getDomibusPayloadManagerSpiForCurrentDomain()).thenReturn(domibusPayloadManagerSpiForCurrentDomain);
+        Mockito.when(domibusPayloadManagerSpiForCurrentDomain.arePayloadsStoredInDomibusDatabase()).thenReturn(false);
+    }
+
     @Test
     public void testValidateUserMessageFragmentWithRejectedGroup() throws Exception {
         Splitting splitting = Mockito.mock(Splitting.class);
         Mockito.when(legConfiguration.getSplitting()).thenReturn(splitting);
+        stubPayloadsNotStoredInDatabase();
         Mockito.when(ebms3MessageFragmentType.getGroupId()).thenReturn("groupId");
         Mockito.when(messageGroupEntity.getExpired()).thenReturn(false);
         Mockito.when(messageGroupEntity.getRejected()).thenReturn(true);
@@ -511,6 +494,7 @@ public class UserMessageHandlerServiceImplTest {
     public void testValidateUserMessageFragmentWithExpired() throws Exception {
         Splitting splitting = Mockito.mock(Splitting.class);
         Mockito.when(legConfiguration.getSplitting()).thenReturn(splitting);
+        stubPayloadsNotStoredInDatabase();
         Mockito.when(ebms3MessageFragmentType.getGroupId()).thenReturn("groupId");
         Mockito.when(messageGroupEntity.getExpired()).thenReturn(true);
         Mockito.when(userMessage.getMessageId()).thenReturn("messageId");
@@ -522,6 +506,7 @@ public class UserMessageHandlerServiceImplTest {
     public void testValidateUserMessageFragmentNoMessageGroupEntity() throws Exception {
         Splitting splitting = Mockito.mock(Splitting.class);
         Mockito.when(legConfiguration.getSplitting()).thenReturn(splitting);
+        stubPayloadsNotStoredInDatabase();
         Mockito.when(ebms3MessageFragmentType.getGroupId()).thenReturn("groupId");
         Mockito.when(userMessage.getMessageId()).thenReturn("messageId");
         userMessageHandlerService.validateUserMessageFragment(userMessage, null, ebms3MessageFragmentType, legConfiguration);
@@ -532,6 +517,7 @@ public class UserMessageHandlerServiceImplTest {
     public void testValidateUserMessageFragment_ok() throws Exception {
         Splitting splitting = Mockito.mock(Splitting.class);
         Mockito.when(legConfiguration.getSplitting()).thenReturn(splitting);
+        stubPayloadsNotStoredInDatabase();
         Mockito.when(ebms3MessageFragmentType.getGroupId()).thenReturn("groupId");
         Mockito.when(messageGroupEntity.getRejected()).thenReturn(false);
         Mockito.when(messageGroupEntity.getExpired()).thenReturn(false);
@@ -545,6 +531,7 @@ public class UserMessageHandlerServiceImplTest {
         Splitting splitting = Mockito.mock(Splitting.class);
         long totalFragmentCount = 5;
         Mockito.when(legConfiguration.getSplitting()).thenReturn(splitting);
+        stubPayloadsNotStoredInDatabase();
         Mockito.when(ebms3MessageFragmentType.getGroupId()).thenReturn("groupId");
         Mockito.when(messageGroupEntity.getRejected()).thenReturn(false);
         Mockito.when(messageGroupEntity.getExpired()).thenReturn(false);

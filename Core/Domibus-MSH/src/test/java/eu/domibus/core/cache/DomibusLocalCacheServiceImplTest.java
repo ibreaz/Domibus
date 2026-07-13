@@ -4,7 +4,6 @@ import com.google.common.collect.Lists;
 import eu.domibus.api.cluster.SignalService;
 import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -15,6 +14,7 @@ import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 
+import jakarta.persistence.EntityManagerFactory;
 import java.util.ArrayList;
 import java.util.Collection;
 
@@ -43,7 +43,7 @@ public class DomibusLocalCacheServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        domibusCacheService = new DomibusLocalCacheServiceImpl(cacheManager, new ArrayList<>(), localContainerEntityManagerFactoryBean);
+        domibusCacheService = spy(new DomibusLocalCacheServiceImpl(cacheManager, new ArrayList<>(), localContainerEntityManagerFactoryBean));
     }
 
     @Test
@@ -87,12 +87,12 @@ public class DomibusLocalCacheServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void clearAllCaches() {
         Collection<String> cacheNames = new ArrayList<>();
         String cacheName = "cache1";
         cacheNames.add(cacheName);
         when(cacheManager.getCacheNames()).thenReturn(cacheNames);
+        when(cacheManager.getCache(cacheName)).thenReturn(cache);
 
         domibusCacheService.clearAllCaches(true);
 
@@ -100,8 +100,12 @@ public class DomibusLocalCacheServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
-    public void clear2LCaches(@Mock SessionFactory sessionFactory) {
+    public void clear2LCaches(@Mock SessionFactory sessionFactory,
+            @Mock EntityManagerFactory nativeEntityManagerFactory,
+            @Mock org.hibernate.Cache secondLevelCache) {
+        when(localContainerEntityManagerFactoryBean.getNativeEntityManagerFactory()).thenReturn(nativeEntityManagerFactory);
+        when(nativeEntityManagerFactory.unwrap(SessionFactory.class)).thenReturn(sessionFactory);
+        when(sessionFactory.getCache()).thenReturn(secondLevelCache);
 
         domibusCacheService.clear2LCCaches(true);
 

@@ -9,6 +9,7 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -19,7 +20,7 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 
 import static eu.domibus.api.multitenancy.DomainService.DEFAULT_DOMAIN;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.doReturn;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
@@ -29,6 +30,7 @@ class FileSystemPayloadManagerSpiTest {
     public static final String FOLDER_NAME = "2021/09/28_14/";
     public static final String FILE_NAME = "testFile.txt";
 
+    @Spy
     @InjectMocks
     FileSystemPayloadManagerSpi fileSystemPayloadManagerSpi;
 
@@ -49,7 +51,6 @@ class FileSystemPayloadManagerSpiTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     void deleteFolder() throws IOException {
 
         File folderToDelete = new File(payloadStorageDirectoryForDomain.getAbsoluteFile() + "/" + FOLDER_NAME);
@@ -57,7 +58,7 @@ class FileSystemPayloadManagerSpiTest {
 
         Assertions.assertTrue(folderToDelete.exists());
 
-        when(fileSystemPayloadManagerSpi.getPayloadStorageDirectory(DEFAULT_DOMAIN.getCode())).thenReturn(payloadStorageDirectoryForDomain);
+        doReturn(payloadStorageDirectoryForDomain).when(fileSystemPayloadManagerSpi).getPayloadStorageDirectory(DEFAULT_DOMAIN.getCode());
 
         DeleteFolderResult deleteFolderResult = fileSystemPayloadManagerSpi.deleteFolder(DEFAULT_DOMAIN.getCode(), FOLDER_NAME);
 

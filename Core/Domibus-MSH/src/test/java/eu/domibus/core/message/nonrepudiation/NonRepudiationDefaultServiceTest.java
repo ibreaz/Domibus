@@ -12,11 +12,11 @@ import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.signal.SignalMessageDao;
 import eu.domibus.core.util.SoapUtil;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -33,9 +33,9 @@ import static org.mockito.Mockito.*;
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16821")
 public class NonRepudiationDefaultServiceTest {
 
+    @Spy
     @InjectMocks
     NonRepudiationDefaultService nonRepudiationService;
 
@@ -70,7 +70,7 @@ public class NonRepudiationDefaultServiceTest {
     @Test
     public void getUserMessageEnvelope_noMessage() {
         String messageId = "msgid";
-        when(nonRepudiationService.getUserMessageById(messageId, MSHRole.SENDING)).thenThrow(new MessageNotFoundException(messageId));
+        doThrow(new MessageNotFoundException(messageId)).when(nonRepudiationService).getUserMessageById(messageId, MSHRole.SENDING);
 
         Assertions.assertThrows(MessageNotFoundException.class, () -> nonRepudiationService.getUserMessageEnvelope(messageId, MSHRole.SENDING));
 
@@ -79,7 +79,7 @@ public class NonRepudiationDefaultServiceTest {
     @Test
     public void getUserMessageEnvelope_noMessageEnvelope(@Mock UserMessage userMessage) {
         String messageId = "msgid";
-        when(nonRepudiationService.getUserMessageById(messageId, MSHRole.SENDING)).thenReturn(userMessage);
+        doReturn(userMessage).when(nonRepudiationService).getUserMessageById(messageId, MSHRole.SENDING);
         when(rawEnvelopeLogDao.findUserMessageEnvelopeById(userMessage.getEntityId())).thenReturn(null);
 
         String result = nonRepudiationService.getUserMessageEnvelope(messageId, MSHRole.SENDING);
@@ -91,7 +91,7 @@ public class NonRepudiationDefaultServiceTest {
     @Test
     public void getUserMessageEnvelope_ok(@Mock UserMessage userMessage, @Mock RawEnvelopeDto rawEnvelopeDto) {
         String messageId = "msgid", envelopContent = "content";
-        when(nonRepudiationService.getUserMessageById(messageId, MSHRole.SENDING)).thenReturn(userMessage);
+        doReturn(userMessage).when(nonRepudiationService).getUserMessageById(messageId, MSHRole.SENDING);
         when(rawEnvelopeLogDao.findUserMessageEnvelopeById(userMessage.getEntityId())).thenReturn(rawEnvelopeDto);
         when(rawEnvelopeDto.getRawXmlMessage()).thenReturn(envelopContent);
 
@@ -102,9 +102,10 @@ public class NonRepudiationDefaultServiceTest {
     }
 
     @Test
-    public void getSignalMessageEnvelope_noMessage() {
+    public void getSignalMessageEnvelope_noMessage(@Mock UserMessage userMessage) {
         String userMessageId = "msgid";
         when(signalMessageRawEnvelopeDao.findSignalMessageByUserMessageId(userMessageId, MSHRole.RECEIVING)).thenReturn(null);
+        when(userMessageDao.findByMessageId(userMessageId, MSHRole.RECEIVING)).thenReturn(userMessage);
         String result = nonRepudiationService.getSignalMessageEnvelope(userMessageId, MSHRole.RECEIVING);
 
         assertNull(result);
@@ -126,8 +127,8 @@ public class NonRepudiationDefaultServiceTest {
     @Test
     public void getMessageEnvelopes() {
         String userMessageId = "msgid", userMessageEnvelope = "userMessageEnvelope", signalEnvelope = "signalEnvelope";
-        when(nonRepudiationService.getUserMessageEnvelope(userMessageId, MSHRole.SENDING)).thenReturn(userMessageEnvelope);
-        when(nonRepudiationService.getSignalMessageEnvelope(userMessageId, MSHRole.SENDING)).thenReturn(signalEnvelope);
+        doReturn(userMessageEnvelope).when(nonRepudiationService).getUserMessageEnvelope(userMessageId, MSHRole.SENDING);
+        doReturn(signalEnvelope).when(nonRepudiationService).getSignalMessageEnvelope(userMessageId, MSHRole.SENDING);
 
         Map<String, InputStream> result = nonRepudiationService.getMessageEnvelopes(userMessageId, MSHRole.SENDING);
 

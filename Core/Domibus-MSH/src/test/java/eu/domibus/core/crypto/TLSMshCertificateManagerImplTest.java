@@ -17,11 +17,11 @@ import eu.domibus.core.property.DomibusRawPropertyProvider;
 import eu.domibus.core.util.TLSMshTrustManager;
 import org.apache.cxf.configuration.security.KeyStoreType;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -40,6 +40,7 @@ import static org.mockito.Mockito.*;
 @MockitoSettings(strictness = Strictness.WARN)
 class TLSMshCertificateManagerImplTest {
 
+    @Spy
     @InjectMocks
     TLSMshCertificateManagerImpl tlsMshCertificateManager;
 
@@ -83,7 +84,6 @@ class TLSMshCertificateManagerImplTest {
     TLSMshKeyStorePersistenceInfoImpl tlsMshKeystorePersistenceInfo;
 
     @Test
-    @Disabled("EDELIVERY-16821")
     void replaceTrustStore(@Mock KeystorePersistenceInfo persistenceInfo,
             @Mock KeyStoreContentInfo contentInfo) {
 
@@ -93,7 +93,6 @@ class TLSMshCertificateManagerImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     void getTrustStoreEntries(@Mock KeystorePersistenceInfo persistenceInfo) {
         List<TrustStoreEntry> entries = new ArrayList<>();
         when(tlsMshCertificateManager.getPersistenceInfo()).thenReturn(persistenceInfo);
@@ -106,7 +105,6 @@ class TLSMshCertificateManagerImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     void getTrustStoreEntries_throwsExceptionForMissingTrustStore(@Mock KeystorePersistenceInfo persistenceInfo) {
 
         when(tlsMshCertificateManager.getPersistenceInfo()).thenReturn(persistenceInfo);
@@ -117,8 +115,8 @@ class TLSMshCertificateManagerImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
-    void addCertificate(@Mock KeyStoreType trustStore, @Mock byte[] certificateData, @Mock KeystorePersistenceInfo persistenceInfo) {
+    void addCertificate(@Mock KeystorePersistenceInfo persistenceInfo) {
+        byte[] certificateData = new byte[]{};
         String alias = "mockalias";
         when(tlsMshCertificateManager.getPersistenceInfo()).thenReturn(persistenceInfo);
         when(certificateService.addCertificate(persistenceInfo, certificateData, alias, true)).thenReturn(true);
@@ -131,8 +129,7 @@ class TLSMshCertificateManagerImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
-    void removeCertificate(@Mock KeyStoreType trustStore, @Mock KeystorePersistenceInfo persistenceInfo) {
+    void removeCertificate(@Mock KeystorePersistenceInfo persistenceInfo) {
         String alias = "mockalias";
         when(tlsMshCertificateManager.getPersistenceInfo()).thenReturn(persistenceInfo);
         when(certificateService.removeCertificate(persistenceInfo, alias)).thenReturn(true);

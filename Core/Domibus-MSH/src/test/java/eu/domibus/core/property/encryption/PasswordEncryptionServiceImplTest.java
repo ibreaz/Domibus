@@ -1,5 +1,6 @@
 package eu.domibus.core.property.encryption;
 
+import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomainService;
@@ -10,30 +11,38 @@ import eu.domibus.api.property.encryption.PasswordEncryptionSecret;
 import eu.domibus.api.util.EncryptionUtil;
 import eu.domibus.configuration.spi.DomibusConfigurationManagerSpi;
 import eu.domibus.configuration.spi.DomibusResource;
+import eu.domibus.core.configuration.DomibusConfigurationManagerSpiProvider;
 import eu.domibus.core.property.DomibusRawPropertyProvider;
 import eu.domibus.core.spring.DomibusResourceUtil;
 import eu.domibus.core.util.DomibusEncryptionException;
 import eu.domibus.core.util.backup.BackupService;
 import org.apache.commons.codec.binary.Base64;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.Mockito;
-import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.MockedStatic;
+import org.mockito.Mockito;
+import org.mockito.Spy;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import org.springframework.beans.factory.ObjectProvider;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Function;
-import java.io.File;
-import java.io.IOException;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -43,7 +52,7 @@ import static org.mockito.Mockito.*;
  * @since 4.1.1
  */
 @ExtendWith(MockitoExtension.class)
-@Disabled("EDELIVERY-16821")
+@MockitoSettings(strictness = Strictness.WARN)
 public class PasswordEncryptionServiceImplTest {
 
     @Mock
@@ -66,12 +75,28 @@ public class PasswordEncryptionServiceImplTest {
     DomainContextProvider domainContextProvider;
     @Mock
     DomibusRawPropertyProvider domibusRawPropertyProvider;
+    @Mock
+    DomibusConfigurationManagerSpi configurationManagerSpi;
+    @Spy
     @InjectMocks
     PasswordEncryptionServiceImpl passwordEncryptionService;
     @Mock
     DomibusPropertyEncryptionNotifier domibusPropertyEncryptionListenerDelegateObject;
     @Mock
     PasswordEncryptionContextFactory passwordEncryptionContextFactoryObject;
+
+    MockedStatic<DomibusConfigurationManagerSpiProvider> mockedStaticProvider;
+
+    @BeforeEach
+    void setUpStaticProvider() {
+        mockedStaticProvider = Mockito.mockStatic(DomibusConfigurationManagerSpiProvider.class);
+        mockedStaticProvider.when(DomibusConfigurationManagerSpiProvider::getConfigurationProvider).thenReturn(configurationManagerSpi);
+    }
+
+    @AfterEach
+    void tearDownStaticProvider() {
+        mockedStaticProvider.close();
+    }
 
     @Test
     @Disabled
@@ -126,7 +151,6 @@ public class PasswordEncryptionServiceImplTest {
         byte[] secretKeyValue = new byte[0];
         byte[] initVectorValue = new byte[0];
         SecretKey secretKey = mock(SecretKey.class);
-        DomibusConfigurationManagerSpi domibusConfigurationManagerSpi = mock(DomibusConfigurationManagerSpi.class);
         GCMParameterSpec secretKeySpec = mock(GCMParameterSpec.class);
         String propertyName1 = "property1";
         String propertyName2 = "property2";
@@ -136,13 +160,14 @@ public class PasswordEncryptionServiceImplTest {
         when(passwordEncryptionContext.isPasswordEncryptionActive()).thenReturn(true);
         when(passwordEncryptionContext.getPropertiesToEncrypt()).thenReturn(propertiesToEncrypt);
         when(passwordEncryptionContext.getEncryptedKeyLocation()).thenReturn("encryptedKeyFile");
-        when(domibusConfigurationManagerSpi.exists("encryptedKeyFile")).thenReturn(true);
+        when(configurationManagerSpi.exists("encryptedKeyFile")).thenReturn(true);
         when(passwordEncryptionDao.getSecret("encryptedKeyFile")).thenReturn(secret);
         when(secret.getSecretKey()).thenReturn(secretKeyValue);
         when(encryptionUtil.getSecretKey(secret.getSecretKey())).thenReturn(secretKey);
         when(secret.getInitVector()).thenReturn(initVectorValue);
         when(encryptionUtil.getSecretKeySpec(secret.getInitVector())).thenReturn(secretKeySpec);
-        when(passwordEncryptionService.encryptProperties(passwordEncryptionContext, propertiesToEncrypt, secretKey, secretKeySpec)).thenReturn(new ArrayList<>());
+        doReturn(new ArrayList<PasswordEncryptionResult>()).when(passwordEncryptionService).encryptProperties(passwordEncryptionContext, propertiesToEncrypt, secretKey, secretKeySpec);
+        doNothing().when(passwordEncryptionService).replacePropertiesInFile(any(), any());
 
         passwordEncryptionService.encryptPasswords(passwordEncryptionContext);
         // No exception means success
@@ -155,7 +180,6 @@ public class PasswordEncryptionServiceImplTest {
         byte[] secretKeyValue = new byte[0];
         byte[] initVectorValue = new byte[0];
         SecretKey secretKey = mock(SecretKey.class);
-        DomibusConfigurationManagerSpi domibusConfigurationManagerSpi = mock(DomibusConfigurationManagerSpi.class);
         GCMParameterSpec secretKeySpec = mock(GCMParameterSpec.class);
         String propertyName1 = "property1";
         String propertyName2 = "property2";
@@ -165,13 +189,14 @@ public class PasswordEncryptionServiceImplTest {
         when(passwordEncryptionContext.isPasswordEncryptionActive()).thenReturn(true);
         when(passwordEncryptionContext.getPropertiesToEncrypt()).thenReturn(propertiesToEncrypt);
         when(passwordEncryptionContext.getEncryptedKeyLocation()).thenReturn("encryptedKeyFile");
-        when(domibusConfigurationManagerSpi.exists("encryptedKeyFile")).thenReturn(false);
+        when(configurationManagerSpi.exists("encryptedKeyFile")).thenReturn(false);
         when(passwordEncryptionDao.createSecret("encryptedKeyFile")).thenReturn(secret);
         when(secret.getSecretKey()).thenReturn(secretKeyValue);
         when(encryptionUtil.getSecretKey(secret.getSecretKey())).thenReturn(secretKey);
         when(secret.getInitVector()).thenReturn(initVectorValue);
         when(encryptionUtil.getSecretKeySpec(secret.getInitVector())).thenReturn(secretKeySpec);
-        when(passwordEncryptionService.encryptProperties(passwordEncryptionContext, propertiesToEncrypt, secretKey, secretKeySpec)).thenReturn(new ArrayList<>());
+        doReturn(new ArrayList<PasswordEncryptionResult>()).when(passwordEncryptionService).encryptProperties(passwordEncryptionContext, propertiesToEncrypt, secretKey, secretKeySpec);
+        doNothing().when(passwordEncryptionService).replacePropertiesInFile(any(), any());
 
         passwordEncryptionService.encryptPasswords(passwordEncryptionContext);
         // No exception means success
@@ -206,8 +231,8 @@ public class PasswordEncryptionServiceImplTest {
         List<String> propertiesToEncrypt = new ArrayList<>();
         propertiesToEncrypt.add(propertyName1);
         propertiesToEncrypt.add(propertyName2);
-        when(passwordEncryptionService.encryptProperty(passwordEncryptionContext, secretKey, secretKeySpec, propertyName1)).thenReturn(passwordEncryptionResult1);
-        when(passwordEncryptionService.encryptProperty(passwordEncryptionContext, secretKey, secretKeySpec, propertyName2)).thenReturn(passwordEncryptionResult2);
+        doReturn(passwordEncryptionResult1).when(passwordEncryptionService).encryptProperty(passwordEncryptionContext, secretKey, secretKeySpec, propertyName1);
+        doReturn(passwordEncryptionResult2).when(passwordEncryptionService).encryptProperty(passwordEncryptionContext, secretKey, secretKeySpec, propertyName2);
         when(passwordEncryptionResult1.getFormattedBase64EncryptedValue()).thenReturn("passwordEncryptionResult1");
         when(passwordEncryptionResult2.getFormattedBase64EncryptedValue()).thenReturn("passwordEncryptionResult2");
         List<PasswordEncryptionResult> passwordEncryptionResults = passwordEncryptionService.encryptProperties(passwordEncryptionContext, propertiesToEncrypt, secretKey, secretKeySpec);
@@ -226,7 +251,6 @@ public class PasswordEncryptionServiceImplTest {
         when(passwordEncryptionContext.getProperty(propertyName)).thenReturn(propertyValue);
         when(passwordDecryptionHelper.isValueEncrypted(propertyValue)).thenReturn(false);
         when(encryptionUtil.encrypt(any(byte[].class), eq(secretKey), eq(secretKeySpec))).thenReturn(encryptedValue);
-        // Base64.encodeBase64String is static, so use Mockito's MockedStatic
         try (MockedStatic<Base64> base64Mock = Mockito.mockStatic(Base64.class)) {
             base64Mock.when(() -> Base64.encodeBase64String(encryptedValue)).thenReturn(base64EncryptedValue);
             PasswordEncryptionResult passwordEncryptionResult = passwordEncryptionService.encryptProperty(passwordEncryptionContext, secretKey, secretKeySpec, propertyName);
@@ -253,17 +277,15 @@ public class PasswordEncryptionServiceImplTest {
         PasswordEncryptionContext passwordEncryptionContext = mock(PasswordEncryptionContext.class);
         PasswordEncryptionResult passwordEncryptionResult = mock(PasswordEncryptionResult.class);
         DomibusResource domibusResource = mock(DomibusResource.class);
-        DomibusConfigurationManagerSpi domibusConfigurationManagerSpi = mock(DomibusConfigurationManagerSpi.class);
-        File configurationFileBackup = mock(File.class);
         List<PasswordEncryptionResult> encryptedProperties = new ArrayList<>();
         encryptedProperties.add(passwordEncryptionResult);
         String configurationFileLocation = "configurationFile";
 
         when(passwordEncryptionContext.getConfigurationLocation()).thenReturn(configurationFileLocation);
-        when(domibusConfigurationManagerSpi.getResource(configurationFileLocation, configurationFileLocation)).thenReturn(domibusResource);
+        when(configurationManagerSpi.getResource(configurationFileLocation, configurationFileLocation)).thenReturn(domibusResource);
         when(domibusResource.getLocation()).thenReturn("domibusResource.getLocation()");
-        when(passwordEncryptionService.getReplacedLines(eq(encryptedProperties), eq(domibusResource))).thenReturn(new ArrayList<>());
-        when(passwordEncryptionService.arePropertiesNewlyEncrypted(eq(configurationFileLocation), anyList())).thenReturn(false);
+        doReturn(new ArrayList<>()).when(passwordEncryptionService).getReplacedLines(eq(encryptedProperties), eq(domibusResource));
+        doReturn(false).when(passwordEncryptionService).arePropertiesNewlyEncrypted(eq(configurationFileLocation), anyList());
 
         passwordEncryptionService.replacePropertiesInFile(passwordEncryptionContext, encryptedProperties);
     }
@@ -273,18 +295,16 @@ public class PasswordEncryptionServiceImplTest {
         PasswordEncryptionContext passwordEncryptionContext = mock(PasswordEncryptionContext.class);
         PasswordEncryptionResult passwordEncryptionResult = mock(PasswordEncryptionResult.class);
         DomibusResource domibusResource = mock(DomibusResource.class);
-        DomibusConfigurationManagerSpi domibusConfigurationManagerSpi = mock(DomibusConfigurationManagerSpi.class);
-        File configurationFileBackup = mock(File.class);
         List<PasswordEncryptionResult> encryptedProperties = new ArrayList<>();
         encryptedProperties.add(passwordEncryptionResult);
         String configurationFileLocation = "configurationFile";
 
         when(passwordEncryptionContext.getConfigurationLocation()).thenReturn(configurationFileLocation);
-        when(domibusConfigurationManagerSpi.getResource(configurationFileLocation, configurationFileLocation)).thenReturn(domibusResource);
+        when(configurationManagerSpi.getResource(configurationFileLocation, configurationFileLocation)).thenReturn(domibusResource);
         when(domibusResource.getLocation()).thenReturn("domibusResource.getLocation()");
-        when(passwordEncryptionService.getReplacedLines(eq(encryptedProperties), eq(domibusResource))).thenReturn(new ArrayList<>());
-        when(passwordEncryptionService.arePropertiesNewlyEncrypted(eq(configurationFileLocation), anyList())).thenReturn(true);
-        doThrow(new IOException("TEST")).when(backupService).backupFile(configurationFileLocation);
+        doReturn(new ArrayList<>()).when(passwordEncryptionService).getReplacedLines(eq(encryptedProperties), eq(domibusResource));
+        doReturn(true).when(passwordEncryptionService).arePropertiesNewlyEncrypted(eq(configurationFileLocation), anyList());
+        doThrow(new RuntimeException("TEST")).when(backupService).backupFile(configurationFileLocation);
 
         assertThrows(DomibusEncryptionException.class, () -> passwordEncryptionService.replacePropertiesInFile(passwordEncryptionContext, encryptedProperties));
     }
@@ -294,60 +314,54 @@ public class PasswordEncryptionServiceImplTest {
         PasswordEncryptionContext passwordEncryptionContext = mock(PasswordEncryptionContext.class);
         PasswordEncryptionResult passwordEncryptionResult = mock(PasswordEncryptionResult.class);
         DomibusResource domibusResource = mock(DomibusResource.class);
-        DomibusConfigurationManagerSpi domibusConfigurationManagerSpi = mock(DomibusConfigurationManagerSpi.class);
-        File configurationFileBackup = mock(File.class);
         List<PasswordEncryptionResult> encryptedProperties = new ArrayList<>();
         encryptedProperties.add(passwordEncryptionResult);
         String configurationFileLocation = "configurationFile";
 
         when(passwordEncryptionContext.getConfigurationLocation()).thenReturn(configurationFileLocation);
-        when(domibusConfigurationManagerSpi.getResource(configurationFileLocation, configurationFileLocation)).thenReturn(domibusResource);
+        when(configurationManagerSpi.getResource(configurationFileLocation, configurationFileLocation)).thenReturn(domibusResource);
         when(domibusResource.getLocation()).thenReturn("domibusResource.getLocation()");
-        when(passwordEncryptionService.getReplacedLines(eq(encryptedProperties), eq(domibusResource))).thenReturn(new ArrayList<>());
-        when(passwordEncryptionService.arePropertiesNewlyEncrypted(eq(configurationFileLocation), anyList())).thenReturn(false);
+        doReturn(new ArrayList<>()).when(passwordEncryptionService).getReplacedLines(eq(encryptedProperties), eq(domibusResource));
+        doReturn(false).when(passwordEncryptionService).arePropertiesNewlyEncrypted(eq(configurationFileLocation), anyList());
 
         passwordEncryptionService.replacePropertiesInFile(passwordEncryptionContext, encryptedProperties);
     }
 
     @Test
-    public void replacePropertiesInFile_NoPropertiesEncrypted2() throws IOException {
+    public void replacePropertiesInFile_NoPropertiesEncrypted2() {
         PasswordEncryptionContext passwordEncryptionContext = mock(PasswordEncryptionContext.class);
         PasswordEncryptionResult passwordEncryptionResult = mock(PasswordEncryptionResult.class);
         DomibusResource domibusResource = mock(DomibusResource.class);
-        DomibusConfigurationManagerSpi domibusConfigurationManagerSpi = mock(DomibusConfigurationManagerSpi.class);
         List<PasswordEncryptionResult> encryptedProperties = new ArrayList<>();
         encryptedProperties.add(passwordEncryptionResult);
         String configurationFileLocation = "configurationFile";
 
         when(passwordEncryptionContext.getConfigurationLocation()).thenReturn(configurationFileLocation);
-        when(domibusConfigurationManagerSpi.getResource(configurationFileLocation, configurationFileLocation)).thenReturn(domibusResource);
+        when(configurationManagerSpi.getResource(configurationFileLocation, configurationFileLocation)).thenReturn(domibusResource);
         when(domibusResource.getLocation()).thenReturn("domibusResource.getLocation()");
-        when(passwordEncryptionService.getReplacedLines(eq(encryptedProperties), eq(domibusResource))).thenReturn(new ArrayList<>());
-        when(passwordEncryptionService.arePropertiesNewlyEncrypted(eq(configurationFileLocation), anyList())).thenReturn(true);
-        doThrow(new IOException("TEST")).when(backupService).backupFile(configurationFileLocation);
+        doReturn(new ArrayList<>()).when(passwordEncryptionService).getReplacedLines(eq(encryptedProperties), eq(domibusResource));
+        doReturn(true).when(passwordEncryptionService).arePropertiesNewlyEncrypted(eq(configurationFileLocation), anyList());
+        doThrow(new RuntimeException("TEST")).when(backupService).backupFile(configurationFileLocation);
 
         assertThrows(DomibusEncryptionException.class, () -> passwordEncryptionService.replacePropertiesInFile(passwordEncryptionContext, encryptedProperties));
-        // No need for FullVerifications in Mockito
     }
 
     @Test
-    public void replacePropertiesInFile_NoPropertiesEncrypted3() throws IOException {
+    public void replacePropertiesInFile_NoPropertiesEncrypted3() {
         PasswordEncryptionContext passwordEncryptionContext = mock(PasswordEncryptionContext.class);
         PasswordEncryptionResult passwordEncryptionResult = mock(PasswordEncryptionResult.class);
         DomibusResource domibusResource = mock(DomibusResource.class);
-        DomibusConfigurationManagerSpi domibusConfigurationManagerSpi = mock(DomibusConfigurationManagerSpi.class);
         List<PasswordEncryptionResult> encryptedProperties = new ArrayList<>();
         encryptedProperties.add(passwordEncryptionResult);
         String configurationFileLocation = "configurationFile";
 
         when(passwordEncryptionContext.getConfigurationLocation()).thenReturn(configurationFileLocation);
-        when(domibusConfigurationManagerSpi.getResource(configurationFileLocation, configurationFileLocation)).thenReturn(domibusResource);
+        when(configurationManagerSpi.getResource(configurationFileLocation, configurationFileLocation)).thenReturn(domibusResource);
         when(domibusResource.getLocation()).thenReturn("domibusResource.getLocation()");
-        when(passwordEncryptionService.getReplacedLines(eq(encryptedProperties), eq(domibusResource))).thenReturn(new ArrayList<>());
-        when(passwordEncryptionService.arePropertiesNewlyEncrypted(eq(configurationFileLocation), anyList())).thenReturn(false);
+        doReturn(new ArrayList<>()).when(passwordEncryptionService).getReplacedLines(eq(encryptedProperties), eq(domibusResource));
+        doReturn(false).when(passwordEncryptionService).arePropertiesNewlyEncrypted(eq(configurationFileLocation), anyList());
 
         passwordEncryptionService.replacePropertiesInFile(passwordEncryptionContext, encryptedProperties);
-        // No need for FullVerifications in Mockito
     }
 
     @Test
@@ -448,23 +462,19 @@ public class PasswordEncryptionServiceImplTest {
 
     @Test
     public void arePropertiesNewlyEncrypted_NoChange() {
-        DomibusConfigurationManagerSpi domibusConfigurationManagerSpi = mock(DomibusConfigurationManagerSpi.class);
         DomibusResource domibusResource = mock(DomibusResource.class);
-        DomibusResourceUtil domibusResourceUtil = mock(DomibusResourceUtil.class);
         final List<String> replacedLines = Arrays.asList("#-----------------",
                 "#domibus.deployment.clustered=false",
                 "blue_gw.domibus.security.key.private.alias=blue_gw",
                 "blue_gw.domibus.security.key.private.password=ENC(kI7r/YjnSp309xHU6OEzVMYQflPyQ5M=)");
-        when(domibusResourceUtil.getAsLines(domibusResource)).thenReturn(replacedLines);
-        when(domibusConfigurationManagerSpi.getResource("configurationFile", "configurationFile")).thenReturn(domibusResource);
+        when(configurationManagerSpi.getResource("configurationFile", "configurationFile")).thenReturn(domibusResource);
+        when(domibusResource.getInputStream()).thenReturn(new ByteArrayInputStream(String.join("\n", replacedLines).getBytes()));
         assertFalse(passwordEncryptionService.arePropertiesNewlyEncrypted("configurationFile", replacedLines), "No lines replaced, expect false.");
     }
 
     @Test
     public void arePropertiesNewlyEncrypted_LinesChanged() {
-        DomibusConfigurationManagerSpi domibusConfigurationManagerSpi = mock(DomibusConfigurationManagerSpi.class);
         DomibusResource domibusResource = mock(DomibusResource.class);
-        DomibusResourceUtil domibusResourceUtil = mock(DomibusResourceUtil.class);
         final List<String> originalLines = Arrays.asList("#-----------------",
                 "#domibus.deployment.clustered=false",
                 "blue_gw.domibus.security.key.private.alias=blue_gw",
@@ -474,42 +484,35 @@ public class PasswordEncryptionServiceImplTest {
                 "blue_gw.domibus.security.key.private.alias=blue_gw",
                 "blue_gw.domibus.security.key.private.password=ENC(kI7r/YjnSp309xHU6OEzVMYQflPyQ5M=)");
 
-        when(domibusConfigurationManagerSpi.getResource("configurationFile", "configurationFile")).thenReturn(domibusResource);
-        when(domibusResourceUtil.getAsLines(domibusResource)).thenReturn(originalLines);
-
-        // If passwordEncryptionService.arePropertiesNewlyEncrypted uses domibusResourceUtil statically, use MockedStatic
-        // Otherwise, ensure the test injects the mock as needed
+        when(configurationManagerSpi.getResource("configurationFile", "configurationFile")).thenReturn(domibusResource);
+        when(domibusResource.getInputStream()).thenReturn(new ByteArrayInputStream(String.join("\n", originalLines).getBytes()));
 
         assertTrue(passwordEncryptionService.arePropertiesNewlyEncrypted("configurationFile", replacedLines), "Lines changed, expect true.");
     }
 
     @Test
-    public void arePropertiesNewlyEncrypted_ConfigFileCannotBeRead() throws IOException {
-        DomibusConfigurationManagerSpi domibusConfigurationManagerSpi = mock(DomibusConfigurationManagerSpi.class);
+    public void arePropertiesNewlyEncrypted_ConfigFileCannotBeRead() {
         final List<String> replacedLines = Arrays.asList("#-----------------",
                 "#domibus.deployment.clustered=false",
                 "blue_gw.domibus.security.key.private.alias=blue_gw",
                 "blue_gw.domibus.security.key.private.password=ENC(kI7r/YjnSp309xHU6OEzVMYQflPyQ5M=)");
 
-        when(domibusConfigurationManagerSpi.getResource("configurationFile", "configurationFile")).thenThrow(new IOException("TEST"));
-        File configurationFile = new File("./src/test/resources/config/fileDoesNotExist.properties");
+        when(configurationManagerSpi.getResource("configurationFile", "configurationFile")).thenThrow(new RuntimeException("TEST"));
         DomibusEncryptionException e = assertThrows(DomibusEncryptionException.class, () -> passwordEncryptionService.arePropertiesNewlyEncrypted("configurationFile", replacedLines));
         assertTrue(e.getMessage().contains("Could not read configuration file"), "Expect DomibusEncryptionException due to file not present.");
     }
 
     @Test
     public void arePropertiesNewlyEncrypted_ReplacedLinesEmpty() {
-        DomibusConfigurationManagerSpi domibusConfigurationManagerSpi = mock(DomibusConfigurationManagerSpi.class);
         DomibusResource domibusResource = mock(DomibusResource.class);
-        DomibusResourceUtil domibusResourceUtil = mock(DomibusResourceUtil.class);
         final List<String> originalLines = Arrays.asList("#-----------------",
                 "#domibus.deployment.clustered=false",
                 "blue_gw.domibus.security.key.private.alias=blue_gw",
                 "blue_gw.domibus.security.key.private.password=test123");
         final List<String> replacedLines = new ArrayList<>();
 
-        when(domibusConfigurationManagerSpi.getResource("configurationFile", "configurationFile")).thenReturn(domibusResource);
-        when(domibusResourceUtil.getAsLines(domibusResource)).thenReturn(originalLines);
+        when(configurationManagerSpi.getResource("configurationFile", "configurationFile")).thenReturn(domibusResource);
+        when(domibusResource.getInputStream()).thenReturn(new ByteArrayInputStream(String.join("\n", originalLines).getBytes()));
 
         assertFalse(passwordEncryptionService.arePropertiesNewlyEncrypted("configurationFile", replacedLines), "Replaced lines empty, expect to consider as no change = false");
     }
@@ -520,7 +523,6 @@ public class PasswordEncryptionServiceImplTest {
         SecretKey secretKey = mock(SecretKey.class);
         GCMParameterSpec secretKeySpec = mock(GCMParameterSpec.class);
         PasswordEncryptionContext passwordEncryptionContext = mock(PasswordEncryptionContext.class);
-        DomibusConfigurationManagerSpi domibusConfigurationManagerSpi = mock(DomibusConfigurationManagerSpi.class);
         PasswordEncryptionResult expected = new PasswordEncryptionResult();
         Domain domain = DomainService.DEFAULT_DOMAIN;
         byte[] secret = "secret".getBytes();
@@ -532,35 +534,31 @@ public class PasswordEncryptionServiceImplTest {
         when(passwordEncryptionContextFactoryObject.getPasswordEncryptionContext(domain)).thenReturn(passwordEncryptionContext);
         when(passwordEncryptionContext.isPasswordEncryptionActive()).thenReturn(true);
         when(passwordEncryptionContext.getEncryptedKeyLocation()).thenReturn("encryptedKeyFile");
-        when(domibusConfigurationManagerSpi.exists("encryptedKeyFile")).thenReturn(true);
+        when(configurationManagerSpi.exists("encryptedKeyFile")).thenReturn(true);
         when(passwordEncryptionDao.getSecret("encryptedKeyFile")).thenReturn(passwordEncryptionSecret);
         when(passwordEncryptionSecret.getSecretKey()).thenReturn(secret);
         when(passwordEncryptionSecret.getInitVector()).thenReturn(vector);
         when(encryptionUtil.getSecretKey(secret)).thenReturn(secretKey);
         when(encryptionUtil.getSecretKeySpec(vector)).thenReturn(secretKeySpec);
-        when(passwordEncryptionService.encryptProperty(secretKey, secretKeySpec, propertyName, propertyValue)).thenReturn(expected);
+        doReturn(expected).when(passwordEncryptionService).encryptProperty(secretKey, secretKeySpec, propertyName, propertyValue);
 
         PasswordEncryptionResult actual = passwordEncryptionService.encryptProperty(domain, propertyName, propertyValue);
 
         assertEquals(expected, actual);
-        // No need for FullVerifications in Mockito
     }
 
     @Test
     public void encryptProperty_noKeyFile() {
         PasswordEncryptionContext passwordEncryptionContext = mock(PasswordEncryptionContext.class);
-        File encryptedKeyFile = mock(File.class);
-        DomibusConfigurationManagerSpi domibusConfigurationManagerSpi = mock(DomibusConfigurationManagerSpi.class);
         Domain domain = DomainService.DEFAULT_DOMAIN;
 
         when(passwordEncryptionContextFactory.getObject()).thenReturn(passwordEncryptionContextFactoryObject);
         when(passwordEncryptionContextFactoryObject.getPasswordEncryptionContext(domain)).thenReturn(passwordEncryptionContext);
         when(passwordEncryptionContext.isPasswordEncryptionActive()).thenReturn(true);
         when(passwordEncryptionContext.getEncryptedKeyLocation()).thenReturn("encryptedKeyFile");
-        when(domibusConfigurationManagerSpi.exists("encryptedKeyFile")).thenReturn(false);
+        // configurationManagerSpi.exists("encryptedKeyFile") returns false by default
 
         assertThrows(DomibusEncryptionException.class, () -> passwordEncryptionService.encryptProperty(domain, "", ""));
-        // No need for FullVerifications in Mockito
     }
 
     @Test
@@ -573,7 +571,6 @@ public class PasswordEncryptionServiceImplTest {
         when(passwordEncryptionContext.isPasswordEncryptionActive()).thenReturn(false);
 
         assertThrows(DomibusEncryptionException.class, () -> passwordEncryptionService.encryptProperty(domain, "", ""));
-        // No need for FullVerifications in Mockito
     }
 
     @Test
@@ -590,22 +587,19 @@ public class PasswordEncryptionServiceImplTest {
     @Test
     public void getReplacedLines_IOException() throws IOException {
         DomibusResource configurationFile = mock(DomibusResource.class);
-        DomibusResourceUtil domibusResourceUtil = mock(DomibusResourceUtil.class);
-        // Files files = mock(Files.class); // Not used in test logic
-        when(domibusResourceUtil.getAsLines(configurationFile)).thenThrow(new IOException("TEST"));
-        assertThrows(IOException.class, () -> passwordEncryptionService.getReplacedLines(null, configurationFile));
+        InputStream failingStream = mock(InputStream.class);
+        when(configurationFile.getInputStream()).thenReturn(failingStream);
+        when(failingStream.read(any(byte[].class), anyInt(), anyInt())).thenThrow(new IOException("TEST"));
+        assertThrows(DomibusCoreException.class, () -> passwordEncryptionService.getReplacedLines(null, configurationFile));
     }
 
     @Test
     void getReplacedLines_ok() {
         DomibusResource configurationFile = mock(DomibusResource.class);
-        DomibusResourceUtil domibusResourceUtil = mock(DomibusResourceUtil.class);
-        List<String> lines = Arrays.asList("prop1=value1",
-                "prop2=value2");
+        when(configurationFile.getInputStream()).thenReturn(new ByteArrayInputStream("prop1=value1\nprop2=value2".getBytes()));
 
         List<PasswordEncryptionResult> list = Arrays.asList(getPasswordEncryptionResult("XXX", "prop1", "value1"),
                 getPasswordEncryptionResult("YYY", "prop2", "value2"));
-        when(domibusResourceUtil.getAsLines(configurationFile)).thenReturn(lines);
         List<String> replacedLines = passwordEncryptionService.getReplacedLines(list, configurationFile);
 
         assertEquals(2, replacedLines.size());

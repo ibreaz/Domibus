@@ -114,12 +114,12 @@
             <artifactId>domibus-msh-jms-spi-helper</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!--TODO: uncomment when weblogic supports Jakarta EE 10-->
-        <!--        <dependency>-->
-        <!--            <groupId>${project.groupId}</groupId>-->
-        <!--            <artifactId>domibus-msh-jms-weblogic</artifactId>-->
-        <!--            <version>${project.version}</version>-->
-        <!--        </dependency>-->
+        <!-- EDELIVERY-16863: WebLogic library modules included in the coverage aggregate -->
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>domibus-msh-jms-weblogic</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>${project.groupId}</groupId>
             <artifactId>domibus-msh-jms-wildfly-artemis</artifactId>
@@ -135,12 +135,11 @@
             <artifactId>domibus-msh-taskexecutor-tomcat</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!--TODO: uncomment when weblogic supports Jakarta EE 10-->
-        <!--        <dependency>-->
-        <!--            <groupId>${project.groupId}</groupId>-->
-        <!--            <artifactId>domibus-msh-taskexecutor-weblogic</artifactId>-->
-        <!--            <version>${project.version}</version>-->
-        <!--        </dependency>-->
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>domibus-msh-taskexecutor-weblogic</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>${project.groupId}</groupId>
             <artifactId>domibus-msh-taskexecutor-wildfly</artifactId>
@@ -161,18 +160,19 @@
             <artifactId>domibus-MSH-tomcat-common</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!--TODO: uncomment when weblogic supports Jakarta EE 10-->
+        <!--TODO: uncomment domibus-MSH-weblogic (WAR) when weblogic supports Jakarta EE 10-->
         <!--        <dependency>-->
         <!--            <groupId>${project.groupId}</groupId>-->
         <!--            <artifactId>domibus-MSH-weblogic</artifactId>-->
         <!--            <version>${project.version}</version>-->
         <!--            <type>war</type>-->
         <!--        </dependency>-->
-        <!--        <dependency>-->
-        <!--            <groupId>${project.groupId}</groupId>-->
-        <!--            <artifactId>domibus-MSH-weblogic-common</artifactId>-->
-        <!--            <version>${project.version}</version>-->
-        <!--        </dependency>-->
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>domibus-MSH-weblogic-common</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!--TODO: uncomment domibus-MSH-weblogic-eu-login (WAR) when it compiles on JEE10 (EDELIVERY-16821)-->
         <!--        <dependency>-->
         <!--            <groupId>${project.groupId}</groupId>-->
         <!--            <artifactId>domibus-MSH-weblogic-eu-login</artifactId>-->

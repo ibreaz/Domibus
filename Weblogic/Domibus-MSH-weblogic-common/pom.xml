@@ -74,6 +74,24 @@
         <!-- End Spring modules -->
 
         <!-- Test dependencies -->
+        <!-- EDELIVERY-16863: slf4j and javassist reached the test classpath transitively on JEE8
+             (via domibus-logging); declare them explicitly to run the WebLogic tests on this branch. -->
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-ext</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.javassist</groupId>
+            <artifactId>javassist</artifactId>
+            <version>${javassist.version}</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter-api</artifactId>

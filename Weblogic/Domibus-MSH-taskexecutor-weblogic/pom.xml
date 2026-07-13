@@ -48,9 +48,14 @@
             <artifactId>spring-context</artifactId>
             <scope>provided</scope>
         </dependency>
+        <!-- EDELIVERY-16863: DomibusDelegatingWork extends org.springframework.scheduling.commonj.DelegatingWork,
+             a class removed in Spring 6. Pin spring-context-support to the JEE8 Spring 5.3 line to keep the WebLogic
+             sources exactly as on JEE8; the transitive spring-core/context/beans stay at 6.x via root
+             dependencyManagement, and DelegatingWork only needs commonj.work.Work (provided by WebLogic). -->
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-context-support</artifactId>
+            <version>5.3.39</version>
             <scope>provided</scope>
         </dependency>
         <dependency>
@@ -62,6 +67,24 @@
         <dependency>
             <groupId>eu.domibus</groupId>
             <artifactId>domibus-logging</artifactId>
+        </dependency>
+        <!-- EDELIVERY-16863: slf4j (used by WorkManagerFactory) and javassist (pulled in transitively by
+             domibus-logging on JEE8) are no longer on the classpath transitively on this branch. -->
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-ext</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.javassist</groupId>
+            <artifactId>javassist</artifactId>
+            <version>${javassist.version}</version>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>

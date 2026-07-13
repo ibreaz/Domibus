@@ -2051,6 +2051,19 @@
                 </dependency>
             </dependencies>
         </profile>
+        <!-- EDELIVERY-16863: builds only the WebLogic library modules (taskexecutor, jms, common)
+             so their unit tests run and are picked up by the coverage aggregate on the JEE10 branch.
+             Deliberately NOT the 'weblogic' profile, which also adds the (unverified on JEE10)
+             Domibus-MSH-weblogic WAR. -->
+        <profile>
+            <id>weblogic-unit-tests</id>
+            <activation>
+                <activeByDefault>false</activeByDefault>
+            </activation>
+            <modules>
+                <module>Weblogic</module>
+            </modules>
+        </profile>
         <profile>
             <id>wildfly</id>
             <modules>

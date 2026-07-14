@@ -882,6 +882,37 @@ public class UserMessageLogDaoIT extends AbstractTomcatTestIT {
 
     @Test
     @Transactional
+    public void findFailedMessages_originalSenderAndFinalRecipientIgnoreCaseWhenStrictEnabled() {
+        String originalUser = (ORIGINAL_USER_PROPERTY_TYPE + ":PluginUser1").toUpperCase(Locale.ROOT);
+        String finalRecipient = "PLUGINUSER2";
+
+        messageDaoTestUtil.clear();
+
+        UserMessageLog matchingMessage = messageDaoTestUtil.createUserMessageAndUserMessageLog("msg1-" + randomUUID(), new Date(), MSHRole.SENDING, SEND_FAILURE, "pluginUser1", "pluginUser2");
+        replaceMessageProperties(matchingMessage, "pluginUser1", ORIGINAL_USER_PROPERTY_TYPE, "pluginUser2", ORIGINAL_USER_PROPERTY_TYPE);
+
+        Calendar c = Calendar.getInstance();
+        c.setTime(new Date());
+        c.add(Calendar.DATE, -1);
+        Long startDate = tsidUtil.dateToTsid(c.getTime());
+
+        c.setTime(new Date());
+        c.add(Calendar.DATE, 1);
+        Long endDate = tsidUtil.dateToTsid(c.getTime());
+
+        setStrictOriginalUserMatchProperty("true");
+        try {
+            List<String> messages = userMessageLogDao.findFailedMessages(finalRecipient, originalUser, startDate, endDate);
+
+            assertEquals(1, messages.size());
+            assertThat(messages, hasItem(matchingMessage.getUserMessage().getMessageId()));
+        } finally {
+            setStrictOriginalUserMatchProperty("false");
+        }
+    }
+
+    @Test
+    @Transactional
     public void findAllInfoPaged_roleUserOwnershipTypeAndValueMatchWhenStrictEnabled() {
         String originalUser = ORIGINAL_USER_PROPERTY_TYPE + ":pluginUser1";
         String finalRecipient = "pluginUser2";
@@ -973,6 +1004,35 @@ public class UserMessageLogDaoIT extends AbstractTomcatTestIT {
                     hasItems(receivingMessage.getUserMessage().getMessageId(), sendingMessage.getUserMessage().getMessageId()));
             assertThat(messages.stream().map(MessageLogInfo::getMessageId).collect(Collectors.toList()),
                     not(hasItem(differentTypeMessage.getUserMessage().getMessageId())));
+        } finally {
+            setStrictOriginalUserMatchProperty("false");
+        }
+    }
+
+    @Test
+    @Transactional
+    public void findAllInfoPaged_roleUserOwnershipTypeAndValueIgnoreCaseWhenStrictEnabled() {
+        String originalUser = (ORIGINAL_USER_PROPERTY_TYPE + ":PluginUser1").toUpperCase(Locale.ROOT);
+        String finalRecipient = "pluginUser2";
+
+        messageDaoTestUtil.clear();
+
+        UserMessageLog receivingMessage = messageDaoTestUtil.createUserMessageAndUserMessageLog("msg1-" + randomUUID(), new Date(), MSHRole.RECEIVING, MessageStatus.RECEIVED, finalRecipient, "pluginUser1");
+        replaceMessageProperties(receivingMessage, "pluginUser1", ORIGINAL_USER_PROPERTY_TYPE, finalRecipient, ORIGINAL_USER_PROPERTY_TYPE);
+
+        UserMessageLog sendingMessage = messageDaoTestUtil.createUserMessageAndUserMessageLog("msg2-" + randomUUID(), new Date(), MSHRole.SENDING, ACKNOWLEDGED, "pluginUser1", finalRecipient);
+        replaceMessageProperties(sendingMessage, "pluginUser1", ORIGINAL_USER_PROPERTY_TYPE, finalRecipient, ORIGINAL_USER_PROPERTY_TYPE);
+
+        Map<String, Object> filters = new HashMap<>();
+        filters.put(MessageLogInfoFilter.ROLE_USER_OWNERSHIP, originalUser);
+
+        setStrictOriginalUserMatchProperty("true");
+        try {
+            List<MessageLogInfo> messages = userMessageLogDao.findAllInfoPaged(0, 20, "messageId", true, filters, Collections.emptyList());
+
+            assertEquals(2, messages.size());
+            assertThat(messages.stream().map(MessageLogInfo::getMessageId).collect(Collectors.toList()),
+                    hasItems(receivingMessage.getUserMessage().getMessageId(), sendingMessage.getUserMessage().getMessageId()));
         } finally {
             setStrictOriginalUserMatchProperty("false");
         }

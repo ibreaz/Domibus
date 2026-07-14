@@ -254,7 +254,7 @@ public abstract class MessageLogInfoFilter {
     }
 
     private String getLegacyRoleUserOwnershipExpression() {
-        return "(" + PROPS_FROM_VALUE + " = :" + ROLE_USER_OWNERSHIP + " or " + PROPS_TO_VALUE + " = :" + ROLE_USER_OWNERSHIP + ")";
+        return "(lower(" + PROPS_FROM_VALUE + ") = lower(:" + ROLE_USER_OWNERSHIP + ") or lower(" + PROPS_TO_VALUE + ") = lower(:" + ROLE_USER_OWNERSHIP + "))";
     }
 
     private String getStrictRoleUserOwnershipExpression() {
@@ -263,10 +263,10 @@ public abstract class MessageLogInfoFilter {
     }
 
     private String buildStrictOriginalUserMatch(String propertyAlias) {
-        return "(((" + propertyAlias + ".type is not null and " + propertyAlias + ".type <> '') and concat(concat("
-                + propertyAlias + ".type, ':'), " + propertyAlias + ".value) = :" + ROLE_USER_OWNERSHIP + ")"
-                + " or ((" + propertyAlias + ".type is null or " + propertyAlias + ".type = '') and " + propertyAlias
-                + ".value = :" + ROLE_USER_OWNERSHIP + "))";
+        return "(((" + propertyAlias + ".type is not null and " + propertyAlias + ".type <> '') and lower(concat(concat("
+            + propertyAlias + ".type, ':'), " + propertyAlias + ".value)) = lower(:" + ROLE_USER_OWNERSHIP + "))"
+            + " or ((" + propertyAlias + ".type is null or " + propertyAlias + ".type = '') and lower(" + propertyAlias
+            + ".value) = lower(:" + ROLE_USER_OWNERSHIP + "))";
     }
 
     private boolean isStrictOriginalUserMatchEnabled() {

@@ -34,7 +34,7 @@ public class InternalJmsListenerContainerFactoryConfiguration {
     @Bean("internalJmsListenerContainerFactory")
     public DefaultJmsListenerContainerFactory internalJmsListenerContainerFactory(@Qualifier(DomibusJMSConstants.DOMIBUS_JMS_CONNECTION_FACTORY) ConnectionFactory connectionFactory,
                                                                                   DomibusPropertyProvider domibusPropertyProvider,
-                                                                                  @Qualifier("jackson2MessageConverter") MappingJackson2MessageConverter jackson2MessageConverter,
+                                                                                  @Qualifier(DomibusJMSConstants.JACKSON_2_MESSAGE_CONVERTER) MappingJackson2MessageConverter jackson2MessageConverter,
                                                                                   @Qualifier("internalDestinationResolver") Optional<JndiDestinationResolver> internalDestinationResolver,
                                                                                   @Qualifier(DOMIBUS_TASK_EXECUTOR_BEAN_NAME) SchedulingTaskExecutor schedulingTaskExecutor) {
         DefaultJmsListenerContainerFactory result = new DefaultJmsListenerContainerFactory();

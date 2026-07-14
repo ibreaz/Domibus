@@ -11,9 +11,9 @@ import eu.domibus.core.converter.DomibusCoreMapper;
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.reflect.FieldUtils;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
@@ -57,33 +57,33 @@ public class LoggingServiceImplTest {
     LoggingServiceImpl loggingService;
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void testSetLoggingLevel_LevelNotNull_LoggerLevelSet() {
         final String name = "eu.domibus";
         final String level = "INFO";
 
         LoggerContext loggerContext = (LoggerContext) LoggerFactory.getILoggerFactory();
 
-        when(loggingService.toLevel(level)).thenReturn(Level.DEBUG);
+        LoggingServiceImpl spyService = spy(loggingService);
+        doReturn(Level.DEBUG).when(spyService).toLevel(level);
 
         //tested method
-        loggingService.setLoggingLevel(name, level);
+        spyService.setLoggingLevel(name, level);
 
         Assertions.assertEquals(Level.DEBUG, loggerContext.getLogger(name).getLevel());
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void testSetLoggingLevel_LevelIsRoot_LoggerLevelSet() {
         final String name = "root";
         final String level = "INFO";
 
         LoggerContext loggerContext = (LoggerContext) LoggerFactory.getILoggerFactory();
 
-        when(loggingService.toLevel(level)).thenReturn(Level.INFO);
+        LoggingServiceImpl spyService = spy(loggingService);
+        doReturn(Level.INFO).when(spyService).toLevel(level);
 
         //tested method
-        loggingService.setLoggingLevel(name, level);
+        spyService.setLoggingLevel(name, level);
 
         Assertions.assertEquals(Level.INFO, loggerContext.getLogger(Logger.ROOT_LOGGER_NAME).getLevel());
     }
@@ -105,27 +105,25 @@ public class LoggingServiceImplTest {
 
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void testSignalSetLoggingLevel_NoException_MessageSent() {
         final String name = "eu.domibus";
         final String level = "INFO";
 
-
         //tested method
         loggingService.signalSetLoggingLevel(name, level);
-        String actualName, actualLevel;
-        verify(signalService).signalLoggingSetLevel(actualName = any(), actualLevel = any());
-        Assertions.assertEquals(name, actualName);
-        Assertions.assertEquals(level, actualLevel);
+        ArgumentCaptor<String> actualName = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<String> actualLevel = ArgumentCaptor.forClass(String.class);
+        verify(signalService).signalLoggingSetLevel(actualName.capture(), actualLevel.capture());
+        Assertions.assertEquals(name, actualName.getValue());
+        Assertions.assertEquals(level, actualLevel.getValue());
     }
 
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void testSignalSetLoggingLevel_ExceptionThrown_MessageNotSent() {
         final String name = "eu.domibus";
         final String level = "INFO";
-//        when(signalService.signalLoggingSetLevel(name, level)).thenThrow(new LoggingException("Error while sending topic message for setting logging level"));
+        doThrow(new RuntimeException("Error")).when(signalService).signalLoggingSetLevel(name, level);
 
         try {
             //tested method
@@ -173,22 +171,22 @@ public class LoggingServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
-    public void testResetLogging(final @Mock LogbackLoggingConfigurator logbackLoggingConfigurator) {
-
+    public void testResetLogging() {
         LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();
         String domibusConfigLocation = "/home";
+        // getLoggingConfigurationFile() falls back to domibusConfigLocation + "/logback.xml" which doesn't exist;
+        // point it instead at the real test logback config via the system property it honours.
+        String logbackTestXmlPath = Objects.requireNonNull(this.getClass().getResource("/logback-test.xml")).getPath();
 
-        LogbackLoggingConfigurator log = new LogbackLoggingConfigurator(domibusConfigLocation, false);
-
-        log.getLoggingConfigurationFile();
-
-        when(domibusConfigurationService.getConfigLocation()).thenReturn(domibusConfigLocation, Objects.requireNonNull(this.getClass().getResource("/logback-test.xml")).getPath());
-
-        //tested method
-        loggingService.resetLogging();
-        Assertions.assertEquals(Level.WARN, context.getLogger("org.apache.cxf").getLevel());
-
+        when(domibusConfigurationService.getConfigLocation()).thenReturn(domibusConfigLocation);
+        System.setProperty("logback.configurationFile", logbackTestXmlPath);
+        try {
+            //tested method
+            loggingService.resetLogging();
+            Assertions.assertEquals(Level.WARN, context.getLogger("org.apache.cxf").getLevel());
+        } finally {
+            System.clearProperty("logback.configurationFile");
+        }
     }
 
 
@@ -201,10 +199,9 @@ public class LoggingServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void testSignalLoggingReset_ExceptionThrown_MessageNotSent() {
 
-//        when(signalService.signalLoggingReset()).thenThrow(new LoggingException("Error while sending topic message for logging reset"));
+        doThrow(new RuntimeException("Error")).when(signalService).signalLoggingReset();
 
         try {
             //tested method
@@ -258,79 +255,41 @@ public class LoggingServiceImplTest {
      * if main class with child loggers due to inner class is supplied - expect false
      */
     @Test
-    @Disabled("EDELIVERY-16821")
     public void addChildLoggers_PresenceOfInnerClassReturnFalse(@Mock Logger packageLogger, @Mock Logger mainClassLogger, @Mock Logger innerClassLogger) {
-        try (MockedStatic mockStaticFieldUtils = mockStatic(FieldUtils.class)) {
+        final String packageLoggerName = "org.springframework.security.config.annotation.authentication.configuration";
+        final String mainClassLoggerName = "org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration";
+        final String innerClassLoggerName = "org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration$EnableGlobalAuthenticationAutowiredConfigurer";
+
+        when(packageLogger.getName()).thenReturn(packageLoggerName);
+        when(mainClassLogger.getName()).thenReturn(mainClassLoggerName);
+        when(innerClassLogger.getName()).thenReturn(innerClassLoggerName);
+
+        final List<Logger> innerClassChildLoggers = new ArrayList<>();
+
+        final List<Logger> mainClassChildLoggers = new ArrayList<>();
+        mainClassChildLoggers.add(innerClassLogger);
+
+        final List<Logger> packageChildLoggers = new ArrayList<>();
+        packageChildLoggers.add(mainClassLogger);
+        packageChildLoggers.addAll(mainClassChildLoggers);
+
+        try (MockedStatic<FieldUtils> mockStaticFieldUtils = mockStatic(FieldUtils.class)) {
             mockStaticFieldUtils.when(() -> FieldUtils.readField(nullable(Object.class), nullable(String.class), anyBoolean())).thenAnswer(invocation -> {
                 Object target = invocation.getArgument(0);
                 String fieldName = invocation.getArgument(1);
-//                if ("childrenList".equalsIgnoreCase(fieldName) && (target instanceof Logger)) {
-//                    if (packageLoggerName.equalsIgnoreCase(((Logger) target).getName())) {
-//                        return packageChildLoggers;
-//                    }
-//                    if (mainClassLoggerName.equalsIgnoreCase(((Logger) target).getName())) {
-//                        return mainClassChildLoggers;
-//                    }
-//                    if (innerClassLoggerName.equalsIgnoreCase(((Logger) target).getName())) {
-//                        return innerClassChildLoggers;
-//                    }
-//                }
-                ;
+                if ("childrenList".equalsIgnoreCase(fieldName) && (target instanceof Logger)) {
+                    if (packageLoggerName.equalsIgnoreCase(((Logger) target).getName())) {
+                        return packageChildLoggers;
+                    }
+                    if (mainClassLoggerName.equalsIgnoreCase(((Logger) target).getName())) {
+                        return mainClassChildLoggers;
+                    }
+                    if (innerClassLoggerName.equalsIgnoreCase(((Logger) target).getName())) {
+                        return innerClassChildLoggers;
+                    }
+                }
                 return null;
             });
-            mockStaticFieldUtils.when(() -> FieldUtils.writeStaticField(nullable(java.lang.reflect.Field.class), nullable(Object.class), anyBoolean())).thenCallRealMethod();
-            mockStaticFieldUtils.when(() -> FieldUtils.writeStaticField(nullable(java.lang.reflect.Field.class), nullable(Object.class))).thenCallRealMethod();
-            mockStaticFieldUtils.when(() -> FieldUtils.writeStaticField(nullable(java.lang.Class.class), nullable(String.class), nullable(Object.class), anyBoolean())).thenCallRealMethod();
-            mockStaticFieldUtils.when(() -> FieldUtils.writeStaticField(nullable(java.lang.Class.class), nullable(String.class), nullable(Object.class))).thenCallRealMethod();
-            mockStaticFieldUtils.when(() -> FieldUtils.writeField(nullable(Object.class), nullable(String.class), nullable(Object.class), anyBoolean())).thenCallRealMethod();
-            mockStaticFieldUtils.when(() -> FieldUtils.writeField(nullable(Object.class), nullable(String.class), nullable(Object.class))).thenCallRealMethod();
-            mockStaticFieldUtils.when(() -> FieldUtils.writeField(nullable(java.lang.reflect.Field.class), nullable(Object.class), nullable(Object.class), anyBoolean())).thenCallRealMethod();
-            mockStaticFieldUtils.when(() -> FieldUtils.writeField(nullable(java.lang.reflect.Field.class), nullable(Object.class), nullable(Object.class))).thenCallRealMethod();
-            mockStaticFieldUtils.when(() -> FieldUtils.writeDeclaredStaticField(nullable(java.lang.Class.class), nullable(String.class), nullable(Object.class), anyBoolean())).thenCallRealMethod();
-            mockStaticFieldUtils.when(() -> FieldUtils.writeDeclaredStaticField(nullable(java.lang.Class.class), nullable(String.class), nullable(Object.class))).thenCallRealMethod();
-            mockStaticFieldUtils.when(() -> FieldUtils.writeDeclaredField(nullable(Object.class), nullable(String.class), nullable(Object.class), anyBoolean())).thenCallRealMethod();
-            mockStaticFieldUtils.when(() -> FieldUtils.writeDeclaredField(nullable(Object.class), nullable(String.class), nullable(Object.class))).thenCallRealMethod();
-//            mockStaticFieldUtils.when(() -> FieldUtils.setAccessible(nullable(java.lang.reflect.Field.class), anyBoolean())).thenCallRealMethod();
-            mockStaticFieldUtils.when(() -> FieldUtils.removeFinalModifier(nullable(java.lang.reflect.Field.class), anyBoolean())).thenCallRealMethod();
-            mockStaticFieldUtils.when(() -> FieldUtils.removeFinalModifier(nullable(java.lang.reflect.Field.class))).thenCallRealMethod();
-            mockStaticFieldUtils.when(() -> FieldUtils.readStaticField(nullable(java.lang.reflect.Field.class), anyBoolean())).thenCallRealMethod();
-            mockStaticFieldUtils.when(() -> FieldUtils.readStaticField(nullable(java.lang.reflect.Field.class))).thenCallRealMethod();
-            mockStaticFieldUtils.when(() -> FieldUtils.readStaticField(nullable(java.lang.Class.class), nullable(String.class), anyBoolean())).thenCallRealMethod();
-            mockStaticFieldUtils.when(() -> FieldUtils.readStaticField(nullable(java.lang.Class.class), nullable(String.class))).thenCallRealMethod();
-            mockStaticFieldUtils.when(() -> FieldUtils.readField(nullable(Object.class), nullable(String.class))).thenCallRealMethod();
-            mockStaticFieldUtils.when(() -> FieldUtils.readField(nullable(java.lang.reflect.Field.class), nullable(Object.class), anyBoolean())).thenCallRealMethod();
-            mockStaticFieldUtils.when(() -> FieldUtils.readField(nullable(java.lang.reflect.Field.class), nullable(Object.class))).thenCallRealMethod();
-            mockStaticFieldUtils.when(() -> FieldUtils.readDeclaredStaticField(nullable(java.lang.Class.class), nullable(String.class), anyBoolean())).thenCallRealMethod();
-            mockStaticFieldUtils.when(() -> FieldUtils.readDeclaredStaticField(nullable(java.lang.Class.class), nullable(String.class))).thenCallRealMethod();
-            mockStaticFieldUtils.when(() -> FieldUtils.readDeclaredField(nullable(Object.class), nullable(String.class), anyBoolean())).thenCallRealMethod();
-            mockStaticFieldUtils.when(() -> FieldUtils.readDeclaredField(nullable(Object.class), nullable(String.class))).thenCallRealMethod();
-            mockStaticFieldUtils.when(() -> FieldUtils.getFieldsWithAnnotation(nullable(java.lang.Class.class), nullable(java.lang.Class.class))).thenCallRealMethod();
-            mockStaticFieldUtils.when(() -> FieldUtils.getFieldsListWithAnnotation(nullable(java.lang.Class.class), nullable(java.lang.Class.class))).thenCallRealMethod();
-            mockStaticFieldUtils.when(() -> FieldUtils.getField(nullable(java.lang.Class.class), nullable(String.class), anyBoolean())).thenCallRealMethod();
-            mockStaticFieldUtils.when(() -> FieldUtils.getField(nullable(java.lang.Class.class), nullable(String.class))).thenCallRealMethod();
-            mockStaticFieldUtils.when(() -> FieldUtils.getDeclaredField(nullable(java.lang.Class.class), nullable(String.class), anyBoolean())).thenCallRealMethod();
-            mockStaticFieldUtils.when(() -> FieldUtils.getDeclaredField(nullable(java.lang.Class.class), nullable(String.class))).thenCallRealMethod();
-            mockStaticFieldUtils.when(() -> FieldUtils.getAllFieldsList(nullable(java.lang.Class.class))).thenCallRealMethod();
-            mockStaticFieldUtils.when(() -> FieldUtils.getAllFields(nullable(java.lang.Class.class))).thenCallRealMethod();
-
-            final List<Logger> innerClassChildLoggers = new ArrayList<>();
-
-            final List<Logger> mainClassChildLoggers = new ArrayList<>();
-            mainClassChildLoggers.add(innerClassLogger);
-
-            final List<Logger> packageChildLoggers = new ArrayList<>();
-            packageChildLoggers.add(mainClassLogger);
-            packageChildLoggers.addAll(mainClassChildLoggers);
-
-            final String packageLoggerName = "org.springframework.security.config.annotation.authentication.configuration";
-            final String mainClassLoggerName = "org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration";
-            final String innerClassLoggerName = "org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration$EnableGlobalAuthenticationAutowiredConfigurer";
-
-            when(packageLogger.getName()).thenReturn(packageLoggerName);
-
-            when(mainClassLogger.getName()).thenReturn(mainClassLoggerName);
-
-            when(innerClassLogger.getName()).thenReturn(innerClassLoggerName);
 
             Assertions.assertFalse(loggingService.addChildLoggers(mainClassLogger, false), "Main Class having child loggers due to inner class should return false");
             Assertions.assertTrue(loggingService.addChildLoggers(packageLogger, false), "Package having child loggers due to main classes should return true");

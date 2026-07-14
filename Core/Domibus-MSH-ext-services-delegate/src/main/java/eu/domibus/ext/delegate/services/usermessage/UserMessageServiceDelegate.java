@@ -2,8 +2,8 @@ package eu.domibus.ext.delegate.services.usermessage;
 
 import eu.domibus.api.message.UserMessageSecurityService;
 import eu.domibus.api.security.OutOfScopeMessageAccessException;
+import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.usermessage.UserMessageService;
-import eu.domibus.api.usermessage.domain.UserMessage;
 import eu.domibus.common.MSHRole;
 import eu.domibus.core.spi.validation.UserMessageValidatorSpi;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
@@ -55,7 +55,7 @@ public class UserMessageServiceDelegate implements UserMessageExtService {
 
         checkMessageAuthorization(messageId, mshRole);
 
-        final UserMessage userMessage = userMessageCoreService.getMessage(messageId, mshRole);
+        final UserMessage userMessage = userMessageCoreService.getMessageEntity(messageId, mshRole);
 
         if (userMessage == null) {
             throw new MessageNotFoundException(String.format("Message [%s]-[%s] was not found", messageId, mshRole));

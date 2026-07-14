@@ -108,9 +108,9 @@ public class UserMessagePriorityEbms3ServiceImplTest {
     @Disabled("EDELIVERY-16641")
     public void getMatchingPriority() {
         String rule1 = "rule1";
-        String servicePropertyName = DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_PRIORITY + "." + "service";
-        String actionPropertyName = DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_PRIORITY + "." + "action";
-        String priorityPropertyName = DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_PRIORITY + "." + "value";
+        String servicePropertyName = DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_PRIORITY + "." + DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_PRIORITY_SERVICE;
+        String actionPropertyName = DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_PRIORITY + "." + DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_PRIORITY_ACTION;
+        String priorityPropertyName = DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_PRIORITY + "." + DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_PRIORITY_VALUE;
 
         String priorityValue = "3";
 
@@ -186,7 +186,7 @@ public class UserMessagePriorityEbms3ServiceImplTest {
     @Test
     public void getPriorityPropertyName() {
         String expected = "dispatcher.priority.medium.value";
-        assertEquals(expected, userMessagePriorityService.getPriorityPropertyName("dispatcher.priority", "medium", "value"));
+        assertEquals(expected, userMessagePriorityService.getPriorityPropertyName("dispatcher.priority", "medium", DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_PRIORITY_VALUE));
     }
 
 

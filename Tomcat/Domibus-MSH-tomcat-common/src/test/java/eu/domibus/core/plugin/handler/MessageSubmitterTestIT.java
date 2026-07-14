@@ -61,8 +61,6 @@ import java.security.cert.X509Certificate;
 import java.util.*;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
-import static eu.domibus.core.crypto.MultiDomainCryptoServiceImpl.DOMIBUS_KEYSTORE_NAME;
-import static eu.domibus.core.crypto.MultiDomainCryptoServiceImpl.DOMIBUS_TRUSTSTORE_NAME;
 import static eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryServicePEPPOLConfigurationMockup.DOMAIN;
 import static eu.domibus.test.common.SubmissionUtil.DOMIBUS_BLUE;
 import static eu.domibus.test.common.SubmissionUtil.DOMIBUS_RED;
@@ -216,11 +214,11 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
         String messageId = null;
         try {
             //we enable 2 security profiles before activating the security profiles; this is needed so that the security profiles are correctly initialized
-            domibusPropertyProvider.setProperty(currentDomain, "domibus.security.profile.rsa_ski.enabled", "true");
-            domibusPropertyProvider.setProperty(currentDomain, "domibus.security.profile.rsa_bst.enabled", "true");
-            domibusPropertyProvider.setProperty(currentDomain, "domibus.security.profile.rsa_bst_pkipath.enabled", "true");
+            domibusPropertyProvider.setBooleanProperty(currentDomain, "domibus.security.profile.rsa_ski.enabled", true);
+            domibusPropertyProvider.setBooleanProperty(currentDomain, "domibus.security.profile.rsa_bst.enabled", true);
+            domibusPropertyProvider.setBooleanProperty(currentDomain, "domibus.security.profile.rsa_bst_pkipath.enabled", true);
 
-            domibusPropertyProvider.setProperty(currentDomain, DOMIBUS_SECURITY_PROFILES_ACTIVE, "true");
+            domibusPropertyProvider.setBooleanProperty(currentDomain, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
 
             //we save the JMS manager to restore it later
             savedJmsManagerField = itTestsService.prepareMocksForSendingMessage("validAS4Response.xml", "123", ReliabilityChecker.CheckResult.OK);
@@ -232,11 +230,11 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
         } finally {
             itTestsService.deleteAllMessages(messageId);
 
-            domibusPropertyProvider.setProperty(currentDomain, DOMIBUS_SECURITY_PROFILES_ACTIVE, "false");
+            domibusPropertyProvider.setBooleanProperty(currentDomain, DOMIBUS_SECURITY_PROFILES_ACTIVE, false);
             //we disable the 2 security profiles we enabled above
-            domibusPropertyProvider.setProperty(currentDomain, "domibus.security.profile.rsa_ski.enabled", "false");
-            domibusPropertyProvider.setProperty(currentDomain, "domibus.security.profile.rsa_bst.enabled", "false");
-            domibusPropertyProvider.setProperty(currentDomain, "domibus.security.profile.rsa_bst_pkipath.enabled", "false");
+            domibusPropertyProvider.setBooleanProperty(currentDomain, "domibus.security.profile.rsa_ski.enabled", false);
+            domibusPropertyProvider.setBooleanProperty(currentDomain, "domibus.security.profile.rsa_bst.enabled", false);
+            domibusPropertyProvider.setBooleanProperty(currentDomain, "domibus.security.profile.rsa_bst_pkipath.enabled", false);
             itTestsService.resetBackJmsManager(savedJmsManagerField);
         }
     }
@@ -254,10 +252,10 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
         String messageId = null;
         try {
             //we enable 2 security profiles before activating the security profiles; this is needed so that the security profiles are correctly initialized
-            domibusPropertyProvider.setProperty(currentDomain, "domibus.security.profile.rsa_ski.enabled", "true");
-            domibusPropertyProvider.setProperty(currentDomain, "domibus.security.profile.rsa_bst.enabled", "true");
+            domibusPropertyProvider.setBooleanProperty(currentDomain, "domibus.security.profile.rsa_ski.enabled", true);
+            domibusPropertyProvider.setBooleanProperty(currentDomain, "domibus.security.profile.rsa_bst.enabled", true);
 
-            domibusPropertyProvider.setProperty(currentDomain, DOMIBUS_SECURITY_PROFILES_ACTIVE, "true");
+            domibusPropertyProvider.setBooleanProperty(currentDomain, DOMIBUS_SECURITY_PROFILES_ACTIVE, true);
 
             //we save the JMS manager to restore it later
             savedJmsManagerField = itTestsService.prepareMocksForSendingMessage("validAS4Response.xml", "123", ReliabilityChecker.CheckResult.OK);
@@ -268,10 +266,10 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
             assertEquals(MessageStatus.WAITING_FOR_RETRY, userMessageLog.getMessageStatus());
         } finally {
             itTestsService.deleteAllMessages(messageId);
-            domibusPropertyProvider.setProperty(currentDomain, DOMIBUS_SECURITY_PROFILES_ACTIVE, "false");
+            domibusPropertyProvider.setBooleanProperty(currentDomain, DOMIBUS_SECURITY_PROFILES_ACTIVE, false);
             //we disable the 2 security profiles we enabled above
-            domibusPropertyProvider.setProperty(currentDomain, "domibus.security.profile.rsa_ski.enabled", "false");
-            domibusPropertyProvider.setProperty(currentDomain, "domibus.security.profile.rsa_bst.enabled", "false");
+            domibusPropertyProvider.setBooleanProperty(currentDomain, "domibus.security.profile.rsa_ski.enabled", false);
+            domibusPropertyProvider.setBooleanProperty(currentDomain, "domibus.security.profile.rsa_bst.enabled", false);
             itTestsService.resetBackJmsManager(savedJmsManagerField);
         }
     }
@@ -394,10 +392,6 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
         domibusPropertyProvider.setProperty(DOMAIN, DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED, "false");
         domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_CLIENT_SPECIFICATION, DynamicDiscoveryClientSpecification.PEPPOL.getName());
         domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_TRANSPORTPROFILEAS_4, "peppol-transport-as4-v2_0");
-
-        //create keystore and truststore
-        createStore(DOMIBUS_TRUSTSTORE_NAME, "keystores/gateway_truststore.jks");
-        createStore(DOMIBUS_KEYSTORE_NAME, "keystores/gateway_keystore.jks");
 
         //prepare the submission
         Submission submission = submissionUtil.createSubmission();

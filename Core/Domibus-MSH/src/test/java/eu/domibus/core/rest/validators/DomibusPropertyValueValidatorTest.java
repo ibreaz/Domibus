@@ -5,11 +5,11 @@ import eu.domibus.api.property.DomibusPropertyMetadata;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.property.validators.DomibusPropertyValidator;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -25,6 +25,7 @@ import static org.mockito.Mockito.*;
 @MockitoSettings(strictness = Strictness.WARN)
 public class DomibusPropertyValueValidatorTest {
 
+    @Spy
     @InjectMocks
     DomibusPropertyValueValidator domibusPropertyValueValidator;
 
@@ -35,11 +36,10 @@ public class DomibusPropertyValueValidatorTest {
     FieldBlacklistValidator fieldBlacklistValidator;
 
     @Test
-    @Disabled("EDELIVERY-16821")
-    public void shouldUseBlacklistValidatorForStrings(@Mock DomibusProperty property) {
+    public void shouldUseBlacklistValidatorForStrings(@Mock DomibusProperty property, @Mock DomibusPropertyMetadata metadata) {
 
-        when(domibusPropertyValueValidator.getValidator(property.getMetadata())).thenReturn(null);
-
+        when(property.getMetadata()).thenReturn(metadata);
+        doReturn(null).when(domibusPropertyValueValidator).getValidator(any());
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_PROPERTY_VALIDATION_ENABLED)).thenReturn(true);
 
         domibusPropertyValueValidator.validate(property);
@@ -47,13 +47,11 @@ public class DomibusPropertyValueValidatorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
-    public void shouldUsePropertyValueValidatorWhenAvailable(@Mock DomibusProperty property, @Mock DomibusPropertyValidator validator) {
+    public void shouldUsePropertyValueValidatorWhenAvailable(@Mock DomibusProperty property, @Mock DomibusPropertyMetadata metadata, @Mock DomibusPropertyValidator validator) {
 
-        when(domibusPropertyValueValidator.getValidator(property.getMetadata())).thenReturn(validator);
-
+        when(property.getMetadata()).thenReturn(metadata);
+        doReturn(validator).when(domibusPropertyValueValidator).getValidator(any());
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_PROPERTY_VALIDATION_ENABLED)).thenReturn(true);
-
         when(validator.isValid(property.getValue())).thenReturn(true);
 
         domibusPropertyValueValidator.validate(property);

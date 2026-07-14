@@ -1,161 +1,100 @@
 package eu.domibus.core.logging;
 
-import eu.domibus.api.property.DomibusConfigurationService;
-import eu.domibus.core.property.PropertyUtils;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.MockedStatic;
+import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
-import org.slf4j.Logger;
 
 import java.io.File;
-import java.io.InputStream;
-import java.io.PrintStream;
-import java.nio.file.Path;
-import java.util.Optional;
-import java.util.Properties;
-import java.util.ResourceBundle;
+import java.util.Objects;
 
-import static org.mockito.ArgumentMatchers.nullable;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 
 /**
  * Created by Cosmin Baciu on 12-Oct-16.
  */
-@SuppressWarnings("unused")
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16821")
 public class LogbackLoggingConfiguratorTest {
 
-    @Mock
-    DomibusConfigurationService domibusConfigurationService;
+    private static final String DOMIBUS_CONFIG_LOCATION = File.separator + "user";
 
-    @Mock
-    String domibusConfigLocation = File.separator + "user";
+    private LogbackLoggingConfigurator logbackLoggingConfigurator;
 
-    @InjectMocks
-    LogbackLoggingConfigurator logbackLoggingConfigurator;
-
-    @Mock
-    boolean singleTenancy;
-
+    @BeforeEach
+    public void setUp() {
+        // LogbackLoggingConfigurator is a plain POJO with no injectable collaborators - construct it directly
+        // instead of via @InjectMocks (its constructor args are a String and a boolean, neither of which
+        // Mockito can meaningfully @Mock).
+        logbackLoggingConfigurator = new LogbackLoggingConfigurator(DOMIBUS_CONFIG_LOCATION, false);
+    }
 
     @Test
     public void testConfigureLoggingWithCustomFile() {
-        try (MockedStatic mockStaticSystem = mockStatic(System.class)) {
-            mockStaticSystem.when(() -> System.getProperty(nullable(String.class))).thenAnswer(invocation -> "/user/mylogback.xml");
-            mockStaticSystem.when(() -> System.mapLibraryName(nullable(String.class))).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.loadLibrary(nullable(String.class))).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.load(nullable(String.class))).thenCallRealMethod();
-//            mockStaticSystem.when(() -> System.runFinalization()).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.gc()).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.exit(anyInt())).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.getLogger(nullable(String.class), nullable(ResourceBundle.class))).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.getLogger(nullable(String.class))).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.getenv()).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.getenv(nullable(String.class))).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.clearProperty(nullable(String.class))).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.setProperty(nullable(String.class), nullable(String.class))).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.getProperty(nullable(String.class), nullable(String.class))).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.setProperties(nullable(Properties.class))).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.lineSeparator()).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.getProperties()).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.identityHashCode(nullable(java.lang.Object.class))).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.arraycopy(nullable(java.lang.Object.class), anyInt(), nullable(java.lang.Object.class), anyInt(), anyInt())).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.nanoTime()).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.currentTimeMillis()).thenCallRealMethod();
-//            mockStaticSystem.when(() -> System.getSecurityManager()).thenCallRealMethod();
-//            mockStaticSystem.when(() -> System.setSecurityManager(nullable(java.lang.SecurityManager.class))).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.inheritedChannel()).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.console()).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.setErr(nullable(PrintStream.class))).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.setOut(nullable(PrintStream.class))).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.setIn(nullable(InputStream.class))).thenCallRealMethod();
+        LogbackLoggingConfigurator spyConfigurator = spy(logbackLoggingConfigurator);
+        doReturn("/user/logback-test.xml").when(spyConfigurator).getDefaultLogbackConfigurationFile();
 
-            when(logbackLoggingConfigurator.getDefaultLogbackConfigurationFile()).thenReturn("/user/logback-test.xml");
+        System.setProperty("logback.configurationFile", "/user/mylogback.xml");
+        try {
+            spyConfigurator.configureLogging();
 
-            logbackLoggingConfigurator.configureLogging();
-            String fileLocation = null;
-
-            Assertions.assertEquals("/user/mylogback.xml", fileLocation);
-            verify(logbackLoggingConfigurator).configureLogging(fileLocation = any());
+            ArgumentCaptor<String> fileLocationCaptor = ArgumentCaptor.forClass(String.class);
+            verify(spyConfigurator).configureLogging(fileLocationCaptor.capture());
+            Assertions.assertEquals("/user/mylogback.xml", fileLocationCaptor.getValue());
+        } finally {
+            System.clearProperty("logback.configurationFile");
         }
     }
 
     @Test
     public void testConfigureLoggingWithTheDefaultLogbackConfigurationFile() {
-        try (MockedStatic mockStaticSystem = mockStatic(System.class)) {
-            mockStaticSystem.when(() -> System.getProperty(nullable(String.class))).thenAnswer(invocation -> null);
-            mockStaticSystem.when(() -> System.mapLibraryName(nullable(String.class))).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.loadLibrary(nullable(String.class))).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.load(nullable(String.class))).thenCallRealMethod();
-//            mockStaticSystem.when(() -> System.runFinalization()).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.gc()).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.exit(anyInt())).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.getLogger(nullable(String.class), nullable(ResourceBundle.class))).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.getLogger(nullable(String.class))).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.getenv()).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.getenv(nullable(String.class))).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.clearProperty(nullable(String.class))).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.setProperty(nullable(String.class), nullable(String.class))).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.getProperty(nullable(String.class), nullable(String.class))).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.setProperties(nullable(Properties.class))).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.lineSeparator()).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.getProperties()).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.identityHashCode(nullable(java.lang.Object.class))).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.arraycopy(nullable(java.lang.Object.class), anyInt(), nullable(java.lang.Object.class), anyInt(), anyInt())).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.nanoTime()).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.currentTimeMillis()).thenCallRealMethod();
-//            mockStaticSystem.when(() -> System.getSecurityManager()).thenCallRealMethod();
-//            mockStaticSystem.when(() -> System.setSecurityManager(nullable(java.lang.SecurityManager.class))).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.inheritedChannel()).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.console()).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.setErr(nullable(PrintStream.class))).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.setOut(nullable(PrintStream.class))).thenCallRealMethod();
-            mockStaticSystem.when(() -> System.setIn(nullable(InputStream.class))).thenCallRealMethod();
+        LogbackLoggingConfigurator spyConfigurator = spy(logbackLoggingConfigurator);
+        doReturn("/user/logback-test.xml").when(spyConfigurator).getDefaultLogbackConfigurationFile();
 
-            when(logbackLoggingConfigurator.getDefaultLogbackConfigurationFile()).thenReturn("/user/logback-test.xml");
+        System.clearProperty("logback.configurationFile"); // ensure no custom override is active
 
-            logbackLoggingConfigurator.configureLogging();
-            String fileLocation = null;
+        spyConfigurator.configureLogging();
 
-            Assertions.assertEquals("/user/logback-test.xml", fileLocation);
-            verify(logbackLoggingConfigurator).configureLogging(fileLocation = any());
-        }
+        ArgumentCaptor<String> fileLocationCaptor = ArgumentCaptor.forClass(String.class);
+        verify(spyConfigurator).configureLogging(fileLocationCaptor.capture());
+        Assertions.assertEquals("/user/logback-test.xml", fileLocationCaptor.getValue());
     }
 
     @Test
-    public void testConfigureLoggingWithEmptyConfigLocation(Logger log) {
-        logbackLoggingConfigurator.configureLogging(null);
-        log.warn(anyString());
+    public void testConfigureLoggingWithEmptyConfigLocation() {
+        LogbackLoggingConfigurator spyConfigurator = spy(logbackLoggingConfigurator);
+
+        spyConfigurator.configureLogging(null);
+
+        verify(spyConfigurator, never()).configureLogback(anyString());
     }
 
     @Test
-    public void testConfigureLoggingWithMissingLogFile(@Mock File file) {
-        new File(anyString()).exists();
+    public void testConfigureLoggingWithMissingLogFile() {
+        LogbackLoggingConfigurator spyConfigurator = spy(logbackLoggingConfigurator);
 
-        logbackLoggingConfigurator.configureLogging("/user/logback-test.xml");
-        verify(logbackLoggingConfigurator, never()).configureLogback(anyString());
+        // an absolute path that does not exist on disk
+        spyConfigurator.configureLogging("/user/logback-test.xml");
+
+        verify(spyConfigurator, never()).configureLogback(anyString());
     }
 
     @Test
-    public void testConfigureLoggingWithExistingLogFile(@Mock File file, @Mock PropertyUtils propertyUtils) {
-        /* PropertyUtils.getPropertyValue(anyString, (Optional<Path>) any);
-         result = "";*/
+    public void testConfigureLoggingWithExistingLogFile() {
+        LogbackLoggingConfigurator spyConfigurator = spy(logbackLoggingConfigurator);
+        String existingLogbackFile = Objects.requireNonNull(getClass().getResource("/logback-test.xml")).getPath();
 
-        new File(anyString()).exists();
-//        when(logbackLoggingConfigurator.configureLogback(anyString())).thenReturn(null);
+        spyConfigurator.configureLogging(existingLogbackFile);
 
-        logbackLoggingConfigurator.configureLogging("/user/logback-test.xml");
-        verify(logbackLoggingConfigurator).configureLogback(anyString());
+        verify(spyConfigurator).configureLogback(existingLogbackFile);
     }
 
     @Test
@@ -166,10 +105,10 @@ public class LogbackLoggingConfiguratorTest {
     }
 
     @Test
-    public void testGetDefaultLogbackFilePathWithMissingDomibusLocation(Logger log) {
+    public void testGetDefaultLogbackFilePathWithMissingDomibusLocation() {
         logbackLoggingConfigurator.domibusConfigLocation = null;
-        logbackLoggingConfigurator.getDefaultLogbackConfigurationFile();
-        log.error(anyString());
+
+        Assertions.assertNull(logbackLoggingConfigurator.getDefaultLogbackConfigurationFile());
     }
 
 }

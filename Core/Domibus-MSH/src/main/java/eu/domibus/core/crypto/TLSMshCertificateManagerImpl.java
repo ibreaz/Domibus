@@ -15,7 +15,6 @@ import eu.domibus.api.security.TrustStoreEntry;
 import eu.domibus.common.DomibusCacheConstants;
 import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.core.exception.ConfigurationException;
-import eu.domibus.core.property.DomibusRawPropertyProvider;
 import eu.domibus.core.util.TLSMshTrustManager;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -58,8 +57,6 @@ public class TLSMshCertificateManagerImpl implements TLSMshCertificateManager {
 
     protected final DomibusPropertyProvider domibusPropertyProvider;
 
-    protected final DomibusRawPropertyProvider domibusRawPropertyProvider;
-
     protected final DomainContextProvider domainContextProvider;
 
     protected final TLSMshTrustManager tlsMshTrustManager;
@@ -73,7 +70,6 @@ public class TLSMshCertificateManagerImpl implements TLSMshCertificateManager {
                                         DomainService domainService,
                                         CertificateHelper certificateHelper,
                                         DomibusPropertyProvider domibusPropertyProvider,
-                                        DomibusRawPropertyProvider domibusRawPropertyProvider,
                                         DomainContextProvider domainContextProvider,
                                         TLSMshCertificateManagerHelper tlsMshCertificateManagerHelper,
                                         TLSMshTrustManager tlsMshTrustManager,
@@ -84,7 +80,6 @@ public class TLSMshCertificateManagerImpl implements TLSMshCertificateManager {
         this.domainService = domainService;
         this.certificateHelper = certificateHelper;
         this.domibusPropertyProvider = domibusPropertyProvider;
-        this.domibusRawPropertyProvider = domibusRawPropertyProvider;
         this.domainContextProvider = domainContextProvider;
         this.tlsMshCertificateManagerHelper = tlsMshCertificateManagerHelper;
         this.tlsMshTrustManager = tlsMshTrustManager;
@@ -139,14 +134,6 @@ public class TLSMshCertificateManagerImpl implements TLSMshCertificateManager {
     }
 
     @Override
-    public void saveStoresFromDBToDisk() {
-        LOG.info("Saving the TLS MSH truststore from the database to disk.");
-        final List<Domain> domains = domainService.getDomains();
-        persistStores(domains);
-        LOG.info("The TLS MSH truststore was saved from the database to disk.");
-    }
-
-    @Override
     public KeystorePersistenceInfo getPersistenceInfo() {
         return tlsMshTruststorePersistenceInfo;
     }
@@ -158,15 +145,11 @@ public class TLSMshCertificateManagerImpl implements TLSMshCertificateManager {
 
     @Override
     public void onDomainAdded(final Domain domain) {
-        persistStores(Arrays.asList(domain));
+        // nothing to do
     }
 
     @Override
     public void onDomainRemoved(Domain domain) {
-    }
-
-    private void persistStores(List<Domain> domains) {
-        certificateService.saveStoresFromDBToDisk(getPersistenceInfo(), domains);
     }
 
     @Override

@@ -174,7 +174,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     private void initializePmodeAndProperties(String pmodeFilePath) throws XmlProcessingException, IOException {
         uploadPMode(SERVICE_PORT, pmodeFilePath, null);
 
-        domibusPropertyProvider.setProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, "true");
+        domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, true);
         setClusteredProperty(true);
 
         domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_CLIENT_SPECIFICATION, DynamicDiscoveryClientSpecification.PEPPOL.getName());
@@ -184,7 +184,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     @AfterEach
     public void clean() {
         domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_CLIENT_SPECIFICATION, DynamicDiscoveryClientSpecification.OASIS.getName());
-        domibusPropertyProvider.setProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, "false");
+        domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, false);
         setClusteredProperty(false);
         domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_TRANSPORTPROFILEAS_4, "bdxr-transport-ebms3-as4-v1p0");
     }
@@ -661,7 +661,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_ONLY);
 
         try {
-            domibusPropertyProvider.setProperty(DOMAIN, DOMIBUS_SECURITY_ENCRYPTION_ENABLED, "false");
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_ENCRYPTION_ENABLED, false);
 
             //clean up
             cleanBeforeLookup();
@@ -685,7 +685,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             assertNotNull(exchangeConfig);
 
         } finally {
-            domibusPropertyProvider.setProperty(DOMAIN, DOMIBUS_SECURITY_ENCRYPTION_ENABLED, "true");
+            domibusPropertyProvider.setBooleanProperty(DOMAIN, DOMIBUS_SECURITY_ENCRYPTION_ENABLED, true);
         }
     }
 
@@ -1152,6 +1152,179 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         } finally {
             domibusPropertyProvider.setProperty(DOMIBUS_SMLZONE, initialSmlZoneValue);
         }
+    }
+
+    @Test
+    public void createDynamicDiscoveryClientForMultipleDomainsWithCaching() {
+        domainContextProvider.setCurrentDomain(DomainService.DEFAULT_DOMAIN);
+        try {
+            final DynamicDiscoveryService firstDynamicDiscoveryClient = dynamicDiscoveryServiceRealInstance.getDynamicDiscoveryClient();
+            Assertions.assertNotNull(firstDynamicDiscoveryClient);
+            final DynamicDiscoveryService secondDynamicDiscoveryClient = dynamicDiscoveryServiceRealInstance.getDynamicDiscoveryClient();
+            //check that the client is cached
+            Assertions.assertEquals(firstDynamicDiscoveryClient, secondDynamicDiscoveryClient);
+
+            Domain red = new Domain("red", "red");
+            domainContextProvider.setCurrentDomain(red);
+
+            final DynamicDiscoveryService firstDynamicDiscoveryClientRed = dynamicDiscoveryServiceRealInstance.getDynamicDiscoveryClient();
+            Assertions.assertNotNull(firstDynamicDiscoveryClientRed);
+            final DynamicDiscoveryService secondDynamicDiscoveryClientRed = dynamicDiscoveryServiceRealInstance.getDynamicDiscoveryClient();
+            //check that the client for the default domain is different from the red domain
+            Assertions.assertNotEquals(firstDynamicDiscoveryClient, secondDynamicDiscoveryClientRed);
+        } finally {
+            domainContextProvider.setCurrentDomain(DomainService.DEFAULT_DOMAIN);
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            DOMIBUS_DYNAMICDISCOVERY_PEPPOLCLIENT_REGEX_CERTIFICATE_SUBJECT_VALIDATION + ",.*",
+            DOMIBUS_DYNAMICDISCOVERY_OASISCLIENT_REGEX_CERTIFICATE_SUBJECT_VALIDATION + ",.*",
+            DOMIBUS_DYNAMICDISCOVERY_CLIENT_CERTIFICATE_POLICY_OID_VALIDATION + ",2.5.29.32.0,0.4.0.194112.1.1",
+            DOMIBUS_DYNAMICDISCOVERY_SMP_URL + ",http://localhost:9090",
+            DOMIBUS_SMLZONE + ",mySmlZone",
+            DOMIBUS_DYNAMICDISCOVERY_CLIENT_DNS_LOOKUP_TYPES + ",NAPTR",
+            DOMIBUS_DYNAMICDISCOVERY_REDIRECTION_ENABLED + ",false",
+            DOMIBUS_DYNAMICDISCOVERY_CLIENT_SMP_MTLS_PRIVATE_CERTIFICATE_ALIAS + ",blue_tls",
+            DOMIBUS_DYNAMICDISCOVERY_CLIENT_SMP_MTLS_PRIVATE_CERTIFICATE_PASSWORD + ",test123",
+            DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_CLIENT_ID + ",myClientId",
+            DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_SCOPE + ",myScope",
+            DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_SERVER_URL + ",http://authorizationServer:9090",
+            DOMIBUS_DYNAMICDISCOVERY_CLIENT_WILDCARD_DOCUMENT_SCHEMES + ",myWildcardScheme",
+    })
+    void dynamicDiscoveryClientCacheForDomainIsClearedOnPropertyUpdate(String propertyName, String propertyValue) throws Exception {
+        //we initialize the Pmode provider for the current domain
+        uploadPMode();
+        final PModeProvider currentPModeProvider = multiDomainPModeProvider.getCurrentPModeProvider();
+        Assertions.assertInstanceOf(DynamicDiscoveryPModeProvider.class, currentPModeProvider);
+        DynamicDiscoveryPModeProvider dynamicDiscoveryPModeProvider = (DynamicDiscoveryPModeProvider) currentPModeProvider;
+
+        final String initialValue = domibusPropertyProvider.getProperty(propertyName);
+        try {
+            final eu.domibus.core.pmode.provider.dynamicdiscovery.AbstractDynamicDiscoveryService dynamicDiscoveryService = (eu.domibus.core.pmode.provider.dynamicdiscovery.AbstractDynamicDiscoveryService) dynamicDiscoveryPModeProvider.getDynamicDiscoveryService();
+            eu.europa.ec.dynamicdiscovery.service.impl.DynamicDiscoveryService firstInstanceDynamicDiscoveryService = dynamicDiscoveryService.getDynamicDiscoveryClient();
+
+            //check that the client is cached
+            eu.europa.ec.dynamicdiscovery.service.impl.DynamicDiscoveryService secondInstanceDynamicDiscoveryService = dynamicDiscoveryService.getDynamicDiscoveryClient();
+            Assertions.assertEquals(firstInstanceDynamicDiscoveryService, secondInstanceDynamicDiscoveryService);
+
+            //updating the dynamic discovery property should clear the cache
+            domibusPropertyProvider.setProperty(propertyName, propertyValue);
+
+            //check that after the property update a new instance of the dynamic discovery client is created
+            eu.europa.ec.dynamicdiscovery.service.impl.DynamicDiscoveryService thirdInstanceDynamicDiscoveryService = dynamicDiscoveryService.getDynamicDiscoveryClient();
+            Assertions.assertNotEquals(firstInstanceDynamicDiscoveryService, thirdInstanceDynamicDiscoveryService);
+        } finally {
+            domibusPropertyProvider.setProperty(propertyName, StringUtils.defaultString(initialValue));
+        }
+    }
+
+    @Test
+    public void dynamicDiscoveryClientCacheWhenTruststoreIsChanged() throws IOException {
+        //we initialize the Pmode provider for the current domain
+        uploadPMode();
+        final PModeProvider currentPModeProvider = multiDomainPModeProvider.getCurrentPModeProvider();
+        Assertions.assertInstanceOf(DynamicDiscoveryPModeProvider.class, currentPModeProvider);
+        DynamicDiscoveryPModeProvider dynamicDiscoveryPModeProvider = (DynamicDiscoveryPModeProvider) currentPModeProvider;
+
+        try {
+            final eu.domibus.core.pmode.provider.dynamicdiscovery.AbstractDynamicDiscoveryService dynamicDiscoveryService = (eu.domibus.core.pmode.provider.dynamicdiscovery.AbstractDynamicDiscoveryService) dynamicDiscoveryPModeProvider.getDynamicDiscoveryService();
+            eu.europa.ec.dynamicdiscovery.service.impl.DynamicDiscoveryService firstInstanceDynamicDiscoveryService = dynamicDiscoveryService.getDynamicDiscoveryClient();
+
+            //check that the client is cached
+            eu.europa.ec.dynamicdiscovery.service.impl.DynamicDiscoveryService secondInstanceDynamicDiscoveryService = dynamicDiscoveryService.getDynamicDiscoveryClient();
+            Assertions.assertEquals(firstInstanceDynamicDiscoveryService, secondInstanceDynamicDiscoveryService);
+
+            //signaling that the truststore was updated should clear the cache
+            signalService.signalTrustStoreUpdate(domainContextProvider.getCurrentDomain());
+
+            //check that after the property update a new instance of the dynamic discovery client is created
+            eu.europa.ec.dynamicdiscovery.service.impl.DynamicDiscoveryService thirdInstanceDynamicDiscoveryService = dynamicDiscoveryService.getDynamicDiscoveryClient();
+            Assertions.assertNotEquals(firstInstanceDynamicDiscoveryService, thirdInstanceDynamicDiscoveryService);
+        } finally {
+        }
+    }
+
+    @Test
+    public void createOasisDynamicDiscoveryClientWithMultipleExtensions() {
+        final String oasisDocumentExtensions = domibusPropertyProvider.getProperty(DOMIBUS_DYNAMICDISCOVERY_OASISCLIENT_DOCUMENT_EXTENSIONS);
+        String smlZonePropertyValueWithMultipleSmlZones = "oasisSMP20Extension=oasis-bdxr-smp-2,meta:service1;oasisSMP10Extension=meta:smp";
+        domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_OASISCLIENT_DOCUMENT_EXTENSIONS, smlZonePropertyValueWithMultipleSmlZones);
+
+        try {
+            final DynamicDiscoveryService dynamicDiscoveryClient = dynamicDiscoveryServiceRealInstance.createDynamicDiscoveryClient();
+            final List<IExtension> extensions = dynamicDiscoveryClient.getExtensions();
+            Assertions.assertNotNull(extensions);
+            Assertions.assertEquals(2, extensions.size());
+            assertInstanceOf(OasisSMP20Extension.class, extensions.get(0));
+            final OasisSMP20Extension oasisSMP20Extension = (OasisSMP20Extension) extensions.get(0);
+            final List<String> oasisSmp20LookupServices = oasisSMP20Extension.lookupServices();
+            Assertions.assertEquals(2, oasisSmp20LookupServices.size());
+            Assertions.assertEquals("oasis-bdxr-smp-2", oasisSmp20LookupServices.get(0));
+            Assertions.assertEquals("meta:service1", oasisSmp20LookupServices.get(1));
+
+            assertInstanceOf(OasisSMP10Extension.class, extensions.get(1));
+            final OasisSMP10Extension oasisSMP10Extension = (OasisSMP10Extension) extensions.get(1);
+            final List<String> oasisSmp10LookupServices = oasisSMP10Extension.lookupServices();
+            Assertions.assertEquals(1, oasisSmp10LookupServices.size());
+            Assertions.assertEquals("meta:smp", oasisSmp10LookupServices.get(0));
+        } finally {
+            domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_OASISCLIENT_DOCUMENT_EXTENSIONS, oasisDocumentExtensions);
+        }
+    }
+
+    @Test
+    public void createOasisDynamicDiscoveryClientWithJWTAuthorizationAndMtls() {
+        final Boolean smpMtlsActive = domibusPropertyProvider.getBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_SMP_MTLS_ACTIVE);
+        final String mTlsPrivateCertificateAlias = domibusPropertyProvider.getProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_SMP_MTLS_PRIVATE_CERTIFICATE_ALIAS);
+        final String mTlsPrivateCertificatePassword = domibusPropertyProvider.getProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_SMP_MTLS_PRIVATE_CERTIFICATE_PASSWORD);
+        final Boolean jwtAuthorization = domibusPropertyProvider.getBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_ACTIVE);
+        String clientId = domibusPropertyProvider.getProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_CLIENT_ID);
+        String scope = domibusPropertyProvider.getProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_SCOPE);
+        String authorizationUrl = domibusPropertyProvider.getProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_SERVER_URL);
+        final Boolean jwtAuthorizationMtlsActive = domibusPropertyProvider.getBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_MTLS_ACTIVE);
+
+        domibusPropertyProvider.setBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_SMP_MTLS_ACTIVE, true);
+        domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_SMP_MTLS_PRIVATE_CERTIFICATE_ALIAS, "blue_tls");
+        domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_SMP_MTLS_PRIVATE_CERTIFICATE_PASSWORD, "test1234");
+        domibusPropertyProvider.setBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_ACTIVE, true);
+        domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_CLIENT_ID, "myClientId");
+        domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_SCOPE, "myScope");
+        domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_SERVER_URL, "http://localhost:8080/auth");
+        domibusPropertyProvider.setBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_MTLS_ACTIVE, true);
+
+
+        try {
+            final DynamicDiscoveryService dynamicDiscoveryClient = dynamicDiscoveryServiceRealInstance.createDynamicDiscoveryClient();
+            final IDocumentFetcher documentFetcher = dynamicDiscoveryClient.getDocumentFetcher();
+            Assertions.assertNotNull(documentFetcher);
+            assertInstanceOf(DefaultURLFetcher.class, documentFetcher);
+            final DefaultURLFetcher defaultUrlFetcher = (DefaultURLFetcher) documentFetcher;
+            //if we got here it means that the URL fetcher was created with mtls and jwt authorization
+        } finally {
+            domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_SMP_MTLS_ACTIVE, BooleanUtils.toStringTrueFalse(smpMtlsActive));
+            domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_SMP_MTLS_PRIVATE_CERTIFICATE_ALIAS, StringUtils.defaultString(mTlsPrivateCertificateAlias));
+            domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_SMP_MTLS_PRIVATE_CERTIFICATE_PASSWORD, StringUtils.defaultString(mTlsPrivateCertificatePassword));
+            domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_ACTIVE, BooleanUtils.toStringTrueFalse(jwtAuthorization));
+            domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_CLIENT_ID, StringUtils.defaultString(clientId));
+            domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_SCOPE, StringUtils.defaultString(scope));
+            domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_SERVER_URL, StringUtils.defaultString(authorizationUrl));
+            domibusPropertyProvider.setProperty(DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_MTLS_ACTIVE, BooleanUtils.toStringTrueFalse(jwtAuthorizationMtlsActive));
+        }
+    }
+
+    @Test
+    public void createPeppolDynamicDiscoveryClientWithMultipleExtensions() throws IOException {
+        final DynamicDiscoveryService dynamicDiscoveryClient = dynamicDiscoveryServicePEPPOL.createDynamicDiscoveryClient();
+        final List<IExtension> extensions = dynamicDiscoveryClient.getExtensions();
+        Assertions.assertNotNull(extensions);
+        Assertions.assertEquals(1, extensions.size());
+        assertInstanceOf(PeppolSMPExtension.class, extensions.get(0));
+        final PeppolSMPExtension oasisSMP10Extension = (PeppolSMPExtension) extensions.get(0);
+        final List<String> peppolLookupServices = oasisSMP10Extension.lookupServices();
+        Assertions.assertEquals(1, peppolLookupServices.size());
+        Assertions.assertEquals("meta:smp", peppolLookupServices.get(0));
     }
 
     @Test

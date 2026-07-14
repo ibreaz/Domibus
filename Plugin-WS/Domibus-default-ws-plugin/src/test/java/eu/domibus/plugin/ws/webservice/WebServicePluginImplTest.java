@@ -15,6 +15,9 @@ import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.eb
 import eu.domibus.plugin.ws.message.WSMessageLogService;
 import eu.domibus.plugin.ws.property.WSPluginPropertyManager;
 import eu.domibus.messaging.MessageNotFoundException;
+import eu.domibus.plugin.handler.MessageSubmitResult;
+import javax.xml.ws.Holder;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
@@ -25,6 +28,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import javax.xml.ws.Holder;
 import java.util.ArrayList;
@@ -77,6 +81,8 @@ public class WebServicePluginImplTest {
     @Mock
     private DateExtService dateUtil;
 
+    @Mock
+    MessageSubmitResult messageSubmitResult;
 
     @Mock SubmitRequest submitRequest;
     @Mock LargePayloadType payload1;
@@ -121,13 +127,13 @@ public class WebServicePluginImplTest {
     @Mock Messaging ebMSHeaderInfo;
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void test_SubmitMessage_MessageIdHavingEmptySpaces() throws SubmitMessageFault {
         eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.UserMessage userMessage = Mockito.mock(eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.UserMessage.class);
         eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.MessageInfo messageInfo = Mockito.mock(eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.MessageInfo.class);
         Mockito.when(ebMSHeaderInfo.getUserMessage()).thenReturn(userMessage);
         Mockito.when(userMessage.getMessageInfo()).thenReturn(messageInfo);
         Mockito.when(messageInfo.getMessageId()).thenReturn("-Dom137-- ");
+        Mockito.when(wsPlugin.submitMessage(Mockito.any())).thenReturn(messageSubmitResult);
 
         webServicePlugin.submitMessage(submitRequest, ebMSHeaderInfo);
 
@@ -156,7 +162,6 @@ public class WebServicePluginImplTest {
     @Mock MessageRetriever messageRetriever;
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void cleansTheMessageIdentifierBeforeRetrievingTheStatusOfAMessageByItsIdentifier() throws StatusFault, MessageNotFoundException {
         Mockito.when(messageExtService.cleanMessageIdentifier(MESSAGE_ID)).thenReturn(MESSAGE_ID);
         Mockito.when(statusRequest.getMessageID()).thenReturn(MESSAGE_ID);
@@ -169,7 +174,7 @@ public class WebServicePluginImplTest {
 
         Mockito.verify(messageExtService).cleanMessageIdentifier(MESSAGE_ID);
         Mockito.verify(statusRequest).getMessageID();
-        Mockito.verify(statusRequest).getAccessPointRole();
+        Mockito.verify(statusRequest, Mockito.times(2)).getAccessPointRole();
         Mockito.verify(wsPlugin).getMessageRetriever();
         Mockito.verify(messageRetriever).getStatus(MESSAGE_ID, MSHRole.RECEIVING);
         Mockito.verify(messageExtService).isTrimmedStringLengthLongerThanDefaultMaxLength(MESSAGE_ID);

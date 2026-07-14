@@ -14,6 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.TestPropertySource;
 
 import java.sql.SQLException;
 import java.util.List;
@@ -22,6 +23,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 @Disabled
+@TestPropertySource(properties = "domibus.deployment.clustered=true")
 public class DistributedCacheDaoTestIT extends AbstractTomcatTestIT {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DistributedCacheDaoTestIT.class);
@@ -46,12 +48,10 @@ public class DistributedCacheDaoTestIT extends AbstractTomcatTestIT {
                 LOG.error("Could not destroy map:  [{}]", mapName, throwable);
             }
         });
-        domibusPropertyProvider.setProperty("domibus.deployment.clustered", "true");
     }
 
     @AfterEach
     void tearDown() {
-        domibusPropertyProvider.setProperty("domibus.deployment.clustered", "false");
     }
 
     @Test

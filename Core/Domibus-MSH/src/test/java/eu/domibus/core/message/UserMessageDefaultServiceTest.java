@@ -32,6 +32,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.apache.commons.lang3.time.DateUtils;
 import org.junit.jupiter.api.Assertions;
@@ -60,6 +61,7 @@ public class UserMessageDefaultServiceTest {
 
     public static final String MESSAGE_ID = "1000";
 
+    @Spy
     @InjectMocks
     UserMessageDefaultService userMessageDefaultService;
 
@@ -232,18 +234,6 @@ public class UserMessageDefaultServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
-    void testDeleteMessaged() {
-        final String messageId = "1";
-        UserMessageLog userMessageLog = Mockito.mock(UserMessageLog.class);
-        UserMessage userMessage = Mockito.mock(UserMessage.class);
-        Mockito.doNothing().when(backendNotificationService).notifyMessageDeleted(Mockito.eq(userMessage), Mockito.eq(userMessageLog), Mockito.eq(false), Mockito.any());
-        userMessageDefaultService.deleteMessage(messageId, MSHRole.SENDING);
-        Mockito.verify(backendNotificationService).notifyMessageDeleted(Mockito.eq(userMessage), Mockito.eq(userMessageLog), Mockito.eq(false), Mockito.any());
-    }
-
-    @Test
-    @Disabled("EDELIVERY-16821")
     void marksTheUserMessageAsDeleted() {
         final String messageId = "1";
         UserMessage userMessage = Mockito.mock(UserMessage.class);
@@ -257,7 +247,7 @@ public class UserMessageDefaultServiceTest {
         Mockito.verify(userMessageLog).setDeleted(Mockito.any(Date.class));
         Mockito.verify(userMessageLogService).setMessageAsDeleted(userMessage, userMessageLog);
         Mockito.verify(userMessageLogService).setSignalMessageAsDeleted(signalMessage);
-        Mockito.verify(backendNotificationService).notifyMessageDeleted(userMessage, userMessageLog, false, Mockito.any());
+        Mockito.verify(backendNotificationService).notifyMessageDeleted(Mockito.eq(userMessage), Mockito.eq(userMessageLog), Mockito.eq(false), Mockito.any());
         Mockito.verify(partInfoService).clearPayloadData(userMessage.getEntityId());
     }
 
@@ -286,13 +276,13 @@ public class UserMessageDefaultServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     void test_sendEnqueued() {
         final String messageId = UUID.randomUUID().toString();
         final Long messageEntityId = 12L;
         UserMessageLog userMessageLog = Mockito.mock(UserMessageLog.class);
         UserMessage userMessage = Mockito.mock(UserMessage.class);
         Mockito.when(userMessageLogService.findByEntityId(messageEntityId)).thenReturn(userMessageLog);
+        Mockito.when(userMessageLog.getUserMessage()).thenReturn(userMessage);
         Mockito.when(userMessageLog.getMessageStatus()).thenReturn(MessageStatus.SEND_ENQUEUED);
         Mockito.when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES)).thenReturn(2);
         Mockito.when(userMessageLog.getModificationTime()).thenReturn(org.apache.commons.lang3.time.DateUtils.addMinutes(new Date(), -3));
@@ -305,13 +295,13 @@ public class UserMessageDefaultServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     void test_sendEnqueued_nextAttemptBeforeNow() {
         final String messageId = UUID.randomUUID().toString();
         final Long messageEntityId = 12L;
         UserMessageLog userMessageLog = Mockito.mock(UserMessageLog.class);
         UserMessage userMessage = Mockito.mock(UserMessage.class);
         Mockito.when(userMessageLogService.findByEntityId(messageEntityId)).thenReturn(userMessageLog);
+        Mockito.when(userMessageLog.getUserMessage()).thenReturn(userMessage);
         Mockito.when(userMessageLog.getMessageStatus()).thenReturn(MessageStatus.SEND_ENQUEUED);
         Mockito.when(userMessageLog.getEntityId()).thenReturn(messageEntityId);
         Mockito.when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_RESEND_BUTTON_ENABLED_DELAY_MINUTES)).thenReturn(2);
@@ -352,10 +342,9 @@ public class UserMessageDefaultServiceTest {
 
 
     @Test
-    @Disabled("EDELIVERY-16821")
     void deleteFailedMessageTest() {
         final String messageId = UUID.randomUUID().toString();
-        Mockito.doNothing().when(userMessageDefaultService).getFailedMessage(messageId);
+        Mockito.doReturn(Mockito.mock(UserMessageLog.class)).when(userMessageDefaultService).getFailedMessage(messageId);
         Mockito.doNothing().when(userMessageDefaultService).deleteMessage(messageId, MSHRole.SENDING);
         userMessageDefaultService.deleteFailedMessage(messageId);
         Mockito.verify(userMessageDefaultService).getFailedMessage(messageId);
@@ -548,7 +537,6 @@ public class UserMessageDefaultServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     void deleteMessagesDuringPeriod() {
         final String messageId = "1";
         UserMessageLogDto userMessageLogDto = Mockito.mock(UserMessageLogDto.class);

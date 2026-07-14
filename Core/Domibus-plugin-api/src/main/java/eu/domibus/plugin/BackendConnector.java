@@ -1,6 +1,7 @@
 
 package eu.domibus.plugin;
 
+import eu.domibus.api.diagnostics.VersionInfo;
 import eu.domibus.common.*;
 import eu.domibus.messaging.DuplicateMessageException;
 import eu.domibus.messaging.MessageNotFoundException;
@@ -201,6 +202,15 @@ public interface BackendConnector<U, T> {
      * @return the name of the plugin
      */
     String getName();
+
+    /**
+     * Returns the version details of the plugin artifact backing this connector.
+     *
+     * @return plugin version info loaded from the connector artifact metadata
+     */
+    default VersionInfo getVersionInfo() {
+        return null;
+    }
 
     /**
      * Configured notifications sent to the plugin, depending on their MODE (PULL or PUSH)

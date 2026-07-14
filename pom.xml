@@ -23,11 +23,12 @@
         <spring.security.version>5.8.16</spring.security.version>
         <spring.session.core.version>2.7.4</spring.session.core.version>
         <spring.session.jdbc.version>2.7.4</spring.session.jdbc.version>
+        <spring.retry.version>2.0.13</spring.retry.version>
         <springdoc.version>1.8.0</springdoc.version>
         <io.swagger.core.v3.version>2.2.48</io.swagger.core.v3.version>
         <swagger-ui.version>5.32.4</swagger-ui.version>
         <hibernate.version>5.6.15.Final</hibernate.version>
-        <activemq.version>5.19.6</activemq.version>
+        <activemq.version>5.19.7</activemq.version>
         <aspectj.version>1.9.25.1</aspectj.version>
         <slf4j.version>2.0.17</slf4j.version>
         <logback.version>1.5.32</logback.version>
@@ -178,7 +179,7 @@
         <!-- uploaded to Nexus, not available in Maven Central -->
         <commons-ip2.version>2.4.0</commons-ip2.version>
         <commons-compress.version>1.28.0</commons-compress.version>
-        <commons-configuration2.version>2.14.0</commons-configuration2.version>
+        <commons-configuration2.version>2.15.1</commons-configuration2.version>
         <httpmime.version>4.5.14</httpmime.version>
         <jdom2.version>2.0.6.1</jdom2.version>
         <xml-apis.version>1.4.01</xml-apis.version>
@@ -201,6 +202,7 @@
         <edelivery-vault.version>1.0</edelivery-vault.version>
 
         <skip.license.copy>true</skip.license.copy>
+        <skip.license.process>true</skip.license.process>
         <velocity-tools.version>2.0</velocity-tools.version>
     </properties>
 
@@ -565,6 +567,11 @@
                 <groupId>org.springframework</groupId>
                 <artifactId>spring-webmvc</artifactId>
                 <version>${spring.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework.retry</groupId>
+                <artifactId>spring-retry</artifactId>
+                <version>${spring.retry.version}</version>
             </dependency>
             <!-- End Spring -->
 
@@ -1680,6 +1687,9 @@
                     </execution>
                 </executions>
                 <configuration>
+                    <skipUpdateProjectLicense>${skip.license.process}</skipUpdateProjectLicense>
+                    <skipAggregateDownloadLicenses>${skip.license.process}</skipAggregateDownloadLicenses>
+                    <skipAggregateAddThirdParty>${skip.license.process}</skipAggregateAddThirdParty>
                     <licenseName>eupl-1.2</licenseName>
                     <licenseResolver>${project.baseUri}license</licenseResolver>
                     <organizationName>European Commission</organizationName>
@@ -1807,6 +1817,7 @@
                             <goal>run</goal>
                         </goals>
                         <configuration>
+                            <skip>${skip.license.process}</skip>
                             <target>
                                 <echo message="Normalizing generated THIRD-PARTY.txt to LF"/>
                                 <fixcrlf srcdir="${project.build.directory}/generated-sources/license"
@@ -1989,6 +2000,7 @@
             <!-- When this profile is active, skip the file update and compare instead -->
             <properties>
                 <skip.license.copy>true</skip.license.copy>
+                <skip.license.process>false</skip.license.process>
             </properties>
             <build>
                 <plugins>
@@ -2049,6 +2061,7 @@
             <!-- When this profile is active, generated files overwrite the root license files -->
             <properties>
                 <skip.license.copy>false</skip.license.copy>
+                <skip.license.process>false</skip.license.process>
             </properties>
             <build>
                 <plugins>
@@ -2081,6 +2094,62 @@
                                 </configuration>
                             </execution>
                         </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>xml-maven-plugin</artifactId>
+                        <version>1.1.0</version>
+                        <inherited>false</inherited>
+                        <executions>
+                            <execution>
+                                <phase>process-resources</phase>
+                                <goals>
+                                    <goal>transform</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                        <configuration>
+                            <catalogHandling>local</catalogHandling>
+                            <transformationSets>
+                                <transformationSet>
+                                    <dir>target/generated-resources/</dir>
+                                    <includes>
+                                        <include>licenses.xml</include>
+                                    </includes>
+                                    <stylesheet>license/config/license.xsl</stylesheet>
+                                    <outputDir>./</outputDir>
+
+                                    <fileMappers>
+                                        <fileMapper
+                                                implementation="org.codehaus.plexus.components.io.filemappers.RegExpFileMapper">
+                                            <pattern>licenses.xml</pattern>
+                                            <replacement>Notice.md</replacement>
+                                        </fileMapper>
+                                    </fileMappers>
+                                    <parameters>
+                                        <parameter>
+                                            <!-- This is external stylesheet parameter set in pom.xml plugin configuration
+                                            to include the licenses in the notice file. The value of this parameter is a
+                                            comma separated list of licenses as exampled: Apache-2.0,MIT.
+                                            Make sure to include the license files in the license/third-party-licenses/${license}.txt
+                                            -->
+                                            <name>IncludeLicenses</name>
+                                            <value>
+                                                Apache-2.0,BCL,CDDL+GPLv2,CDDL+GPLv2-with-classpath-exception,CDDL-1.0,EDL-1.0,EPL-1.0,EPL-2.0,GPL-2.0-or-later,LGPL-2.1+,LGPL-3.0,MIT,MPL-1.1,MPL-2.0,Plexus,WTFPL
+                                            </value>
+                                        </parameter>
+                                    </parameters>
+                                </transformationSet>
+                            </transformationSets>
+                        </configuration>
+                        <dependencies>
+                            <!-- Enable XSLT 2.0 with this dependency -->
+                            <dependency>
+                                <groupId>net.sf.saxon</groupId>
+                                <artifactId>Saxon-HE</artifactId>
+                                <version>12.4</version>
+                            </dependency>
+                        </dependencies>
                     </plugin>
                     <plugin>
                         <artifactId>maven-antrun-plugin</artifactId>

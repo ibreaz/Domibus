@@ -6,11 +6,11 @@ import eu.domibus.api.model.SignalMessageLog;
 import eu.domibus.core.message.MessageStatusDao;
 import eu.domibus.core.message.dictionary.MshRoleDao;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -19,7 +19,6 @@ import org.mockito.quality.Strictness;
 
 import java.util.stream.Stream;
 
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 
 /**
@@ -28,7 +27,6 @@ import static org.mockito.Mockito.verify;
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16821")
 @SuppressWarnings("DataFlowIssue")
 class SignalMessageLogDefaultServiceTest {
 
@@ -60,9 +58,10 @@ class SignalMessageLogDefaultServiceTest {
         signalMessage.setSignalMessageId(signalMessageId);
         signalMessage.setRefToMessageId(messageId);
         signalMessageLogDefaultService.save(signalMessage, userMessageService, userMessageAction);
-        SignalMessageLog signalMessageLog;
 
-        verify(signalMessageLogDao).create(signalMessageLog = any());
+        ArgumentCaptor<SignalMessageLog> signalMessageLogCaptor = ArgumentCaptor.forClass(SignalMessageLog.class);
+        verify(signalMessageLogDao).create(signalMessageLogCaptor.capture());
+        SignalMessageLog signalMessageLog = signalMessageLogCaptor.getValue();
         Assertions.assertEquals(signalMessageId, signalMessageLog.getSignalMessage().getSignalMessageId());
         Assertions.assertEquals(messageId, signalMessageLog.getSignalMessage().getRefToMessageId());
     }

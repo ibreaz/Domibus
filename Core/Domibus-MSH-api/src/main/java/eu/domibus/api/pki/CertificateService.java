@@ -190,8 +190,6 @@ public interface CertificateService {
 
     KeyStoreContentInfo getStoreContent(KeyStore store, String storeName, String password);
 
-    void saveStoresFromDBToDisk(KeystorePersistenceInfo keystorePersistenceInfo, List<Domain> domains);
-
     /**
      * Generates and returns a SHA-256 fingerprint hash from the provided certificate.
      *

@@ -12,6 +12,7 @@ import eu.domibus.core.property.GlobalPropertyMetadataManager;
 import eu.domibus.core.property.PropertyChangeManager;
 import eu.domibus.core.property.PropertyProviderDispatcher;
 import org.apache.commons.lang3.StringUtils;
+import org.hamcrest.CoreMatchers;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,6 +32,7 @@ import java.util.Properties;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static eu.domibus.core.property.PropertyChangeManager.PROPERTY_VALUE_DELIMITER;
 import static eu.domibus.property.ExternalTestModulePropertyManager.*;
+import static org.junit.Assert.assertThat;
 
 /**
  * @author Ion Perpegel
@@ -85,6 +87,26 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
         }
     }
 
+    @Test
+    public void testEncryptedPassword() {
+        String originalEncryptionActive = domibusPropertyProvider.getProperty(DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE);
+        String originalEncryptionProperties = domibusPropertyProvider.getProperty(DOMIBUS_PASSWORD_ENCRYPTION_PROPERTIES);
+
+        propertyProviderDispatcher.setInternalOrExternalProperty(defaultDomain, DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE, "true", true);
+        propertyProviderDispatcher.setInternalOrExternalProperty(defaultDomain, DOMIBUS_PASSWORD_ENCRYPTION_PROPERTIES, DOMIBUS_SECURITY_KEYSTORE_PASSWORD, true);
+
+        String originalValue = domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_KEYSTORE_PASSWORD);
+
+        domibusPropertyProvider.setProperty(DOMIBUS_SECURITY_KEYSTORE_PASSWORD, "test");
+
+        String newValueNotDecrypted = propertyProviderDispatcher.getInternalOrExternalProperty(DOMIBUS_SECURITY_KEYSTORE_PASSWORD, defaultDomain);;
+        assertThat(newValueNotDecrypted, CoreMatchers.containsString("ENC("));
+
+        domibusPropertyProvider.setProperty(DOMIBUS_SECURITY_KEYSTORE_PASSWORD, originalValue);
+        propertyProviderDispatcher.setInternalOrExternalProperty(defaultDomain, DOMIBUS_PASSWORD_ENCRYPTION_PROPERTIES, Objects.requireNonNullElse(originalEncryptionProperties, ""), true);
+        propertyProviderDispatcher.setInternalOrExternalProperty(defaultDomain, DOMIBUS_PASSWORD_ENCRYPTION_ACTIVE, Objects.requireNonNullElse(originalEncryptionActive, "false"), true);
+    }
+    
     @Test
     public void testCacheDomain() {
         //test a domain property here
@@ -241,11 +263,9 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
         Assertions.assertNotEquals(mailSubject, utf8String);
 
         Domain currentDomain = domainContextProvider.getCurrentDomain();
-        domibusPropertyProvider.setProperty(currentDomain, mailSubject, utf8String);
-        String uft8MailSubject = domibusPropertyProvider.getProperty(currentDomain, mailSubject);
+        String uft8MailSubject = domibusPropertyProvider.getProperty(currentDomain, DOMIBUS_ALERT_MSG_COMMUNICATION_FAILURE_MAIL_SUBJECT);
 
-        //Domibus property configuration set the encoding to UTF8-8 . So we get same string with utf8 characters.
-        Assertions.assertEquals(uft8MailSubject, utf8String);
+        Assertions.assertEquals("Message status change", uft8MailSubject);
         input.close();
     }
 
@@ -306,6 +326,7 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
         String propertyName = "domibus.boolean.test.property.name";
         DomibusPropertyMetadata propertyMetadata = DomibusPropertyMetadata.getOnTheFlyProperty(propertyName);
         propertyMetadata.setType(DomibusPropertyMetadata.Type.BOOLEAN.name());
+        propertyMetadata.setWritable(true);
         globalPropertyMetadataManager.getAllProperties().put(propertyName, propertyMetadata);
 
         //property added dynamically, no value set
@@ -315,10 +336,8 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
 
         //setting an invalid value
         String invalidPropertyValue = "testValue";
-        domibusPropertyProvider.setProperty(propertyName, invalidPropertyValue);
-        res = domibusPropertyProvider.getProperty(propertyName);
-        Assertions.assertEquals(invalidPropertyValue, res);
-        Assertions.assertThrows(IllegalStateException.class, () -> domibusPropertyProvider.getBooleanProperty(propertyName));
+        Assertions.assertThrows(DomibusPropertyException.class, () -> domibusPropertyProvider.setProperty(propertyName, invalidPropertyValue));
+        Assertions.assertNull(domibusPropertyProvider.getProperty(propertyName));
 
         //setting a valid value, both return the same thing
         String goodPropertyValue = "true";
@@ -335,6 +354,7 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
         String propertyName = "domibus.integer.test.property.name";
         DomibusPropertyMetadata propertyMetadata = DomibusPropertyMetadata.getOnTheFlyProperty(propertyName);
         propertyMetadata.setType(DomibusPropertyMetadata.Type.POSITIVE_INTEGER.name());
+        propertyMetadata.setWritable(true);
         globalPropertyMetadataManager.getAllProperties().put(propertyName, propertyMetadata);
 
         //property added dynamically, no value set
@@ -344,10 +364,8 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
 
         //setting an invalid value
         String invalidPropertyValue = "testValue";
-        domibusPropertyProvider.setProperty(propertyName, invalidPropertyValue);
-        res = domibusPropertyProvider.getProperty(propertyName);
-        Assertions.assertEquals(invalidPropertyValue, res);
-        Assertions.assertThrows(IllegalStateException.class, () -> domibusPropertyProvider.getIntegerProperty(propertyName));
+        Assertions.assertThrows(DomibusPropertyException.class, () -> domibusPropertyProvider.setProperty(propertyName, invalidPropertyValue));
+        Assertions.assertNull(domibusPropertyProvider.getProperty(propertyName));
 
         //setting a valid value, both return the same thing
         String goodPropertyValue = "23";
@@ -359,6 +377,66 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
         globalPropertyMetadataManager.getAllProperties().remove(propertyName);
     }
 
+    @Test
+    void testSetBooleanPropertyTyped() {
+        String propertyName = "domibus.boolean.typed.test.property.name";
+        registerWritableProperty(propertyName, DomibusPropertyMetadata.Type.BOOLEAN);
+
+        try {
+            domibusPropertyProvider.setBooleanProperty(propertyName, Boolean.TRUE);
+
+            Assertions.assertEquals("true", domibusPropertyProvider.getProperty(propertyName));
+            Assertions.assertEquals(Boolean.TRUE, domibusPropertyProvider.getBooleanProperty(propertyName));
+        } finally {
+            globalPropertyMetadataManager.getAllProperties().remove(propertyName);
+        }
+    }
+
+    @Test
+    void testSetIntegerPropertyTyped() {
+        String propertyName = "domibus.integer.typed.test.property.name";
+        registerWritableProperty(propertyName, DomibusPropertyMetadata.Type.POSITIVE_INTEGER);
+
+        try {
+            domibusPropertyProvider.setIntegerProperty(propertyName, Integer.valueOf(23));
+
+            Assertions.assertEquals("23", domibusPropertyProvider.getProperty(propertyName));
+            Assertions.assertEquals(Integer.valueOf(23), domibusPropertyProvider.getIntegerProperty(propertyName));
+        } finally {
+            globalPropertyMetadataManager.getAllProperties().remove(propertyName);
+        }
+    }
+
+    @Test
+    void testSetLongPropertyTypedForDomain() {
+        String propertyName = "domibus.long.typed.test.property.name";
+        registerWritableProperty(propertyName, DomibusPropertyMetadata.Type.NUMERIC);
+
+        try {
+            domibusPropertyProvider.setLongProperty(defaultDomain, propertyName, Long.valueOf(42L));
+
+            Assertions.assertEquals("42", domibusPropertyProvider.getProperty(defaultDomain, propertyName));
+            Assertions.assertEquals(Long.valueOf(42L), domibusPropertyProvider.getLongProperty(propertyName));
+        } finally {
+            globalPropertyMetadataManager.getAllProperties().remove(propertyName);
+        }
+    }
+
+    @Test
+    void testSetDecimalPropertyTypedForDomain() {
+        String propertyName = "domibus.decimal.typed.test.property.name";
+        registerWritableProperty(propertyName, DomibusPropertyMetadata.Type.POSITIVE_DECIMAL);
+
+        try {
+            domibusPropertyProvider.setDecimalProperty(defaultDomain, propertyName, Double.valueOf(12.5));
+
+            Assertions.assertEquals("12.5", domibusPropertyProvider.getProperty(defaultDomain, propertyName));
+            Assertions.assertEquals(Double.valueOf(12.5), domibusPropertyProvider.getDecimalProperty(propertyName));
+        } finally {
+            globalPropertyMetadataManager.getAllProperties().remove(propertyName);
+        }
+    }
+
     private void testSetPropertyWithName(String propertyName) throws IOException {
         File propertyFile = getPropertyFile();
 
@@ -368,7 +446,7 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
         String persistedPropValue = findPropertyInFile(propertyName, propertyFile);
         Assertions.assertEquals(actualValue, persistedPropValue);
 
-        String newValue = actualValue + "MODIFIED";
+        String newValue = getValidReplacementValue(propertyName, actualValue);
         domibusPropertyProvider.setProperty(defaultDomain, propertyName, newValue);
 
         actualValue = domibusPropertyProvider.getProperty(defaultDomain, propertyName);
@@ -379,6 +457,15 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
         Assertions.assertEquals(newValue, persistedPropValue);
 
         domibusPropertyProvider.setProperty(defaultDomain, propertyName, originalValue);
+    }
+
+    private String getValidReplacementValue(String propertyName, String actualValue) {
+        DomibusPropertyMetadata.Type propertyType = domibusPropertyProvider.getPropertyType(propertyName);
+        if (propertyType == DomibusPropertyMetadata.Type.NUMERIC
+                || propertyType == DomibusPropertyMetadata.Type.POSITIVE_INTEGER) {
+            return String.valueOf(Integer.parseInt(actualValue) + 1);
+        }
+        return actualValue + "MODIFIED";
     }
 
     private String findPropertyInFile(String propertyName, File propertyFile) throws IOException {
@@ -393,6 +480,13 @@ public class DomibusPropertyProviderIT extends AbstractTomcatTestIT {
             return StringUtils.substringAfter(persistedProperty, PROPERTY_VALUE_DELIMITER);
         }
         return null;
+    }
+
+    private void registerWritableProperty(String propertyName, DomibusPropertyMetadata.Type propertyType) {
+        DomibusPropertyMetadata propertyMetadata = DomibusPropertyMetadata.getOnTheFlyProperty(propertyName);
+        propertyMetadata.setType(propertyType.name());
+        propertyMetadata.setWritable(true);
+        globalPropertyMetadataManager.getAllProperties().put(propertyName, propertyMetadata);
     }
 
     private File getPropertyFile(Domain domain) {

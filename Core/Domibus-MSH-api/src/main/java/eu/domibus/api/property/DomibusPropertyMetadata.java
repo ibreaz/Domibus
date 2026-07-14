@@ -58,6 +58,8 @@ public class DomibusPropertyMetadata {
      */
     private boolean isComposable;
 
+    private ComposableChildrenPattern composableChildrenPattern;
+
     /**
      * For domain properties(which also means super properties), this flag specifies whether the value is read
      * from the global properties file(which contains also default values for domain properties) if not found in the current domain.
@@ -88,6 +90,8 @@ public class DomibusPropertyMetadata {
     private boolean writable;
 
     private boolean encrypted;
+
+    private DomibusPropertyMetadata parent;
 
     /**
      * Used here to copy the corresponding info from the DomibusPropertyMetadataDTO class, aka the external modules metadata
@@ -157,6 +161,50 @@ public class DomibusPropertyMetadata {
         this.module = module;
         this.encrypted = encrypted;
         this.isComposable = isComposable;
+        this.composableChildrenPattern = null;
+    }
+
+    public DomibusPropertyMetadata(String name, Type type, DomibusPropertyMetadata parent) {
+        this(name, type, parent.getModule(), parent.isWritable(), parent.usage, parent.withFallback, parent.clusterAware, parent.encrypted, false);
+        this.parent = parent;
+    }
+
+    public DomibusPropertyMetadata(String name, DomibusPropertyMetadata source) {
+        this.name = name;
+        this.type = source.type;
+        this.usage = source.usage;
+        this.isComposable = source.isComposable;
+        this.withFallback = source.withFallback;
+        this.clusterAware = source.clusterAware;
+        this.section = source.section;
+        this.description = source.description;
+        this.module = source.module;
+        this.writable = source.writable;
+        this.encrypted = source.encrypted;
+        this.storedGlobally = source.storedGlobally;
+        this.parent = source.parent;
+        this.composableChildrenPattern = source.composableChildrenPattern;
+    }
+
+    public DomibusPropertyMetadata(DomibusPropertyMetadata prototype, String dynamicSegment) {
+        this(getMaterializedPropertyName(prototype, dynamicSegment), prototype);
+    }
+
+    protected static String getMaterializedPropertyName(DomibusPropertyMetadata prototype, String dynamicSegment) {
+        if (prototype == null) {
+            throw new DomibusPropertyException("The property metadata prototype cannot be null");
+        }
+        if (prototype.getParent() == null) {
+            throw new DomibusPropertyException("The property metadata prototype [" + prototype.getName() + "] must have a parent to be materialized");
+        }
+
+        StringBuilder propertyName = new StringBuilder(prototype.getParent().getName())
+                .append(NAME_SEPARATOR);
+        if (dynamicSegment != null && !dynamicSegment.isEmpty()) {
+            propertyName.append(dynamicSegment).append(NAME_SEPARATOR);
+        }
+        propertyName.append(prototype.getName());
+        return propertyName.toString();
     }
 
     public DomibusPropertyMetadata(String name, Type type, Usage usage, boolean withFallback) {
@@ -226,6 +274,14 @@ public class DomibusPropertyMetadata {
         isComposable = composable;
     }
 
+    public ComposableChildrenPattern getComposableChildrenPattern() {
+        return composableChildrenPattern;
+    }
+
+    public void setComposableChildrenPattern(ComposableChildrenPattern composableChildrenPattern) {
+        this.composableChildrenPattern = composableChildrenPattern;
+    }
+
     public boolean isWithFallback() {
         return withFallback;
     }
@@ -274,7 +330,6 @@ public class DomibusPropertyMetadata {
         this.writable = writable;
     }
 
-    // TODO remove with EDELIVERY-16087
     public boolean isEncrypted() {
         return encrypted;
     }
@@ -283,10 +338,45 @@ public class DomibusPropertyMetadata {
         this.encrypted = encrypted;
     }
 
-    // TODO remove quickfix with EDELIVERY-16087
-    public boolean isNestedPasswordProperty() {
-        return name.startsWith(DOMIBUS_SECURITY_PROFILE) &&
-            (name.endsWith(".key.private.sign.password") || name.endsWith(".key.private.decrypt.password"));
+    public DomibusPropertyMetadata getParent() {
+        return parent;
+    }
+
+    public void setParent(DomibusPropertyMetadata parent) {
+        this.parent = parent;
+    }
+
+    public boolean isChildProperty() {
+        return parent != null;
+    }
+
+    public String getParentName() {
+        return parent == null ? null : parent.getName();
+    }
+
+    public String getChildName() {
+        if (parent == null) {
+            return null;
+        }
+        String propertyPrefix = parent.getName() + NAME_SEPARATOR;
+        if (name.startsWith(propertyPrefix)) {
+            if (name.length() == propertyPrefix.length()) {
+                throw new DomibusPropertyException("Invalid child property name [" + name + "] for parent [" + parent.getName() + "]");
+            }
+            return name.substring(propertyPrefix.length());
+        }
+        return name;
+    }
+
+    public String getQualifiedName() {
+        if (parent == null) {
+            return name;
+        }
+        String propertyPrefix = parent.getName() + NAME_SEPARATOR;
+        if (name.startsWith(propertyPrefix)) {
+            return name;
+        }
+        return parent.getName() + NAME_SEPARATOR + name;
     }
 
     public boolean isStoredGlobally() {
@@ -331,6 +421,7 @@ public class DomibusPropertyMetadata {
                 .append("withFallback", this.withFallback)
                 .append("encrypted", this.encrypted)
                 .append("isComposable", this.isComposable)
+                .append("composableChildrenPattern", this.composableChildrenPattern)
                 .append("clusterAware", this.clusterAware)
                 .append("writable", this.writable)
                 .toString();

@@ -2,6 +2,7 @@ package eu.domibus.api.property;
 
 import eu.domibus.api.property.validators.DomibusPropertyValidator;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -10,6 +11,36 @@ import org.junit.jupiter.params.provider.ValueSource;
  * @since 5.2
  */
 public class DomibusPropertyMetadataTypeTest {
+
+    @Test
+    void getChildName_throwsWhenNameMatchesParentPrefixOnly() {
+        DomibusPropertyMetadata parent = DomibusPropertyMetadata.getGlobalProperty("parent");
+        DomibusPropertyMetadata child = DomibusPropertyMetadata.getGlobalProperty("parent.");
+        child.setParent(parent);
+
+        DomibusPropertyException exception = Assertions.assertThrows(DomibusPropertyException.class, child::getChildName);
+
+        Assertions.assertEquals("Invalid child property name [parent.] for parent [parent]", exception.getMessage());
+    }
+
+    @Test
+    void getChildName_returnsSuffixForValidChildProperty() {
+        DomibusPropertyMetadata parent = DomibusPropertyMetadata.getGlobalProperty("parent");
+        DomibusPropertyMetadata child = DomibusPropertyMetadata.getGlobalProperty("parent.child");
+        child.setParent(parent);
+
+        Assertions.assertEquals("child", child.getChildName());
+    }
+
+    @Test
+    void materializedPropertyName_throwsWithPrototypeNameWhenPrototypeHasNoParent() {
+        DomibusPropertyMetadata prototype = DomibusPropertyMetadata.getGlobalProperty("childPrototype");
+
+        DomibusPropertyException exception = Assertions.assertThrows(DomibusPropertyException.class,
+                () -> new DomibusPropertyMetadata(prototype, "dynamicKey"));
+
+        Assertions.assertEquals("The property metadata prototype [childPrototype] must have a parent to be materialized", exception.getMessage());
+    }
 
     @ParameterizedTest
     @ValueSource(strings = {"localhost",

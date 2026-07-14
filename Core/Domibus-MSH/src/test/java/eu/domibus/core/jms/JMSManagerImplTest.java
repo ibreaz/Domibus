@@ -19,7 +19,6 @@ import eu.domibus.messaging.MessageConstants;
 import org.apache.commons.lang3.tuple.ImmutablePair;
 import org.apache.commons.lang3.tuple.Pair;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -147,7 +146,6 @@ public class JMSManagerImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void testMoveMessages_ok() {
         final String source = "myqueue";
         final String destination = "destinationQueue";
@@ -158,6 +156,8 @@ public class JMSManagerImplTest {
         final String domain2 = "domain2";
         jmsMessageIDDomains.add(new JMSMessageDomainDTO("2", domain2));
         JMSManagerImpl spyManager = spy(jmsManager);
+        JMSDestination jmsDestination = mock(JMSDestination.class);
+        doReturn(jmsDestination).when(spyManager).getValidJmsDestination(destination);
         doNothing().when(spyManager).validateMessagesMove(eq(source), any(), eq(messageIds));
         doReturn(jmsMessageIDDomains).when(spyManager).getJMSMessageDomain(source, messageIds);
         when(internalJmsManager.moveMessages(source, destination, messageIds)).thenReturn(2);
@@ -277,19 +277,18 @@ public class JMSManagerImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void listPendingMessages() {
         String queueName = "mysqueue";
         String originalUser = "C1";
         when(authUtils.getOriginalUserWithUnsecureLoginAllowed()).thenReturn(originalUser);
         when(authUtils.isUnsecureLoginAllowed()).thenReturn(true);
-        doNothing().when(jmsManager).getQueueElements(queueName, NotificationType.MESSAGE_RECEIVED, originalUser);
-        jmsManager.listPendingMessages(queueName);
+        JMSManagerImpl spyManager = spy(jmsManager);
+        doReturn(Collections.emptyList()).when(spyManager).getQueueElements(queueName, NotificationType.MESSAGE_RECEIVED, originalUser);
+        spyManager.listPendingMessages(queueName);
         // No exception means pass
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void browseQueue() {
         String queueName = "myqueue";
         String originalUser = "C1";
@@ -301,11 +300,12 @@ public class JMSManagerImplTest {
         jmsMessages.add(jmsMessage2);
         String messageId1 = "msg1";
         String messageId2 = "msg2";
-        when(jmsManager.getDomainSelector(anyString())).thenReturn(selector);
+        JMSManagerImpl spyManager = spy(jmsManager);
+        doReturn(selector).when(spyManager).getDomainSelector(anyString());
         when(jmsMessage1.getCustomStringProperty(MessageConstants.MESSAGE_ID)).thenReturn(messageId1);
         when(jmsMessage2.getCustomStringProperty(MessageConstants.MESSAGE_ID)).thenReturn(messageId2);
-        when(jmsManager.browseClusterMessages(queueName, selector)).thenReturn(jmsMessages);
-        Collection<String> messageList = jmsManager.browseQueue(queueName, NotificationType.MESSAGE_RECEIVED, originalUser);
+        doReturn(jmsMessages).when(spyManager).browseClusterMessages(queueName, selector);
+        Collection<String> messageList = spyManager.browseQueue(queueName, NotificationType.MESSAGE_RECEIVED, originalUser);
         assertEquals(2, messageList.size());
     }
 

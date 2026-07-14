@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -40,6 +41,7 @@ import static org.mockito.Mockito.*;
 @MockitoSettings(strictness = Strictness.WARN)
 public class PluginUserServiceImplTest {
 
+    @Spy
     @InjectMocks
     private PluginUserServiceImpl pluginUserService;
 
@@ -100,7 +102,6 @@ public class PluginUserServiceImplTest {
     }
 
     @Test()
-    @Disabled("EDELIVERY-16821")
     public void testUpdateUsers() {
         Domain currentDomain = new Domain("d1", "D1");
 
@@ -119,12 +120,13 @@ public class PluginUserServiceImplTest {
         updated_user.setAuthRoles("ROLE_ADMIN");
         List<AuthenticationEntity> removedUsers = Collections.singletonList(deleted_user);
         when(domainProvider.getCurrentDomain()).thenReturn(currentDomain);
+        doNothing().when(pluginUserService).insertNewUser(added_user, currentDomain);
+        doNothing().when(pluginUserService).updateUser(updated_user);
+        doNothing().when(pluginUserService).deleteUser(deleted_user);
 
         pluginUserService.updateUsers(addedUsers, updatedUsers, removedUsers);
         verify(pluginUserService).insertNewUser(added_user, currentDomain);
-
         verify(pluginUserService).updateUser(updated_user);
-
         verify(pluginUserService).deleteUser(deleted_user);
     }
 
@@ -174,7 +176,6 @@ public class PluginUserServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void testInsertNewUserWhenInvalidPassword(@Mock AuthenticationEntity added_user,
             @Mock Domain currentDomain) {
 
@@ -185,7 +186,8 @@ public class PluginUserServiceImplTest {
         final String errorMessage = "The password of admin user does not meet the minimum complexity requirements";
         when(added_user.getUserName()).thenReturn(userName);
         when(added_user.getPassword()).thenReturn(password);
-//        when(userSecurityPolicyManager.validateComplexity(userName, password)).thenThrow(new DomibusCoreException(DomibusCoreErrorCode.DOM_001, errorMessage));
+        doThrow(new DomibusCoreException(DomibusCoreErrorCode.DOM_001, errorMessage))
+                .when(userSecurityPolicyManager).validateComplexity(userName, password);
 
         try {
             pluginUserService.insertNewUser(added_user, currentDomain);

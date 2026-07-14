@@ -9,7 +9,6 @@ import eu.domibus.test.common.PKIUtil;
 import eu.domibus.test.common.SoapSampleUtil;
 import org.apache.cxf.binding.soap.SoapMessage;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -61,7 +60,6 @@ public class TrustSenderInterceptorTest extends SoapInterceptorTest {
     PKIUtil pkiUtil = new PKIUtil();
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void testHandleMessageBinaryToken() throws Exception {
         Document doc = readDocument("dataset/as4/SoapRequestBinaryToken.xml");
         Element securityHeader = mock(Element.class);
@@ -69,7 +67,7 @@ public class TrustSenderInterceptorTest extends SoapInterceptorTest {
         X509Certificate x509Certificate = mock(X509Certificate.class);
         when(tokenReferenceExtractor.extractTokenReference(any())).thenReturn(binarySecurityTokenReference);
         when(binarySecurityTokenReference.getUri()).thenReturn("#X509-99bde7b7-932f-4dbd-82dd-3539ba51791b");
-        when(binarySecurityTokenReference.getValueType()).thenReturn(X_509_V_3);
+        when(binarySecurityTokenReference.getValueType()).thenReturn("http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-x509-token-profile-1.0#" + X_509_V_3);
         when(certificateService.extractLeafCertificateFromChain(anyList())).thenReturn(x509Certificate);
         testHandleMessage(doc);
     }
@@ -82,7 +80,7 @@ public class TrustSenderInterceptorTest extends SoapInterceptorTest {
         X509Certificate x509Certificate = mock(X509Certificate.class);
         when(tokenReferenceExtractor.extractTokenReference(any())).thenReturn(binarySecurityTokenReference);
         when(binarySecurityTokenReference.getUri()).thenReturn("#X509-99bde7b7-932f-4dbd-82dd-3539ba51791b");
-        when(binarySecurityTokenReference.getValueType()).thenReturn(X_509_V_3);
+        when(binarySecurityTokenReference.getValueType()).thenReturn("http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-x509-token-profile-1.0#" + X_509_V_3);
         when(certificateService.isCertificateChainValid(anyList())).thenReturn(false);
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONRECEIVING)).thenReturn(true);
         when(certificateService.extractLeafCertificateFromChain(anyList())).thenReturn(x509Certificate);
@@ -90,7 +88,6 @@ public class TrustSenderInterceptorTest extends SoapInterceptorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void testSenderTrustNoSenderVerification() throws Exception {
         Document doc = readDocument("dataset/as4/SoapRequestBinaryToken.xml");
         Element securityHeader = mock(Element.class);
@@ -98,7 +95,7 @@ public class TrustSenderInterceptorTest extends SoapInterceptorTest {
         X509Certificate x509Certificate = mock(X509Certificate.class);
         when(tokenReferenceExtractor.extractTokenReference(any())).thenReturn(binarySecurityTokenReference);
         when(binarySecurityTokenReference.getUri()).thenReturn("#X509-99bde7b7-932f-4dbd-82dd-3539ba51791b");
-        when(binarySecurityTokenReference.getValueType()).thenReturn(X_509_V_3);
+        when(binarySecurityTokenReference.getValueType()).thenReturn("http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-x509-token-profile-1.0#" + X_509_V_3);
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONRECEIVING)).thenReturn(false);
         when(certificateService.extractLeafCertificateFromChain(anyList())).thenReturn(x509Certificate);
         testHandleMessage(doc);
@@ -106,11 +103,10 @@ public class TrustSenderInterceptorTest extends SoapInterceptorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void testGetCertificateFromBinarySecurityTokenX509v3() throws Exception {
         BinarySecurityTokenReference binarySecurityTokenReference = mock(BinarySecurityTokenReference.class);
         when(binarySecurityTokenReference.getUri()).thenReturn("#X509-9973d6a2-7819-4de2-a3d2-1bbdb2506df8");
-        when(binarySecurityTokenReference.getValueType()).thenReturn(X_509_V_3);
+        when(binarySecurityTokenReference.getValueType()).thenReturn("http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-x509-token-profile-1.0#" + X_509_V_3);
         Document doc = readDocument("dataset/as4/RawXMLMessageWithSpaces.xml");
         final List<? extends Certificate> xc = trustSenderInterceptor.getCertificateFromBinarySecurityToken(doc.getDocumentElement(), binarySecurityTokenReference);
         Assertions.assertNotNull(xc.get(0));

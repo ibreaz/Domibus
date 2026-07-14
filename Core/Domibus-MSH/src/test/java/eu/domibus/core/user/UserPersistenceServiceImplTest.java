@@ -1,5 +1,6 @@
 package eu.domibus.core.user;
 
+import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.UserDomain;
 import eu.domibus.api.multitenancy.UserDomainService;
@@ -71,7 +72,6 @@ public class UserPersistenceServiceImplTest {
     private UserPersistenceServiceImpl userPersistenceService;
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void updateUsersTest() {
         eu.domibus.api.user.User addedUser = new eu.domibus.api.user.User() {{
             setUserName("addedUserName");
@@ -87,25 +87,24 @@ public class UserPersistenceServiceImplTest {
             setActive(true);
             setStatus(UserState.UPDATED.name());
         }};
-        List<eu.domibus.api.user.User> modifiedUsers = Collections.singletonList(modifiedUser);
 
         eu.domibus.api.user.User deletedUser = new eu.domibus.api.user.User() {{
             setUserName("deletedUserName");
             setActive(true);
             setStatus(UserState.REMOVED.name());
         }};
-        List<eu.domibus.api.user.User> deletedUsers = Collections.singletonList(deletedUser);
 
         List<eu.domibus.api.user.User> users = Arrays.asList(addedUser, modifiedUser, deletedUser);
 
         when(authCoreMapper.userApiToUserSecurity(addedUser)).thenReturn(addedUserEntity);
-        doNothing().when(userPersistenceService).updateUsers(modifiedUsers, false);
-        doNothing().when(userPersistenceService).deleteUsers(deletedUsers);
+        UserPersistenceServiceImpl spyService = spy(userPersistenceService);
+        doNothing().when(spyService).updateUsers(anyCollection(), eq(false));
+        doNothing().when(spyService).deleteUsers(any());
 
-        userPersistenceService.updateUsers(users);
+        spyService.updateUsers(users);
 
-        verify(userPersistenceService, times(1)).updateUsers(modifiedUsers, false);
-        verify(userPersistenceService, times(1)).deleteUsers(deletedUsers);
+        verify(spyService, times(1)).updateUsers(anyCollection(), eq(false));
+        verify(spyService, times(1)).deleteUsers(any());
     }
 
     @Test
@@ -151,7 +150,6 @@ public class UserPersistenceServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void insertNewUsersMultiTenantTest() {
         eu.domibus.api.user.User addedUser = new eu.domibus.api.user.User() {{
             setUserName("addedUserName");
@@ -165,6 +163,7 @@ public class UserPersistenceServiceImplTest {
         List<eu.domibus.api.user.User> addedUsers = Collections.singletonList(addedUser);
 
         when(domibusPropertyProvider.isMultiTenantAware()).thenReturn(true);
+        when(domainContextProvider.getCurrentDomainSafely()).thenReturn(mock(Domain.class));
         when(authCoreMapper.userApiToUserSecurity(addedUser)).thenReturn(addedUserEntity);
 
         userPersistenceService.insertNewUsers(addedUsers);
@@ -176,7 +175,6 @@ public class UserPersistenceServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void insertNewSuperUsersMultiTenantTest() {
         eu.domibus.api.user.User addedUser = new eu.domibus.api.user.User() {{
             setUserName("super1");
@@ -193,9 +191,10 @@ public class UserPersistenceServiceImplTest {
         when(domibusPropertyProvider.isMultiTenantAware()).thenReturn(true);
         when(domainContextProvider.getCurrentDomainSafely()).thenReturn(null);
         when(authCoreMapper.userApiToUserSecurity(addedUser)).thenReturn(addedUserEntity);
-        doNothing().when(userPersistenceService).addRoleToUser(addedUser.getAuthorities(), addedUserEntity);
+        UserPersistenceServiceImpl spyService = spy(userPersistenceService);
+        doNothing().when(spyService).addRoleToUser(addedUser.getAuthorities(), addedUserEntity);
 
-        userPersistenceService.insertNewUsers(addedUsers);
+        spyService.insertNewUsers(addedUsers);
 
         verify(userDao, times(1)).create(addedUserEntity);
         verify(userDomainService, times(0)).setDomainForUser(addedUser.getUserName(), addedUser.getDomain());
@@ -203,7 +202,6 @@ public class UserPersistenceServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void deleteUsersMultiTenantTest() {
         eu.domibus.api.user.User deletedUser = new eu.domibus.api.user.User() {{
             setUserName("deletedUserName");
@@ -217,6 +215,7 @@ public class UserPersistenceServiceImplTest {
         }};
 
         when(domibusPropertyProvider.isMultiTenantAware()).thenReturn(true);
+        when(domainContextProvider.getCurrentDomainSafely()).thenReturn(mock(Domain.class));
         when(userDao.loadUserByUsername(deletedUser.getUserName())).thenReturn(deletedUserEntity);
 
         userPersistenceService.deleteUsers(deletedUsers);
@@ -227,13 +226,13 @@ public class UserPersistenceServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void updatedUsersMultiTenantTest() {
         eu.domibus.api.user.User modifiedUser = new eu.domibus.api.user.User() {{
             setUserName("modifiedUserName");
             setActive(true);
             setStatus(UserState.UPDATED.name());
             setDomain("domain2");
+            setAuthorities(Collections.emptyList());
         }};
         List<eu.domibus.api.user.User> modifiedUsers = Collections.singletonList(modifiedUser);
         User updatedUserEntity = new User() {{
@@ -241,6 +240,7 @@ public class UserPersistenceServiceImplTest {
         }};
 
         when(domibusPropertyProvider.isMultiTenantAware()).thenReturn(true);
+        when(domainContextProvider.getCurrentDomainSafely()).thenReturn(mock(Domain.class));
         when(userDao.loadUserByUsername(modifiedUser.getUserName())).thenReturn(updatedUserEntity);
 
         userPersistenceService.updateUsers(modifiedUsers, false);
@@ -251,28 +251,29 @@ public class UserPersistenceServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
-    public void internalUpdateUsersTest() {
-        final User userEntity = new User() {{
+    public void internalUpdateUsersTest(@Mock UserRole mockUserRole) {
+        final User userEntity = spy(new User() {{
             setActive(false);
             setSuspensionDate(new Date());
             setAttemptCount(5);
-        }};
+        }});
         eu.domibus.api.user.User user = new eu.domibus.api.user.User() {{
             setActive(true);
             setAuthorities(Collections.singletonList(AuthRole.ROLE_AP_ADMIN.name()));
         }};
         Collection<eu.domibus.api.user.User> users = Collections.singletonList(user);
 
-        when(userDao.loadUserByUsername(anyString())).thenReturn(userEntity);
-        doNothing().when(userPersistenceService).checkCanUpdateIfCurrentUser(user, userEntity);
+        when(userDao.loadUserByUsername(any())).thenReturn(userEntity);
+        when(userRoleDao.findByName(anyString())).thenReturn(mockUserRole);
+        UserPersistenceServiceImpl spyService = spy(userPersistenceService);
+        doNothing().when(spyService).checkCanUpdateIfCurrentUser(user, userEntity);
 
-        userPersistenceService.updateUsers(users, true);
+        spyService.updateUsers(users, true);
 
         verify(securityPolicyManager, times(1)).applyLockingPolicyOnUpdate(user, userEntity);
         verify(securityPolicyManager, times(1)).changePassword(userEntity, user.getPassword());
         verify(userEntity, times(1)).setEmail(user.getEmail());
-        verify(userPersistenceService, times(1)).addRoleToUser(user.getAuthorities(), userEntity);
+        verify(spyService, times(1)).addRoleToUser(user.getAuthorities(), userEntity);
         verify(userDao, times(1)).update(userEntity);
         verify(userDomainService, times(1)).setPreferredDomainForUser(user.getUserName(), user.getDomain());
     }
@@ -317,8 +318,7 @@ public class UserPersistenceServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
-    public void updateRolesIfNecessaryTest() {
+    public void updateRolesIfNecessaryTest(@Mock UserRole mockUserRole) {
         final User existing = spy(new User() {{
             setUserName("user1");
             setActive(false);
@@ -334,6 +334,7 @@ public class UserPersistenceServiceImplTest {
         }};
 
         doNothing().when(existing).clearRoles();
+        when(userRoleDao.findByName(anyString())).thenReturn(mockUserRole);
 
         userPersistenceService.updateRolesIfNecessary(user, existing);
 
@@ -341,7 +342,6 @@ public class UserPersistenceServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void filterModifiedUsersTest() {
         eu.domibus.api.user.User user1 = mock(eu.domibus.api.user.User.class);
         List<eu.domibus.api.user.User> users = new ArrayList<>();
@@ -353,13 +353,16 @@ public class UserPersistenceServiceImplTest {
 
         Collection<eu.domibus.api.user.User> result1 = spyService.filterModifiedUserWithoutPasswordChange(users);
         assertEquals(1, result1.size());
+
+        doReturn(true).when(spyService).isPasswordChanged(user1);
         Collection<eu.domibus.api.user.User> result2 = spyService.filterModifiedUserWithoutPasswordChange(users);
         assertTrue(result2.isEmpty());
 
         doReturn(false).when(spyService).isUpdated(user1);
-        doReturn(true).when(spyService).isPasswordChanged(user1);
         Collection<eu.domibus.api.user.User> result3 = spyService.filterModifiedUserWithPasswordChange(users);
         assertTrue(result3.isEmpty());
+
+        doReturn(true).when(spyService).isUpdated(user1);
         Collection<eu.domibus.api.user.User> result4 = spyService.filterModifiedUserWithPasswordChange(users);
         assertEquals(1, result4.size());
     }

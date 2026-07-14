@@ -2,8 +2,8 @@ package eu.domibus.weblogic.jpa;
 
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -33,16 +33,13 @@ public class WebLogicDatasourceConfigurationTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void quartzDatasource() {
         String jndiName = "jndi/datasource";
         Mockito.when(domibusPropertyProvider.getProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_JDBC_DATASOURCE_QUARTZ_JNDI_NAME)).thenReturn(jndiName);
 
-        JndiObjectFactoryBean jndiObjectFactoryQuartzBean = Mockito.mock(JndiObjectFactoryBean.class);
+        JndiObjectFactoryBean result = webLogicDatasourceConfiguration.quartzDatasource(domibusPropertyProvider);
 
-        webLogicDatasourceConfiguration.quartzDatasource(domibusPropertyProvider);
-
-        Mockito.verify(jndiObjectFactoryQuartzBean).setExpectedType(DataSource.class);
-        Mockito.verify(jndiObjectFactoryQuartzBean).setJndiName(jndiName);
+        Assertions.assertEquals(DataSource.class, result.getExpectedType());
+        Assertions.assertEquals(jndiName, result.getJndiName());
     }
 }

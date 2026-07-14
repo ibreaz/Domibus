@@ -124,7 +124,7 @@ public class ErrorServiceImplTest {
 
         when(mshRoleDao.findByValue(MSHRole.RECEIVING)).thenReturn(mshRole);
 
-        errorService.createErrorLog(ebms3Messaging, MSHRole.RECEIVING, userMessage);
+        errorService.createErrorLog(ebms3Messaging, MSHRole.RECEIVING, userMessage, "msg-in-error");
 
         ArgumentCaptor<ErrorLogEntry> captor = ArgumentCaptor.forClass(ErrorLogEntry.class);
         verify(errorLogDao).create(captor.capture());

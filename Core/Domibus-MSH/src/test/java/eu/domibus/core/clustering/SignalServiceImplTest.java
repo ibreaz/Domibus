@@ -12,7 +12,6 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.messaging.MessageConstants;
 import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.*;
@@ -33,7 +32,6 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16821")
 public class SignalServiceImplTest {
 
     @Mock
@@ -51,11 +49,11 @@ public class SignalServiceImplTest {
     @Mock
     protected DomibusPropertyProvider domibusPropertyProvider;
 
+    @Spy
     @InjectMocks
     SignalServiceImpl signalService;
 
     @Test
-    @Disabled("EDELIVERY-16821")
     public void testSignalTrustStoreUpdate_NoException_MessageSent() {
         Domain domain = Mockito.mock(Domain.class);
         Mockito.when(domain.getCode()).thenReturn("domainCode");

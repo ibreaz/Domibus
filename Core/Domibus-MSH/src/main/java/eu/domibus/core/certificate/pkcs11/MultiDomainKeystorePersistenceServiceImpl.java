@@ -63,11 +63,6 @@ public class MultiDomainKeystorePersistenceServiceImpl implements KeystorePersis
     }
 
     @Override
-    public void saveStoreFromDBToDisk(KeystorePersistenceInfo keystorePersistenceInfo) {
-        getKeystorePersistenceService().saveStoreFromDBToDisk(keystorePersistenceInfo);
-    }
-
-    @Override
     public void saveStore(KeyStoreContentInfo contentInfo, KeystorePersistenceInfo persistenceInfo) {
         getKeystorePersistenceService().saveStore(contentInfo, persistenceInfo);
     }

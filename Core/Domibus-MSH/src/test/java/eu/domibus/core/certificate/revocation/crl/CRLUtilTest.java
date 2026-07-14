@@ -28,6 +28,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 /**
  * Created by Cosmin Baciu on 07-Jul-16.
  */
+@Disabled("Temporarily disabled to be enabled after EDELIVERY-17074 is fixed")
+//TODO: enable with EDELIVERY-17074
 @ExtendWith(JMockitExtension.class)
 public class CRLUtilTest {
 

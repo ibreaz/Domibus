@@ -546,8 +546,8 @@ public class CorePropertyMetadataManagerImpl implements DomibusPropertyMetadataM
 
             new DomibusPropertyMetadata(DOMIBUS_SECURITY_CLIENT_DETERMINE_INCOMING_SECURITY_PROFILE, Type.BOOLEAN, true, Usage.DOMAIN, true),
 
-            new DomibusPropertyMetadata(DOMIBUS_MESSAGE_NOTIFY_RESPONSE_SENT_MIN_DELAY, Type.NUMERIC, Usage.DOMAIN, true),
-            new DomibusPropertyMetadata(DOMIBUS_MESSAGE_NOTIFY_RESPONSE_SENT_MAX_DELAY, Type.NUMERIC, Usage.DOMAIN, true),
+            new DomibusPropertyMetadata(DOMIBUS_MESSAGE_NOTIFY_RECEIVE_MIN_DELAY, Type.NUMERIC, Usage.DOMAIN, true),
+            new DomibusPropertyMetadata(DOMIBUS_MESSAGE_NOTIFY_RECEIVE_MAX_DELAY, Type.NUMERIC, Usage.DOMAIN, true),
 
     }).collect(Collectors.toMap(x -> x.getName(), x -> x));
 

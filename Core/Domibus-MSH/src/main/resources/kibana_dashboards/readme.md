@@ -28,7 +28,7 @@ the backup is self-contained.
 
 ## Current contents (`dashboards.ndjson`)
 
-- `dashboard` `77092076-6ff5-4e12-b650-f4eab59488dd` — "Slowest 5% -
+- `dashboard` `77092076-6ff5-4e12-b650-f4eab59488dd` - "Slowest 5% -
   Outgoing_user_message + ReceiveMessage" (two by-value panels: ES|QL + Lens)
-- `index-pattern` `apm_static_data_view_id_default` — the APM data view the
+- `index-pattern` `apm_static_data_view_id_default` - the APM data view the
   panels query (the dashboard's only external reference)

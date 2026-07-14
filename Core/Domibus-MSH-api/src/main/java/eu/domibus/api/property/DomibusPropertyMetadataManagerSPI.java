@@ -591,8 +591,8 @@ public interface DomibusPropertyMetadataManagerSPI {
 
     String DOMIBUS_SECURITY_CLIENT_DETERMINE_INCOMING_SECURITY_PROFILE = "domibus.security.client.determineIncomingSecurityProfile";
 
-    String DOMIBUS_MESSAGE_NOTIFY_RESPONSE_SENT_MIN_DELAY = "domibus.message.notify.responseSent.minDelay";
-    String DOMIBUS_MESSAGE_NOTIFY_RESPONSE_SENT_MAX_DELAY = "domibus.message.notify.responseSent.maxDelay";
+    String DOMIBUS_MESSAGE_NOTIFY_RECEIVE_MIN_DELAY = "domibus.message.notify.messageReceived.minDelay";
+    String DOMIBUS_MESSAGE_NOTIFY_RECEIVE_MAX_DELAY = "domibus.message.notify.messageReceived.maxDelay";
 
 
 }

@@ -49,7 +49,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import static com.codahale.metrics.MetricRegistry.name;
 import static eu.domibus.api.property.DomibusGeneralConstants.JSON_MAPPER_BEAN;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MESSAGE_NOTIFY_RESPONSE_SENT_MAX_DELAY;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MESSAGE_NOTIFY_RECEIVE_MAX_DELAY;
 import static eu.domibus.jms.spi.InternalJMSConstants.UNKNOWN_RECEIVER_QUEUE;
 import static eu.domibus.logging.DomibusLogger.*;
 import static eu.domibus.messaging.MessageConstants.*;
@@ -179,6 +179,25 @@ public class BackendNotificationService {
 
         LOG.debug("Notify for incoming deliverMessageEvent.");
         Boolean asyncNotification = isAsyncNotification(asyncNotificationForLeg);
+
+        int minDelay = domibusPropertyProvider.getIntegerProperty(DOMIBUS_MESSAGE_NOTIFY_RECEIVE_MIN_DELAY);
+        int maxDelay = domibusPropertyProvider.getIntegerProperty(DOMIBUS_MESSAGE_NOTIFY_RECEIVE_MAX_DELAY);
+        if (maxDelay > 0) {
+            int millis = minDelay == 0
+                    ? maxDelay :
+                    ThreadLocalRandom.current().nextInt(minDelay, maxDelay);
+            LOG.info("Sleeping for {} milliseconds...", millis);
+
+            try {
+                Thread.sleep(millis);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new RuntimeException(e);
+            }
+        } else {
+            LOG.info("NOT Sleeping");
+        }
+
         notifyOfIncoming(deliverMessageEvent, matchingBackendFilter, notificationType, asyncNotification);
     }
 
@@ -199,20 +218,6 @@ public class BackendNotificationService {
         messageResponseSentEvent.setMessageEntityId(userMessage.getEntityId());
         addMessagePropertiesToEvent(messageResponseSentEvent, userMessage, null);
         Boolean asyncNotification = isAsyncNotification(asyncNotificationForLeg);
-
-        int minDelay = domibusPropertyProvider.getIntegerProperty(DOMIBUS_MESSAGE_NOTIFY_RESPONSE_SENT_MIN_DELAY);
-        int maxDelay = domibusPropertyProvider.getIntegerProperty(DOMIBUS_MESSAGE_NOTIFY_RESPONSE_SENT_MAX_DELAY);
-        int millis = minDelay == 0
-                ? maxDelay :
-                ThreadLocalRandom.current().nextInt(minDelay, maxDelay);
-
-        LOG.info("Sleeping for {} milliseconds...", millis);
-
-        try {
-            Thread.sleep(millis);
-        } catch (InterruptedException e) {
-            throw new RuntimeException(e);
-        }
 
         LOG.info("Send message response");
 

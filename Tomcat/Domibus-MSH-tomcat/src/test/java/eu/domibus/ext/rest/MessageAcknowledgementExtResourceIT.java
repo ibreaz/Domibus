@@ -11,6 +11,8 @@ import eu.domibus.api.security.AuthUtils;
 import eu.domibus.common.MessageDaoTestUtil;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.security.AuthUtilsImpl;
+import eu.domibus.ext.domain.MessageAcknowledgementDTO;
+import eu.domibus.ext.domain.MessageAcknowledgementRequestDTO;
 import eu.domibus.messaging.XmlProcessingException;
 import org.hamcrest.CoreMatchers;
 import org.hamcrest.MatcherAssert;
@@ -20,10 +22,10 @@ import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 import java.io.IOException;
@@ -35,16 +37,17 @@ import java.util.UUID;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
  * @author Catalin Enache
  * @since 4.2
  */
-@Transactional
 public class MessageAcknowledgementExtResourceIT extends AbstractIT {
 
     public static final String TEST_ENDPOINT_RESOURCE = "/ext/messages/acknowledgments";
+    public static final String TEST_ENDPOINT_RESOURCE_PROCESSED = TEST_ENDPOINT_RESOURCE + "/processed";
 
     public static final String TEST_ENDPOINT_ACK = TEST_ENDPOINT_RESOURCE + "/{messageId}";
 
@@ -124,5 +127,35 @@ public class MessageAcknowledgementExtResourceIT extends AbstractIT {
         String content = result.getResponse().getContentAsString();
         Exception resultList = objectMapper.readValue(content, Exception.class);
         MatcherAssert.assertThat(resultList.getMessage(), CoreMatchers.containsString("You are not allowed to handle this message [" + uml1.getUserMessage().getMessageId()));
+    }
+
+    @Test
+    public void getAck_processed_roundTrip() throws Exception {
+        final String messageId = "msg_ack_" + UUID.randomUUID();
+        messageDaoTestUtil.createUserMessageLog(messageId, MSHRole.RECEIVING, new Date(), MessageStatus.RECEIVED, MessageDaoTestUtil.DEFAULT_MPC);
+
+        MessageAcknowledgementRequestDTO acknowledgementRequestDTO = new MessageAcknowledgementRequestDTO();
+        acknowledgementRequestDTO.setMessageId(messageId);
+
+        MvcResult createResult = mockMvc.perform(post(TEST_ENDPOINT_RESOURCE_PROCESSED)
+                        .content(asJsonString(acknowledgementRequestDTO))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .with(httpBasic(TEST_PLUGIN_USERNAME, TEST_PLUGIN_PASSWORD))
+                        .with(csrf()))
+                .andExpect(status().is2xxSuccessful())
+                .andReturn();
+
+        MessageAcknowledgementDTO createdAcknowledgement = objectMapper.readValue(createResult.getResponse().getContentAsString(), MessageAcknowledgementDTO.class);
+        Assert.assertNotNull(createdAcknowledgement);
+        Assert.assertEquals(messageId, createdAcknowledgement.getMessageId());
+
+        MvcResult getResult = mockMvc.perform(get(TEST_ENDPOINT_ACK, messageId)
+                        .with(httpBasic(TEST_PLUGIN_USERNAME, TEST_PLUGIN_PASSWORD))
+                        .with(csrf()))
+                .andExpect(status().is2xxSuccessful())
+                .andReturn();
+
+        List<?> acknowledgements = objectMapper.readValue(getResult.getResponse().getContentAsString(), List.class);
+        Assert.assertEquals(1, acknowledgements.size());
     }
 }

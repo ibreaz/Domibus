@@ -16,9 +16,7 @@ import eu.domibus.ext.domain.MessageAcknowledgementRequestDTO;
 import eu.domibus.messaging.XmlProcessingException;
 import org.hamcrest.CoreMatchers;
 import org.hamcrest.MatcherAssert;
-import org.junit.Assert;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -78,6 +76,8 @@ public class MessageAcknowledgementExtResourceIT extends AbstractIT {
         }
     }
 
+    private List<Long> messageEntityIds = new java.util.ArrayList<>();
+
     @Before
     public void setUp() throws XmlProcessingException, IOException {
         mockMvc = MockMvcBuilders.webAppContextSetup(webAppContext)
@@ -87,8 +87,14 @@ public class MessageAcknowledgementExtResourceIT extends AbstractIT {
         Date currentDate = Calendar.getInstance().getTime();
 
         uml1 = messageDaoTestUtil.createUserMessageLog(UUID.randomUUID().toString(), MSHRole.RECEIVING, currentDate, MessageStatus.SEND_FAILURE, MessageDaoTestUtil.DEFAULT_MPC);
+        messageEntityIds.add(uml1.getUserMessage().getEntityId());
 
         uploadPmode(SERVICE_PORT);
+    }
+
+    @After
+    public void tearDown() {
+        messageDaoTestUtil.deleteMessages(messageEntityIds);
     }
 
     @Test

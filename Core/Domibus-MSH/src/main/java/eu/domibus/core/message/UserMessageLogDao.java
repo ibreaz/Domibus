@@ -4,6 +4,7 @@ import eu.domibus.api.earchive.EArchiveBatchUserMessage;
 import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.api.messaging.DuplicateMessageFoundException;
 import eu.domibus.api.model.*;
+import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.core.message.dictionary.*;
 import eu.domibus.core.metrics.Counter;
@@ -20,6 +21,7 @@ import jakarta.persistence.criteria.Root;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.hibernate.procedure.ProcedureOutputs;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.IncorrectResultSizeDataAccessException;
 import org.springframework.dao.support.DataAccessUtils;
 import org.springframework.stereotype.Repository;
@@ -34,6 +36,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import static eu.domibus.api.property.DomibusGeneralConstants.JPA_ESCAPE_CHAR;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_AUTH_ORIGINAL_USER_MATCH_TYPE_AND_VALUE_ENABLED;
 import static eu.domibus.messaging.MessageConstants.FINAL_RECIPIENT;
 import static eu.domibus.messaging.MessageConstants.ORIGINAL_SENDER;
 
@@ -49,10 +52,13 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
 
     public static final int IN_CLAUSE_MAX_SIZE = 1000;
     public static final String MSH_ROLE = "MSH_ROLE";
+    private static final String STRICT_ORIGINAL_USER_MATCH = "STRICT_ORIGINAL_USER_MATCH";
 
     private final DateUtil dateUtil;
 
     private final UserMessageLogInfoFilter userMessageLogInfoFilter;
+
+    private final DomibusPropertyProvider domibusPropertyProvider;
 
     private final MessageStatusDao messageStatusDao;
 
@@ -73,6 +79,18 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
                              ReprogrammableService reprogrammableService,
                              MpcDictionaryService mpcDictionaryService,
                              MshRoleDao mshRoleDao) {
+        this(dateUtil, userMessageLogInfoFilter, messageStatusDao, notificationStatusDao, reprogrammableService, mpcDictionaryService, mshRoleDao, null);
+    }
+
+    @Autowired
+    public UserMessageLogDao(DateUtil dateUtil,
+                             UserMessageLogInfoFilter userMessageLogInfoFilter,
+                             MessageStatusDao messageStatusDao,
+                             NotificationStatusDao notificationStatusDao,
+                             ReprogrammableService reprogrammableService,
+                             MpcDictionaryService mpcDictionaryService,
+                             MshRoleDao mshRoleDao,
+                             DomibusPropertyProvider domibusPropertyProvider) {
         super(UserMessageLog.class);
         this.dateUtil = dateUtil;
         this.userMessageLogInfoFilter = userMessageLogInfoFilter;
@@ -81,6 +99,7 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
         this.reprogrammableService = reprogrammableService;
         this.mpcDictionaryService = mpcDictionaryService;
         this.mshRoleDao = mshRoleDao;
+        this.domibusPropertyProvider = domibusPropertyProvider;
     }
 
     public List<Long> findRetryMessages(final long minEntityId, final long maxEntityId, final int maxMessageCount) {
@@ -136,17 +155,14 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
 
     public List<String> findFailedMessages(String finalRecipient, String originalUser, Long failedStartDate, Long failedEndDate) {
         MessageStatusEntity messageStatusEntity = messageStatusDao.findByValue(MessageStatus.SEND_FAILURE);
-        Query query = this.em.createNamedQuery("UserMessageLog.findFailedMessagesDuringPeriod");
+        TypedQuery<String> query = this.em.createNamedQuery("UserMessageLog.findFailedMessagesDuringPeriod", String.class);
         query.setParameter("MESSAGE_STATUS_ID", messageStatusEntity.getEntityId());
         query.setParameter("FINAL_RECIPIENT", finalRecipient);
         query.setParameter("ORIGINAL_USER", originalUser);
+        query.setParameter(STRICT_ORIGINAL_USER_MATCH, isStrictOriginalUserMatchEnabled());
         query.setParameter("START_DATE", failedStartDate);
         query.setParameter("END_DATE", failedEndDate);
-        query.unwrap(org.hibernate.query.Query.class).setResultTransformer(new UserMessageLogDtoResultTransformer());
-        return ((List<UserMessageLogDto>) query.getResultList()).stream()
-                .filter(userMessageLogDto -> isAMatch(userMessageLogDto, finalRecipient, originalUser))
-                .map(UserMessageLogDto::getMessageId)
-                .collect(Collectors.toList());
+        return query.getResultList();
     }
 
     private void addStatus(List<EArchiveBatchUserMessage> list) {
@@ -175,22 +191,6 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
     }
 
 
-    private boolean isAMatch(UserMessageLogDto userMessageLogDto, String finalRecipient, String originalUser) {
-        if (StringUtils.isBlank(finalRecipient) && StringUtils.isBlank(originalUser)) {
-            return true;
-        }
-        if (finalRecipient != null && !StringUtils.equalsIgnoreCase(userMessageLogDto.getProperties().get(FINAL_RECIPIENT), finalRecipient)) {
-            LOG.trace("It's NOT a match for [{}] with finalRecipient [{}]", userMessageLogDto, finalRecipient);
-            return false;
-        }
-        if (originalUser != null && !StringUtils.equalsIgnoreCase(userMessageLogDto.getProperties().get(ORIGINAL_SENDER), originalUser)) {
-            LOG.trace("It's NOT a match for [{}] with originalUser [{}]", userMessageLogDto, originalUser);
-            return false;
-        }
-        LOG.trace("It's a match for [{}] with finalRecipient [{}] and originalUser [{}]", userMessageLogDto, finalRecipient, originalUser);
-        return true;
-    }
-
     public List<UserMessageLogDto> findMessagesToDeleteNotInFinalStatus(String originalUser, Long startDate, Long endDate) {
         return findMessagesWithUserDuringPeriod("UserMessageLog.findMessagesWithSenderAndRecipientAndWithoutStatusDuringPeriod", originalUser, startDate, endDate);
     }
@@ -207,9 +207,14 @@ public class UserMessageLogDao extends MessageLogDao<UserMessageLog> {
         query.setParameter("MESSAGE_STATUS_IDS", statusIds);
 
         query.setParameter("ORIGINAL_USER", originalUser);
+        query.setParameter(STRICT_ORIGINAL_USER_MATCH, isStrictOriginalUserMatchEnabled());
         query.setParameter("START_DATE", startDate);
         query.setParameter("END_DATE", endDate);
         return query.getResultList();
+    }
+
+    private boolean isStrictOriginalUserMatchEnabled() {
+        return domibusPropertyProvider != null && domibusPropertyProvider.getBooleanProperty(DOMIBUS_AUTH_ORIGINAL_USER_MATCH_TYPE_AND_VALUE_ENABLED);
     }
 
     /**

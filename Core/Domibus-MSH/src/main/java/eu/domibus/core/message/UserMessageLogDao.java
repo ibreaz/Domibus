@@ -35,7 +35,6 @@ import java.util.function.IntFunction;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
-import static eu.domibus.api.property.DomibusGeneralConstants.JPA_ESCAPE_CHAR;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_AUTH_ORIGINAL_USER_MATCH_TYPE_AND_VALUE_ENABLED;
 import static eu.domibus.messaging.MessageConstants.FINAL_RECIPIENT;
 import static eu.domibus.messaging.MessageConstants.ORIGINAL_SENDER;

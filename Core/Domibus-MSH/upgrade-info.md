@@ -7,7 +7,18 @@ Release checklist:
     Upgrade the domibus.properties and logback.xml files present in "conf/domibus" and in case of multitenancy "conf/domibus/domains/domain_name"
     Upgrade the ehcache.xml file present in "conf/domibus/internal"
     Tomcat only: Upgarde the file activemq.xml present in "conf/domibus/internal"
+                 If the REST Plugin is deployed on Tomcat, ensure the file contains the REST JMS queues below:
+                     <queue id="restPluginSendQueue"
+                            physicalName="domibus.rest.plugin.send.queue"/>
+                     <queue id="restBackendNotificationQueue"
+                            physicalName="domibus.notification.rest"/>
     Wildfly only: Upgrade the file standalone-full.xml present in "domibus/standalone/configuration"
+                  If the REST Plugin is deployed on WildFly, add the REST JMS queues below:
+                      <jms-queue name="DomibusNotifyBackendRestQueue" entries="java:/jms/domibus.notification.rest java:/jms/queue/DomibusNotifyBackendRestQueue" durable="true"/>
+                      <jms-queue name="DomibusRestPluginSendQueue" entries="java:/jms/domibus.rest.plugin.send.queue java:/jms/queue/DomibusRestPluginSendQueue" durable="true"/>
+                      <address-setting name="jms.queue.DomibusNotifyBackendRestQueue" dead-letter-address="jms.queue.DomibusDLQ" expiry-address="jms.queue.ExpiryQueue" redelivery-delay="300000" max-delivery-attempts="10"/>
+                      <address-setting name="jms.queue.DomibusRestPluginSendQueue" expiry-address="jms.queue.ExpiryQueue" max-delivery-attempts="0"/>
+                  These changes are optional for installations that do not use the REST Plugin.
     WebLogic only: Execute the WLST API script import.py (from "/conf/domibus/scripts/upgrades") 5.0-to-5.0.8-WeblogicCluster.properties or 5.0-to-5.0.8-WeblogicSingleServer.properties
                      wlstapi.cmd ../scripts/import.py --property ../5.0-to-5.0.8-WeblogicCluster.properties
     MySQL only:Changed MySQL dialect property from MySQL8Dialect to MySQLDialect in the domibus.properties file:

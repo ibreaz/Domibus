@@ -53,6 +53,10 @@ public class ExtExceptionHandlerAdvice extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorDTO> handleException(Exception e) {
+        RequestValidationException requestValidationException = findCause(e, RequestValidationException.class);
+        if (requestValidationException != null) {
+            return extExceptionHelper.handleExtException(requestValidationException);
+        }
         return extExceptionHelper.createResponse(e);
     }
 
@@ -74,6 +78,16 @@ public class ExtExceptionHandlerAdvice extends ResponseEntityExceptionHandler {
     @ExceptionHandler(RequestValidationException.class)
     protected ResponseEntity<ErrorDTO> handleRequestValidationException(final RequestValidationException exception) {
         return extExceptionHelper.handleExtException(exception);
+    }
+
+    private <T extends Throwable> T findCause(Throwable throwable, Class<T> expectedType) {
+        while (throwable != null) {
+            if (expectedType.isInstance(throwable)) {
+                return expectedType.cast(throwable);
+            }
+            throwable = throwable.getCause();
+        }
+        return null;
     }
 
     /**

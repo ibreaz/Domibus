@@ -44,6 +44,13 @@ public abstract class TrustStoreExtResourceBaseIT extends BaseResourceIT {
                 .andReturn();
     }
 
+    protected MvcResult getTrustStoreEntries(String entriesEndpoint) throws Exception {
+        return mockMvc.perform(get(entriesEndpoint)
+                        .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD)))
+                .andExpect(status().is2xxSuccessful())
+                .andReturn();
+    }
+
     protected MvcResult uploadTrustStore(String name, String originalFilename, String uploadEndpoint) throws Exception {
         MvcResult result;
         KeyStore keystore;

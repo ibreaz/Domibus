@@ -1,7 +1,5 @@
 package eu.domibus.core.alerts.configuration.common;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import eu.domibus.api.property.DomibusPropertyChangeNotifier;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
@@ -32,7 +30,6 @@ import javax.jms.Session;
 import java.util.Optional;
 
 import static eu.domibus.common.TaskExecutorConstants.DOMIBUS_TASK_EXECUTOR_BEAN_NAME;
-import static org.springframework.jms.support.converter.MessageType.TEXT;
 
 /**
  * @author Thomas Dussart
@@ -46,17 +43,6 @@ public class AlertContextConfiguration {
     @Autowired
     @Lazy
     DomibusPropertyChangeNotifier domibusPropertyChangeNotifier;
-
-    @Bean("jackson2MessageConverter")
-    public MappingJackson2MessageConverter jackson2MessageConverter() {
-        final MappingJackson2MessageConverter mappingJackson2MessageConverter = new MappingJackson2MessageConverter();
-        mappingJackson2MessageConverter.setTargetType(TEXT);
-        mappingJackson2MessageConverter.setTypeIdPropertyName("_type");
-        ObjectMapper objectMapper = new ObjectMapper();
-        objectMapper.registerModule(new JavaTimeModule());
-        mappingJackson2MessageConverter.setObjectMapper(objectMapper);
-        return mappingJackson2MessageConverter;
-    }
 
     @Bean
     public JmsTemplate jsonJmsTemplate(@Qualifier(DomibusJMSConstants.DOMIBUS_JMS_CACHING_CONNECTION_FACTORY) ConnectionFactory connectionFactory,
@@ -84,7 +70,7 @@ public class AlertContextConfiguration {
     @Bean("alertJmsListenerContainerFactory")
     public DefaultJmsListenerContainerFactory alertJmsListenerContainerFactory(@Qualifier(DomibusJMSConstants.DOMIBUS_JMS_CONNECTION_FACTORY) ConnectionFactory connectionFactory,
                                                                                DomibusPropertyProvider domibusPropertyProvider,
-                                                                               @Qualifier("jackson2MessageConverter") MappingJackson2MessageConverter jackson2MessageConverter,
+                                                                               @Qualifier(DomibusJMSConstants.JACKSON_2_MESSAGE_CONVERTER) MappingJackson2MessageConverter jackson2MessageConverter,
                                                                                @Qualifier("internalDestinationResolver") Optional<JndiDestinationResolver> internalDestinationResolver,
                                                                                @Qualifier(DOMIBUS_TASK_EXECUTOR_BEAN_NAME) SchedulingTaskExecutor schedulingTaskExecutor) {
         DefaultJmsListenerContainerFactory result = new DefaultJmsListenerContainerFactory();

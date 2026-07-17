@@ -2,6 +2,7 @@ package eu.domibus.core.message.test;
 
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.ebms3.Ebms3Constants;
+import eu.domibus.api.model.ProcessingType;
 import eu.domibus.core.message.dictionary.PartyIdDao;
 import eu.domibus.core.message.testservice.TestService;
 import eu.domibus.core.message.testservice.TestServiceException;
@@ -59,7 +60,7 @@ public class TestServiceIT extends AbstractTomcatTestIT {
     public void createSubmission() throws MessagingProcessingException, IOException {
         uploadPMode(null, "dataset/pmode/PMode_testService.xml", null);
 
-        Submission submission = testService.createSubmission("sti-taxud", null);
+        Submission submission = testService.createSubmission("sti-taxud", null, ProcessingType.PUSH);
 
         Assert.notNull(submission, "Submission is null");
         assertEquals("sti-taxud", submission.getFromParties().iterator().next().getPartyId());

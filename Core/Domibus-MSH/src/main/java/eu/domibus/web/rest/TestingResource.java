@@ -1,5 +1,6 @@
 package eu.domibus.web.rest;
 
+import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.party.PartyService;
 import eu.domibus.core.converter.PartyCoreMapper;
 import eu.domibus.core.message.MessageExchangeService;
@@ -17,6 +18,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.validation.Valid;
+
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
@@ -55,15 +57,20 @@ public class TestingResource {
     }
 
     @RequestMapping(value = "parties", method = RequestMethod.GET)
-    public List<String> getTestParties() {
-        List<String> pushToPartyNamesByServiceAndAction = partyService.findPushToPartyNamesForTest();
-        return pushToPartyNamesByServiceAndAction;
+    public List<String> getTestParties(@RequestParam(name = "processingType", required = false, defaultValue = "PUSH") ProcessingType processingType) {
+        if (processingType == ProcessingType.PULL) {
+            List<String> pullToPartyNamesByServiceAndAction = partyService.findPullToPartyNamesForTest();
+            return pullToPartyNamesByServiceAndAction;
+        } else {
+            List<String> pushToPartyNamesByServiceAndAction = partyService.findPushToPartyNamesForTest();
+            return pushToPartyNamesByServiceAndAction;
+        }
     }
 
     @RequestMapping(method = RequestMethod.POST)
     @ResponseBody
     public String submitTest(@RequestBody @Valid TestServiceRequestRO testServiceRequestRO) throws IOException, MessagingProcessingException {
-        return testService.submitTest(testServiceRequestRO.getSender(), testServiceRequestRO.getReceiver());
+        return testService.submitTest(testServiceRequestRO.getSender(), testServiceRequestRO.getReceiver(), testServiceRequestRO.getProcessingType());
     }
 
     @RequestMapping(value = "dynamicdiscovery", method = RequestMethod.POST)

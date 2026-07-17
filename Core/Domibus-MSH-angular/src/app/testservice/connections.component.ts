@@ -213,10 +213,10 @@ export class ConnectionsComponent extends mix(BaseListComponent).with(ClientPage
     }
   }
 
-  async sendTestMessage(row: ConnectionMonitorEntry) {
+  async sendTestMessage(row: ConnectionMonitorEntry, processingType: string) {
     row.status = 'PENDING';
     try {
-      await this.connectionsMonitorService.sendTestMessage(row.partyId, row.senderPartyId);
+      await this.connectionsMonitorService.sendTestMessage(row.partyId, row.senderPartyId, processingType);
     } catch (ex) {
       row.status = 'BROKEN';
       row.error = ex.error;

@@ -19,7 +19,6 @@ import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.MessagingProcessingException;
-import eu.domibus.plugin.ProcessingType;
 import eu.domibus.plugin.Submission;
 import eu.domibus.plugin.handler.MessageSubmitter;
 import eu.domibus.web.rest.ro.TestErrorsInfoRO;
@@ -35,6 +34,7 @@ import org.springframework.util.CollectionUtils;
 
 import jakarta.activation.DataHandler;
 import jakarta.mail.util.ByteArrayDataSource;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -93,12 +93,19 @@ public class TestService {
     }
 
     public String submitTest(String senderParty, String receiverParty) throws IOException, MessagingProcessingException {
-        LOG.info("Submitting test message from [{}] to [{}]", senderParty, receiverParty);
+        return submitTest(senderParty, receiverParty, null);
+    }
+
+    public String submitTest(String senderParty, String receiverParty, ProcessingType processingType) throws IOException, MessagingProcessingException {
+        if (processingType == null) {
+            processingType = ProcessingType.PUSH;
+        }
+        LOG.info("Submitting {} test message from [{}] to [{}]", processingType, senderParty, receiverParty);
 
         connectionMonitoringHelper.validateSender(senderParty);
-        connectionMonitoringHelper.validateReceiver(receiverParty);
+        connectionMonitoringHelper.validateReceiver(receiverParty, processingType);
 
-        Submission messageData = createSubmission(senderParty, receiverParty);
+        Submission messageData = createSubmission(senderParty, receiverParty, processingType);
 
         String result = messageSubmitter.submit(messageData, BACKEND_NAME);
 
@@ -112,7 +119,7 @@ public class TestService {
 
         connectionMonitoringHelper.validateSender(senderParty);
 
-        Submission messageData = createSubmission(senderParty, null);
+        Submission messageData = createSubmission(senderParty, null, ProcessingType.PUSH);
 
         // Clears Receivers
         messageData.getToParties().clear();
@@ -272,7 +279,7 @@ public class TestService {
         return result;
     }
 
-    public Submission createSubmission(String senderPartyId, String receiverPartyId) throws IOException {
+    public Submission createSubmission(String senderPartyId, String receiverPartyId, ProcessingType processingType) throws IOException {
         Resource testServiceFile = new ClassPathResource("messages/testservice/testservicemessage.json");
         String jsonStr = new String(IOUtils.toByteArray(testServiceFile.getInputStream()), StandardCharsets.UTF_8);
         ObjectMapper mapper = new ObjectMapper();
@@ -314,10 +321,10 @@ public class TestService {
         // the Access Point MUST set the value of 302 eb:ConversationId to “1” as specified in section 4.3 of [ebMS3CORE].
         submission.setConversationId("1");
 
-        submission.setProcessingType(ProcessingType.PUSH);
+        submission.setProcessingType(eu.domibus.plugin.ProcessingType.valueOf(processingType.name()));
 
         // Set Receiver
-        if(receiverPartyId != null) {
+        if (receiverPartyId != null) {
             submission.getToParties().clear();
             submission.addToParty(receiverPartyId, pModeProvider.getPartyIdType(receiverPartyId));
         }

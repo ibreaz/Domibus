@@ -65,7 +65,7 @@ export class ConnectionDetailsComponent implements OnInit {
     try {
       // this will be sent as a param from the main page
       let senderPartyId = this.sender.identifiers[0].partyId;
-      this.messageInfoSent.messageId = await this.connectionsMonitorService.sendTestMessage(this.partyId, senderPartyId);
+      this.messageInfoSent.messageId = await this.connectionsMonitorService.sendTestMessage(this.partyId, senderPartyId, 'PUSH');
       window.setTimeout(() => {
         this.update();
       }, 1000);

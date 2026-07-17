@@ -81,9 +81,13 @@
               color="primary" matTooltip="Refresh" button-click-behaviour>
         <mat-icon>cached</mat-icon>
       </button>
-      <button mat-icon-button (click)="sendTestMessage(row)"
-              color="primary" matTooltip="Send" button-click-behaviour>
+      <button mat-icon-button (click)="sendTestMessage(row, 'PUSH')" [disabled]="!row.testableWithPUSH"
+              color="primary" matTooltip="Send (PUSH)" button-click-behaviour>
         <mat-icon>send</mat-icon>
+      </button>
+      <button mat-icon-button (click)="sendTestMessage(row, 'PULL')" [disabled]="!row.testableWithPULL"
+              color="primary" matTooltip="Send (PULL)" button-click-behaviour>
+        <mat-icon>schedule_send</mat-icon>
       </button>
     </div>
   </ng-template>

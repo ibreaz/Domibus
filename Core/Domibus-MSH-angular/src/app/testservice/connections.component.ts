@@ -38,6 +38,7 @@ export class ConnectionsComponent extends mix(BaseListComponent).with(ClientPage
   implements OnInit, AfterViewInit, AfterViewChecked {
 
   @ViewChild('rowActions') rowActions: TemplateRef<any>;
+  @ViewChild('partyCellTemplate') partyCellTemplate: TemplateRef<any>;
   @ViewChild('monitorStatus') monitorStatusTemplate: TemplateRef<any>;
   @ViewChild('monitorStatusHeader') monitorStatusHeaderTemplate: TemplateRef<any>;
   @ViewChild('alertableStatus') alertableStatusTemplate: TemplateRef<any>;
@@ -79,7 +80,7 @@ export class ConnectionsComponent extends mix(BaseListComponent).with(ClientPage
   private async getDataAndSetResults() {
     let rows: ConnectionMonitorEntry[] = await this.connectionsMonitorService.getMonitors(this.currentSenderPartyId);
     rows.forEach(entry => {
-      entry.senderPartyName = this.sender.name + '(' + this.currentSenderPartyId + ')';
+      entry.senderPartyName = this.sender.name;
       entry.senderPartyId = this.currentSenderPartyId;
     });
     super.rows = rows;
@@ -107,12 +108,18 @@ export class ConnectionsComponent extends mix(BaseListComponent).with(ClientPage
       {
         name: 'Sender Party',
         prop: 'senderPartyName',
-        width: 10
+        secondProp: 'senderPartyId',
+        width: 10,
+        cellTemplate: this.partyCellTemplate,
+        sortable: true
       },
       {
         name: 'Responder Party',
         prop: 'partyName',
-        width: 10
+        secondProp: 'partyId',
+        width: 10,
+        cellTemplate: this.partyCellTemplate,
+        sortable: true
       },
       {
         cellTemplate: this.monitorStatusTemplate,

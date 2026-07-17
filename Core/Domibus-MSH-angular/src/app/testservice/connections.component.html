@@ -16,6 +16,13 @@
     <page-grid [parent]="this" [selectionType]="'none'"></page-grid>
   </div>
 
+  <ng-template #partyCellTemplate let-row="row" let-column="column" let-value="value" ngx-datatable-cell-template>
+    <span class="party-name">{{value}}</span>
+    <span class="party-identifier" *ngIf="column && column.secondProp && row[column.secondProp]">
+      {{ row[column.secondProp] }}
+    </span>
+  </ng-template>
+
   <ng-template #monitorStatusHeader let-column="column" ngx-datatable-header-template>
     <mat-slide-toggle *ngIf="anyTestable()" [(ngModel)]="allMonitored" (change)="toggleMonitorAll()"></mat-slide-toggle>
     <span style="margin-left: 5px;">Monitoring</span>
@@ -64,7 +71,7 @@
       </div>
 
       <div>
-        <label>Last received: </label>
+        <label>Last acknowledged: </label>
         <span *ngIf="row.lastReceived">{{ formatDate(row.lastReceived.timeReceived) }}</span>
         <span *ngIf="!row.lastReceived">never</span>
       </div>
@@ -98,6 +105,6 @@
             button-click-behaviour>
       <mat-icon>send</mat-icon>
       <span>Send Pull Request (s)</span>
-    </button> 
+    </button>
   </div>
 </div>

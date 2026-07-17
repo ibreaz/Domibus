@@ -35,3 +35,10 @@
   height: 30px !important;
   margin-top: 0px !important;
 }
+.party-name {
+  font-weight: bold;
+}
+.party-identifier {
+  display: block;
+  font-weight: normal;
+}

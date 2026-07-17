@@ -49,7 +49,7 @@ export class ConnectionsMonitorService {
           let cmEntry: ConnectionMonitorEntry = new ConnectionMonitorEntry();
           let partyId1 = partyId.partyId;
           cmEntry.partyId = partyId1;
-          cmEntry.partyName = party.name + '(' + partyId1 + ')';
+          cmEntry.partyName = party.name;
           Object.assign(cmEntry, monitors[partyId1]);
           result.push(cmEntry);
         })

@@ -1,6 +1,7 @@
 package eu.domibus.web.rest.ro;
 
 import eu.domibus.api.routing.RoutingCriteria;
+import eu.domibus.api.validators.SkipWhiteListed;
 
 import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
@@ -29,6 +30,7 @@ public class MessageFilterRO implements Serializable {
 
     private String enabledPropertyName;
 
+    @SkipWhiteListed
     private String version;
 
     public String getEntityId() {

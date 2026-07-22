@@ -51,6 +51,8 @@ export class ConnectionsComponent extends mix(BaseListComponent).with(ClientPage
   allDeleteHistory: boolean;
   currentSenderPartyId: any;
   sender: PartyResponseRo;
+  allRows: ConnectionMonitorEntry[] = [];
+  responderPartyFilter = '';
 
   constructor(private applicationService: ApplicationContextService, private connectionsMonitorService: ConnectionsMonitorService,
               private alertService: AlertService, private changeDetector: ChangeDetectorRef,
@@ -83,12 +85,40 @@ export class ConnectionsComponent extends mix(BaseListComponent).with(ClientPage
       entry.senderPartyName = this.sender.name;
       entry.senderPartyId = this.currentSenderPartyId;
     });
-    super.rows = rows;
-    super.count = this.rows.length;
+    this.allRows = rows;
+    if (this.allRows.length <= 5) {
+      this.responderPartyFilter = '';
+    }
+    this.applyResponderPartyFilter();
 
     this.refreshAllMonitored();
     this.refreshAllAlertable();
     this.refreshAllDeleteOld();
+  }
+
+  onResponderPartyFilterChange(value: string) {
+    this.responderPartyFilter = value;
+    this.applyResponderPartyFilter();
+    this.refreshAllMonitored();
+    this.refreshAllAlertable();
+    this.refreshAllDeleteOld();
+  }
+
+  clearResponderPartyFilter() {
+    this.onResponderPartyFilterChange('');
+  }
+
+  private applyResponderPartyFilter() {
+    const filterValue = (this.responderPartyFilter || '').trim().toLowerCase();
+    const filteredRows = filterValue
+      ? this.allRows.filter(entry =>
+        (entry.partyName || '').toLowerCase().includes(filterValue)
+        || (entry.partyId || '').toLowerCase().includes(filterValue))
+      : this.allRows;
+
+    super.rows = [...filteredRows];
+    super.count = filteredRows.length;
+    this.offset = 0;
   }
 
   private refreshAllMonitored() {

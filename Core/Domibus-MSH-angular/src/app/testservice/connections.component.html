@@ -1,14 +1,34 @@
 <div class="domibus-page">
   <page-header id="connectionmonitorheader_id">Connection Monitoring</page-header>
 
-  <div *ngIf="sender && sender.identifiers.length>1" style="margin-bottom: 20px;margin-top: 20px; margin-left: 10px;">
-    <span>Party ids for sender party:</span>
-    <div style="margin-left: 20px; width: 300px; display: inline-block;">
-      <mat-select [ngModel]="currentSenderPartyId" (selectionChange)="onCurrentSenderPartyId($event)" id="senderPartyIds">
-        <mat-option *ngFor="let id of sender.identifiers" [value]="id.partyId">
-          {{id.partyId}}
-        </mat-option>
-      </mat-select>
+  <div *ngIf="allRows.length > 5 || (sender && sender.identifiers.length > 1)" class="connection-filters">
+    <mat-form-field *ngIf="allRows.length > 5" appearance="outline" class="responder-party-filter">
+      <mat-label>Filter responder parties</mat-label>
+      <input matInput
+             id="responderPartyFilter"
+             name="responderPartyFilter"
+             autocomplete="off"
+             [(ngModel)]="responderPartyFilter"
+             (ngModelChange)="onResponderPartyFilterChange($event)">
+      <button *ngIf="responderPartyFilter"
+              matSuffix
+              mat-icon-button
+              type="button"
+              aria-label="Clear responder party filter"
+              (click)="clearResponderPartyFilter()">
+        <mat-icon>close</mat-icon>
+      </button>
+    </mat-form-field>
+
+    <div *ngIf="sender && sender.identifiers.length > 1" class="sender-party-id-selector">
+      <span>Party ids for sender party:</span>
+      <div class="sender-party-id-select">
+        <mat-select [ngModel]="currentSenderPartyId" (selectionChange)="onCurrentSenderPartyId($event)" id="senderPartyIds">
+          <mat-option *ngFor="let id of sender.identifiers" [value]="id.partyId">
+            {{id.partyId}}
+          </mat-option>
+        </mat-select>
+      </div>
     </div>
   </div>
 

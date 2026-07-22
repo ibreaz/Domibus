@@ -42,3 +42,37 @@
   display: block;
   font-weight: normal;
 }
+
+.connection-filters {
+  display: flex;
+  align-items: center;
+  gap: 30px;
+  margin: 20px 10px 4px;
+}
+
+.responder-party-filter {
+  width: 320px !important;
+}
+
+.sender-party-id-selector {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.sender-party-id-select {
+  width: 300px;
+}
+
+@media (max-width: 900px) {
+  .connection-filters {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .sender-party-id-selector {
+    margin-left: 0;
+  }
+}

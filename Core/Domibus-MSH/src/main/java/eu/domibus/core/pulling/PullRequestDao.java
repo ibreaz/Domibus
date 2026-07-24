@@ -10,6 +10,8 @@ import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.Query;
 import jakarta.persistence.TypedQuery;
 
+import java.util.Date;
+
 /**
  * @author Thomas Dussart
  * @since 5.0
@@ -37,5 +39,12 @@ public class PullRequestDao {
     public Long countPendingPullRequest() {
         final TypedQuery<Long> query = this.em.createNamedQuery("PullRequest.count", Long.class);
         return query.getSingleResult();
+    }
+
+    @Transactional(propagation = Propagation.REQUIRED)
+    public int deletePullRequestsOlderThan(Date creationTime) {
+        Query query = this.em.createNamedQuery("PullRequest.deleteOlderThan");
+        query.setParameter("creationTime", creationTime);
+        return query.executeUpdate();
     }
 }

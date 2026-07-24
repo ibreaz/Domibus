@@ -1,6 +1,9 @@
 package eu.domibus.core.pulling;
 
 import jakarta.persistence.*;
+
+import java.util.Date;
+
 /**
  * @author Thomas Dussart
  * @since 5.0
@@ -10,6 +13,7 @@ import jakarta.persistence.*;
 @NamedQueries({
         @NamedQuery(name = "PullRequest.count", query = "select count(uuid) from PullRequest"),
         @NamedQuery(name = "PullRequest.delete", query = "delete from PullRequest pr where pr.uuid= :UUID"),
+    @NamedQuery(name = "PullRequest.deleteOlderThan", query = "delete from PullRequest pr where pr.creationTime < :creationTime"),
 })
 public class PullRequest {
 
@@ -19,6 +23,13 @@ public class PullRequest {
 
     @Column(name = "MPC")
     private String mpc;
+
+    @Temporal(TemporalType.TIMESTAMP)
+    @Column(name = "CREATION_TIME", nullable = false)
+    private Date creationTime;
+
+    @Column(name = "NODE_ID", nullable = false)
+    private Integer nodeId;
 
     public PullRequest() {
 
@@ -38,6 +49,22 @@ public class PullRequest {
 
     public void setMpc(String mpc) {
         this.mpc = mpc;
+    }
+
+    public Date getCreationTime() {
+        return creationTime;
+    }
+
+    public void setCreationTime(Date creationTime) {
+        this.creationTime = creationTime;
+    }
+
+    public Integer getNodeId() {
+        return nodeId;
+    }
+
+    public void setNodeId(Integer nodeId) {
+        this.nodeId = nodeId;
     }
 
 

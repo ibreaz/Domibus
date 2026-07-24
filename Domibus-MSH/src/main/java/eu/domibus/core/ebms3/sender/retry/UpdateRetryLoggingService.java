@@ -22,6 +22,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -68,7 +69,7 @@ public class UpdateRetryLoggingService {
 
     private final ReprogrammableService reprogrammableService;
 
-    public UpdateRetryLoggingService(BackendNotificationService backendNotificationService,
+    public UpdateRetryLoggingService(@Lazy BackendNotificationService backendNotificationService, //Lazy injection to avoid cyclic dependency: UpdateRetryLoggingService->BackendNotificationService->UserMessageHandlerServiceImpl->PModeDefaultService->MessageExchangeServiceImpl->ProcessValidator->PullMessageServiceImpl->PullMessageStateServiceImpl->UpdateRetryLoggingService
                                      UserMessageLogDao userMessageLogDao,
                                      UserMessageLogDefaultService userMessageLogService,
                                      DomibusPropertyProvider domibusPropertyProvider,

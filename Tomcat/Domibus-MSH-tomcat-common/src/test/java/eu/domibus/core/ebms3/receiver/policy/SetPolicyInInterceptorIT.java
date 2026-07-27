@@ -4,7 +4,6 @@ import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.pmode.PModeConstants;
 import eu.domibus.api.security.SecurityProfileConfiguration;
-import eu.domibus.core.message.SoapService;
 import eu.domibus.messaging.XmlProcessingException;
 import eu.domibus.test.common.SoapSampleUtil;
 import org.apache.cxf.binding.soap.SoapMessage;

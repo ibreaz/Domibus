@@ -18,6 +18,7 @@ public class UserMessageLogDto {
     public static final String MESSAGE_BACKEND = "m_backend";
     public static final String PROP_VALUE = "p_value";
     public static final String PROP_NAME = "p_name";
+    public static final String PROP_TYPE = "p_type";
 
     protected Long entityId;
     protected String messageId;
@@ -32,6 +33,7 @@ public class UserMessageLogDto {
     protected String serviceValue;
 
     private Map<String, String> properties = new HashMap<>();
+    private Map<String, String> types = new HashMap<>();
 
     public UserMessageLogDto(Long entityId, String messageId, MSHRole mshRole) {
         this.entityId = entityId;
@@ -113,6 +115,14 @@ public class UserMessageLogDto {
 
     public Map<String, String> getProperties() {
         return properties;
+    }
+
+    public void setTypes(Map<String, String> types) {
+        this.types = types;
+    }
+
+    public Map<String, String> getTypes() {
+        return types;
     }
 
     public Long getEntityId() {

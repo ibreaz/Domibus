@@ -88,6 +88,12 @@ public class ReliabilityServiceImpl implements ReliabilityService {
 
         switch (reliabilityDTO.getReliabilityCheck()) {
             case OK:
+                //Check if the detached entity is still present in the database
+                if (userMessageLogDao.findByEntityId(userMessageLog.getEntityId()) == null) {
+                    LOG.error("No log entry for message [{}] (deleted by the another process), skipping the reliability update", userMessage.getMessageId());
+                    break;
+                }
+
                 if (StringUtils.isNotBlank(reliabilityDTO.getRequestRawXMLMessage())) {
                     nonRepudiationService.saveUserMessageRawEnvelope(reliabilityDTO.getRequestRawXMLMessage(), userMessage.getEntityId());
                 }

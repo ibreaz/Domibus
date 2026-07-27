@@ -21,7 +21,6 @@ import eu.domibus.core.scheduler.ReprogrammableService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -60,8 +59,7 @@ public class UpdateRetryLoggingService {
 
     private final PModeProvider pModeProvider;
 
-    @Autowired
-    MessageRetentionDefaultService messageRetentionService;
+    private final MessageRetentionDefaultService messageRetentionService;
 
     private final MessageGroupDao messageGroupDao;
 
@@ -77,7 +75,7 @@ public class UpdateRetryLoggingService {
                                      UserMessageService userMessageService,
                                      MessageAttemptService messageAttemptService,
                                      PModeProvider pModeProvider,
-                                     MessageRetentionDefaultService messageRetentionService,
+                                     @Lazy MessageRetentionDefaultService messageRetentionService, //Lazy injection to avoid cyclic dependency: UpdateRetryLoggingService->MessageRetentionDefaultService->BackendNotificationService->UserMessageHandlerServiceImpl->PModeDefaultService->MessageExchangeServiceImpl->ProcessValidator->PullMessageServiceImpl->PullMessageStateServiceImpl->UpdateRetryLoggingService
                                      MessageGroupDao messageGroupDao,
                                      MessageStatusDao messageStatusDao,
                                      ReprogrammableService reprogrammableService) {

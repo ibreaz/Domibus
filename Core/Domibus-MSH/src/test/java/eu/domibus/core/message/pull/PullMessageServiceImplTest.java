@@ -5,7 +5,6 @@ import eu.domibus.api.model.*;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.ReceptionAwareness;
-import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.sender.ResponseHandler;
 import eu.domibus.core.ebms3.sender.retry.UpdateRetryLoggingService;
 import eu.domibus.core.error.ErrorLogService;
@@ -32,7 +31,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.beans.factory.annotation.Qualifier;
-import javax.jms.Queue;
 import java.sql.Timestamp;
 import java.util.Date;
 
@@ -201,7 +199,7 @@ public class PullMessageServiceImplTest {
         when(messagingLockDao.findMessagingLockForMessageId(messageId)).thenReturn(lock);
 
         when(updateRetryLoggingService.isExpired(legConfiguration, userMessageLog)).thenReturn(true);
-        pullMessageService.waitingForCallBack(userMessage, legConfiguration, userMessageLog);
+        pullMessageService.waitingForCallBack(userMessage, legConfiguration, userMessageLog, lock);
         verify(pullMessageStateService).sendFailed(userMessageLog, userMessage);
         verify(reprogrammableService).removeRescheduleInfo(lock);
         verify(lock).setMessageState(MessageState.DEL);
@@ -223,7 +221,7 @@ public class PullMessageServiceImplTest {
 
         when(updateRetryLoggingService.isExpired(legConfiguration, userMessageLog)).thenReturn(false);
 
-        pullMessageService.waitingForCallBack(userMessage, legConfiguration, userMessageLog);
+        pullMessageService.waitingForCallBack(userMessage, legConfiguration, userMessageLog, lock);
         verify(lock).setMessageState(MessageState.WAITING);
         verify(lock).setSendAttempts(userMessageLog.getSendAttempts());
         verify(reprogrammableService).setRescheduleInfo(lock, userMessageLog.getNextAttempt());
@@ -296,7 +294,7 @@ public class PullMessageServiceImplTest {
 
         when(userMessageLog.getSendAttempts()).thenReturn(1);
 
-        pullMessageService.pullFailedOnRequest(userMessage, legConfiguration, userMessageLog);
+        pullMessageService.pullFailedOnRequest(userMessage, legConfiguration, userMessageLog, lock);
 
         InOrder inOrder = inOrder(reprogrammableService, lock, pullMessageStateService, messagingLockDao);
         inOrder.verify(reprogrammableService).removeRescheduleInfo(lock);
@@ -319,7 +317,7 @@ public class PullMessageServiceImplTest {
         when(userMessageLog.getSendAttempts()).thenReturn(3);
         when(userMessageLog.getNextAttempt()).thenReturn(nextAttempt);
 
-        pullMessageService.pullFailedOnRequest(userMessage, legConfiguration, userMessageLog);
+        pullMessageService.pullFailedOnRequest(userMessage, legConfiguration, userMessageLog, lock);
 
         InOrder inOrder = inOrder(updateRetryLoggingService, lock, reprogrammableService, messagingLockDao);
         inOrder.verify(updateRetryLoggingService).saveAndNotify(userMessage, MessageStatus.READY_TO_PULL, userMessageLog);

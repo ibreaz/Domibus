@@ -127,10 +127,10 @@ public class PullMessageServiceImpl implements PullMessageService {
         userMessageLog.setSendAttempts(sendAttempts);
         switch (state) {
             case WAITING_FOR_CALLBACK:
-                waitingForCallBack(userMessage, legConfiguration, userMessageLog);
+                waitingForCallBack(userMessage, legConfiguration, userMessageLog, lock);
                 break;
             case PULL_FAILED:
-                pullFailedOnRequest(userMessage, legConfiguration, userMessageLog);
+                pullFailedOnRequest(userMessage, legConfiguration, userMessageLog, lock);
                 break;
             case ABORT:
                 errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0004, String.format("[PULL_REQUEST]:Message aborted by reliability check. Increased send attempts to [%d]", sendAttempts), MSHRole.SENDING, userMessage);
@@ -294,8 +294,7 @@ public class PullMessageServiceImpl implements PullMessageService {
      * @param userMessageLog   the user message
      */
     protected void waitingForCallBack(UserMessage userMessage, LegConfiguration legConfiguration, UserMessageLog
-            userMessageLog) {
-        final MessagingLock lock = messagingLockDao.findMessagingLockForMessageId(userMessage.getMessageId());
+            userMessageLog, MessagingLock lock) {
         if (updateRetryLoggingService.isExpired(legConfiguration, userMessageLog)) {
             LOG.debug("[WAITING_FOR_CALLBACK]:Message:[{}] expired]", userMessage.getMessageId());
             errorLogService.createErrorLog(userMessage.getMessageId(), ErrorCode.EBMS_0004, "[WAITING_FOR_CALLBACK]:Message expired", MSHRole.SENDING, userMessage);
@@ -352,9 +351,8 @@ public class PullMessageServiceImpl implements PullMessageService {
     }
 
     protected void pullFailedOnRequest(UserMessage userMessage, LegConfiguration legConfiguration, UserMessageLog
-            userMessageLog) {
+            userMessageLog, MessagingLock lock) {
         LOG.debug("[PULL_REQUEST]:Message:[{}] failed on pull message retrieval", userMessage.getMessageId());
-        final MessagingLock lock = messagingLockDao.findMessagingLockForMessageId(userMessage.getMessageId());
         if (attemptNumberLeftIsStrictlyLowerThanMaxAttempts(userMessageLog, legConfiguration)) {
             LOG.debug("[PULL_REQUEST]:Message:[{}] has been pulled [{}] times", userMessage.getMessageId(), userMessageLog.getSendAttempts() + 1);
             updateRetryLoggingService.updateMessageLogNextAttemptDate(legConfiguration, userMessageLog);
@@ -440,9 +438,9 @@ public class PullMessageServiceImpl implements PullMessageService {
             messagingLockDao.save(lock);
             errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0004,
                     String.format("[resetWaitingForReceiptPullMessages]: Message has no more attempt or is expired. Send Attempts: [%d]; Send Attempts max: [%d]. Staled [%s]",
-                    lock.getSendAttempts(),
-                    lock.getSendAttemptsMax(),
-                    DateUtil.DEFAULT_FORMATTER.withZone(ZoneOffset.UTC).format(lock.getStaled().toInstant())),
+                            lock.getSendAttempts(),
+                            lock.getSendAttemptsMax(),
+                            DateUtil.DEFAULT_FORMATTER.withZone(ZoneOffset.UTC).format(lock.getStaled().toInstant())),
                     MSHRole.SENDING,
                     userMessageLog.getUserMessage());
 

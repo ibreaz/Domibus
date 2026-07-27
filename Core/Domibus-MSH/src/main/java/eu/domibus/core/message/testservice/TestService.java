@@ -252,7 +252,8 @@ public class TestService {
             }
         }
 
-        return getTestServiceMessageInfoRO(partyId, signalMessage);
+        UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(signalMessage.getEntityId());
+        return getTestServiceMessageInfoRO(partyId, signalMessage, userMessageLog);
     }
 
     public void deleteReceivedMessageHistoryFromParty(String party) {
@@ -297,7 +298,7 @@ public class TestService {
 
         submission.setServiceType(pModeProvider.getServiceType(Ebms3Constants.TEST_SERVICE));
 
-        List<Process> processes = pModeProvider.findMatchingProcesses(senderPartyId, receiverPartyId, Ebms3Constants.TEST_SERVICE);
+        List<Process> processes = pModeProvider.findMatchingProcesses(processingType, senderPartyId, receiverPartyId, Ebms3Constants.TEST_SERVICE);
         if (processes.isEmpty()) {
             throw new TestServiceException("No suitable process found for service [" + Ebms3Constants.TEST_SERVICE + "]");
         }
@@ -307,8 +308,13 @@ public class TestService {
         }
         Process process = processes.get(0);
 
-        submission.setFromRole(process.getInitiatorRole().getValue());
-        submission.setToRole(process.getResponderRole().getValue());
+        if (processingType == ProcessingType.PULL) {
+            submission.setFromRole(process.getResponderRole().getValue());
+            submission.setToRole(process.getInitiatorRole().getValue());
+        } else {
+            submission.setFromRole(process.getInitiatorRole().getValue());
+            submission.setToRole(process.getResponderRole().getValue());
+        }
 
         Agreement agreementRef = process.getAgreement();
         if (agreementRef != null) {
@@ -345,12 +351,15 @@ public class TestService {
         );
     }
 
-    protected TestServiceMessageInfoRO getTestServiceMessageInfoRO(String partyId, SignalMessage signalMessage) {
+    protected TestServiceMessageInfoRO getTestServiceMessageInfoRO(String partyId, SignalMessage signalMessage, UserMessageLog userMessageLog) {
         TestServiceMessageInfoRO messageInfoRO = new TestServiceMessageInfoRO();
         if (signalMessage != null) {
             messageInfoRO.setMessageId(signalMessage.getSignalMessageId());
             messageInfoRO.setTimeReceived(signalMessage.getTimestamp());
             messageInfoRO.setMshRole(signalMessage.getUserMessage().getMshRole().getRole());
+        }
+        if (userMessageLog != null) {
+            messageInfoRO.setProcessingType(userMessageLog.getProcessingType());
         }
 
         messageInfoRO.setPartyId(partyId);
@@ -368,6 +377,7 @@ public class TestService {
             messageInfoRO.setMessageStatus(userMessageLog.getMessageStatus());
             messageInfoRO.setTimeReceived(userMessageLog.getReceived());
             messageInfoRO.setMshRole(userMessageLog.getMshRole().getRole());
+            messageInfoRO.setProcessingType(userMessageLog.getProcessingType());
         }
 
         messageInfoRO.setPartyId(partyId);

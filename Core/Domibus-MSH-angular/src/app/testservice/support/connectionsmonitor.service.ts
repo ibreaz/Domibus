@@ -130,11 +130,15 @@ export class ConnectionsMonitorService {
 
   private async setStateForAll(propName: string, enabled: boolean, list: ConnectionMonitorEntry[], senderPartyId: string) {
     let prop: PropertyModel = await this.propertiesService.getProperty(propName);
+    const otherSenderValues = (prop.value || '')
+      .split(',')
+      .map(value => value.trim())
+      .filter(value => value && value.split('>')[0] !== senderPartyId);
+
     if (enabled) {
-      prop.value = list.map(el => senderPartyId + '>' + el.partyId).join(',');
-    } else {
-      prop.value = '';
+      otherSenderValues.push(...list.map(el => senderPartyId + '>' + el.partyId));
     }
+    prop.value = otherSenderValues.join(',');
     await this.propertiesService.updateProperty(prop);
   }
 
@@ -155,6 +159,8 @@ export class ConnectionMonitorEntry {
   partyId: string;
   partyName?: string;
   testable: boolean;
+  testableWithPUSH: boolean;
+  testableWithPULL: boolean;
   monitored: boolean;
   alertable: boolean;
   deleteHistory: boolean;

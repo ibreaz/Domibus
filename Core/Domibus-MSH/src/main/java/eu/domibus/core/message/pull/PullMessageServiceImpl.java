@@ -464,14 +464,15 @@ public class PullMessageServiceImpl implements PullMessageService {
             LOG.debug("[bulkExpirePullMessages]:Message:[{}] expired.", lock.getMessageId());
             UserMessageLog userMessageLog = userMessageLogService.findByMessageId(lock.getMessageId(), mshRole);
             if (userMessageLog == null) {
-                throw new MessageNotFoundException(messageId);
-            }
-            if (userMessageLog.getMessageStatus() == MessageStatus.WAITING_FOR_RECEIPT) {
-                errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0301, "Receipt is missing", MSHRole.SENDING, userMessageLog.getUserMessage());
+                LOG.error("PULL message to expire: [{}] not found any more", lock.getMessageId());
             } else {
-                errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0004, "Message expired before being pulled", MSHRole.SENDING, userMessageLog.getUserMessage());
+                if (userMessageLog.getMessageStatus() == MessageStatus.WAITING_FOR_RECEIPT) {
+                    errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0301, "Receipt is missing", MSHRole.SENDING, userMessageLog.getUserMessage());
+                } else {
+                    errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0004, "Message expired before being pulled", MSHRole.SENDING, userMessageLog.getUserMessage());
+                }
+                pullMessageStateService.sendFailed(userMessageLog, messageId);
             }
-            pullMessageStateService.sendFailed(userMessageLog, messageId);
             delete(lock);
         }
     }

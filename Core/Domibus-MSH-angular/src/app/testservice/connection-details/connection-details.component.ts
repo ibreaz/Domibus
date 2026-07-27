@@ -31,6 +31,8 @@ export class ConnectionDetailsComponent implements OnInit {
 
   messageInfoSent: MessageLogEntry;
   messageInfoReceived: MessageLogEntry;
+  testableWithPUSH: boolean;
+  testableWithPULL: boolean;
   isBusy = false;
   private senderPartyId: any;
 
@@ -38,6 +40,8 @@ export class ConnectionDetailsComponent implements OnInit {
               public dialogRef: MatDialogRef<ConnectionDetailsComponent>, @Inject(MAT_DIALOG_DATA) public data: any) {
     this.partyId = data.partyId;
     this.senderPartyId = data.senderPartyId;
+    this.testableWithPUSH = data.testableWithPUSH;
+    this.testableWithPULL = data.testableWithPULL;
   }
 
   async ngOnInit() {
@@ -56,16 +60,15 @@ export class ConnectionDetailsComponent implements OnInit {
     }
   }
 
-  async test() {
+  async test(processingType: string) {
     if (this.isBusy) {
       return;
     }
     this.isBusy = true;
     this.clearInfo();
+    this.messageInfoSent.processingType = processingType;
     try {
-      // this will be sent as a param from the main page
-      let senderPartyId = this.sender.identifiers[0].partyId;
-      this.messageInfoSent.messageId = await this.connectionsMonitorService.sendTestMessage(this.partyId, senderPartyId, 'PUSH');
+      this.messageInfoSent.messageId = await this.connectionsMonitorService.sendTestMessage(this.partyId, this.senderPartyId, processingType);
       window.setTimeout(() => {
         this.update();
       }, 1000);
@@ -121,6 +124,7 @@ export class ConnectionDetailsComponent implements OnInit {
         this.messageInfoSent.finalRecipient = result.accessPoint;
         this.messageInfoSent.receivedTo = new Date(result.timeReceived);
         this.messageInfoSent.messageId = result.messageId;
+        this.messageInfoSent.processingType = result.processingType;
       }
     } catch (err) {
       this.alertService.exception(`Error retrieving Last Sent Test Message for ${partyId}`, err);
@@ -143,6 +147,7 @@ export class ConnectionDetailsComponent implements OnInit {
         this.messageInfoReceived.originalSender = result.accessPoint;
         this.messageInfoReceived.receivedFrom = new Date(result.timeReceived);
         this.messageInfoReceived.messageId = result.messageId;
+        this.messageInfoReceived.processingType = result.processingType;
       }
     } catch (err) {
       this.alertService.exception(`Error retrieving the response signal for ${partyId}. `, err);

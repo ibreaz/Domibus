@@ -2,7 +2,7 @@
   <page-header id="connectionmonitorheader_id">Connection Monitoring</page-header>
 
   <div *ngIf="allRows.length > 5 || (sender && sender.identifiers.length > 1)" class="connection-filters">
-    <mat-form-field *ngIf="allRows.length > 5" appearance="outline" class="responder-party-filter">
+    <mat-form-field *ngIf="allRows.length > 5" class="responder-party-filter">
       <mat-label>Filter responder parties</mat-label>
       <input matInput
              id="responderPartyFilter"
@@ -20,16 +20,14 @@
       </button>
     </mat-form-field>
 
-    <div *ngIf="sender && sender.identifiers.length > 1" class="sender-party-id-selector">
-      <span>Party ids for sender party:</span>
-      <div class="sender-party-id-select">
-        <mat-select [ngModel]="currentSenderPartyId" (selectionChange)="onCurrentSenderPartyId($event)" id="senderPartyIds">
-          <mat-option *ngFor="let id of sender.identifiers" [value]="id.partyId">
-            {{id.partyId}}
-          </mat-option>
-        </mat-select>
-      </div>
-    </div>
+    <mat-form-field *ngIf="sender && sender.identifiers.length > 1" class="sender-party-id-selector">
+      <mat-label>Sender party ID</mat-label>
+      <mat-select [ngModel]="currentSenderPartyId" (selectionChange)="onCurrentSenderPartyId($event)" id="senderPartyIds">
+        <mat-option *ngFor="let id of sender.identifiers" [value]="id.partyId">
+          {{id.partyId}}
+        </mat-option>
+      </mat-select>
+    </mat-form-field>
   </div>
 
   <div class="domibus-grid-container">
@@ -43,37 +41,28 @@
     </span>
   </ng-template>
 
-  <ng-template #monitorStatusHeader let-column="column" ngx-datatable-header-template>
-    <mat-slide-toggle *ngIf="anyTestable()" [(ngModel)]="allMonitored" (change)="toggleMonitorAll()"></mat-slide-toggle>
-    <span style="margin-left: 5px;">Monitoring</span>
-  </ng-template>
-  <ng-template #monitorStatus let-row="row" let-value="value" ngx-datatable-cell-template>
-    <span class="connection-monitor-status">
-      <mat-slide-toggle *ngIf="row.testable" [(ngModel)]="row.monitored" (change)="toggleConnectionMonitor(row)"></mat-slide-toggle>
-      <label *ngIf="!row.testable" matTooltip="This party does not have the test service configured">N/A</label>
-    </span>
-  </ng-template>
-
-  <ng-template #alertableStatusHeader let-column="column" ngx-datatable-header-template>
-    <mat-slide-toggle *ngIf="anyTestable()" [(ngModel)]="allAllertable" (change)="toggleAlertableAll()"></mat-slide-toggle>
-    <span style="margin-left: 5px;">Alert On Fail</span>
-  </ng-template>
-  <ng-template #alertableStatus let-row="row" let-value="value" ngx-datatable-cell-template>
-    <span class="connection-monitor-status">
-      <mat-slide-toggle *ngIf="row.testable" [(ngModel)]="row.alertable" (change)="toggleAlertable(row)"></mat-slide-toggle>
-      <label *ngIf="!row.testable" matTooltip="This party does not have the test service configured">N/A</label>
-    </span>
-  </ng-template>
-
-  <ng-template #deleteOldStatusHeader let-column="column" ngx-datatable-header-template>
-    <mat-slide-toggle *ngIf="anyTestable()" [(ngModel)]="allDeleteHistory" (change)="toggleDeleteAllHistory()"></mat-slide-toggle>
-    <span style="margin-left: 5px;">Delete History</span>
-  </ng-template>
-  <ng-template #deleteOldStatus let-row="row" let-value="value" ngx-datatable-cell-template>
-    <span class="connection-monitor-status">
-      <mat-slide-toggle *ngIf="row.testable" [(ngModel)]="row.deleteHistory" (change)="toggleDeleteHistory(row)"></mat-slide-toggle>
-      <label *ngIf="!row.testable" matTooltip="This party does not have the test service configured">N/A</label>
-    </span>
+  <ng-template #operationalSettings let-row="row" ngx-datatable-cell-template>
+    <div *ngIf="row.testableWithPUSH" class="operational-settings">
+      <span class="operational-setting" role="button" tabindex="0"
+            matTooltip="Change monitoring settings"
+            (click)="openOperationalSettings(row)" (keydown.enter)="openOperationalSettings(row)">
+        <span class="operational-setting-indicator" [class.enabled]="row.monitored"></span>
+        Monitoring {{row.monitored ? 'on' : 'off'}}
+      </span>
+      <span class="operational-setting" role="button" tabindex="0"
+            matTooltip="Change monitoring settings"
+            (click)="openOperationalSettings(row)" (keydown.enter)="openOperationalSettings(row)">
+        <span class="operational-setting-indicator" [class.enabled]="row.alertable"></span>
+        Alerts {{row.alertable ? 'on' : 'off'}}
+      </span>
+      <span class="operational-setting" role="button" tabindex="0"
+            matTooltip="Change monitoring settings"
+            (click)="openOperationalSettings(row)" (keydown.enter)="openOperationalSettings(row)">
+        <span class="operational-setting-indicator" [class.enabled]="row.deleteHistory"></span>
+        Delete history {{row.deleteHistory ? 'on' : 'off'}}
+      </span>
+    </div>
+    <label *ngIf="!row.testableWithPUSH" matTooltip="This party does not support PUSH test messages">N/A</label>
   </ng-template>
 
   <ng-template #connectionStatus let-row="row" let-value="value" ngx-datatable-cell-template>
@@ -119,12 +108,97 @@
     </div>
   </ng-template>
 
+  <ng-template #operationalSettingsDialog>
+    <h2 mat-dialog-title>Monitoring Settings</h2>
+
+    <mat-dialog-content *ngIf="selectedOperationalSettingsRow" style="min-width: 340px;">
+      <div style="align-items: center; display: flex; gap: 12px; justify-content: space-between; margin-bottom: 20px;">
+        <div matTooltip="Sender party">
+          <span class="party-name">{{selectedOperationalSettingsRow.senderPartyName}}</span>
+          <span class="party-identifier">{{selectedOperationalSettingsRow.senderPartyId}}</span>
+        </div>
+        <mat-icon>arrow_forward</mat-icon>
+        <div matTooltip="Responder party">
+          <span class="party-name">{{selectedOperationalSettingsRow.partyName}}</span>
+          <span class="party-identifier">{{selectedOperationalSettingsRow.partyId}}</span>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 16px;">
+        <mat-slide-toggle [(ngModel)]="selectedOperationalSettingsRow.monitored"
+                          (change)="toggleConnectionMonitor(selectedOperationalSettingsRow)">
+          Monitoring
+        </mat-slide-toggle>
+        <mat-slide-toggle [(ngModel)]="selectedOperationalSettingsRow.alertable"
+                          (change)="toggleAlertable(selectedOperationalSettingsRow)">
+          Alerts on failure
+        </mat-slide-toggle>
+        <mat-slide-toggle [(ngModel)]="selectedOperationalSettingsRow.deleteHistory"
+                          (change)="toggleDeleteHistory(selectedOperationalSettingsRow)">
+          Delete history
+        </mat-slide-toggle>
+      </div>
+    </mat-dialog-content>
+
+    <mat-dialog-actions align="end">
+      <button mat-raised-button color="primary" mat-dialog-close>
+        <mat-icon>close</mat-icon>
+        <span>Close</span>
+      </button>
+    </mat-dialog-actions>
+  </ng-template>
+
+  <ng-template #globalMonitoringSettingsDialog>
+    <h2 mat-dialog-title>Monitoring Settings for All Parties</h2>
+
+    <mat-dialog-content style="min-width: 340px;">
+      <div style="margin-bottom: 20px;">
+        <span class="party-name">{{sender?.name}}</span>
+        <span class="party-identifier">{{currentSenderPartyId}}</span>
+        <p>Changes apply to all responder parties that support PUSH test messages for this sender.</p>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 16px;">
+        <div>
+          <mat-slide-toggle [(ngModel)]="allMonitored" (change)="toggleMonitorAll()">Monitoring</mat-slide-toggle>
+          <span style="color: #757575; font-size: 12px; margin-left: 8px;">
+            {{monitoredResponderCount}} of {{pushTestableResponderCount}} on
+          </span>
+        </div>
+        <div>
+          <mat-slide-toggle [(ngModel)]="allAllertable" (change)="toggleAlertableAll()">Alerts on failure</mat-slide-toggle>
+          <span style="color: #757575; font-size: 12px; margin-left: 8px;">
+            {{alertableResponderCount}} of {{pushTestableResponderCount}} on
+          </span>
+        </div>
+        <div>
+          <mat-slide-toggle [(ngModel)]="allDeleteHistory" (change)="toggleDeleteAllHistory()">Delete history</mat-slide-toggle>
+          <span style="color: #757575; font-size: 12px; margin-left: 8px;">
+            {{deleteHistoryResponderCount}} of {{pushTestableResponderCount}} on
+          </span>
+        </div>
+      </div>
+    </mat-dialog-content>
+
+    <mat-dialog-actions align="end">
+      <button mat-raised-button color="primary" mat-dialog-close>
+        <mat-icon>close</mat-icon>
+        <span>Close</span>
+      </button>
+    </mat-dialog-actions>
+  </ng-template>
+
   <!-- page footer -->
   <div class="group-action-button">
     <button id="sendPullRequestsButtonId" mat-raised-button (click)="sendPullRequests()" color="primary" [disabled]="!canSendPullRequests()"
             button-click-behaviour>
       <mat-icon>send</mat-icon>
       <span>Send Pull Request (s)</span>
+    </button>
+    <button id="globalMonitoringSettingsButtonId" mat-stroked-button (click)="openGlobalMonitoringSettings()"
+            [disabled]="!anyPushTestable()" button-click-behaviour>
+      <mat-icon>display_settings</mat-icon>
+      <span>Monitoring Settings</span>
     </button>
   </div>
 </div>

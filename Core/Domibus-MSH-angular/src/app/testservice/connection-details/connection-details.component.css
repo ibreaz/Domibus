@@ -15,4 +15,20 @@
   display: block;
 }
 
+.message-details-cards {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.message-details-cards .mat-mdc-form-field {
+  width: 100% !important;
+}
+
+@media (max-width: 1100px) {
+  .message-details-cards {
+    grid-template-columns: 1fr;
+  }
+}
+
 

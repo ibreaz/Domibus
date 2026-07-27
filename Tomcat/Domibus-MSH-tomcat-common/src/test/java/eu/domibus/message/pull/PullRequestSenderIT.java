@@ -71,7 +71,7 @@ class PullRequestSenderIT extends AbstractTomcatTestIT {
         final SOAPMessage soapMessage = soapSampleUtil.createSOAPMessage("validAS4Response.xml", "123");
         Mockito.when(mshDispatcher.dispatch(any(SOAPMessage.class), anyString(), Mockito.any(Boolean.class), any(SecurityProfileConfiguration.class), any(LegConfiguration.class), anyString())).thenReturn(soapMessage);
 
-        sender.processPullRequest(map);
+        sender.processOutgoingPullRequest(map);
 
         Assertions.assertEquals(0, pullRequestDao.countPendingPullRequest());
     }
@@ -89,7 +89,7 @@ class PullRequestSenderIT extends AbstractTomcatTestIT {
         final SOAPMessage soapMessageOk = soapSampleUtil.createSOAPMessage("PullrequestResponse_1_message.xml", messageId);
         Mockito.when(mshDispatcher.dispatch(any(SOAPMessage.class), anyString(), Mockito.any(Boolean.class), any(SecurityProfileConfiguration.class), any(LegConfiguration.class), anyString())).thenReturn(soapMessageOk);
 
-        sender.processPullRequest(map);
+        sender.processOutgoingPullRequest(map);
 
         Assertions.assertEquals(0, pullRequestDao.countPendingPullRequest());
 
@@ -105,7 +105,7 @@ class PullRequestSenderIT extends AbstractTomcatTestIT {
 
         when(domibusStatusServiceMock.isNotReady()).thenReturn(true);
 
-        sender.processPullRequest(map);
+        sender.processOutgoingPullRequest(map);
 
         Assertions.assertEquals(0, pullRequestDao.countPendingPullRequest());
     }

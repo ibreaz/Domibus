@@ -242,14 +242,11 @@ public class PullMessageServiceImplTest {
             userMessage.getMessageId();
             result = messageId;
 
-            messagingLockDao.findMessagingLockForMessageId(messageId);
-            result = lock;
-
             updateRetryLoggingService.isExpired(legConfiguration, userMessageLog);
             result = true;
 
         }};
-        pullMessageService.waitingForCallBack(userMessage, legConfiguration, userMessageLog);
+        pullMessageService.waitingForCallBack(userMessage, legConfiguration, userMessageLog, lock);
         new Verifications() {{
             pullMessageStateService.sendFailed(userMessageLog, userMessage);
             reprogrammableService.removeRescheduleInfo(lock);
@@ -270,16 +267,13 @@ public class PullMessageServiceImplTest {
             @Injectable final Timestamp timestamp,
             @Injectable MessageStatusEntity messageStatusEntity) {
         new Expectations(pullMessageService) {{
-            messagingLockDao.findMessagingLockForMessageId(userMessage.getMessageId());
-            result = lock;
-
             updateRetryLoggingService.isExpired(legConfiguration, userMessageLog);
             result = false;
 
             updateRetryLoggingService.updateMessageLogNextAttemptDate(legConfiguration, userMessageLog);
         }};
 
-        pullMessageService.waitingForCallBack(userMessage, legConfiguration, userMessageLog);
+        pullMessageService.waitingForCallBack(userMessage, legConfiguration, userMessageLog, lock);
 
         new FullVerifications() {{
             lock.setMessageState(MessageState.WAITING);
@@ -372,9 +366,6 @@ public class PullMessageServiceImplTest {
             userMessage.getMessageId();
             result = messageID;
 
-            messagingLockDao.findMessagingLockForMessageId(userMessage.getMessageId());
-            result = lock;
-
             pullMessageService.attemptNumberLeftIsStrictlyLowerThanMaxAttempts(userMessageLog, legConfiguration);
             result = false;
 
@@ -382,7 +373,7 @@ public class PullMessageServiceImplTest {
             result = 1;
         }};
 
-        pullMessageService.pullFailedOnRequest(userMessage, legConfiguration, userMessageLog);
+        pullMessageService.pullFailedOnRequest(userMessage, legConfiguration, userMessageLog, lock);
 
         new VerificationsInOrder() {{
             reprogrammableService.removeRescheduleInfo(lock);
@@ -404,9 +395,6 @@ public class PullMessageServiceImplTest {
             userMessage.getMessageId();
             result = messageID;
 
-            messagingLockDao.findMessagingLockForMessageId(messageID);
-            result = lock;
-
             pullMessageService.attemptNumberLeftIsStrictlyLowerThanMaxAttempts(userMessageLog, legConfiguration);
             result = true;
 
@@ -417,7 +405,7 @@ public class PullMessageServiceImplTest {
             result = nextAttempt;
         }};
 
-        pullMessageService.pullFailedOnRequest(userMessage, legConfiguration, userMessageLog);
+        pullMessageService.pullFailedOnRequest(userMessage, legConfiguration, userMessageLog, lock);
         new VerificationsInOrder() {{
             updateRetryLoggingService.saveAndNotify(userMessage, MessageStatus.READY_TO_PULL, userMessageLog);
             lock.setMessageState(MessageState.READY);

@@ -281,6 +281,7 @@ public class CorePropertyMetadataManagerImpl implements DomibusPropertyMetadataM
                 new DomibusPropertyMetadata(DOMIBUS_SECURITY_TLS_GENERIC_SUPPORTED_PROTOCOLS, Type.STRING, true, Usage.DOMAIN, true),
 
                 DomibusPropertyMetadata.getGlobalProperty(DOMIBUS_AUTH_UNSECURE_LOGIN_ALLOWED, Type.BOOLEAN),
+                DomibusPropertyMetadata.getGlobalProperty(DOMIBUS_AUTH_ORIGINAL_USER_MATCH_TYPE_AND_VALUE_ENABLED, Type.BOOLEAN),
                 DomibusPropertyMetadata.getGlobalProperty(DOMIBUS_PROPERTIES_PASSWORD_POLICY_PATTERN, Type.REGEXP),
                 DomibusPropertyMetadata.getGlobalProperty(DOMIBUS_PROPERTIES_PASSWORD_POLICY_ENFORCE, Type.BOOLEAN),
                 new DomibusPropertyMetadata(DOMIBUS_CONSOLE_LOGIN_MAXIMUM_ATTEMPT, Type.NUMERIC, Usage.DOMAIN_AND_SUPER, true),

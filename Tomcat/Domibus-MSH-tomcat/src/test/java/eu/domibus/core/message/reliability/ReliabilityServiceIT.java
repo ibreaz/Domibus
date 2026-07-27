@@ -6,23 +6,44 @@ import eu.domibus.core.property.DomibusPropertyResourceHelper;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.XmlProcessingException;
+import eu.domibus.api.model.MessageStatus;
+import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.model.UserMessageLog;
+import eu.domibus.common.MessageDaoTestUtil;
+import eu.domibus.core.ebms3.sender.ResponseHandler;
+import eu.domibus.core.ebms3.sender.ResponseResult;
+import eu.domibus.core.message.nonrepudiation.NonRepudiationService;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.annotation.Transactional;
 
+import javax.persistence.EntityManager;
+import javax.persistence.PersistenceContext;
 import java.io.IOException;
+import java.util.Date;
+import java.util.UUID;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SMART_RETRY_ENABLED;
 import static org.junit.jupiter.api.Assertions.*;
 
-@Disabled
 public class ReliabilityServiceIT extends AbstractTomcatTestIT {
 
     private final static DomibusLogger LOG = DomibusLoggerFactory.getLogger(ReliabilityServiceIT.class);
 
     @Autowired
     private ReliabilityService reliabilityService;
+
+    @Autowired
+    private NonRepudiationService nonRepudiationService;
+
+    @Autowired
+    private MessageDaoTestUtil messageDaoTestUtil;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     @Autowired
     SmartRetryService smartRetryService;
@@ -90,6 +111,48 @@ public class ReliabilityServiceIT extends AbstractTomcatTestIT {
         assertTrue(smartRetryService.isSmartRetryEnabledForParty(testedPartyRed));
         assertTrue(smartRetryService.isSmartRetryEnabledForParty(testedPartyBlue));
         assertFalse(smartRetryService.isSmartRetryEnabledForParty("random"));
+    }
+
+    @Test
+    @Transactional
+    public void testHandleReliabilityWithDuplicateRawEnvelope() {
+
+        String messageId = UUID.randomUUID().toString();
+        UserMessageLog userMessageLog = messageDaoTestUtil.createUserMessageAndUserMessageLog(messageId, new Date());
+        UserMessage userMessage = userMessageLog.getUserMessage();
+        String rawXml = "<SOAP-ENV:Envelope xmlns:SOAP-ENV=\"http://schemas.xmlsoap.org/soap/envelope/\"><SOAP-ENV:Body/></SOAP-ENV:Envelope>";
+
+        nonRepudiationService.saveUserMessageRawEnvelope(rawXml, userMessage.getEntityId());
+
+        entityManager.flush();
+
+        ResponseResult responseResult = new ResponseResult();
+        responseResult.setResponseStatus(ResponseHandler.ResponseStatus.OK);
+
+        ReliabilityDTO reliabilityDTO = new ReliabilityDTO(
+                userMessage,
+                userMessageLog,
+                ReliabilityChecker.CheckResult.OK,
+                rawXml,
+                null, // responseSoapMessage
+                responseResult,
+                null, // legConfiguration
+                null, // attempt
+                null  // throwable
+        );
+
+        // This should trigger saveUserMessageRawEnvelope again, which will fail in its separate transaction.
+        // ReliabilityServiceImpl should catch it and continue.
+        reliabilityService.handleReliability(reliabilityDTO);
+
+        // The message status should be ACKNOWLEDGED
+        assertEquals(MessageStatus.ACKNOWLEDGED, userMessageLog.getMessageStatus());
+
+        // Verify it is indeed updated in the database
+        entityManager.flush();
+        entityManager.clear();
+        UserMessageLog updatedLog = entityManager.find(UserMessageLog.class, userMessageLog.getEntityId());
+        assertEquals(MessageStatus.ACKNOWLEDGED, updatedLog.getMessageStatus());
     }
 
     private PartyStatusEntity createPartyStatus(String partyName, String status) {

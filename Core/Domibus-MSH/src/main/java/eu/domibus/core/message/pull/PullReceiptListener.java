@@ -140,8 +140,8 @@ public class PullReceiptListener implements MessageListener {
             try {
                 String rawReceiptXml = soapUtil.getRawXMLMessage(soapMessage);
                 nonRepudiationService.saveSignalMessageRawEnvelope(rawReceiptXml, messageEntityId);
-            } catch (TransformerException e) {
-                LOG.error("Error while getting the raw XML receipt from the SOAPMessage", e);
+            } catch (Exception e) {
+                LOG.warn("Could not save the raw envelope for pull receipt [{}]. The error is ignored.", refToMessageId, e);
             }
 
         } catch (final JMSException | EbMS3Exception e) {

@@ -89,7 +89,11 @@ public class ReliabilityServiceImpl implements ReliabilityService {
         switch (reliabilityDTO.getReliabilityCheck()) {
             case OK:
                 if (StringUtils.isNotBlank(reliabilityDTO.getRequestRawXMLMessage())) {
-                    nonRepudiationService.saveUserMessageRawEnvelope(reliabilityDTO.getRequestRawXMLMessage(), userMessage.getEntityId());
+                    try {
+                        nonRepudiationService.saveUserMessageRawEnvelope(reliabilityDTO.getRequestRawXMLMessage(), userMessage.getEntityId());
+                    } catch (Exception e) {
+                        LOG.warn("Could not save the raw envelope for message [{}]. The error is ignored to allow the message to be acknowledged.", userMessage.getMessageId(), e);
+                    }
                 }
                 responseHandler.saveResponse(reliabilityDTO.getResponseSoapMessage(), userMessage, reliabilityDTO.getResponseResult().getResponseMessaging());
 

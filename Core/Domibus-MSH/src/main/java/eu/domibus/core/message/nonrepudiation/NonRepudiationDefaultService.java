@@ -22,6 +22,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.cxf.phase.PhaseInterceptorChain;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.xml.soap.SOAPMessage;
@@ -69,7 +70,7 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
     protected SignalMessageRawService signalMessageRawService;
 
     @Override
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void saveUserMessageRawEnvelope(String rawXMLMessage, Long messageEntityId) {
         if (isNonRepudiationAuditDisabled()) {
             LOG.debug(NON_REPUDIATION_AUDIT_IS_DISABLED_SKIP_SAVING_NON_REPUDIATION_DATA);
@@ -112,7 +113,7 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
     }
 
     @Override
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void saveSignalMessageRawEnvelope(String rawXMLMessage, Long messageEntityId) {
         if (isNonRepudiationAuditDisabled()) {
             LOG.debug(NON_REPUDIATION_AUDIT_IS_DISABLED_SKIP_SAVING_NON_REPUDIATION_DATA);

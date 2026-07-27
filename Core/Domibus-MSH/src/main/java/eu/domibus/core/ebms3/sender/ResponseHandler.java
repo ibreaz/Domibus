@@ -134,7 +134,11 @@ public class ResponseHandler {
         signalMessageDao.create(signalMessage);
 
         String rawXMLMessage = nonRepudiationService.extractRawXMLMessage(response);
-        nonRepudiationService.saveSignalMessageRawEnvelope(rawXMLMessage, signalMessage.getEntityId());
+        try {
+            nonRepudiationService.saveSignalMessageRawEnvelope(rawXMLMessage, signalMessage.getEntityId());
+        } catch (Exception e) {
+            LOG.warn("Could not save the raw envelope for signal message [{}]. The error is ignored to allow the message to be acknowledged.", signalMessage.getSignalMessageId(), e);
+        }
 
         // Builds the signal message log
         // Updating the reference to the signal message

@@ -57,10 +57,27 @@ public class TestServiceIT extends AbstractTomcatTestIT {
     }
 
     @Test
-    public void createSubmission() throws MessagingProcessingException, IOException {
+    public void createSubmissionPUSH() throws MessagingProcessingException, IOException {
         uploadPMode(null, "dataset/pmode/PMode_testService.xml", null);
 
         Submission submission = testService.createSubmission("sti-taxud", null, ProcessingType.PUSH);
+
+        Assert.notNull(submission, "Submission is null");
+        assertEquals("sti-taxud", submission.getFromParties().iterator().next().getPartyId());
+        assertEquals("Customs", submission.getFromRole());
+        assertEquals("Trader", submission.getToRole());
+        assertEquals("EU-ICS2-TI-V1.0", submission.getAgreementRef());
+        assertEquals("ics2-interface-version", submission.getAgreementRefType());
+        assertEquals(Ebms3Constants.TEST_SERVICE, submission.getService());
+
+        uploadPMode();
+    }
+
+    @Test
+    public void createSubmissionPULL() throws MessagingProcessingException, IOException {
+        uploadPMode(null, "dataset/pmode/PMode_testService.xml", null);
+
+        Submission submission = testService.createSubmission("sti-taxud", "BE00000001", ProcessingType.PULL);
 
         Assert.notNull(submission, "Submission is null");
         assertEquals("sti-taxud", submission.getFromParties().iterator().next().getPartyId());

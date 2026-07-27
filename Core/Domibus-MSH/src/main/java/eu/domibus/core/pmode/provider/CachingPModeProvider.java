@@ -712,7 +712,7 @@ public abstract class CachingPModeProvider extends PModeProvider {
     }
 
     public List<Process> findMatchingProcesses(ProcessingType processingType, String senderPartyId, String receiverPartyId, String testService) {
-        Party senderParty = getPartyByIdentifier(senderPartyId);
+        Party senderParty = senderPartyId == null ? null : getPartyByIdentifier(senderPartyId);
         Party receiverParty = receiverPartyId == null ? null : getPartyByIdentifier(receiverPartyId);
         if (senderPartyId != null && senderParty == null) {
             throw new ConfigurationException("No matching party found with identifier: " + senderPartyId);
@@ -737,7 +737,7 @@ public abstract class CachingPModeProvider extends PModeProvider {
     }
 
     private boolean matchesInitiatorAndResponder(Process process, Party initiatorParty, Party responderParty) {
-        return process.getInitiatorParties().stream().anyMatch(party -> equalsIgnoreCase(party.getName(), initiatorParty.getName()))
+        return (initiatorParty == null || process.getInitiatorParties().stream().anyMatch(party -> equalsIgnoreCase(party.getName(), initiatorParty.getName())))
                 && (responderParty == null || process.getResponderParties().stream().anyMatch(party -> equalsIgnoreCase(party.getName(), responderParty.getName())));
     }
 

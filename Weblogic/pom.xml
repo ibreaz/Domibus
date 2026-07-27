@@ -15,6 +15,12 @@
     <packaging>pom</packaging>
     <name>Weblogic modules</name>
 
+    <properties>
+        <!-- EDELIVERY-16863: needed unconditionally by the library modules below (their provided
+             WebLogic deps); previously only defined inside the weblogic/weblogic-ecas profiles. -->
+        <com.oracle.weblogic.version>14.1.2.0</com.oracle.weblogic.version>
+    </properties>
+
     <modules>
         <module>Domibus-MSH-taskexecutor-weblogic</module>
         <module>Domibus-MSH-jms-weblogic</module>
@@ -30,9 +36,6 @@
             <modules>
                 <module>Domibus-MSH-weblogic</module>
             </modules>
-            <properties>
-                <com.oracle.weblogic.version>14.1.2.0</com.oracle.weblogic.version>
-            </properties>
         </profile>
         <profile>
             <id>weblogic-ecas</id>
@@ -42,9 +45,6 @@
             <modules>
                 <module>Domibus-MSH-weblogic-eu-login</module>
             </modules>
-            <properties>
-                <com.oracle.weblogic.version>14.1.2.0</com.oracle.weblogic.version>
-            </properties>
         </profile>
     </profiles>
 </project>

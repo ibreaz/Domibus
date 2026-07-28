@@ -711,39 +711,33 @@ public abstract class CachingPModeProvider extends PModeProvider {
         return null;
     }
 
-    public List<Process> findMatchingProcesses(String initiatorPartyId, String responderPartyId, String testService) {
-        Party initiatorParty = getInitiatorParty(initiatorPartyId);
+    public List<Process> findMatchingProcesses(ProcessingType processingType, String senderPartyId, String receiverPartyId, String testService) {
+        Party senderParty = senderPartyId == null ? null : getPartyByIdentifier(senderPartyId);
+        Party receiverParty = receiverPartyId == null ? null : getPartyByIdentifier(receiverPartyId);
+        if (senderPartyId != null && senderParty == null) {
+            throw new ConfigurationException("No matching party found with identifier: " + senderPartyId);
+        }
+        if (receiverPartyId != null && receiverParty == null) {
+            throw new ConfigurationException("No matching party found with identifier: " + receiverPartyId);
+        }
 
-        Party responderParty = getResponderParty(responderPartyId);
+        Party initiatorParty = processingType == ProcessingType.PULL ? receiverParty : senderParty;
+        Party responderParty = processingType == ProcessingType.PULL ? senderParty : receiverParty;
 
         List<Process> processes = doGetConfiguration().getBusinessProcesses().getProcesses();
         return processes.stream()
-                .filter(process -> matchesSenderReceiverAndService(testService, initiatorParty, responderParty, process))
+                .filter(process -> getProcessingType(process) == processingType)
+                .filter(process -> matchesService(process, testService))
+                .filter(process -> matchesInitiatorAndResponder(process, initiatorParty, responderParty))
                 .collect(Collectors.toList());
     }
 
-    private Party getInitiatorParty(String initiatorPartyId) {
-        Party initiatorParty = getPartyByIdentifier(initiatorPartyId);
-        if (initiatorParty == null) {
-            throw new ConfigurationException("No matching party found with identifier: " + initiatorPartyId);
-        }
-        return initiatorParty;
+    private boolean matchesService(Process process, String serviceValue) {
+        return process.getLegs().stream().anyMatch(legConfiguration -> equalsIgnoreCase(legConfiguration.getService().getValue(), serviceValue));
     }
 
-    private Party getResponderParty(String responderPartyId) {
-        Party responderParty = null;
-        if (responderPartyId != null) {
-            responderParty = getPartyByIdentifier(responderPartyId);
-            if (responderParty == null) {
-                throw new ConfigurationException("No matching party found with identifier: " + responderPartyId);
-            }
-        }
-        return responderParty;
-    }
-
-    private boolean matchesSenderReceiverAndService(String testService, Party initiatorParty, Party responderParty, Process process) {
-        return process.getLegs().stream().anyMatch(legConfiguration -> equalsIgnoreCase(legConfiguration.getService().getValue(), testService))
-                && process.getInitiatorParties().stream().anyMatch(party -> equalsIgnoreCase(party.getName(), initiatorParty.getName()))
+    private boolean matchesInitiatorAndResponder(Process process, Party initiatorParty, Party responderParty) {
+        return (initiatorParty == null || process.getInitiatorParties().stream().anyMatch(party -> equalsIgnoreCase(party.getName(), initiatorParty.getName())))
                 && (responderParty == null || process.getResponderParties().stream().anyMatch(party -> equalsIgnoreCase(party.getName(), responderParty.getName())));
     }
 

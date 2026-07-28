@@ -204,7 +204,7 @@ public class PullProcessValidator {
         PullProcessStatus status = ONE_MATCHING_PROCESS;
 
         if (allowDynamicInitiatorInPullProcess()) {
-            LOG.debug("There is no need for a verification of the number of initiators because the property that allows dynamic initiator in pull process is enabled");
+            LOG.trace("There is no need for a verification of the number of initiators because the property that allows dynamic initiator in pull process is enabled");
             return status;
         }
 

@@ -12,7 +12,7 @@ import {PropertiesService, PropertyModel} from '../../properties/support/propert
 @Injectable()
 export class ConnectionsMonitorService {
 
-  static readonly ALL_PARTIES_URL: string = 'rest/internal/admin/party/list?pageSize=0';
+  static readonly ALL_PARTIES_URL: string = 'rest/internal/admin/party/list?pageSize=0'; // pageSize=0 to get all parties
 
   static readonly TESTING_URL: string = 'rest/internal/admin/testing';
   static readonly TESTING_PARTIES_URL: string = ConnectionsMonitorService.TESTING_URL + '/parties';
@@ -31,8 +31,10 @@ export class ConnectionsMonitorService {
       return [];
     }
 
-    let parties = await this.http.get<any[]>(ConnectionsMonitorService.TESTING_PARTIES_URL).toPromise();
+    let pushParties = await this.http.get<any[]>(ConnectionsMonitorService.TESTING_PARTIES_URL).toPromise();
+    let pullParties = await this.http.get<any[]>(ConnectionsMonitorService.TESTING_PARTIES_URL + '?processingType=PULL').toPromise();
 
+    let parties = [...pushParties, ...pullParties].filter((value, index, self) => self.indexOf(value) === index); // remove duplicates
     if (!parties || !parties.length) {
       const error = 'Could not find testable parties. Please check the Pmode. Could it be that you are missing a leg configuration with AS4 test service and action?';
       this.alertService.error(error);
@@ -47,7 +49,7 @@ export class ConnectionsMonitorService {
           let cmEntry: ConnectionMonitorEntry = new ConnectionMonitorEntry();
           let partyId1 = partyId.partyId;
           cmEntry.partyId = partyId1;
-          cmEntry.partyName = party.name + '(' + partyId1 + ')';
+          cmEntry.partyName = party.name;
           Object.assign(cmEntry, monitors[partyId1]);
           result.push(cmEntry);
         })
@@ -76,8 +78,8 @@ export class ConnectionsMonitorService {
     return this.http.get<PartyResponseRo>(ConnectionsMonitorService.TESTING_SENDER_URL).toPromise();
   }
 
-  async sendTestMessage(receiverPartyId: string, senderPartyId: String) {
-    const payload = {sender: senderPartyId, receiver: receiverPartyId};
+  async sendTestMessage(receiverPartyId: string, senderPartyId: string, processingType: string) {
+    const payload = {sender: senderPartyId, receiver: receiverPartyId, processingType};
     return await this.http.post<string>(ConnectionsMonitorService.TESTING_URL, payload).toPromise();
   }
 
@@ -128,11 +130,15 @@ export class ConnectionsMonitorService {
 
   private async setStateForAll(propName: string, enabled: boolean, list: ConnectionMonitorEntry[], senderPartyId: string) {
     let prop: PropertyModel = await this.propertiesService.getProperty(propName);
+    const otherSenderValues = (prop.value || '')
+      .split(',')
+      .map(value => value.trim())
+      .filter(value => value && value.split('>')[0] !== senderPartyId);
+
     if (enabled) {
-      prop.value = list.map(el => senderPartyId + '>' + el.partyId).join(',');
-    } else {
-      prop.value = '';
+      otherSenderValues.push(...list.map(el => senderPartyId + '>' + el.partyId));
     }
+    prop.value = otherSenderValues.join(',');
     await this.propertiesService.updateProperty(prop);
   }
 
@@ -153,6 +159,8 @@ export class ConnectionMonitorEntry {
   partyId: string;
   partyName?: string;
   testable: boolean;
+  testableWithPUSH: boolean;
+  testableWithPULL: boolean;
   monitored: boolean;
   alertable: boolean;
   deleteHistory: boolean;

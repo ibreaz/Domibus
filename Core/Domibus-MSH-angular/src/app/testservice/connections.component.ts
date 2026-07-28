@@ -38,18 +38,23 @@ export class ConnectionsComponent extends mix(BaseListComponent).with(ClientPage
   implements OnInit, AfterViewInit, AfterViewChecked {
 
   @ViewChild('rowActions') rowActions: TemplateRef<any>;
-  @ViewChild('monitorStatus') monitorStatusTemplate: TemplateRef<any>;
-  @ViewChild('monitorStatusHeader') monitorStatusHeaderTemplate: TemplateRef<any>;
-  @ViewChild('alertableStatus') alertableStatusTemplate: TemplateRef<any>;
-  @ViewChild('alertableStatusHeader') alertableStatusHeaderTemplate: TemplateRef<any>;
-  @ViewChild('deleteOldStatus') deleteOldStatusTemplate: TemplateRef<any>;
-  @ViewChild('deleteOldStatusHeader') deleteOldStatusHeaderTemplate: TemplateRef<any>;
+  @ViewChild('partyCellTemplate') partyCellTemplate: TemplateRef<any>;
+  @ViewChild('operationalSettings') operationalSettingsTemplate: TemplateRef<any>;
+  @ViewChild('operationalSettingsDialog') operationalSettingsDialogTemplate: TemplateRef<any>;
+  @ViewChild('globalMonitoringSettingsDialog') globalMonitoringSettingsDialogTemplate: TemplateRef<any>;
   @ViewChild('connectionStatus') connectionStatusTemplate: TemplateRef<any>;
   allMonitored: boolean;
   allAllertable: boolean;
   allDeleteHistory: boolean;
+  pushTestableResponderCount = 0;
+  monitoredResponderCount = 0;
+  alertableResponderCount = 0;
+  deleteHistoryResponderCount = 0;
   currentSenderPartyId: any;
   sender: PartyResponseRo;
+  allRows: ConnectionMonitorEntry[] = [];
+  responderPartyFilter = '';
+  selectedOperationalSettingsRow: ConnectionMonitorEntry;
 
   constructor(private applicationService: ApplicationContextService, private connectionsMonitorService: ConnectionsMonitorService,
               private alertService: AlertService, private changeDetector: ChangeDetectorRef,
@@ -79,27 +84,66 @@ export class ConnectionsComponent extends mix(BaseListComponent).with(ClientPage
   private async getDataAndSetResults() {
     let rows: ConnectionMonitorEntry[] = await this.connectionsMonitorService.getMonitors(this.currentSenderPartyId);
     rows.forEach(entry => {
-      entry.senderPartyName = this.sender.name + '(' + this.currentSenderPartyId + ')';
+      entry.senderPartyName = this.sender.name;
       entry.senderPartyId = this.currentSenderPartyId;
     });
-    super.rows = rows;
-    super.count = this.rows.length;
+    this.allRows = rows;
+    if (this.allRows.length <= 5) {
+      this.responderPartyFilter = '';
+    }
+    this.applyResponderPartyFilter();
 
     this.refreshAllMonitored();
     this.refreshAllAlertable();
     this.refreshAllDeleteOld();
   }
 
+  onResponderPartyFilterChange(value: string) {
+    this.responderPartyFilter = value;
+    this.applyResponderPartyFilter();
+    this.refreshAllMonitored();
+    this.refreshAllAlertable();
+    this.refreshAllDeleteOld();
+  }
+
+  clearResponderPartyFilter() {
+    this.onResponderPartyFilterChange('');
+  }
+
+  private applyResponderPartyFilter() {
+    const filterValue = (this.responderPartyFilter || '').trim().toLowerCase();
+    const filteredRows = filterValue
+      ? this.allRows.filter(entry =>
+        (entry.partyName || '').toLowerCase().includes(filterValue)
+        || (entry.partyId || '').toLowerCase().includes(filterValue))
+      : this.allRows;
+
+    super.rows = [...filteredRows];
+    super.count = filteredRows.length;
+    this.offset = 0;
+  }
+
   private refreshAllMonitored() {
-    this.allMonitored = this.rows.filter(el => el.testable).every(el => el.monitored);
+    const pushTestableRows = this.getPushTestableRows();
+    this.pushTestableResponderCount = pushTestableRows.length;
+    this.monitoredResponderCount = pushTestableRows.filter(el => el.monitored).length;
+    this.allMonitored = this.pushTestableResponderCount > 0 && this.monitoredResponderCount === this.pushTestableResponderCount;
   }
 
   private refreshAllAlertable() {
-    this.allAllertable = this.rows.filter(el => el.testable).every(el => el.alertable);
+    const pushTestableRows = this.getPushTestableRows();
+    this.alertableResponderCount = pushTestableRows.filter(el => el.alertable).length;
+    this.allAllertable = pushTestableRows.length > 0 && this.alertableResponderCount === pushTestableRows.length;
   }
 
   private refreshAllDeleteOld() {
-    this.allDeleteHistory = this.rows.filter(el => el.testable).every(el => el.deleteHistory);
+    const pushTestableRows = this.getPushTestableRows();
+    this.deleteHistoryResponderCount = pushTestableRows.filter(el => el.deleteHistory).length;
+    this.allDeleteHistory = pushTestableRows.length > 0 && this.deleteHistoryResponderCount === pushTestableRows.length;
+  }
+
+  private getPushTestableRows(): ConnectionMonitorEntry[] {
+    return this.allRows.filter(row => row.testableWithPUSH);
   }
 
   private initColumns() {
@@ -107,37 +151,24 @@ export class ConnectionsComponent extends mix(BaseListComponent).with(ClientPage
       {
         name: 'Sender Party',
         prop: 'senderPartyName',
-        width: 10
+        secondProp: 'senderPartyId',
+        width: 10,
+        cellTemplate: this.partyCellTemplate,
+        sortable: true
       },
       {
         name: 'Responder Party',
         prop: 'partyName',
-        width: 10
+        secondProp: 'partyId',
+        width: 10,
+        cellTemplate: this.partyCellTemplate,
+        sortable: true
       },
       {
-        cellTemplate: this.monitorStatusTemplate,
-        headerTemplate: this.monitorStatusHeaderTemplate,
-        name: 'Monitoring',
-        prop: 'monitorStatus',
-        width: 20,
-        canAutoResize: true,
-        sortable: false
-      },
-      {
-        cellTemplate: this.alertableStatusTemplate,
-        headerTemplate: this.alertableStatusHeaderTemplate,
-        name: 'Alert on Fail',
-        prop: 'alertableStatus',
-        width: 20,
-        canAutoResize: true,
-        sortable: false
-      },
-      {
-        cellTemplate: this.deleteOldStatusTemplate,
-        headerTemplate: this.deleteOldStatusHeaderTemplate,
-        name: 'Delete Old',
-        prop: 'deleteOldStatus',
-        width: 20,
+        cellTemplate: this.operationalSettingsTemplate,
+        name: 'Monitoring Settings',
+        prop: 'operationalSettings',
+        width: 45,
         canAutoResize: true,
         sortable: false
       },
@@ -213,10 +244,10 @@ export class ConnectionsComponent extends mix(BaseListComponent).with(ClientPage
     }
   }
 
-  async sendTestMessage(row: ConnectionMonitorEntry) {
+  async sendTestMessage(row: ConnectionMonitorEntry, processingType: string) {
     row.status = 'PENDING';
     try {
-      await this.connectionsMonitorService.sendTestMessage(row.partyId, row.senderPartyId);
+      await this.connectionsMonitorService.sendTestMessage(row.partyId, row.senderPartyId, processingType);
     } catch (ex) {
       row.status = 'BROKEN';
       row.error = ex.error;
@@ -239,10 +270,30 @@ export class ConnectionsComponent extends mix(BaseListComponent).with(ClientPage
     this.dialogsService.open(ConnectionDetailsComponent, {
       data: {
         senderPartyId: row.senderPartyId,
-        partyId: row.partyId
+        partyId: row.partyId,
+        testableWithPUSH: row.testableWithPUSH,
+        testableWithPULL: row.testableWithPULL
       }
     }).afterClosed().subscribe(result => {
       this.refreshMonitor(row);
+    });
+  }
+
+  openOperationalSettings(row: ConnectionMonitorEntry) {
+    this.selectedOperationalSettingsRow = row;
+    this.dialogsService.open(this.operationalSettingsDialogTemplate, {
+      autoFocus: false,
+      width: '420px'
+    });
+  }
+
+  openGlobalMonitoringSettings() {
+    this.refreshAllMonitored();
+    this.refreshAllAlertable();
+    this.refreshAllDeleteOld();
+    this.dialogsService.open(this.globalMonitoringSettingsDialogTemplate, {
+      autoFocus: false,
+      width: '420px'
     });
   }
 
@@ -261,17 +312,20 @@ export class ConnectionsComponent extends mix(BaseListComponent).with(ClientPage
     let newState = this.allMonitored;
     let newStateText = `${(newState ? 'enabled' : 'disabled')}`;
 
-    let active: ConnectionMonitorEntry[] = this.rows.filter(row => row.testable);
+    let active: ConnectionMonitorEntry[] = this.getPushTestableRows();
     active.forEach(row => {
       row['originalMonitored'] = row.monitored;
       row.monitored = newState;
     });
+    this.refreshAllMonitored();
     try {
       await this.connectionsMonitorService.setMonitorStateForAll(this.currentSenderPartyId, active, newState);
       this.alertService.success(`Monitoring ${newStateText} for all parties`);
     } catch (err) {
       active.forEach(row => row.monitored = row['originalMonitored']);
       this.alertService.exception(`Monitoring could not be ${newStateText} for all parties`, err);
+    } finally {
+      this.refreshAllMonitored();
     }
   }
 
@@ -279,17 +333,20 @@ export class ConnectionsComponent extends mix(BaseListComponent).with(ClientPage
     let newState = this.allAllertable;
     let newStateText = `${(newState ? 'enabled' : 'disabled')}`;
 
-    let active: ConnectionMonitorEntry[] = this.rows.filter(row => row.testable);
+    let active: ConnectionMonitorEntry[] = this.getPushTestableRows();
     active.forEach(row => {
       row['originalAlertable'] = row.alertable;
       row.alertable = newState;
     });
+    this.refreshAllAlertable();
     try {
       await this.connectionsMonitorService.setAlertableStateForAll(this.currentSenderPartyId, active, newState);
       this.alertService.success(`Alert generation ${newStateText} for all parties`);
     } catch (err) {
       active.forEach(row => row.alertable = row['originalAlertable']);
       this.alertService.exception(`Alert generation could not be ${newStateText} for all parties`, err);
+    } finally {
+      this.refreshAllAlertable();
     }
   }
 
@@ -297,17 +354,20 @@ export class ConnectionsComponent extends mix(BaseListComponent).with(ClientPage
     let newState = this.allDeleteHistory;
     let newStateText = `${(newState ? 'enabled' : 'disabled')}`;
 
-    let active: ConnectionMonitorEntry[] = this.rows.filter(row => row.testable);
+    let active: ConnectionMonitorEntry[] = this.getPushTestableRows();
     active.forEach(row => {
       row['originalDeleteOld'] = row.deleteHistory;
       row.deleteHistory = newState;
     });
+    this.refreshAllDeleteOld();
     try {
       await this.connectionsMonitorService.setDeleteHistoryStateForAll(this.currentSenderPartyId, active, newState);
       this.alertService.success(`Delete history ${newStateText} for all parties`);
     } catch (err) {
       active.forEach(row => row.deleteHistory = row['originalDeleteOld']);
       this.alertService.exception(`Delete history could not be ${newStateText} for all parties`, err);
+    } finally {
+      this.refreshAllDeleteOld();
     }
   }
 
@@ -326,8 +386,8 @@ export class ConnectionsComponent extends mix(BaseListComponent).with(ClientPage
     }
   }
 
-  anyTestable() {
-    return this.rows.some(el => el.testable);
+  anyPushTestable() {
+    return this.allRows.some(el => el.testableWithPUSH);
   }
 
   canSendPullRequests() {

@@ -196,7 +196,6 @@ export class CurrentPModeComponent implements OnInit, DirtyOperations {
     this.dialogsService.open(PmodeUploadComponent, {
       data: {pModeContents: this.pModeContents}
     }).afterClosed().subscribe(result => {
-      this.pModeContentsDirty = false;
       if (result && result.done) {
         this.getCurrentEntry();
       }

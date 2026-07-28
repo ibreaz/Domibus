@@ -44,6 +44,7 @@ public class DynamicDiscoveryClientPropertyChangeListener implements DomibusProp
                 || StringUtils.equalsIgnoreCase(propertyName, DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_SERVER_URL)
                 || StringUtils.equalsIgnoreCase(propertyName, DOMIBUS_DYNAMICDISCOVERY_CLIENT_JWT_AUTHORIZATION_MTLS_ACTIVE)
                 || StringUtils.equalsIgnoreCase(propertyName, DOMIBUS_DYNAMICDISCOVERY_CLIENT_WILDCARD_DOCUMENT_SCHEMES)
+                || StringUtils.startsWithIgnoreCase(propertyName, DOMIBUS_DYNAMICDISCOVERY_HTTP_CLIENT_PREFIX)
                 ;
     }
 

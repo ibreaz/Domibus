@@ -14,6 +14,7 @@ import java.util.Date;
         @NamedQuery(name = "PullRequest.count", query = "select count(uuid) from PullRequest"),
         @NamedQuery(name = "PullRequest.delete", query = "delete from PullRequest pr where pr.uuid= :UUID"),
     @NamedQuery(name = "PullRequest.deleteOlderThan", query = "delete from PullRequest pr where pr.creationTime < :creationTime"),
+    @NamedQuery(name = "PullRequest.countOlderThanByNodeId", query = "select pr.nodeId, count(pr.uuid) from PullRequest pr where pr.creationTime < :creationTime group by pr.nodeId"),
 })
 public class PullRequest {
 

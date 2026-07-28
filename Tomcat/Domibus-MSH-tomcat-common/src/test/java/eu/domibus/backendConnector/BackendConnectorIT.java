@@ -115,9 +115,6 @@ public class BackendConnectorIT extends DeleteMessageAbstractIT {
             UserMessageLog res = userMessageLogDao.findByMessageId(el.getMessageId(), el.getMshRole());
             userMessageLogDao.deleteMessageLogs(Arrays.asList(res.getEntityId()));
         });
-        setValueInDomibusPropertySource("default." + TEST_WSPLUGIN_DOMAIN_ENABLED, "false");
-        setValueInDomibusPropertySource("default." + TEST_FSPLUGIN_DOMAIN_ENABLED, "false");
-        domibusLocalCacheService.clearCache(DomibusLocalCacheService.DOMIBUS_PROPERTY_CACHE);
         routingService.invalidateBackendFiltersCache();
     }
 

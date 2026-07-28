@@ -5,6 +5,10 @@ import eu.domibus.api.jms.JMSManager;
 import eu.domibus.api.jms.JMSMessageBuilder;
 import eu.domibus.api.messaging.MessageNotFoundException;
 import eu.domibus.api.model.*;
+import eu.domibus.api.multitenancy.Domain;
+import eu.domibus.api.multitenancy.DomainService;
+import eu.domibus.api.multitenancy.DomibusTaskExecutor;
+import eu.domibus.api.multitenancy.ExecutorWaitPolicy;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.api.util.DateUtil;
@@ -40,7 +44,9 @@ import jakarta.jms.Queue;
 import jakarta.xml.soap.SOAPMessage;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.time.ZoneOffset;
 
@@ -114,6 +120,12 @@ public class PullMessageServiceImpl implements PullMessageService {
 
     @Autowired
     private DomibusPropertyProvider domibusPropertyProvider;
+
+    @Autowired
+    private DomainService domainService;
+
+    @Autowired
+    private DomibusTaskExecutor domainTaskExecutor;
 
     /**
      * {@inheritDoc}
@@ -572,15 +584,31 @@ public class PullMessageServiceImpl implements PullMessageService {
     }
 
     @Override
-    @Transactional
     public void cleanupStalePullRequests() {
+        Runnable cleanupTask = this::cleanupStalePullRequestsForCurrentDomain;
+        if (domibusPropertyProvider.isSingleTenantAware()) {
+            LOG.debug("Cleaning stale pull requests in single tenancy mode");
+            cleanupTask.run();
+            return;
+        }
+
+        List<Domain> domains = domainService.getDomains();
+        LOG.debug("Cleaning stale pull requests for domains [{}]", domains);
+        for (Domain domain : domains) {
+            domainTaskExecutor.submit(cleanupTask, domain, ExecutorWaitPolicy.WAIT, 3L, TimeUnit.MINUTES);
+        }
+    }
+
+    private void cleanupStalePullRequestsForCurrentDomain() {
         final int expirationThresholdInMinutes = domibusPropertyProvider.getIntegerProperty(DOMIBUS_PULL_REQUEST_RETENTION_EXPIRATION);
         LOG.debug("Using pull request retention expiration threshold in minutes [{}]", expirationThresholdInMinutes);
 
         Date expirationCutoff = DateUtils.addMinutes(new Date(), -expirationThresholdInMinutes);
 
+        Map<Integer, Long> staleRequestCountByCreatorNodeId = pullRequestDao.getStalePullRequestCountByNodeId(expirationCutoff);
         int deletedCount = pullRequestDao.deletePullRequestsOlderThan(expirationCutoff);
-        LOG.info("Deleted [{}] stale pull requests older than [{}]", deletedCount, expirationCutoff);
+        LOG.info("Deleted [{}] stale pull requests older than [{}] on cleanup node [{}]; stale requests by creator node [{}]",
+            deletedCount, expirationCutoff, clusterNodeIdentifierService.getNodeId(), staleRequestCountByCreatorNodeId);
     }
 
     /**

@@ -207,6 +207,10 @@ public class MessageExchangeServiceImpl implements MessageExchangeService, PullR
         for (Process pullProcess : validPullProcesses) {
             totalPullRequests += initiateSendPullRequestForProcessAndMpc(mpc, initiator, pullProcess);
         }
+        if (LOG.isDebugEnabled()) {
+            LOG.debug("Initiated [{}] pull requests for initiator [{}] for [{}] valid pull processes: [{}]",
+                    totalPullRequests, initiator.getName(), validPullProcesses.size(), validPullProcesses.stream().map(Process::getName).collect(Collectors.joining(", ")));
+        }
         return totalPullRequests;
     }
 

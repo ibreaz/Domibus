@@ -229,6 +229,17 @@
                 <leg name="c2t_IE3N11_PULL"/>
             </legs>
         </process>
+        <process name="pullTestC2TProcess" initiatorRole="traderRole" responderRole="customsRole" agreement="agreementV1.0" mep="oneway" binding="pull">
+            <initiatorParties>
+                <initiatorParty name="BE00000001"/>
+            </initiatorParties>
+            <responderParties>
+                <responderParty name="sti-taxud"/>
+            </responderParties>
+            <legs>
+                <leg name="testServiceCase"/>
+            </legs>
+        </process>
     </businessProcesses>
     <mpcs>
         <mpc name="MPC_eu_ics2_c2t" retention_downloaded="150" retention_undownloaded="150" retention_sent="150" default="true" enabled="true" qualifiedName="urn:fdc:ec.europa.eu:2019:eu_ics2_c2t"/>

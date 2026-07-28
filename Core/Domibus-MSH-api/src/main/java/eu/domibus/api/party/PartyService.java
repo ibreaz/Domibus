@@ -36,11 +36,18 @@ public interface PartyService {
                            int pageSize);
 
     /**
-     * Returns the list of Party Ids that can be the destination of test messages
+     * Returns the list of Party Ids that can be the destination of test messages (PUSH processing type)
      *
      * @return List of Party names
      */
     List<String> findPushToPartyNamesForTest();
+
+    /**
+     * Returns the list of Party Ids that can be the destination of test messages (PULL processing type)
+     *
+     * @return List of Party names
+     */
+    List<String> findPullToPartyNamesForTest();
 
     /**
      * Returns the list of Party Ids that can be the source of test messages

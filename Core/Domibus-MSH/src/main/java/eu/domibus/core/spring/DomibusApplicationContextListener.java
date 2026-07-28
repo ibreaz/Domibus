@@ -15,6 +15,7 @@ import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.core.earchive.storage.EArchiveFileStorageProvider;
 import eu.domibus.core.ebms3.receiver.MSHWebserviceConfiguration;
 import eu.domibus.core.jms.MessageListenerContainerInitializer;
+import eu.domibus.core.message.pull.PullMessageService;
 import eu.domibus.core.message.dictionary.StaticDictionaryService;
 import eu.domibus.core.metrics.JmsQueueCountSetScheduler;
 import eu.domibus.core.payload.persistence.PayloadPersistence;
@@ -96,6 +97,8 @@ public class DomibusApplicationContextListener {
 
     private final ClusterNodeIdentifierService clusterNodeIdentifierService;
 
+    private final PullMessageService pullMessageService;
+
     protected Endpoint mshEndpoint;
 
     protected PModeInitializer pModeInitializer;
@@ -121,6 +124,7 @@ public class DomibusApplicationContextListener {
                                              PluginInitializerProvider pluginInitializerProvider,
                                              @Qualifier(MSHWebserviceConfiguration.MSH_BEAN_NAME) Endpoint mshEndpoint,
                                              ClusterNodeIdentifierService clusterNodeIdentifierService,
+                                             PullMessageService pullMessageService,
                                              PModeInitializer pModeInitializer) {
         this.encryptionService = encryptionService;
         this.backendFilterInitializerService = backendFilterInitializerService;
@@ -142,6 +146,7 @@ public class DomibusApplicationContextListener {
         this.eArchiveFileStorageProvider = eArchiveFileStorageProvider;
         this.pluginInitializerProvider = pluginInitializerProvider;
         this.clusterNodeIdentifierService = clusterNodeIdentifierService;
+        this.pullMessageService = pullMessageService;
         this.mshEndpoint = mshEndpoint;
         this.pModeInitializer = pModeInitializer;
     }
@@ -193,6 +198,7 @@ public class DomibusApplicationContextListener {
 
         messageDictionaryService.createStaticDictionaryEntries();
         encryptionService.initEncryption();
+        pullMessageService.cleanupStalePullRequests();
 
         backendFilterInitializerService.updateMessageFilters();
 

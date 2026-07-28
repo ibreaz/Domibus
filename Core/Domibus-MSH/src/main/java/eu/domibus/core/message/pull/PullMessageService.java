@@ -168,4 +168,9 @@ public interface PullMessageService {
      */
     void addMpcToFrequencyHelper(List<eu.domibus.common.model.configuration.Process> processes);
 
+    /**
+     * Delete stale persisted pull requests during synchronized startup.
+     */
+    void cleanupStalePullRequests();
+
 }

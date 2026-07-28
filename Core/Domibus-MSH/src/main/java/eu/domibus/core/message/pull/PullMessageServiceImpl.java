@@ -1,9 +1,11 @@
 package eu.domibus.core.message.pull;
 
+import eu.domibus.api.cluster.ClusterNodeIdentifierService;
 import eu.domibus.api.jms.JMSManager;
 import eu.domibus.api.jms.JMSMessageBuilder;
 import eu.domibus.api.messaging.MessageNotFoundException;
 import eu.domibus.api.model.*;
+import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.common.ErrorCode;
@@ -27,6 +29,7 @@ import eu.domibus.core.scheduler.ReprogrammableService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
+import org.apache.commons.lang3.time.DateUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
@@ -41,6 +44,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PULL_REQUEST_RETENTION_EXPIRATION;
 import static eu.domibus.core.message.pull.PullContext.PMODE_KEY;
 import static eu.domibus.core.message.pull.PullContext.PULL_REQUEST_ID;
 import static eu.domibus.jms.spi.InternalJMSConstants.PULL_MESSAGE_QUEUE;
@@ -104,6 +108,12 @@ public class PullMessageServiceImpl implements PullMessageService {
 
     @Autowired
     private ErrorLogService errorLogService;
+
+    @Autowired
+    private ClusterNodeIdentifierService clusterNodeIdentifierService;
+
+    @Autowired
+    private DomibusPropertyProvider domibusPropertyProvider;
 
     /**
      * {@inheritDoc}
@@ -440,9 +450,9 @@ public class PullMessageServiceImpl implements PullMessageService {
             messagingLockDao.save(lock);
             errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0004,
                     String.format("[resetWaitingForReceiptPullMessages]: Message has no more attempt or is expired. Send Attempts: [%d]; Send Attempts max: [%d]. Staled [%s]",
-                    lock.getSendAttempts(),
-                    lock.getSendAttemptsMax(),
-                    DateUtil.DEFAULT_FORMATTER.withZone(ZoneOffset.UTC).format(lock.getStaled().toInstant())),
+                            lock.getSendAttempts(),
+                            lock.getSendAttemptsMax(),
+                            DateUtil.DEFAULT_FORMATTER.withZone(ZoneOffset.UTC).format(lock.getStaled().toInstant())),
                     MSHRole.SENDING,
                     userMessageLog.getUserMessage());
 
@@ -514,6 +524,8 @@ public class PullMessageServiceImpl implements PullMessageService {
         String uuid = messageIdGenerator.generatePullRequestId();
         pullRequest.setUuid(uuid);
         pullRequest.setMpc(legConfiguration.getDefaultMpc().getQualifiedName());
+        pullRequest.setCreationTime(new Date());
+        pullRequest.setNodeId(clusterNodeIdentifierService.getNodeId());
         LOG.trace("Sending pull request with UUID:[{}], MPC:[{}]", pullRequest.getUuid(), pullRequest.getMpc());
         pullRequestDao.savePullRequest(pullRequest);
         jmsManager.sendMapMessageToQueue(JMSMessageBuilder.create()
@@ -557,6 +569,18 @@ public class PullMessageServiceImpl implements PullMessageService {
                 .flatMap(pullProcess -> pullProcess.getLegs().stream().map(leg -> leg.getDefaultMpc().getName()))
                 .collect(Collectors.toSet());
         pullFrequencyHelper.setMpcNames(mpcNames);
+    }
+
+    @Override
+    @Transactional
+    public void cleanupStalePullRequests() {
+        final int expirationThresholdInMinutes = domibusPropertyProvider.getIntegerProperty(DOMIBUS_PULL_REQUEST_RETENTION_EXPIRATION);
+        LOG.debug("Using pull request retention expiration threshold in minutes [{}]", expirationThresholdInMinutes);
+
+        Date expirationCutoff = DateUtils.addMinutes(new Date(), -expirationThresholdInMinutes);
+
+        int deletedCount = pullRequestDao.deletePullRequestsOlderThan(expirationCutoff);
+        LOG.info("Deleted [{}] stale pull requests older than [{}]", deletedCount, expirationCutoff);
     }
 
     /**

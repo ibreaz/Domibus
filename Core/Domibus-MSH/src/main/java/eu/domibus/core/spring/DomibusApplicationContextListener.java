@@ -198,7 +198,11 @@ public class DomibusApplicationContextListener {
 
         messageDictionaryService.createStaticDictionaryEntries();
         encryptionService.initEncryption();
-        pullMessageService.cleanupStalePullRequests();
+        // The service applies the required per-domain context; scheduling its coordinator avoids delaying startup for all tenant cleanups.
+        domainTaskExecutor.submitCallable(() -> {
+                pullMessageService.cleanupStalePullRequests();
+                return null;
+            }, null, null, ExecutorWaitPolicy.NO_WAIT, null, null);
 
         backendFilterInitializerService.updateMessageFilters();
 

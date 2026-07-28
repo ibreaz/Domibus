@@ -44,7 +44,6 @@ public class PullRequestDao {
         return query.getSingleResult();
     }
 
-    @Transactional(propagation = Propagation.REQUIRED)
     public Map<Integer, Long> getStalePullRequestCountByNodeId(Date creationTime) {
         TypedQuery<Object[]> query = em.createNamedQuery("PullRequest.countOlderThanByNodeId", Object[].class);
         query.setParameter("creationTime", creationTime);

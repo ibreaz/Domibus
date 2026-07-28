@@ -606,6 +606,11 @@ public class PullMessageServiceImpl implements PullMessageService {
         Date expirationCutoff = DateUtils.addMinutes(new Date(), -expirationThresholdInMinutes);
 
         Map<Integer, Long> staleRequestCountByCreatorNodeId = pullRequestDao.getStalePullRequestCountByNodeId(expirationCutoff);
+        if (staleRequestCountByCreatorNodeId.isEmpty()) {
+            LOG.debug("No stale pull requests found older than [{}]", expirationCutoff);
+            return;
+        }
+
         int deletedCount = pullRequestDao.deletePullRequestsOlderThan(expirationCutoff);
         LOG.info("Deleted [{}] stale pull requests older than [{}] on cleanup node [{}]; stale requests by creator node [{}]",
             deletedCount, expirationCutoff, clusterNodeIdentifierService.getNodeId(), staleRequestCountByCreatorNodeId);

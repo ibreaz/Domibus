@@ -106,6 +106,9 @@ public abstract class AbstractDynamicDiscoveryService implements DynamicDiscover
     protected DomibusHttpRoutePlanner domibusHttpRoutePlanner;
 
     @Autowired
+    protected DynamicDiscoveryHttpClientConfigurer dynamicDiscoveryHttpClientConfigurer;
+
+    @Autowired
     private X509CertificateService x509CertificateService;
 
     @Autowired
@@ -356,7 +359,8 @@ public abstract class AbstractDynamicDiscoveryService implements DynamicDiscover
             LOG.debug("Using JWT authorization url [{}]", authorizationUrl);
 
             // configure JWT authorization token fetcher
-            final JWTAuthorizationTokenFetcher.Builder jWTAuthorizationTokenFetcherBuilder = new JWTAuthorizationTokenFetcher.Builder()
+            final JWTAuthorizationTokenFetcher.Builder jWTAuthorizationTokenFetcherBuilder =
+                    dynamicDiscoveryHttpClientConfigurer.configure(new JWTAuthorizationTokenFetcher.Builder())
                     .clientId("clientId")
                     .scopes(scope);
 

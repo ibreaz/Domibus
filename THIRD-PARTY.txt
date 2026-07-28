@@ -1,5 +1,5 @@
 
-Lists of 245 third-party dependencies.
+Lists of 244 third-party dependencies.
      (Apache-2.0) ActiveMQ :: Broker (org.apache.activemq:activemq-broker:6.2.6 - http://activemq.apache.org/activemq-broker)
      (Apache-2.0) ActiveMQ :: Client (org.apache.activemq:activemq-client:6.2.6 - http://activemq.apache.org/activemq-client)
      (Apache-2.0) ActiveMQ :: Generic JMS Pool (org.apache.activemq:activemq-jms-pool:6.2.6 - http://activemq.apache.org/activemq-jms-pool)
@@ -83,7 +83,6 @@ Lists of 245 third-party dependencies.
      (Apache-2.0) (LGPL-2.1+) Cryptacular Library (org.cryptacular:cryptacular:1.2.7 - https://www.cryptacular.org)
      (BSD-3-Clause) dnsjava (dnsjava:dnsjava:3.6.5 - https://github.com/dnsjava/dnsjava)
      (BSD-2-Clause) dom4j (org.dom4j:dom4j:2.2.0 - http://dom4j.github.io/)
-     (LGPL-2.1+) dynamic-discovery-client (eu.europa.ec.dynamic-discovery:dynamic-discovery-client:3.4-20260728.100003-141 - no url defined)
      (EUPL-1.2) edelivery-vault-api (eu.europa.ec.edelivery.vault:edelivery-vault-api:2.1 - no url defined)
      (Apache-2.0) Ehcache (org.ehcache:ehcache:3.12.0 - http://ehcache.org)
      (Apache-2.0) error-prone annotations (com.google.errorprone:error_prone_annotations:2.47.0 - https://errorprone.info/error_prone_annotations)

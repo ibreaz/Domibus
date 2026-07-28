@@ -298,13 +298,6 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024 dnsjava.org (https://github.com/dnsjava/dnsjava), Brian Wellington, Ingo Bauersachs
 
-***eu.europa.ec.dynamic-discovery:dynamic-discovery-client:3.4-20260728.100003-141*** 
-- License: LGPL-2.1+
-- Url: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt
-- File: license/third-party-licenses/LGPL-2.1+.txt
-- Copyright:
-  - Copyright (c) 2024
-
 ***eu.europa.ec.edelivery.vault:edelivery-vault-api:2.1*** 
 - License: EUPL-1.2
 - Url: https://joinup.ec.europa.eu/collection/eupl/eupl-text-eupl-12

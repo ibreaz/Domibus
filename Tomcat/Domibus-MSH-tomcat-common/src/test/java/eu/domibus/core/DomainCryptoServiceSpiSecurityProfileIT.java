@@ -5,7 +5,6 @@ import eu.domibus.core.crypto.spi.DomainCryptoServiceSpi;
 import eu.domibus.core.crypto.spi.DomainSpi;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 
@@ -33,7 +32,6 @@ import java.security.KeyStoreException;
         "default.domibus.security.profile.rsa.key.private.sign.type=RSA",
         "default.domibus.security.profile.rsa.encryption.enabled=false"
 })
-    @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class DomainCryptoServiceSpiSecurityProfileIT extends AbstractTomcatTestIT {
 
     @Autowired

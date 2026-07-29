@@ -247,7 +247,7 @@ import java.util.Date;
                         "where uml.received <= :MINUTES_AGO_TIMESTAMP " +
                         "and (uml.restored is null or uml.restored <= :MINUTES_AGO_TIMESTAMP) " +
                         "and (uml.messageStatus = :SEND_ENQUEUED or uml.messageStatus = :WAITING_FOR_RETRY) " +
-                        "and uml.entityId < :MAX_ENTITY_ID"), // this is only a preventive measure, as WFR and SEND_ENQUEUED messages should not normally have the 'acknowledged' timestamp set
+                        "and uml.entityId < :MAX_ENTITY_ID"),
 })
 public class UserMessageLog extends AbstractNoGeneratedPkEntity implements Reprogrammable {
 

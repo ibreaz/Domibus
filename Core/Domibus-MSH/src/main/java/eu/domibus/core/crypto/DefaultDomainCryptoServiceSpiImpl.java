@@ -669,7 +669,7 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
                 if (storeValidator != null) {
                     storeValidator.accept(store);
                 }
-            } catch (CertificateException e) {
+            } catch (CertificateException | DomibusCertificateException e) {
                 LOG.error("Error validating store [{}]: {}", storeName, e.getMessage(), e);
             }
             merlinStoreSetter.accept(store);

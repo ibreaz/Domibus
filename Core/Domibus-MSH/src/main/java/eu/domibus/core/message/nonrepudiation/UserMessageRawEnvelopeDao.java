@@ -9,8 +9,10 @@ import eu.domibus.core.metrics.Timer;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.cxf.common.util.CollectionUtils;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.support.DataAccessUtils;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import javax.persistence.NoResultException;
 import javax.persistence.Query;
@@ -87,5 +89,12 @@ public class UserMessageRawEnvelopeDao extends BasicDao<UserMessageRaw> {
         int result = deleteQuery.executeUpdate();
         LOG.debug("deleteMessages result [{}]", result);
         return result;
+    }
+
+    @Transactional(noRollbackFor = DataIntegrityViolationException.class)
+    public void createNoRollback(UserMessageRaw entity) {
+        LOG.debug("Creating UserMessageRaw no rollback");
+        this.create(entity);
+        this.flush();
     }
 }

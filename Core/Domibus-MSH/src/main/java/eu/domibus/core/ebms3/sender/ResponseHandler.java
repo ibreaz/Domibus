@@ -23,6 +23,7 @@ import eu.domibus.core.message.signal.SignalMessageLogDefaultService;
 import eu.domibus.core.util.MessageUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -136,6 +137,9 @@ public class ResponseHandler {
         String rawXMLMessage = nonRepudiationService.extractRawXMLMessage(response);
         try {
             nonRepudiationService.saveSignalMessageRawEnvelope(rawXMLMessage, signalMessage.getEntityId());
+        } catch (DataIntegrityViolationException e) {
+            LOG.warn("Could not save the raw envelope for signal message [{}]. The error is ignored to allow the message to be acknowledged.", signalMessage.getSignalMessageId(), e);
+            nonRepudiationService.updateSignalMessageRawEnvelope(rawXMLMessage, signalMessage.getEntityId());
         } catch (Exception e) {
             LOG.warn("Could not save the raw envelope for signal message [{}]. The error is ignored to allow the message to be acknowledged.", signalMessage.getSignalMessageId(), e);
         }

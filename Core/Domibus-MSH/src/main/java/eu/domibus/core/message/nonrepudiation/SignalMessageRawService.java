@@ -6,6 +6,7 @@ import eu.domibus.api.model.SignalMessageRaw;
 import eu.domibus.core.message.signal.SignalMessageDao;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,7 +24,7 @@ public class SignalMessageRawService {
         this.signalMessageRawEnvelopeDao = signalMessageRawEnvelopeDao;
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = DataIntegrityViolationException.class)
     public void saveSignalMessageRawService(String rawXml, Long signalMessageId) {
         LOG.debug("saveSignalMessageRawService: [{}]", signalMessageId);
 
@@ -38,6 +39,7 @@ public class SignalMessageRawService {
         signalMessageRaw.setRawXML(rawXml);
         signalMessageRaw.setSignalMessage(signalMessage);
 
-        signalMessageRawEnvelopeDao.create(signalMessageRaw);
+        // we use createNoRollback to avoid rolling back the entire transaction in case of a duplicate insert (e.g. retry)
+        signalMessageRawEnvelopeDao.createNoRollback(signalMessageRaw);
     }
 }

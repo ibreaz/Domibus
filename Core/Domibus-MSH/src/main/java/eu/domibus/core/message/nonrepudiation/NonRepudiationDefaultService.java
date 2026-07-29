@@ -5,6 +5,7 @@ import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.messaging.MessageNotFoundException;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.RawEnvelopeDto;
+import eu.domibus.api.model.SignalMessageRaw;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.model.UserMessageRaw;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
@@ -21,6 +22,7 @@ import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.cxf.phase.PhaseInterceptorChain;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -70,7 +72,7 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
     protected SignalMessageRawService signalMessageRawService;
 
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional(noRollbackFor = DataIntegrityViolationException.class)
     public void saveUserMessageRawEnvelope(String rawXMLMessage, Long messageEntityId) {
         if (isNonRepudiationAuditDisabled()) {
             LOG.debug(NON_REPUDIATION_AUDIT_IS_DISABLED_SKIP_SAVING_NON_REPUDIATION_DATA);
@@ -81,7 +83,28 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
         UserMessageRaw rawEnvelopeLog = new UserMessageRaw();
         rawEnvelopeLog.setUserMessage(userMessageDao.findByReference(messageEntityId));
         rawEnvelopeLog.setRawXML(rawXMLMessage);
-        rawEnvelopeLogDao.create(rawEnvelopeLog);
+
+        // we use createNoRollback to avoid rolling back the entire transaction in case of a duplicate insert (e.g. retry)
+        rawEnvelopeLogDao.createNoRollback(rawEnvelopeLog);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void updateUserMessageRawEnvelope(String rawXMLMessage, Long messageEntityId) {
+        if (isNonRepudiationAuditDisabled()) {
+            LOG.debug(NON_REPUDIATION_AUDIT_IS_DISABLED_SKIP_SAVING_NON_REPUDIATION_DATA);
+            return;
+        }
+
+        try {
+            UserMessageRaw userMessageRaw = rawEnvelopeLogDao.read(messageEntityId);
+            if (userMessageRaw != null) {
+                userMessageRaw.setRawXML(rawXMLMessage);
+                rawEnvelopeLogDao.update(userMessageRaw);
+            }
+        } catch (Exception e) {
+            LOG.warn("Could not update the raw envelope for message entity id [{}].", messageEntityId, e);
+        }
     }
 
     private void printRawXml(String rawXMLMessage) {
@@ -113,7 +136,7 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
     }
 
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional(noRollbackFor = DataIntegrityViolationException.class)
     public void saveSignalMessageRawEnvelope(String rawXMLMessage, Long messageEntityId) {
         if (isNonRepudiationAuditDisabled()) {
             LOG.debug(NON_REPUDIATION_AUDIT_IS_DISABLED_SKIP_SAVING_NON_REPUDIATION_DATA);
@@ -126,11 +149,25 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
 
         printRawXml(rawXMLMessage);
 
+        signalMessageRawService.saveSignalMessageRawService(rawXMLMessage, messageEntityId);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void updateSignalMessageRawEnvelope(String rawXMLMessage, Long messageEntityId) {
+        if (isNonRepudiationAuditDisabled()) {
+            LOG.debug(NON_REPUDIATION_AUDIT_IS_DISABLED_SKIP_SAVING_NON_REPUDIATION_DATA);
+            return;
+        }
+
         try {
-            signalMessageRawService.saveSignalMessageRawService(rawXMLMessage, messageEntityId);
-        } catch (Exception e) {//a typical error is DataIntegrityViolationException see EDELIVERY-12914
-            LOG.error("Could not persist Signal raw envelope for signal message with id [{}]: [{}]", messageEntityId, rawXMLMessage);
-            throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "Error saving the signal raw message with id [" + messageEntityId + "]", e);
+            SignalMessageRaw signalMessageRaw = signalMessageRawEnvelopeDao.read(messageEntityId);
+            if (signalMessageRaw != null) {
+                signalMessageRaw.setRawXML(rawXMLMessage);
+                signalMessageRawEnvelopeDao.update(signalMessageRaw);
+            }
+        } catch (Exception e) {
+            LOG.warn("Could not update the raw envelope for signal message entity id [{}].", messageEntityId, e);
         }
     }
 

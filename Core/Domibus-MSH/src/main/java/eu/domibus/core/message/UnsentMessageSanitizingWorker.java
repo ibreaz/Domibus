@@ -154,11 +154,11 @@ public class UnsentMessageSanitizingWorker extends DomibusQuartzJobBean {
             }
 
             if (unsentMessageDto.getAcknowledged() != null) {
-                LOG.warn("Message [{}] is stuck in status [{}] but has an acknowledged date [{}]. Moving it to SEND_FAILURE.",
+                LOG.warn("Message [{}] is stuck in status [{}] but has an acknowledged date [{}]. Moving it to ACKNOWLEDGED.",
                         unsentMessageDto.getMessageId(), unsentMessageDto.getMessageStatus(), unsentMessageDto.getAcknowledged());
                 UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(unsentMessageDto.getEntityId());
                 UserMessage userMessage = userMessageDao.findByEntityId(unsentMessageDto.getEntityId());
-                userMessageLogService.setMessageAsSendFailure(userMessage, userMessageLog);
+                userMessageLogService.setMessageAsAcknowledged(userMessage, userMessageLog);
                 continue;
             }
 

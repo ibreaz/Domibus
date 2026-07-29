@@ -13,6 +13,10 @@ import eu.domibus.common.MessageDaoTestUtil;
 import eu.domibus.core.ebms3.sender.ResponseHandler;
 import eu.domibus.core.ebms3.sender.ResponseResult;
 import eu.domibus.core.message.nonrepudiation.NonRepudiationService;
+import eu.domibus.core.message.reliability.PartyStatusDao;
+import eu.domibus.core.message.reliability.PartyStatusEntity;
+import eu.domibus.core.message.reliability.ReliabilityDTO;
+import eu.domibus.core.message.reliability.ReliabilityService;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
@@ -126,6 +130,8 @@ public class ReliabilityServiceIT extends AbstractTomcatTestIT {
 
         entityManager.flush();
 
+        String rawXmlV2 = "<SOAP-ENV:Envelope xmlns:SOAP-ENV=\"http://schemas.xmlsoap.org/soap/envelope/\"><SOAP-ENV:Body>Updated</SOAP-ENV:Body></SOAP-ENV:Envelope>";
+
         ResponseResult responseResult = new ResponseResult();
         responseResult.setResponseStatus(ResponseHandler.ResponseStatus.OK);
 
@@ -133,7 +139,7 @@ public class ReliabilityServiceIT extends AbstractTomcatTestIT {
                 userMessage,
                 userMessageLog,
                 ReliabilityChecker.CheckResult.OK,
-                rawXml,
+                rawXmlV2,
                 null, // responseSoapMessage
                 responseResult,
                 null, // legConfiguration
@@ -141,8 +147,8 @@ public class ReliabilityServiceIT extends AbstractTomcatTestIT {
                 null  // throwable
         );
 
-        // This should trigger saveUserMessageRawEnvelope again, which will fail in its separate transaction.
-        // ReliabilityServiceImpl should catch it and continue.
+        // This should trigger saveUserMessageRawEnvelope again, which will fail with DataIntegrityViolationException
+        // then it should call updateUserMessageRawEnvelope.
         reliabilityService.handleReliability(reliabilityDTO);
 
         // The message status should be ACKNOWLEDGED
@@ -153,6 +159,9 @@ public class ReliabilityServiceIT extends AbstractTomcatTestIT {
         entityManager.clear();
         UserMessageLog updatedLog = entityManager.find(UserMessageLog.class, userMessageLog.getEntityId());
         assertEquals(MessageStatus.ACKNOWLEDGED, updatedLog.getMessageStatus());
+
+        String savedRawXml = nonRepudiationService.getUserMessageEnvelope(messageId, userMessage.getMshRole().getRole());
+        assertEquals(rawXmlV2, savedRawXml);
     }
 
     private PartyStatusEntity createPartyStatus(String partyName, String status) {

@@ -430,6 +430,7 @@ public interface DomibusPropertyMetadataManagerSPI {
     String DOMIBUS_PULL_REQUEST_SEND_PER_JOB_CYCLE = "domibus.pull.request.send.per.job.cycle";
     String DOMIBUS_PULL_REQUEST_FREQUENCY_RECOVERY_TIME = "domibus.pull.request.frequency.recovery.time";
     String DOMIBUS_PULL_REQUEST_FREQUENCY_ERROR_COUNT = "domibus.pull.request.frequency.error.count";
+    String DOMIBUS_PULL_REQUEST_RETENTION_EXPIRATION = "domibus.pull.request.retention.expiration";
     String DOMIBUS_PULL_DYNAMIC_INITIATOR = "domibus.pull.dynamic.initiator";
     String DOMIBUS_PULL_MULTIPLE_LEGS = "domibus.pull.multiple_legs";
     String DOMIBUS_PULL_MPC_INITIATOR_SEPARATOR = "domibus.pull.mpc_initiator_separator";

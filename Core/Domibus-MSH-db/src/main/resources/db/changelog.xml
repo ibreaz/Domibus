@@ -2991,6 +2991,12 @@
             <column name="MPC" type="VARCHAR(255)">
                 <constraints nullable="false"/>
             </column>
+            <column defaultValueComputed="${now}" name="CREATION_TIME" remarks="Creation timestamp used for startup cleanup of stale pull requests" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column defaultValueNumeric="-1" name="NODE_ID" remarks="Cluster node id that created the pull request; -1 means unknown/unset" type="INT">
+                <constraints nullable="false"/>
+            </column>
         </createTable>
     </changeSet>
 

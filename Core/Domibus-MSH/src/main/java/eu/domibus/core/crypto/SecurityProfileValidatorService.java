@@ -140,7 +140,7 @@ public class SecurityProfileValidatorService {
         }
         CertificatePurpose certificatePurpose = securityProfileService.extractCertificatePurpose(alias);
         if (certificatePurpose == null) {
-            String exceptionMessage = format("Could not extract certificate purpose from alias [%s]. Available purposes are sign, encrypt, decrypt", alias);
+            String exceptionMessage = format(SecurityProfileServiceImpl.INVALID_SECURITY_PROFILE_ALIAS_MESSAGE, alias);
             throw new CertificateException(DomibusCoreErrorCode.DOM_005, exceptionMessage);
         }
         return certificatePurpose;

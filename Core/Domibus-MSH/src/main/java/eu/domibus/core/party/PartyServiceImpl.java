@@ -245,6 +245,12 @@ public class PartyServiceImpl implements PartyService {
         return meps;
     }
 
+    private List<MessageExchangePattern> getPullMeps() {
+        List<MessageExchangePattern> meps = new ArrayList<>();
+        meps.add(MessageExchangePattern.ONE_WAY_PULL);
+        return meps;
+    }
+
     protected void printPartyProcesses(Party party) {
         LOG.debug("Party [{}]", party);
         if (party == null) {
@@ -851,11 +857,19 @@ public class PartyServiceImpl implements PartyService {
     }
 
     @Override
-    @Transactional
+    @Transactional(readOnly = true)
     public List<String> findPushToPartyNamesForTest() {
         String selfParty = getGatewayPartyIdentifier();
         List<MessageExchangePattern> meps = getPushMeps();
         return pModeProvider.findPartiesByInitiatorServiceAndAction(selfParty, Ebms3Constants.TEST_SERVICE, Ebms3Constants.TEST_ACTION, meps);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<String> findPullToPartyNamesForTest() {
+        String selfParty = getGatewayPartyIdentifier();
+        List<MessageExchangePattern> meps = getPullMeps();
+        return pModeProvider.findPartiesByResponderServiceAndAction(selfParty, Ebms3Constants.TEST_SERVICE, Ebms3Constants.TEST_ACTION, meps);
     }
 
     @Override

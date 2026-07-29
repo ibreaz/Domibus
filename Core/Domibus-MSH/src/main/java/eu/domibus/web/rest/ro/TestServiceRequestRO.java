@@ -1,5 +1,7 @@
 package eu.domibus.web.rest.ro;
 
+import eu.domibus.api.model.ProcessingType;
+
 /**
  * Request Object when sending a Test Service Request
  */
@@ -12,6 +14,8 @@ public class TestServiceRequestRO {
     private String receiverType;
 
     private String serviceType;
+
+    private ProcessingType processingType;
 
     public String getSender() {
         return sender;
@@ -43,5 +47,13 @@ public class TestServiceRequestRO {
 
     public void setServiceType(String serviceType) {
         this.serviceType = serviceType;
+    }
+
+    public ProcessingType getProcessingType() {
+        return processingType;
+    }
+
+    public void setProcessingType(ProcessingType processingType) {
+        this.processingType = processingType;
     }
 }

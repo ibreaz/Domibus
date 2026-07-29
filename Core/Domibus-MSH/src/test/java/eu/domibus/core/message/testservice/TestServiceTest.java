@@ -2,6 +2,7 @@ package eu.domibus.core.message.testservice;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import eu.domibus.api.ebms3.Ebms3Constants;
+import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.model.SignalMessage;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.party.PartyService;
@@ -29,6 +30,7 @@ import org.mockito.quality.Strictness;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import jakarta.activation.DataSource;
+
 import java.io.IOException;
 
 import static org.mockito.Mockito.*;
@@ -168,7 +170,7 @@ public class TestServiceTest {
     }
 
     private void whenCreatingTheSubmissionMessageData() throws IOException {
-        returnedSubmission = testService.createSubmission(sender, null);
+        returnedSubmission = testService.createSubmission(sender, null, ProcessingType.PUSH);
     }
 
     private void whenSubmittingTheTestMessageNormallyWithoutDynamicDiscovery() throws Exception {

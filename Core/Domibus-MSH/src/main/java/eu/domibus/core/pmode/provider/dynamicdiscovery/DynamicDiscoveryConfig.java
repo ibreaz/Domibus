@@ -47,6 +47,12 @@ public class DynamicDiscoveryConfig {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DynamicDiscoveryConfig.class);
 
+    private final DynamicDiscoveryHttpClientConfigurer dynamicDiscoveryHttpClientConfigurer;
+
+    public DynamicDiscoveryConfig(DynamicDiscoveryHttpClientConfigurer dynamicDiscoveryHttpClientConfigurer) {
+        this.dynamicDiscoveryHttpClientConfigurer = dynamicDiscoveryHttpClientConfigurer;
+    }
+
     @Bean
     @Scope(BeanDefinition.SCOPE_PROTOTYPE)
     public DomibusCertificateValidator domibusCertificateValidator(CertificateService certificateService, KeyStore trustStore, String certRegex, List<String> allowedCertificatePolicyOIDs) {
@@ -99,7 +105,7 @@ public class DynamicDiscoveryConfig {
                                         JwtTokenCredentialProvider jwtCredentialProvider) {
         LOG.debug("Creating default URLFetcher" );
         try {
-            DefaultURLFetcher.Builder builder = new DefaultURLFetcher.Builder(sslContext)
+            DefaultURLFetcher.Builder builder = dynamicDiscoveryHttpClientConfigurer.configure(new DefaultURLFetcher.Builder(sslContext))
                     .routePlanner(domibusHttpRoutePlanner)
                     .tlsVersions(supportedSSLProtocols)
                     .credentialProvider(jwtCredentialProvider)

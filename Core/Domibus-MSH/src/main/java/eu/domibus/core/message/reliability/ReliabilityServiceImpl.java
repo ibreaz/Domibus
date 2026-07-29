@@ -18,6 +18,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -80,7 +81,12 @@ public class ReliabilityServiceImpl implements ReliabilityService {
         switch (reliabilityDTO.getReliabilityCheck()) {
             case OK:
                 if (StringUtils.isNotBlank(reliabilityDTO.getRequestRawXMLMessage())) {
-                    nonRepudiationService.saveUserMessageRawEnvelope(reliabilityDTO.getRequestRawXMLMessage(), userMessage.getEntityId());
+                    try {
+                        nonRepudiationService.saveUserMessageRawEnvelope(reliabilityDTO.getRequestRawXMLMessage(), userMessage.getEntityId());
+                    } catch (DataIntegrityViolationException e) {
+                        LOG.warn("Could not save the raw envelope for message [{}]. The error is ignored to allow the message to be acknowledged.", userMessage.getMessageId(), e);
+                        nonRepudiationService.updateUserMessageRawEnvelope(reliabilityDTO.getRequestRawXMLMessage(), userMessage.getEntityId());
+                    }
                 }
                 responseHandler.saveResponse(reliabilityDTO.getResponseSoapMessage(), userMessage, reliabilityDTO.getResponseResult().getResponseMessaging());
 

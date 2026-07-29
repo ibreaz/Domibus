@@ -35,6 +35,7 @@ import eu.domibus.logging.MDCKey;
 import eu.domibus.messaging.MessageConstants;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Validate;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -139,7 +140,12 @@ public class PullReceiptListener implements MessageListener {
 
             try {
                 String rawReceiptXml = soapUtil.getRawXMLMessage(soapMessage);
-                nonRepudiationService.saveSignalMessageRawEnvelope(rawReceiptXml, messageEntityId);
+                try {
+                    nonRepudiationService.saveSignalMessageRawEnvelope(rawReceiptXml, messageEntityId);
+                } catch (DataIntegrityViolationException e) {
+                    LOG.warn("Could not save the raw envelope for pull receipt [{}]. The error is ignored.", refToMessageId, e);
+                    nonRepudiationService.updateSignalMessageRawEnvelope(rawReceiptXml, messageEntityId);
+                }
             } catch (TransformerException e) {
                 LOG.error("Error while getting the raw XML receipt from the SOAPMessage", e);
             }

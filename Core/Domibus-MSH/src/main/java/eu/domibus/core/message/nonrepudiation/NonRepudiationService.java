@@ -17,8 +17,10 @@ import java.util.Map;
 public interface NonRepudiationService {
 
     void saveUserMessageRawEnvelope(String rawXMLMessage, Long messageEntityId);
+    void updateUserMessageRawEnvelope(String rawXMLMessage, Long messageEntityId);
 
     void saveSignalMessageRawEnvelope(String rawXMLMessage, Long messageEntityId);
+    void updateSignalMessageRawEnvelope(String rawXMLMessage, Long messageEntityId);
 
     UserMessageRaw createReceivedUserMessageRaw(SOAPMessage request) throws TransformerException;
 

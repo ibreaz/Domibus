@@ -2,6 +2,7 @@ package eu.domibus.api.model;
 
 import org.apache.commons.lang3.BooleanUtils;
 
+import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -25,6 +26,8 @@ public class UserMessageLogDto {
     protected Boolean testMessage;
     protected String backend;
     protected MSHRole mshRole;
+    protected Date acknowledged;
+    protected MessageStatus messageStatus;
 
     protected String action;
 
@@ -45,6 +48,14 @@ public class UserMessageLogDto {
         this.entityId = entityId;
         this.messageId = messageId;
         this.backend = backend;
+    }
+
+    public UserMessageLogDto(Long entityId, String messageId, String backend, Date acknowledged, MessageStatus messageStatus) {
+        this.entityId = entityId;
+        this.messageId = messageId;
+        this.backend = backend;
+        this.acknowledged = acknowledged;
+        this.messageStatus = messageStatus;
     }
 
     public UserMessageLogDto(Long entityId, String messageId, String backend, String action, String serviceType, String serviceValue) {
@@ -137,8 +148,24 @@ public class UserMessageLogDto {
         return mshRole;
     }
 
+    public Date getAcknowledged() {
+        return acknowledged;
+    }
+
+    public void setAcknowledged(Date acknowledged) {
+        this.acknowledged = acknowledged;
+    }
+
     public void setMshRole(MSHRole mshRole) {
         this.mshRole = mshRole;
+    }
+
+    public MessageStatus getMessageStatus() {
+        return messageStatus;
+    }
+
+    public void setMessageStatus(MessageStatus messageStatus) {
+        this.messageStatus = messageStatus;
     }
 
     public String getAction() {
@@ -173,6 +200,8 @@ public class UserMessageLogDto {
                 ", testMessage=" + testMessage +
                 ", backend='" + backend + '\'' +
                 ", mshRole=" + mshRole +
+                ", acknowledged=" + acknowledged +
+                ", messageStatus=" + messageStatus +
                 '}';
     }
 }

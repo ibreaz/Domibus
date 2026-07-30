@@ -72,8 +72,18 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
     protected SignalMessageRawService signalMessageRawService;
 
     @Override
-    @Transactional(noRollbackFor = DataIntegrityViolationException.class)
+    @Transactional
     public void saveUserMessageRawEnvelope(String rawXMLMessage, Long messageEntityId) {
+        saveUserMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId, false);
+    }
+
+    @Override
+    @Transactional(noRollbackFor = DataIntegrityViolationException.class)
+    public void saveUserMessageRawEnvelopeWithNoRollback(String rawXMLMessage, Long messageEntityId) {
+        saveUserMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId, true);
+    }
+
+    protected void saveUserMessageRawEnvelopeInternal(String rawXMLMessage, Long messageEntityId, boolean noRollback) {
         if (isNonRepudiationAuditDisabled()) {
             LOG.debug(NON_REPUDIATION_AUDIT_IS_DISABLED_SKIP_SAVING_NON_REPUDIATION_DATA);
             return;
@@ -84,27 +94,47 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
         rawEnvelopeLog.setUserMessage(userMessageDao.findByReference(messageEntityId));
         rawEnvelopeLog.setRawXML(rawXMLMessage);
 
-        // we use createNoRollback to avoid rolling back the entire transaction in case of a duplicate insert (e.g. retry)
-        rawEnvelopeLogDao.createNoRollback(rawEnvelopeLog);
+        if (noRollback) {
+            // we use createNoRollback to avoid rolling back the entire transaction in case of a duplicate insert (e.g. retry)
+            rawEnvelopeLogDao.createNoRollback(rawEnvelopeLog);
+        } else {
+            rawEnvelopeLogDao.create(rawEnvelopeLog);
+        }
     }
 
+    /**
+     * Updates the raw envelope for a UserMessage.
+     *
+     * @param rawXMLMessage    the raw XML content
+     * @param messageEntityId  the entity id of the UserMessage
+     */
+    @Override
+    @Transactional
+    public void updateUserMessageRawEnvelope(String rawXMLMessage, Long messageEntityId) {
+        updateUserMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId);
+    }
+
+    /**
+     * Updates the raw envelope for a UserMessage.
+     * We use REQUIRES_NEW to ensure the update is performed in a new transaction,
+     * so in case it fails the existing transaction will not be rolled back.
+     *
+     * @param rawXMLMessage    the raw XML content
+     * @param messageEntityId  the entity id of the UserMessage
+     */
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void updateUserMessageRawEnvelope(String rawXMLMessage, Long messageEntityId) {
+    public void updateUserMessageRawEnvelopeWithNoRollback(String rawXMLMessage, Long messageEntityId) {
+        updateUserMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId);
+    }
+
+    protected void updateUserMessageRawEnvelopeInternal(String rawXMLMessage, Long messageEntityId) {
         if (isNonRepudiationAuditDisabled()) {
             LOG.debug(NON_REPUDIATION_AUDIT_IS_DISABLED_SKIP_SAVING_NON_REPUDIATION_DATA);
             return;
         }
 
-        try {
-            UserMessageRaw userMessageRaw = rawEnvelopeLogDao.read(messageEntityId);
-            if (userMessageRaw != null) {
-                userMessageRaw.setRawXML(rawXMLMessage);
-                rawEnvelopeLogDao.update(userMessageRaw);
-            }
-        } catch (Exception e) {
-            LOG.warn("Could not update the raw envelope for message entity id [{}].", messageEntityId, e);
-        }
+        rawEnvelopeLogDao.updateRawXML(messageEntityId, rawXMLMessage);
     }
 
     private void printRawXml(String rawXMLMessage) {
@@ -136,8 +166,18 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
     }
 
     @Override
-    @Transactional(noRollbackFor = DataIntegrityViolationException.class)
+    @Transactional
     public void saveSignalMessageRawEnvelope(String rawXMLMessage, Long messageEntityId) {
+        saveSignalMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId, false);
+    }
+
+    @Override
+    @Transactional(noRollbackFor = DataIntegrityViolationException.class)
+    public void saveSignalMessageRawEnvelopeWithNoRollback(String rawXMLMessage, Long messageEntityId) {
+        saveSignalMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId, true);
+    }
+
+    protected void saveSignalMessageRawEnvelopeInternal(String rawXMLMessage, Long messageEntityId, boolean noRollback) {
         if (isNonRepudiationAuditDisabled()) {
             LOG.debug(NON_REPUDIATION_AUDIT_IS_DISABLED_SKIP_SAVING_NON_REPUDIATION_DATA);
             return;
@@ -149,26 +189,47 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
 
         printRawXml(rawXMLMessage);
 
-        signalMessageRawService.saveSignalMessageRawService(rawXMLMessage, messageEntityId);
+        if (noRollback) {
+            signalMessageRawService.saveSignalMessageRawServiceWithNoRollback(rawXMLMessage, messageEntityId);
+        } else {
+            signalMessageRawService.saveSignalMessageRawService(rawXMLMessage, messageEntityId);
+        }
     }
 
+    /**
+     * Updates the raw envelope for a SignalMessage.
+     *
+     * @param rawXMLMessage    the raw XML content
+     * @param messageEntityId  the entity id of the SignalMessage
+     */
+    @Override
+    @Transactional
+    public void updateSignalMessageRawEnvelope(String rawXMLMessage, Long messageEntityId) {
+        updateSignalMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId);
+    }
+
+    /**
+     * Updates the raw envelope for a SignalMessage.
+     * We use REQUIRES_NEW to ensure the update is performed in a new transaction,
+     * which is necessary when this method is called after a failed save attempt (e.g. DataIntegrityViolationException during retries)
+     * that might have marked the current transaction for rollback.
+     *
+     * @param rawXMLMessage    the raw XML content
+     * @param messageEntityId  the entity id of the SignalMessage
+     */
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void updateSignalMessageRawEnvelope(String rawXMLMessage, Long messageEntityId) {
+    public void updateSignalMessageRawEnvelopeWithNoRollback(String rawXMLMessage, Long messageEntityId) {
+        updateSignalMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId);
+    }
+
+    protected void updateSignalMessageRawEnvelopeInternal(String rawXMLMessage, Long messageEntityId) {
         if (isNonRepudiationAuditDisabled()) {
             LOG.debug(NON_REPUDIATION_AUDIT_IS_DISABLED_SKIP_SAVING_NON_REPUDIATION_DATA);
             return;
         }
 
-        try {
-            SignalMessageRaw signalMessageRaw = signalMessageRawEnvelopeDao.read(messageEntityId);
-            if (signalMessageRaw != null) {
-                signalMessageRaw.setRawXML(rawXMLMessage);
-                signalMessageRawEnvelopeDao.update(signalMessageRaw);
-            }
-        } catch (Exception e) {
-            LOG.warn("Could not update the raw envelope for signal message entity id [{}].", messageEntityId, e);
-        }
+        signalMessageRawEnvelopeDao.updateRawXML(messageEntityId, rawXMLMessage);
     }
 
     @Override

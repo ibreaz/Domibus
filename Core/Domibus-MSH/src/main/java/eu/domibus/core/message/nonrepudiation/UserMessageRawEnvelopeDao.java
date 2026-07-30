@@ -95,6 +95,17 @@ public class UserMessageRawEnvelopeDao extends BasicDao<UserMessageRaw> {
     public void createNoRollback(UserMessageRaw entity) {
         LOG.debug("Creating UserMessageRaw no rollback");
         this.create(entity);
-        this.flush();
+    }
+
+    @Transactional
+    public void updateRawXML(long entityId, String rawXML) {
+        UserMessageRaw entity = new UserMessageRaw();
+        entity.setRawXML(rawXML);
+
+        Query query = em.createNamedQuery("UserMessageRaw.updateRawXml");
+        query.setParameter("RAW_XML", entity.getRawXML());
+        query.setParameter("COMPRESSED", entity.getCompressed());
+        query.setParameter("ENTITY_ID", entityId);
+        query.executeUpdate();
     }
 }

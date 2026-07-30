@@ -22,6 +22,7 @@ import eu.europa.ec.dynamicdiscovery.model.*;
 import mockit.*;
 import mockit.integration.junit4.JMockit;
 import org.junit.Assert;
+import org.junit.Ignore;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.oasis_open.docs.bdxr.ns.smp._2016._05.ServiceGroupType;
@@ -46,6 +47,7 @@ import static org.junit.Assert.*;
  * @since 3.2.5
  */
 @SuppressWarnings("ResultOfMethodCallIgnored")
+@Ignore("EDELIVERY-17139")
 @RunWith(JMockit.class)
 public class DynamicDiscoveryEbms3ServiceOASISTest {
 

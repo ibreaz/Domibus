@@ -216,11 +216,10 @@ public class OriginalUserTypeAndValueMatchIT extends AbstractJMSPluginTestIT {
 
     private String submitMessage(String originalSender, String originalSenderType, String finalRecipient, String finalRecipientType) throws Exception {
         Submission submission = submissionUtil.createSubmission(UUID.randomUUID() + "@domibus.eu");
+        submission.addMessageProperty(PROPERTY_ORIGINAL_SENDER, originalSender, originalSenderType);
+        submission.addMessageProperty(PROPERTY_FINAL_RECIPIENT, finalRecipient, finalRecipientType);
+
         final MapMessage mapMessage = new ActiveMQMapMessage();
-        mapMessage.setStringProperty(PROPERTY_ORIGINAL_SENDER, originalSender);
-        mapMessage.setStringProperty(PROPERTY_ORIGINAL_SENDER_TYPE, originalSenderType);
-        mapMessage.setStringProperty(PROPERTY_FINAL_RECIPIENT, finalRecipient);
-        mapMessage.setStringProperty(PROPERTY_FINAL_RECIPIENT_TYPE, finalRecipientType);
         jmsMessageTransformer.transformFromSubmission(submission, mapMessage);
 
         String messageId = mapMessage.getStringProperty(MESSAGE_ID);

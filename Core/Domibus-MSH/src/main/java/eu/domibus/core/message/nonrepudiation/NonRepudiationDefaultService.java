@@ -104,11 +104,7 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
             return;
         }
 
-        try {
-            rawEnvelopeLogDao.updateRawXML(messageEntityId, rawXMLMessage);
-        } catch (Exception e) {
-            LOG.warn("Could not update the raw envelope for message entity id [{}].", messageEntityId, e);
-        }
+        rawEnvelopeLogDao.updateRawXML(messageEntityId, rawXMLMessage);
     }
 
     private void printRawXml(String rawXMLMessage) {
@@ -173,11 +169,7 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
             return;
         }
 
-        try {
-            signalMessageRawEnvelopeDao.updateRawXML(messageEntityId, rawXMLMessage);
-        } catch (Exception e) {
-            LOG.warn("Could not update the raw envelope for signal message entity id [{}].", messageEntityId, e);
-        }
+        signalMessageRawEnvelopeDao.updateRawXML(messageEntityId, rawXMLMessage);
     }
 
     @Override

@@ -462,9 +462,9 @@ public class PullMessageServiceImpl implements PullMessageService {
             messagingLockDao.save(lock);
             errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0004,
                     String.format("[resetWaitingForReceiptPullMessages]: Message has no more attempt or is expired. Send Attempts: [%d]; Send Attempts max: [%d]. Staled [%s]",
-                    lock.getSendAttempts(),
-                    lock.getSendAttemptsMax(),
-                    DateUtil.DEFAULT_FORMATTER.withZone(ZoneOffset.UTC).format(lock.getStaled().toInstant())),
+                            lock.getSendAttempts(),
+                            lock.getSendAttemptsMax(),
+                            DateUtil.DEFAULT_FORMATTER.withZone(ZoneOffset.UTC).format(lock.getStaled().toInstant())),
                     MSHRole.SENDING,
                     userMessageLog.getUserMessage());
 

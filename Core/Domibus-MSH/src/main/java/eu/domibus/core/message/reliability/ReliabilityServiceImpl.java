@@ -81,14 +81,15 @@ public class ReliabilityServiceImpl implements ReliabilityService {
             case OK:
                 if (StringUtils.isNotBlank(reliabilityDTO.getRequestRawXMLMessage())) {
                     try {
-                        // Save UserMessageRawEnvelope, usually this will succeed, but in rare cases the raw content was already saved.
-                        // In this case, the raw content is updated.
+                        // In rare cases, due to JMS delivery failures followed by redelivery, an ACK message is moved to WAITING_FOR_RETRY.
+                        // A successful retry will find the saved UserMessageRawEnvelope, triggering a DataIntegrityViolationException.
+                        // In this case, we don't want to fall into a failed echange but rather update the UserMessageRawEnvelope and let the message be acknowledged.
                         nonRepudiationService.saveUserMessageRawEnvelopeWithNoRollback(reliabilityDTO.getRequestRawXMLMessage(), userMessage.getEntityId());
                     } catch (DataIntegrityViolationException e) {
                         LOG.warn("Could not save the raw envelope for message [{}]. The error is ignored to allow the message to be acknowledged.", userMessage.getMessageId(), e);
                         LOG.info("Updating the raw envelope for message [{}] with the following raw envelope: [{}]", userMessage.getMessageId(), reliabilityDTO.getRequestRawXMLMessage());
                         try {
-                            // Update uses REQUIRES_NEW transaction to ensure the update is performed in a new transaction. In case the update fails we prefer to keep the existing raw content and not roll back the entire exchange.
+                            // Update uses REQUIRES_NEW transaction to ensure the update is performed in a new transaction. In case the update failed we prefer to keep the existing raw content and not roll back the entire exchange.
                             nonRepudiationService.updateUserMessageRawEnvelopeInANewTransaction(reliabilityDTO.getRequestRawXMLMessage(), userMessage.getEntityId());
                         } catch (Exception ex) {
                             LOG.warn("Could not update the raw envelope for message entity id [{}].", userMessage.getEntityId(), ex);

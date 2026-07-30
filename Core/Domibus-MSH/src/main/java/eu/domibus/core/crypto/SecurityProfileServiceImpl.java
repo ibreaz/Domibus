@@ -27,6 +27,8 @@ import static eu.domibus.core.crypto.DefaultDomainCryptoServiceSpiImpl.CERTIFICA
 public class SecurityProfileServiceImpl implements SecurityProfileService {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(SecurityProfileServiceImpl.class);
 
+    static final String INVALID_SECURITY_PROFILE_ALIAS_MESSAGE = "Invalid certificate alias [%s] when security profiles are enabled. " +
+            "The alias must use the format <name>_<profile>_<purpose>, where <purpose> is sign, encrypt, or decrypt.";
 
     protected final SoapElementsExtractorUtilImpl soapElementsExtractorUtil;
 
@@ -72,7 +74,7 @@ public class SecurityProfileServiceImpl implements SecurityProfileService {
         final String cleanAlias = cleanupHsmSuffix(alias);
         final String purposeValue = StringUtils.substringAfterLast(cleanAlias, "_");
         if (StringUtils.isEmpty(purposeValue)) {
-            throw new DomibusCertificateException("No certificate purpose found for alias [" + alias + "]");
+            throw new DomibusCertificateException(String.format(INVALID_SECURITY_PROFILE_ALIAS_MESSAGE, alias));
         }
         return CertificatePurpose.lookupByName(purposeValue);
     }

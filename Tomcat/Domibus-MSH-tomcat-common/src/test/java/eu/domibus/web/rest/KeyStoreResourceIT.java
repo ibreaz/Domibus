@@ -18,7 +18,6 @@ import eu.domibus.web.rest.ro.TrustStoreRO;
 import eu.domibus.web.rest.ro.ValidationResponseRO;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockMultipartFile;
@@ -233,9 +232,8 @@ public class KeyStoreResourceIT extends BaseResourceIT {
         resetSecurityProfiles();
     }
 
-    @Disabled
     @Test
-    public void replaceKeyStoreWithErrorRelatedToSecurityProfiles2() throws IOException {
+    public void replaceKeyStoreRejectsAliasWithoutSecurityProfileNamingConvention() throws IOException {
         List<TrustStoreRO> initialEntries = storeResource.listEntries().getTrustStoreList();
 
         domibusPropertyProvider.setProperty("domibus.security.profiles.active", "true");
@@ -244,7 +242,7 @@ public class KeyStoreResourceIT extends BaseResourceIT {
 
         domibusPropertyProvider.setProperty("domibus.security.profile.rsa.signature.enabled", "true");
 //        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.out.signature.keyIdentifier", "IssuerSerial");
-        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.key.private.sign.alias", "blue_gw_rsa_sign");
+        domibusPropertyProvider.setProperty("domibus.security.profile.rsa.key.private.sign.alias", "blue_gw");
         domibusPropertyProvider.setProperty("domibus.security.profile.rsa.key.private.sign.password", "test123");
         domibusPropertyProvider.setProperty("domibus.security.profile.rsa.key.private.sign.type", "RSA");
 
@@ -255,7 +253,7 @@ public class KeyStoreResourceIT extends BaseResourceIT {
 
         CryptoException ex = Assertions.assertThrows(CryptoException.class,
                 () -> storeResource.uploadKeystoreFile(multiPartFile, "test123", false));
-        Assertions.assertTrue(ex.getMessage().contains("Could not extract certificate purpose from alias [blue_gw]. Available purposes are sign, encrypt, decrypt"));
+        Assertions.assertTrue(ex.getMessage().contains("Invalid certificate alias [blue_gw] when security profiles are enabled. The alias must use the format <name>_<profile>_<purpose>, where <purpose> is sign, encrypt, or decrypt."));
 
         List<TrustStoreRO> finalEntries = storeResource.listEntries().getTrustStoreList();
         Assertions.assertTrue(initialEntries.size() == finalEntries.size());

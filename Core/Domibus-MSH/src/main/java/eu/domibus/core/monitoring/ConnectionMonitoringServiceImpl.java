@@ -173,23 +173,23 @@ public class ConnectionMonitoringServiceImpl implements ConnectionMonitoringServ
             String receiverParty = connectionMonitoringHelper.getDestinationParty(partyPair);
             try {
                 metricRegistry.timer(name(AbstractIncomingMessageHandler.class, OUTGOING_TEST_MESSAGE, "timer")).time(
-                    () -> {
-                        com.codahale.metrics.Counter testMessageCounter=null;
-                        try {
-                            testMessageCounter = metricRegistry.counter(name(AbstractIncomingMessageHandler.class, OUTGOING_TEST_MESSAGE, "counter"));
-                            testMessageCounter.inc();
-                            String testMessageId = testService.submitTest(senderParty, receiverParty);
-                            LOG.debug("Test message submitted from [{}] to [{}]: [{}]", senderParty, receiverParty, testMessageId);
-                        } finally {
-                            Optional.ofNullable(testMessageCounter).ifPresent(Counter::dec);
-                        }
-                        return null;
-                    });
+                        () -> {
+                            com.codahale.metrics.Counter testMessageCounter = null;
+                            try {
+                                testMessageCounter = metricRegistry.counter(name(AbstractIncomingMessageHandler.class, OUTGOING_TEST_MESSAGE, "counter"));
+                                testMessageCounter.inc();
+                                String testMessageId = testService.submitTest(senderParty, receiverParty);
+                                LOG.debug("Test message submitted from [{}] to [{}]: [{}]", senderParty, receiverParty, testMessageId);
+                            } finally {
+                                Optional.ofNullable(testMessageCounter).ifPresent(Counter::dec);
+                            }
+                            return null;
+                        });
             } catch (IOException | MessagingProcessingException e) {
                 LOG.warn("Could not send test message from [{}] to [{}]", senderParty, receiverParty);
             } catch (RuntimeException e) {
                 throw e;
-            } catch (Exception e){
+            } catch (Exception e) {
                 LOG.warn(String.format("Could not send test message from [%s] to [%s] - unexpected exception", senderParty, receiverParty), e);       //should never happen
             }
         }
@@ -235,9 +235,16 @@ public class ConnectionMonitoringServiceImpl implements ConnectionMonitoringServ
             result.setLastReceived(lastReceived);
         }
 
-        List<String> testableParties = partyService.findPushToPartyNamesForTest();
-        if (testableParties.stream().anyMatch(partyId::equalsIgnoreCase)) {
+        List<String> testablePartiesPUSH = partyService.findPushToPartyNamesForTest();
+        if (testablePartiesPUSH.stream().anyMatch(partyId::equalsIgnoreCase)) {
             result.setTestable(true);
+            result.setTestableWithPUSH(true);
+        }
+
+        List<String> testablePartiesPULL = partyService.findPullToPartyNamesForTest();
+        if (testablePartiesPULL.stream().anyMatch(partyId::equalsIgnoreCase)) {
+            result.setTestable(true);
+            result.setTestableWithPULL(true);
         }
 
         String partyPair = senderPartyId + SENDER_RECEIVER_SEPARATOR + partyId;

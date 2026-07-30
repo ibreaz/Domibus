@@ -16,6 +16,7 @@ import eu.domibus.core.earchive.storage.EArchiveFileStorageProvider;
 import eu.domibus.core.ebms3.receiver.MSHWebserviceConfiguration;
 import eu.domibus.core.jms.MessageListenerContainerInitializer;
 import eu.domibus.core.message.dictionary.StaticDictionaryService;
+import eu.domibus.core.message.pull.PullMessageService;
 import eu.domibus.core.metrics.JmsQueueCountSetScheduler;
 import eu.domibus.core.payload.persistence.PayloadPersistence;
 import eu.domibus.core.plugin.initializer.PluginInitializerProvider;
@@ -30,6 +31,7 @@ import eu.domibus.core.user.ui.UserManagementServiceImpl;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.plugin.initialize.PluginInitializer;
+import jakarta.xml.ws.Endpoint;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.ApplicationContext;
@@ -37,7 +39,6 @@ import org.springframework.context.event.ContextRefreshedEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
-import jakarta.xml.ws.Endpoint;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
@@ -96,6 +97,8 @@ public class DomibusApplicationContextListener {
 
     private final ClusterNodeIdentifierService clusterNodeIdentifierService;
 
+    private final PullMessageService pullMessageService;
+
     protected Endpoint mshEndpoint;
 
     protected PModeInitializer pModeInitializer;
@@ -121,6 +124,7 @@ public class DomibusApplicationContextListener {
                                              PluginInitializerProvider pluginInitializerProvider,
                                              @Qualifier(MSHWebserviceConfiguration.MSH_BEAN_NAME) Endpoint mshEndpoint,
                                              ClusterNodeIdentifierService clusterNodeIdentifierService,
+                                             PullMessageService pullMessageService,
                                              PModeInitializer pModeInitializer) {
         this.encryptionService = encryptionService;
         this.backendFilterInitializerService = backendFilterInitializerService;
@@ -142,6 +146,7 @@ public class DomibusApplicationContextListener {
         this.eArchiveFileStorageProvider = eArchiveFileStorageProvider;
         this.pluginInitializerProvider = pluginInitializerProvider;
         this.clusterNodeIdentifierService = clusterNodeIdentifierService;
+        this.pullMessageService = pullMessageService;
         this.mshEndpoint = mshEndpoint;
         this.pModeInitializer = pModeInitializer;
     }
@@ -187,12 +192,18 @@ public class DomibusApplicationContextListener {
     protected void executeSynchronized(boolean completeInitialization) {
         LOG.info("Executing in synchronized mode");
 
-        if(domibusConfigurationService.isClusterDeployment()) {
+        if (domibusConfigurationService.isClusterDeployment()) {
             clusterNodeIdentifierService.fetchOrCreateNodeId();
         }
 
         messageDictionaryService.createStaticDictionaryEntries();
         encryptionService.initEncryption();
+        // The service applies the required per-domain context; scheduling its coordinator avoids delaying startup for all tenant cleanups.
+        domainTaskExecutor.submitCallable(() -> {
+                    pullMessageService.cleanupStalePullRequests();
+                    return null;
+                }, null, null, ExecutorWaitPolicy.NO_WAIT, null, null,
+                exception -> LOG.error("Error cleaning stale pull requests during startup", exception));
 
         backendFilterInitializerService.updateMessageFilters();
 

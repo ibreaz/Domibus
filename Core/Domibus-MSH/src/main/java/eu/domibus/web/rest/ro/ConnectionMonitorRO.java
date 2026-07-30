@@ -10,6 +10,10 @@ public class ConnectionMonitorRO {
 
     boolean testable;
 
+    boolean testableWithPUSH;
+
+    boolean testableWithPULL;
+
     boolean monitored;
 
     boolean alertable;
@@ -53,6 +57,22 @@ public class ConnectionMonitorRO {
         this.testable = testable;
     }
 
+    public boolean isTestableWithPUSH() {
+        return testableWithPUSH;
+    }
+
+    public void setTestableWithPUSH(boolean testableWithPUSH) {
+        this.testableWithPUSH = testableWithPUSH;
+    }
+
+    public boolean isTestableWithPULL() {
+        return testableWithPULL;
+    }
+
+    public void setTestableWithPULL(boolean testableWithPULL) {
+        this.testableWithPULL = testableWithPULL;
+    }
+
     public ConnectionStatus getStatus() {
         return status;
     }
@@ -89,6 +109,8 @@ public class ConnectionMonitorRO {
     public String toString() {
         return new ToStringBuilder(this)
                 .append("testable", testable)
+                .append("testableWithPUSH", testableWithPUSH)
+                .append("testableWithPULL", testableWithPULL)
                 .append("monitored", monitored)
                 .append("status", status)
                 .toString();

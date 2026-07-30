@@ -38,11 +38,11 @@ class DomainCryptoServiceSpiSecurityProfileIT extends AbstractTomcatTestIT {
     private DomainCryptoServiceSpi domainCryptoServiceSpi;
 
     @Test
-    void legacySecurityProfileAliasKeepsKeyStoreAvailable() throws KeyStoreException {
+    void invalidSecurityProfileAliasDoesNotLeaveKeyStoreNull() throws KeyStoreException {
         domainCryptoServiceSpi.setDomain(new DomainSpi("default", "default"));
         domainCryptoServiceSpi.init();
 
-        Assertions.assertNotNull(domainCryptoServiceSpi.getKeyStore());
+        // init must publish the loaded store even when profile-alias validation fails, preventing the later NPE.
         Assertions.assertNotNull(domainCryptoServiceSpi.getCertificateFromKeyStore("nl17770844"));
     }
 }

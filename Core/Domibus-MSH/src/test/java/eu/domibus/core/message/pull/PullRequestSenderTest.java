@@ -121,7 +121,7 @@ class PullRequestSenderTest {
     MessageExchangeConfiguration messageExchangeConfiguration = new MessageExchangeConfiguration("agreementName", "senderParty", "receiverParty", "service", "action", "leg");
 
     @Test
-    void processPullRequestClearCustomKeys(@Mock Message map) throws JMSException, jakarta.xml.soap.SOAPException, EbMS3Exception {
+    void processOutgoingPullRequestClearCustomKeys(@Mock Message map) throws JMSException, jakarta.xml.soap.SOAPException, EbMS3Exception {
         String domibusKey = MDC_PROPERTY_PREFIX + "some_key";
         String otherKey = "some_key";
         MDC.put(domibusKey, "val1");
@@ -148,7 +148,7 @@ class PullRequestSenderTest {
         when(ebms3Messaging.getSignalMessage()).thenReturn(ebms3SignalMessage);
         when(messageUtil.getMessage(response)).thenReturn(ebms3Messaging);
 
-        pullRequestSender.processPullRequest(map);
+        pullRequestSender.processOutgoingPullRequest(map);
 
         assertNull(MDC.get(domibusKey));
         assertNotNull(MDC.get(otherKey));

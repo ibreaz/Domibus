@@ -28,6 +28,8 @@ public class PullRetryWorker extends DomibusQuartzJobBean {
 
     @Override
     protected void executeJob(JobExecutionContext context, Domain domain) throws JobExecutionException {
+        LOG.debug("Starting PullRetryWorker for domain [{}]", domain.getCode());
+
         try {
             retryService.bulkExpirePullMessages(() -> !isSchedulerRunning(context));
         } catch (Exception e) {
@@ -45,6 +47,8 @@ public class PullRetryWorker extends DomibusQuartzJobBean {
         } catch (Exception e) {
             LOG.error("Error while bulk deleting messages.", e);
         }
+
+        LOG.debug("Finished PullRetryWorker for domain [{}]", domain.getCode());
     }
 
     @Override

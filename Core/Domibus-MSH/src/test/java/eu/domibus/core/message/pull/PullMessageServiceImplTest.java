@@ -201,7 +201,7 @@ public class PullMessageServiceImplTest {
         when(messagingLockDao.findMessagingLockForMessageId(messageId)).thenReturn(lock);
 
         when(updateRetryLoggingService.isExpired(legConfiguration, userMessageLog)).thenReturn(true);
-        pullMessageService.waitingForCallBack(userMessage, legConfiguration, userMessageLog);
+        pullMessageService.waitingForCallBack(userMessage, legConfiguration, userMessageLog, lock);
         verify(pullMessageStateService).sendFailed(userMessageLog, userMessage);
         verify(reprogrammableService).removeRescheduleInfo(lock);
         verify(lock).setMessageState(MessageState.DEL);
@@ -223,7 +223,7 @@ public class PullMessageServiceImplTest {
 
         when(updateRetryLoggingService.isExpired(legConfiguration, userMessageLog)).thenReturn(false);
 
-        pullMessageService.waitingForCallBack(userMessage, legConfiguration, userMessageLog);
+        pullMessageService.waitingForCallBack(userMessage, legConfiguration, userMessageLog, lock);
         verify(lock).setMessageState(MessageState.WAITING);
         verify(lock).setSendAttempts(userMessageLog.getSendAttempts());
         verify(reprogrammableService).setRescheduleInfo(lock, userMessageLog.getNextAttempt());
@@ -296,7 +296,7 @@ public class PullMessageServiceImplTest {
 
         when(userMessageLog.getSendAttempts()).thenReturn(1);
 
-        pullMessageService.pullFailedOnRequest(userMessage, legConfiguration, userMessageLog);
+        pullMessageService.pullFailedOnRequest(userMessage, legConfiguration, userMessageLog, lock);
 
         InOrder inOrder = inOrder(reprogrammableService, lock, pullMessageStateService, messagingLockDao);
         inOrder.verify(reprogrammableService).removeRescheduleInfo(lock);
@@ -319,7 +319,7 @@ public class PullMessageServiceImplTest {
         when(userMessageLog.getSendAttempts()).thenReturn(3);
         when(userMessageLog.getNextAttempt()).thenReturn(nextAttempt);
 
-        pullMessageService.pullFailedOnRequest(userMessage, legConfiguration, userMessageLog);
+        pullMessageService.pullFailedOnRequest(userMessage, legConfiguration, userMessageLog, lock);
 
         InOrder inOrder = inOrder(updateRetryLoggingService, lock, reprogrammableService, messagingLockDao);
         inOrder.verify(updateRetryLoggingService).saveAndNotify(userMessage, MessageStatus.READY_TO_PULL, userMessageLog);

@@ -141,7 +141,7 @@ public class ResponseHandler {
             LOG.warn("Could not save the raw envelope for signal message [{}]. The error is ignored to allow the message to be acknowledged.", signalMessage.getSignalMessageId(), e);
             LOG.info("Updating the raw envelope for signal message [{}] with the following raw envelope: [{}]", signalMessage.getSignalMessageId(), rawXMLMessage);
             try {
-                nonRepudiationService.updateSignalMessageRawEnvelopeWithNoRollback(rawXMLMessage, signalMessage.getEntityId());
+                nonRepudiationService.updateSignalMessageRawEnvelopeInANewTransaction(rawXMLMessage, signalMessage.getEntityId());
             } catch (Exception ex) {
                 LOG.warn("Could not update the raw envelope for signal message entity id [{}].", signalMessage.getEntityId(), ex);
             }

@@ -15,11 +15,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-import java.util.Date;
-import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
-
 /**
  * @author Thomas Dussart
  * @since 5.0

@@ -124,7 +124,7 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
      */
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void updateUserMessageRawEnvelopeWithNoRollback(String rawXMLMessage, Long messageEntityId) {
+    public void updateUserMessageRawEnvelopeInANewTransaction(String rawXMLMessage, Long messageEntityId) {
         updateUserMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId);
     }
 
@@ -219,7 +219,7 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
      */
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void updateSignalMessageRawEnvelopeWithNoRollback(String rawXMLMessage, Long messageEntityId) {
+    public void updateSignalMessageRawEnvelopeInANewTransaction(String rawXMLMessage, Long messageEntityId) {
         updateSignalMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId);
     }
 

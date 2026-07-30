@@ -20,13 +20,13 @@ public interface NonRepudiationService {
     void saveUserMessageRawEnvelopeWithNoRollback(String rawXMLMessage, Long messageEntityId);
 
     void updateUserMessageRawEnvelope(String rawXMLMessage, Long messageEntityId);
-    void updateUserMessageRawEnvelopeWithNoRollback(String rawXMLMessage, Long messageEntityId);
+    void updateUserMessageRawEnvelopeInANewTransaction(String rawXMLMessage, Long messageEntityId);
 
     void saveSignalMessageRawEnvelope(String rawXMLMessage, Long messageEntityId);
     void saveSignalMessageRawEnvelopeWithNoRollback(String rawXMLMessage, Long messageEntityId);
 
     void updateSignalMessageRawEnvelope(String rawXMLMessage, Long messageEntityId);
-    void updateSignalMessageRawEnvelopeWithNoRollback(String rawXMLMessage, Long messageEntityId);
+    void updateSignalMessageRawEnvelopeInANewTransaction(String rawXMLMessage, Long messageEntityId);
 
     UserMessageRaw createReceivedUserMessageRaw(SOAPMessage request) throws TransformerException;
 

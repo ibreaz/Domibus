@@ -24,8 +24,17 @@ public class SignalMessageRawService {
         this.signalMessageRawEnvelopeDao = signalMessageRawEnvelopeDao;
     }
 
-    @Transactional(noRollbackFor = DataIntegrityViolationException.class)
+    @Transactional
     public void saveSignalMessageRawService(String rawXml, Long signalMessageId) {
+        saveSignalMessageRaw(rawXml, signalMessageId, false);
+    }
+
+    @Transactional(noRollbackFor = DataIntegrityViolationException.class)
+    public void saveSignalMessageRawServiceWithNoRollback(String rawXml, Long signalMessageId) {
+        saveSignalMessageRaw(rawXml, signalMessageId, true);
+    }
+
+    protected void saveSignalMessageRaw(String rawXml, Long signalMessageId, boolean noRollback) {
         LOG.debug("saveSignalMessageRawService: [{}]", signalMessageId);
 
         //findByReference does not verify if the signal message id is saved in the database; it just returns a proxy that is used for saving the SignalMessageRaw
@@ -39,7 +48,11 @@ public class SignalMessageRawService {
         signalMessageRaw.setRawXML(rawXml);
         signalMessageRaw.setSignalMessage(signalMessage);
 
-        // we use createNoRollback to avoid rolling back the entire transaction in case of a duplicate insert (e.g. retry)
-        signalMessageRawEnvelopeDao.createNoRollback(signalMessageRaw);
+        if (noRollback) {
+            // we use createNoRollback to avoid rolling back the entire transaction in case of a duplicate insert (e.g. retry)
+            signalMessageRawEnvelopeDao.createNoRollback(signalMessageRaw);
+        } else {
+            signalMessageRawEnvelopeDao.create(signalMessageRaw);
+        }
     }
 }

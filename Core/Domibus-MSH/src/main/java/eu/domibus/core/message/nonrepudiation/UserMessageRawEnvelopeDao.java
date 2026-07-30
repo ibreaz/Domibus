@@ -95,7 +95,6 @@ public class UserMessageRawEnvelopeDao extends BasicDao<UserMessageRaw> {
     public void createNoRollback(UserMessageRaw entity) {
         LOG.debug("Creating UserMessageRaw no rollback");
         this.create(entity);
-        this.flush();
     }
 
     @Transactional

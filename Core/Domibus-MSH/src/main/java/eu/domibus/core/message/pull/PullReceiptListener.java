@@ -141,12 +141,12 @@ public class PullReceiptListener implements MessageListener {
             try {
                 String rawReceiptXml = soapUtil.getRawXMLMessage(soapMessage);
                 try {
-                    nonRepudiationService.saveSignalMessageRawEnvelope(rawReceiptXml, messageEntityId);
+                    nonRepudiationService.saveSignalMessageRawEnvelopeWithNoRollback(rawReceiptXml, messageEntityId);
                 } catch (DataIntegrityViolationException e) {
                     LOG.warn("Could not save the raw envelope for pull receipt [{}]. The error is ignored.", refToMessageId, e);
                     LOG.info("Updating the raw envelope for pull receipt [{}] with the following raw envelope: [{}]", refToMessageId, rawReceiptXml);
                     try {
-                        nonRepudiationService.updateSignalMessageRawEnvelope(rawReceiptXml, messageEntityId);
+                        nonRepudiationService.updateSignalMessageRawEnvelopeWithNoRollback(rawReceiptXml, messageEntityId);
                     } catch (Exception ex) {
                         LOG.warn("Could not update the raw envelope for signal message entity id [{}].", messageEntityId, ex);
                     }

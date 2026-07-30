@@ -59,7 +59,6 @@ public class SignalMessageRawEnvelopeDao extends BasicDao<SignalMessageRaw> {
     public void createNoRollback(SignalMessageRaw entity) {
         LOG.debug("Creating SignalMessageRaw no rollback");
         this.create(entity);
-        this.flush();
     }
 
     @Transactional

@@ -91,12 +91,12 @@ public class ReliabilityServiceImpl implements ReliabilityService {
             case OK:
                 if (StringUtils.isNotBlank(reliabilityDTO.getRequestRawXMLMessage())) {
                     try {
-                        nonRepudiationService.saveUserMessageRawEnvelope(reliabilityDTO.getRequestRawXMLMessage(), userMessage.getEntityId());
+                        nonRepudiationService.saveUserMessageRawEnvelopeWithNoRollback(reliabilityDTO.getRequestRawXMLMessage(), userMessage.getEntityId());
                     } catch (DataIntegrityViolationException e) {
                         LOG.warn("Could not save the raw envelope for message [{}]. The error is ignored to allow the message to be acknowledged.", userMessage.getMessageId(), e);
                         LOG.info("Updating the raw envelope for message [{}] with the following raw envelope: [{}]", userMessage.getMessageId(), reliabilityDTO.getRequestRawXMLMessage());
                         try {
-                            nonRepudiationService.updateUserMessageRawEnvelope(reliabilityDTO.getRequestRawXMLMessage(), userMessage.getEntityId());
+                            nonRepudiationService.updateUserMessageRawEnvelopeWithNoRollback(reliabilityDTO.getRequestRawXMLMessage(), userMessage.getEntityId());
                         } catch (Exception ex) {
                             LOG.warn("Could not update the raw envelope for message entity id [{}].", userMessage.getEntityId(), ex);
                         }

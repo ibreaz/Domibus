@@ -192,7 +192,7 @@
 
         <!-- Default to compare-only mode; override-licenses-process enables updating root license files -->
         <skip.license.copy>true</skip.license.copy>
-        <aether.checksums.algorithms>MD5,SHA-1,SHA-256,SHA-512</aether.checksums.algorithms>
+        <aether.checksums.checksumAlgorithms>MD5,SHA-1,SHA-256,SHA-512</aether.checksums.checksumAlgorithms>
     </properties>
 
     <scm>

@@ -223,6 +223,7 @@ public class MessagingLockDaoImpl implements MessagingLockDao {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<MessagingLock> findStaledMessages(int maxCount) {
         TypedQuery<MessagingLock> query = entityManager.createNamedQuery("MessagingLock.findStalledMessages", MessagingLock.class);
         query.setParameter(CURRENT_TIMESTAMP, dateUtil.getUtcDate());
@@ -236,6 +237,7 @@ public class MessagingLockDaoImpl implements MessagingLockDao {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<MessagingLock> findDeletedMessages(int maxCount) {
         TypedQuery<MessagingLock> query = entityManager.createNamedQuery("MessagingLock.findDeletedMessages", MessagingLock.class);
         if (maxCount > 0) {
@@ -248,6 +250,7 @@ public class MessagingLockDaoImpl implements MessagingLockDao {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<MessagingLock> findWaitingForReceipt(Date olderThan, int maxCount) {
         final TypedQuery<MessagingLock> namedQuery = entityManager.createNamedQuery("MessagingLock.findWaitingForReceipt", MessagingLock.class);
         namedQuery.setParameter(CURRENT_TIMESTAMP, dateUtil.getUtcDate());

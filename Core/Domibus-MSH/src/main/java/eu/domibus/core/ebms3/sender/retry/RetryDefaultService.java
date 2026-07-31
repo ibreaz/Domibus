@@ -21,7 +21,6 @@ import eu.domibus.logging.MDCKey;
 import org.apache.commons.lang3.BooleanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
@@ -173,7 +172,6 @@ public class RetryDefaultService implements RetryService {
      * Method called by job to reset waiting_for_receipt messages into ready to pull.
      */
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     @Timer(clazz = RetryDefaultService.class, value = "pull_messages_reset")
     @Counter(clazz = RetryDefaultService.class, value = "pull_messages_reset")
     public void resetWaitingForReceiptPullMessages(BooleanSupplier shouldStop) {
@@ -201,7 +199,6 @@ public class RetryDefaultService implements RetryService {
      * Method called by job to expire messages that could not be delivered in the configured time range.
      */
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     @Timer(clazz = RetryDefaultService.class, value = "pull_messages_expire")
     @Counter(clazz = RetryDefaultService.class, value = "pull_messages_expire")
     public void bulkExpirePullMessages(BooleanSupplier shouldStop) {
@@ -228,7 +225,6 @@ public class RetryDefaultService implements RetryService {
      * Method called by job to delete messages marked as failed.
      */
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     @Timer(clazz = RetryDefaultService.class, value = "pull_messages_delete")
     @Counter(clazz = RetryDefaultService.class, value = "pull_messages_delete")
     public void bulkDeletePullMessages(BooleanSupplier shouldStop) {

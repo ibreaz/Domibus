@@ -181,6 +181,7 @@
         <maven-resources-plugin.version>3.0.0</maven-resources-plugin.version>
         <!-- Default to compare-only mode; override-licenses-process enables updating root license files -->
         <skip.license.copy>true</skip.license.copy>
+        <aether.checksums.algorithms>MD5,SHA-1,SHA-256,SHA-512</aether.checksums.algorithms>
     </properties>
 
     <scm>

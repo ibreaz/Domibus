@@ -32,16 +32,12 @@ import java.util.Objects;
 import java.util.UUID;
 
 import static eu.domibus.plugin.jms.JMSMessageConstants.JMS_BACKEND_MESSAGE_TYPE_PROPERTY_KEY;
-import static eu.domibus.plugin.jms.JMSMessageConstants.MESSAGE_ENTITY_ID;
 import static eu.domibus.plugin.jms.JMSMessageConstants.MESSAGE_ID;
 import static eu.domibus.plugin.jms.JMSMessageConstants.MESSAGE_TYPE_SEND_SUCCESS;
 import static eu.domibus.plugin.jms.JMSMessageConstants.MESSAGE_TYPE_SUBMIT;
 import static eu.domibus.plugin.jms.JMSMessageConstants.MESSAGE_TYPE_SUBMIT_RESPONSE;
 import static eu.domibus.plugin.jms.JMSMessageConstants.PROPERTY_FINAL_RECIPIENT;
-import static eu.domibus.plugin.jms.JMSMessageConstants.PROPERTY_FINAL_RECIPIENT_TYPE;
 import static eu.domibus.plugin.jms.JMSMessageConstants.PROPERTY_ORIGINAL_SENDER;
-import static eu.domibus.plugin.jms.JMSMessageConstants.PROPERTY_ORIGINAL_SENDER_TYPE;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -49,9 +45,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Tests that the JMS plugin propagates the originalSender/finalRecipient property type attribute
  * and that strict originalUser matching (type:value) works end-to-end.
  */
-public class OriginalUserTypeAndValueMatchIT extends AbstractJMSPluginTestIT {
+public class OriginalUserAndFinalRecipientTypeAndValueMatchIT extends AbstractJMSPluginTestIT {
 
-    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(OriginalUserTypeAndValueMatchIT.class);
+    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(OriginalUserAndFinalRecipientTypeAndValueMatchIT.class);
 
     private static final String ORIGINAL_USER_PROPERTY_TYPE = "urn:oasis:names:tc:ebcore:partyid-type:unregistered";
     private static final String STRICT_ORIGINAL_USER_MATCH_PROPERTY = "domibus.auth.originalUser.matchTypeAndValue.enabled";

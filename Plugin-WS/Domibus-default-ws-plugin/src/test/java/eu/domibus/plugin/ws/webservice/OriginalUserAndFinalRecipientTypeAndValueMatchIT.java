@@ -38,9 +38,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Tests that the WS plugin propagates the originalSender property type attribute
  * and that strict originalUser matching (type:value) works end-to-end.
  */
-public class OriginalUserTypeAndValueMatchIT extends AbstractWSPluginTestIT {
+public class OriginalUserAndFinalRecipientTypeAndValueMatchIT extends AbstractWSPluginTestIT {
 
-    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(OriginalUserTypeAndValueMatchIT.class);
+    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(OriginalUserAndFinalRecipientTypeAndValueMatchIT.class);
 
     private static final String ORIGINAL_USER_PROPERTY_TYPE = "urn:oasis:names:tc:ebcore:partyid-type:unregistered";
     private static final String STRICT_ORIGINAL_USER_MATCH_PROPERTY = "domibus.auth.originalUser.matchTypeAndValue.enabled";

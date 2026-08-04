@@ -2,7 +2,7 @@
 
 ## 1. Purpose
 
-This document proposes support for certificate rollover in the Domibus AS4 truststore. It is aligned with the [Domibus 5.2.1 Security Profiles documentation](https://docs.edelivery.tech.ec.europa.eu/domibus/5.2.1/#_security_profiles).
+This document proposes support for certificate rollover in the Domibus AS4 truststore for static PMode parties only. It is aligned with the [Domibus 5.2.1 Security Profiles documentation](https://docs.edelivery.tech.ec.europa.eu/domibus/5.2.1/#_security_profiles).
 
 The proposal covers single-tenancy Domibus with security profiles either disabled or enabled. It allows several public certificate versions for one remote party and:
 
@@ -17,7 +17,7 @@ The configuration remains under each PMode party. No certificate-rollover proper
 
 ### 2.1 In scope
 
-- multiple AS4 truststore certificates for one PMode party;
+- multiple AS4 truststore certificates for one static PMode party;
 - legacy operation with `domibus.security.profiles.active=false`;
 - profile-aware static-discovery operation with `domibus.security.profiles.active=true`;
 - independent rollover mappings for every security profile supported by a party;
@@ -31,7 +31,7 @@ The configuration remains under each PMode party. No certificate-rollover proper
 
 - multiple local private keys or local signing/decryption key rollover;
 - multi-tenancy;
-- dynamic-discovery certificate rollover;
+- dynamically discovered parties and dynamic-discovery certificate rollover;
 - TLS MSH and TLS Generic truststores;
 - changes to security-profile algorithms or WS-Security policies;
 - time-restricted acceptance of incoming signing certificates.
@@ -56,6 +56,30 @@ For example, `domibus.security.profile.rsa.key.private.sign.alias` and `domibus.
 The new PMode certificate entries proposed below bind versioned physical truststore aliases to a party, security-profile code, and certificate purpose. They neither inherit from nor replace `party/@securityProfile`, and they do not activate a profile. A party may therefore contain simultaneous RSA, ECDSA, and future-profile certificate sets when those profiles are implemented and enabled. The existing party-over-leg profile-selection rules remain unchanged whether or not `<truststoreCertificates>` is present.
 
 Dynamic discovery continues selecting a profile from the SMP transport profile and the configured profile order. Dynamically created parties and SMP-provided certificates do not use the static PMode rollover entries in this proposal.
+
+### 2.4 Decision: rollover entries apply only to static parties
+
+The `<truststoreCertificates>` mechanism applies only to parties declared in the uploaded PMode XML, for which `Party#isDynamic()` is `false`.
+
+Dynamically discovered parties remain under the ownership of `DynamicDiscoveryPModeProvider` and the SMP lifecycle:
+
+- on the sending side, Domibus performs the SMP lookup, creates or updates the dynamic receiver party, and stores the SMP-provided public certificate under the existing dynamic-discovery alias;
+- on the receiving side, Domibus may add an unknown sender as a dynamic PMode party, but it does not perform an SMP lookup or create rollover mappings for that sender; the certificate supplied in the message continues through the existing chain, validity, revocation, subject, and policy checks;
+- dynamically generated parties must not inherit, copy, generate, persist, or resolve `<truststoreCertificates>` entries;
+- PMode `useFrom` and `useUntil` selection intervals never apply to SMP-provided certificates;
+- an SMP refresh or the existing dynamic-discovery cleanup process continues to govern replacement and removal of dynamically managed certificates.
+
+The resolver must therefore branch on party provenance before examining rollover mappings:
+
+```text
+static party  (party.isDynamic() == false)
+    -> resolve current base alias plus PMode truststoreCertificates
+
+dynamic party (party.isDynamic() == true)
+    -> retain the existing SMP/dynamic-discovery certificate path
+```
+
+No fallback or candidate mixing is allowed between these paths. In particular, a static rollover entry must never become eligible merely because its party name matches a dynamically discovered party.
 
 ## 3. Current behaviour
 
@@ -293,6 +317,8 @@ The parent party supplies only the party dimension. In profile-aware form, each 
 
 The PMode stores only mappings and PMode selection intervals. Certificate bytes remain in the truststore.
 
+These elements are imported only for static parties from the uploaded PMode XML. Runtime creation or restoration of a dynamic party must leave its certificate-entry collection empty.
+
 ### 5.2 PMode selection interval versus X.509 validity
 
 Two different periods are used:
@@ -382,6 +408,7 @@ The collection must participate in PMode import/export, persistence, equality, u
 Validate that:
 
 - every alias exists in the AS4 truststore and contains an X.509 certificate;
+- the owning party is static; a certificate entry associated with a dynamic party is invalid;
 - an alias is not assigned to different parties;
 - `securityProfile` and `purpose` are either both present or both absent;
 - every declared child profile code resolves to an implemented Domibus security profile, using the same code normalization as the profile provider;
@@ -470,7 +497,7 @@ The candidate set contains:
 
 No child entry declared for another profile or purpose is considered. Compatibility checks are then applied to every certificate in the exact matching group. There is no cross-profile or cross-purpose fallback.
 
-For a dynamically discovered party, keep the existing SMP certificate and alias handling. Do not apply static `<truststoreCertificates>` mappings.
+For a dynamically discovered party, keep the existing SMP certificate and alias handling. Do not inspect or apply static `<truststoreCertificates>` mappings, even if an entry with the same party name exists in persisted or cached state. Dynamic resolution returns through the existing path before the static candidate set is built.
 
 ### 7.3 Automatic outbound encryption selection
 
@@ -558,7 +585,7 @@ Capture one UTC `evaluationTime` per processing attempt. It is the Domibus proce
 
 Change:
 
-- `AbstractUserMessageSender`: after selecting `SecurityProfileConfiguration`, resolve one physical `ENCRYPT` certificate whenever the effective profile enables encryption;
+- `AbstractUserMessageSender`: after selecting `SecurityProfileConfiguration`, call the new resolver only for a static receiver; retain the existing SMP-managed path for a dynamic receiver;
 - `MessageExchangeServiceImpl#verifyReceiverCertificate`: receive that resolved certificate and apply the existing optional chain/revocation validation without deriving another alias;
 - the message/exchange context: store the resolved result for the dispatch attempt;
 - `SetPolicyOutInterceptor#setSecurityPropertiesOnMessage`: reuse the resolved physical alias as `ENCRYPTION_USER`.
@@ -571,15 +598,17 @@ The validator and interceptor must not resolve again. A dispatch crossing a time
 
 Change:
 
-- `DefaultAuthorizationServiceSpiImpl#authorize`: obtain the full `Party` after party-name resolution and pass the applicable `SecurityProfileConfiguration` to the resolver;
+- `DefaultAuthorizationServiceSpiImpl#authorize`: obtain the full `Party` after party-name resolution and call the new resolver only when that party is static;
 - `PModeProvider#getPartyByName`: provide the party and its certificate entries;
-- `DefaultAuthorizationServiceSpiImpl#doAuthorize`: retain the logical base alias and accepted certificate set;
-- `DefaultAuthorizationServiceSpiImpl#authorizeAgainstTruststoreAlias`: replace one exact-alias comparison with matching against all valid `SIGN` candidates;
+- `DefaultAuthorizationServiceSpiImpl#doAuthorize`: for a static party, retain the logical base alias and accepted certificate set;
+- `DefaultAuthorizationServiceSpiImpl#authorizeAgainstTruststoreAlias`: for a static party, replace one exact-alias comparison with matching against all valid `SIGN` candidates;
 - `MultiDomainCryptoService#getCertificateFromTruststore`: perform an exact lookup for each physical alias supplied by the PMode-backed resolver.
 
 Compare complete encoded certificates or SHA-256 fingerprints, not only subject, CN, or SKI.
 
-Apply the same profile-specific `SIGN` candidate logic in the `DefaultAuthorizationServiceSpiImpl#authorize` overload for `PullRequestDTO` after `MessageExchangeService#extractPullContextByMpc` resolves the initiator party.
+For a static initiator, apply the same profile-specific `SIGN` candidate logic in the `DefaultAuthorizationServiceSpiImpl#authorize` overload for `PullRequestDTO` after `MessageExchangeService#extractPullContextByMpc` resolves the initiator party.
+
+For a dynamic sender, do not call the PMode-backed resolver. Preserve the existing dynamic-discovery inbound authorization behaviour, including its certificate-chain, validity, revocation, subject, and policy checks.
 
 ### 8.4 Existing API compatibility
 
@@ -597,6 +626,8 @@ Cache candidates by:
 (party, effective security-profile code, purpose)
 ```
 
+This cache contains only static-party candidates. Dynamic-discovery endpoint and certificate caches remain separate and retain their existing lifecycle.
+
 Invalidate caches when:
 
 - the PMode changes;
@@ -611,7 +642,7 @@ The resolved physical alias is immutable within one dispatch attempt.
 
 ## 10. Operational procedure
 
-For each party, profile, and purpose:
+For each static party, profile, and purpose:
 
 1. when profiles are active, confirm that global profile processing, the applicable profile, and the required signature or encryption capability are enabled in `domibus.properties`;
 2. configure `security/@profile` and optional `party/@securityProfile` exactly as required for normal message processing; `<truststoreCertificates>` does not change their precedence;
@@ -625,110 +656,7 @@ For each party, profile, and purpose:
 
 A PMode referencing a missing or incompatible alias must not activate. A full truststore replacement must not be accepted if it removes an alias referenced by the active PMode.
 
-## 11. Implementation impact
-
-| Area | Required change |
-|---|---|
-| `domibus-pmode.xsd` | Add optional party-level certificate entries after `identifier`; preserve existing `party/@securityProfile` and `security/@profile` semantics. |
-| `Party` and child model | Retain the existing party `securityProfile` field, add a separate child profile field plus the remaining JAXB/JPA certificate bindings, and include the child collection in equality/update handling. |
-| Database changelog | Add child profile, purpose, alias, and interval persistence; do not reuse the party-level profile override for rollover grouping. |
-| PMode validation | Validate legacy and profile-aware entry forms, child profile/purpose pairing, supported-profile and certificate compatibility, X.509 validity, and interval overlap within each party/profile/purpose group. |
-| `SecurityProfileProviderImpl` and profile-property listener | Continue enforcing global/profile/capability properties and selecting profiles as today; revalidate newly eligible PMode mappings before publishing the new effective configuration. |
-| `SecurityProfileValidatorService` | Expose validation that receives the declared child profile and purpose instead of parsing a versioned alias. |
-| New resolver | Resolve candidates by exact party/effective-profile/purpose match and apply automatic or forced selection. |
-| `SecurityProfileServiceImpl` | Retain base-alias derivation and existing private/base-alias parsing; never parse version aliases. |
-| `MultiDomainCryptoService` | Reuse exact physical-alias lookup; optionally add a batch exact-lookup method, but no truststore-wide enumeration. |
-| `TruststoreResource` and Admin Console | Preserve base-alias upload, support explicit versioned aliases, and prevent deletion/replacement of PMode-referenced aliases. |
-| `CertificateServiceImpl` | Replace truststore-wide duplicate-SKI rejection with profile-reference-aware validation per logical group. |
-| `AbstractUserMessageSender` | Resolve the receiver's physical `ENCRYPT` certificate once after selecting the effective profile. |
-| `MessageExchangeServiceImpl` | Apply optional chain/revocation validation to the already-resolved receiver certificate. |
-| `SetPolicyOutInterceptor` | Reuse the resolved alias for WSS4J. |
-| `DefaultAuthorizationServiceSpiImpl` | Match incoming signing certificates against the profile-specific `SIGN` set. |
-| Cache/listeners | Invalidate on PMode, truststore, and profile configuration changes. |
-
-## 12. Tests
-
-### 12.1 PMode and validation tests
-
-Cover:
-
-- existing PMode without certificate entries;
-- legacy purpose-less entries;
-- profile-aware `SIGN` and `ENCRYPT` entries with explicit child `securityProfile`;
-- RSA and ECDSA certificate groups under the same party when both profiles are implemented;
-- profile-aware entries with no `party/@securityProfile`, using the leg profile;
-- profile-aware entries with a party profile override;
-- missing child profile, missing child purpose, and unknown child profile;
-- the party profile override does not require all child entries to have that profile;
-- profile-aware entry is accepted but dormant while profiles are globally disabled;
-- legacy entry is accepted but dormant while profiles are globally enabled;
-- an entry does not enable its declared disabled profile;
-- a `SIGN` entry does not enable its declared profile's signature capability;
-- an `ENCRYPT` entry does not enable its declared profile's encryption capability;
-- enabling a profile revalidates previously dormant mappings and rejects an incompatible mapping before it becomes effective;
-- alias missing from truststore;
-- certificate algorithm incompatible with the profile;
-- `SIGN` entry containing `useFrom/useUntil`;
-- missing interval bound or timezone;
-- PMode selection interval outside the certificate's X.509 validity period;
-- overlapping intervals in the same party/profile/purpose group;
-- overlapping intervals in different profile groups are allowed;
-- one alias mapped to different parties;
-- one compatible alias reused across compatible profile/purpose groups under the same party;
-- same-SKI renewal allowed for an unambiguous certificate-reference type;
-- ambiguous same-SKI renewal rejected for an `SKIKeyIdentifier` profile;
-- explicit-alias REST upload of a versioned certificate;
-- rejection of alias deletion or truststore replacement while the alias is PMode-referenced.
-
-### 12.2 Resolver tests
-
-Use a fixed `Clock` and cover:
-
-- legacy exact and versioned aliases;
-- RSA exact and versioned candidates for the same party;
-- RSA and ECDSA versioned candidates for the same party, when both profiles are available;
-- `SIGN` and `ENCRYPT` candidates for the same profile;
-- exact child-profile matching with no cross-profile fallback;
-- no cross-purpose fallback;
-- expired old plus valid replacement;
-- current plus future replacement;
-- deterministic selection when candidates' X.509 validity periods overlap;
-- forced encryption alias during its PMode selection interval;
-- interval boundary and gap behavior;
-- invalid active alias failing without fallback;
-- same-SKI renewal behavior for both unambiguous and SKI-based profiles.
-
-### 12.3 Outbound tests
-
-Verify:
-
-- the selected profile determines the `ENCRYPT` candidate group;
-- the receiver party profile override takes precedence over the leg profile;
-- the leg profile applies when the receiver party has no override, including when rollover entries exist;
-- the existing RSA default applies when neither selector is present, including when rollover entries exist;
-- child certificate entries are selected by their own profile code and do not inherit `party/@securityProfile`;
-- RSA and ECDSA child groups may coexist, while only the group matching the effective outbound profile is eligible;
-- receiver validation and WSS4J use the same physical alias;
-- disabling optional receiver chain validation does not bypass PMode selection or intrinsic X.509 validity;
-- a retry after a handover resolves the new alias;
-- dynamic-discovery messages retain their existing SMP certificate handling.
-
-### 12.4 Inbound tests
-
-Verify:
-
-- `From/PartyId` resolves to the expected PMode party;
-- the WS-Security header determines the incoming security profile;
-- either X.509-valid `SIGN` version for that profile is accepted;
-- a valid `SIGN` entry for another profile under the same party is not accepted;
-- inbound profile matching ignores the optional party-level outbound profile override;
-- the outbound PMode selection interval is ignored inbound;
-- a certificate incompatible with the detected profile or `SIGN` purpose is rejected;
-- PullRequest authorization uses the initiator party and detected profile's `SIGN` candidates;
-- the CN check uses the logical base alias, not the versioned alias;
-- existing subject-expression and certificate-policy checks remain active.
-
-## 13. Backwards compatibility
+## 11. Backwards compatibility
 
 `<truststoreCertificates>` is optional.
 
@@ -743,37 +671,3 @@ Legacy child entries omit both `securityProfile` and `purpose`. Profile-aware ch
 
 No new `domibus.properties` settings are introduced. The existing activation, profile enablement, capability, algorithm, and private-key properties remain authoritative, and the existing security-profile selection precedence remains unchanged.
 
-## 14. Acceptance criteria
-
-The feature is complete when:
-
-1. existing exact aliases work without PMode changes;
-2. multiple certificate versions can coexist for one party/profile/purpose;
-3. the applicable security profile is determined before certificate resolution;
-4. one party can simultaneously contain mappings for every profile it supports;
-5. only child entries explicitly matching the effective profile and requested purpose are selected;
-6. automatic selection uses only X.509-valid, profile-compatible candidates;
-7. an active PMode selection interval forces the configured outbound `ENCRYPT` alias;
-8. an invalid active alias fails without certificate or profile fallback;
-9. outbound validation and WSS4J use the same physical alias;
-10. inbound authorization accepts all currently valid `SIGN` versions for the detected profile;
-11. inbound authorization rejects certificates declared for another profile or purpose, incompatible with the detected profile, or mapped to another party;
-12. legacy operation without security profiles remains compatible;
-13. same-SKI rollover follows the applicable profile's certificate-reference semantics;
-14. global profile activation, profile enablement, and signature/encryption capability properties remain authoritative and are evaluated before certificate resolution;
-15. the existing `security/@profile` and optional `party/@securityProfile` precedence is unchanged;
-16. `party/@securityProfile` remains an outbound selector and is never treated as the list of profiles supported by the party;
-17. no new property is introduced for remote rollover aliases and local private-key properties keep their current meaning;
-18. PMode import/export, persistence, audit, and cluster updates preserve child profile, purpose, alias, and interval data without coupling them to the optional parent profile override.
-
-## 15. Reference baseline
-
-This revision was checked against:
-
-- [Domibus 5.2.1 — Security Profiles](https://docs.edelivery.tech.ec.europa.eu/domibus/5.2.1/#_security_profiles);
-- `Core/Domibus-MSH/src/main/resources/schemas/domibus-pmode.xsd`;
-- `eu.domibus.common.model.configuration.Party`;
-- `AbstractUserMessageSender#getSecurityProfile`;
-- `SecurityProfileProviderImpl` and `DomainSecurityProfileProvider`;
-- `SecurityProfileServiceImpl#getCertificateAliasForPurpose`;
-- `DefaultAuthorizationServiceSpiImpl#authorizeAgainstTruststoreAlias`.

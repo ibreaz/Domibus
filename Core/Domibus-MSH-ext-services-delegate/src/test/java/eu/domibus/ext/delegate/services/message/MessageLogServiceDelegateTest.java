@@ -2,11 +2,13 @@ package eu.domibus.ext.delegate.services.message;
 
 import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.api.message.MessagesLogService;
+import eu.domibus.api.message.UserMessageSecurityService;
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.PayloadProcessingState;
 import eu.domibus.api.model.PayloadType;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.security.AuthUtils;
+import eu.domibus.api.security.OutOfScopeMessageAccessException;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.ext.delegate.mapper.MessageLogExtMapper;
 import eu.domibus.ext.domain.AttachmentDTO;
@@ -37,6 +39,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -67,6 +70,9 @@ class MessageLogServiceDelegateTest {
 
     @Mock
     PartInfoService partInfoService;
+
+    @Mock
+    UserMessageSecurityService userMessageSecurityService;
 
     @BeforeEach
     void setupMocks() {
@@ -140,6 +146,8 @@ class MessageLogServiceDelegateTest {
         when(messagesLogService.getMessageByEntityId(entityId, null)).thenReturn(messageLogInfo);
         when(messageLogExtMapper.toMessageLogDTO(messageLogInfo)).thenReturn(messageLogDTO);
         when(authUtils.getOriginalUserOrNullIfAdmin()).thenReturn(ORIGINAL_USER);
+        doThrow(new OutOfScopeMessageAccessException("denied")).when(userMessageSecurityService)
+            .checkMessageAuthorizationWithUnsecureLoginAllowed(entityId);
 
         Assertions.assertThrows(AuthenticationExtException.class, () -> messageLogServiceDelegate.getMessage(entityId, null));
     }
@@ -160,6 +168,7 @@ class MessageLogServiceDelegateTest {
         MessageLogDTO result = messageLogServiceDelegate.getMessage(entityId, null);
 
         Assertions.assertSame(messageLogDTO, result);
+        verify(userMessageSecurityService).checkMessageAuthorizationWithUnsecureLoginAllowed(entityId);
     }
 
     @Test

@@ -70,6 +70,8 @@ import static eu.domibus.core.crypto.MultiDomainCryptoServiceImpl.DOMIBUS_KEYSTO
 import static eu.domibus.core.crypto.MultiDomainCryptoServiceImpl.DOMIBUS_TRUSTSTORE_NAME;
 import static eu.domibus.core.crypto.spi.AbstractCryptoServiceSpi.KEYSTORE_PERSISTENCE_TYPE_PKCS11;
 
+import eu.domibus.plugin.PluginApiVersionReader;
+
 /**
  * @author Cosmin Baciu
  * @since 4.0
@@ -78,9 +80,17 @@ import static eu.domibus.core.crypto.spi.AbstractCryptoServiceSpi.KEYSTORE_PERSI
  */
 @Component(AbstractCryptoServiceSpi.DEFAULT_AUTHENTICATION_SPI)
 @Scope(BeanDefinition.SCOPE_PROTOTYPE)
-public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi {
+public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi, DomibusIamSpiVersionProvider {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DefaultDomainCryptoServiceSpiImpl.class);
+
+    private final PluginApiVersionReader domibusIamSpiVersionReader =
+            new PluginApiVersionReader("domibus-iam-spi-version.properties", "domibus.iam.spi.version");
+
+    @Override
+    public String getDomibusIamSpiVersion() {
+        return domibusIamSpiVersionReader.readVersion();
+    }
 
     /**
      * the following locks are used for performing changes to the keystore/truststore in a synchronized way; see also {@link SynchronizationService}

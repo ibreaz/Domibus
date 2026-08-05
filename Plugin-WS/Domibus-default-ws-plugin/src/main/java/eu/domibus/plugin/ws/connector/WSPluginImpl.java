@@ -43,15 +43,26 @@ import static eu.domibus.plugin.ws.property.WSPluginPropertyManager.*;
 import static eu.domibus.plugin.ws.property.listeners.WSPluginDispatcherCronExpressionChangeListener.SEND_RETRY_JOB_NAME;
 import static java.util.stream.Collectors.toMap;
 
+import eu.domibus.plugin.DomibusPluginApiVersionProvider;
+import eu.domibus.plugin.PluginApiVersionReader;
+
 /**
  * Backend connector for the WS Plugin
  *
  * @author François Gautier
  * @since 5.0
  */
-public class WSPluginImpl extends AbstractBackendConnector<Messaging, UserMessage> {
+public class WSPluginImpl extends AbstractBackendConnector<Messaging, UserMessage> implements DomibusPluginApiVersionProvider {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(WSPluginImpl.class);
+
+    private final PluginApiVersionReader domibusPluginApiVersionReader =
+            new PluginApiVersionReader("domibus-ws-plugin-api-version.properties", "domibus.ws-plugin.api.version");
+
+    @Override
+    public String getDomibusPluginApiVersion() {
+        return domibusPluginApiVersionReader.readVersion();
+    }
 
     public static final String PLUGIN_NAME = "backendWSPlugin";
 

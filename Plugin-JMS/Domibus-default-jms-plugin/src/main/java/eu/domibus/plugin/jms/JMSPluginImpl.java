@@ -52,13 +52,25 @@ import static eu.domibus.plugin.jms.JMSMessageConstants.*;
 import static java.util.stream.Collectors.*;
 import static java.util.stream.Collectors.toSet;
 
+import eu.domibus.plugin.DomibusPluginApiVersionProvider;
+import eu.domibus.plugin.PluginApiVersionReader;
+
 /**
  * @author Christian Koch, Stefan Mueller
  * @author Cosmin Baciu
  */
-public class JMSPluginImpl extends AbstractBackendConnector<MapMessage, MapMessage> {
+public class JMSPluginImpl extends AbstractBackendConnector<MapMessage, MapMessage> implements DomibusPluginApiVersionProvider {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(JMSPluginImpl.class);
+
+    private final PluginApiVersionReader domibusPluginApiVersionReader =
+            new PluginApiVersionReader("domibus-jms-plugin-api-version.properties", "domibus.jms-plugin.api.version");
+
+    @Override
+    public String getDomibusPluginApiVersion() {
+        return domibusPluginApiVersionReader.readVersion();
+    }
+
     private static final DateTimeFormatter DEFAULT_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS");
 
     public static final String PLUGIN_NAME = "Jms";

@@ -56,12 +56,11 @@ public class WSPluginImpl extends AbstractBackendConnector<Messaging, UserMessag
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(WSPluginImpl.class);
 
-    private final PluginApiVersionReader domibusPluginApiVersionReader =
-            new PluginApiVersionReader("domibus/versions/domibus-ws-plugin-api-version.properties", "domibus.ws-plugin.api.version");
+    protected final PluginApiVersionReader pluginApiVersionReader;
 
     @Override
     public String getDomibusPluginApiVersion() {
-        return domibusPluginApiVersionReader.readVersion();
+        return pluginApiVersionReader.readVersion("domibus/versions/domibus-ws-plugin-api-version.properties", "domibus.ws-plugin.api.version");
     }
 
     public static final String PLUGIN_NAME = "backendWSPlugin";
@@ -84,7 +83,8 @@ public class WSPluginImpl extends AbstractBackendConnector<Messaging, UserMessag
                         WSPluginPropertyManager wsPluginPropertyManager,
                         WSSendMessageListenerContainer wsSendMessageListenerContainer,
                         DomibusPropertyExtService domibusPropertyExtService,
-                        WSPluginInitializer wsPluginInitializer) {
+                        WSPluginInitializer wsPluginInitializer,
+                        PluginApiVersionReader pluginApiVersionReader) {
         super(PLUGIN_NAME);
         this.defaultTransformer = defaultTransformer;
         this.wsMessageLogService = wsMessageLogService;
@@ -92,7 +92,7 @@ public class WSPluginImpl extends AbstractBackendConnector<Messaging, UserMessag
         this.wsPluginPropertyManager = wsPluginPropertyManager;
         this.wsSendMessageListenerContainer = wsSendMessageListenerContainer;
         this.domibusPropertyExtService = domibusPropertyExtService;
-        this.wsPluginInitializer = wsPluginInitializer;
+        this.pluginApiVersionReader = pluginApiVersionReader;
 
         setRequiredNotifications();
     }

@@ -4,9 +4,11 @@ import eu.domibus.api.message.validation.UserMessageValidatorSpiService;
 import eu.domibus.api.plugin.DomibusApiSpiVersionException;
 import eu.domibus.configuration.spi.DomibusConfigurationManagerSpi;
 import eu.domibus.configuration.spi.DomibusConfigurationSpiVersionProvider;
+import eu.domibus.core.crypto.spi.AuthorizationServiceSpi;
 import eu.domibus.core.crypto.spi.DomainCryptoServiceSpi;
 import eu.domibus.core.crypto.spi.DomibusIamSpiVersionProvider;
 import eu.domibus.core.spi.DomibusMshSpiVersionProvider;
+import eu.domibus.core.spi.payload.DomibusPayloadManagerSpi;
 import eu.domibus.core.util.WarningUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -49,29 +51,41 @@ public class DomibusApiSpiVersionValidator {
 
     private final List<BackendConnector<?, ?>> backendConnectors;
     private final List<DomainCryptoServiceSpi> iamProviders;
+    private final List<AuthorizationServiceSpi> authProviders;
     private final List<DomibusConfigurationManagerSpi> configProviders;
     private final List<UserMessageValidatorSpiService> mshProviders;
+    private final List<DomibusPayloadManagerSpi> payloadProviders;
     private final DomibusVersionComparator versionComparator;
+    private final PluginApiVersionReader pluginApiVersionReader;
 
     /**
      * Constructs a new {@code DomibusApiSpiVersionValidator} with injected lists of connectors and SPI implementations.
      *
-     * @param backendConnectors all registered backend plugin connectors
-     * @param iamProviders all registered IAM SPI implementations
-     * @param configProviders all registered configuration SPI implementations
-     * @param mshProviders all registered MSH SPI implementations
-     * @param versionComparator the comparator used to validate version semantic bounds
+     * @param backendConnectors      all registered backend plugin connectors
+     * @param iamProviders           all registered IAM Crypto SPI implementations
+     * @param authProviders          all registered IAM Authorization SPI implementations
+     * @param configProviders        all registered configuration SPI implementations
+     * @param mshProviders           all registered MSH UserMessage validator SPI implementations
+     * @param payloadProviders       all registered MSH Payload manager SPI implementations
+     * @param versionComparator      the comparator used to validate version semantic bounds
+     * @param pluginApiVersionReader the injected version reader component for classpath resources
      */
     public DomibusApiSpiVersionValidator(List<BackendConnector<?, ?>> backendConnectors,
                                          List<DomainCryptoServiceSpi> iamProviders,
+                                         List<AuthorizationServiceSpi> authProviders,
                                          List<DomibusConfigurationManagerSpi> configProviders,
                                          List<UserMessageValidatorSpiService> mshProviders,
-                                         DomibusVersionComparator versionComparator) {
+                                         List<DomibusPayloadManagerSpi> payloadProviders,
+                                         DomibusVersionComparator versionComparator,
+                                         PluginApiVersionReader pluginApiVersionReader) {
         this.backendConnectors = backendConnectors;
         this.iamProviders = iamProviders;
+        this.authProviders = authProviders;
         this.configProviders = configProviders;
         this.mshProviders = mshProviders;
+        this.payloadProviders = payloadProviders;
         this.versionComparator = versionComparator;
+        this.pluginApiVersionReader = pluginApiVersionReader;
     }
 
     /**
@@ -103,7 +117,7 @@ public class DomibusApiSpiVersionValidator {
      * @throws DomibusApiSpiVersionException if the resource is missing or fails to load.
      */
     protected Properties loadSupportedRanges() {
-        InputStream is = new PluginApiVersionReader(RANGES_RESOURCE, null).getResourceAsStream(RANGES_RESOURCE);
+        InputStream is = pluginApiVersionReader.getResourceAsStream(RANGES_RESOURCE);
         if (is == null) {
             throw new DomibusApiSpiVersionException("Supported API/SPI ranges configuration file [" + RANGES_RESOURCE + "] not found on classpath.");
         }
@@ -153,7 +167,15 @@ public class DomibusApiSpiVersionValidator {
         String minVersion = ranges.getProperty(IAM_SPI_KEY_MIN);
         String maxVersion = ranges.getProperty(IAM_SPI_KEY_MAX);
 
-        for (DomainCryptoServiceSpi provider : iamProviders) {
+        validateIamSpiProviderList(iamProviders, minVersion, maxVersion);
+        validateIamSpiProviderList(authProviders, minVersion, maxVersion);
+    }
+
+    private void validateIamSpiProviderList(List<?> providers, String minVersion, String maxVersion) {
+        if (providers == null) {
+            return;
+        }
+        for (Object provider : providers) {
             String name = provider.getClass().getSimpleName();
             if (!(provider instanceof DomibusIamSpiVersionProvider)) {
                 String warningMsg = String.format("Component [%s] does not implement DomibusIamSpiVersionProvider. Version compatibility cannot be validated.", name);
@@ -199,7 +221,15 @@ public class DomibusApiSpiVersionValidator {
         String minVersion = ranges.getProperty(MSH_SPI_KEY_MIN);
         String maxVersion = ranges.getProperty(MSH_SPI_KEY_MAX);
 
-        for (UserMessageValidatorSpiService provider : mshProviders) {
+        validateMshSpiProviderList(mshProviders, minVersion, maxVersion);
+        validateMshSpiProviderList(payloadProviders, minVersion, maxVersion);
+    }
+
+    private void validateMshSpiProviderList(List<?> providers, String minVersion, String maxVersion) {
+        if (providers == null) {
+            return;
+        }
+        for (Object provider : providers) {
             String name = provider.getClass().getSimpleName();
             if (!(provider instanceof DomibusMshSpiVersionProvider)) {
                 String warningMsg = String.format("Component [%s] does not implement DomibusMshSpiVersionProvider. Version compatibility cannot be validated.", name);
@@ -215,11 +245,11 @@ public class DomibusApiSpiVersionValidator {
     /**
      * Performs range checking on a specific component declared version.
      *
-     * @param apiName the name of the contract API/SPI to validate (e.g. domibus-plugin-api)
-     * @param componentName the name of the component class or plugin registration
+     * @param apiName         the name of the contract API/SPI to validate (e.g. domibus-plugin-api)
+     * @param componentName   the name of the component class or plugin registration
      * @param declaredVersion the declared version version string
-     * @param minVersion the minimum supported version string
-     * @param maxVersion the maximum supported version string
+     * @param minVersion      the minimum supported version string
+     * @param maxVersion      the maximum supported version string
      * @throws DomibusApiSpiVersionException if the version is blank or falls outside the supported range
      */
     private void validateVersion(String apiName, String componentName, String declaredVersion, String minVersion, String maxVersion) {

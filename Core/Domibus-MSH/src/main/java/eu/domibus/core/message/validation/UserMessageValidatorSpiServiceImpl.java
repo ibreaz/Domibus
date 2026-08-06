@@ -16,18 +16,18 @@ import eu.domibus.plugin.PluginApiVersionReader;
 @Service
 public class UserMessageValidatorSpiServiceImpl implements UserMessageValidatorSpiService, DomibusMshSpiVersionProvider {
 
-    private final PluginApiVersionReader domibusMshSpiVersionReader =
-            new PluginApiVersionReader("domibus/versions/domibus-msh-spi-version.properties", "domibus.msh.spi.version");
+    private final PluginApiVersionReader pluginApiVersionReader;
+    protected UserMessageValidatorServiceDelegate userMessageValidatorServiceDelegate;
+
+    public UserMessageValidatorSpiServiceImpl(UserMessageValidatorServiceDelegate userMessageValidatorServiceDelegate,
+                                               PluginApiVersionReader pluginApiVersionReader) {
+        this.userMessageValidatorServiceDelegate = userMessageValidatorServiceDelegate;
+        this.pluginApiVersionReader = pluginApiVersionReader;
+    }
 
     @Override
     public String getDomibusMshSpiVersion() {
-        return domibusMshSpiVersionReader.readVersion();
-    }
-
-    protected UserMessageValidatorServiceDelegate userMessageValidatorServiceDelegate;
-
-    public UserMessageValidatorSpiServiceImpl(UserMessageValidatorServiceDelegate userMessageValidatorServiceDelegate) {
-        this.userMessageValidatorServiceDelegate = userMessageValidatorServiceDelegate;
+        return pluginApiVersionReader.readVersion("domibus/versions/domibus-msh-spi-version.properties", "domibus.msh.spi.version");
     }
 
     @Override

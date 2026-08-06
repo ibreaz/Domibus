@@ -84,12 +84,11 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DefaultDomainCryptoServiceSpiImpl.class);
 
-    private final PluginApiVersionReader domibusIamSpiVersionReader =
-            new PluginApiVersionReader("domibus/versions/domibus-iam-spi-version.properties", "domibus.iam.spi.version");
+    private final PluginApiVersionReader pluginApiVersionReader;
 
     @Override
     public String getDomibusIamSpiVersion() {
-        return domibusIamSpiVersionReader.readVersion();
+        return pluginApiVersionReader.readVersion("domibus/versions/domibus-iam-spi-version.properties", "domibus.iam.spi.version");
     }
 
     /**
@@ -151,6 +150,7 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
                                              SecurityProfileService securityProfileService,
                                              SecurityProfileProvider securityProfileProvider,
                                              SecurityProfileHelper securityProfileHelper,
+                                             PluginApiVersionReader pluginApiVersionReader,
                                              @Lazy @Autowired(required = false) List<DomainCryptoServiceListener> domainCryptoServiceListeners) {
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.certificateService = certificateService;
@@ -168,6 +168,7 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
         this.securityProfileService = securityProfileService;
         this.securityProfileProvider = securityProfileProvider;
         this.securityProfileHelper = securityProfileHelper;
+        this.pluginApiVersionReader = pluginApiVersionReader;
     }
 
     public void init() {

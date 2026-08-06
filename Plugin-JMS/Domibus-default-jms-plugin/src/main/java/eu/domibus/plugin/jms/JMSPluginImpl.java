@@ -63,12 +63,11 @@ public class JMSPluginImpl extends AbstractBackendConnector<MapMessage, MapMessa
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(JMSPluginImpl.class);
 
-    private final PluginApiVersionReader domibusPluginApiVersionReader =
-            new PluginApiVersionReader("domibus/versions/domibus-jms-plugin-api-version.properties", "domibus.jms-plugin.api.version");
+    protected final PluginApiVersionReader pluginApiVersionReader;
 
     @Override
     public String getDomibusPluginApiVersion() {
-        return domibusPluginApiVersionReader.readVersion();
+        return pluginApiVersionReader.readVersion("domibus/versions/domibus-jms-plugin-api-version.properties", "domibus.jms-plugin.api.version");
     }
 
     private static final DateTimeFormatter DEFAULT_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS");
@@ -95,7 +94,8 @@ public class JMSPluginImpl extends AbstractBackendConnector<MapMessage, MapMessa
                          JndiDestinationResolver jndiDestinationResolver,
                          JmsPluginPropertyManager jmsPluginPropertyManager,
                          TsidUtilExtService tsidUtilExtService,
-                         AuthenticationExtService authenticationExtService) {
+                         AuthenticationExtService authenticationExtService,
+                         PluginApiVersionReader pluginApiVersionReader) {
         super(PLUGIN_NAME);
         this.jmsExtService = jmsExtService;
         this.domainContextExtService = domainContextExtService;
@@ -107,6 +107,7 @@ public class JMSPluginImpl extends AbstractBackendConnector<MapMessage, MapMessa
         this.jmsPluginPropertyManager = jmsPluginPropertyManager;
         this.tsidUtilExtService = tsidUtilExtService;
         this.authenticationExtService = authenticationExtService;
+        this.pluginApiVersionReader = pluginApiVersionReader;
     }
 
     @Override

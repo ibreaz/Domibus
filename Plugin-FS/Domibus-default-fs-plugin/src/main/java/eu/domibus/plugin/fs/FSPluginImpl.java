@@ -57,12 +57,11 @@ public class FSPluginImpl extends AbstractBackendConnector<FSMessage, FSMessage>
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(FSPluginImpl.class);
 
-    private final PluginApiVersionReader domibusPluginApiVersionReader =
-            new PluginApiVersionReader("domibus/versions/domibus-fs-plugin-api-version.properties", "domibus.fs-plugin.api.version");
+    protected final PluginApiVersionReader pluginApiVersionReader;
 
     @Override
     public String getDomibusPluginApiVersion() {
-        return domibusPluginApiVersionReader.readVersion();
+        return pluginApiVersionReader.readVersion("domibus/versions/domibus-fs-plugin-api-version.properties", "domibus.fs-plugin.api.version");
     }
 
     public static final String[] FSPLUGIN_JOB_NAMES = TriggerChangeListener.CRON_PROPERTY_NAMES_TO_JOB_MAP.values().toArray(new String[]{}); //NOSONAR
@@ -129,7 +128,8 @@ public class FSPluginImpl extends AbstractBackendConnector<FSMessage, FSMessage>
                         DomibusPropertyExtService domibusPropertyExtService,
                         FileUtilExtService fileUtilExtService,
                         FSAuthenticationService fsAuthenticationService,
-                        DomibusConfigurationExtService domibusConfigurationExtService) {
+                        DomibusConfigurationExtService domibusConfigurationExtService,
+                        PluginApiVersionReader pluginApiVersionReader) {
         super(PLUGIN_NAME);
         this.defaultTransformer = defaultTransformer;
         this.fsFilesManager = fsFilesManager;
@@ -145,6 +145,7 @@ public class FSPluginImpl extends AbstractBackendConnector<FSMessage, FSMessage>
         this.domibusPropertyExtService = domibusPropertyExtService;
         this.fsAuthenticationService = fsAuthenticationService;
         this.domibusConfigurationExtService = domibusConfigurationExtService;
+        this.pluginApiVersionReader = pluginApiVersionReader;
 
         setRequiredNotifications();
     }

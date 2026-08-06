@@ -3,6 +3,7 @@ package eu.domibus.plugin;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.stereotype.Component;
 
 import java.io.InputStream;
 import java.util.Properties;
@@ -13,12 +14,20 @@ import java.util.Properties;
  * @author Ion Perpegel
  * @since 5.2.2
  */
+@Component
 public class PluginApiVersionReader {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(PluginApiVersionReader.class);
 
     private final String resourceClasspath;
     private final String propertyName;
+
+    /**
+     * Default constructor for Spring component scanning and dependency injection.
+     */
+    public PluginApiVersionReader() {
+        this(null, null);
+    }
 
     /**
      * Constructs a new version reader for a resource on the classpath.
@@ -31,7 +40,7 @@ public class PluginApiVersionReader {
         this.propertyName = propertyName;
     }
 
-    public String readVersion() {
+    public String readVersion(String resourceClasspath, String propertyName) {
         if (StringUtils.isBlank(resourceClasspath) || StringUtils.isBlank(propertyName)) {
             LOG.warn("Resource classpath or property name is blank. Cannot read version.");
             return null;
@@ -44,11 +53,15 @@ public class PluginApiVersionReader {
         }
 
         try (InputStream autoCloseableStream = is) {
-            return loadProperty(autoCloseableStream);
+            return loadProperty(autoCloseableStream, propertyName);
         } catch (Exception e) {
             LOG.error("Failed to read property [{}] from resource [{}]", propertyName, resourceClasspath, e);
             return null;
         }
+    }
+
+    public String readVersion() {
+        return readVersion(this.resourceClasspath, this.propertyName);
     }
 
     /**
@@ -69,12 +82,12 @@ public class PluginApiVersionReader {
         return PluginApiVersionReader.class.getClassLoader().getResourceAsStream(resourceClasspath);
     }
 
-    private String loadProperty(InputStream is) throws Exception {
+    private String loadProperty(InputStream is, String propertyName) throws Exception {
         Properties properties = new Properties();
         properties.load(is);
         String version = properties.getProperty(propertyName);
         if (StringUtils.isBlank(version)) {
-            LOG.warn("Property [{}] in resource [{}] is blank or missing.", propertyName, resourceClasspath);
+            LOG.warn("Property [{}] is blank or missing in version properties file.", propertyName);
             return null;
         }
         return version.trim();

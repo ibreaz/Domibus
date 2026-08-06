@@ -16,9 +16,19 @@ resources:
       DomibusFairShareRequestClass:
         Target: '@@PROP:Target@@'
         FairShare: 50
+      UiExtFairShareRequestClass:
+        Target: '@@PROP:Target@@'
+        FairShare: 100
+    MinThreadsConstraint:
+      UiExtMinThreadsConstraint:
+        Count: 2
+        Target: '@@PROP:Target@@'
     MaxThreadsConstraint:
       MshMaxThreadsConstraint:
         Count: 30
+        Target: '@@PROP:Target@@'
+      UiExtMaxThreadsConstraint:
+        Count: 10
         Target: '@@PROP:Target@@'
     WorkManager:
       DomibusWorkManager:
@@ -29,6 +39,11 @@ resources:
         Target: '@@PROP:Target@@'
       MshWorkManager:
         MaxThreadsConstraint: MshMaxThreadsConstraint
+        Target: '@@PROP:Target@@'
+      UiExtWorkManager:
+        FairShareRequestClass: UiExtFairShareRequestClass
+        MinThreadsConstraint: UiExtMinThreadsConstraint
+        MaxThreadsConstraint: UiExtMaxThreadsConstraint
         Target: '@@PROP:Target@@'
   JDBCSystemResource:
     eDeliveryDs:

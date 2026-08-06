@@ -40,4 +40,22 @@ public class SignalMessageRawService {
 
         signalMessageRawEnvelopeDao.create(signalMessageRaw);
     }
+
+    @Transactional
+    public void saveSignalMessageRawService(byte[] rawXml, Long signalMessageId, boolean compressed) {
+        LOG.debug("saveSignalMessageRawService: [{}]", signalMessageId);
+
+        //findByReference does not verify if the signal message id is saved in the database; it just returns a proxy that is used for saving the SignalMessageRaw
+        final SignalMessage signalMessage = signalMessageDao.findByReference(signalMessageId);
+        if (signalMessage == null) {
+            throw new DomibusCoreException("signal message not found for ID: [" + signalMessageId + "]");
+        }
+
+        LOG.debug("Creating SignalMessageRaw for signal with id [{}]", signalMessageId);
+        SignalMessageRaw signalMessageRaw = new SignalMessageRaw();
+        signalMessageRaw.setRawXMLBytes(rawXml, compressed);
+        signalMessageRaw.setSignalMessage(signalMessage);
+
+        signalMessageRawEnvelopeDao.create(signalMessageRaw);
+    }
 }

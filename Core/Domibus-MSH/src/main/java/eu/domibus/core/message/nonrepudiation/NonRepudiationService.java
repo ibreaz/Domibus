@@ -17,13 +17,13 @@ import java.util.Map;
 public interface NonRepudiationService {
 
     void saveUserMessageRawEnvelope(String rawXMLMessage, Long messageEntityId);
-    void saveUserMessageRawEnvelopeWithNoRollback(String rawXMLMessage, Long messageEntityId);
+    void saveUserMessageRawEnvelopeInANewTransaction(String rawXMLMessage, Long messageEntityId);
 
     void updateUserMessageRawEnvelope(String rawXMLMessage, Long messageEntityId);
     void updateUserMessageRawEnvelopeInANewTransaction(String rawXMLMessage, Long messageEntityId);
 
     void saveSignalMessageRawEnvelope(String rawXMLMessage, Long messageEntityId);
-    void saveSignalMessageRawEnvelopeWithNoRollback(String rawXMLMessage, Long messageEntityId);
+    void saveSignalMessageRawEnvelopeInANewTransaction(String rawXMLMessage, Long messageEntityId);
 
     void updateSignalMessageRawEnvelope(String rawXMLMessage, Long messageEntityId);
     void updateSignalMessageRawEnvelopeInANewTransaction(String rawXMLMessage, Long messageEntityId);

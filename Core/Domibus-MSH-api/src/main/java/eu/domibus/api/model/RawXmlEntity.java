@@ -51,6 +51,15 @@ public class RawXmlEntity extends AbstractNoGeneratedPkEntity {
         }
     }
 
+    public byte[] getRawXMLBytes() {
+        return rawXML;
+    }
+
+    public void setRawXMLBytes(byte[] rawXML, boolean compressed) {
+        this.rawXML = rawXML;
+        this.compressed = compressed;
+    }
+
     public void setRawXML(String rawXML) {
         byte[] bytes = rawXML.getBytes(StandardCharsets.UTF_8);
         this.setRawXML(bytes);

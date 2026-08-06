@@ -17,16 +17,28 @@ import java.util.Map;
 public interface NonRepudiationService {
 
     void saveUserMessageRawEnvelope(String rawXMLMessage, Long messageEntityId);
+    void saveUserMessageRawEnvelope(byte[] rawXMLMessage, Long messageEntityId, boolean compressed);
+
     void saveUserMessageRawEnvelopeInANewTransaction(String rawXMLMessage, Long messageEntityId);
+    void saveUserMessageRawEnvelopeInANewTransaction(byte[] rawXMLMessage, Long messageEntityId, boolean compressed);
 
     void updateUserMessageRawEnvelope(String rawXMLMessage, Long messageEntityId);
+    void updateUserMessageRawEnvelope(byte[] rawXMLMessage, Long messageEntityId, boolean compressed);
+
     void updateUserMessageRawEnvelopeInANewTransaction(String rawXMLMessage, Long messageEntityId);
+    void updateUserMessageRawEnvelopeInANewTransaction(byte[] rawXMLMessage, Long messageEntityId, boolean compressed);
 
     void saveSignalMessageRawEnvelope(String rawXMLMessage, Long messageEntityId);
+    void saveSignalMessageRawEnvelope(byte[] rawXMLMessage, Long messageEntityId, boolean compressed);
+
     void saveSignalMessageRawEnvelopeInANewTransaction(String rawXMLMessage, Long messageEntityId);
+    void saveSignalMessageRawEnvelopeInANewTransaction(byte[] rawXMLMessage, Long messageEntityId, boolean compressed);
 
     void updateSignalMessageRawEnvelope(String rawXMLMessage, Long messageEntityId);
+    void updateSignalMessageRawEnvelope(byte[] rawXMLMessage, Long messageEntityId, boolean compressed);
+
     void updateSignalMessageRawEnvelopeInANewTransaction(String rawXMLMessage, Long messageEntityId);
+    void updateSignalMessageRawEnvelopeInANewTransaction(byte[] rawXMLMessage, Long messageEntityId, boolean compressed);
 
     UserMessageRaw createReceivedUserMessageRaw(SOAPMessage request) throws TransformerException;
 

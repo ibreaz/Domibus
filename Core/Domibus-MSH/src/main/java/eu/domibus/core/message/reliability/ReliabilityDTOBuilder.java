@@ -12,7 +12,8 @@ public class ReliabilityDTOBuilder {
     private UserMessage userMessage;
     private UserMessageLog userMessageLog;
     private ReliabilityChecker.CheckResult reliabilityCheckStatus;
-    private String requestRawXMLMessage;
+    private byte[] requestRawXMLBytes;
+    private boolean compressed;
     private SOAPMessage responseSoapMessage;
     private ResponseResult responseResult;
     private LegConfiguration legConfiguration;
@@ -39,7 +40,18 @@ public class ReliabilityDTOBuilder {
     }
 
     public ReliabilityDTOBuilder requestRawXMLMessage(String requestRawXMLMessage) {
-        this.requestRawXMLMessage = requestRawXMLMessage;
+        if (requestRawXMLMessage != null) {
+            this.requestRawXMLBytes = requestRawXMLMessage.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        } else {
+            this.requestRawXMLBytes = null;
+        }
+        this.compressed = false;
+        return this;
+    }
+
+    public ReliabilityDTOBuilder requestRawXMLBytes(byte[] requestRawXMLBytes, boolean compressed) {
+        this.requestRawXMLBytes = requestRawXMLBytes;
+        this.compressed = compressed;
         return this;
     }
 
@@ -73,7 +85,8 @@ public class ReliabilityDTOBuilder {
                 userMessage,
                 userMessageLog,
                 reliabilityCheckStatus,
-                requestRawXMLMessage,
+                requestRawXMLBytes,
+                compressed,
                 responseSoapMessage,
                 responseResult,
                 legConfiguration,

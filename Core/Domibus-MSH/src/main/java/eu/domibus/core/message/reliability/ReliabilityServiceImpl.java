@@ -70,6 +70,16 @@ public class ReliabilityServiceImpl implements ReliabilityService {
     /**
      * {@inheritDoc}
      */
+    private void handleDuplicateUserMessageRawEnvelope(UserMessage userMessage, ReliabilityDTO reliabilityDTO) {
+        LOG.info("Updating the raw envelope for message [{}]", userMessage.getMessageId());
+        try {
+            // Update uses REQUIRES_NEW transaction to ensure the update is performed in a new transaction.
+            // In case the update failed we prefer to keep the existing raw content and not roll back the entire exchange.
+            nonRepudiationService.updateUserMessageRawEnvelopeInANewTransaction(reliabilityDTO.getRequestRawXMLMessage(), userMessage.getEntityId(), reliabilityDTO.isCompressed());
+        } catch (Exception ex) {
+            LOG.warn("Could not update the raw envelope for message entity id [{}].", userMessage.getEntityId(), ex);
+        }
+    }
     @Override
     @Transactional(propagation = Propagation.REQUIRED)
     public void handleReliability(ReliabilityDTO reliabilityDTO) {
@@ -79,20 +89,19 @@ public class ReliabilityServiceImpl implements ReliabilityService {
 
         switch (reliabilityDTO.getReliabilityCheck()) {
             case OK:
-                if (StringUtils.isNotBlank(reliabilityDTO.getRequestRawXMLMessage())) {
+                if (reliabilityDTO.getRequestRawXMLMessage() != null && reliabilityDTO.getRequestRawXMLMessage().length > 0) {
                     try {
                         // In rare cases, due to JMS delivery failures followed by redelivery, an ACK message is moved to WAITING_FOR_RETRY.
                         // A successful retry will find the saved UserMessageRawEnvelope, triggering a DataIntegrityViolationException.
                         // In this case, we don't want to fall into a failed exchange but rather update the UserMessageRawEnvelope and let the message be acknowledged.
-                        nonRepudiationService.saveUserMessageRawEnvelopeInANewTransaction(reliabilityDTO.getRequestRawXMLMessage(), userMessage.getEntityId());
+                        nonRepudiationService.saveUserMessageRawEnvelopeInANewTransaction(reliabilityDTO.getRequestRawXMLMessage(), userMessage.getEntityId(), reliabilityDTO.isCompressed());
                     } catch (DataIntegrityViolationException e) {
-                        LOG.warn("Could not save the raw envelope for message [{}]. The error is ignored to allow the message to be acknowledged.", userMessage.getMessageId(), e);
-                        LOG.info("Updating the raw envelope for message [{}] with the following raw envelope: [{}]", userMessage.getMessageId(), reliabilityDTO.getRequestRawXMLMessage());
-                        try {
-                            // Update uses REQUIRES_NEW transaction to ensure the update is performed in a new transaction. In case the update failed we prefer to keep the existing raw content and not roll back the entire exchange.
-                            nonRepudiationService.updateUserMessageRawEnvelopeInANewTransaction(reliabilityDTO.getRequestRawXMLMessage(), userMessage.getEntityId());
-                        } catch (Exception ex) {
-                            LOG.warn("Could not update the raw envelope for message entity id [{}].", userMessage.getEntityId(), ex);
+                        handleDuplicateUserMessageRawEnvelope(userMessage, reliabilityDTO);
+                    } catch (RuntimeException e) {
+                        if (e.getClass().getName().contains("PersistenceException") || e.getClass().getName().contains("ConstraintViolationException")) {
+                            handleDuplicateUserMessageRawEnvelope(userMessage, reliabilityDTO);
+                        } else {
+                            throw e;
                         }
                     }
                 }

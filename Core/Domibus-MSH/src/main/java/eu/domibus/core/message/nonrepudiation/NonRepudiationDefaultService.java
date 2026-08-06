@@ -78,9 +78,21 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
     }
 
     @Override
+    @Transactional
+    public void saveUserMessageRawEnvelope(byte[] rawXMLMessage, Long messageEntityId, boolean compressed) {
+        saveUserMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId, compressed);
+    }
+
+    @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void saveUserMessageRawEnvelopeInANewTransaction(String rawXMLMessage, Long messageEntityId) {
         saveUserMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void saveUserMessageRawEnvelopeInANewTransaction(byte[] rawXMLMessage, Long messageEntityId, boolean compressed) {
+        saveUserMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId, compressed);
     }
 
     protected void saveUserMessageRawEnvelopeInternal(String rawXMLMessage, Long messageEntityId) {
@@ -97,6 +109,19 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
         rawEnvelopeLogDao.create(rawEnvelopeLog);
     }
 
+    protected void saveUserMessageRawEnvelopeInternal(byte[] rawXMLMessage, Long messageEntityId, boolean compressed) {
+        if (isNonRepudiationAuditDisabled()) {
+            LOG.debug(NON_REPUDIATION_AUDIT_IS_DISABLED_SKIP_SAVING_NON_REPUDIATION_DATA);
+            return;
+        }
+
+        UserMessageRaw rawEnvelopeLog = new UserMessageRaw();
+        rawEnvelopeLog.setUserMessage(userMessageDao.findByReference(messageEntityId));
+        rawEnvelopeLog.setRawXMLBytes(rawXMLMessage, compressed);
+
+        rawEnvelopeLogDao.create(rawEnvelopeLog);
+    }
+
     /**
      * Updates the raw envelope for a UserMessage.
      *
@@ -107,6 +132,12 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
     @Transactional
     public void updateUserMessageRawEnvelope(String rawXMLMessage, Long messageEntityId) {
         updateUserMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId);
+    }
+
+    @Override
+    @Transactional
+    public void updateUserMessageRawEnvelope(byte[] rawXMLMessage, Long messageEntityId, boolean compressed) {
+        updateUserMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId, compressed);
     }
 
     /**
@@ -123,13 +154,30 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
         updateUserMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId);
     }
 
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void updateUserMessageRawEnvelopeInANewTransaction(byte[] rawXMLMessage, Long messageEntityId, boolean compressed) {
+        updateUserMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId, compressed);
+    }
+
     protected void updateUserMessageRawEnvelopeInternal(String rawXMLMessage, Long messageEntityId) {
         if (isNonRepudiationAuditDisabled()) {
             LOG.debug(NON_REPUDIATION_AUDIT_IS_DISABLED_SKIP_SAVING_NON_REPUDIATION_DATA);
             return;
         }
 
-        rawEnvelopeLogDao.updateRawXML(messageEntityId, rawXMLMessage);
+        UserMessageRaw entity = new UserMessageRaw();
+        entity.setRawXML(rawXMLMessage);
+        rawEnvelopeLogDao.updateRawXML(messageEntityId, entity.getRawXMLBytes(), entity.getCompressed());
+    }
+
+    protected void updateUserMessageRawEnvelopeInternal(byte[] rawXMLMessage, Long messageEntityId, boolean compressed) {
+        if (isNonRepudiationAuditDisabled()) {
+            LOG.debug(NON_REPUDIATION_AUDIT_IS_DISABLED_SKIP_SAVING_NON_REPUDIATION_DATA);
+            return;
+        }
+
+        rawEnvelopeLogDao.updateRawXML(messageEntityId, rawXMLMessage, compressed);
     }
 
     private void printRawXml(String rawXMLMessage) {
@@ -167,9 +215,21 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
     }
 
     @Override
+    @Transactional
+    public void saveSignalMessageRawEnvelope(byte[] rawXMLMessage, Long messageEntityId, boolean compressed) {
+        saveSignalMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId, compressed);
+    }
+
+    @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void saveSignalMessageRawEnvelopeInANewTransaction(String rawXMLMessage, Long messageEntityId) {
         saveSignalMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void saveSignalMessageRawEnvelopeInANewTransaction(byte[] rawXMLMessage, Long messageEntityId, boolean compressed) {
+        saveSignalMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId, compressed);
     }
 
     protected void saveSignalMessageRawEnvelopeInternal(String rawXMLMessage, Long messageEntityId) {
@@ -187,6 +247,19 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
         signalMessageRawService.saveSignalMessageRawService(rawXMLMessage, messageEntityId);
     }
 
+    protected void saveSignalMessageRawEnvelopeInternal(byte[] rawXMLMessage, Long messageEntityId, boolean compressed) {
+        if (isNonRepudiationAuditDisabled()) {
+            LOG.debug(NON_REPUDIATION_AUDIT_IS_DISABLED_SKIP_SAVING_NON_REPUDIATION_DATA);
+            return;
+        }
+        if (rawXMLMessage == null) {
+            LOG.warn("Could not save the outgoing raw envelope for signal message with entity id [{}]: raw envelope is null", messageEntityId);
+            return;
+        }
+
+        signalMessageRawService.saveSignalMessageRawService(rawXMLMessage, messageEntityId, compressed);
+    }
+
     /**
      * Updates the raw envelope for a SignalMessage.
      *
@@ -197,6 +270,12 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
     @Transactional
     public void updateSignalMessageRawEnvelope(String rawXMLMessage, Long messageEntityId) {
         updateSignalMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId);
+    }
+
+    @Override
+    @Transactional
+    public void updateSignalMessageRawEnvelope(byte[] rawXMLMessage, Long messageEntityId, boolean compressed) {
+        updateSignalMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId, compressed);
     }
 
     /**
@@ -214,13 +293,30 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
         updateSignalMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId);
     }
 
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void updateSignalMessageRawEnvelopeInANewTransaction(byte[] rawXMLMessage, Long messageEntityId, boolean compressed) {
+        updateSignalMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId, compressed);
+    }
+
     protected void updateSignalMessageRawEnvelopeInternal(String rawXMLMessage, Long messageEntityId) {
         if (isNonRepudiationAuditDisabled()) {
             LOG.debug(NON_REPUDIATION_AUDIT_IS_DISABLED_SKIP_SAVING_NON_REPUDIATION_DATA);
             return;
         }
 
-        signalMessageRawEnvelopeDao.updateRawXML(messageEntityId, rawXMLMessage);
+        SignalMessageRaw entity = new SignalMessageRaw();
+        entity.setRawXML(rawXMLMessage);
+        signalMessageRawEnvelopeDao.updateRawXML(messageEntityId, entity.getRawXMLBytes(), entity.getCompressed());
+    }
+
+    protected void updateSignalMessageRawEnvelopeInternal(byte[] rawXMLMessage, Long messageEntityId, boolean compressed) {
+        if (isNonRepudiationAuditDisabled()) {
+            LOG.debug(NON_REPUDIATION_AUDIT_IS_DISABLED_SKIP_SAVING_NON_REPUDIATION_DATA);
+            return;
+        }
+
+        signalMessageRawEnvelopeDao.updateRawXML(messageEntityId, rawXMLMessage, compressed);
     }
 
     @Override

@@ -91,13 +91,10 @@ public class UserMessageRawEnvelopeDao extends BasicDao<UserMessageRaw> {
     }
 
     @Transactional
-    public void updateRawXML(long entityId, String rawXML) {
-        UserMessageRaw entity = new UserMessageRaw();
-        entity.setRawXML(rawXML);
-
+    public void updateRawXML(long entityId, byte[] rawXML, boolean compressed) {
         Query query = em.createNamedQuery("UserMessageRaw.updateRawXml");
-        query.setParameter("RAW_XML", entity.getRawXML());
-        query.setParameter("COMPRESSED", entity.getCompressed());
+        query.setParameter("RAW_XML", rawXML);
+        query.setParameter("COMPRESSED", compressed);
         query.setParameter("ENTITY_ID", entityId);
         query.executeUpdate();
     }

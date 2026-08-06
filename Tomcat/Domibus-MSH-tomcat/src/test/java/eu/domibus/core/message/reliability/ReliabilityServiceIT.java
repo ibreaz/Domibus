@@ -147,8 +147,8 @@ public class ReliabilityServiceIT extends AbstractTomcatTestIT {
                 null  // throwable
         );
 
-        // This should trigger saveUserMessageRawEnvelopeWithNoRollback again, which will fail with DataIntegrityViolationException
-        // then it should call updateUserMessageRawEnvelopeWithNoRollback.
+        // This should trigger saveUserMessageRawEnvelopeInANewTransaction again, which will fail with DataIntegrityViolationException
+        // then it should call updateUserMessageRawEnvelopeInANewTransaction.
         reliabilityService.handleReliability(reliabilityDTO);
 
         // The message status should be ACKNOWLEDGED

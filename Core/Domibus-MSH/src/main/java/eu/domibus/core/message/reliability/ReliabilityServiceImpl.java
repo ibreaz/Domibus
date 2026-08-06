@@ -84,7 +84,7 @@ public class ReliabilityServiceImpl implements ReliabilityService {
                         // In rare cases, due to JMS delivery failures followed by redelivery, an ACK message is moved to WAITING_FOR_RETRY.
                         // A successful retry will find the saved UserMessageRawEnvelope, triggering a DataIntegrityViolationException.
                         // In this case, we don't want to fall into a failed exchange but rather update the UserMessageRawEnvelope and let the message be acknowledged.
-                        nonRepudiationService.saveUserMessageRawEnvelopeWithNoRollback(reliabilityDTO.getRequestRawXMLMessage(), userMessage.getEntityId());
+                        nonRepudiationService.saveUserMessageRawEnvelopeInANewTransaction(reliabilityDTO.getRequestRawXMLMessage(), userMessage.getEntityId());
                     } catch (DataIntegrityViolationException e) {
                         LOG.warn("Could not save the raw envelope for message [{}]. The error is ignored to allow the message to be acknowledged.", userMessage.getMessageId(), e);
                         LOG.info("Updating the raw envelope for message [{}] with the following raw envelope: [{}]", userMessage.getMessageId(), reliabilityDTO.getRequestRawXMLMessage());

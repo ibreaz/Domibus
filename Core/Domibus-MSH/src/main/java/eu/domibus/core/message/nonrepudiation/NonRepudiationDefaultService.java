@@ -74,16 +74,16 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
     @Override
     @Transactional
     public void saveUserMessageRawEnvelope(String rawXMLMessage, Long messageEntityId) {
-        saveUserMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId, false);
+        saveUserMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId);
     }
 
     @Override
-    @Transactional(noRollbackFor = DataIntegrityViolationException.class)
-    public void saveUserMessageRawEnvelopeWithNoRollback(String rawXMLMessage, Long messageEntityId) {
-        saveUserMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId, true);
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void saveUserMessageRawEnvelopeInANewTransaction(String rawXMLMessage, Long messageEntityId) {
+        saveUserMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId);
     }
 
-    protected void saveUserMessageRawEnvelopeInternal(String rawXMLMessage, Long messageEntityId, boolean noRollback) {
+    protected void saveUserMessageRawEnvelopeInternal(String rawXMLMessage, Long messageEntityId) {
         if (isNonRepudiationAuditDisabled()) {
             LOG.debug(NON_REPUDIATION_AUDIT_IS_DISABLED_SKIP_SAVING_NON_REPUDIATION_DATA);
             return;
@@ -94,12 +94,7 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
         rawEnvelopeLog.setUserMessage(userMessageDao.findByReference(messageEntityId));
         rawEnvelopeLog.setRawXML(rawXMLMessage);
 
-        if (noRollback) {
-            // we use createNoRollback to avoid rolling back the entire transaction in case of a duplicate insert (e.g. retry)
-            rawEnvelopeLogDao.createNoRollback(rawEnvelopeLog);
-        } else {
-            rawEnvelopeLogDao.create(rawEnvelopeLog);
-        }
+        rawEnvelopeLogDao.create(rawEnvelopeLog);
     }
 
     /**
@@ -168,16 +163,16 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
     @Override
     @Transactional
     public void saveSignalMessageRawEnvelope(String rawXMLMessage, Long messageEntityId) {
-        saveSignalMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId, false);
+        saveSignalMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId);
     }
 
     @Override
-    @Transactional(noRollbackFor = DataIntegrityViolationException.class)
-    public void saveSignalMessageRawEnvelopeWithNoRollback(String rawXMLMessage, Long messageEntityId) {
-        saveSignalMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId, true);
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void saveSignalMessageRawEnvelopeInANewTransaction(String rawXMLMessage, Long messageEntityId) {
+        saveSignalMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId);
     }
 
-    protected void saveSignalMessageRawEnvelopeInternal(String rawXMLMessage, Long messageEntityId, boolean noRollback) {
+    protected void saveSignalMessageRawEnvelopeInternal(String rawXMLMessage, Long messageEntityId) {
         if (isNonRepudiationAuditDisabled()) {
             LOG.debug(NON_REPUDIATION_AUDIT_IS_DISABLED_SKIP_SAVING_NON_REPUDIATION_DATA);
             return;
@@ -189,11 +184,7 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
 
         printRawXml(rawXMLMessage);
 
-        if (noRollback) {
-            signalMessageRawService.saveSignalMessageRawServiceWithNoRollback(rawXMLMessage, messageEntityId);
-        } else {
-            signalMessageRawService.saveSignalMessageRawService(rawXMLMessage, messageEntityId);
-        }
+        signalMessageRawService.saveSignalMessageRawService(rawXMLMessage, messageEntityId);
     }
 
     /**

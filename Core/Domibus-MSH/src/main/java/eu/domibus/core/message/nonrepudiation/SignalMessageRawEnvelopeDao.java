@@ -8,7 +8,6 @@ import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.support.DataAccessUtils;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,12 +52,6 @@ public class SignalMessageRawEnvelopeDao extends BasicDao<SignalMessageRaw> {
         int result = deleteQuery.executeUpdate();
         LOG.debug("deleteMessages result [{}]", result);
         return result;
-    }
-
-    @Transactional(noRollbackFor = DataIntegrityViolationException.class)
-    public void createNoRollback(SignalMessageRaw entity) {
-        LOG.debug("Creating SignalMessageRaw no rollback");
-        this.create(entity);
     }
 
     @Transactional

@@ -602,7 +602,7 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
 
     protected void initTrustStore() {
         initStore(DOMIBUS_TRUSTSTORE_NAME, this::loadTrustStoreProperties, keystorePersistenceService::getTrustStorePersistenceInfo,
-                (trustStore) -> merlin.setTrustStore(trustStore), certificateService::checkDuplicateCertificates);
+                (trustStore) -> merlin.setTrustStore(trustStore), certificateService::checkDuplicateCertificates, false);
     }
 
     protected void loadTrustStoreProperties() {
@@ -653,11 +653,12 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
 
     protected void initKeyStore() {
         initStore(DOMIBUS_KEYSTORE_NAME, this::loadKeyStoreProperties, keystorePersistenceService::getKeyStorePersistenceInfo,
-                (keyStore) -> merlin.setKeyStore(keyStore), this::validateKeyStoreCertificateTypes);
+                (keyStore) -> merlin.setKeyStore(keyStore), this::validateKeyStoreCertificateTypes, true);
     }
 
     protected void initStore(String storeName, Runnable propertiesLoader, Supplier<KeystorePersistenceInfo> persistenceInfoGetter,
-                             Consumer<KeyStore> merlinStoreSetter, Consumer<KeyStore> storeValidator) {
+                             Consumer<KeyStore> merlinStoreSetter, Consumer<KeyStore> storeValidator,
+                             boolean publishStoreAfterDomibusCertificateException) {
         LOG.debug("Initializing the [{}] certificate provider for domain [{}]", storeName, domain);
 
         domainTaskExecutor.submit(() -> {
@@ -670,6 +671,11 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
                     storeValidator.accept(store);
                 }
             } catch (CertificateException e) {
+                LOG.error("Error validating store [{}]: {}", storeName, e.getMessage(), e);
+            } catch (DomibusCertificateException e) {
+                if (!publishStoreAfterDomibusCertificateException) {
+                    throw e;
+                }
                 LOG.error("Error validating store [{}]: {}", storeName, e.getMessage(), e);
             }
             merlinStoreSetter.accept(store);

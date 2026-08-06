@@ -21,6 +21,7 @@ import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import javax.xml.soap.SOAPMessage;
+import java.util.Date;
 import java.util.UUID;
 
 import static org.apache.commons.lang3.tuple.Pair.of;
@@ -62,7 +63,7 @@ class PullRequestSenderIT extends AbstractTomcatTestIT {
         final SOAPMessage soapMessage = soapSampleUtil.createSOAPMessage("validAS4Response.xml", "123");
         Mockito.when(mshDispatcher.dispatch(any(SOAPMessage.class), anyString(), Mockito.any(Boolean.class), any(SecurityProfileConfiguration.class), any(LegConfiguration.class), anyString())).thenReturn(soapMessage);
 
-        sender.processPullRequest(map);
+        sender.processOutgoingPullRequest(map);
 
         Assertions.assertEquals(0, pullRequestDao.countPendingPullRequest());
     }
@@ -87,7 +88,7 @@ class PullRequestSenderIT extends AbstractTomcatTestIT {
         final SOAPMessage soapMessageOk = soapSampleUtil.createSOAPMessage("PullrequestResponse_1_message.xml", messageId);
         Mockito.when(mshDispatcher.dispatch(any(SOAPMessage.class), anyString(), Mockito.any(Boolean.class), any(SecurityProfileConfiguration.class), any(LegConfiguration.class), anyString())).thenReturn(soapMessageOk);
 
-        sender.processPullRequest(map);
+        sender.processOutgoingPullRequest(map);
 
         Assertions.assertEquals(0, pullRequestDao.countPendingPullRequest());
 
@@ -100,6 +101,8 @@ class PullRequestSenderIT extends AbstractTomcatTestIT {
         PullRequest pullRequest = new PullRequest();
         pullRequest.setUuid(uuid);
         pullRequest.setMpc(mpc);
+        pullRequest.setCreationTime(new Date());
+        pullRequest.setNodeId(-1);
         return pullRequest;
     }
 }

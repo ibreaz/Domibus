@@ -184,8 +184,8 @@ public class MultiDomainPModeProvider extends PModeProvider {
     }
 
     @Override
-    public List<Process> findMatchingProcesses(String initiatorPartyId, String responderPartyId, String testService) {
-        return getCurrentPModeProvider().findMatchingProcesses(initiatorPartyId, responderPartyId, Ebms3Constants.TEST_SERVICE);
+    public List<Process> findMatchingProcesses(ProcessingType processingType, String senderPartyId, String receiverPartyId, String testService) {
+        return getCurrentPModeProvider().findMatchingProcesses(processingType, senderPartyId, receiverPartyId, testService);
     }
 
     @Override

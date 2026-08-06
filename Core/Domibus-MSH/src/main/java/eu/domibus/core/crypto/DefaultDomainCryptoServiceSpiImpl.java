@@ -84,13 +84,6 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DefaultDomainCryptoServiceSpiImpl.class);
 
-    private final PluginApiVersionReader pluginApiVersionReader;
-
-    @Override
-    public String getDomibusIamSpiVersion() {
-        return pluginApiVersionReader.readVersion("domibus/versions/domibus-iam-spi-version.properties", "domibus.iam.spi.version");
-    }
-
     /**
      * the following locks are used for performing changes to the keystore/truststore in a synchronized way; see also {@link SynchronizationService}
      */
@@ -150,7 +143,6 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
                                              SecurityProfileService securityProfileService,
                                              SecurityProfileProvider securityProfileProvider,
                                              SecurityProfileHelper securityProfileHelper,
-                                             PluginApiVersionReader pluginApiVersionReader,
                                              @Lazy @Autowired(required = false) List<DomainCryptoServiceListener> domainCryptoServiceListeners) {
         this.domibusPropertyProvider = domibusPropertyProvider;
         this.certificateService = certificateService;
@@ -168,7 +160,6 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
         this.securityProfileService = securityProfileService;
         this.securityProfileProvider = securityProfileProvider;
         this.securityProfileHelper = securityProfileHelper;
-        this.pluginApiVersionReader = pluginApiVersionReader;
     }
 
     public void init() {

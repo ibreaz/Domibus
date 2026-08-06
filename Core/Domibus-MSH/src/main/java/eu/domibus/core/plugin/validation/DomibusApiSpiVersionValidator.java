@@ -1,13 +1,18 @@
 package eu.domibus.core.plugin.validation;
 
+import eu.domibus.api.message.validation.UserMessageValidatorSpiService;
 import eu.domibus.api.plugin.DomibusApiSpiVersionException;
+import eu.domibus.configuration.spi.DomibusConfigurationManagerSpi;
 import eu.domibus.configuration.spi.DomibusConfigurationSpiVersionProvider;
+import eu.domibus.core.crypto.spi.DomainCryptoServiceSpi;
 import eu.domibus.core.crypto.spi.DomibusIamSpiVersionProvider;
 import eu.domibus.core.spi.DomibusMshSpiVersionProvider;
+import eu.domibus.core.util.WarningUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.plugin.BackendConnector;
 import eu.domibus.plugin.DomibusPluginApiVersionProvider;
+import eu.domibus.plugin.PluginApiVersionReader;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 
@@ -28,7 +33,7 @@ public class DomibusApiSpiVersionValidator {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DomibusApiSpiVersionValidator.class);
 
-    public static final String RANGES_RESOURCE = "domibus-supported-api-ranges.properties";
+    public static final String RANGES_RESOURCE = "domibus/versions/domibus-supported-api-ranges.properties";
 
     public static final String PLUGIN_API_KEY_MIN = "domibus-plugin-api.supported.min";
     public static final String PLUGIN_API_KEY_MAX = "domibus-plugin-api.supported.max";
@@ -43,24 +48,24 @@ public class DomibusApiSpiVersionValidator {
     public static final String MSH_SPI_KEY_MAX = "domibus-msh-spi.supported.max";
 
     private final List<BackendConnector<?, ?>> backendConnectors;
-    private final List<DomibusIamSpiVersionProvider> iamProviders;
-    private final List<DomibusConfigurationSpiVersionProvider> configProviders;
-    private final List<DomibusMshSpiVersionProvider> mshProviders;
+    private final List<DomainCryptoServiceSpi> iamProviders;
+    private final List<DomibusConfigurationManagerSpi> configProviders;
+    private final List<UserMessageValidatorSpiService> mshProviders;
     private final DomibusVersionComparator versionComparator;
 
     /**
-     * Constructs a new {@code DomibusApiSpiVersionValidator} with injected lists of connectors and providers.
+     * Constructs a new {@code DomibusApiSpiVersionValidator} with injected lists of connectors and SPI implementations.
      *
      * @param backendConnectors all registered backend plugin connectors
-     * @param iamProviders all registered IAM SPI version providers
-     * @param configProviders all registered configuration SPI version providers
-     * @param mshProviders all registered MSH SPI version providers
+     * @param iamProviders all registered IAM SPI implementations
+     * @param configProviders all registered configuration SPI implementations
+     * @param mshProviders all registered MSH SPI implementations
      * @param versionComparator the comparator used to validate version semantic bounds
      */
     public DomibusApiSpiVersionValidator(List<BackendConnector<?, ?>> backendConnectors,
-                                         List<DomibusIamSpiVersionProvider> iamProviders,
-                                         List<DomibusConfigurationSpiVersionProvider> configProviders,
-                                         List<DomibusMshSpiVersionProvider> mshProviders,
+                                         List<DomainCryptoServiceSpi> iamProviders,
+                                         List<DomibusConfigurationManagerSpi> configProviders,
+                                         List<UserMessageValidatorSpiService> mshProviders,
                                          DomibusVersionComparator versionComparator) {
         this.backendConnectors = backendConnectors;
         this.iamProviders = iamProviders;
@@ -98,7 +103,7 @@ public class DomibusApiSpiVersionValidator {
      * @throws DomibusApiSpiVersionException if the resource is missing or fails to load.
      */
     protected Properties loadSupportedRanges() {
-        InputStream is = getResourceAsStream(RANGES_RESOURCE);
+        InputStream is = new PluginApiVersionReader(RANGES_RESOURCE, null).getResourceAsStream(RANGES_RESOURCE);
         if (is == null) {
             throw new DomibusApiSpiVersionException("Supported API/SPI ranges configuration file [" + RANGES_RESOURCE + "] not found on classpath.");
         }
@@ -110,23 +115,6 @@ public class DomibusApiSpiVersionValidator {
             throw new DomibusApiSpiVersionException("Failed to load supported API/SPI ranges configuration file [" + RANGES_RESOURCE + "]", e);
         }
         return properties;
-    }
-
-    /**
-     * Retrieves an input stream for a resource on the classpath using classloaders.
-     *
-     * @param resourceName the name of the resource to locate
-     * @return the {@link InputStream} for the resource, or {@code null} if not found
-     */
-    private InputStream getResourceAsStream(String resourceName) {
-        ClassLoader contextClassLoader = Thread.currentThread().getContextClassLoader();
-        if (contextClassLoader != null) {
-            InputStream is = contextClassLoader.getResourceAsStream(resourceName);
-            if (is != null) {
-                return is;
-            }
-        }
-        return DomibusApiSpiVersionValidator.class.getClassLoader().getResourceAsStream(resourceName);
     }
 
     /**
@@ -144,9 +132,9 @@ public class DomibusApiSpiVersionValidator {
             String name = connector.getName() != null ? connector.getName() : connector.getClass().getSimpleName();
 
             if (!(connector instanceof DomibusPluginApiVersionProvider)) {
-                String errorMsg = String.format("Compatibility validation failed. Component [%s] does not implement DomibusPluginApiVersionProvider.", name);
-                LOG.error(errorMsg);
-                throw new DomibusApiSpiVersionException(errorMsg);
+                String warningMsg = String.format("Component [%s] does not implement DomibusPluginApiVersionProvider. Version compatibility cannot be validated.", name);
+                LOG.warn(WarningUtil.warnOutput(warningMsg));
+                continue;
             }
 
             DomibusPluginApiVersionProvider provider = (DomibusPluginApiVersionProvider) connector;
@@ -165,9 +153,15 @@ public class DomibusApiSpiVersionValidator {
         String minVersion = ranges.getProperty(IAM_SPI_KEY_MIN);
         String maxVersion = ranges.getProperty(IAM_SPI_KEY_MAX);
 
-        for (DomibusIamSpiVersionProvider provider : iamProviders) {
+        for (DomainCryptoServiceSpi provider : iamProviders) {
             String name = provider.getClass().getSimpleName();
-            String declaredVersion = provider.getDomibusIamSpiVersion();
+            if (!(provider instanceof DomibusIamSpiVersionProvider)) {
+                String warningMsg = String.format("Component [%s] does not implement DomibusIamSpiVersionProvider. Version compatibility cannot be validated.", name);
+                LOG.warn(WarningUtil.warnOutput(warningMsg));
+                continue;
+            }
+            DomibusIamSpiVersionProvider versionProvider = (DomibusIamSpiVersionProvider) provider;
+            String declaredVersion = versionProvider.getDomibusIamSpiVersion();
             validateVersion("domibus-iam-spi", name, declaredVersion, minVersion, maxVersion);
         }
     }
@@ -182,9 +176,15 @@ public class DomibusApiSpiVersionValidator {
         String minVersion = ranges.getProperty(CONFIG_SPI_KEY_MIN);
         String maxVersion = ranges.getProperty(CONFIG_SPI_KEY_MAX);
 
-        for (DomibusConfigurationSpiVersionProvider provider : configProviders) {
+        for (DomibusConfigurationManagerSpi provider : configProviders) {
             String name = provider.getClass().getSimpleName();
-            String declaredVersion = provider.getDomibusConfigurationSpiVersion();
+            if (!(provider instanceof DomibusConfigurationSpiVersionProvider)) {
+                String warningMsg = String.format("Component [%s] does not implement DomibusConfigurationSpiVersionProvider. Version compatibility cannot be validated.", name);
+                LOG.warn(WarningUtil.warnOutput(warningMsg));
+                continue;
+            }
+            DomibusConfigurationSpiVersionProvider versionProvider = (DomibusConfigurationSpiVersionProvider) provider;
+            String declaredVersion = versionProvider.getDomibusConfigurationSpiVersion();
             validateVersion("domibus-configuration-spi", name, declaredVersion, minVersion, maxVersion);
         }
     }
@@ -199,9 +199,15 @@ public class DomibusApiSpiVersionValidator {
         String minVersion = ranges.getProperty(MSH_SPI_KEY_MIN);
         String maxVersion = ranges.getProperty(MSH_SPI_KEY_MAX);
 
-        for (DomibusMshSpiVersionProvider provider : mshProviders) {
+        for (UserMessageValidatorSpiService provider : mshProviders) {
             String name = provider.getClass().getSimpleName();
-            String declaredVersion = provider.getDomibusMshSpiVersion();
+            if (!(provider instanceof DomibusMshSpiVersionProvider)) {
+                String warningMsg = String.format("Component [%s] does not implement DomibusMshSpiVersionProvider. Version compatibility cannot be validated.", name);
+                LOG.warn(WarningUtil.warnOutput(warningMsg));
+                continue;
+            }
+            DomibusMshSpiVersionProvider versionProvider = (DomibusMshSpiVersionProvider) provider;
+            String declaredVersion = versionProvider.getDomibusMshSpiVersion();
             validateVersion("domibus-msh-spi", name, declaredVersion, minVersion, maxVersion);
         }
     }

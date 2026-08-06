@@ -200,6 +200,11 @@
         <skip.license.copy>true</skip.license.copy>
         <skip.license.process>true</skip.license.process>
         <velocity-tools.version>2.0</velocity-tools.version>
+
+        <domibus-plugin-api.version>${project.version}</domibus-plugin-api.version>
+        <domibus-iam-spi.version>${project.version}</domibus-iam-spi.version>
+        <domibus-configuration-spi.version>${project.version}</domibus-configuration-spi.version>
+        <domibus-msh-spi.version>${project.version}</domibus-msh-spi.version>
     </properties>
 
     <scm>
@@ -2550,7 +2555,7 @@
                                 </goals>
                                 <configuration>
                                     <files>
-                                        <file>${maven.multiModuleProjectDirectory}/Core/Domibus-MSH/src/main/resources/domibus-supported-api-ranges.properties</file>
+                                        <file>${maven.multiModuleProjectDirectory}/Core/Domibus-MSH/src/main/resources/domibus/versions/domibus-supported-api-ranges.properties</file>
                                     </files>
                                 </configuration>
                             </execution>

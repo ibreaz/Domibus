@@ -94,4 +94,37 @@ public class DomibusApiSpiVersionValidatorIT {
         );
         Assertions.assertTrue(exception.getMessage().contains("missing version information"));
     }
+
+    @Test
+    public void testValidationWarnsWhenNotImplementingVersionProvider() {
+        eu.domibus.plugin.BackendConnector<?, ?> legacyConnector = Mockito.mock(eu.domibus.plugin.BackendConnector.class);
+        Mockito.when(legacyConnector.getName()).thenReturn("legacyBackendPlugin");
+
+        DomibusApiSpiVersionValidator validator = new DomibusApiSpiVersionValidator(
+                Collections.singletonList(legacyConnector),
+                Collections.emptyList(),
+                Collections.emptyList(),
+                Collections.emptyList(),
+                versionComparator
+        );
+
+        Assertions.assertDoesNotThrow(validator::validateApiAndSpiVersions);
+    }
+
+    @Test
+    public void testValidationWarnsWhenSpiNotImplementingVersionProvider() {
+        eu.domibus.core.crypto.spi.DomainCryptoServiceSpi legacyCryptoSpi = Mockito.mock(eu.domibus.core.crypto.spi.DomainCryptoServiceSpi.class);
+        eu.domibus.configuration.spi.DomibusConfigurationManagerSpi legacyConfigSpi = Mockito.mock(eu.domibus.configuration.spi.DomibusConfigurationManagerSpi.class);
+        eu.domibus.api.message.validation.UserMessageValidatorSpiService legacyMshSpi = Mockito.mock(eu.domibus.api.message.validation.UserMessageValidatorSpiService.class);
+
+        DomibusApiSpiVersionValidator validator = new DomibusApiSpiVersionValidator(
+                Collections.emptyList(),
+                Collections.singletonList(legacyCryptoSpi),
+                Collections.singletonList(legacyConfigSpi),
+                Collections.singletonList(legacyMshSpi),
+                versionComparator
+        );
+
+        Assertions.assertDoesNotThrow(validator::validateApiAndSpiVersions);
+    }
 }

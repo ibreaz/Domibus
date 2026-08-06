@@ -64,7 +64,7 @@ public class JMSPluginImpl extends AbstractBackendConnector<MapMessage, MapMessa
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(JMSPluginImpl.class);
 
     private final PluginApiVersionReader domibusPluginApiVersionReader =
-            new PluginApiVersionReader("domibus-jms-plugin-api-version.properties", "domibus.jms-plugin.api.version");
+            new PluginApiVersionReader("domibus/versions/domibus-jms-plugin-api-version.properties", "domibus.jms-plugin.api.version");
 
     @Override
     public String getDomibusPluginApiVersion() {

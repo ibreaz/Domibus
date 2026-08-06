@@ -57,7 +57,7 @@ public class WSPluginImpl extends AbstractBackendConnector<Messaging, UserMessag
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(WSPluginImpl.class);
 
     private final PluginApiVersionReader domibusPluginApiVersionReader =
-            new PluginApiVersionReader("domibus-ws-plugin-api-version.properties", "domibus.ws-plugin.api.version");
+            new PluginApiVersionReader("domibus/versions/domibus-ws-plugin-api-version.properties", "domibus.ws-plugin.api.version");
 
     @Override
     public String getDomibusPluginApiVersion() {

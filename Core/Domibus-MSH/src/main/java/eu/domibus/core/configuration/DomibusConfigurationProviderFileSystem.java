@@ -41,7 +41,7 @@ public class DomibusConfigurationProviderFileSystem implements DomibusConfigurat
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DomibusConfigurationProviderFileSystem.class);
 
     private final PluginApiVersionReader domibusConfigurationSpiVersionReader =
-            new PluginApiVersionReader("domibus-configuration-spi-version.properties", "domibus.configuration.spi.version");
+            new PluginApiVersionReader("domibus/versions/domibus-configuration-spi-version.properties", "domibus.configuration.spi.version");
 
     @Override
     public String getDomibusConfigurationSpiVersion() {

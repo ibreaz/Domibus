@@ -85,7 +85,7 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DefaultDomainCryptoServiceSpiImpl.class);
 
     private final PluginApiVersionReader domibusIamSpiVersionReader =
-            new PluginApiVersionReader("domibus-iam-spi-version.properties", "domibus.iam.spi.version");
+            new PluginApiVersionReader("domibus/versions/domibus-iam-spi-version.properties", "domibus.iam.spi.version");
 
     @Override
     public String getDomibusIamSpiVersion() {

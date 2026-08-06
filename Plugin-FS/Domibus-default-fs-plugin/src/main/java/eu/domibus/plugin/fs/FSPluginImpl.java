@@ -58,7 +58,7 @@ public class FSPluginImpl extends AbstractBackendConnector<FSMessage, FSMessage>
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(FSPluginImpl.class);
 
     private final PluginApiVersionReader domibusPluginApiVersionReader =
-            new PluginApiVersionReader("domibus-fs-plugin-api-version.properties", "domibus.fs-plugin.api.version");
+            new PluginApiVersionReader("domibus/versions/domibus-fs-plugin-api-version.properties", "domibus.fs-plugin.api.version");
 
     @Override
     public String getDomibusPluginApiVersion() {

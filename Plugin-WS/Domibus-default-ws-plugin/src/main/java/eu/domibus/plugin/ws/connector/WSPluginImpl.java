@@ -44,7 +44,6 @@ import static eu.domibus.plugin.ws.property.listeners.WSPluginDispatcherCronExpr
 import static java.util.stream.Collectors.toMap;
 
 import eu.domibus.plugin.DomibusPluginApiVersionProvider;
-import eu.domibus.plugin.PluginApiVersionReader;
 
 /**
  * Backend connector for the WS Plugin
@@ -56,11 +55,9 @@ public class WSPluginImpl extends AbstractBackendConnector<Messaging, UserMessag
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(WSPluginImpl.class);
 
-    protected final PluginApiVersionReader pluginApiVersionReader;
-
     @Override
     public String getDomibusPluginApiVersion() {
-        return pluginApiVersionReader.readVersion("domibus/versions/domibus-ws-plugin-api-version.properties", "domibus.ws-plugin.api.version");
+        return readVersionProperty("domibus/versions/domibus-ws-plugin-api-version.properties", "domibus.ws-plugin.api.version");
     }
 
     public static final String PLUGIN_NAME = "backendWSPlugin";
@@ -83,8 +80,7 @@ public class WSPluginImpl extends AbstractBackendConnector<Messaging, UserMessag
                         WSPluginPropertyManager wsPluginPropertyManager,
                         WSSendMessageListenerContainer wsSendMessageListenerContainer,
                         DomibusPropertyExtService domibusPropertyExtService,
-                        WSPluginInitializer wsPluginInitializer,
-                        PluginApiVersionReader pluginApiVersionReader) {
+                        WSPluginInitializer wsPluginInitializer) {
         super(PLUGIN_NAME);
         this.defaultTransformer = defaultTransformer;
         this.wsMessageLogService = wsMessageLogService;
@@ -92,7 +88,6 @@ public class WSPluginImpl extends AbstractBackendConnector<Messaging, UserMessag
         this.wsPluginPropertyManager = wsPluginPropertyManager;
         this.wsSendMessageListenerContainer = wsSendMessageListenerContainer;
         this.domibusPropertyExtService = domibusPropertyExtService;
-        this.pluginApiVersionReader = pluginApiVersionReader;
 
         setRequiredNotifications();
     }

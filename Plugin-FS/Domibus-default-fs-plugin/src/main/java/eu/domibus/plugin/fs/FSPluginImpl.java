@@ -46,7 +46,6 @@ import static eu.domibus.common.MessageStatus.*;
 import static eu.domibus.plugin.fs.property.FSPluginPropertiesMetadataManagerImpl.*;
 
 import eu.domibus.plugin.DomibusPluginApiVersionProvider;
-import eu.domibus.plugin.PluginApiVersionReader;
 
 /**
  * File system backend integration plugin.
@@ -57,11 +56,9 @@ public class FSPluginImpl extends AbstractBackendConnector<FSMessage, FSMessage>
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(FSPluginImpl.class);
 
-    protected final PluginApiVersionReader pluginApiVersionReader;
-
     @Override
     public String getDomibusPluginApiVersion() {
-        return pluginApiVersionReader.readVersion("domibus/versions/domibus-fs-plugin-api-version.properties", "domibus.fs-plugin.api.version");
+        return readVersionProperty("domibus/versions/domibus-fs-plugin-api-version.properties", "domibus.fs-plugin.api.version");
     }
 
     public static final String[] FSPLUGIN_JOB_NAMES = TriggerChangeListener.CRON_PROPERTY_NAMES_TO_JOB_MAP.values().toArray(new String[]{}); //NOSONAR
@@ -128,8 +125,7 @@ public class FSPluginImpl extends AbstractBackendConnector<FSMessage, FSMessage>
                         DomibusPropertyExtService domibusPropertyExtService,
                         FileUtilExtService fileUtilExtService,
                         FSAuthenticationService fsAuthenticationService,
-                        DomibusConfigurationExtService domibusConfigurationExtService,
-                        PluginApiVersionReader pluginApiVersionReader) {
+                        DomibusConfigurationExtService domibusConfigurationExtService) {
         super(PLUGIN_NAME);
         this.defaultTransformer = defaultTransformer;
         this.fsFilesManager = fsFilesManager;
@@ -145,7 +141,6 @@ public class FSPluginImpl extends AbstractBackendConnector<FSMessage, FSMessage>
         this.domibusPropertyExtService = domibusPropertyExtService;
         this.fsAuthenticationService = fsAuthenticationService;
         this.domibusConfigurationExtService = domibusConfigurationExtService;
-        this.pluginApiVersionReader = pluginApiVersionReader;
 
         setRequiredNotifications();
     }

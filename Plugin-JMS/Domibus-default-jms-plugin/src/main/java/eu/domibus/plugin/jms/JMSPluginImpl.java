@@ -53,7 +53,6 @@ import static java.util.stream.Collectors.*;
 import static java.util.stream.Collectors.toSet;
 
 import eu.domibus.plugin.DomibusPluginApiVersionProvider;
-import eu.domibus.plugin.PluginApiVersionReader;
 
 /**
  * @author Christian Koch, Stefan Mueller
@@ -63,11 +62,9 @@ public class JMSPluginImpl extends AbstractBackendConnector<MapMessage, MapMessa
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(JMSPluginImpl.class);
 
-    protected final PluginApiVersionReader pluginApiVersionReader;
-
     @Override
     public String getDomibusPluginApiVersion() {
-        return pluginApiVersionReader.readVersion("domibus/versions/domibus-jms-plugin-api-version.properties", "domibus.jms-plugin.api.version");
+        return readVersionProperty("domibus/versions/domibus-jms-plugin-api-version.properties", "domibus.jms-plugin.api.version");
     }
 
     private static final DateTimeFormatter DEFAULT_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS");
@@ -94,8 +91,7 @@ public class JMSPluginImpl extends AbstractBackendConnector<MapMessage, MapMessa
                          JndiDestinationResolver jndiDestinationResolver,
                          JmsPluginPropertyManager jmsPluginPropertyManager,
                          TsidUtilExtService tsidUtilExtService,
-                         AuthenticationExtService authenticationExtService,
-                         PluginApiVersionReader pluginApiVersionReader) {
+                         AuthenticationExtService authenticationExtService) {
         super(PLUGIN_NAME);
         this.jmsExtService = jmsExtService;
         this.domainContextExtService = domainContextExtService;
@@ -107,7 +103,6 @@ public class JMSPluginImpl extends AbstractBackendConnector<MapMessage, MapMessa
         this.jmsPluginPropertyManager = jmsPluginPropertyManager;
         this.tsidUtilExtService = tsidUtilExtService;
         this.authenticationExtService = authenticationExtService;
-        this.pluginApiVersionReader = pluginApiVersionReader;
     }
 
     @Override

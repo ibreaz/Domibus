@@ -88,6 +88,7 @@ public class WSPluginImpl extends AbstractBackendConnector<Messaging, UserMessag
         this.wsPluginPropertyManager = wsPluginPropertyManager;
         this.wsSendMessageListenerContainer = wsSendMessageListenerContainer;
         this.domibusPropertyExtService = domibusPropertyExtService;
+        this.wsPluginInitializer = wsPluginInitializer;
 
         setRequiredNotifications();
     }

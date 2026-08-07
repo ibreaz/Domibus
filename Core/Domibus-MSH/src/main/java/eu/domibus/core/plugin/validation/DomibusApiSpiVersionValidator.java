@@ -21,6 +21,7 @@ import org.springframework.stereotype.Component;
 import java.io.InputStream;
 import java.util.List;
 import java.util.Properties;
+import java.util.function.Function;
 
 /**
  * Startup validator that discovers all deployed plugins and SPI implementations,
@@ -139,107 +140,55 @@ public class DomibusApiSpiVersionValidator {
      * @throws DomibusApiSpiVersionException if validation fails or a plugin is missing the required provider
      */
     protected void validatePluginApiVersions(Properties ranges) {
-        String minVersion = ranges.getProperty(PLUGIN_API_KEY_MIN);
-        String maxVersion = ranges.getProperty(PLUGIN_API_KEY_MAX);
-
-        for (BackendConnector<?, ?> connector : backendConnectors) {
-            String name = connector.getName() != null ? connector.getName() : connector.getClass().getSimpleName();
-
-            if (!(connector instanceof DomibusPluginApiVersionProvider)) {
-                String warningMsg = String.format("Component [%s] does not implement DomibusPluginApiVersionProvider. Version compatibility cannot be validated.", name);
-                LOG.warn(WarningUtil.warnOutput(warningMsg));
-                continue;
-            }
-
-            DomibusPluginApiVersionProvider provider = (DomibusPluginApiVersionProvider) connector;
-            String declaredVersion = provider.getDomibusPluginApiVersion();
-            validateVersion("domibus-plugin-api", name, declaredVersion, minVersion, maxVersion);
-        }
+        validateComponentList(backendConnectors, DomibusPluginApiVersionProvider.class, "domibus-plugin-api",
+                ranges.getProperty(PLUGIN_API_KEY_MIN), ranges.getProperty(PLUGIN_API_KEY_MAX),
+                c -> ((DomibusPluginApiVersionProvider) c).getDomibusPluginApiVersion());
     }
 
-    /**
-     * Validates that all registered IAM SPI version providers are compatible with supported ranges.
-     *
-     * @param ranges properties object containing supported version ranges
-     * @throws DomibusApiSpiVersionException if validation fails
-     */
     protected void validateIamSpiVersions(Properties ranges) {
         String minVersion = ranges.getProperty(IAM_SPI_KEY_MIN);
         String maxVersion = ranges.getProperty(IAM_SPI_KEY_MAX);
-
-        validateIamSpiProviderList(iamProviders, minVersion, maxVersion);
-        validateIamSpiProviderList(authProviders, minVersion, maxVersion);
+        validateComponentList(iamProviders, DomibusIamSpiVersionProvider.class, "domibus-iam-spi", minVersion, maxVersion, c -> ((DomibusIamSpiVersionProvider) c).getDomibusIamSpiVersion());
+        validateComponentList(authProviders, DomibusIamSpiVersionProvider.class, "domibus-iam-spi", minVersion, maxVersion, c -> ((DomibusIamSpiVersionProvider) c).getDomibusIamSpiVersion());
     }
 
-    private void validateIamSpiProviderList(List<?> providers, String minVersion, String maxVersion) {
-        if (providers == null) {
-            return;
-        }
-        for (Object provider : providers) {
-            String name = provider.getClass().getSimpleName();
-            if (!(provider instanceof DomibusIamSpiVersionProvider)) {
-                String warningMsg = String.format("Component [%s] does not implement DomibusIamSpiVersionProvider. Version compatibility cannot be validated.", name);
-                LOG.warn(WarningUtil.warnOutput(warningMsg));
-                continue;
-            }
-            DomibusIamSpiVersionProvider versionProvider = (DomibusIamSpiVersionProvider) provider;
-            String declaredVersion = versionProvider.getDomibusIamSpiVersion();
-            validateVersion("domibus-iam-spi", name, declaredVersion, minVersion, maxVersion);
-        }
-    }
-
-    /**
-     * Validates that all registered Configuration SPI version providers are compatible with supported ranges.
-     *
-     * @param ranges properties object containing supported version ranges
-     * @throws DomibusApiSpiVersionException if validation fails
-     */
     protected void validateConfigurationSpiVersions(Properties ranges) {
-        String minVersion = ranges.getProperty(CONFIG_SPI_KEY_MIN);
-        String maxVersion = ranges.getProperty(CONFIG_SPI_KEY_MAX);
-
-        for (DomibusConfigurationManagerSpi provider : configProviders) {
-            String name = provider.getClass().getSimpleName();
-            if (!(provider instanceof DomibusConfigurationSpiVersionProvider)) {
-                String warningMsg = String.format("Component [%s] does not implement DomibusConfigurationSpiVersionProvider. Version compatibility cannot be validated.", name);
-                LOG.warn(WarningUtil.warnOutput(warningMsg));
-                continue;
-            }
-            DomibusConfigurationSpiVersionProvider versionProvider = (DomibusConfigurationSpiVersionProvider) provider;
-            String declaredVersion = versionProvider.getDomibusConfigurationSpiVersion();
-            validateVersion("domibus-configuration-spi", name, declaredVersion, minVersion, maxVersion);
-        }
+        validateComponentList(configProviders, DomibusConfigurationSpiVersionProvider.class, "domibus-configuration-spi",
+                ranges.getProperty(CONFIG_SPI_KEY_MIN), ranges.getProperty(CONFIG_SPI_KEY_MAX),
+                c -> ((DomibusConfigurationSpiVersionProvider) c).getDomibusConfigurationSpiVersion());
     }
 
-    /**
-     * Validates that all registered MSH SPI version providers are compatible with supported ranges.
-     *
-     * @param ranges properties object containing supported version ranges
-     * @throws DomibusApiSpiVersionException if validation fails
-     */
     protected void validateMshSpiVersions(Properties ranges) {
         String minVersion = ranges.getProperty(MSH_SPI_KEY_MIN);
         String maxVersion = ranges.getProperty(MSH_SPI_KEY_MAX);
-
-        validateMshSpiProviderList(mshProviders, minVersion, maxVersion);
-        validateMshSpiProviderList(payloadProviders, minVersion, maxVersion);
+        validateComponentList(mshProviders, DomibusMshSpiVersionProvider.class, "domibus-msh-spi", minVersion, maxVersion, c -> ((DomibusMshSpiVersionProvider) c).getDomibusMshSpiVersion());
+        validateComponentList(payloadProviders, DomibusMshSpiVersionProvider.class, "domibus-msh-spi", minVersion, maxVersion, c -> ((DomibusMshSpiVersionProvider) c).getDomibusMshSpiVersion());
     }
 
-    private void validateMshSpiProviderList(List<?> providers, String minVersion, String maxVersion) {
-        if (providers == null) {
+    private void validateComponentList(List<?> components, Class<?> expectedInterface, String contractName, String minVersion, String maxVersion, Function<Object, String> versionExtractor) {
+        if (components == null) {
             return;
         }
-        for (Object provider : providers) {
-            String name = provider.getClass().getSimpleName();
-            if (!(provider instanceof DomibusMshSpiVersionProvider)) {
-                String warningMsg = String.format("Component [%s] does not implement DomibusMshSpiVersionProvider. Version compatibility cannot be validated.", name);
+        for (Object component : components) {
+            String name = getComponentName(component);
+            if (!expectedInterface.isInstance(component)) {
+                String warningMsg = String.format("Component [%s] does not implement %s. Version compatibility cannot be validated.", name, expectedInterface.getSimpleName());
                 LOG.warn(WarningUtil.warnOutput(warningMsg));
                 continue;
             }
-            DomibusMshSpiVersionProvider versionProvider = (DomibusMshSpiVersionProvider) provider;
-            String declaredVersion = versionProvider.getDomibusMshSpiVersion();
-            validateVersion("domibus-msh-spi", name, declaredVersion, minVersion, maxVersion);
+            String declaredVersion = versionExtractor.apply(component);
+            validateVersion(contractName, name, declaredVersion, minVersion, maxVersion);
         }
+    }
+
+    private String getComponentName(Object component) {
+        if (component instanceof BackendConnector) {
+            String connectorName = ((BackendConnector<?, ?>) component).getName();
+            if (StringUtils.isNotBlank(connectorName)) {
+                return connectorName;
+            }
+        }
+        return component.getClass().getSimpleName();
     }
 
     /**

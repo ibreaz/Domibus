@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<db:configuration xmlns:db="http://domibus.eu/configuration" party="blue_gw">
+
+	<mpcs>
+		<mpc name="defaultMpc"
+			 qualifiedName="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/defaultMPC"
+			 enabled="true"
+			 default="true"
+			 retention_downloaded="14400"
+			 retention_undownloaded="14400"
+			 retention_sent="14400"
+			 retention_metadata_offset="0"
+			 delete_message_metadata="false"
+			 max_batch_delete="1000"/>
+		<mpc name="defaultMpcPull"
+			 qualifiedName="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/defaultMPCpull"
+			 enabled="true"
+			 default="true"
+			 retention_downloaded="14400"
+			 retention_undownloaded="14400"
+			 retention_sent="14400"
+			 retention_metadata_offset="0"
+			 delete_message_metadata="false"
+			 max_batch_delete="1000"/>
+	</mpcs>
+	<businessProcesses>
+		<roles>
+			<role name="defaultSenderRole" 
+				  value="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/sender"/>
+			<role name="defaultReceiverRole" 
+				  value="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/receiver"/>
+		</roles>
+		<parties>
+			<partyIdTypes>
+				<partyIdType name="partyTypeUrn" value="urn:oasis:names:tc:ebcore:partyid-type:unregistered"/>
+			</partyIdTypes>
+			<party name="red_gw"
+				   endpoint="http://domibus-red:8080/domibus/services/msh">
+				<identifier partyId="domibus-red" partyIdType="partyTypeUrn"/>
+			</party>
+			<party name="blue_gw" 
+				   endpoint="http://domibus-blue:8080/domibus/services/msh">
+				<identifier partyId="domibus-blue" partyIdType="partyTypeUrn"/>
+			</party>
+		</parties>
+		<meps>
+			<mep name="oneway" value="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/oneWay"/>
+			<binding name="push" value="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/push"/>
+			<binding name="pull" value="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/pull"/>
+		</meps>
+		<properties>
+			<property name="originalSenderProperty" 
+					  key="originalSender" 
+					  datatype="string" 
+					  required="true"/>
+			<property name="finalRecipientProperty" 
+					  key="finalRecipient" 
+					  datatype="string" 
+					  required="true"/>
+			<propertySet name="eDeliveryPropertySet">
+				<propertyRef property="finalRecipientProperty"/>
+				<propertyRef property="originalSenderProperty"/>
+			</propertySet>
+		</properties>
+		<payloadProfiles>
+			<payload name="businessContentPayload"
+					 cid="cid:message"
+					 required="false"
+					 mimeType="text/plain" maxSize="1"/>
+			<payload name="businessContentAttachment"
+					 cid="regex((cid):([A-Za-z0-9._-])*)"
+					 required="false"
+					 mimeType="regex(.*)"
+					 maxSize="10"/>
+			<payload name="largeAttachmentPayload"
+					 cid="cid:large-message"
+					 required="false"
+					 mimeType="text/plain" maxSize="2048"/>
+			<payloadProfile name="MessageProfile" maxSize="2147483647">
+				<attachment name="businessContentPayload"/>
+				<attachment name="businessContentAttachment"/>
+				<attachment name="largeAttachmentPayload"/>
+			</payloadProfile>
+		</payloadProfiles>
+		<securities>
+			<security name="eDeliveryAS4Policy"
+			/>
+			<security name="eDeliveryAS4Policy_BST"
+					  policy="rsa_no_signagture" />
+		</securities>
+		<errorHandlings>
+			<errorHandling name="demoErrorHandling"
+						   default="true"
+						   errorAsResponse="true"
+						   businessErrorNotifyProducer="true"
+						   businessErrorNotifyConsumer="true"
+						   deliveryFailureNotifyProducer="true"/>
+		</errorHandlings>
+		<agreements>
+			<agreement name="agreement1" value="A1" type="T1"/>
+		</agreements>
+		<services>
+			<service name="testService1" value="bdx:noprocess" type="tc1"/>
+			<service name="testService" value="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/service"/>
+			<service name="businessService" value="urn:example:business:service" type="business"/>
+		</services>
+		<actions>
+			<action name="tc1Action" value="TC1Leg1"/>
+			<action name="testAction" value="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/test"/>
+			<action name="businessAction" value="urn:example:business:action"/>
+		</actions>
+		<as4>
+			<receptionAwareness name="receptionAwareness" retry="0;0;SEND_ONCE" duplicateDetection="true"/>
+			<reliability name="AS4Reliability" nonRepudiation="true" replyPattern="response"/>
+		</as4>
+		<legConfigurations>
+			<legConfiguration name="pushTestcase1tc1Action"
+							  service="testService1"
+							  action="tc1Action"
+							  defaultMpc="defaultMpc"
+							  reliability="AS4Reliability"
+							  security="eDeliveryAS4Policy"
+							  receptionAwareness="receptionAwareness"
+							  propertySet="eDeliveryPropertySet"
+							  payloadProfile="MessageProfile"
+							  errorHandling="demoErrorHandling"
+							  compressPayloads="false"/>
+			<legConfiguration name="businessLeg"
+							  service="businessService"
+							  action="businessAction"
+							  defaultMpc="defaultMpc"
+							  reliability="AS4Reliability"
+							  security="eDeliveryAS4Policy"
+							  receptionAwareness="receptionAwareness"
+							  propertySet="eDeliveryPropertySet"
+							  payloadProfile="MessageProfile"
+							  errorHandling="demoErrorHandling"
+							  asyncNotification="false"
+							  compressPayloads="false"/>
+		</legConfigurations>
+		<process name="tc1Process"
+				 mep="oneway"
+				 binding="push"
+				 initiatorRole="defaultSenderRole"
+				 responderRole="defaultReceiverRole">
+			<initiatorParties>
+				<initiatorParty name="blue_gw"/>
+				<initiatorParty name="red_gw"/>
+			</initiatorParties>
+			<responderParties>
+				<responderParty name="blue_gw"/>
+				<responderParty name="red_gw"/>
+			</responderParties>
+			<legs>
+				<leg name="pushTestcase1tc1Action"/>
+				<leg name="businessLeg"/>
+			</legs>
+		</process>
+	</businessProcesses>
+</db:configuration>

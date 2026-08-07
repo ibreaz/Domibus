@@ -1,0 +1,42 @@
+version: '3.8'
+
+services:
+  domibus-blue:
+    build:
+      context: ../..
+      dockerfile: docker/Dockerfile.h2
+    container_name: domibus-blue
+    hostname: domibus-blue
+    environment:
+      - DOMIBUS_PARTY=blue_gw
+      - DOMIBUS_TARGET_PARTY=red_gw
+      - DOMIBUS_PMODE_FILE=/pmodes/blue-pMode.xml
+    ports:
+      - "8080:8080"
+      - "61616:61616"
+    volumes:
+      - /tmp/domibus_fs_data/blue:/domibus/fs_plugin_data/blue
+    networks:
+      - domibus-net
+
+  domibus-red:
+    build:
+      context: ../..
+      dockerfile: docker/Dockerfile.h2
+    container_name: domibus-red
+    hostname: domibus-red
+    environment:
+      - DOMIBUS_PARTY=red_gw
+      - DOMIBUS_TARGET_PARTY=blue_gw
+      - DOMIBUS_PMODE_FILE=/pmodes/red-pMode.xml
+    ports:
+      - "8081:8080"
+      - "61617:61616"
+    volumes:
+      - /tmp/domibus_fs_data/red:/domibus/fs_plugin_data/red
+    networks:
+      - domibus-net
+
+networks:
+  domibus-net:
+    driver: bridge

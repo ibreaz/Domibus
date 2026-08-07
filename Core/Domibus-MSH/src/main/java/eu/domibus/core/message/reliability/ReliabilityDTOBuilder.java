@@ -40,12 +40,10 @@ public class ReliabilityDTOBuilder {
     }
 
     public ReliabilityDTOBuilder requestRawXMLMessage(String requestRawXMLMessage) {
-        if (requestRawXMLMessage != null) {
-            this.requestRawXMLBytes = requestRawXMLMessage.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        } else {
-            this.requestRawXMLBytes = null;
-        }
-        this.compressed = false;
+        eu.domibus.api.model.UserMessageRaw temp = new eu.domibus.api.model.UserMessageRaw();
+        temp.setRawXML(requestRawXMLMessage);
+        this.requestRawXMLBytes = temp.getRawXMLBytes();
+        this.compressed = temp.getCompressed();
         return this;
     }
 

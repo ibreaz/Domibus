@@ -160,10 +160,12 @@ public class UserMessageLogDefaultService implements UserMessageLogService {
         return userMessageLog;
     }
 
+    @Transactional
     public void updateUserMessageStatus(final UserMessage userMessage, final UserMessageLog messageLog, final MessageStatus newStatus) {
         updateUserMessageStatus(userMessage, messageLog, newStatus, null);
     }
 
+    @Transactional
     public void updateUserMessageStatus(final UserMessage userMessage, final UserMessageLog messageLog, final MessageStatus newStatus, Boolean asyncNotification) {
         LOG.debug("Updating message status to [{}]", newStatus);
 
@@ -175,6 +177,7 @@ public class UserMessageLogDefaultService implements UserMessageLogService {
                     newStatus, userMessage.getPartyInfo().getFromParty(), userMessage.getPartyInfo().getToParty());
         }
         userMessageLogDao.setMessageStatus(messageLog, newStatus);
+        userMessageLogDao.update(messageLog);
     }
 
     public void setMessageAsDeleted(final UserMessage userMessage, final UserMessageLog messageLog) {
@@ -184,6 +187,7 @@ public class UserMessageLogDefaultService implements UserMessageLogService {
     /**
      * Find the {@link SignalMessageLog} and set to {@link MessageStatus#DELETED}
      */
+    @Transactional
     public boolean setSignalMessageAsDeleted(final SignalMessage signalMessage) {
 
         if (signalMessage == null) {
@@ -200,6 +204,7 @@ public class UserMessageLogDefaultService implements UserMessageLogService {
         final SignalMessageLog signalMessageLog = signalMessageLogDao.read(signalMessage.getEntityId());
         signalMessageLog.setDeleted(new Date());
         signalMessageLog.setMessageStatus(messageStatusDao.findByValue(MessageStatus.DELETED));
+        signalMessageLogDao.update(signalMessageLog);
         LOG.debug("SignalMessage [{}] was set as DELETED.", signalMessage.getSignalMessageId());
         return true;
     }

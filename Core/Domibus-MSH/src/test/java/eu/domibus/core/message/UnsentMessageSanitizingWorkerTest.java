@@ -118,7 +118,6 @@ public class UnsentMessageSanitizingWorkerTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testSanitize() {
         final ZonedDateTime currentDateTime = ZonedDateTime.of(2023, 12, 1, 20, 1, 0, 0, ZoneOffset.UTC);
         final Date delayedDate = Date.from(currentDateTime.minusMinutes(360).toInstant());
@@ -132,7 +131,6 @@ public class UnsentMessageSanitizingWorkerTest {
         when(dateUtil.getDateMinutesAgo(360)).thenReturn(delayedDate);
         when(tsidUtil.createMaxEntityId(420)).thenReturn(maxEntityId);
         when(userMessageLogDao.findUnsentMessageIds(delayedDate, maxEntityId, 1000 /* maxMessageCount */)).thenReturn(unsentMessageDtos);
-//        when(userMessageService.sendEnqueuedOrWaitingMessage(eq("7b2736d0-69f8-48de-ac7a-d4bd76ac78c1"), anyLong())).thenThrow(new UserMessageException("TEST"));
 
         unsentMessageSanitizingWorker.sanitize(() -> false);
         verify(userMessageService).sendEnqueuedOrWaitingMessage(eq("7b2736d0-69f8-48de-ac7a-d4bd76ac78c2"), anyLong());

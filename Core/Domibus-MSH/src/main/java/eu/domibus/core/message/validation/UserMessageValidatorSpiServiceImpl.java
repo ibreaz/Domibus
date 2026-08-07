@@ -10,8 +10,10 @@ import org.springframework.stereotype.Service;
 import javax.xml.soap.SOAPMessage;
 import java.util.List;
 
+import eu.domibus.core.spi.DomibusMshSpiVersionProvider;
+
 @Service
-public class UserMessageValidatorSpiServiceImpl implements UserMessageValidatorSpiService {
+public class UserMessageValidatorSpiServiceImpl implements UserMessageValidatorSpiService, DomibusMshSpiVersionProvider {
 
     protected UserMessageValidatorServiceDelegate userMessageValidatorServiceDelegate;
 

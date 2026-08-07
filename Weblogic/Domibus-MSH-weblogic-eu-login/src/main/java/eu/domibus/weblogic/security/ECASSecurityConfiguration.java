@@ -8,7 +8,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.authentication.builders.AuthenticationManagerBuilder;
-import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.annotation.method.configuration.EnableGlobalMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.builders.WebSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -40,22 +40,29 @@ public class ECASSecurityConfiguration extends AbstractWebSecurityConfigurerAdap
     }
 
     @Override
-    protected void configureWebSecurity(WebSecurity web) {
+    public void configureWebSecurity(WebSecurity web) throws Exception {
         web
-                .ignoring().requestMatchers("/logout/**");
+                .ignoring().antMatchers("/logout/**");
     }
 
     @Override
-    protected void configureHttpSecurity(HttpSecurity http) throws Exception {
+    protected void configureHttpAuthorization(HttpSecurity httpSecurity) throws Exception {
+        httpSecurity
+                .authorizeHttpRequests()
+                .antMatchers( "/rest/internal/super/security/user/domain").authenticated();
+    }
+
+    @Override
+    public void configureHttpSecurity(HttpSecurity http) throws Exception {
         http
-                .authorizeHttpRequests(authorizeHttpRequests -> authorizeHttpRequests
-                        .requestMatchers( "/rest/internal/super/security/user/domain").authenticated()
-                )
-                .jee(jee -> jee.authenticatedUserDetailsService(ecasUserDetailsService))
-                .sessionManagement(sessionManagement -> sessionManagement.sessionFixation(sessionFixation -> sessionFixation.none()));
+                .jee().authenticatedUserDetailsService(ecasUserDetailsService)
+                .and()
+                .sessionManagement().sessionFixation().none();
+
     }
 
     @Autowired
+    @Override
     protected void configureAuthenticationManagerBuilder(AuthenticationManagerBuilder auth) throws Exception {
         auth.userDetailsService(ecasUserDetailsService);
     }

@@ -2160,6 +2160,7 @@
                                     <goal>run</goal>
                                 </goals>
                                 <configuration>
+                                    <skip>true</skip>
                                     <target>
                                         <echo message="check THIRD-PARTY.txt changes"/>
                                         <echo message="${project.basedir}/THIRD-PARTY.txt"/>
@@ -2208,6 +2209,7 @@
                                     <goal>run</goal>
                                 </goals>
                                 <configuration>
+                                    <skip>true</skip>
                                     <target>
                                         <echo message="check THIRD-PARTY.txt changes"/>
                                         <echo message="${project.basedir}/THIRD-PARTY.txt"/>

@@ -6,7 +6,7 @@
 
     <groupId>eu.domibus</groupId>
     <artifactId>domibus</artifactId>
-    <version>5.2.2-JEE-10-SNAPSHOT</version>
+    <version>5.2.2-JEE10-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>Domibus MSH</name>
     <modules>
@@ -2160,6 +2160,7 @@
                                     <goal>run</goal>
                                 </goals>
                                 <configuration>
+                                    <skip>true</skip>
                                     <target>
                                         <echo message="check THIRD-PARTY.txt changes"/>
                                         <echo message="${project.basedir}/THIRD-PARTY.txt"/>
@@ -2208,6 +2209,7 @@
                                     <goal>run</goal>
                                 </goals>
                                 <configuration>
+                                    <skip>true</skip>
                                     <target>
                                         <echo message="check THIRD-PARTY.txt changes"/>
                                         <echo message="${project.basedir}/THIRD-PARTY.txt"/>

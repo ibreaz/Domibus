@@ -42,7 +42,7 @@ public class DomibusApiSpiVersionValidatorIT {
     public void testValidationSuccessWhenCompatible() {
         DomibusPluginApiVersionProvider pluginProvider = Mockito.mock(DomibusPluginApiVersionProvider.class, Mockito.withSettings().extraInterfaces(eu.domibus.plugin.BackendConnector.class));
         Mockito.when(((eu.domibus.plugin.BackendConnector<?, ?>) pluginProvider).getName()).thenReturn("testBackendPlugin");
-        Mockito.when(pluginProvider.getDomibusPluginApiVersion()).thenReturn("5.2.2-JEE-10-SNAPSHOT");
+        Mockito.when(pluginProvider.getDomibusPluginApiVersion()).thenReturn("5.2.2-JEE10-SNAPSHOT");
 
         DomibusApiSpiVersionValidator validator = new DomibusApiSpiVersionValidator(
                 Collections.singletonList((eu.domibus.plugin.BackendConnector<?, ?>) pluginProvider),
@@ -149,19 +149,19 @@ public class DomibusApiSpiVersionValidatorIT {
     public void testValidationSuccessForExternalExtensions() {
         // DSS Crypto SPI
         eu.domibus.core.crypto.spi.DomainCryptoServiceSpi dssCryptoSpi = Mockito.mock(eu.domibus.core.crypto.spi.DomainCryptoServiceSpi.class, Mockito.withSettings().extraInterfaces(eu.domibus.core.crypto.spi.DomibusIamSpiVersionProvider.class));
-        Mockito.when(((eu.domibus.core.crypto.spi.DomibusIamSpiVersionProvider) dssCryptoSpi).getDomibusIamSpiVersion()).thenReturn("5.2.2-JEE-10-SNAPSHOT");
+        Mockito.when(((eu.domibus.core.crypto.spi.DomibusIamSpiVersionProvider) dssCryptoSpi).getDomibusIamSpiVersion()).thenReturn("5.2.2-JEE10-SNAPSHOT");
 
         // UUMDS Authorization SPI
         eu.domibus.core.crypto.spi.AuthorizationServiceSpi uumdsAuthSpi = Mockito.mock(eu.domibus.core.crypto.spi.AuthorizationServiceSpi.class, Mockito.withSettings().extraInterfaces(eu.domibus.core.crypto.spi.DomibusIamSpiVersionProvider.class));
-        Mockito.when(((eu.domibus.core.crypto.spi.DomibusIamSpiVersionProvider) uumdsAuthSpi).getDomibusIamSpiVersion()).thenReturn("5.2.2-JEE-10-SNAPSHOT");
+        Mockito.when(((eu.domibus.core.crypto.spi.DomibusIamSpiVersionProvider) uumdsAuthSpi).getDomibusIamSpiVersion()).thenReturn("5.2.2-JEE10-SNAPSHOT");
 
         // S3 Configuration Provider SPI
         eu.domibus.configuration.spi.DomibusConfigurationManagerSpi s3ConfigSpi = Mockito.mock(eu.domibus.configuration.spi.DomibusConfigurationManagerSpi.class, Mockito.withSettings().extraInterfaces(eu.domibus.configuration.spi.DomibusConfigurationSpiVersionProvider.class));
-        Mockito.when(((eu.domibus.configuration.spi.DomibusConfigurationSpiVersionProvider) s3ConfigSpi).getDomibusConfigurationSpiVersion()).thenReturn("5.2.2-JEE-10-SNAPSHOT");
+        Mockito.when(((eu.domibus.configuration.spi.DomibusConfigurationSpiVersionProvider) s3ConfigSpi).getDomibusConfigurationSpiVersion()).thenReturn("5.2.2-JEE10-SNAPSHOT");
 
         // S3 Payload Manager SPI
         eu.domibus.core.spi.payload.DomibusPayloadManagerSpi s3PayloadSpi = Mockito.mock(eu.domibus.core.spi.payload.DomibusPayloadManagerSpi.class, Mockito.withSettings().extraInterfaces(eu.domibus.core.spi.DomibusMshSpiVersionProvider.class));
-        Mockito.when(((eu.domibus.core.spi.DomibusMshSpiVersionProvider) s3PayloadSpi).getDomibusMshSpiVersion()).thenReturn("5.2.2-JEE-10-SNAPSHOT");
+        Mockito.when(((eu.domibus.core.spi.DomibusMshSpiVersionProvider) s3PayloadSpi).getDomibusMshSpiVersion()).thenReturn("5.2.2-JEE10-SNAPSHOT");
 
         DomibusApiSpiVersionValidator validator = new DomibusApiSpiVersionValidator(
                 Collections.emptyList(),

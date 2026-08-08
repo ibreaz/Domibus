@@ -136,12 +136,12 @@ public class ResponseHandler {
 
         String rawXMLMessage = nonRepudiationService.extractRawXMLMessage(response);
         try {
-            nonRepudiationService.saveSignalMessageRawEnvelopeInANewTransaction(rawXMLMessage, signalMessage.getEntityId());
+            nonRepudiationService.saveSignalMessageRawEnvelope(rawXMLMessage, signalMessage.getEntityId());
         } catch (DataIntegrityViolationException e) {
             LOG.warn("Could not save the raw envelope for signal message [{}]. The error is ignored to allow the message to be acknowledged.", signalMessage.getSignalMessageId(), e);
-            LOG.info("Updating the raw envelope for signal message [{}] with the following raw envelope: [{}]", signalMessage.getSignalMessageId(), rawXMLMessage);
+            LOG.debug("Updating the raw envelope for signal message [{}] with the following raw envelope: [{}]", signalMessage.getSignalMessageId(), rawXMLMessage);
             try {
-                nonRepudiationService.updateSignalMessageRawEnvelopeInANewTransaction(rawXMLMessage, signalMessage.getEntityId());
+                nonRepudiationService.updateSignalMessageRawEnvelope(rawXMLMessage, signalMessage.getEntityId());
             } catch (Exception ex) {
                 LOG.warn("Could not update the raw envelope for signal message entity id [{}].", signalMessage.getEntityId(), ex);
             }

@@ -55,10 +55,15 @@ public class ReliabilityDTO {
         this.userMessage = userMessage;
         this.userMessageLog = userMessageLog;
         this.reliabilityCheckStatus = reliabilityCheckStatus;
-        eu.domibus.api.model.UserMessageRaw temp = new eu.domibus.api.model.UserMessageRaw();
-        temp.setRawXML(requestRawXMLMessage);
-        this.requestRawXMLMessage = temp.getRawXMLBytes();
-        this.compressed = temp.getCompressed();
+        if (requestRawXMLMessage != null) {
+            eu.domibus.api.model.UserMessageRaw temp = new eu.domibus.api.model.UserMessageRaw();
+            temp.setRawXML(requestRawXMLMessage);
+            this.requestRawXMLMessage = temp.getRawXMLBytes();
+            this.compressed = temp.getCompressed();
+        } else {
+            this.requestRawXMLMessage = null;
+            this.compressed = false;
+        }
         this.responseSoapMessage = responseSoapMessage;
         this.responseResult = responseResult;
         this.legConfiguration = legConfiguration;

@@ -128,7 +128,6 @@ public class ReliabilityServiceImpl implements ReliabilityService {
 
                 userMessageLog.setSendAttempts(userMessageLog.getSendAttempts() + 1);
                 messageRetentionService.deletePayloadOnSendSuccess(userMessage, userMessageLog);
-                userMessageLogDao.update(userMessageLog);
                 break;
             case WAITING_FOR_CALLBACK:
                 updateRetryLoggingService.updateWaitingReceiptMessageRetryLogging(userMessage, reliabilityDTO.getLegConfiguration(), reliabilityDTO.getThrowable());

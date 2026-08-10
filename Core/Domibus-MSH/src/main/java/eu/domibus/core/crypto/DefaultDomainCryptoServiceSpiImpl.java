@@ -78,7 +78,7 @@ import static eu.domibus.core.crypto.spi.AbstractCryptoServiceSpi.KEYSTORE_PERSI
  */
 @Component(AbstractCryptoServiceSpi.DEFAULT_AUTHENTICATION_SPI)
 @Scope(BeanDefinition.SCOPE_PROTOTYPE)
-public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi {
+public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi, DomibusIamSpiVersionProvider {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DefaultDomainCryptoServiceSpiImpl.class);
 

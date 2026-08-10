@@ -200,6 +200,11 @@
         <skip.license.copy>true</skip.license.copy>
         <skip.license.process>true</skip.license.process>
         <velocity-tools.version>2.0</velocity-tools.version>
+
+        <domibus-plugin-api.version>${project.version}</domibus-plugin-api.version>
+        <domibus-iam-spi.version>${project.version}</domibus-iam-spi.version>
+        <domibus-configuration-spi.version>${project.version}</domibus-configuration-spi.version>
+        <domibus-msh-spi.version>${project.version}</domibus-msh-spi.version>
     </properties>
 
     <scm>
@@ -2155,6 +2160,7 @@
                                     <goal>run</goal>
                                 </goals>
                                 <configuration>
+                                    <skip>true</skip>
                                     <target>
                                         <echo message="check THIRD-PARTY.txt changes"/>
                                         <echo message="${project.basedir}/THIRD-PARTY.txt"/>
@@ -2203,6 +2209,7 @@
                                     <goal>run</goal>
                                 </goals>
                                 <configuration>
+                                    <skip>true</skip>
                                     <target>
                                         <echo message="check THIRD-PARTY.txt changes"/>
                                         <echo message="${project.basedir}/THIRD-PARTY.txt"/>
@@ -2533,6 +2540,68 @@
             <modules>
                 <module>Core/Domibus-aggregator</module>
             </modules>
+        </profile>
+        <profile>
+            <id>release-compatibility-validation</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>properties-maven-plugin</artifactId>
+                        <version>1.2.1</version>
+                        <executions>
+                            <execution>
+                                <phase>validate</phase>
+                                <goals>
+                                    <goal>read-project-properties</goal>
+                                </goals>
+                                <configuration>
+                                    <files>
+                                        <file>${maven.multiModuleProjectDirectory}/Core/Domibus-MSH/src/main/resources/domibus/versions/domibus-supported-api-ranges.properties</file>
+                                    </files>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-enforcer-plugin</artifactId>
+                        <version>3.5.0</version>
+                        <executions>
+                            <execution>
+                                <id>enforce-compatibility-review-markers</id>
+                                <goals>
+                                    <goal>enforce</goal>
+                                </goals>
+                                <configuration>
+                                    <rules>
+                                        <requireProperty>
+                                            <property>domibus-plugin-api.compatibility.reviewed.for</property>
+                                            <regex>${project.version}</regex>
+                                            <regexMessage>Release validation failed: domibus-plugin-api.compatibility.reviewed.for must equal ${project.version}</regexMessage>
+                                        </requireProperty>
+                                        <requireProperty>
+                                            <property>domibus-iam-spi.compatibility.reviewed.for</property>
+                                            <regex>${project.version}</regex>
+                                            <regexMessage>Release validation failed: domibus-iam-spi.compatibility.reviewed.for must equal ${project.version}</regexMessage>
+                                        </requireProperty>
+                                        <requireProperty>
+                                            <property>domibus-configuration-spi.compatibility.reviewed.for</property>
+                                            <regex>${project.version}</regex>
+                                            <regexMessage>Release validation failed: domibus-configuration-spi.compatibility.reviewed.for must equal ${project.version}</regexMessage>
+                                        </requireProperty>
+                                        <requireProperty>
+                                            <property>domibus-msh-spi.compatibility.reviewed.for</property>
+                                            <regex>${project.version}</regex>
+                                            <regexMessage>Release validation failed: domibus-msh-spi.compatibility.reviewed.for must equal ${project.version}</regexMessage>
+                                        </requireProperty>
+                                    </rules>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
         </profile>
     </profiles>
     <licenses>

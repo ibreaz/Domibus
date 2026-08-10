@@ -33,7 +33,10 @@ import java.util.stream.Collectors;
 
 import static eu.domibus.core.property.DomibusPropertyConfiguration.MULTITENANT_DOMIBUS_PROPERTIES_SUFFIX;
 
-public class DomibusConfigurationProviderFileSystem implements DomibusConfigurationManagerSpi {
+import eu.domibus.configuration.spi.DomibusConfigurationSpiVersionProvider;
+import eu.domibus.plugin.PluginApiVersionReader;
+
+public class DomibusConfigurationProviderFileSystem implements DomibusConfigurationManagerSpi, DomibusConfigurationSpiVersionProvider {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DomibusConfigurationProviderFileSystem.class);
 

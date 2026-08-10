@@ -1,0 +1,39 @@
+FROM tomcat:10.1-jdk21
+
+ENV DOMIBUS_CONFIG_LOCATION=/domibus/conf/domibus
+
+# Install H2 Database driver
+RUN curl -L https://repo1.maven.org/maven2/com/h2database/h2/2.2.224/h2-2.2.224.jar \
+    -o /usr/local/tomcat/lib/h2-2.2.224.jar
+
+# Copy setenv.sh for JVM configuration
+COPY docker/setenv.sh /usr/local/tomcat/bin/
+
+# Copy H2 entrypoint script
+COPY docker/entrypoint-h2.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh /usr/local/tomcat/bin/setenv.sh
+
+# Copy Domibus WAR
+COPY docker/domibus.war /usr/local/tomcat/webapps/domibus.war
+
+# Copy entire configuration structure from conf/
+COPY docker/conf/ ${DOMIBUS_CONFIG_LOCATION}/
+
+# Ensure a single REST Plugin core JAR version is loaded by Spring
+RUN mkdir -p ${DOMIBUS_CONFIG_LOCATION}/plugins/lib \
+    && rm -f ${DOMIBUS_CONFIG_LOCATION}/plugins/lib/domibus-rest-plugin-core-*.jar
+
+# Copy current REST Plugin JAR to plugins directory (not WEB-INF/lib!)
+COPY domibus-rest-plugin-distribution/target/*.jar ${DOMIBUS_CONFIG_LOCATION}/plugins/lib/
+
+# Copy additional plugin jars staged for embedded tests (e.g. WS plugin)
+COPY docker/plugins/lib/ ${DOMIBUS_CONFIG_LOCATION}/plugins/lib/
+
+# Copy PModes to /pmodes/ for entrypoint upload
+COPY docker/pmodes/ /pmodes/
+
+# Expose Tomcat port
+EXPOSE 8080
+
+# Use custom entrypoint that uploads PModes at startup
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

@@ -26,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
 import java.sql.Timestamp;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
@@ -122,6 +123,13 @@ public class UserMessageDeletionService {
                 .stream()
                 .map(UserMessageLogDto::getEntityId)
                 .collect(toList());
+        if (ids.isEmpty()) {
+            LOG.debug("No user messages to delete.");
+            return Collections.emptyList();
+        }
+        if (ids.size() <= 10) {
+            LOG.info("Deleting {} user messages with message ids [{}]", ids.size(), userMessageLogs.stream().map(UserMessageLogDto::getMessageId).collect(toList()));
+        }
 
         LOG.debug("Deleting [{}] user messages", ids.size());
         LOG.trace("Deleting user messages [{}]", ids);

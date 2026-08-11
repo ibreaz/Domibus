@@ -412,7 +412,7 @@ public class TestService {
         // find last successful message
         UserMessage lastSentSuccess = getLastTestSentWithStatus(toParty, MessageStatus.ACKNOWLEDGED);
         if (lastSentSuccess != null) {
-            LOG.debug("Adding the last successful message [{}]", lastSentSuccess.getMessageId());
+            LOG.debug("Keeping the last successful message [{}]", lastSentSuccess.getMessageId());
             userMessages.add(lastSentSuccess);
         }
 
@@ -420,7 +420,7 @@ public class TestService {
         UserMessage lastSentError = getLastTestSentWithStatus(toParty, MessageStatus.SEND_FAILURE);
         if (lastSentError != null) {
             if (lastSentSuccess == null || lastSentError.getTimestamp().after(lastSentSuccess.getTimestamp())) {
-                LOG.debug("Adding the last sent message with error [{}]", lastSentError.getMessageId());
+                LOG.debug("Keeping the last sent message with error [{}]", lastSentError.getMessageId());
                 userMessages.add(lastSentError);
             }
         }
@@ -428,9 +428,27 @@ public class TestService {
         // find pending message newer than any of those before
         UserMessage lastSentPending = getLastTestSentWithStatus(toParty, MessageStatus.SEND_ENQUEUED);
         if (lastSentPending != null) {
-            if (userMessages.isEmpty() || userMessages.get(userMessages.size() - 1).getTimestamp().before(lastSentPending.getTimestamp())) {
-                LOG.debug("Adding the last pending message [{}]", lastSentPending.getMessageId());
+            if (userMessages.isEmpty() || (lastSentSuccess != null && lastSentSuccess.getTimestamp().before(lastSentPending.getTimestamp())) || (lastSentError != null && lastSentError.getTimestamp().before(lastSentPending.getTimestamp()))) {
+                LOG.debug("Keeping the last pending message [{}]", lastSentPending.getMessageId());
                 userMessages.add(lastSentPending);
+            }
+        }
+
+        // find pull message ready to pull newer than any of those before
+        UserMessage lastSentReadyToPull = getLastTestSentWithStatus(toParty, MessageStatus.READY_TO_PULL);
+        if (lastSentReadyToPull != null) {
+            if (userMessages.isEmpty() || (lastSentSuccess != null && lastSentSuccess.getTimestamp().before(lastSentReadyToPull.getTimestamp())) || (lastSentError != null && lastSentError.getTimestamp().before(lastSentReadyToPull.getTimestamp())) || (lastSentPending != null && lastSentPending.getTimestamp().before(lastSentReadyToPull.getTimestamp()))) {
+                LOG.debug("Keeping the last ready to pull message [{}]", lastSentReadyToPull.getMessageId());
+                userMessages.add(lastSentReadyToPull);
+            }
+        }
+
+        // find pull message waiting for receipt newer than any of those before
+        UserMessage lastSentWaitingReceipt = getLastTestSentWithStatus(toParty, MessageStatus.WAITING_FOR_RECEIPT);
+        if (lastSentWaitingReceipt != null) {
+            if (userMessages.isEmpty() || (lastSentSuccess != null && lastSentSuccess.getTimestamp().before(lastSentWaitingReceipt.getTimestamp())) || (lastSentError != null && lastSentError.getTimestamp().before(lastSentWaitingReceipt.getTimestamp())) || (lastSentPending != null && lastSentPending.getTimestamp().before(lastSentWaitingReceipt.getTimestamp())) || (lastSentReadyToPull != null && lastSentReadyToPull.getTimestamp().before(lastSentWaitingReceipt.getTimestamp()))) {
+                LOG.debug("Keeping the last waiting for receipt message [{}]", lastSentWaitingReceipt.getMessageId());
+                userMessages.add(lastSentWaitingReceipt);
             }
         }
 
@@ -473,7 +491,7 @@ public class TestService {
                 .filter(el -> except.stream().noneMatch(el1 -> el1.getEntityId() == el.getEntityId()))
                 .map(userMessage -> new UserMessageLogDto(userMessage.getEntityId(), userMessage.getMessageId(), userMessage.getMshRole().getRole()))
                 .collect(Collectors.toList());
-        LOG.debug("Deleting messages with ids [{}]", toDelete);
+        LOG.debug("Deleting test messages with ids [{}]", toDelete);
         deletionService.deleteMessagesWithIDs(toDelete);
     }
 

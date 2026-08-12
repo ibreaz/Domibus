@@ -29,6 +29,7 @@ import eu.domibus.core.pmode.provider.CachingPModeProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.PModeMismatchException;
+import eu.domibus.messaging.PModeMissingException;
 import jakarta.persistence.PersistenceException;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.collections4.MapUtils;
@@ -255,8 +256,10 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
                 }
             }
             return exchangeConfig;
-        } catch (final PModeMismatchException pme) {
-            // we still throw an EBMS3Exception to the outside world
+        } catch (final PModeMismatchException | PModeMissingException pme) {
+            // we still throw an EBMS3Exception to the outside world; no point retrying via dynamic
+            // discovery here - PModeMissingException in particular means there is no local pMode at
+            // all, so an SMP lookup cannot help either.
             throw EbMS3ExceptionBuilder.getInstance()
                     .cause(pme)
                     .build();

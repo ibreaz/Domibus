@@ -36,6 +36,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import eu.domibus.messaging.PModeMismatchException;
+import eu.domibus.messaging.PModeMissingException;
 import eu.domibus.messaging.XmlProcessingException;
 import jakarta.annotation.Resource;
 import org.apache.commons.collections4.CollectionUtils;
@@ -319,6 +320,12 @@ public abstract class PModeProvider {
     }
 
     private void setAdditionalInfo(UserMessage userMessage, MSHRole mshRole, String messageId, PModeMismatchException pmEx) {
+        pmEx.setRefToMessageId(messageId);
+        pmEx.setMshRole(mshRole.name());
+        logDiagnosticsData(userMessage, mshRole);
+    }
+
+    private void setAdditionalInfo(UserMessage userMessage, MSHRole mshRole, String messageId, PModeMissingException pmEx) {
         pmEx.setRefToMessageId(messageId);
         pmEx.setMshRole(mshRole.name());
         logDiagnosticsData(userMessage, mshRole);
@@ -764,7 +771,7 @@ public abstract class PModeProvider {
             throw pmEx;
         } catch (IllegalStateException isEx) {
             // It can happen if DB is clean and no pmodes are configured yet!
-            PModeMismatchException pmEx = new PModeMismatchException(ErrorCode.EbMS3ErrorCode.EBMS_0010, "PMode could not be found. Are PModes configured in the database?");
+            PModeMissingException pmEx = new PModeMissingException("PMode could not be found. Are PModes configured in the database?", isEx);
             setAdditionalInfo(userMessage, mshRole, messageId, pmEx);
             throw pmEx;
         }

@@ -41,9 +41,13 @@ public class MessagingExceptionFactory {
                 messagingProcessingException = new PModeMismatchException(message, originalException);
                 break;
             case EBMS_0010:
-                if (originalException.getCause() instanceof IllegalStateException) {
+                if (originalException.getCause() instanceof IllegalStateException
+                        || originalException.getCause() instanceof PModeMissingException) {
                     // Thrown by PModeProvider#findProcessingType/#findUserMessageExchangeContext when
-                    // CachingPModeProvider#init() finds no pMode configuration row at all.
+                    // CachingPModeProvider#init() finds no pMode configuration row at all. The cause is
+                    // the raw IllegalStateException when findProcessingType/findUserMessageExchangeContext
+                    // itself builds the EbMS3Exception, or an already-typed PModeMissingException when
+                    // DynamicDiscoveryPModeProvider re-wraps it on the way out.
                     messagingProcessingException = new PModeMissingException(message, originalException);
                 } else {
                     messagingProcessingException = new PModeMismatchException(message, originalException);

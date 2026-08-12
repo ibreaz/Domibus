@@ -256,10 +256,14 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
                 }
             }
             return exchangeConfig;
-        } catch (final PModeMismatchException | PModeMissingException pme) {
+        } catch (final PModeMismatchException pme) {
+            // we still throw an EBMS3Exception to the outside world
+            throw EbMS3ExceptionBuilder.getInstance()
+                    .cause(pme)
+                    .build();
+        } catch (final PModeMissingException pme) {
             // we still throw an EBMS3Exception to the outside world; no point retrying via dynamic
-            // discovery here - PModeMissingException in particular means there is no local pMode at
-            // all, so an SMP lookup cannot help either.
+            // discovery here - it means there is no local pMode at all, so an SMP lookup cannot help.
             throw EbMS3ExceptionBuilder.getInstance()
                     .cause(pme)
                     .build();

@@ -46,4 +46,8 @@ public class PModeMissingException extends MessagingProcessingException {
     public void setMshRole(String mshRole) {
         this.mshRole = mshRole;
     }
+
+    public ErrorCode.EbMS3ErrorCode getEbMS3ErrorCode() {
+        return ErrorCode.EbMS3ErrorCode.EBMS_0010;
+    }
 }

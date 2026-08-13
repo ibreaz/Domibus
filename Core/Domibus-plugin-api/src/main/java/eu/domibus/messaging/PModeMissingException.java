@@ -8,7 +8,8 @@ import eu.domibus.common.ErrorCode;
  * This is distinct from {@link PModeMismatchException}, which indicates a PMode is loaded but does not match
  * the submitted message's business context.
  *
- * since 5.2
+ * @author Lucian Furca
+ * @since 5.2
  */
 public class PModeMissingException extends MessagingProcessingException {
 

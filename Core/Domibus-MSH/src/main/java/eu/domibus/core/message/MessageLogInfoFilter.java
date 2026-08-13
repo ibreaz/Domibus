@@ -414,6 +414,12 @@ public abstract class MessageLogInfoFilter {
      */
     public String getQueryBody(Map<String, Object> filters, List<String> fields) {
         String query = getBaseQueryBody();
+        /*
+         * roleUserOwnership is present when a ROLE_USER filters the grid to see only their owned messages.
+         * Ownership matches the user identity against EITHER originalSender (propsFrom) OR finalRecipient (propsTo).
+         * Both outer LEFT JOINs (propsFrom & propsTo) are forced so the OR condition evaluates properly even when
+         * one of the properties is missing on a message.
+         */
         boolean roleUserOwnership = filters.get(ROLE_USER_OWNERSHIP) != null;
 
         if (!fields.contains(ORIGINAL_SENDER) && !fields.contains(FINAL_RECIPIENT)
@@ -423,20 +429,10 @@ public abstract class MessageLogInfoFilter {
         }
 
         if (fields.contains(ORIGINAL_SENDER) || filters.containsKey(ORIGINAL_SENDER) || roleUserOwnership) {
-            query += "left join message.messageProperties propsFrom ";
+            query += "left join message.messageProperties propsFrom with propsFrom.name = '" + ORIGINAL_SENDER + "' ";
         }
         if (fields.contains(FINAL_RECIPIENT) || filters.containsKey(FINAL_RECIPIENT) || roleUserOwnership) {
-            query += "left join message.messageProperties propsTo ";
-        }
-        query += "where ";
-        if (fields.contains(ORIGINAL_SENDER) || filters.containsKey(ORIGINAL_SENDER) || roleUserOwnership) {
-            query += "propsFrom.name = '" + ORIGINAL_SENDER + "' ";
-        }
-        if (fields.contains(FINAL_RECIPIENT) || filters.containsKey(FINAL_RECIPIENT) || roleUserOwnership) {
-            if (query.contains(ORIGINAL_SENDER)) {
-                query += "and ";
-            }
-            query += "propsTo.name = '" + FINAL_RECIPIENT + "' ";
+            query += "left join message.messageProperties propsTo with propsTo.name = '" + FINAL_RECIPIENT + "' ";
         }
         return query;
     }
@@ -542,8 +538,9 @@ public abstract class MessageLogInfoFilter {
         String messageTable = getMessageTable();
 
         mappings.put("message", Arrays.asList(messageTable));
-        mappings.put("propsFrom", Arrays.asList(messageTable, "left join message.messageProperties propsFrom "));
-        mappings.put("propsTo", Arrays.asList(messageTable, "left join message.messageProperties propsTo "));
+        // ORIGINAL_SENDER and FINAL_RECIPIENT are internal compile-time constants; string concatenation in HQL WITH clause is safe and requires no escaping.
+        mappings.put("propsFrom", Arrays.asList(messageTable, "left join message.messageProperties propsFrom with propsFrom.name = '" + ORIGINAL_SENDER + "' "));
+        mappings.put("propsTo", Arrays.asList(messageTable, "left join message.messageProperties propsTo with propsTo.name = '" + FINAL_RECIPIENT + "' "));
 
         return mappings;
     }
@@ -555,8 +552,8 @@ public abstract class MessageLogInfoFilter {
 
         String messageCriteria = " 1=1 ";
         mappings.put("message", Arrays.asList(messageCriteria));
-        mappings.put("propsFrom", Arrays.asList(messageCriteria, "and propsFrom.name = '" + ORIGINAL_SENDER + "' "));
-        mappings.put("propsTo", Arrays.asList(messageCriteria, "and propsTo.name = '" + FINAL_RECIPIENT + "' "));
+        mappings.put("propsFrom", Arrays.asList(messageCriteria));
+        mappings.put("propsTo", Arrays.asList(messageCriteria));
 
         return mappings;
     }

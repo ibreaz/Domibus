@@ -3,13 +3,15 @@ package eu.domibus.core.plugin.routing;
 import eu.domibus.api.model.ServiceEntity;
 import eu.domibus.api.model.UserMessage;
 
+import org.springframework.stereotype.Service;
+
 /**
  * Service criteria for user messages
  * <p>
  *
  * @author Christian Walczac
  */
-@org.springframework.stereotype.Service
+@Service
 public class ServiceRoutingCriteriaFactory implements CriteriaFactory {
 
     private static final String NAME = "SERVICE";

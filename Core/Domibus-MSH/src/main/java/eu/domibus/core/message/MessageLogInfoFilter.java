@@ -420,20 +420,10 @@ public abstract class MessageLogInfoFilter {
         }
 
         if (fields.contains(ORIGINAL_SENDER) || filters.containsKey(ORIGINAL_SENDER) || roleUserOwnership) {
-            query += "left join message.messageProperties propsFrom ";
+            query += "left join message.messageProperties propsFrom with propsFrom.name = '" + ORIGINAL_SENDER + "' ";
         }
         if (fields.contains(FINAL_RECIPIENT) || filters.containsKey(FINAL_RECIPIENT) || roleUserOwnership) {
-            query += "left join message.messageProperties propsTo ";
-        }
-        query += "where ";
-        if (fields.contains(ORIGINAL_SENDER) || filters.containsKey(ORIGINAL_SENDER) || roleUserOwnership) {
-            query += "propsFrom.name = '" + ORIGINAL_SENDER + "' ";
-        }
-        if (fields.contains(FINAL_RECIPIENT) || filters.containsKey(FINAL_RECIPIENT) || roleUserOwnership) {
-            if (query.contains(ORIGINAL_SENDER)) {
-                query += "and ";
-            }
-            query += "propsTo.name = '" + FINAL_RECIPIENT + "' ";
+            query += "left join message.messageProperties propsTo with propsTo.name = '" + FINAL_RECIPIENT + "' ";
         }
         return query;
     }
@@ -539,8 +529,8 @@ public abstract class MessageLogInfoFilter {
         String messageTable = getMessageTable();
 
         mappings.put("message", Arrays.asList(messageTable));
-        mappings.put("propsFrom", Arrays.asList(messageTable, "left join message.messageProperties propsFrom "));
-        mappings.put("propsTo", Arrays.asList(messageTable, "left join message.messageProperties propsTo "));
+        mappings.put("propsFrom", Arrays.asList(messageTable, "left join message.messageProperties propsFrom with propsFrom.name = '" + ORIGINAL_SENDER + "' "));
+        mappings.put("propsTo", Arrays.asList(messageTable, "left join message.messageProperties propsTo with propsTo.name = '" + FINAL_RECIPIENT + "' "));
 
         return mappings;
     }
@@ -552,8 +542,8 @@ public abstract class MessageLogInfoFilter {
 
         String messageCriteria = " 1=1 ";
         mappings.put("message", Arrays.asList(messageCriteria));
-        mappings.put("propsFrom", Arrays.asList(messageCriteria, "and propsFrom.name = '" + ORIGINAL_SENDER + "' "));
-        mappings.put("propsTo", Arrays.asList(messageCriteria, "and propsTo.name = '" + FINAL_RECIPIENT + "' "));
+        mappings.put("propsFrom", Arrays.asList(messageCriteria));
+        mappings.put("propsTo", Arrays.asList(messageCriteria));
 
         return mappings;
     }

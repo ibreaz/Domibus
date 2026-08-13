@@ -205,6 +205,20 @@ public class JMSManagerImpl implements JMSManager {
         jmsTemplate.convertAndSend(destination, message, messagePostProcessor);
     }
 
+    @Timer(clazz = JMSManagerImpl.class, value = "sendMessageToNotificationQueue_text")
+    @Counter(clazz = JMSManagerImpl.class, value = "sendMessageToNotificationQueue_text")
+    @Override
+    public void sendMessageToNotificationQueue(BrokerMessage message, String destination) {
+        sendMessageToQueue(message, destination, InternalJmsMessage.MessageType.TEXT_MESSAGE);
+    }
+
+    @Timer(clazz = JMSManagerImpl.class, value = "sendMessageToDispatchQueue_text")
+    @Counter(clazz = JMSManagerImpl.class, value = "sendMessageToDispatchQueue_text")
+    @Override
+    public void sendMessageToDispatchQueue(BrokerMessage message, String destination) {
+        sendMessageToQueue(message, destination, InternalJmsMessage.MessageType.TEXT_MESSAGE);
+    }
+
     @Timer(clazz = JMSManagerImpl.class, value = "sendMessageToQueue_text")
     @Counter(clazz = JMSManagerImpl.class, value = "sendMessageToQueue_text")
     @Override

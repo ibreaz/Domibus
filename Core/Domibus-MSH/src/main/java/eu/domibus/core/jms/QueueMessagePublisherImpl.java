@@ -32,26 +32,26 @@ public class QueueMessagePublisherImpl implements QueueMessagePublisher {
         kafkaPublisher.sendMessageToQueue(message, destination);
     }
 
-    @eu.domibus.core.metrics.Timer(clazz = KafkaPublisher.class, value = "sendMessageToKafkaNotificationQueue")
-    @eu.domibus.core.metrics.Counter(clazz = KafkaPublisher.class, value = "sendMessageToKafkaNotificationQueue")
+    @eu.domibus.core.metrics.Timer(clazz = QueueMessagePublisherImpl.class, value = "sendMessageToNotificationQueue")
+    @eu.domibus.core.metrics.Counter(clazz = QueueMessagePublisherImpl.class, value = "sendMessageToNotificationQueue")
     @Override
     public void sendMessageToNotificationQueue(BrokerMessage message, String destination) {
         if (!asyncQueuePublisherTypeProvider.isKafkaQueuePublisher()) {
-            jmsManager.sendMessageToQueue(message, destination);
+            jmsManager.sendMessageToNotificationQueue(message, destination);
             return;
         }
-        kafkaPublisher.sendMessageToQueue(message, destination);
+        kafkaPublisher.sendMessageToNotificationQueue(message, destination);
     }
 
-    @eu.domibus.core.metrics.Timer(clazz = KafkaPublisher.class, value = "sendMessageToKafkaDispatchQueue")
-    @eu.domibus.core.metrics.Counter(clazz = KafkaPublisher.class, value = "sendMessageToKafkaDispatchQueue")
+    @eu.domibus.core.metrics.Timer(clazz = QueueMessagePublisherImpl.class, value = "sendMessageToDispatchQueue")
+    @eu.domibus.core.metrics.Counter(clazz = QueueMessagePublisherImpl.class, value = "sendMessageToDispatchQueue")
     @Override
     public void sendMessageToDispatchQueue(BrokerMessage message, String destination) {
         if (!asyncQueuePublisherTypeProvider.isKafkaQueuePublisher()) {
-            jmsManager.sendMessageToQueue(message, destination);
+            jmsManager.sendMessageToDispatchQueue(message, destination);
             return;
         }
-        kafkaPublisher.sendMessageToQueue(message, destination);
+        kafkaPublisher.sendMessageToDispatchQueue(message, destination);
     }
 
     @Override

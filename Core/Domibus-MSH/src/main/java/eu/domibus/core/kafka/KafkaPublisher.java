@@ -36,6 +36,18 @@ public class KafkaPublisher {
         this.kafkaTopicResolver = kafkaTopicResolver;
     }
 
+    @Timer(clazz = KafkaPublisher.class, value = "sendMessageToKafkaDispatchQueue_text")
+    @Counter(clazz = KafkaPublisher.class, value = "sendMessageToKafkaDispatchQueue_text")
+    public void sendMessageToDispatchQueue(BrokerMessage message, String destination) {
+        publishMessage(message, destination, KafkaQueueMessage.MessageType.TEXT_MESSAGE);
+    }
+
+    @Timer(clazz = KafkaPublisher.class, value = "sendMessageToKafkaNotificationQueue_text")
+    @Counter(clazz = KafkaPublisher.class, value = "sendMessageToKafkaNotificationQueue_text")
+    public void sendMessageToNotificationQueue(BrokerMessage message, String destination) {
+        publishMessage(message, destination, KafkaQueueMessage.MessageType.TEXT_MESSAGE);
+    }
+
     @Timer(clazz = KafkaPublisher.class, value = "sendMessageToKafkaQueue_text")
     @Counter(clazz = KafkaPublisher.class, value = "sendMessageToKafkaQueue_text")
     public void sendMessageToQueue(BrokerMessage message, String destination) {

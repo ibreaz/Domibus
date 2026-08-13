@@ -19,6 +19,8 @@ import java.util.SortedMap;
  */
 public interface JMSManager {
 
+    void sendMessageToNotificationQueue(BrokerMessage message, String destination);
+    void sendMessageToDispatchQueue(BrokerMessage message, String destination);
     void sendMessageToQueue(BrokerMessage message, String destination);
 
     void sendMapMessageToQueue(BrokerMessage message, String destination);

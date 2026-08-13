@@ -1679,6 +1679,11 @@
                     <artifactId>jacoco-maven-plugin</artifactId>
                     <version>${jacoco.maven.plugin.version}</version>
                 </plugin>
+                <plugin>
+                    <groupId>org.codehaus.mojo</groupId>
+                    <artifactId>license-maven-plugin</artifactId>
+                    <version>${license-maven-plugin.version}</version>
+                </plugin>
             </plugins>
         </pluginManagement>
         <plugins>
@@ -2119,6 +2124,54 @@
             </properties>
             <build>
                 <plugins>
+                    <plugin>
+                        <artifactId>maven-antrun-plugin</artifactId>
+                        <inherited>false</inherited>
+                        <executions>
+                            <execution>
+                                <id>print-file</id>
+                                <phase>process-resources</phase>
+                                <goals>
+                                    <goal>run</goal>
+                                </goals>
+                                <configuration>
+                                    <target>
+                                        <echo message="Printing file THIRD-PARTY.txt generated:"/>
+                                        <exec executable="cat" osfamily="unix" failonerror="false">
+                                            <arg value="${project.build.directory}/generated-sources/license/THIRD-PARTY.txt"/>
+                                        </exec>
+                                        <exec executable="cmd" osfamily="windows" failonerror="false">
+                                            <arg value="/c"/>
+                                            <arg value="type"/>
+                                            <arg value="${project.build.directory}\generated-sources\license\THIRD-PARTY.txt"/>
+                                        </exec>
+                                    </target>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>compare-files</id>
+                                <phase>process-resources</phase>
+                                <goals>
+                                    <goal>run</goal>
+                                </goals>
+                                <configuration>
+                                    <target>
+                                        <echo message="check THIRD-PARTY.txt changes"/>
+                                        <echo message="${project.basedir}/THIRD-PARTY.txt"/>
+                                        <echo message="${project.build.directory}/generated-sources/license/THIRD-PARTY.txt"/>
+                                        <fail message="Changes.">
+                                            <condition>
+                                                <not>
+                                                    <filesmatch file1="${project.basedir}/THIRD-PARTY.txt"
+                                                                file2="${project.basedir}/target/generated-sources/license/THIRD-PARTY.txt"/>
+                                                </not>
+                                            </condition>
+                                        </fail>
+                                    </target>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
                     <plugin>
                         <artifactId>maven-antrun-plugin</artifactId>
                         <inherited>false</inherited>

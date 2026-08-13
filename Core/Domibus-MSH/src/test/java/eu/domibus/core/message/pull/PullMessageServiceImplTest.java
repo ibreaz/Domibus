@@ -17,7 +17,7 @@ import eu.domibus.core.message.retention.MessageRetentionDefaultService;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.core.pulling.PullRequestDao;
 import eu.domibus.core.scheduler.ReprogrammableService;
-import jakarta.jms.Queue;
+import javax.jms.Queue;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;

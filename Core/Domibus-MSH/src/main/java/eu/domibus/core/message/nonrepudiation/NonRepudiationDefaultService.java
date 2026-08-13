@@ -244,7 +244,7 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
 
         printRawXml(rawXMLMessage);
 
-        signalMessageRawService.saveSignalMessageRawService(rawXMLMessage, messageEntityId);
+            signalMessageRawService.saveSignalMessageRawService(rawXMLMessage, messageEntityId);
     }
 
     protected void saveSignalMessageRawEnvelopeInternal(byte[] rawXMLMessage, Long messageEntityId, boolean compressed) {
@@ -291,7 +291,7 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void updateSignalMessageRawEnvelopeInANewTransaction(String rawXMLMessage, Long messageEntityId) {
         updateSignalMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId);
-    }
+        }
 
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)

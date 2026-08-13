@@ -73,10 +73,10 @@ public class SaveRawEnvelopeInterceptor extends AbstractSoapInterceptor {
             String rawXMLMessage = soapUtil.getRawXMLMessage(soapContent);
 
             if (messageType == MessageType.USER_MESSAGE) {
-                nonRepudiationService.saveUserMessageRawEnvelopeInANewTransaction(rawXMLMessage, messageEntityId);
+                nonRepudiationService.saveUserMessageRawEnvelope(rawXMLMessage, messageEntityId);
                 LOG.debug("Saved the outgoing user message envelope for user message id [{}], entity id [{}]", outgoingUserMessageId, messageEntityId);
             } else if (messageType == MessageType.SIGNAL_MESSAGE) {
-                nonRepudiationService.saveSignalMessageRawEnvelopeInANewTransaction(rawXMLMessage, messageEntityId);
+                nonRepudiationService.saveSignalMessageRawEnvelope(rawXMLMessage, messageEntityId);
                 LOG.debug("Saved the outgoing signal message envelope for user message id [{}], entity id [{}]", ebmsMessageId, messageEntityId);
             } else {
                 LOG.error("Unknown message type: [{}] for message entity id [{}]", messageType, messageEntityId);

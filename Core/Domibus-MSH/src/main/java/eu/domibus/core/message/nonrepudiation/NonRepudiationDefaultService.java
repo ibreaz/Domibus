@@ -243,8 +243,12 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
         }
 
         printRawXml(rawXMLMessage);
-
+        try {
             signalMessageRawService.saveSignalMessageRawService(rawXMLMessage, messageEntityId);
+        } catch (Exception e) {//a typical error is DataIntegrityViolationException see EDELIVERY-12914
+            LOG.error("Could not persist Signal raw envelope for signal message with id [{}]: [{}]", messageEntityId, rawXMLMessage);
+            throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "Error saving the signal raw message with id [" + messageEntityId + "]", e);
+        }
     }
 
     protected void saveSignalMessageRawEnvelopeInternal(byte[] rawXMLMessage, Long messageEntityId, boolean compressed) {
@@ -256,8 +260,12 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
             LOG.warn("Could not save the outgoing raw envelope for signal message with entity id [{}]: raw envelope is null", messageEntityId);
             return;
         }
-
-        signalMessageRawService.saveSignalMessageRawService(rawXMLMessage, messageEntityId, compressed);
+        try {
+            signalMessageRawService.saveSignalMessageRawService(rawXMLMessage, messageEntityId, compressed);
+        } catch (Exception e) {//a typical error is DataIntegrityViolationException see EDELIVERY-12914
+            LOG.error("Could not persist Signal raw envelope, compressed [{}] for signal message with id [{}]: [{}]", compressed, messageEntityId, rawXMLMessage);
+            throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "Error saving the signal raw message with id [" + messageEntityId + "]", e);
+        }
     }
 
     /**

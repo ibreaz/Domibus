@@ -5,6 +5,7 @@ import eu.domibus.api.message.MessagesLogService;
 import eu.domibus.api.exceptions.RequestValidationException;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.MessageType;
+import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.converter.MessageCoreMapper;
 import eu.domibus.core.message.nonrepudiation.NonRepudiationService;
@@ -210,24 +211,18 @@ public class MessagesLogServiceImpl implements MessagesLogService, MessagesLogIn
     @Transactional(readOnly = true)
     public MessageLogInfo getMessageByEntityId(Long messageEntityId, List<String> fields) {
         LOG.debug("Getting message by entityId [{}] with fields [{}]", messageEntityId, fields);
-        
-        // Use findAllInfoPaged with entityId filter to get MessageLogInfo directly from query
-        Map<String, Object> filters = new HashMap<>();
-        filters.put("entityId", messageEntityId);
-        
-        // Ensure fields is not null - use empty list if null
-        List<String> safeFields = fields != null ? fields : Collections.emptyList();
-        
-        List<MessageLogInfo> results = userMessageLogDao.findAllInfoPaged(0, 1, "entityId", true, filters, safeFields);
-        
-        if (results.isEmpty()) {
-            LOG.debug("No message found for entityId [{}]", messageEntityId);
+
+        UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(messageEntityId);
+        if (userMessageLog == null) {
+            LOG.debug("No user message log found for entityId [{}]", messageEntityId);
             return null;
         }
-        
-        MessageLogInfo messageLogInfo = results.get(0);
+
+        MessageLogInfo messageLogInfo = messageCoreConverter.userMessageLogToMessageLogInfo(userMessageLog);
+
+        List<String> safeFields = fields != null ? fields : Collections.emptyList();
         messageLogDictionaryDataService.addDictionaryData(safeFields, messageLogInfo);
-        
+
         return messageLogInfo;
     }
 

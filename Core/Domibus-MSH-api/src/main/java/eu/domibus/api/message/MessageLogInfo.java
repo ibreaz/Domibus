@@ -371,6 +371,10 @@ public class MessageLogInfo {
         return fromPartyIdPk;
     }
 
+    public void setFromPartyIdPk(Long fromPartyIdPk) {
+        this.fromPartyIdPk = fromPartyIdPk;
+    }
+
     public String getFromPartyId() {
         return fromPartyId;
     }
@@ -391,6 +395,10 @@ public class MessageLogInfo {
         return fromRoleId;
     }
 
+    public void setFromRoleId(Long fromRoleId) {
+        this.fromRoleId = fromRoleId;
+    }
+
     public String getFromRole() {
         return fromRole;
     }
@@ -401,6 +409,10 @@ public class MessageLogInfo {
 
     public Long getToPartyIdPk() {
         return toPartyIdPk;
+    }
+
+    public void setToPartyIdPk(Long toPartyIdPk) {
+        this.toPartyIdPk = toPartyIdPk;
     }
 
     public String getToPartyId() {
@@ -421,6 +433,10 @@ public class MessageLogInfo {
 
     public Long getToRoleId() {
         return toRoleId;
+    }
+
+    public void setToRoleId(Long toRoleId) {
+        this.toRoleId = toRoleId;
     }
 
     public String getToRole() {
@@ -463,6 +479,10 @@ public class MessageLogInfo {
         return messageStatusId;
     }
 
+    public void setMessageStatusId(Long messageStatusId) {
+        this.messageStatusId = messageStatusId;
+    }
+
     public MessageStatus getMessageStatus() {
         return messageStatus;
     }
@@ -471,12 +491,20 @@ public class MessageLogInfo {
         return notificationStatusId;
     }
 
+    public void setNotificationStatusId(Long notificationStatusId) {
+        this.notificationStatusId = notificationStatusId;
+    }
+
     public NotificationStatus getNotificationStatus() {
         return notificationStatus;
     }
 
     public Long getMshRoleId() {
         return mshRoleId;
+    }
+
+    public void setMshRoleId(Long mshRoleId) {
+        this.mshRoleId = mshRoleId;
     }
 
     public MSHRole getMshRole() {
@@ -509,6 +537,10 @@ public class MessageLogInfo {
 
     public Long getNextAttemptTimezonePk() {
         return nextAttemptTimezonePk;
+    }
+
+    public void setNextAttemptTimezonePk(Long nextAttemptTimezonePk) {
+        this.nextAttemptTimezonePk = nextAttemptTimezonePk;
     }
 
     public String getNextAttemptTimezoneId() {
@@ -555,6 +587,10 @@ public class MessageLogInfo {
         return actionId;
     }
 
+    public void setActionId(Long actionId) {
+        this.actionId = actionId;
+    }
+
     public String getAction() {
         return action;
     }
@@ -569,6 +605,10 @@ public class MessageLogInfo {
 
     public Long getServiceId() {
         return serviceId;
+    }
+
+    public void setServiceId(Long serviceId) {
+        this.serviceId = serviceId;
     }
 
     public void setAction(String action) {

@@ -16,11 +16,13 @@ import eu.domibus.ext.domain.UserMessageDTO;
 import java.security.cert.X509Certificate;
 import java.util.List;
 
+import org.springframework.stereotype.Service;
+
 /**
  * @author Thomas Dussart
  * @since 4.2
  */
-@org.springframework.stereotype.Service
+@Service
 public class AuthorizationServiceDelegate implements eu.domibus.api.authorization.AuthorizationService {
 
     protected DomibusExtMapper domibusExtMapper;

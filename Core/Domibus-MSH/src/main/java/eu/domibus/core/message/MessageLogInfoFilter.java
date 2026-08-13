@@ -532,6 +532,7 @@ public abstract class MessageLogInfoFilter {
         String messageTable = getMessageTable();
 
         mappings.put("message", Arrays.asList(messageTable));
+        // ORIGINAL_SENDER and FINAL_RECIPIENT are internal compile-time constants; string concatenation in HQL WITH clause is safe and requires no escaping.
         mappings.put("propsFrom", Arrays.asList(messageTable, "left join message.messageProperties propsFrom with propsFrom.name = '" + ORIGINAL_SENDER + "' "));
         mappings.put("propsTo", Arrays.asList(messageTable, "left join message.messageProperties propsTo with propsTo.name = '" + FINAL_RECIPIENT + "' "));
 

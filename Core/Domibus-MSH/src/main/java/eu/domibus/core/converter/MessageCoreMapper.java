@@ -6,9 +6,11 @@ import eu.domibus.api.model.*;
 import eu.domibus.messaging.MessageConstants;
 import eu.domibus.core.message.attempt.MessageAttemptEntity;
 import eu.domibus.web.rest.ro.MessageLogRO;
+import org.mapstruct.AfterMapping;
 import org.mapstruct.InheritInverseConfiguration;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
+import org.mapstruct.MappingTarget;
 
 import java.util.List;
 
@@ -43,8 +45,8 @@ public interface MessageCoreMapper {
     @Mapping(target = "sourceMessage", source = "userMessage.sourceMessage")
     MessageLogInfo userMessageLogToMessageLogInfo(UserMessageLog userMessageLog);
 
-    @org.mapstruct.AfterMapping
-    default void setProperties(UserMessageLog userMessageLog, @org.mapstruct.MappingTarget MessageLogInfo target) {
+    @AfterMapping
+    default void setProperties(UserMessageLog userMessageLog, @MappingTarget MessageLogInfo target) {
         target.setMessageType(MessageType.USER_MESSAGE);
         if (userMessageLog != null) {
             if (userMessageLog.getMshRole() != null) {

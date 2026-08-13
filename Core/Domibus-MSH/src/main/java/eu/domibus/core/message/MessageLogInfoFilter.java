@@ -411,6 +411,12 @@ public abstract class MessageLogInfoFilter {
      */
     public String getQueryBody(Map<String, Object> filters, List<String> fields) {
         String query = getBaseQueryBody();
+        /*
+         * roleUserOwnership is present when a ROLE_USER filters the grid to see only their owned messages.
+         * Ownership matches the user identity against EITHER originalSender (propsFrom) OR finalRecipient (propsTo).
+         * Both outer LEFT JOINs (propsFrom & propsTo) are forced so the OR condition evaluates properly even when
+         * one of the properties is missing on a message.
+         */
         boolean roleUserOwnership = filters.get(ROLE_USER_OWNERSHIP) != null;
 
         if (!fields.contains(ORIGINAL_SENDER) && !fields.contains(FINAL_RECIPIENT)

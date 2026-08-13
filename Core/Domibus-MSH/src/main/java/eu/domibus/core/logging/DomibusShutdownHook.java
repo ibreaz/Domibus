@@ -24,7 +24,7 @@ import java.util.Set;
  * @author Ionut Breaz
  * @since 5.1.11
  */
-public class DomibusShutdownHook extends DefaultShutdownHook { // TODO run all unit tests and ITs on this branch
+public class DomibusShutdownHook extends DefaultShutdownHook {
 
     private static final Logger LOG = LoggerFactory.getLogger(DomibusShutdownHook.class);
 

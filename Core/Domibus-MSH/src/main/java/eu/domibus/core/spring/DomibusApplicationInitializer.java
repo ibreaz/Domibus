@@ -38,7 +38,7 @@ public class DomibusApplicationInitializer implements WebApplicationInitializer 
         // Disable logback's automatic LogbackServletContextListener so that Domibus
         // controls logger shutdown order via DomibusContextLoaderListener.
         // Note: this is also declared in web.xml for Weblogic/Wildfly containers.
-        servletContext.setInitParameter("logbackDisableServletContainerInitializer", "true"); // TODO Is this still needed in this version?
+        servletContext.setInitParameter("logbackDisableServletContainerInitializer", "true");
 
         System.setProperty("javax.xml.accessExternalDTD", "");
         System.setProperty("javax.xml.accessExternalSchema", "");

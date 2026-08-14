@@ -2,11 +2,13 @@ package eu.domibus.core.message.pull;
 
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.ReceiptEntity;
+import eu.domibus.api.model.SignalMessage;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pmode.PModeConstants;
 import eu.domibus.api.security.SecurityProfileConfiguration;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.common.model.configuration.LegConfiguration;
+import eu.domibus.common.model.configuration.Party;
 import eu.domibus.core.crypto.SecurityProfileProviderImpl;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.sender.EbMS3MessageBuilder;
@@ -17,7 +19,6 @@ import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.util.JmsUtil;
 import eu.domibus.core.util.SoapUtil;
 import eu.domibus.messaging.MessageConstants;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -26,11 +27,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
-import jakarta.jms.JMSException;
-import jakarta.jms.Message;
-import jakarta.xml.soap.SOAPMessage;
-
-import static org.mockito.Mockito.*;
+import javax.jms.JMSException;
+import javax.jms.Message;
+import javax.xml.soap.SOAPMessage;
+import javax.xml.transform.TransformerException;
 
 import static org.mockito.Mockito.*;
 

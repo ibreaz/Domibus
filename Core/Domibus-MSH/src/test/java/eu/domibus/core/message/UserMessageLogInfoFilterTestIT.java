@@ -108,9 +108,9 @@ public class UserMessageLogInfoFilterTestIT {
         }
 
         @Bean(name = "domibusEM")
-        public jakarta.persistence.EntityManagerFactory entityManagerFactory() {
-            jakarta.persistence.EntityManagerFactory emf = Mockito.mock(jakarta.persistence.EntityManagerFactory.class);
-            jakarta.persistence.EntityManager em = Mockito.mock(jakarta.persistence.EntityManager.class);
+        public javax.persistence.EntityManagerFactory entityManagerFactory() {
+            javax.persistence.EntityManagerFactory emf = Mockito.mock(javax.persistence.EntityManagerFactory.class);
+            javax.persistence.EntityManager em = Mockito.mock(javax.persistence.EntityManager.class);
             Mockito.when(emf.createEntityManager()).thenReturn(em);
             return emf;
         }

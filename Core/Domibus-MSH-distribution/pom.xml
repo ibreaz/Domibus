@@ -13,19 +13,64 @@
         <groupId>eu.domibus</groupId>
         <artifactId>domibus</artifactId>
         <relativePath>../../pom.xml</relativePath>
-        <version>5.2.2-JEE-8-SNAPSHOT</version>
+        <version>5.2.2-JEE8-SNAPSHOT</version>
     </parent>
     <packaging>pom</packaging>
     <artifactId>domibus-msh-distribution</artifactId>
-	<name>Domibus MSH Distribution</name>
+    <name>Domibus MSH Distribution</name>
 
     <build>
         <pluginManagement>
             <plugins>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
-                    <artifactId>maven-assembly-plugin</artifactId>
-                    <version>2.4</version>
+                    <artifactId>maven-antrun-plugin</artifactId>
+                    <executions>
+                        <execution>
+                            <id>generate-checksums</id>
+                            <phase>install</phase>
+                            <goals>
+                                <goal>run</goal>
+                            </goals>
+                            <configuration>
+                                <target>
+                                    <!--  MD5  -->
+                                    <checksum algorithm="MD5" fileext=".md5" todir="${project.build.directory}" forceOverwrite="true">
+                                        <fileset dir="${project.build.directory}">
+                                            <include name="*.jar"/>
+                                            <include name="*.tar.gz"/>
+                                            <include name="*.zip"/>
+                                        </fileset>
+                                    </checksum>
+                                    <!--  SHA-1  -->
+                                    <checksum algorithm="SHA-1" fileext=".sha1" todir="${project.build.directory}" forceOverwrite="true">
+                                        <fileset dir="${project.build.directory}">
+                                            <include name="*.jar"/>
+                                            <include name="*.tar.gz"/>
+                                            <include name="*.zip"/>
+                                        </fileset>
+                                    </checksum>
+                                    <!--  SHA-256  -->
+                                    <checksum algorithm="SHA-256" fileext=".sha256" todir="${project.build.directory}" forceOverwrite="true">
+                                        <fileset dir="${project.build.directory}">
+                                            <include name="*.jar"/>
+                                            <include name="*.tar.gz"/>
+                                            <include name="*.zip"/>
+                                        </fileset>
+                                    </checksum>
+                                    <!--  SHA-512  -->
+                                    <checksum algorithm="SHA-512" fileext=".sha512" todir="${project.build.directory}" forceOverwrite="true">
+                                        <fileset dir="${project.build.directory}">
+                                            <include name="*.jar"/>
+                                            <include name="*.tar.gz"/>
+                                            <include name="*.zip"/>
+                                        </fileset>
+                                    </checksum>
+                                    <echo message="Checksum files generated in ${project.build.directory}"/>
+                                </target>
+                            </configuration>
+                        </execution>
+                    </executions>
                 </plugin>
             </plugins>
         </pluginManagement>
@@ -33,6 +78,26 @@
 
 
     <profiles>
+        <profile>
+            <id>gpg-signing</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-gpg-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>sign-artifacts</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>sign</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
         <profile>
             <id>default-plugins</id>
             <build>

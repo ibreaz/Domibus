@@ -229,6 +229,10 @@ public class UserMessageDao extends BasicDao<UserMessage> {
         MSHRoleEntity roleEntity = mshRoleDao.findByValue(MSHRole.SENDING);
         query.setParameter(MSH_ROLE, roleEntity);
 
+        // there shouldn't be too many old test messages in the database
+        // but, if for some reason there are, we don't want to bring them all in memory
+        query.setMaxResults(1000);
+
         return query.getResultList();
     }
 

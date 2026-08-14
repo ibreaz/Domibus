@@ -201,12 +201,14 @@ public class MessageSubmitterImpl implements MessageSubmitter {
                 userMessageExchangeConfiguration = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, true, submission.getProcessingType());
                 to = createNewParty(userMessage.getMpcValue());
                 messageStatus = MessageStatus.READY_TO_PULL;
+                LOG.debug("Using messageStatus [{}] from forcePullOnMpc", messageStatus);
             } else {
                 //To be removed with the old ws plugin.
                 checkSubmissionFromOldWSPlugin(submission, userMessage);
                 userMessageExchangeConfiguration = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, false, submission.getProcessingType());
                 final MessageStatusEntity messageStatusEntity = messageExchangeService.getMessageStatus(userMessageExchangeConfiguration, submission.getProcessingType());
                 messageStatus = messageStatusEntity.getMessageStatus();
+                LOG.debug("Using messageStatus [{}] from pMode", messageStatus);
             }
             String pModeKey = userMessageExchangeConfiguration.getPmodeKey();
             if (to == null) {
@@ -216,6 +218,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
 
             LegConfiguration legConfiguration = pModeProvider.getLegConfiguration(pModeKey);
             if (userMessage.getMpc() == null) {
+                LOG.debug("Filling MPC for message [{}] with value [{}]", messageId, legConfiguration.getDefaultMpc() == null ? null : legConfiguration.getDefaultMpc().getQualifiedName());
                 fillMpc(userMessage, legConfiguration, to);
             }
 
@@ -244,7 +247,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
                 saveMessage(backendName, messageId, userMessage, partInfos, messageStatus, pModeKey, legConfiguration);
             }
 
-            LOG.info("Message with id: [{}] submitted", messageId);
+            LOG.info("Message with id: [{}] submitted with status [{}] and mpc [{}]", messageId, messageStatus, userMessage.getMpc() == null ? null : userMessage.getMpc().getValue());
             return messageId;
         } catch (EbMS3Exception ebms3Ex) {
             LOG.error(ERROR_SUBMITTING_THE_MESSAGE_STR + messageId + TO_STR + backendName + "]", ebms3Ex);
@@ -490,6 +493,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
         }
         MpcEntity mpcEntity = mpcDictionaryService.findOrCreateMpc(StringUtils.isBlank(mpc) ? Ebms3Constants.DEFAULT_MPC : mpc);
         userMessage.setMpc(mpcEntity);
+        LOG.debug("Using mpc entity: [{}] for message [{}]", mpcEntity, userMessage.getMessageId());
     }
 
     protected Party createNewParty(String mpc) {

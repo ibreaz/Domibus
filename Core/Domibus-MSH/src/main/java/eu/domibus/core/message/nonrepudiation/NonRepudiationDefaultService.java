@@ -22,7 +22,6 @@ import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.cxf.phase.PhaseInterceptorChain;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -244,7 +243,12 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
 
         printRawXml(rawXMLMessage);
 
-        signalMessageRawService.saveSignalMessageRawService(rawXMLMessage, messageEntityId);
+        try {
+            signalMessageRawService.saveSignalMessageRawService(rawXMLMessage, messageEntityId);
+        } catch (Exception e) {//a typical error is DataIntegrityViolationException see EDELIVERY-12914
+            LOG.error("Could not persist Signal raw envelope for signal message with id [{}]: [{}]", messageEntityId, rawXMLMessage);
+            throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "Error saving the signal raw message with id [" + messageEntityId + "]", e);
+        }
     }
 
     protected void saveSignalMessageRawEnvelopeInternal(byte[] rawXMLMessage, Long messageEntityId, boolean compressed) {

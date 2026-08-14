@@ -1,8 +1,13 @@
 package eu.domibus.core.message.reliability;
 
+import eu.domibus.api.exceptions.DomibusCoreErrorCode;
+import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.model.UserMessageLog;
+import eu.domibus.api.model.splitandjoin.MessageGroupEntity;
+import eu.domibus.api.party.PartyNotReachableException;
 import eu.domibus.api.pki.SecurityProfileService;
+import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.core.ebms3.sender.ResponseHandler;
 import eu.domibus.core.ebms3.sender.retry.UpdateRetryLoggingService;
@@ -17,10 +22,14 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Arrays;
+import java.util.List;
+
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SMART_RETRY_ENABLED;
 
 /**
  * @author Thomas Dussart
@@ -90,20 +99,7 @@ public class ReliabilityServiceImpl implements ReliabilityService {
         switch (reliabilityDTO.getReliabilityCheck()) {
             case OK:
                 if (reliabilityDTO.getRequestRawXMLMessage() != null && reliabilityDTO.getRequestRawXMLMessage().length > 0) {
-                    try {
-                        // In rare cases, due to JMS delivery failures followed by redelivery, an ACK message is moved to WAITING_FOR_RETRY.
-                        // A successful retry will find the saved UserMessageRawEnvelope, triggering a DataIntegrityViolationException.
-                        // In this case, we don't want to fall into a failed exchange but rather update the UserMessageRawEnvelope and let the message be acknowledged.
-                        nonRepudiationService.saveUserMessageRawEnvelopeInANewTransaction(reliabilityDTO.getRequestRawXMLMessage(), userMessage.getEntityId(), reliabilityDTO.isCompressed());
-                    } catch (DataIntegrityViolationException e) {
-                        handleDuplicateUserMessageRawEnvelope(userMessage, reliabilityDTO);
-                    } catch (RuntimeException e) {
-                        if (e.getClass().getName().contains("PersistenceException") || e.getClass().getName().contains("ConstraintViolationException")) {
-                            handleDuplicateUserMessageRawEnvelope(userMessage, reliabilityDTO);
-                        } else {
-                            throw e;
-                        }
-                    }
+                    nonRepudiationService.saveUserMessageRawEnvelope(reliabilityDTO.getRequestRawXMLMessage(), userMessage.getEntityId(), reliabilityDTO.isCompressed());
                 }
                 responseHandler.saveResponse(reliabilityDTO.getResponseSoapMessage(), userMessage, reliabilityDTO.getResponseResult().getResponseMessaging());
 

@@ -12,8 +12,7 @@ public class ReliabilityDTOBuilder {
     private UserMessage userMessage;
     private UserMessageLog userMessageLog;
     private ReliabilityChecker.CheckResult reliabilityCheckStatus;
-    private byte[] requestRawXMLBytes;
-    private boolean compressed;
+    private String requestRawXMLMessage;
     private SOAPMessage responseSoapMessage;
     private ResponseResult responseResult;
     private LegConfiguration legConfiguration;
@@ -40,21 +39,7 @@ public class ReliabilityDTOBuilder {
     }
 
     public ReliabilityDTOBuilder requestRawXMLMessage(String requestRawXMLMessage) {
-        if (requestRawXMLMessage == null) {
-            this.requestRawXMLBytes = null;
-            this.compressed = false;
-            return this;
-        }
-        eu.domibus.api.model.UserMessageRaw temp = new eu.domibus.api.model.UserMessageRaw();
-        temp.setRawXML(requestRawXMLMessage);
-        this.requestRawXMLBytes = temp.getRawXMLBytes();
-        this.compressed = temp.getCompressed();
-        return this;
-    }
-
-    public ReliabilityDTOBuilder requestRawXMLBytes(byte[] requestRawXMLBytes, boolean compressed) {
-        this.requestRawXMLBytes = requestRawXMLBytes;
-        this.compressed = compressed;
+        this.requestRawXMLMessage = requestRawXMLMessage;
         return this;
     }
 
@@ -88,8 +73,7 @@ public class ReliabilityDTOBuilder {
                 userMessage,
                 userMessageLog,
                 reliabilityCheckStatus,
-                requestRawXMLBytes,
-                compressed,
+                requestRawXMLMessage,
                 responseSoapMessage,
                 responseResult,
                 legConfiguration,

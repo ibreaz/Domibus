@@ -23,7 +23,6 @@ import eu.domibus.core.message.signal.SignalMessageLogDefaultService;
 import eu.domibus.core.util.MessageUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -135,19 +134,7 @@ public class ResponseHandler {
         signalMessageDao.create(signalMessage);
 
         String rawXMLMessage = nonRepudiationService.extractRawXMLMessage(response);
-        try {
-            nonRepudiationService.saveSignalMessageRawEnvelope(rawXMLMessage, signalMessage.getEntityId());
-        } catch (DataIntegrityViolationException e) {
-            LOG.warn("Could not save the raw envelope for signal message [{}]. The error is ignored to allow the message to be acknowledged.", signalMessage.getSignalMessageId(), e);
-            LOG.debug("Updating the raw envelope for signal message [{}] with the following raw envelope: [{}]", signalMessage.getSignalMessageId(), rawXMLMessage);
-            try {
-                nonRepudiationService.updateSignalMessageRawEnvelope(rawXMLMessage, signalMessage.getEntityId());
-            } catch (Exception ex) {
-                LOG.warn("Could not update the raw envelope for signal message entity id [{}].", signalMessage.getEntityId(), ex);
-            }
-        } catch (Exception e) {
-            LOG.warn("Could not save the raw envelope for signal message [{}]. The error is ignored to allow the message to be acknowledged.", signalMessage.getSignalMessageId(), e);
-        }
+        nonRepudiationService.saveSignalMessageRawEnvelope(rawXMLMessage, signalMessage.getEntityId());
 
         // Builds the signal message log
         // Updating the reference to the signal message

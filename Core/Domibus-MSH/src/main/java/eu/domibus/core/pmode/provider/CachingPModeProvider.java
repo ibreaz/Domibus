@@ -18,6 +18,7 @@ import eu.domibus.core.crypto.SecurityProfileProviderImpl;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.exception.ConfigurationException;
+import eu.domibus.core.exception.MessagingExceptionFactory;
 import eu.domibus.core.pmode.CallableMethod;
 import eu.domibus.core.pmode.LongestMatchWithWildcard;
 import eu.domibus.logging.DomibusLogger;
@@ -114,7 +115,7 @@ public abstract class CachingPModeProvider extends PModeProvider {
 
         this.configuration = this.configurationDAO.readEager();
         if (this.configuration == null) {
-            throw new ConfigurationException("Could not load the pMode. Please ensure there is a pMode uploaded.");
+            throw new ConfigurationException(MessagingExceptionFactory.PMODE_NOT_LOADED_MESSAGE);
         }
         LOG.info("PMode Configuration initialized: [{}]", this.configuration.getEntityId());
 

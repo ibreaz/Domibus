@@ -22,6 +22,7 @@ import eu.domibus.messaging.PModeMismatchException;
 import eu.domibus.messaging.XmlProcessingException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Primary;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashMap;
@@ -32,7 +33,7 @@ import java.util.Map;
  * @author Cosmin Baciu
  * @since 4.0
  */
-@org.springframework.stereotype.Service
+@Service
 @Primary
 public class MultiDomainPModeProvider extends PModeProvider {
 

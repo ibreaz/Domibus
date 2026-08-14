@@ -31,7 +31,6 @@
             <!-- Create the folder to store the generated sql scripts-->
             <plugin>
                 <artifactId>maven-antrun-plugin</artifactId>
-                <version>1.7</version>
                 <executions>
                     <execution>
                         <id>generate-sources</id>

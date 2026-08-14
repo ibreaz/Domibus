@@ -38,6 +38,7 @@ import eu.domibus.messaging.MessageConstants;
 import eu.domibus.messaging.MessageNotFoundException;
 import eu.domibus.messaging.MessagingProcessingException;
 import eu.domibus.messaging.PModeMismatchException;
+import eu.domibus.messaging.PModeMissingException;
 import eu.domibus.plugin.ProcessingType;
 import eu.domibus.plugin.Submission;
 import eu.domibus.plugin.handler.MessageSubmitResult;
@@ -275,6 +276,13 @@ public class MessageSubmitterImpl implements MessageSubmitter {
             errorLogService.createErrorLog(ebms3Ex, MSHRole.SENDING, null);
             logDiagnosticsData(submission);
             throw MessagingExceptionFactory.transform(ebms3Ex);
+        } catch (PModeMissingException pme) {
+            // Thrown directly (not wrapped in EbMS3Exception) by PModeProvider#findUserMessageExchangeContext
+            // when no dynamic-discovery provider is configured for the domain.
+            LOG.error(ERROR_SUBMITTING_THE_MESSAGE_STR + messageId + TO_STR + backendName + "]", pme);
+            errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0010, pme.getMessage(), MSHRole.SENDING, null);
+            logDiagnosticsData(submission);
+            throw pme;
         } catch (PModeException | ConfigurationException p) {
             LOG.error(ERROR_SUBMITTING_THE_MESSAGE_STR + messageId + TO_STR + backendName + "]", p);
             errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0004, p.getMessage(), MSHRole.SENDING, null);

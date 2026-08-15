@@ -53,4 +53,13 @@ public class SignalMessageRawEnvelopeDao extends BasicDao<SignalMessageRaw> {
         LOG.debug("deleteMessages result [{}]", result);
         return result;
     }
+
+    @Transactional
+    public void updateRawXML(long entityId, byte[] rawXML, boolean compressed) {
+        Query query = em.createNamedQuery("SignalMessageRaw.updateRawXml");
+        query.setParameter("RAW_XML", rawXML);
+        query.setParameter("COMPRESSED", compressed);
+        query.setParameter("ENTITY_ID", entityId);
+        query.executeUpdate();
+    }
 }

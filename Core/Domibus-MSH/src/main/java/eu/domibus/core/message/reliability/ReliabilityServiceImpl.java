@@ -79,6 +79,16 @@ public class ReliabilityServiceImpl implements ReliabilityService {
     /**
      * {@inheritDoc}
      */
+    private void handleDuplicateUserMessageRawEnvelope(UserMessage userMessage, ReliabilityDTO reliabilityDTO) {
+        LOG.info("Updating the raw envelope for message [{}]", userMessage.getMessageId());
+        try {
+            // Update uses REQUIRES_NEW transaction to ensure the update is performed in a new transaction.
+            // In case the update failed we prefer to keep the existing raw content and not roll back the entire exchange.
+            nonRepudiationService.updateUserMessageRawEnvelopeInANewTransaction(reliabilityDTO.getRequestRawXMLMessage(), userMessage.getEntityId(), reliabilityDTO.isCompressed());
+        } catch (Exception ex) {
+            LOG.warn("Could not update the raw envelope for message entity id [{}].", userMessage.getEntityId(), ex);
+        }
+    }
     @Override
     @Transactional(propagation = Propagation.REQUIRED)
     public void handleReliability(ReliabilityDTO reliabilityDTO) {
@@ -88,8 +98,8 @@ public class ReliabilityServiceImpl implements ReliabilityService {
 
         switch (reliabilityDTO.getReliabilityCheck()) {
             case OK:
-                if (StringUtils.isNotBlank(reliabilityDTO.getRequestRawXMLMessage())) {
-                    nonRepudiationService.saveUserMessageRawEnvelope(reliabilityDTO.getRequestRawXMLMessage(), userMessage.getEntityId());
+                if (reliabilityDTO.getRequestRawXMLMessage() != null && reliabilityDTO.getRequestRawXMLMessage().length > 0) {
+                    nonRepudiationService.saveUserMessageRawEnvelope(reliabilityDTO.getRequestRawXMLMessage(), userMessage.getEntityId(), reliabilityDTO.isCompressed());
                 }
                 responseHandler.saveResponse(reliabilityDTO.getResponseSoapMessage(), userMessage, reliabilityDTO.getResponseResult().getResponseMessaging());
 

@@ -5,6 +5,7 @@ import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.messaging.MessageNotFoundException;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.RawEnvelopeDto;
+import eu.domibus.api.model.SignalMessageRaw;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.model.UserMessageRaw;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
@@ -22,6 +23,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.cxf.phase.PhaseInterceptorChain;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.xml.soap.SOAPMessage;
@@ -71,6 +73,28 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
     @Override
     @Transactional
     public void saveUserMessageRawEnvelope(String rawXMLMessage, Long messageEntityId) {
+        saveUserMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId);
+    }
+
+    @Override
+    @Transactional
+    public void saveUserMessageRawEnvelope(byte[] rawXMLMessage, Long messageEntityId, boolean compressed) {
+        saveUserMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId, compressed);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void saveUserMessageRawEnvelopeInANewTransaction(String rawXMLMessage, Long messageEntityId) {
+        saveUserMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void saveUserMessageRawEnvelopeInANewTransaction(byte[] rawXMLMessage, Long messageEntityId, boolean compressed) {
+        saveUserMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId, compressed);
+    }
+
+    protected void saveUserMessageRawEnvelopeInternal(String rawXMLMessage, Long messageEntityId) {
         if (isNonRepudiationAuditDisabled()) {
             LOG.debug(NON_REPUDIATION_AUDIT_IS_DISABLED_SKIP_SAVING_NON_REPUDIATION_DATA);
             return;
@@ -80,7 +104,79 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
         UserMessageRaw rawEnvelopeLog = new UserMessageRaw();
         rawEnvelopeLog.setUserMessage(userMessageDao.findByReference(messageEntityId));
         rawEnvelopeLog.setRawXML(rawXMLMessage);
+
         rawEnvelopeLogDao.create(rawEnvelopeLog);
+    }
+
+    protected void saveUserMessageRawEnvelopeInternal(byte[] rawXMLMessage, Long messageEntityId, boolean compressed) {
+        if (isNonRepudiationAuditDisabled()) {
+            LOG.debug(NON_REPUDIATION_AUDIT_IS_DISABLED_SKIP_SAVING_NON_REPUDIATION_DATA);
+            return;
+        }
+
+        UserMessageRaw rawEnvelopeLog = new UserMessageRaw();
+        rawEnvelopeLog.setUserMessage(userMessageDao.findByReference(messageEntityId));
+        rawEnvelopeLog.setRawXMLBytes(rawXMLMessage, compressed);
+
+        rawEnvelopeLogDao.create(rawEnvelopeLog);
+    }
+
+    /**
+     * Updates the raw envelope for a UserMessage.
+     *
+     * @param rawXMLMessage    the raw XML content
+     * @param messageEntityId  the entity id of the UserMessage
+     */
+    @Override
+    @Transactional
+    public void updateUserMessageRawEnvelope(String rawXMLMessage, Long messageEntityId) {
+        updateUserMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId);
+    }
+
+    @Override
+    @Transactional
+    public void updateUserMessageRawEnvelope(byte[] rawXMLMessage, Long messageEntityId, boolean compressed) {
+        updateUserMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId, compressed);
+    }
+
+    /**
+     * Updates the raw envelope for a UserMessage.
+     * We use REQUIRES_NEW to ensure the update is performed in a new transaction,
+     * so in case it fails the existing transaction will not be rolled back.
+     *
+     * @param rawXMLMessage    the raw XML content
+     * @param messageEntityId  the entity id of the UserMessage
+     */
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void updateUserMessageRawEnvelopeInANewTransaction(String rawXMLMessage, Long messageEntityId) {
+        updateUserMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void updateUserMessageRawEnvelopeInANewTransaction(byte[] rawXMLMessage, Long messageEntityId, boolean compressed) {
+        updateUserMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId, compressed);
+    }
+
+    protected void updateUserMessageRawEnvelopeInternal(String rawXMLMessage, Long messageEntityId) {
+        if (isNonRepudiationAuditDisabled()) {
+            LOG.debug(NON_REPUDIATION_AUDIT_IS_DISABLED_SKIP_SAVING_NON_REPUDIATION_DATA);
+            return;
+        }
+
+        UserMessageRaw entity = new UserMessageRaw();
+        entity.setRawXML(rawXMLMessage);
+        rawEnvelopeLogDao.updateRawXML(messageEntityId, entity.getRawXMLBytes(), entity.getCompressed());
+    }
+
+    protected void updateUserMessageRawEnvelopeInternal(byte[] rawXMLMessage, Long messageEntityId, boolean compressed) {
+        if (isNonRepudiationAuditDisabled()) {
+            LOG.debug(NON_REPUDIATION_AUDIT_IS_DISABLED_SKIP_SAVING_NON_REPUDIATION_DATA);
+            return;
+        }
+
+        rawEnvelopeLogDao.updateRawXML(messageEntityId, rawXMLMessage, compressed);
     }
 
     private void printRawXml(String rawXMLMessage) {
@@ -114,6 +210,28 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
     @Override
     @Transactional
     public void saveSignalMessageRawEnvelope(String rawXMLMessage, Long messageEntityId) {
+        saveSignalMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId);
+    }
+
+    @Override
+    @Transactional
+    public void saveSignalMessageRawEnvelope(byte[] rawXMLMessage, Long messageEntityId, boolean compressed) {
+        saveSignalMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId, compressed);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void saveSignalMessageRawEnvelopeInANewTransaction(String rawXMLMessage, Long messageEntityId) {
+        saveSignalMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void saveSignalMessageRawEnvelopeInANewTransaction(byte[] rawXMLMessage, Long messageEntityId, boolean compressed) {
+        saveSignalMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId, compressed);
+    }
+
+    protected void saveSignalMessageRawEnvelopeInternal(String rawXMLMessage, Long messageEntityId) {
         if (isNonRepudiationAuditDisabled()) {
             LOG.debug(NON_REPUDIATION_AUDIT_IS_DISABLED_SKIP_SAVING_NON_REPUDIATION_DATA);
             return;
@@ -131,6 +249,78 @@ public class NonRepudiationDefaultService implements NonRepudiationService {
             LOG.error("Could not persist Signal raw envelope for signal message with id [{}]: [{}]", messageEntityId, rawXMLMessage);
             throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "Error saving the signal raw message with id [" + messageEntityId + "]", e);
         }
+    }
+
+    protected void saveSignalMessageRawEnvelopeInternal(byte[] rawXMLMessage, Long messageEntityId, boolean compressed) {
+        if (isNonRepudiationAuditDisabled()) {
+            LOG.debug(NON_REPUDIATION_AUDIT_IS_DISABLED_SKIP_SAVING_NON_REPUDIATION_DATA);
+            return;
+        }
+        if (rawXMLMessage == null) {
+            LOG.warn("Could not save the outgoing raw envelope for signal message with entity id [{}]: raw envelope is null", messageEntityId);
+            return;
+        }
+
+        signalMessageRawService.saveSignalMessageRawService(rawXMLMessage, messageEntityId, compressed);
+    }
+
+    /**
+     * Updates the raw envelope for a SignalMessage.
+     *
+     * @param rawXMLMessage    the raw XML content
+     * @param messageEntityId  the entity id of the SignalMessage
+     */
+    @Override
+    @Transactional
+    public void updateSignalMessageRawEnvelope(String rawXMLMessage, Long messageEntityId) {
+        updateSignalMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId);
+    }
+
+    @Override
+    @Transactional
+    public void updateSignalMessageRawEnvelope(byte[] rawXMLMessage, Long messageEntityId, boolean compressed) {
+        updateSignalMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId, compressed);
+    }
+
+    /**
+     * Updates the raw envelope for a SignalMessage.
+     * We use REQUIRES_NEW to ensure the update is performed in a new transaction,
+     * which is necessary when this method is called after a failed save attempt (e.g. DataIntegrityViolationException during retries)
+     * that might have marked the current transaction for rollback.
+     *
+     * @param rawXMLMessage    the raw XML content
+     * @param messageEntityId  the entity id of the SignalMessage
+     */
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void updateSignalMessageRawEnvelopeInANewTransaction(String rawXMLMessage, Long messageEntityId) {
+        updateSignalMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void updateSignalMessageRawEnvelopeInANewTransaction(byte[] rawXMLMessage, Long messageEntityId, boolean compressed) {
+        updateSignalMessageRawEnvelopeInternal(rawXMLMessage, messageEntityId, compressed);
+    }
+
+    protected void updateSignalMessageRawEnvelopeInternal(String rawXMLMessage, Long messageEntityId) {
+        if (isNonRepudiationAuditDisabled()) {
+            LOG.debug(NON_REPUDIATION_AUDIT_IS_DISABLED_SKIP_SAVING_NON_REPUDIATION_DATA);
+            return;
+        }
+
+        SignalMessageRaw entity = new SignalMessageRaw();
+        entity.setRawXML(rawXMLMessage);
+        signalMessageRawEnvelopeDao.updateRawXML(messageEntityId, entity.getRawXMLBytes(), entity.getCompressed());
+    }
+
+    protected void updateSignalMessageRawEnvelopeInternal(byte[] rawXMLMessage, Long messageEntityId, boolean compressed) {
+        if (isNonRepudiationAuditDisabled()) {
+            LOG.debug(NON_REPUDIATION_AUDIT_IS_DISABLED_SKIP_SAVING_NON_REPUDIATION_DATA);
+            return;
+        }
+
+        signalMessageRawEnvelopeDao.updateRawXML(messageEntityId, rawXMLMessage, compressed);
     }
 
     @Override

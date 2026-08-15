@@ -3,7 +3,10 @@ package eu.domibus.core.message;
 import eu.domibus.api.exceptions.DomibusDateTimeException;
 import eu.domibus.api.message.UserMessageException;
 import eu.domibus.api.model.MSHRole;
+import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.ProcessingType;
+import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.model.UserMessageLogDto;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomainService;
@@ -76,10 +79,45 @@ public class UnsentMessageSanitizingWorkerTest {
     private UnsentMessageSanitizingWorker unsentMessageSanitizingWorker;
 
     @Mock
+    private UserMessageLogDefaultService userMessageLogService;
+
+    @Mock
+    private UserMessageDao userMessageDao;
+
+    @Mock
     private DomibusQuartzStatusService domibusQuartzStatusService;
 
     @Test
-    @Disabled("EDELIVERY-16641")
+    public void testSanitize_AcknowledgedMessage() {
+        final ZonedDateTime currentDateTime = ZonedDateTime.of(2023, 12, 1, 20, 1, 0, 0, ZoneOffset.UTC);
+        final Date delayedDate = Date.from(currentDateTime.minusMinutes(360).toInstant());
+        final long maxEntityId = 23_12_01_13_9999999999L;
+        Date acknowledgedDate = new Date();
+        final List<UserMessageLogDto> unsentMessageDtos = Arrays.asList(
+                new UserMessageLogDto(111L, "msg1", "testBackend", acknowledgedDate, MessageStatus.WAITING_FOR_RETRY)
+        );
+
+        when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_MESSAGES_STUCK_IGNORE_RECENT_MINUTES)).thenReturn(360);
+        when(domibusPropertyProvider.getIntegerProperty(DOMIBUS_MESSAGES_STUCK_MAX_COUNT)).thenReturn(1000);
+        when(domibusPropertyProvider.getIntegerProperty("domibus.msh.retry.timeoutDelay")).thenReturn(10);
+        when(pModeProvider.getMaxRetryTimeout(ProcessingType.PUSH)).thenReturn(60);
+        when(tsidUtil.createMinEntityId(70)).thenReturn(0L);
+        when(dateUtil.getDateMinutesAgo(360)).thenReturn(delayedDate);
+        when(tsidUtil.createMaxEntityId(420)).thenReturn(maxEntityId);
+        when(userMessageLogDao.findUnsentMessageIds(delayedDate, maxEntityId, 1000)).thenReturn(unsentMessageDtos);
+
+        UserMessageLog userMessageLog = mock(UserMessageLog.class);
+        UserMessage userMessage = mock(UserMessage.class);
+        when(userMessageLogDao.findByEntityId(111L)).thenReturn(userMessageLog);
+        when(userMessageDao.findByEntityId(111L)).thenReturn(userMessage);
+
+        unsentMessageSanitizingWorker.sanitize(() -> false);
+
+        verify(userMessageLogService).setMessageAsAcknowledged(userMessage, userMessageLog);
+        verify(userMessageService, never()).sendEnqueuedOrWaitingMessage(anyString(), anyLong());
+    }
+
+    @Test
     public void testSanitize() {
         final ZonedDateTime currentDateTime = ZonedDateTime.of(2023, 12, 1, 20, 1, 0, 0, ZoneOffset.UTC);
         final Date delayedDate = Date.from(currentDateTime.minusMinutes(360).toInstant());
@@ -93,7 +131,6 @@ public class UnsentMessageSanitizingWorkerTest {
         when(dateUtil.getDateMinutesAgo(360)).thenReturn(delayedDate);
         when(tsidUtil.createMaxEntityId(420)).thenReturn(maxEntityId);
         when(userMessageLogDao.findUnsentMessageIds(delayedDate, maxEntityId, 1000 /* maxMessageCount */)).thenReturn(unsentMessageDtos);
-//        when(userMessageService.sendEnqueuedOrWaitingMessage(eq("7b2736d0-69f8-48de-ac7a-d4bd76ac78c1"), anyLong())).thenThrow(new UserMessageException("TEST"));
 
         unsentMessageSanitizingWorker.sanitize(() -> false);
         verify(userMessageService).sendEnqueuedOrWaitingMessage(eq("7b2736d0-69f8-48de-ac7a-d4bd76ac78c2"), anyLong());

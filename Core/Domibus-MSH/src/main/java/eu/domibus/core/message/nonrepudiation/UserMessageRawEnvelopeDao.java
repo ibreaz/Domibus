@@ -11,6 +11,7 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.cxf.common.util.CollectionUtils;
 import org.springframework.dao.support.DataAccessUtils;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.persistence.NoResultException;
 import jakarta.persistence.Query;
@@ -87,5 +88,14 @@ public class UserMessageRawEnvelopeDao extends BasicDao<UserMessageRaw> {
         int result = deleteQuery.executeUpdate();
         LOG.debug("deleteMessages result [{}]", result);
         return result;
+    }
+
+    @Transactional
+    public void updateRawXML(long entityId, byte[] rawXML, boolean compressed) {
+        Query query = em.createNamedQuery("UserMessageRaw.updateRawXml");
+        query.setParameter("RAW_XML", rawXML);
+        query.setParameter("COMPRESSED", compressed);
+        query.setParameter("ENTITY_ID", entityId);
+        query.executeUpdate();
     }
 }

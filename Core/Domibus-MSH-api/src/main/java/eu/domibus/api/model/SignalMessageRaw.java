@@ -9,6 +9,7 @@ import jakarta.persistence.*;
         @NamedQuery(name = "SignalMessageRaw.findBySignalMessageEntityId", query = "SELECT new eu.domibus.api.model.RawEnvelopeDto(l.entityId,l.rawXML,l.compressed) " +
                 "FROM SignalMessageRaw l where l.signalMessage.entityId=:ENTITY_ID"),
         @NamedQuery(name = "SignalMessageRaw.deleteMessages", query = "delete from SignalMessageRaw mi where mi.entityId in :IDS"),
+        @NamedQuery(name = "SignalMessageRaw.updateRawXml", query = "UPDATE SignalMessageRaw r SET r.rawXML=:RAW_XML, r.compressed=:COMPRESSED WHERE r.entityId=:ENTITY_ID"),
 })
 @Entity
 @Table(name = "TB_SIGNAL_MESSAGE_RAW")

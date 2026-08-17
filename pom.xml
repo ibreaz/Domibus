@@ -1885,8 +1885,6 @@
                         EUPL-1.2|
                     </includedLicenses>
                     <useMissingFile>false</useMissingFile>
-                    <!-- Remove dynamic-discovery-client from excludedArtefacts from the main pom.xml file once it's released EDELIVERY-17127 -->
-                    <excludedArtifacts>spring-test|wiremock|mockito|junit-jupiter-api|dynamic-discovery-client</excludedArtifacts>
                     <excludedLicenses>
                         <excludedLicense>Unknown license</excludedLicense>
                     </excludedLicenses>

@@ -87,7 +87,7 @@ public abstract class AbstractMessageSenderListener implements MessageListener {
       
         getLogger().putMDC(DomibusLogger.MDC_MESSAGE_ID, messageId);
         getLogger().putMDC(DomibusLogger.MDC_MESSAGE_ENTITY_ID, String.valueOf(messageEntityId));
-        getLogger().info("Start sending message ID [{}]", messageId); // TODO: EDELIVERY-17192 add this in 5.1.11 HF if there is one; should this be a BUS log instead?
+        getLogger().info("Initiating message sending for ID [{}]", messageId); // TODO: EDELIVERY-17192 make this a BUS log
       
         jmsUtil.logRedeliveryDetails(message, getLogger());
 

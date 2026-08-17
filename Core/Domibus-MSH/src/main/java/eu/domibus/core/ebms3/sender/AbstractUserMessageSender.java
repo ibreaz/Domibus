@@ -142,10 +142,13 @@ public abstract class AbstractUserMessageSender implements MessageSender {
                 return;
             }
 
-            //TODO: EDELIVERY-17192
-            // pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING)  finds the pull leg, instead of the intended push leg;
-            // I don't think this ever worked, but nobody noticed because the message was sent well enough with the parameters of the pull leg (probably similar to those of the equivalent push leg)
-            // Tentative fix - if we're in the UserMessageSender, we know the processingType must be PUSH, so we pass that to findUserMessageExchangeContext to filter out any pull processes and their legs
+            if (userMessageLog != null && userMessageLog.getProcessingType() == ProcessingType.PULL) {
+                // in case of accidental scheduling of a READY_TO_PULL message, or incorrect restore/status transitions,
+                // we want at least to log a warning to help with future investigations
+                getLog().warn("Message [{}] is scheduled for PUSH sending, but it has a processing type of PULL. This is probably a configuration or scheduling error.", messageId);
+            }
+
+            // if we're in the UserMessageSender, we know the processingType must be PUSH, so we pass that to findUserMessageExchangeContext to filter out any pull processes and their legs
             pModeKey = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, false, eu.domibus.plugin.ProcessingType.PUSH).getPmodeKey();
 
             getLog().debug("PMode found [{}] for user message with mpc [{}]", pModeKey, userMessage.getMpc() == null ? null : userMessage.getMpc().getValue());

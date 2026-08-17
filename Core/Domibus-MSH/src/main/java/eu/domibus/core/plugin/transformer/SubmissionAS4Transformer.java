@@ -63,7 +63,7 @@ public class SubmissionAS4Transformer {
         final UserMessage result = new UserMessage();
         boolean defaultMpcFromLegEnabled = domibusPropertyProvider.getBooleanProperty(DOMIBUS_PMODE_LEGCONFIGURATION_MPC_ENABLED);
         String mpc = submission.getMpc();
-        LOG.debug("Submission with messageId [{}] has mpc [{}]; property {} is [{}]", submission.getMessageId(),  mpc, DOMIBUS_PMODE_LEGCONFIGURATION_MPC_ENABLED, defaultMpcFromLegEnabled); // TODO: EDELIVERY-17192 - add this log to 5.1.11-HF
+        LOG.debug("Submission with messageId [{}] has mpc [{}]; property {} is [{}]", submission.getMessageId(),  mpc, DOMIBUS_PMODE_LEGCONFIGURATION_MPC_ENABLED, defaultMpcFromLegEnabled);
         // when the mpc is missing, use Ebms3Constants.DEFAULT_MPC unless Domibus is configured to extract the mpc value from the matching leg configuration
         if(StringUtils.isBlank(mpc) && !defaultMpcFromLegEnabled) {
             mpc = Ebms3Constants.DEFAULT_MPC;
@@ -73,7 +73,7 @@ public class SubmissionAS4Transformer {
             mpcEntity = mpcDictionaryService.findOrCreateMpc(mpc);
         }
         result.setMpc(mpcEntity);
-        LOG.debug("Using mpc entity: [{}] for submission with messageId [{}]", mpcEntity, submission.getMessageId()); // TODO: EDELIVERY-17192 - add this log to 5.1.11-HF
+        LOG.debug("Using mpc entity: [{}] for submission with messageId [{}]", mpcEntity, submission.getMessageId());
         this.generateMessageInfo(submission, result);
         this.generatePartyInfo(submission, result);
         this.generateCollaborationInfo(submission, result);

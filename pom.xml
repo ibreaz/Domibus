@@ -45,7 +45,7 @@
         <bouncycastle.version>1.85</bouncycastle.version>
         <quartz.version>2.5.2</quartz.version>
         <org.mapstruct.version>1.6.3</org.mapstruct.version>
-        <jackson.version>2.21.2</jackson.version>
+        <jackson.version>2.21.5</jackson.version>
         <jackson-databind.version>2.21.5</jackson-databind.version>
         <commons-test.version>4.3</commons-test.version>
         <freemarker.version>2.3.34</freemarker.version>

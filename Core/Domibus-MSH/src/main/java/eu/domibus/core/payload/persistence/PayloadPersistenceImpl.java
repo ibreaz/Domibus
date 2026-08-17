@@ -17,6 +17,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import org.apache.commons.io.IOUtils;
+import org.apache.commons.io.output.CountingOutputStream;
 import org.apache.commons.lang3.BooleanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -280,11 +281,13 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
         final Domain currentDomain = domainContextProvider.getCurrentDomain();
 
         OutputStream originalOutputStream = null;
+        CountingOutputStream countingOutputStream = null;
         OutputStream outputStream = null;
         long totalWrittenBytes = 0;
         try {
             originalOutputStream = domibusPayloadManagerSpiForCurrentDomain.getStreamForStoringPayload(currentDomain.getCode(), relativeFileLocation);//NOSONAR the stream is closed in the finally block
-            outputStream = originalOutputStream;
+            countingOutputStream = new CountingOutputStream(originalOutputStream);
+            outputStream = countingOutputStream;
 
             if (encryptionActive) {
                 LOG.debug("Using encryption for file [{}]", relativeFileLocation);
@@ -307,12 +310,18 @@ public class PayloadPersistenceImpl implements PayloadPersistence, DomainsAware 
             }
         }
 
+        // This represents the final size written to the disk/database (after compression and/or encryption, if any).
+        long finalWrittenBytes = countingOutputStream.getByteCount();
+
         if (domibusPayloadManagerSpiForCurrentDomain.arePayloadsStoredInDomibusDatabase()) {
+            LOG.info("Outgoing payload sizes for message [{}]: original=[{}] bytes, final=[{}] bytes", userMessage.getMessageId(), totalWrittenBytes, finalWrittenBytes);
             //we need to get the byte array from the underlying ByteArrayOutputStream so that we can write the bytes in the database
             ByteArrayOutputStream byteArrayOutputStream = (ByteArrayOutputStream) originalOutputStream;
             final byte[] byteArray = byteArrayOutputStream.toByteArray();
             return new FileWriteResult(totalWrittenBytes, byteArray);
         } else {
+            String fileName = new java.io.File(relativeFileLocation).getName();
+            LOG.info("Done writing file [{}]. Original size: [{}] bytes, Final size: [{}] bytes.", fileName, totalWrittenBytes, finalWrittenBytes);
             return new FileWriteResult(totalWrittenBytes, null);
         }
     }

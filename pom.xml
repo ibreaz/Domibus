@@ -1885,6 +1885,7 @@
                         EUPL-1.2|
                     </includedLicenses>
                     <useMissingFile>false</useMissingFile>
+                    <excludedArtifacts>spring-test|wiremock|mockito|junit-jupiter-api</excludedArtifacts>
                     <excludedLicenses>
                         <excludedLicense>Unknown license</excludedLicense>
                     </excludedLicenses>

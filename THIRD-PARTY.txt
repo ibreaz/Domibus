@@ -84,7 +84,7 @@ Lists of 244 third-party dependencies.
      (BSD-3-Clause) dnsjava (dnsjava:dnsjava:3.6.5 - https://github.com/dnsjava/dnsjava)
      (BSD-2-Clause) dom4j (org.dom4j:dom4j:2.2.0 - http://dom4j.github.io/)
      (LGPL-2.1+) dynamic-discovery-client (eu.europa.ec.dynamic-discovery:dynamic-discovery-client:3.4 - no url defined)
-     (EUPL-1.2) edelivery-vault-api (eu.europa.ec.edelivery.vault:edelivery-vault-api:2.1 - no url defined)
+     (EUPL-1.2) edelivery-vault-api (eu.europa.ec.edelivery.vault:edelivery-vault-api:2.3 - no url defined)
      (Apache-2.0) Ehcache (org.ehcache:ehcache:3.12.0 - http://ehcache.org)
      (Apache-2.0) error-prone annotations (com.google.errorprone:error_prone_annotations:2.47.0 - https://errorprone.info/error_prone_annotations)
      (EDL-1.0) Extended StAX API (org.jvnet.staxex:stax-ex:2.1.0 - https://projects.eclipse.org/projects/ee4j/stax-ex)

@@ -305,7 +305,7 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024
 
-***eu.europa.ec.edelivery.vault:edelivery-vault-api:2.1*** 
+***eu.europa.ec.edelivery.vault:edelivery-vault-api:2.3*** 
 - License: EUPL-1.2
 - Url: https://joinup.ec.europa.eu/collection/eupl/eupl-text-eupl-12
 - File: license/third-party-licenses/EUPL-1.2.txt

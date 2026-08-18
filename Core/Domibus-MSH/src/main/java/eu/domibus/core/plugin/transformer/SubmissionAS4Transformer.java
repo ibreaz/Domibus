@@ -22,10 +22,12 @@ import java.net.MalformedURLException;
 import java.net.URL;
 import java.util.*;
 
+import org.springframework.stereotype.Service;
+
 /**
  * @author Christian Koch, Stefan Mueller
  */
-@org.springframework.stereotype.Service
+@Service
 public class SubmissionAS4Transformer implements MessageTransformer<Submission> {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(SubmissionAS4Transformer.class);

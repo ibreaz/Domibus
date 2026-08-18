@@ -17,6 +17,7 @@ import jakarta.persistence.*;
         @NamedQuery(name = "RawDto.findByUserMessageId", query = "SELECT new eu.domibus.api.model.RawEnvelopeDto(l.entityId,l.rawXML,l.compressed) " +
                 "FROM UserMessageRaw l where l.userMessage.entityId=:USER_MESSAGE_ID"),
         @NamedQuery(name = "UserMessageRaw.deleteMessages", query = "delete from UserMessageRaw r where r.entityId in :IDS"),
+        @NamedQuery(name = "UserMessageRaw.updateRawXml", query = "UPDATE UserMessageRaw r SET r.rawXML=:RAW_XML, r.compressed=:COMPRESSED WHERE r.entityId=:ENTITY_ID"),
 })
 public class UserMessageRaw extends RawXmlEntity {
 

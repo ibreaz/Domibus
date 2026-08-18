@@ -204,7 +204,7 @@
         <exec-maven-plugin.version>3.5.0</exec-maven-plugin.version>
         <hypersistence-tsid.version>2.1.4</hypersistence-tsid.version>
         <maven-enforcer-plugin.version>3.6.2</maven-enforcer-plugin.version>
-        <edelivery-vault.version>1.0</edelivery-vault.version>
+        <edelivery-vault.version>1.1</edelivery-vault.version>
         <maven-antrun-plugin.version>3.1.0</maven-antrun-plugin.version>
         <maven-assembly-plugin.version>2.4</maven-assembly-plugin.version>
         <maven-clean-plugin.version>3.0.0</maven-clean-plugin.version>

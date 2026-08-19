@@ -30,7 +30,6 @@ public class MessagingExceptionFactory {
                 break;
             case EBMS_0001:
             case EBMS_0003:
-            case EBMS_0004:
             case EBMS_0010:
                 messagingProcessingException = new PModeMismatchException(message, originalException);
                 break;

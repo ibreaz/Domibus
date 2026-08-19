@@ -3,6 +3,8 @@ package eu.domibus.core.message;
 import eu.domibus.api.exceptions.DomibusDateTimeException;
 import eu.domibus.api.message.UserMessageException;
 import eu.domibus.api.model.ProcessingType;
+import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.model.UserMessageLogDto;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.property.DomibusPropertyProvider;
@@ -54,6 +56,12 @@ public class UnsentMessageSanitizingWorker extends DomibusQuartzJobBean {
 
     @Autowired
     private UserMessageDefaultService userMessageService;
+
+    @Autowired
+    private UserMessageLogDefaultService userMessageLogService;
+
+    @Autowired
+    private UserMessageDao userMessageDao;
 
     @Autowired
     private DateUtil dateUtil;
@@ -143,6 +151,15 @@ public class UnsentMessageSanitizingWorker extends DomibusQuartzJobBean {
             if (shouldStop != null && shouldStop.getAsBoolean()) {
                 LOG.info("Sanitize needs to stop now.");
                 break;
+            }
+
+            if (unsentMessageDto.getAcknowledged() != null) {
+                LOG.warn("Message [{}] is stuck in status [{}] but has an acknowledged date [{}]. Moving it to ACKNOWLEDGED.",
+                        unsentMessageDto.getMessageId(), unsentMessageDto.getMessageStatus(), unsentMessageDto.getAcknowledged());
+                UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(unsentMessageDto.getEntityId());
+                UserMessage userMessage = userMessageDao.findByEntityId(unsentMessageDto.getEntityId());
+                userMessageLogService.setMessageAsAcknowledged(userMessage, userMessageLog);
+                continue;
             }
 
             try {

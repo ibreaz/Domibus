@@ -79,8 +79,8 @@ public class ReliabilityServiceImpl implements ReliabilityService {
 
         switch (reliabilityDTO.getReliabilityCheck()) {
             case OK:
-                if (StringUtils.isNotBlank(reliabilityDTO.getRequestRawXMLMessage())) {
-                    nonRepudiationService.saveUserMessageRawEnvelope(reliabilityDTO.getRequestRawXMLMessage(), userMessage.getEntityId());
+                if (reliabilityDTO.getRequestRawXMLMessage() != null && reliabilityDTO.getRequestRawXMLMessage().length > 0) {
+                    nonRepudiationService.saveUserMessageRawEnvelope(reliabilityDTO.getRequestRawXMLMessage(), userMessage.getEntityId(), reliabilityDTO.isCompressed());
                 }
                 responseHandler.saveResponse(reliabilityDTO.getResponseSoapMessage(), userMessage, reliabilityDTO.getResponseResult().getResponseMessaging());
 

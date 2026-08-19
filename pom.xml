@@ -27,26 +27,26 @@
         <io.swagger.core.v3.version>2.2.48</io.swagger.core.v3.version>
         <swagger-ui.version>5.32.4</swagger-ui.version>
         <hibernate.version>5.6.15.Final</hibernate.version>
-        <activemq.version>5.19.7</activemq.version>
+        <activemq.version>5.19.10</activemq.version>
         <aspectj.version>1.9.25.1</aspectj.version>
         <slf4j.version>2.0.17</slf4j.version>
         <logback.version>1.5.32</logback.version>
         <httpclient.version>4.5.14</httpclient.version>
-        <httpclient5.version>5.6.1</httpclient5.version>
-        <httpcore5.version>5.4.2</httpcore5.version>
+        <httpclient5.version>5.6.4</httpclient5.version>
+        <httpcore5.version>5.4.3</httpcore5.version>
         <commons-lang3.version>3.20.0</commons-lang3.version>
         <commons-io.version>2.22.0</commons-io.version>
         <commons-fileupload.version>1.6.0</commons-fileupload.version>
         <commons-collections4.version>4.5.0</commons-collections4.version>
         <commons-beanutils.version>1.11.0</commons-beanutils.version>
         <commons-codec.version>1.22.0</commons-codec.version>
-        <bouncycastle.version>1.84</bouncycastle.version>
+        <bouncycastle.version>1.85</bouncycastle.version>
         <quartz.version>2.5.2</quartz.version>
         <org.mapstruct.version>1.6.3</org.mapstruct.version>
-        <jackson.version>2.21.0</jackson.version>
+        <jackson.version>2.21.5</jackson.version>
         <jackson-annotations.version>2.21</jackson-annotations.version>
         <!-- see project-check-exclude.xml file -->
-        <jackson-databind.version>2.21.0</jackson-databind.version>
+        <jackson-databind.version>2.21.5</jackson-databind.version>
         <commons-test.version>4.3</commons-test.version>
         <freemarker.version>2.3.34</freemarker.version>
         <mail.version>1.6.2</mail.version>
@@ -54,7 +54,7 @@
         <jaxb-impl.version>2.3.9</jaxb-impl.version>
         <dom4j.version>2.2.0</dom4j.version>
         <tika.version>3.3.0</tika.version>
-        <dynamic.discovery.client.version>2.6</dynamic.discovery.client.version>
+        <dynamic.discovery.client.version>2.7</dynamic.discovery.client.version>
         <javax.validation.version>2.0.1.Final</javax.validation.version>
         <javax.ws.rs-api.version>2.1.1</javax.ws.rs-api.version>
         <jaxws-rt.version>2.3.7</jaxws-rt.version>
@@ -70,7 +70,7 @@
         <owasp.dependency.check.version>12.2.1</owasp.dependency.check.version>
         <maven-dependency-plugin.version>3.10.0</maven-dependency-plugin.version>
         <hikaricp.version>7.0.2</hikaricp.version>
-        <tomcat-embed.version>9.0.118</tomcat-embed.version>
+        <tomcat-embed.version>9.0.121</tomcat-embed.version>
         <json-smart.version>2.6.0</json-smart.version>
         <xbean-spring.version>4.30</xbean-spring.version> <!-- see ticket EDELIVERY-10294 -->
 
@@ -204,7 +204,7 @@
         <exec-maven-plugin.version>3.5.0</exec-maven-plugin.version>
         <hypersistence-tsid.version>2.1.4</hypersistence-tsid.version>
         <maven-enforcer-plugin.version>3.6.2</maven-enforcer-plugin.version>
-        <edelivery-vault.version>1.0</edelivery-vault.version>
+        <edelivery-vault.version>1.1</edelivery-vault.version>
         <maven-antrun-plugin.version>3.1.0</maven-antrun-plugin.version>
         <maven-assembly-plugin.version>2.4</maven-assembly-plugin.version>
         <maven-clean-plugin.version>3.0.0</maven-clean-plugin.version>

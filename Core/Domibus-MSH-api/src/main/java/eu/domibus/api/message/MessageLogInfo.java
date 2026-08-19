@@ -94,6 +94,12 @@ public class MessageLogInfo {
 
     private String serviceValue;
 
+    private Long agreementRefId;
+
+    private String agreementRef;
+
+    private String agreementRefType;
+
     private String pluginType;
 
     private Long partLength;
@@ -690,6 +696,30 @@ public class MessageLogInfo {
 
     public void setSecurityProfile(String securityProfile) {
         this.securityProfile = securityProfile;
+    }
+
+    public Long getAgreementRefId() {
+        return agreementRefId;
+    }
+
+    public void setAgreementRefId(Long agreementRefId) {
+        this.agreementRefId = agreementRefId;
+    }
+
+    public String getAgreementRef() {
+        return agreementRef;
+    }
+
+    public void setAgreementRef(String agreementRef) {
+        this.agreementRef = agreementRef;
+    }
+
+    public String getAgreementRefType() {
+        return agreementRefType;
+    }
+
+    public void setAgreementRefType(String agreementRefType) {
+        this.agreementRefType = agreementRefType;
     }
 
     public ProcessingType getProcessingType() {

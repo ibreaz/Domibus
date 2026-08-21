@@ -45,6 +45,8 @@ public class UserMessageLogInfoFilter extends MessageLogInfoFilter {
                 (fields.contains(MESSAGE_ACTION) ? MESSAGE_COLLABORATION_INFO_ACTION + ".entityId," : "0L,") +
                 (fields.contains(MESSAGE_SERVICE_TYPE) || fields.contains(MESSAGE_SERVICE_VALUE)
                         ? MESSAGE_COLLABORATION_INFO_SERVICE + ".entityId," : "0L,") +
+                (fields.contains(MESSAGE_AGREEMENT_REF) || fields.contains(MESSAGE_AGREEMENT_REF_TYPE)
+                        ? MESSAGE_COLLABORATION_INFO_AGREEMENT_REF + ".entityId," : "0L,") +
                 "log.backend," +
                 "0L," +
                 "log.archived," +

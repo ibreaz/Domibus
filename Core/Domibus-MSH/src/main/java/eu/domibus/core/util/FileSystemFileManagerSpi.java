@@ -56,11 +56,6 @@ public abstract class FileSystemFileManagerSpi {
 
     public abstract File getStorageDirectory(String domain);
 
-    public OutputStream getStreamForStoringFromBase(String baseLocation, String relativeFileLocation) {
-        final File payloadStorageDirectory = new File(baseLocation);
-        return getFileOutputStream(payloadStorageDirectory, relativeFileLocation);
-    }
-
     public OutputStream getStreamForStoring(String domain, String relativeFileLocation) {
         final File storageDirectory = getStorageDirectory(domain);
         return getFileOutputStream(storageDirectory, relativeFileLocation);

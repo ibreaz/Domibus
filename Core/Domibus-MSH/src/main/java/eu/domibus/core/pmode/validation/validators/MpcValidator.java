@@ -4,6 +4,8 @@ import eu.domibus.api.pmode.ValidationIssue;
 import eu.domibus.common.model.configuration.Configuration;
 import eu.domibus.core.pmode.provider.RetentionPModeHelper;
 import eu.domibus.core.pmode.validation.PModeValidator;
+import eu.domibus.logging.DomibusLogger;
+import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
@@ -19,16 +21,23 @@ import java.util.List;
 @Order(14)
 public class MpcValidator implements PModeValidator {
 
+    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(MpcValidator.class);
+
     @Override
     public List<ValidationIssue> validate(Configuration configuration) {
+        if (configuration == null || configuration.getMpcs() == null) {
+            LOG.debug("Configuration or MPCs are null, skipping MPC validation.");
+            return Collections.emptyList();
+        }
         List<String> mpcDeprecated = new ArrayList<>();
         configuration.getMpcs().forEach(mpc -> {
-            if (RetentionPModeHelper.isDeprecatedConfigEnabled(mpc.getRetentionSentFailure(), mpc.getRetentionSentSuccess())) {
+            if (RetentionPModeHelper.isDeprecatedConfigEnabled(mpc.getRetentionSent(), mpc.getRetentionSentFailure(), mpc.getRetentionSentSuccess())) {
                 mpcDeprecated.add(mpc.getName());
             }
         });
 
-        if(mpcDeprecated.isEmpty()) {
+        if (mpcDeprecated.isEmpty()) {
+            LOG.debug("No MPCs with deprecated retention_sent configuration found.");
             return Collections.emptyList();
         }
         return List.of(getValidationIssue(mpcDeprecated));

@@ -184,4 +184,14 @@ public class RetentionPModeHelperTest {
         Assertions.assertEquals(4, retentionValue);
     }
 
+    @Test
+    public void testIsDeprecatedConfigEnabled() {
+        Assertions.assertTrue(RetentionPModeHelper.isDeprecatedConfigEnabled(14400, -1, -1));
+        Assertions.assertFalse(RetentionPModeHelper.isDeprecatedConfigEnabled(-1, -1, -1));
+        Assertions.assertFalse(RetentionPModeHelper.isDeprecatedConfigEnabled(14400, 10, -1));
+        Assertions.assertFalse(RetentionPModeHelper.isDeprecatedConfigEnabled(14400, -1, 10));
+        Assertions.assertFalse(RetentionPModeHelper.isDeprecatedConfigEnabled(14400, 10, 10));
+        Assertions.assertFalse(RetentionPModeHelper.isDeprecatedConfigEnabled(-1, 10, 10));
+    }
+
 }

@@ -2,6 +2,7 @@ package eu.domibus.core.message;
 
 import eu.domibus.api.model.*;
 import eu.domibus.api.multitenancy.RestoreMDCContextRunnable;
+import eu.domibus.api.usermessage.UserMessagePersistedEvent;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.message.dictionary.MshRoleDao;
 import eu.domibus.core.message.nonrepudiation.UserMessageRawEnvelopeDao;
@@ -10,13 +11,11 @@ import eu.domibus.core.message.signal.SignalMessageLogBuilder;
 import eu.domibus.core.message.signal.SignalMessageLogDao;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import eu.domibus.logging.DomibusMessageCode;
-import org.apache.commons.lang3.StringUtils;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.Map;
 
 @Service
 public class UserMessagePersistenceService {
@@ -38,9 +37,11 @@ public class UserMessagePersistenceService {
     protected MshRoleDao mshRoleDao;
     protected ReceiptDao receiptDao;
 
+    protected ApplicationEventPublisher applicationEventPublisher;
+
     public UserMessagePersistenceService(MessagingService messagingService, UserMessageLogDefaultService userMessageLogService, UserMessageRawEnvelopeDao rawEnvelopeLogDao,
                                          SignalMessageDao signalMessageDao, SignalMessageLogDao signalMessageLogDao, MessageStatusDao messageStatusDao,
-                                         MshRoleDao mshRoleDao, ReceiptDao receiptDao) {
+                                         MshRoleDao mshRoleDao, ReceiptDao receiptDao, ApplicationEventPublisher applicationEventPublisher) {
         this.messagingService = messagingService;
         this.userMessageLogService = userMessageLogService;
         this.rawEnvelopeLogDao = rawEnvelopeLogDao;
@@ -49,6 +50,7 @@ public class UserMessagePersistenceService {
         this.messageStatusDao = messageStatusDao;
         this.mshRoleDao = mshRoleDao;
         this.receiptDao = receiptDao;
+        this.applicationEventPublisher = applicationEventPublisher;
     }
 
     @Transactional
@@ -84,7 +86,19 @@ public class UserMessagePersistenceService {
         // ensuring that subsequent operations use the correct, unaltered MDC.
         new RestoreMDCContextRunnable(notifyBackend).run();
 
-        LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_PERSISTED);
+        publishMessagePersistedEvent(userMessage);
+    }
+
+    /**
+     * Publishes an event that triggers the business log only after the transaction commits.
+     */
+    protected void publishMessagePersistedEvent(UserMessage userMessage) {
+        UserMessagePersistedEvent persistedEvent = new UserMessagePersistedEvent();
+        persistedEvent.setMessageId(userMessage.getMessageId());
+        persistedEvent.setMshRole(MSHRole.RECEIVING.name());
+        persistedEvent.setEntityId(userMessage.getEntityId());
+        LOG.debug("Publishing [{}] for message [{}]", persistedEvent.getClass().getName(), userMessage.getMessageId());
+        applicationEventPublisher.publishEvent(persistedEvent);
     }
 
     private void saveSignalMessage(SignalMessageResult signalMessageResult, UserMessage userMessage) {

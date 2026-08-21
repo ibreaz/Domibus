@@ -203,6 +203,7 @@ public class MessageLogInfo {
                           final Boolean autoSendIfComplete,
                           final Long actionId,
                           final Long serviceId,
+                          final Long agreementRefId,
                           final String pluginType,
                           final Long partLength,
                           final Date archived,
@@ -229,6 +230,7 @@ public class MessageLogInfo {
         this.autoSendIfComplete = autoSendIfComplete;
         this.actionId = actionId;
         this.serviceId = serviceId;
+        this.agreementRefId = agreementRefId;
         this.failed = failed;
         this.restored = restored;
         this.pluginType = pluginType;
@@ -270,6 +272,7 @@ public class MessageLogInfo {
                           final Boolean autoSendIfComplete,
                           final Long actionId,
                           final Long serviceId,
+                          final Long agreementRefId,
                           final String pluginType,
                           final Long partLength,
                           final Date archived,
@@ -283,7 +286,7 @@ public class MessageLogInfo {
         this(entityId, messageId, messageStatusId, notificationStatusId, mshRoleId, deleted, received, sendAttempts,
                 sendAttemptsMax, nextAttempt, nextAttemptTimezonePk, conversationId, fromPartyIdPk, fromRoleId,
                 toPartyIdPk, toRoleId, originalSender, finalRecipient, refToMessageId, failed, restored,
-                testMessage, messageFragment, sourceMessage, autoSendIfComplete, actionId, serviceId, pluginType,
+                testMessage, messageFragment, sourceMessage, autoSendIfComplete, actionId, serviceId, agreementRefId, pluginType,
                 partLength, archived, exported, downloaded, acknowledged, processingType, securityProfile,
                 modificationTime);
         this.mpc = mpc;

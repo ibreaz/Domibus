@@ -48,6 +48,8 @@ public class MessageLogDictionaryDataService {
             MESSAGE_ACTION,
             MESSAGE_SERVICE_TYPE,
             MESSAGE_SERVICE_VALUE,
+            MESSAGE_AGREEMENT_REF,
+            MESSAGE_AGREEMENT_REF_TYPE,
             PROPERTY_FROM_PARTY_ID,
             PROPERTY_TO_PARTY_ID);
 

@@ -10,6 +10,10 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.property.encryption.PasswordDecryptionService;
 import eu.domibus.api.property.encryption.PasswordEncryptionService;
 import eu.domibus.api.property.validators.CommaSeparatedRegexListPropertyValidator;
+import eu.domibus.configuration.spi.DomibusConfigurationManagerSpi;
+import eu.domibus.configuration.spi.DomibusConfigurationManagerSpiException;
+import eu.domibus.configuration.spi.DomibusResource;
+import eu.domibus.core.configuration.DomibusConfigurationManagerSpiProvider;
 import eu.domibus.core.exception.ConfigurationException;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -21,8 +25,8 @@ import org.springframework.core.env.MutablePropertySources;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.*;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -273,16 +277,17 @@ public class DomibusPropertyProviderImpl implements DomibusPropertyProvider {
         }
         MutablePropertySources propertySources = environment.getPropertySources();
 
-        String configFile = domibusConfigurationService.getConfigLocation() + File.separator + propertiesFilePath;
-        LOG.debug("Loading properties file for domain [{}]: [{}]...", domain, configFile);
-        try (FileInputStream fis = new FileInputStream(configFile)) {
+        LOG.debug("Loading properties file for domain [{}]: [{}]...", domain, propertiesFilePath);
+        final DomibusConfigurationManagerSpi configurationProvider = DomibusConfigurationManagerSpiProvider.getConfigurationProvider();
+        try (DomibusResource domibusResource = configurationProvider.getResource(propertiesFilePath, propertiesFilePath);
+             InputStream inputStream = domibusResource.getInputStream()) {
             Properties properties = new Properties();
-            properties.load(fis);
-            String propertySourceName = getSourceName(configFile);
+            properties.load(inputStream);
+            String propertySourceName = getSourceName(propertiesFilePath);
             DomibusPropertiesPropertySource newPropertySource = new DomibusPropertiesPropertySource(propertySourceName, properties);
             propertySources.addAfter(SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, newPropertySource);
-        } catch (IOException ex) {
-            throw new ConfigurationException(String.format("Could not read properties file: [%s] for domain [%s]", configFile, domain), ex);
+        } catch (DomibusConfigurationManagerSpiException | IOException ex) {
+            throw new ConfigurationException(String.format("Could not read properties file: [%s] for domain [%s]", propertiesFilePath, domain), ex);
         }
 
         //need this eviction since the load properties puts an empty value to domain title

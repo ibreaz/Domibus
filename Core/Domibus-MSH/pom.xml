@@ -6,7 +6,7 @@
     <parent>
         <groupId>eu.domibus</groupId>
         <artifactId>core</artifactId>
-        <version>5.1.9-HF4</version>
+        <version>5.1.9-HF4-SNAPSHOT</version>
     </parent>
 
     <artifactId>domibus-MSH</artifactId>

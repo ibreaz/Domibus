@@ -59,11 +59,22 @@ public class EArchiveFileStorage {
     }
 
     public OutputStream getStreamForStoringPayloadFromBase(String relativeFileLocation) {
-        return domibusEArchiveManagerSpi.getStreamForStoringFromBase(getEArchiveLocation(), relativeFileLocation);
+        return getDomibusEArchiveManagerSpi().getStreamForStoringFromBase(domain.getCode(), relativeFileLocation);
     }
 
     DeleteFolderResult deleteFolder(String absoluteFolderLocation) {
-        return domibusEArchiveManagerSpi.deleteFolder(domain.getCode(), absoluteFolderLocation);
+        return getDomibusEArchiveManagerSpi().deleteFolder(domain.getCode(), absoluteFolderLocation);
+    }
+
+    protected DomibusEArchiveManagerSpi getDomibusEArchiveManagerSpi() {
+        if (domibusEArchiveManagerSpi == null) {
+            synchronized (storageDirectoryLock) {
+                if (domibusEArchiveManagerSpi == null) {
+                    init();
+                }
+            }
+        }
+        return domibusEArchiveManagerSpi;
     }
 
 

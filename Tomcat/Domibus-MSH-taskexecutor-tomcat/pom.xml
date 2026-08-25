@@ -7,8 +7,9 @@
 
     <parent>
         <groupId>eu.domibus</groupId>
-        <artifactId>tomcat</artifactId>
+        <artifactId>domibus</artifactId>
         <version>5.2.2-JEE8-SNAPSHOT</version>
+        <relativePath>../../pom.xml</relativePath>
     </parent>
     <artifactId>domibus-msh-taskexecutor-tomcat</artifactId>
     <packaging>jar</packaging>

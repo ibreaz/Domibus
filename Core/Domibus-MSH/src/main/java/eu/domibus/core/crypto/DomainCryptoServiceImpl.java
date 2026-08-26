@@ -316,6 +316,16 @@ public class DomainCryptoServiceImpl implements DomainCryptoService {
         iamProvider.removeCertificate(aliases);
     }
 
+    @Override
+    public boolean addCertificateToKeyStore(X509Certificate certificate, String alias, boolean overwrite) {
+        return iamProvider.addCertificateToKeyStore(certificate, alias, overwrite);
+    }
+
+    @Override
+    public boolean removeCertificateFromKeyStore(String alias) {
+        return iamProvider.removeCertificateFromKeyStore(alias);
+    }
+
     protected void setDomainCryptoServiceSpiList(List<DomainCryptoServiceSpi> domainCryptoServiceSpiList) {
         this.domainCryptoServiceSpiList = domainCryptoServiceSpiList;
     }

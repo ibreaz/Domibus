@@ -152,10 +152,17 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-failsafe-plugin</artifactId>
+                <configuration>
+                    <!-- OpenApiGeneratorTest is really the OpenAPI document generator: it runs in-reactor
+                         during the test phase, so domibus-plugin-api and the other REST API modules are
+                         resolved from the reactor rather than a possibly-stale local repository, and it
+                         writes openapi.json into ${openapi.output} before the war is packaged.
+                         skipTests=false keeps it running even for -DskipTests builds; otherwise the war
+                         would ship without openapi.json and the enforce-files rule below would fail.
+                         -DskipUT and -Dmaven.test.skip do skip it, so those are rejected up-front by the
+                         enforce-openapi-generation rule below. -->
+                    <skipTests>false</skipTests>
+                </configuration>
             </plugin>
             <!-- Purpose of the ANT plugin is to download and extract swagger-ui pages to folder ${project.basedir}/src/main/webapp-->
             <plugin>
@@ -183,25 +190,8 @@
                                          token="https://petstore.swagger.io/v2/swagger.json" value="openapi.json"/>
                                 <replace file="${openapi.output}/swagger-ui.js"
                                          token="https://petstore.swagger.io/v2/swagger.json" value="openapi.json"/>
-                                <!-- generate openAPI document using springdoc -->
-                                <!-- start maven plugin with java instead of mvn because some maven applications does not have execute permission as example
-                                   maven in intellij -->
-                                <exec dir="${project.basedir}" executable="${java.home}/bin/java">
-                                    <arg value="-cp"/>
-                                    <!--suppress UnresolvedMavenProperty -->
-                                    <arg value='${maven.home}/boot/*'/>
-                                    <!--suppress UnresolvedMavenProperty -->
-                                    <arg value="-Dmaven.multiModuleProjectDirectory=${maven.multiModuleProjectDirectory}"/>
-                                    <!--suppress UnresolvedMavenProperty -->
-                                    <arg value="-Dmaven.home=${maven.home}"/>
-                                    <!--suppress UnresolvedMavenProperty -->
-                                    <arg value="-Dclassworlds.conf=${maven.home}/bin/m2.conf"/>
-                                    <arg value="-Dfile.encoding=UTF-8"/>
-                                    <arg value="-Dproject.reporting.outputEncoding=UTF-8"/>
-                                    <arg value="org.codehaus.classworlds.Launcher"/>
-                                    <arg value="org.apache.maven.plugins:maven-failsafe-plugin:${maven-failsafe-plugin.version}:integration-test"/>
-                                    <arg value="-Dit.test=OpenApiGeneratorTest"/>
-                                </exec>
+                                <!-- openapi.json itself is generated in-reactor by OpenApiGeneratorTest,
+                                     run by maven-surefire-plugin in the earlier test phase (see above). -->
                             </target>
                         </configuration>
                     </execution>
@@ -211,6 +201,26 @@
             <plugin>
                 <artifactId>maven-enforcer-plugin</artifactId>
                 <executions>
+                    <!-- Fail fast (this module is only built under -Pswagger) when unit tests are
+                         disabled: openapi.json is produced by OpenApiGeneratorTest during the test phase,
+                         so -DskipUT or -Dmaven.test.skip would package the war without it. -DskipTests is
+                         fine - surefire above forces the generator to run regardless. -->
+                    <execution>
+                        <id>enforce-openapi-generation</id>
+                        <phase>validate</phase>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <evaluateBeanshell>
+                                    <condition>!Boolean.parseBoolean("${skipUT}") &amp;&amp; !Boolean.parseBoolean("${maven.test.skip}")</condition>
+                                    <message>The -Pswagger build generates openapi.json via OpenApiGeneratorTest in the test phase and cannot run with unit tests disabled. Do not combine -Pswagger with -DskipUT or -Dmaven.test.skip (the war would be built without openapi.json). Use -DskipTests instead - openapi generation is forced to run regardless.</message>
+                                </evaluateBeanshell>
+                            </rules>
+                            <fail>true</fail>
+                        </configuration>
+                    </execution>
                     <execution>
                         <id>enforce-files</id>
                         <phase>install</phase>

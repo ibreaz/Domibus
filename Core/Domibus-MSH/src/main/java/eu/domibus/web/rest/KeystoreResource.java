@@ -23,6 +23,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.security.cert.X509Certificate;
 import java.util.List;
 
 import static eu.domibus.core.crypto.MultiDomainCryptoServiceImpl.DOMIBUS_KEYSTORE_NAME;
@@ -40,6 +41,8 @@ public class KeystoreResource extends TruststoreResourceBase {
 
     private final DomainContextProvider domainProvider;
 
+    private final CertificateService certificateService;
+
     public KeystoreResource(MultiDomainCryptoService multiDomainCertificateProvider,
                             DomainContextProvider domainProvider,
                             PartyCoreMapper partyConverter,
@@ -51,12 +54,14 @@ public class KeystoreResource extends TruststoreResourceBase {
                             CertificateHelper certificateHelper,
                             KeystorePersistenceService keystorePersistenceService,
                             SecurityProfileService securityProfileService,
-                            SecurityProfileProvider securityProfileProvider) {
+                            SecurityProfileProvider securityProfileProvider,
+                            CertificateService certificateService) {
         super(partyConverter, errorHandlerService, multiPartFileUtil, auditService, domainContextProvider,
                 domibusPropertyProvider, certificateHelper, keystorePersistenceService, securityProfileProvider, securityProfileService);
 
         this.multiDomainCertificateProvider = multiDomainCertificateProvider;
         this.domainProvider = domainProvider;
+        this.certificateService = certificateService;
     }
 
     @Override
@@ -134,11 +139,14 @@ public class KeystoreResource extends TruststoreResourceBase {
 
     @Override
     protected boolean doAddCertificate(String alias, byte[] fileContent) {
-        return false;
+        Domain currentDomain = domainProvider.getCurrentDomain();
+        X509Certificate cert = certificateService.loadCertificate(fileContent);
+        return multiDomainCertificateProvider.addCertificateToKeyStore(currentDomain, cert, alias, true);
     }
 
     @Override
     protected boolean doRemoveCertificate(String alias) {
-        return false;
+        Domain currentDomain = domainProvider.getCurrentDomain();
+        return multiDomainCertificateProvider.removeCertificateFromKeyStore(currentDomain, alias);
     }
 }

@@ -96,6 +96,28 @@ public interface DomainCryptoServiceSpi {
 
     void removeCertificate(List<String> aliases);
 
+    /**
+     * Adds the given certificate to the keystore under the specified alias.
+     *
+     * @param certificate the certificate to add
+     * @param alias       the alias under which the certificate is stored
+     * @param overwrite   whether an existing entry with the same alias should be overwritten
+     * @return {@code true} if the keystore was changed, {@code false} otherwise
+     */
+    default boolean addCertificateToKeyStore(X509Certificate certificate, String alias, boolean overwrite) {
+        throw new UnsupportedOperationException("Adding a certificate to the keystore is not supported by this crypto provider.");
+    }
+
+    /**
+     * Removes the certificate stored under the specified alias from the keystore.
+     *
+     * @param alias the alias of the certificate to remove
+     * @return {@code true} if the keystore was changed, {@code false} otherwise
+     */
+    default boolean removeCertificateFromKeyStore(String alias) {
+        throw new UnsupportedOperationException("Removing a certificate from the keystore is not supported by this crypto provider.");
+    }
+
     String getIdentifier();
 
     void setDomain(DomainSpi domain);

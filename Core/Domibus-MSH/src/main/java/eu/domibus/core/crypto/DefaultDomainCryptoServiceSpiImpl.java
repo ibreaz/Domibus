@@ -494,6 +494,18 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
     }
 
     @Override
+    public boolean addCertificateToKeyStore(X509Certificate certificate, String alias, boolean overwrite) {
+        List<CertificateEntry> certificates = Collections.singletonList(new CertificateEntry(alias, certificate));
+        return addKeyStoreCertificates(certificates, overwrite);
+    }
+
+    @Override
+    public boolean removeCertificateFromKeyStore(String alias) {
+        List<String> aliases = Collections.singletonList(alias);
+        return removeKeyStoreCertificates(aliases);
+    }
+
+    @Override
     public String getIdentifier() {
         return AbstractCryptoServiceSpi.DEFAULT_AUTHENTICATION_SPI;
     }
@@ -521,7 +533,7 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
         BiFunction<KeystorePersistenceInfo, KeyStore, Boolean> storeChanger =
                 (persistenceInfo, diskStore) -> certificateService.addCertificates(diskStore, certificates, overwrite);
         Consumer<KeystorePersistenceInfo> auditer = persistenceInfo -> auditService.addCertificateAddedAudit(persistenceInfo.getName());
-        return changeCertificates(storeChanger, auditer);
+        return changeCertificates(keystorePersistenceService::getTrustStorePersistenceInfo, this::getTrustStore, this::reloadTrustStore, storeChanger, auditer);
     }
 
     private boolean removeCertificates(List<String> aliases) {
@@ -532,11 +544,34 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
         BiFunction<KeystorePersistenceInfo, KeyStore, Boolean> storeChanger =
                 (persistenceInfo, diskStore) -> certificateService.removeCertificates(diskStore, aliases);
         Consumer<KeystorePersistenceInfo> auditer = persistenceInfo -> auditService.addCertificateRemovedAudit(persistenceInfo.getName());
-        return changeCertificates(storeChanger, auditer);
+        return changeCertificates(keystorePersistenceService::getTrustStorePersistenceInfo, this::getTrustStore, this::reloadTrustStore, storeChanger, auditer);
     }
 
-    private boolean changeCertificates(BiFunction<KeystorePersistenceInfo, KeyStore, Boolean> storeChanger, Consumer<KeystorePersistenceInfo> auditer) {
-        KeystorePersistenceInfo persistenceInfo = keystorePersistenceService.getTrustStorePersistenceInfo();
+    private boolean addKeyStoreCertificates(List<CertificateEntry> certificates, boolean overwrite) {
+        return executeWithLock(() -> doAddKeyStoreCertificates(certificates, overwrite));
+    }
+
+    private boolean doAddKeyStoreCertificates(List<CertificateEntry> certificates, boolean overwrite) {
+        BiFunction<KeystorePersistenceInfo, KeyStore, Boolean> storeChanger =
+                (persistenceInfo, diskStore) -> certificateService.addCertificates(diskStore, certificates, overwrite);
+        Consumer<KeystorePersistenceInfo> auditer = persistenceInfo -> auditService.addCertificateAddedAudit(persistenceInfo.getName());
+        return changeCertificates(keystorePersistenceService::getKeyStorePersistenceInfo, this::getKeyStore, this::reloadKeyStore, storeChanger, auditer);
+    }
+
+    private boolean removeKeyStoreCertificates(List<String> aliases) {
+        return executeWithLock(() -> doRemoveKeyStoreCertificates(aliases));
+    }
+
+    private boolean doRemoveKeyStoreCertificates(List<String> aliases) {
+        BiFunction<KeystorePersistenceInfo, KeyStore, Boolean> storeChanger =
+                (persistenceInfo, diskStore) -> certificateService.removeCertificates(diskStore, aliases);
+        Consumer<KeystorePersistenceInfo> auditer = persistenceInfo -> auditService.addCertificateRemovedAudit(persistenceInfo.getName());
+        return changeCertificates(keystorePersistenceService::getKeyStorePersistenceInfo, this::getKeyStore, this::reloadKeyStore, storeChanger, auditer);
+    }
+
+    private boolean changeCertificates(Supplier<KeystorePersistenceInfo> persistenceInfoGetter, Supplier<KeyStore> storeGetter, Runnable storeReloader,
+                                       BiFunction<KeystorePersistenceInfo, KeyStore, Boolean> storeChanger, Consumer<KeystorePersistenceInfo> auditer) {
+        KeystorePersistenceInfo persistenceInfo = persistenceInfoGetter.get();
         String storeName = persistenceInfo.getName();
 
         KeyStore diskStore = certificateService.getStore(persistenceInfo);
@@ -544,7 +579,7 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
         boolean outcome = storeChanger.apply(persistenceInfo, diskStore);
         KeyStore newStore = diskStore;
 
-        boolean identical = securityUtil.areKeystoresIdentical(getTrustStore(), newStore);
+        boolean identical = securityUtil.areKeystoresIdentical(storeGetter.get(), newStore);
 
         if (!identical) {
             LOG.info("Current store [{}] is different from the persisted one.", storeName);
@@ -555,7 +590,7 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
             auditer.accept(persistenceInfo);
 
             LOG.info("Reloading store [{}].", storeName);
-            reloadTrustStore();
+            storeReloader.run();
         } else {
             LOG.info("Current store [{}] is identical with the persisted one, no reloading.", storeName);
         }

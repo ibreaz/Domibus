@@ -1,13 +1,12 @@
 package eu.domibus.core.property.vault;
 
-import eu.domibus.api.cache.DomibusLocalCacheService;
 import eu.domibus.api.property.DomibusPropertyMetadata;
-import eu.domibus.common.DomibusCacheConstants;
+import eu.domibus.core.cache.DomibusCacheKey;
+import eu.domibus.core.cache.DomibusCacheService;
 import eu.domibus.core.property.PropertyRetrieveFunction;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
@@ -32,6 +31,12 @@ public class PropertyVaultHelper {
     // Cache for compiled patterns used across all domains
     private final Map<String, Pattern> patternCache = new ConcurrentHashMap<>();
 
+    private final DomibusCacheService domibusCacheService;
+
+    public PropertyVaultHelper(DomibusCacheService domibusCacheService) {
+        this.domibusCacheService = domibusCacheService;
+    }
+
     /**
      * Checks if the property is managed in the Vault
      *
@@ -39,10 +44,16 @@ public class PropertyVaultHelper {
      * @param domibusPropertyMetadata the property metadata
      * @return true if the property is managed in the Vault, false otherwise
      */
-    @Cacheable(cacheManager = DomibusCacheConstants.CACHE_MANAGER, value = DomibusLocalCacheService.DOMIBUS_VAULT_MANAGED_PROPERTIES, key = "#propertyKey")
     public boolean isPropertyManagedInVault(String propertyKey,
                                             DomibusPropertyMetadata domibusPropertyMetadata,
                                             PropertyRetrieveFunction propertyValueFunction) {
+        DomibusCacheKey.VaultProperty cacheKey = new DomibusCacheKey.VaultProperty(propertyKey);
+        return domibusCacheService.isPropertyManagedInVault(cacheKey,
+                () -> isPropertyManagedInVaultUncached(propertyKey, propertyValueFunction));
+    }
+
+    private boolean isPropertyManagedInVaultUncached(String propertyKey,
+                                                      PropertyRetrieveFunction propertyValueFunction) {
         //first we check the excluded regexes
         final String vaultExcludeRegexPropertyValue = propertyValueFunction.getProperty(DOMIBUS_PROPERTY_VAULT_EXCLUDE_REGEX);
         if (StringUtils.isNotBlank(vaultExcludeRegexPropertyValue)) {

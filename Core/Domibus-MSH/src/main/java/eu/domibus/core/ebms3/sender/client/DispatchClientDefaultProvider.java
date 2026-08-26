@@ -5,7 +5,8 @@ import eu.domibus.api.pmode.PModeConstants;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.proxy.DomibusProxyService;
 import eu.domibus.api.security.SecurityProfileConfiguration;
-import eu.domibus.common.DomibusCacheConstants;
+import eu.domibus.core.cache.DomibusCacheKey;
+import eu.domibus.core.cache.DomibusCacheService;
 import eu.domibus.core.crypto.SecurityProfileHelper;
 import eu.domibus.core.cxf.DomibusHTTPConduitFactory;
 import eu.domibus.core.ehcache.IgnoreSizeOfWrapper;
@@ -24,7 +25,6 @@ import org.apache.cxf.transport.local.LocalConduit;
 import org.apache.cxf.transports.http.configuration.ConnectionType;
 import org.apache.cxf.transports.http.configuration.HTTPClientPolicy;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.annotation.DependsOn;
 import org.springframework.stereotype.Service;
 
@@ -36,7 +36,6 @@ import javax.xml.ws.soap.SOAPBinding;
 import java.util.Map;
 import java.util.concurrent.Executor;
 
-import static eu.domibus.api.cache.DomibusLocalCacheService.DISPATCH_CLIENT;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 
 /**
@@ -79,13 +78,16 @@ public class DispatchClientDefaultProvider implements DispatchClientProvider {
 
     protected SecurityProfileHelper securityProfileHelper;
 
+    private final DomibusCacheService domibusCacheService;
+
     public DispatchClientDefaultProvider(TLSMshCertificateManager tlsMshCertificateManager,
                                          @Qualifier("taskExecutor") Executor executor,
                                          DomibusPropertyProvider domibusPropertyProvider,
                                          @Qualifier("domibusProxyService") DomibusProxyService domibusProxyService,
                                          ProxyCxfUtil proxyUtil,
                                          DomibusHTTPConduitFactory domibusHTTPConduitFactory,
-                                         SecurityProfileHelper securityProfileHelper) {
+                                         SecurityProfileHelper securityProfileHelper,
+                                         DomibusCacheService domibusCacheService) {
         this.tlsMshCertificateManager = tlsMshCertificateManager;
         this.executor = executor;
         this.domibusPropertyProvider = domibusPropertyProvider;
@@ -93,6 +95,7 @@ public class DispatchClientDefaultProvider implements DispatchClientProvider {
         this.proxyUtil = proxyUtil;
         this.domibusHTTPConduitFactory = domibusHTTPConduitFactory;
         this.securityProfileHelper = securityProfileHelper;
+        this.domibusCacheService = domibusCacheService;
     }
 
     /**
@@ -106,7 +109,6 @@ public class DispatchClientDefaultProvider implements DispatchClientProvider {
         createWSServiceDispatcher("http://localhost:8080");
     }
 
-    @Cacheable(cacheManager = DomibusCacheConstants.CACHE_MANAGER, value = DISPATCH_CLIENT, key = "#domain + #endpoint + #hasAttachments + #pModeKey + #securityProfileConfiguration.getSecurityProfile().getCode()", condition = "#cacheable")
     @Override
     public IgnoreSizeOfWrapper<Dispatch<SOAPMessage>> getClient(String domain,
                                                                 String endpoint,
@@ -114,6 +116,24 @@ public class DispatchClientDefaultProvider implements DispatchClientProvider {
                                                                 SecurityProfileConfiguration securityProfileConfiguration,
                                                                 final String pModeKey,
                                                                 boolean cacheable) {
+        if (!cacheable) {
+            return createDispatchClient(domain, endpoint, securityProfileConfiguration, pModeKey);
+        }
+
+        DomibusCacheKey.DispatchClient cacheKey = new DomibusCacheKey.DispatchClient(
+                domain,
+                endpoint,
+                hasAttachments,
+                pModeKey,
+                securityProfileConfiguration.getSecurityProfile().getCode());
+        return domibusCacheService.getDispatchClient(cacheKey,
+                () -> createDispatchClient(domain, endpoint, securityProfileConfiguration, pModeKey));
+    }
+
+    private IgnoreSizeOfWrapper<Dispatch<SOAPMessage>> createDispatchClient(String domain,
+                                                                            String endpoint,
+                                                                            SecurityProfileConfiguration securityProfileConfiguration,
+                                                                            String pModeKey) {
         LOG.debug("Getting the dispatch client for endpoint [{}] on domain [{}]", endpoint, domain);
 
         final Dispatch<SOAPMessage> dispatch = createWSServiceDispatcher(endpoint);

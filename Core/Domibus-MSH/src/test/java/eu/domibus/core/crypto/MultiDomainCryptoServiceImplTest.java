@@ -9,12 +9,14 @@ import eu.domibus.api.pki.CertificateService;
 import eu.domibus.api.pki.KeyStoreContentInfo;
 import eu.domibus.api.pki.KeystorePersistenceService;
 import eu.domibus.core.certificate.CertificateHelper;
+import eu.domibus.core.cache.DomibusCacheService;
 import eu.domibus.core.crypto.api.DomainCryptoService;
 import org.apache.wss4j.common.ext.WSSecurityException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.ObjectProvider;
 
@@ -58,6 +60,9 @@ public class MultiDomainCryptoServiceImplTest {
 
     @Mock
     private ObjectProvider<DomibusCryptoType> domibusCryptoTypes;
+
+    @Spy
+    private DomibusCacheService domibusCacheService = new DomibusCacheService();
 
     @Test
     public void getX509Certificates() throws WSSecurityException {

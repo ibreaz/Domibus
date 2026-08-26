@@ -2,6 +2,7 @@ package eu.domibus.core.certificate.revocation.crl;
 
 import java.io.Serializable;
 import java.util.Date;
+import java.util.Optional;
 
 /**
  *
@@ -29,5 +30,15 @@ public class TimedRevocationResultCacheEntry implements Serializable {
 
     public boolean isExpiredPerCustomTtlRule(Date date) {
         return expiryDate != null && expiryDate.before(date);
+    }
+
+    @Override
+    public String toString() {
+        return "TimedRevocationResultCacheEntry{" +
+                "value=" + value +
+                Optional.ofNullable(expiryDate)
+                        .map(customTTL -> ", customTTL=" + customTTL)
+                        .orElse("") +
+                '}';
     }
 }

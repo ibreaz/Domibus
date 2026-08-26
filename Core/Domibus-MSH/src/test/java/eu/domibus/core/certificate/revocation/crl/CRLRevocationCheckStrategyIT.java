@@ -66,7 +66,7 @@ public class CRLRevocationCheckStrategyIT {
 
         @Bean
         CRLUtil crlUtil() {
-            return new CRLUtil(getHttpUtil(), dateUtil(), getCacheManger(), domibusPropertyProvider());
+            return new CRLUtil(getHttpUtil(), dateUtil(), getCacheManger());
         }
 
         @Bean(name = CACHE_MANAGER)

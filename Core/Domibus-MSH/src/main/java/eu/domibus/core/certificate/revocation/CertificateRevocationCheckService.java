@@ -37,6 +37,7 @@ public class CertificateRevocationCheckService {
     public boolean isCertificateValid(X509Certificate cert) throws DomibusCertificateRevocationCheckException {
         List<AbstractCertificateRevocationCheckStrategy> enabledCheckStrategies = getCertificateRevocationCheckStrategies();
         if (enabledCheckStrategies.isEmpty()) {
+            LOG.debug("No certificate revocation strategies configured");
             return true;
         }
 
@@ -54,8 +55,12 @@ public class CertificateRevocationCheckService {
             LOG.debug("Checking certificate revocation using [{}]", implementationName);
             try {
                 return !certificateRevocationChecker.isCertificateRevoked(cert);
+            } catch (DomibusCertificateRevocationNetworkException e) {
+                LOG.warn("Could not check the certificate revocation because of a possible networking issue", e);
+                return true;
             } catch (Exception e) {
                 LOG.debug("Checking the certificate revocation using [{}] has failed", implementationName, e);
+                return false;
             }
         }
         LOG.debug("All configured certificate revocation checks ended with errors. The behavior on error is to [{}] the certificate", errorBehavior);

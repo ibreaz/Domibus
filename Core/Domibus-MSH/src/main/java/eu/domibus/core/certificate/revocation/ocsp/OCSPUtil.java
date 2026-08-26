@@ -4,6 +4,7 @@ import eu.domibus.api.util.HttpUtil;
 import eu.domibus.core.cache.DomibusCacheKey;
 import eu.domibus.core.cache.DomibusCacheService;
 import eu.domibus.core.certificate.revocation.DomibusCertificateRevocationCheckException;
+import eu.domibus.core.certificate.revocation.DomibusCertificateRevocationNetworkException;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.http.Header;

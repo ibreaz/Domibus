@@ -2,8 +2,10 @@ package eu.domibus.core.certificate.revocation.crl;
 
 import eu.domibus.api.cache.DomibusLocalCacheService;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.util.DateUtil;
 import eu.domibus.core.certificate.revocation.AbstractCertificateRevocationCheckStrategy;
 import eu.domibus.core.certificate.revocation.DomibusCertificateRevocationCheckException;
+import eu.domibus.core.certificate.revocation.DomibusCertificateRevocationNetworkException;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.BooleanUtils;
@@ -13,6 +15,7 @@ import org.springframework.stereotype.Component;
 import java.security.cert.X509CRL;
 import java.security.cert.X509Certificate;
 import java.util.List;
+import java.util.concurrent.Callable;
 
 import static eu.domibus.api.cache.DomibusLocalCacheService.CRL_BY_CERT;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
@@ -25,15 +28,23 @@ public class CRLRevocationCheckStrategy extends AbstractCertificateRevocationChe
 
     public static final String CRL_CERTIFICATE_REVOCATION_CHECK_STRATEGY = "CRL";
 
-    @Autowired
-    protected CRLUtil crlUtil;
+    private final CRLUtil crlUtil;
 
-    @Autowired
-    protected DomibusPropertyProvider domibusPropertyProvider;
+    private final DomibusPropertyProvider domibusPropertyProvider;
 
-    @Autowired
-    private DomibusLocalCacheService domibusLocalCacheService;
+    private final DomibusLocalCacheService domibusLocalCacheService;
 
+    private final DateUtil dateUtil;
+
+    public CRLRevocationCheckStrategy(CRLUtil crlUtil,
+                                      DomibusPropertyProvider domibusPropertyProvider,
+                                      DomibusLocalCacheService domibusLocalCacheService,
+                                      DateUtil dateUtil) {
+        this.crlUtil = crlUtil;
+        this.domibusPropertyProvider = domibusPropertyProvider;
+        this.domibusLocalCacheService = domibusLocalCacheService;
+        this.dateUtil = dateUtil;
+    }
 
     /**
      * Extracts the CRL distribution points from the pki (if available)
@@ -43,15 +54,22 @@ public class CRLRevocationCheckStrategy extends AbstractCertificateRevocationChe
      * @param cert the pki to be checked for revocation
      * @return true if the pki is revoked
      * @throws DomibusCertificateRevocationCheckException if the CRLs from the pki could not be retrieved
+     * @throws DomibusCertificateRevocationNetworkException if networking errors occur while retrieving the CRLs
      */
     @Override
-    public boolean isCertificateRevoked(X509Certificate cert) throws DomibusCertificateRevocationCheckException {
+    public boolean isCertificateRevoked(X509Certificate cert) throws DomibusCertificateRevocationCheckException, DomibusCertificateRevocationNetworkException {
         boolean useCache = BooleanUtils.isTrue(domibusPropertyProvider.getBooleanProperty(DOMIBUS_CRL_BY_CERT_CACHE_ENABLED));
         if (LOG.isDebugEnabled()) {
             LOG.debug("CRL by certificate cache is [{}]", useCache ? "enabled" : "disabled");
         }
-        if(useCache){
-            return (Boolean) crlUtil.getCachedOrEvaluate(CRL_BY_CERT, getCertificateKey(cert), () -> isCertificateRevokedInternal(cert));
+        if(useCache) {
+            final String cacheKey = getCertificateKey(cert);
+            return (Boolean) crlUtil.getCachedOrEvaluate(CRL_BY_CERT, cacheKey,
+                    () -> {
+                        synchronized (cacheKey) {
+                            return new TimedRevocationResultCacheEntry(isCertificateRevokedInternal(cert));
+                        }
+                    });
         }
 
         return isCertificateRevokedInternal(cert);
@@ -76,7 +94,7 @@ public class CRLRevocationCheckStrategy extends AbstractCertificateRevocationChe
             try {
                 // once checked, stop checking, no matter if the outcome was true or false
                 return isCertificateRevoked(cert, crlDistributionPointUrl);
-            } catch (DomibusCertificateRevocationCheckException ex) {
+            } catch (DomibusCertificateRevocationCheckException | DomibusCertificateRevocationNetworkException ex) {
                 LOG.warn("Could not check certificate against CRL url [{}]", crlDistributionPointUrl, ex);
                 continue; // for clarity: continue with the next CRL url, until one usable is found
             }
@@ -87,10 +105,12 @@ public class CRLRevocationCheckStrategy extends AbstractCertificateRevocationChe
 
     protected boolean isCertificateRevoked(X509Certificate cert, String crlDistributionPointURL) {
         boolean useCache = BooleanUtils.isTrue(domibusPropertyProvider.getBooleanProperty(DOMIBUS_CRL_BY_URL_CACHE_ENABLED));
+        int offsetCacheDays = domibusPropertyProvider.getIntegerProperty(DOMIBUS_CRL_BY_URL_CACHE_ENABLED);
+
         LOG.debug("CRL by url cache is [{}]", useCache ? "enabled" : "disabled");
-        X509CRL crl = crlUtil.downloadCRL(crlDistributionPointURL, useCache);
+        X509CRL crl = crlUtil.downloadCRL(crlDistributionPointURL, useCache, offsetCacheDays);
         if (crl == null) {
-            throw  new DomibusCertificateRevocationCheckException(String.format("The CRL couldn't be read from [%s]", crlDistributionPointURL));
+            throw  new DomibusCertificateRevocationNetworkException(String.format("The CRL couldn't be read from [%s]", crlDistributionPointURL));
         }
         LOG.debug("Downloaded CRL is [{}]", crl.getIssuerDN().getName());
         if (crl.isRevoked(cert)) {

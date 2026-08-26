@@ -532,7 +532,11 @@ public interface DomibusPropertyMetadataManagerSPI {
     String DOMIBUS_EARCHIVE_NOTIFICATION_QUEUE_CONCURRENCY = "domibus.earchive.notification.queue.concurrency";
     String DOMIBUS_EARCHIVE_NOTIFICATION_DLQ_CONCURRENCY = "domibus.earchive.notification.dlq.concurrency";
 
-    String DOMIBUS_TASK_EXECUTOR_THREAD_COUNT = "domibus.taskExecutor.threadCount";
+    String DOMIBUS_TASK_EXECUTOR_CORE_POOL_SIZE = "domibus.taskExecutor.corePoolSize";
+    String DOMIBUS_TASK_EXECUTOR_MAX_POOL_SIZE = "domibus.taskExecutor.maxPoolSize";
+    String DOMIBUS_TASK_EXECUTOR_QUEUE_CAPACITY = "domibus.taskExecutor.queueCapacity";
+    String DOMIBUS_TASK_EXECUTOR_KEEP_ALIVE_SECONDS = "domibus.taskExecutor.keepAliveSeconds";
+    String QUARTZ_TASK_EXECUTOR_THREAD_COUNT = "domibus.quartz.taskExecutor.threadCount";
     String DOMIBUS_MSH_TASK_EXECUTOR_THREAD_COUNT = "domibus.mshTaskExecutor.threadCount";
     String DOMIBUS_PAYLOAD_ASYNC_DOWNLOAD_MAX_IN_FLIGHT = "domibus.payload.async.download.maxInFlight";
     String DOMIBUS_PAYLOAD_ASYNC_DOWNLOAD_CONNECT_TIMEOUT = "domibus.payload.async.download.connectTimeout";

@@ -17,7 +17,7 @@ public class TLSMshCertificateManagerHelper {
         this.domibusLocalCacheService = domibusLocalCacheService;
     }
 
-    @CacheEvict(value = TLSMshCertificateManagerImpl.TLS_CACHE, key = "#domainCode")
+    @CacheEvict(value = TLSMshCertificateManagerImpl.TLS_CACHE)
     public void resetCache(String domainCode) {
         LOG.trace("Evicting the TLS and dispatchClient caches.");
         this.domibusLocalCacheService.clearCache(DomibusLocalCacheService.DISPATCH_CLIENT);

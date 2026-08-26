@@ -153,7 +153,11 @@ public class CorePropertyMetadataManagerImpl implements DomibusPropertyMetadataM
                 DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_JMS_QUEUE_PULL, Type.JNDI),
 
                 DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_JMS_QUEUE_ALERT, Type.JNDI),
-                DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_TASK_EXECUTOR_THREAD_COUNT, Type.NUMERIC),
+                DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_TASK_EXECUTOR_CORE_POOL_SIZE, Type.NUMERIC),
+                DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_TASK_EXECUTOR_MAX_POOL_SIZE, Type.NUMERIC),
+                DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_TASK_EXECUTOR_QUEUE_CAPACITY, Type.NUMERIC),
+                DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_TASK_EXECUTOR_KEEP_ALIVE_SECONDS, Type.NUMERIC),
+                DomibusPropertyMetadata.getReadOnlyGlobalProperty(QUARTZ_TASK_EXECUTOR_THREAD_COUNT, Type.NUMERIC),
                 DomibusPropertyMetadata.getReadOnlyGlobalProperty(DOMIBUS_MSH_TASK_EXECUTOR_THREAD_COUNT, Type.NUMERIC),
 
 

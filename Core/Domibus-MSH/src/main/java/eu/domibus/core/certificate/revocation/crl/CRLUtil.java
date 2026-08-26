@@ -1,8 +1,11 @@
 package eu.domibus.core.certificate.revocation.crl;
 
+import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.util.DateUtil;
 import eu.domibus.api.util.HttpUtil;
 import eu.domibus.common.DomibusCacheConstants;
 import eu.domibus.core.certificate.revocation.DomibusCertificateRevocationCheckException;
+import eu.domibus.core.certificate.revocation.DomibusCertificateRevocationNetworkException;
 import eu.domibus.core.certificate.revocation.RevocationCheckUrlType;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -34,10 +37,9 @@ import java.security.KeyManagementException;
 import java.security.NoSuchAlgorithmException;
 import java.security.NoSuchProviderException;
 import java.security.cert.*;
-import java.util.ArrayList;
-import java.util.Hashtable;
-import java.util.List;
+import java.util.*;
 import java.util.concurrent.Callable;
+import java.util.concurrent.TimeUnit;
 
 import static eu.domibus.api.cache.DomibusLocalCacheService.CRL_BY_URL;
 
@@ -56,25 +58,41 @@ public class CRLUtil {
 
     private final HttpUtil httpUtil;
 
+    private final DateUtil dateUtil;
+
     private final CacheManager cacheManager;
 
-    public CRLUtil(HttpUtil httpUtil, @Qualifier(DomibusCacheConstants.CACHE_MANAGER) CacheManager cacheManager) {
+    private final DomibusPropertyProvider domibusPropertyProvider;
+
+    public CRLUtil(HttpUtil httpUtil, DateUtil dateUtil, @Qualifier(DomibusCacheConstants.CACHE_MANAGER) CacheManager cacheManager, DomibusPropertyProvider domibusPropertyProvider) {
         this.httpUtil = httpUtil;
+        this.dateUtil = dateUtil;
         this.cacheManager = cacheManager;
+        this.domibusPropertyProvider = domibusPropertyProvider;
     }
 
-    public Object getCachedOrEvaluate(String cacheName, Object cacheKey, Callable<Object> valueProvider) {
+    public Object getCachedOrEvaluate(String cacheName, Object cacheKey, Callable<TimedRevocationResultCacheEntry> valueProvider) {
         Cache cache = cacheManager.getCache(cacheName);
         if(cache != null) {
-            if(LOG.isDebugEnabled()) {
-                LOG.debug(String.format("Searching cache [{%s}] for key [{%s}]... [{%s}]", cacheName, cacheKey, cache.get(cacheKey) == null ? "not found" : "found"));
+            TimedRevocationResultCacheEntry entry = cache.get(cacheKey, TimedRevocationResultCacheEntry.class);
+            LOG.debug("Searching cache [{}] for key [{}]... [{}]", cacheName, cacheKey, entry == null ? "not found" : "found");
+
+            if (entry != null && !entry.isExpiredPerCustomTtlRule(dateUtil.getUtcDate())) {
+                LOG.debug("Cache hit [{}]", cacheName);
+                return entry.getValue();
             }
-            return cache.get(cacheKey, valueProvider);
+            LOG.debug("Cache miss or expired per custom TTL rule [{}]", cacheName);
+            TimedRevocationResultCacheEntry freshValue = callProvider(valueProvider);
+            cache.put(cacheKey, freshValue);
+            return freshValue.getValue();
         }
+
+        LOG.debug("Cache not found [{}]", cacheName);
+        return callProvider(valueProvider).getValue();
+    }
+
+    private TimedRevocationResultCacheEntry callProvider(Callable<TimedRevocationResultCacheEntry> valueProvider) {
         try {
-            if(LOG.isDebugEnabled()) {
-                LOG.debug(String.format("No cache [{%s}] found", cacheName));
-            }
             return valueProvider.call();
         } catch (Exception e) {
             throw new DomibusCertificateRevocationCheckException(e);
@@ -91,9 +109,17 @@ public class CRLUtil {
      * @see CRLUtil#downloadCRLFromWebOrClasspath(String)
      * @see CRLUtil#downloadCRLfromLDAP(String)
      */
-    public X509CRL downloadCRL(String crlURL, boolean useCache) throws DomibusCertificateRevocationCheckException {
-        if(useCache){
-            return (X509CRL) getCachedOrEvaluate(CRL_BY_URL, crlURL, () -> downloadCRL(crlURL));
+    public X509CRL downloadCRL(String crlURL, boolean useCache, int offsetCacheDays) throws DomibusCertificateRevocationCheckException {
+        if(useCache) {
+            return (X509CRL) getCachedOrEvaluate(CRL_BY_URL, crlURL, () -> {
+                synchronized (crlURL) {
+                    X509CRL crl = downloadCRL(crlURL);
+                    Date expiryDate = Optional.ofNullable(crl.getNextUpdate())
+                            .map(nextUpdate -> dateUtil.getDateMinusMinutesFromReference(nextUpdate, TimeUnit.DAYS.toMinutes(offsetCacheDays)))
+                            .orElse(null); // a null expiry Date means the default TTL is being used
+                    return new TimedRevocationResultCacheEntry(crl, expiryDate);
+                }
+            });
         }
         return downloadCRL(crlURL);
     }
@@ -127,8 +153,10 @@ public class CRLUtil {
             LOG.debug("Downloaded [{}] [{}]", url, crlStream.available());
             CertificateFactory cf = CertificateFactory.getInstance("X.509", "BC");
             return (X509CRL) cf.generateCRL(crlStream);
-        } catch (final Exception exc) {
-            throw new DomibusCertificateRevocationCheckException("Can not download CRL from pki distribution point: " + crlURL, exc);
+        } catch (IOException e) {
+            throw new DomibusCertificateRevocationNetworkException("Can not download CRL from PKI distribution point: " + crlURL, e);
+        } catch (Exception e) {
+            throw new DomibusCertificateRevocationCheckException("Can not download CRL from PKI distribution point: " + crlURL, e);
         }
     }
 
@@ -157,7 +185,7 @@ public class CRLUtil {
             Attribute attribute = attributes.get(LDAP_CRL_ATTRIBUTE);
             byte[] value = (byte[]) attribute.get();
             if ((value == null) || (value.length == 0)) {
-                throw new DomibusCertificateRevocationCheckException("error downloading CRL from '" + ldapURL + "'");
+                throw new DomibusCertificateRevocationCheckException("Error downloading CRL from '" + ldapURL + "'");
             } else {
                 inStream = new ByteArrayInputStream(value);
                 CertificateFactory cf = CertificateFactory.getInstance("X.509", "BC");

@@ -135,6 +135,7 @@ public interface DomibusPropertyMetadataManagerSPI {
     String DOMIBUS_CERTIFICATE_REVOCATION_OFFSET = "domibus.certificate.revocation.offset";
     String DOMIBUS_CACHE_LOCATION = "domibus.cache.location";
     String DOMIBUS_CRL_BY_URL_CACHE_ENABLED = "domibus.certificate.crlByUrl.cache.enabled";
+    String DOMIBUS_CRL_BY_URL_CACHE_OFFSET_DAYS = "domibus.certificate.crlByUrl.cache.offset.days";
     String DOMIBUS_CRL_BY_CERT_CACHE_ENABLED = "domibus.certificate.crlByCert.cache.enabled";
     String DOMIBUS_OCSP_BY_CERT_CACHE_ENABLED = "domibus.certificate.ocspByCert.cache.enabled";
     String DOMIBUS_CERT_REVOCATION_CHECK_STRATEGIES = "domibus.certificate.revocation.check.strategies";

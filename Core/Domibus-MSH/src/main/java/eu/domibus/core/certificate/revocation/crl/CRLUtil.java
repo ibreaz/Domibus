@@ -1,6 +1,5 @@
 package eu.domibus.core.certificate.revocation.crl;
 
-import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.api.util.HttpUtil;
 import eu.domibus.common.DomibusCacheConstants;
@@ -62,13 +61,10 @@ public class CRLUtil {
 
     private final CacheManager cacheManager;
 
-    private final DomibusPropertyProvider domibusPropertyProvider;
-
-    public CRLUtil(HttpUtil httpUtil, DateUtil dateUtil, @Qualifier(DomibusCacheConstants.CACHE_MANAGER) CacheManager cacheManager, DomibusPropertyProvider domibusPropertyProvider) {
+    public CRLUtil(HttpUtil httpUtil, DateUtil dateUtil, @Qualifier(DomibusCacheConstants.CACHE_MANAGER) CacheManager cacheManager) {
         this.httpUtil = httpUtil;
         this.dateUtil = dateUtil;
         this.cacheManager = cacheManager;
-        this.domibusPropertyProvider = domibusPropertyProvider;
     }
 
     public Object getCachedOrEvaluate(String cacheName, Object cacheKey, Callable<TimedRevocationResultCacheEntry> valueProvider) {
@@ -122,6 +118,14 @@ public class CRLUtil {
             });
         }
         return downloadCRL(crlURL);
+    }
+
+    private Date getExpiryDate(Date nextUpdate, int offsetCacheDays) {
+        Date expiryDateOpt = dateUtil.getDateMinusMinutesFromReference(nextUpdate, TimeUnit.DAYS.toMinutes(offsetCacheDays));
+        if (expiryDateOpt.before(dateUtil.getUtcDate())) {
+            LOG.warn("Expiry date [{}] is before current system time resulting in a cache miss", expiryDateOpt);
+        }
+        return expiryDateOpt;
     }
 
     private X509CRL downloadCRL(String crlURL) {

@@ -1,5 +1,6 @@
 package eu.domibus.core.cache;
 
+import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.core.encryption.EncryptionUsage;
@@ -61,7 +62,7 @@ class DomibusCacheKeyGeneratorConfigurationTest {
         KeyGenerator keyGenerator = configuration.explicitCacheKeyGenerator();
         Method method = cacheMethod("multipleArguments", Object.class, Object.class);
 
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(DomibusCoreException.class,
                 () -> keyGenerator.generate(this, method, "not-a-cache-key", new DomibusCacheKey.Property("key")));
     }
 

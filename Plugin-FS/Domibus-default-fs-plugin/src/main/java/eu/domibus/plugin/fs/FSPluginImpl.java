@@ -45,14 +45,21 @@ import java.util.stream.Collectors;
 import static eu.domibus.common.MessageStatus.*;
 import static eu.domibus.plugin.fs.property.FSPluginPropertiesMetadataManagerImpl.*;
 
+import eu.domibus.plugin.DomibusPluginApiVersionProvider;
+
 /**
  * File system backend integration plugin.
  *
  * @author FERNANDES Henrique, GONCALVES Bruno
  */
-public class FSPluginImpl extends AbstractBackendConnector<FSMessage, FSMessage> {
+public class FSPluginImpl extends AbstractBackendConnector<FSMessage, FSMessage> implements DomibusPluginApiVersionProvider {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(FSPluginImpl.class);
+
+    @Override
+    public String getDomibusPluginApiVersion() {
+        return readVersionProperty("domibus/versions/domibus-fs-plugin-api-version.properties", "domibus.fs-plugin.api.version");
+    }
 
     public static final String[] FSPLUGIN_JOB_NAMES = TriggerChangeListener.CRON_PROPERTY_NAMES_TO_JOB_MAP.values().toArray(new String[]{}); //NOSONAR
 

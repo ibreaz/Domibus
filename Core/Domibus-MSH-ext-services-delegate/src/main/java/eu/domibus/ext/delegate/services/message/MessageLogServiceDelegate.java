@@ -2,6 +2,7 @@ package eu.domibus.ext.delegate.services.message;
 
 import eu.domibus.api.message.MessageLogInfo;
 import eu.domibus.api.message.MessagesLogService;
+import eu.domibus.api.message.UserMessageSecurityService;
 import eu.domibus.api.model.MessageType;
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.PayloadProcessingState;
@@ -9,6 +10,7 @@ import eu.domibus.api.model.PayloadProcessingSupport;
 import eu.domibus.api.model.PayloadType;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.api.security.AuthUtils;
+import eu.domibus.api.security.OutOfScopeMessageAccessException;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.common.ErrorResult;
 import eu.domibus.common.MSHRole;
@@ -59,6 +61,7 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
     private final MessageRetrieverExtService messageRetrieverExtService;
     private final PartInfoService partInfoService;
     private final UserMessageExtService userMessageExtService;
+    private final UserMessageSecurityService userMessageSecurityService;
 
     private static final int DEFAULT_MESSAGES_SEARCH_INTERVAL_IN_MINUTES = 60;
 
@@ -68,7 +71,8 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
                                      AuthUtils authUtils,
                                      MessageRetrieverExtService messageRetrieverExtService,
                                      PartInfoService partInfoService,
-                                     UserMessageExtService userMessageExtService) {
+                                     UserMessageExtService userMessageExtService,
+                                     UserMessageSecurityService userMessageSecurityService) {
         this.messagesLogService = messagesLogService;
         this.messageLogExtMapper = messageLogExtMapper;
         this.dateUtil = dateUtil;
@@ -76,6 +80,7 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
         this.messageRetrieverExtService = messageRetrieverExtService;
         this.partInfoService = partInfoService;
         this.userMessageExtService = userMessageExtService;
+        this.userMessageSecurityService = userMessageSecurityService;
     }
 
     @Override
@@ -254,17 +259,10 @@ public class MessageLogServiceDelegate implements MessageLogExtService {
             LOG.debug("No authenticated original user, skipping access enforcement");
             return;
         }
-
-        // Allow role-user access when the authenticated original user is either sender or recipient.
-        boolean hasAccess = StringUtils.equalsIgnoreCase(originalUser, messageLogDTO.getFinalRecipient())
-            || StringUtils.equalsIgnoreCase(originalUser, messageLogDTO.getOriginalSender());
-
-        if (!hasAccess) {
-            throw new OutOfScopeMessageAccessExtException(
-                    DomibusErrorCode.DOM_002,
-                    String.format("No access to message with entityId [%s] for authenticated original user [%s]",
-                            messageEntityId, originalUser)
-            );
+        try {
+            userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(messageEntityId);
+        } catch (OutOfScopeMessageAccessException e) {
+            throw new OutOfScopeMessageAccessExtException(DomibusErrorCode.DOM_002, e.getMessage(), e);
         }
     }
 

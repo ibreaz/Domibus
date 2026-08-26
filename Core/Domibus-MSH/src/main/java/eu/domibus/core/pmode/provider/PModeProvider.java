@@ -36,6 +36,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
 import eu.domibus.messaging.PModeMismatchException;
+import eu.domibus.messaging.PModeMissingException;
 import eu.domibus.messaging.XmlProcessingException;
 import jakarta.annotation.Resource;
 import org.apache.commons.collections4.CollectionUtils;
@@ -69,6 +70,7 @@ public abstract class PModeProvider {
     public static final String SCHEMAS_DIR = "schemas/";
     public static final String DOMIBUS_PMODE_XSD = "domibus-pmode.xsd";
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(PModeProvider.class);
+    public static final String PMODE_COULD_NOT_BE_FOUND = "PMode could not be found. Are PModes configured in the database?";
 
     @Autowired
     protected ConfigurationDAO configurationDAO;
@@ -319,6 +321,12 @@ public abstract class PModeProvider {
     }
 
     private void setAdditionalInfo(UserMessage userMessage, MSHRole mshRole, String messageId, PModeMismatchException pmEx) {
+        pmEx.setRefToMessageId(messageId);
+        pmEx.setMshRole(mshRole.name());
+        logDiagnosticsData(userMessage, mshRole);
+    }
+
+    private void setAdditionalInfo(UserMessage userMessage, MSHRole mshRole, String messageId, PModeMissingException pmEx) {
         pmEx.setRefToMessageId(messageId);
         pmEx.setMshRole(mshRole.name());
         logDiagnosticsData(userMessage, mshRole);
@@ -691,7 +699,7 @@ public abstract class PModeProvider {
             // It can happen if DB is clean and no pmodes are configured yet!
             throw EbMS3ExceptionBuilder.getInstance()
                     .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0010)
-                    .message("PMode could not be found. Are PModes configured in the database?")
+                    .message(PMODE_COULD_NOT_BE_FOUND)
                     .refToMessageId(messageId)
                     .mshRole(mshRole)
                     .cause(ise)
@@ -764,7 +772,7 @@ public abstract class PModeProvider {
             throw pmEx;
         } catch (IllegalStateException isEx) {
             // It can happen if DB is clean and no pmodes are configured yet!
-            PModeMismatchException pmEx = new PModeMismatchException(ErrorCode.EbMS3ErrorCode.EBMS_0010, "PMode could not be found. Are PModes configured in the database?");
+            PModeMissingException pmEx = new PModeMissingException(PMODE_COULD_NOT_BE_FOUND, isEx);
             setAdditionalInfo(userMessage, mshRole, messageId, pmEx);
             throw pmEx;
         }

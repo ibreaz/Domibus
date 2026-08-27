@@ -88,7 +88,7 @@ public class KeystoreResource extends StoreResourceBase {
         LOG.debug("Listing entries of the keystore for the current domain");
         KeystorePersistenceInfo keyStorePersistenceInfo = multiDomainCertificateProvider.getKeyStorePersistenceInfo(domainProvider.getCurrentDomain());
         return new StoreListRO()
-                .setTrustStoreList(getStoreEntries())
+                .setStoreEntries(getStoreEntries())
                 .setReadOnly(keyStorePersistenceInfo.isReadOnly())
                 .setDownloadable(keyStorePersistenceInfo.isDownloadable());
     }

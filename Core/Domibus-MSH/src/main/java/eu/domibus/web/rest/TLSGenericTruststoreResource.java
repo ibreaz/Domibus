@@ -72,7 +72,7 @@ public class TLSGenericTruststoreResource extends StoreResourceBase {
     @GetMapping(value = {"/entries"})
     public StoreListRO getTLSTruststoreEntries() {
         return new StoreListRO()
-                .setTrustStoreList(getStoreEntries());
+                .setStoreEntries(getStoreEntries());
     }
 
     @GetMapping(path = "/entries/csv")

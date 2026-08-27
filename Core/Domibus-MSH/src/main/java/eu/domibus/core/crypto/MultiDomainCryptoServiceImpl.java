@@ -3,6 +3,7 @@ package eu.domibus.core.crypto;
 import eu.domibus.api.cache.DomibusLocalCacheService;
 import eu.domibus.api.crypto.DomibusCryptoType;
 import eu.domibus.api.multitenancy.Domain;
+import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.pki.*;
 import eu.domibus.api.pmode.ValidationIssue;
@@ -55,7 +56,7 @@ public class MultiDomainCryptoServiceImpl implements MultiDomainCryptoService {
 
     protected final DomainService domainService;
 
-    private final KeystorePersistenceService keystorePersistenceService;
+    private final DomainContextProvider domainContextProvider;
 
     private final ObjectProvider<DomibusCryptoType> domibusCryptoTypes;
 
@@ -64,14 +65,14 @@ public class MultiDomainCryptoServiceImpl implements MultiDomainCryptoService {
                                         CertificateHelper certificateHelper,
                                         CertificateService certificateService,
                                         DomainService domainService,
-                                        KeystorePersistenceService keystorePersistenceService,
+                                        DomainContextProvider domainContextProvider,
                                         ObjectProvider<DomibusCryptoType> domibusCryptoTypes) {
         this.domainCryptoServiceFactory = domainCryptoServiceFactory;
         this.domibusLocalCacheService = domibusLocalCacheService;
         this.certificateHelper = certificateHelper;
         this.certificateService = certificateService;
         this.domainService = domainService;
-        this.keystorePersistenceService = keystorePersistenceService;
+        this.domainContextProvider = domainContextProvider;
         this.domibusCryptoTypes = domibusCryptoTypes;
     }
 
@@ -157,12 +158,12 @@ public class MultiDomainCryptoServiceImpl implements MultiDomainCryptoService {
 
     @Override
     public String getTrustStoreFileExtension() {
-        return certificateHelper.getStoreFileExtension(keystorePersistenceService.getTrustStorePersistenceInfo().getType());
+        return certificateHelper.getStoreFileExtension(getTrustStorePersistenceInfo(domainContextProvider.getCurrentDomain()).getType());
     }
 
     @Override
     public String getKeyStoreFileExtension() {
-        return certificateHelper.getStoreFileExtension(keystorePersistenceService.getKeyStorePersistenceInfo().getType());
+        return certificateHelper.getStoreFileExtension(getKeyStorePersistenceInfo(domainContextProvider.getCurrentDomain()).getType());
     }
 
     @Override

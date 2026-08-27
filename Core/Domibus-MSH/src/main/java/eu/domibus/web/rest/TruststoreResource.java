@@ -100,7 +100,7 @@ public class TruststoreResource extends StoreResourceBase {
     public StoreListRO trustStoreEntries() {
         LOG.debug("Listing entries of the truststore for the current domain");
         return new StoreListRO()
-                .setTrustStoreList(getStoreEntries());
+                .setStoreEntries(getStoreEntries());
     }
 
     @GetMapping(value = {"/securityProfiles"})

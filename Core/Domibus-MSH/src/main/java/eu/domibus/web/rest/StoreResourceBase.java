@@ -45,7 +45,7 @@ import java.util.List;
 public abstract class StoreResourceBase extends BaseResource {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(StoreResourceBase.class);
 
-    public static final String ERROR_MESSAGE_EMPTY_TRUSTSTORE_PASSWORD = "Failed to upload the truststoreFile file since its password was empty."; //NOSONAR
+    public static final String ERROR_MESSAGE_EMPTY_STORE_PASSWORD = "Failed to upload the store file since its password was empty."; //NOSONAR
 
     protected final PartyCoreMapper partyConverter;
 
@@ -97,7 +97,7 @@ public abstract class StoreResourceBase extends BaseResource {
         byte[] storeFileContent = multiPartFileUtil.validateAndGetFileContent(storeFile);
 
         if (StringUtils.isBlank(password)) {
-            throw new RequestValidationException(ERROR_MESSAGE_EMPTY_TRUSTSTORE_PASSWORD);
+            throw new RequestValidationException(ERROR_MESSAGE_EMPTY_STORE_PASSWORD);
         }
 
         KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(

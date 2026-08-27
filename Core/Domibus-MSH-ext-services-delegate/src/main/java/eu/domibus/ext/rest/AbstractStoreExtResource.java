@@ -46,7 +46,7 @@ public abstract class AbstractStoreExtResource {
     }
 
     @SuppressWarnings("squid:S2068")
-    protected static final String ERROR_MESSAGE_EMPTY_TRUSTSTORE_PASSWORD = "Failed to upload the truststoreFile file since its password was empty.";
+    protected static final String ERROR_MESSAGE_EMPTY_STORE_PASSWORD = "Failed to upload the store file since its password was empty.";
 
     protected final ExtExceptionHelper extExceptionHelper;
     protected final MultiPartFileUtil multiPartFileUtil;
@@ -76,7 +76,7 @@ public abstract class AbstractStoreExtResource {
     }
 
     @ExceptionHandler(CryptoExtException.class)
-    protected ResponseEntity<ErrorDTO> handleTrustStoreExtException(CryptoExtException e) {
+    protected ResponseEntity<ErrorDTO> handleStoreExtException(CryptoExtException e) {
         return extExceptionHelper.handleExtException(e);
     }
 
@@ -106,7 +106,7 @@ public abstract class AbstractStoreExtResource {
 
     protected String uploadStoreFile(MultipartFile storeFile, String password) {
         if (StringUtils.isBlank(password)) {
-            throw new RequestValidationException(ERROR_MESSAGE_EMPTY_TRUSTSTORE_PASSWORD);
+            throw new RequestValidationException(ERROR_MESSAGE_EMPTY_STORE_PASSWORD);
         }
 
         byte[] storeFileContent = multiPartFileUtil.validateAndGetFileContent(storeFile);

@@ -8,17 +8,17 @@ import java.util.List;
  * @since 5.2
  */
 public class StoreListRO {
-    private List<StoreEntryRO> trustStoreList;
+    private List<StoreEntryRO> storeEntries;
     private boolean isReadOnly = false;
     private boolean isDownloadable = true;
 
 
-    public List<StoreEntryRO> getTrustStoreList() {
-        return trustStoreList;
+    public List<StoreEntryRO> getStoreEntries() {
+        return storeEntries;
     }
 
-    public StoreListRO setTrustStoreList(List<StoreEntryRO> trustStoreList) {
-        this.trustStoreList = trustStoreList;
+    public StoreListRO setStoreEntries(List<StoreEntryRO> storeEntries) {
+        this.storeEntries = storeEntries;
         return this;
     }
 

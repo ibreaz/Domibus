@@ -75,7 +75,7 @@ public class TLSGenericTruststoreResourceIT extends BaseResourceIT {
 
     @Test
     public void testTruststoreEntries_ok() {
-        List<StoreEntryRO> trustStoreROS = tlsGenericTruststoreResource.getTLSTruststoreEntries().getTrustStoreList();
+        List<StoreEntryRO> trustStoreROS = tlsGenericTruststoreResource.getTLSTruststoreEntries().getStoreEntries();
 
         for (StoreEntryRO trustStoreRO : trustStoreROS) {
             Assertions.assertNotNull(trustStoreRO.getName(), "Certificate name should be populated in StoreEntryRO:");
@@ -98,7 +98,7 @@ public class TLSGenericTruststoreResourceIT extends BaseResourceIT {
             tlsGenericTruststoreResource.uploadTLSTruststoreFile(truststoreFile, "", false);
             Assertions.fail();
         } catch (RequestValidationException ex) {
-            Assertions.assertEquals("[DOM_001]:Failed to upload the truststoreFile file since its password was empty.", ex.getMessage());
+            Assertions.assertEquals("[DOM_001]:Failed to upload the store file since its password was empty.", ex.getMessage());
         }
     }
 
@@ -117,7 +117,7 @@ public class TLSGenericTruststoreResourceIT extends BaseResourceIT {
 
     @Test
     public void replaceExisting() throws IOException {
-        List<StoreEntryRO> entries = tlsGenericTruststoreResource.getTLSTruststoreEntries().getTrustStoreList();
+        List<StoreEntryRO> entries = tlsGenericTruststoreResource.getTLSTruststoreEntries().getStoreEntries();
         Assertions.assertEquals(2, entries.size());
 
         try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream("keystores/gateway_truststore2.jks")) {
@@ -125,7 +125,7 @@ public class TLSGenericTruststoreResourceIT extends BaseResourceIT {
                     "octetstream", IOUtils.toByteArray(resourceAsStream));
             tlsGenericTruststoreResource.uploadTLSTruststoreFile(multiPartFile, "test123", false);
 
-            List<StoreEntryRO> newEntries = tlsGenericTruststoreResource.getTLSTruststoreEntries().getTrustStoreList();
+            List<StoreEntryRO> newEntries = tlsGenericTruststoreResource.getTLSTruststoreEntries().getStoreEntries();
 
             Assertions.assertEquals(9, newEntries.size());
         }
@@ -144,7 +144,7 @@ public class TLSGenericTruststoreResourceIT extends BaseResourceIT {
                     "octetstream", IOUtils.toByteArray(resourceAsStream));
             tlsGenericTruststoreResource.uploadTLSTruststoreFile(multiPartFile, "test123", false);
 
-            List<StoreEntryRO> newEntries = tlsGenericTruststoreResource.getTLSTruststoreEntries().getTrustStoreList();
+            List<StoreEntryRO> newEntries = tlsGenericTruststoreResource.getTLSTruststoreEntries().getStoreEntries();
 
             Assertions.assertEquals(9, newEntries.size());
         } finally {

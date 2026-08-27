@@ -156,6 +156,30 @@ public abstract class AbstractCryptoServiceSpi implements DomainCryptoServiceSpi
     }
 
     @Override
+    @Deprecated
+    public boolean addCertificate(X509Certificate certificate, String alias, boolean overwrite) {
+        return defaultDomainCryptoService.addCertificate(certificate, alias, overwrite);
+    }
+
+    @Override
+    @Deprecated
+    public void addCertificate(List<CertificateEntrySpi> certificates, boolean overwrite) {
+        defaultDomainCryptoService.addCertificate(certificates, overwrite);
+    }
+
+    @Override
+    @Deprecated
+    public boolean removeCertificate(String alias) {
+        return defaultDomainCryptoService.removeCertificate(alias);
+    }
+
+    @Override
+    @Deprecated
+    public void removeCertificate(List<String> aliases) {
+        defaultDomainCryptoService.removeCertificate(aliases);
+    }
+
+    @Override
     public void setDomain(DomainSpi domain) {
         defaultDomainCryptoService.setDomain(domain);
         this.domain = domain;

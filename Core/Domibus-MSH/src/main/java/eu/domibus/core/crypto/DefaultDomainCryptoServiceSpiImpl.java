@@ -494,6 +494,30 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
     }
 
     @Override
+    @Deprecated
+    public boolean addCertificate(X509Certificate certificate, String alias, boolean overwrite) {
+        return addCertificateToTrustStore(certificate, alias, overwrite);
+    }
+
+    @Override
+    @Deprecated
+    public void addCertificate(List<CertificateEntrySpi> certificates, boolean overwrite) {
+        addCertificatesToTrustStore(certificates, overwrite);
+    }
+
+    @Override
+    @Deprecated
+    public boolean removeCertificate(String alias) {
+        return removeCertificateFromTrustStore(alias);
+    }
+
+    @Override
+    @Deprecated
+    public void removeCertificate(List<String> aliases) {
+        removeCertificatesFromTrustStore(aliases);
+    }
+
+    @Override
     public boolean addCertificateToKeyStore(X509Certificate certificate, String alias, boolean overwrite) {
         List<CertificateEntry> certificates = Collections.singletonList(new CertificateEntry(alias, certificate));
         return addKeyStoreCertificates(certificates, overwrite);

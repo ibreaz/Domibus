@@ -2032,6 +2032,7 @@
             <modules>
                 <module>Tomcat/Domibus-MSH-jms-activemq</module>
                 <module>Tomcat/Domibus-MSH-taskexecutor-tomcat</module>
+                <module>Tomcat/Domibus-MSH-tomcat-common</module>
                 <module>Tomcat/Domibus-MSH-tomcat</module>
                 <module>Tomcat/Domibus-MSH-tomcat-distribution</module>
             </modules>
@@ -2042,7 +2043,11 @@
                 <activeByDefault>false</activeByDefault>
             </activation>
             <modules>
-                <module>Tomcat</module>
+                <module>Tomcat/Domibus-MSH-jms-activemq</module>
+                <module>Tomcat/Domibus-MSH-taskexecutor-tomcat</module>
+                <module>Tomcat/Domibus-MSH-tomcat-common</module>
+                <module>Tomcat/Domibus-MSH-tomcat-cas</module>
+                <module>Tomcat/Domibus-MSH-tomcat-cas-distribution</module>
             </modules>
         </profile>
         <profile>

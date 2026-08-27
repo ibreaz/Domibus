@@ -42,7 +42,7 @@
         <commons-collections4.version>4.5.0</commons-collections4.version>
         <commons-beanutils.version>1.11.0</commons-beanutils.version>
         <commons-codec.version>1.22.0</commons-codec.version>
-        <bouncycastle.version>1.84</bouncycastle.version>
+        <bouncycastle.version>1.85</bouncycastle.version>
         <quartz.version>2.5.2</quartz.version>
         <org.mapstruct.version>1.6.3</org.mapstruct.version>
         <jackson.version>2.21.2</jackson.version>
@@ -2030,7 +2030,11 @@
                 </property>
             </activation>
             <modules>
-                <module>Tomcat</module>
+                <module>Tomcat/Domibus-MSH-jms-activemq</module>
+                <module>Tomcat/Domibus-MSH-taskexecutor-tomcat</module>
+                <module>Tomcat/Domibus-MSH-tomcat-common</module>
+                <module>Tomcat/Domibus-MSH-tomcat</module>
+                <module>Tomcat/Domibus-MSH-tomcat-distribution</module>
             </modules>
         </profile>
         <profile>
@@ -2039,7 +2043,11 @@
                 <activeByDefault>false</activeByDefault>
             </activation>
             <modules>
-                <module>Tomcat</module>
+                <module>Tomcat/Domibus-MSH-jms-activemq</module>
+                <module>Tomcat/Domibus-MSH-taskexecutor-tomcat</module>
+                <module>Tomcat/Domibus-MSH-tomcat-common</module>
+                <module>Tomcat/Domibus-MSH-tomcat-cas</module>
+                <module>Tomcat/Domibus-MSH-tomcat-cas-distribution</module>
             </modules>
         </profile>
         <profile>

@@ -8,6 +8,7 @@ import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.pki.*;
 import eu.domibus.api.pmode.ValidationIssue;
 import eu.domibus.api.security.StoreEntry;
+import eu.domibus.core.cache.DomibusCacheKey;
 import eu.domibus.common.DomibusCacheConstants;
 import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.core.crypto.api.DomainCryptoService;
@@ -18,7 +19,6 @@ import org.apache.wss4j.common.crypto.Crypto;
 import org.apache.wss4j.common.crypto.CryptoType;
 import org.apache.wss4j.common.ext.WSSecurityException;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 import javax.security.auth.callback.CallbackHandler;
@@ -60,13 +60,16 @@ public class MultiDomainCryptoServiceImpl implements MultiDomainCryptoService {
 
     private final ObjectProvider<DomibusCryptoType> domibusCryptoTypes;
 
+    private final DomibusCacheService domibusCacheService;
+
     public MultiDomainCryptoServiceImpl(DomainCryptoServiceFactory domainCryptoServiceFactory,
                                         DomibusLocalCacheService domibusLocalCacheService,
                                         CertificateHelper certificateHelper,
                                         CertificateService certificateService,
                                         DomainService domainService,
                                         DomainContextProvider domainContextProvider,
-                                        ObjectProvider<DomibusCryptoType> domibusCryptoTypes) {
+                                        ObjectProvider<DomibusCryptoType> domibusCryptoTypes,
+                                        DomibusCacheService domibusCacheService) {
         this.domainCryptoServiceFactory = domainCryptoServiceFactory;
         this.domibusLocalCacheService = domibusLocalCacheService;
         this.certificateHelper = certificateHelper;
@@ -74,6 +77,7 @@ public class MultiDomainCryptoServiceImpl implements MultiDomainCryptoService {
         this.domainService = domainService;
         this.domainContextProvider = domainContextProvider;
         this.domibusCryptoTypes = domibusCryptoTypes;
+        this.domibusCacheService = domibusCacheService;
     }
 
     @Override
@@ -195,10 +199,13 @@ public class MultiDomainCryptoServiceImpl implements MultiDomainCryptoService {
     }
 
     @Override
-    @Cacheable(cacheManager = DomibusCacheConstants.CACHE_MANAGER, value = CERT_VALIDATION_BY_ALIAS, key = "#domain.code + #alias")
     public boolean isCertificateChainValid(Domain domain, String alias) throws DomibusCertificateException {
-        final DomainCryptoService domainCertificateProvider = getDomainCertificateProvider(domain);
-        return domainCertificateProvider.isCertificateChainValid(alias);
+        DomibusCacheKey.CertificateValidation cacheKey =
+                new DomibusCacheKey.CertificateValidation(domain.getCode(), alias);
+        return domibusCacheService.getCertificateValidationResult(cacheKey, () -> {
+            final DomainCryptoService domainCertificateProvider = getDomainCertificateProvider(domain);
+            return domainCertificateProvider.isCertificateChainValid(alias);
+        });
     }
 
     @Override

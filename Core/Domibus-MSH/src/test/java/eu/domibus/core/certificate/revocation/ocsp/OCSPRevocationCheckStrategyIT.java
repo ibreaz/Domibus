@@ -5,6 +5,7 @@ import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.util.ClassUtil;
 import eu.domibus.api.util.HttpUtil;
 import eu.domibus.core.cache.DomibusCacheConfiguration;
+import eu.domibus.core.cache.DomibusCacheService;
 import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.core.certificate.revocation.AbstractCertificateRevocationCheckStrategy;
 import eu.domibus.core.crypto.TLSGenericCertificateManagerImpl;
@@ -98,7 +99,7 @@ public class OCSPRevocationCheckStrategyIT {
 
         @Bean
         public OCSPUtil getOcspUtil() {
-            return new OCSPUtil(getHttpUtil());
+            return new OCSPUtil(getHttpUtil(), new DomibusCacheService());
         }
 
         @Bean(name = CACHE_MANAGER)

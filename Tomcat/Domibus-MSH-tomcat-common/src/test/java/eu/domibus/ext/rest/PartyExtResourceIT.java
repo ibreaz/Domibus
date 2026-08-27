@@ -150,7 +150,7 @@ public class PartyExtResourceIT extends AbstractTomcatTestIT {
                 .andReturn();
         // then
         String content = result.getResponse().getContentAsString();
-        TrustStoreDTO resultObject = objectMapper.readValue(content, TrustStoreDTO.class);
+        StoreEntryDTO resultObject = objectMapper.readValue(content, StoreEntryDTO.class);
         Assertions.assertNotNull(resultObject);
     }
 

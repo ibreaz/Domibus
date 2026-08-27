@@ -9,7 +9,7 @@ import eu.domibus.api.validators.SkipWhiteListed;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
 import eu.domibus.ext.domain.CertificatePurposeDTO;
 import eu.domibus.ext.domain.KeyStoreContentInfoDTO;
-import eu.domibus.ext.domain.TrustStoreDTO;
+import eu.domibus.ext.domain.StoreEntryDTO;
 import eu.domibus.ext.rest.error.ExtExceptionHelper;
 import eu.domibus.ext.rest.validator.ValidString;
 import eu.domibus.ext.services.DomainContextExtService;
@@ -44,25 +44,25 @@ import java.util.List;
 @SecurityScheme(type = SecuritySchemeType.HTTP, name = "DomibusBasicAuth", scheme = "basic")
 @Tag(name = "truststore", description = "Domibus truststore services API")
 @PreAuthorize("hasAnyRole('ROLE_ADMIN','ROLE_AP_ADMIN')")
-public class TruststoreExtResource extends AbstractTruststoreExtResource {
+public class TruststoreExtResource extends AbstractStoreExtResource {
 
     public static final String DOMIBUS_TRUSTSTORE = "domibus.truststore";
 
     final TrustStoreExtService truststoreExtService;
 
-    private final TruststoreOps truststoreOps = new TruststoreOps() {
+    private final StoreOps truststoreOps = new StoreOps() {
         @Override
-        public KeyStoreContentInfoDTO downloadTruststoreContent() {
+        public KeyStoreContentInfoDTO downloadStoreContent() {
             return truststoreExtService.downloadTruststoreContent();
         }
 
         @Override
-        public List<TrustStoreDTO> getTrustStoreEntries() {
+        public List<StoreEntryDTO> getStoreEntries() {
             return truststoreExtService.getTrustStoreEntries();
         }
 
         @Override
-        public void uploadTruststoreFile(KeyStoreContentInfoDTO contentInfo) {
+        public void uploadStoreFile(KeyStoreContentInfoDTO contentInfo) {
             truststoreExtService.uploadTruststoreFile(contentInfo);
         }
 
@@ -105,14 +105,14 @@ public class TruststoreExtResource extends AbstractTruststoreExtResource {
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @GetMapping(value = "/download", produces = {MediaType.APPLICATION_OCTET_STREAM_VALUE, MediaType.APPLICATION_JSON_VALUE})
     public ResponseEntity<ByteArrayResource> downloadTrustStore() {
-        return super.downloadTrustStore();
+        return super.downloadStore();
     }
 
     @Operation(summary = "Get truststore entries", description = "Get the truststore details",
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @GetMapping(value = {"/entries"})
-    public List<TrustStoreDTO> getTruststoreEntries() {
-        return super.getTruststoreEntries();
+    public List<StoreEntryDTO> getTruststoreEntries() {
+        return super.getStoreEntries();
     }
 
     @Operation(summary = "Upload truststore", description = "Upload the truststore file",
@@ -121,7 +121,7 @@ public class TruststoreExtResource extends AbstractTruststoreExtResource {
     public String uploadTruststoreFile(
             @RequestPart("file") MultipartFile truststoreFile,
             @SkipWhiteListed @RequestParam("password") String password) {
-        return super.uploadTruststoreFile(truststoreFile, password);
+        return super.uploadStoreFile(truststoreFile, password);
     }
 
     //TODO: remove with EDELIVERY-11496
@@ -171,7 +171,7 @@ public class TruststoreExtResource extends AbstractTruststoreExtResource {
     }
 
     @Override
-    protected TruststoreOps getTruststoreOps() {
+    protected StoreOps getStoreOps() {
         return truststoreOps;
     }
 

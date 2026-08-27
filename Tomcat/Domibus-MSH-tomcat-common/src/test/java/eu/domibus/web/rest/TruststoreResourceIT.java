@@ -18,7 +18,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.test.common.MessageTestUtility;
 import eu.domibus.test.common.PKIUtil;
-import eu.domibus.web.rest.ro.TrustStoreRO;
+import eu.domibus.web.rest.ro.StoreEntryRO;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.time.DateUtils;
 import org.hamcrest.MatcherAssert;
@@ -82,22 +82,22 @@ public class TruststoreResourceIT extends BaseResourceIT {
 
     @Test
     void testTruststoreEntries_ok() {
-        List<TrustStoreRO> trustStoreROS = truststoreResource.trustStoreEntries().getTrustStoreList();
-        for (TrustStoreRO trustStoreRO : trustStoreROS) {
-            Assertions.assertNotNull(trustStoreRO.getName(), "Certificate name should be populated in TrustStoreRO:");
-            Assertions.assertNotNull(trustStoreRO.getSubject(), "Certificate subject should be populated in TrustStoreRO:");
-            Assertions.assertNotNull(trustStoreRO.getIssuer(), "Certificate issuer should be populated in TrustStoreRO:");
-            Assertions.assertNotNull(trustStoreRO.getValidFrom(), "Certificate validity from should be populated in TrustStoreRO:");
-            Assertions.assertNotNull(trustStoreRO.getValidUntil(), "Certificate validity until should be populated in TrustStoreRO:");
-            Assertions.assertNotNull(trustStoreRO.getFingerprints(), "Certificate fingerprints should be populated in TrustStoreRO:");
-            Assertions.assertNotNull(trustStoreRO.getCertificateExpiryAlertDays(), "Certificate imminent expiry alert days should be populated in TrustStoreRO:");
-            Assertions.assertEquals(60, trustStoreRO.getCertificateExpiryAlertDays(), "Certificate imminent expiry alert days should be populated in TrustStoreRO:");
+        List<StoreEntryRO> trustStoreROS = truststoreResource.trustStoreEntries().getTrustStoreList();
+        for (StoreEntryRO trustStoreRO : trustStoreROS) {
+            Assertions.assertNotNull(trustStoreRO.getName(), "Certificate name should be populated in StoreEntryRO:");
+            Assertions.assertNotNull(trustStoreRO.getSubject(), "Certificate subject should be populated in StoreEntryRO:");
+            Assertions.assertNotNull(trustStoreRO.getIssuer(), "Certificate issuer should be populated in StoreEntryRO:");
+            Assertions.assertNotNull(trustStoreRO.getValidFrom(), "Certificate validity from should be populated in StoreEntryRO:");
+            Assertions.assertNotNull(trustStoreRO.getValidUntil(), "Certificate validity until should be populated in StoreEntryRO:");
+            Assertions.assertNotNull(trustStoreRO.getFingerprints(), "Certificate fingerprints should be populated in StoreEntryRO:");
+            Assertions.assertNotNull(trustStoreRO.getCertificateExpiryAlertDays(), "Certificate imminent expiry alert days should be populated in StoreEntryRO:");
+            Assertions.assertEquals(60, trustStoreRO.getCertificateExpiryAlertDays(), "Certificate imminent expiry alert days should be populated in StoreEntryRO:");
         }
     }
 
     @Test
     void replaceStore() throws IOException {
-        List<TrustStoreRO> entries = truststoreResource.trustStoreEntries().getTrustStoreList();
+        List<StoreEntryRO> entries = truststoreResource.trustStoreEntries().getTrustStoreList();
 
         try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream("keystores/gateway_truststore2.jks")) {
             MultipartFile multiPartFile = new MockMultipartFile("gateway_truststore2.jks", "gateway_truststore2.jks",
@@ -105,7 +105,7 @@ public class TruststoreResourceIT extends BaseResourceIT {
 
             truststoreResource.uploadTruststoreFile(multiPartFile, "test123", false);
 
-            List<TrustStoreRO> newEntries = truststoreResource.trustStoreEntries().getTrustStoreList();
+            List<StoreEntryRO> newEntries = truststoreResource.trustStoreEntries().getTrustStoreList();
 
             Assertions.assertNotEquals(entries.size(), newEntries.size());
         }
@@ -113,7 +113,7 @@ public class TruststoreResourceIT extends BaseResourceIT {
 
     @Test
     void replaceStoreWithDifferentTypeLocationAndPassword() throws IOException {
-        List<TrustStoreRO> entries = truststoreResource.trustStoreEntries().getTrustStoreList();
+        List<StoreEntryRO> entries = truststoreResource.trustStoreEntries().getTrustStoreList();
         Assertions.assertEquals(2, entries.size());
 
         String fileName = "gateway_truststore_p12.p12";
@@ -123,7 +123,7 @@ public class TruststoreResourceIT extends BaseResourceIT {
         String uploadedTrustPass = "test1234";
         truststoreResource.uploadTruststoreFile(multiPartFile, uploadedTrustPass, true);
 
-        List<TrustStoreRO> newEntries = truststoreResource.trustStoreEntries().getTrustStoreList();
+        List<StoreEntryRO> newEntries = truststoreResource.trustStoreEntries().getTrustStoreList();
 
         Assertions.assertEquals(1, newEntries.size());
         Assertions.assertEquals("blue_gw", newEntries.get(0).getName());
@@ -146,7 +146,7 @@ public class TruststoreResourceIT extends BaseResourceIT {
 
         truststoreResource.uploadTruststoreFile(multiPartFile, "test123", false);
 
-        List<TrustStoreRO> newEntries = truststoreResource.trustStoreEntries().getTrustStoreList();
+        List<StoreEntryRO> newEntries = truststoreResource.trustStoreEntries().getTrustStoreList();
         Assertions.assertEquals(9, newEntries.size());
 
         try {
@@ -237,7 +237,7 @@ public class TruststoreResourceIT extends BaseResourceIT {
     }
 
     public void removeSameCertificate(boolean areSecurityProfilesUsed) throws IOException {
-        List<TrustStoreRO> trustStoreEntries = truststoreResource.trustStoreEntries().getTrustStoreList();
+        List<StoreEntryRO> trustStoreEntries = truststoreResource.trustStoreEntries().getTrustStoreList();
         Assertions.assertEquals(2, trustStoreEntries.size());
 
         String alias = areSecurityProfilesUsed ? "red_gw_rsa_encrypt" : "red_gw";

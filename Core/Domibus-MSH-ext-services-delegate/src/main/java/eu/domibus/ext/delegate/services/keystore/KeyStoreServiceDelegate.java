@@ -9,10 +9,10 @@ import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pki.CertificateService;
 import eu.domibus.api.pki.KeyStoreContentInfo;
 import eu.domibus.api.pki.MultiDomainCryptoService;
-import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.security.StoreEntry;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
 import eu.domibus.ext.domain.KeyStoreContentInfoDTO;
-import eu.domibus.ext.domain.TrustStoreDTO;
+import eu.domibus.ext.domain.StoreEntryDTO;
 import eu.domibus.ext.services.KeyStoreExtService;
 import org.springframework.stereotype.Service;
 
@@ -52,9 +52,9 @@ public class KeyStoreServiceDelegate implements KeyStoreExtService {
     }
 
     @Override
-    public List<TrustStoreDTO> getKeyStoreEntries() {
-        List<TrustStoreEntry> keyStoreEntries = multiDomainCertificateProvider.getKeyStoreEntries(domainProvider.getCurrentDomain());
-        return domibusExtMapper.trustStoreEntriesToTrustStoresDTO(keyStoreEntries);
+    public List<StoreEntryDTO> getKeyStoreEntries() {
+        List<StoreEntry> keyStoreEntries = multiDomainCertificateProvider.getKeyStoreEntries(domainProvider.getCurrentDomain());
+        return domibusExtMapper.storeEntriesToStoreEntriesDTO(keyStoreEntries);
     }
 
     @Override

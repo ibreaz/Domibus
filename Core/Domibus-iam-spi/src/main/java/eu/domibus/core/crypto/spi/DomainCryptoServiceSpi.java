@@ -86,15 +86,15 @@ public interface DomainCryptoServiceSpi {
 
     boolean isCertificateChainValid(String alias) throws DomibusCertificateSpiException;
 
-    boolean addCertificate(X509Certificate certificate, String alias, boolean overwrite);
+    boolean addCertificateToTrustStore(X509Certificate certificate, String alias, boolean overwrite);
 
-    void addCertificate(List<CertificateEntrySpi> certificates, boolean overwrite);
+    void addCertificatesToTrustStore(List<CertificateEntrySpi> certificates, boolean overwrite);
 
     X509Certificate getCertificateFromTrustStore(String alias) throws KeyStoreException;
 
-    boolean removeCertificate(String alias);
+    boolean removeCertificateFromTrustStore(String alias);
 
-    void removeCertificate(List<String> aliases);
+    void removeCertificatesFromTrustStore(List<String> aliases);
 
     /**
      * Adds the given certificate to the keystore under the specified alias.

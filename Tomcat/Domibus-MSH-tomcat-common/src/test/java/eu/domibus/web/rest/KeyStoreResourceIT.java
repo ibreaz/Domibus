@@ -14,7 +14,7 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.MessagingProcessingException;
 import eu.domibus.test.common.BackendConnectorMock;
 import eu.domibus.test.common.BrokenMockMultipartFile;
-import eu.domibus.web.rest.ro.TrustStoreRO;
+import eu.domibus.web.rest.ro.StoreEntryRO;
 import eu.domibus.web.rest.ro.ValidationResponseRO;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -61,7 +61,7 @@ public class KeyStoreResourceIT extends BaseResourceIT {
 
     @Test
     public void replaceKeyStore() throws IOException {
-        List<TrustStoreRO> entries = storeResource.listEntries().getTrustStoreList();
+        List<StoreEntryRO> entries = storeResource.listEntries().getTrustStoreList();
 
         String fileName = "gateway_keystore2.jks";
         Path path = getPath(fileName);
@@ -70,7 +70,7 @@ public class KeyStoreResourceIT extends BaseResourceIT {
 
         storeResource.uploadKeystoreFile(multiPartFile, "test123", false);
 
-        List<TrustStoreRO> newEntries = storeResource.listEntries().getTrustStoreList();
+        List<StoreEntryRO> newEntries = storeResource.listEntries().getTrustStoreList();
 
         Assertions.assertNotEquals(entries.size(), newEntries.size());
 
@@ -78,7 +78,7 @@ public class KeyStoreResourceIT extends BaseResourceIT {
 
     @Test
     public void isChangedOnDisk() throws IOException {
-        List<TrustStoreRO> trustStore = storeResource.listEntries().getTrustStoreList();
+        List<StoreEntryRO> trustStore = storeResource.listEntries().getTrustStoreList();
         Assertions.assertEquals(2, trustStore.size());
 
         boolean isChangedOnDisk = storeResource.isChangedOnDisk();
@@ -154,7 +154,7 @@ public class KeyStoreResourceIT extends BaseResourceIT {
 
     @Test
     public void replaceKeyStoreWithWarningsRelatedToSecurityProfiles() throws IOException {
-        List<TrustStoreRO> entries = storeResource.listEntries().getTrustStoreList();
+        List<StoreEntryRO> entries = storeResource.listEntries().getTrustStoreList();
 
         String fileName = "keystore_security_profiles.jks";
         Path path = getPath(fileName);
@@ -169,7 +169,7 @@ public class KeyStoreResourceIT extends BaseResourceIT {
 
     @Test
     public void replaceKeyStoreWithWarningsRelatedToSecurityProfiles2() throws IOException {
-        List<TrustStoreRO> initialEntries = storeResource.listEntries().getTrustStoreList();
+        List<StoreEntryRO> initialEntries = storeResource.listEntries().getTrustStoreList();
 
         domibusPropertyProvider.setProperty("domibus.security.profiles.active", "true");
         domibusPropertyProvider.setProperty("domibus.security.profile.rsa.enabled", "true");
@@ -201,7 +201,7 @@ public class KeyStoreResourceIT extends BaseResourceIT {
 
     @Test
     public void replaceKeyStoreWithErrorRelatedToSecurityProfiles() throws IOException {
-        List<TrustStoreRO> initialEntries = storeResource.listEntries().getTrustStoreList();
+        List<StoreEntryRO> initialEntries = storeResource.listEntries().getTrustStoreList();
 
         domibusPropertyProvider.setProperty("domibus.security.profiles.active", "true");
         domibusPropertyProvider.setProperty("domibus.security.profile.rsa.enabled", "true");
@@ -226,7 +226,7 @@ public class KeyStoreResourceIT extends BaseResourceIT {
                 () -> storeResource.uploadKeystoreFile(multiPartFile, "test123", false));
         Assertions.assertTrue(ex.getMessage().contains("Invalid [SIGN] certificate type in [KEYSTORE] with alias: [blue_gw_rsa_sign] used in security profile"));
 
-        List<TrustStoreRO> finalEntries = storeResource.listEntries().getTrustStoreList();
+        List<StoreEntryRO> finalEntries = storeResource.listEntries().getTrustStoreList();
         Assertions.assertTrue(initialEntries.size() == finalEntries.size());
 
         resetSecurityProfiles();
@@ -234,7 +234,7 @@ public class KeyStoreResourceIT extends BaseResourceIT {
 
     @Test
     public void replaceKeyStoreRejectsAliasWithoutSecurityProfileNamingConvention() throws IOException {
-        List<TrustStoreRO> initialEntries = storeResource.listEntries().getTrustStoreList();
+        List<StoreEntryRO> initialEntries = storeResource.listEntries().getTrustStoreList();
 
         domibusPropertyProvider.setProperty("domibus.security.profiles.active", "true");
         domibusPropertyProvider.setProperty("domibus.security.profile.rsa.enabled", "true");
@@ -255,7 +255,7 @@ public class KeyStoreResourceIT extends BaseResourceIT {
                 () -> storeResource.uploadKeystoreFile(multiPartFile, "test123", false));
         Assertions.assertTrue(ex.getMessage().contains("Invalid certificate alias [blue_gw] when security profiles are enabled. The alias must use the format <name>_<profile>_<purpose>, where <purpose> is sign, encrypt, or decrypt."));
 
-        List<TrustStoreRO> finalEntries = storeResource.listEntries().getTrustStoreList();
+        List<StoreEntryRO> finalEntries = storeResource.listEntries().getTrustStoreList();
         Assertions.assertTrue(initialEntries.size() == finalEntries.size());
 
         resetSecurityProfiles();

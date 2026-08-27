@@ -10,8 +10,7 @@ import java.util.Objects;
  * @author Thomas Dussart
  * @since 3.3
  */
-
-public class TrustStoreEntry {
+public class StoreEntry {
 
     private String name;
     private String subject;
@@ -21,7 +20,7 @@ public class TrustStoreEntry {
     private String fingerprints;
     private int certificateExpiryAlertDays;
 
-    public TrustStoreEntry(String name, String subject, String issuer, Date validFrom, Date validUntil) {
+    public StoreEntry(String name, String subject, String issuer, Date validFrom, Date validUntil) {
         this.name = name;
         this.subject = subject;
         this.issuer = issuer;
@@ -29,7 +28,7 @@ public class TrustStoreEntry {
         this.validUntil = validUntil;
     }
 
-    public TrustStoreEntry() {
+    public StoreEntry() {
     }
 
     public String getName() {
@@ -89,9 +88,9 @@ public class TrustStoreEntry {
     @Override
     public boolean equals(final Object o) {
         if (this == o) return true;
-        if (!(o instanceof TrustStoreEntry)) return false;
+        if (!(o instanceof StoreEntry)) return false;
 
-        final TrustStoreEntry entry = (TrustStoreEntry) o;
+        final StoreEntry entry = (StoreEntry) o;
 
         return new EqualsBuilder()
                 .append(name, entry.name)

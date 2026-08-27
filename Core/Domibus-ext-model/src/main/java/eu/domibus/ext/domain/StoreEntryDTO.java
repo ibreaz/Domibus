@@ -9,7 +9,7 @@ import java.util.Date;
  * @author Catalin Enache
  * @since 4.2
  */
-public class TrustStoreDTO {
+public class StoreEntryDTO {
 
     private String name;
 

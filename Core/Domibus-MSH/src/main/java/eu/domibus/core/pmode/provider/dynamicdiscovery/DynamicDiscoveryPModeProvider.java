@@ -709,7 +709,7 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
         LOG.debug("Adding public certificate [{}] with alias [{}] to the truststore", certificate, alias);
 
         Domain currentDomain = domainProvider.getCurrentDomain();
-        boolean added = multiDomainCertificateProvider.addCertificate(currentDomain, certificate, alias, true);
+        boolean added = multiDomainCertificateProvider.addCertificateToTrustStore(currentDomain, certificate, alias, true);
         if (added) {
             LOG.info("Added public certificate [{}] with alias [{}] to the truststore for domain [{}]", certificate, alias, currentDomain);
         }

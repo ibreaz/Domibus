@@ -8,7 +8,7 @@ import eu.domibus.api.party.Party;
 import eu.domibus.api.process.Process;
 import eu.domibus.api.security.CertificatePurpose;
 import eu.domibus.api.security.SecurityProfile;
-import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.security.StoreEntry;
 import eu.domibus.ext.domain.*;
 import eu.europa.ec.digit.commons.test.api.ObjectService;
 import org.junit.jupiter.api.Assertions;
@@ -144,10 +144,10 @@ public class DomibusExtMapperTestIT extends AbstractTomcatTestIT {
     }
 
     @Test
-    public void TrustStoreToTrustStoreDTO() {
-        TrustStoreDTO toConvert = (TrustStoreDTO) objectService.createInstance(TrustStoreDTO.class);
-        final TrustStoreEntry converted = domibusExtMapper.trustStoreDTOToTrustStoreEntry(toConvert);
-        final TrustStoreDTO convertedBack = domibusExtMapper.trustStoreEntryToTrustStoreDTO(converted);
+    public void StoreEntryToStoreEntryDTO() {
+        StoreEntryDTO toConvert = (StoreEntryDTO) objectService.createInstance(StoreEntryDTO.class);
+        final StoreEntry converted = domibusExtMapper.storeEntryDTOToStoreEntry(toConvert);
+        final StoreEntryDTO convertedBack = domibusExtMapper.storeEntryToStoreEntryDTO(converted);
 
         objectService.assertObjects(convertedBack, toConvert);
     }

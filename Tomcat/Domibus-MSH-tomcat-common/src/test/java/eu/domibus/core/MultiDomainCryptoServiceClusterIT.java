@@ -2,7 +2,7 @@ package eu.domibus.core;
 
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.pki.CertificateEntry;
-import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.security.StoreEntry;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.io.FileUtils;
@@ -55,7 +55,7 @@ public class MultiDomainCryptoServiceClusterIT extends MultiDomainCryptoServiceB
         String added_cer = "new_cer_gw";
 
         domainContextProvider.setCurrentDomain(DomainService.DEFAULT_DOMAIN);
-        List<TrustStoreEntry> initialStoreEntries = multiDomainCryptoService.getTrustStoreEntries(domain);
+        List<StoreEntry> initialStoreEntries = multiDomainCryptoService.getTrustStoreEntries(domain);
         Assertions.assertEquals(2, initialStoreEntries.size());
         Assertions.assertFalse(initialStoreEntries.stream().anyMatch(entry -> entry.getName().equals(added_cer)));
         Assertions.assertFalse(initialStoreEntries.stream().anyMatch(entry -> entry.getName().equals("green_gw")));
@@ -66,7 +66,7 @@ public class MultiDomainCryptoServiceClusterIT extends MultiDomainCryptoServiceB
         domibusPropertyProvider.setProperty(DOMIBUS_SECURITY_TRUSTSTORE_LOCATION, newTruststorePath);
 
         // file changed but the trust in memory not
-        List<TrustStoreEntry> trustStoreEntries = multiDomainCryptoService.getTrustStoreEntries(domain);
+        List<StoreEntry> trustStoreEntries = multiDomainCryptoService.getTrustStoreEntries(domain);
         Assertions.assertEquals(2, trustStoreEntries.size());
         Assertions.assertFalse(trustStoreEntries.stream().anyMatch(entry -> entry.getName().equals("green_gw")));
         checkDiskFileinSyncWithMemoryStore(false);
@@ -76,7 +76,7 @@ public class MultiDomainCryptoServiceClusterIT extends MultiDomainCryptoServiceB
                 "CN=red_gw,OU=Domibus,O=eDelivery,C=EU",
                 DateUtils.addDays(Calendar.getInstance().getTime(), -1),
                 DateUtils.addDays(Calendar.getInstance().getTime(), 100));
-        multiDomainCryptoService.addCertificate(domainContextProvider.getCurrentDomain(), Arrays.asList(new CertificateEntry(added_cer, x509Certificate)), true);
+        multiDomainCryptoService.addCertificatesToTrustStore(domainContextProvider.getCurrentDomain(), Arrays.asList(new CertificateEntry(added_cer, x509Certificate)), true);
 
         trustStoreEntries = multiDomainCryptoService.getTrustStoreEntries(domain);
         Assertions.assertEquals(4, trustStoreEntries.size());
@@ -91,7 +91,7 @@ public class MultiDomainCryptoServiceClusterIT extends MultiDomainCryptoServiceB
         domainContextProvider.setCurrentDomain(DomainService.DEFAULT_DOMAIN);
         String removed_cer = "red_gw";
 
-        List<TrustStoreEntry> initialStoreEntries = multiDomainCryptoService.getTrustStoreEntries(domain);
+        List<StoreEntry> initialStoreEntries = multiDomainCryptoService.getTrustStoreEntries(domain);
         Assertions.assertEquals(2, initialStoreEntries.size());
         Assertions.assertTrue(initialStoreEntries.stream().anyMatch(entry -> entry.getName().equals("blue_gw")));
         Assertions.assertTrue(initialStoreEntries.stream().anyMatch(entry -> entry.getName().equals(removed_cer)));
@@ -102,13 +102,13 @@ public class MultiDomainCryptoServiceClusterIT extends MultiDomainCryptoServiceB
         domibusPropertyProvider.setProperty(DOMIBUS_SECURITY_TRUSTSTORE_LOCATION, newTruststorePath);
 
         // file changed but the trust in memory not
-        List<TrustStoreEntry> trustStoreEntries = multiDomainCryptoService.getTrustStoreEntries(domain);
+        List<StoreEntry> trustStoreEntries = multiDomainCryptoService.getTrustStoreEntries(domain);
         Assertions.assertEquals(2, trustStoreEntries.size());
         Assertions.assertFalse(trustStoreEntries.stream().anyMatch(entry -> entry.getName().equals("green_gw")));
         checkDiskFileinSyncWithMemoryStore(false);
 
         // when adding or removing a cert, the store is read from the disk first to have the latest version
-        multiDomainCryptoService.removeCertificate(domainContextProvider.getCurrentDomain(), removed_cer);
+        multiDomainCryptoService.removeCertificateFromTrustStore(domainContextProvider.getCurrentDomain(), removed_cer);
 
         trustStoreEntries = multiDomainCryptoService.getTrustStoreEntries(domain);
         Assertions.assertEquals(2, trustStoreEntries.size());
@@ -123,7 +123,7 @@ public class MultiDomainCryptoServiceClusterIT extends MultiDomainCryptoServiceB
         String added_cer = "new_cer_gw";
 
         domainContextProvider.setCurrentDomain(DomainService.DEFAULT_DOMAIN);
-        List<TrustStoreEntry> initialStoreEntries = multiDomainCryptoService.getTrustStoreEntries(domain);
+        List<StoreEntry> initialStoreEntries = multiDomainCryptoService.getTrustStoreEntries(domain);
         Assertions.assertEquals(2, initialStoreEntries.size());
         Assertions.assertFalse(initialStoreEntries.stream().anyMatch(entry -> entry.getName().equals(added_cer)));
         checkDiskFileinSyncWithMemoryStore();
@@ -138,7 +138,7 @@ public class MultiDomainCryptoServiceClusterIT extends MultiDomainCryptoServiceB
         }
         runThreads(tasks);
 
-        List<TrustStoreEntry> trustStoreEntries = multiDomainCryptoService.getTrustStoreEntries(domain);
+        List<StoreEntry> trustStoreEntries = multiDomainCryptoService.getTrustStoreEntries(domain);
         Assertions.assertEquals(12, trustStoreEntries.size());
         for (String name : addedCertNames) {
             Assertions.assertTrue(trustStoreEntries.stream().anyMatch(entry -> entry.getName().equals(name)));
@@ -165,7 +165,7 @@ public class MultiDomainCryptoServiceClusterIT extends MultiDomainCryptoServiceB
         String added_cer = "green_gw";
 
         domainContextProvider.setCurrentDomain(DomainService.DEFAULT_DOMAIN);
-        List<TrustStoreEntry> initialStoreEntries = multiDomainCryptoService.getTrustStoreEntries(domain);
+        List<StoreEntry> initialStoreEntries = multiDomainCryptoService.getTrustStoreEntries(domain);
         Assertions.assertEquals(2, initialStoreEntries.size());
         Assertions.assertFalse(initialStoreEntries.stream().anyMatch(entry -> entry.getName().equals(added_cer)));
         Assertions.assertFalse(initialStoreEntries.stream().anyMatch(entry -> entry.getName().equals("green_gw")));
@@ -176,7 +176,7 @@ public class MultiDomainCryptoServiceClusterIT extends MultiDomainCryptoServiceB
         domibusPropertyProvider.setProperty(DOMIBUS_SECURITY_TRUSTSTORE_LOCATION, newTruststorePath);
 
         // file changed but the trust in memory not
-        List<TrustStoreEntry> trustStoreEntries = multiDomainCryptoService.getTrustStoreEntries(domain);
+        List<StoreEntry> trustStoreEntries = multiDomainCryptoService.getTrustStoreEntries(domain);
         Assertions.assertEquals(2, trustStoreEntries.size());
         Assertions.assertFalse(trustStoreEntries.stream().anyMatch(entry -> entry.getName().equals("green_gw")));
         checkDiskFileinSyncWithMemoryStore(false);
@@ -185,7 +185,7 @@ public class MultiDomainCryptoServiceClusterIT extends MultiDomainCryptoServiceB
         String fileName = "red_gw.cer";
         byte[] content = getKeystoreContentForDomainFromClasspath(fileName, domain);
         X509Certificate x509Certificate = certificateService.loadCertificate(Base64.getEncoder().encodeToString(content));
-        boolean added = multiDomainCryptoService.addCertificate(domainContextProvider.getCurrentDomain(), x509Certificate, added_cer, true);
+        boolean added = multiDomainCryptoService.addCertificateToTrustStore(domainContextProvider.getCurrentDomain(), x509Certificate, added_cer, true);
         Assertions.assertTrue(added);
         trustStoreEntries = multiDomainCryptoService.getTrustStoreEntries(domain);
         Assertions.assertEquals(3, trustStoreEntries.size());

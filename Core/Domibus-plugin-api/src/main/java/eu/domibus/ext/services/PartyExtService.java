@@ -2,7 +2,7 @@ package eu.domibus.ext.services;
 
 import eu.domibus.ext.domain.PartyDTO;
 import eu.domibus.ext.domain.ProcessDTO;
-import eu.domibus.ext.domain.TrustStoreDTO;
+import eu.domibus.ext.domain.StoreEntryDTO;
 import eu.domibus.ext.exceptions.PartyExtServiceException;
 
 import java.security.KeyStoreException;
@@ -70,7 +70,7 @@ public interface PartyExtService {
      * @return
      * @throws KeyStoreException
      */
-    TrustStoreDTO getPartyCertificateFromTruststore(final String partyName) throws PartyExtServiceException;
+    StoreEntryDTO getPartyCertificateFromTruststore(final String partyName) throws PartyExtServiceException;
 
     /**
      * Gets all processes

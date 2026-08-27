@@ -112,7 +112,7 @@ public class MultiDomainCryptoServiceBase extends AbstractTomcatTestIT {
 
     void removeCertificate(String name) {
         domainContextProvider.setCurrentDomain(DomainService.DEFAULT_DOMAIN);
-        boolean removed = multiDomainCryptoService.removeCertificate(domainContextProvider.getCurrentDomain(), name);
+        boolean removed = multiDomainCryptoService.removeCertificateFromTrustStore(domainContextProvider.getCurrentDomain(), name);
         Assertions.assertTrue(removed);
     }
 
@@ -122,7 +122,7 @@ public class MultiDomainCryptoServiceBase extends AbstractTomcatTestIT {
                 "CN=" + alias + ",OU=Domibus,O=eDelivery,C=EU",
                 DateUtils.addDays(Calendar.getInstance().getTime(), -1),
                 DateUtils.addDays(Calendar.getInstance().getTime(), 100));
-        boolean added = multiDomainCryptoService.addCertificate(domainContextProvider.getCurrentDomain(), x509Certificate, alias, true);
+        boolean added = multiDomainCryptoService.addCertificateToTrustStore(domainContextProvider.getCurrentDomain(), x509Certificate, alias, true);
         Assertions.assertTrue(added);
         checkDiskFileinSyncWithMemoryStore();
     }

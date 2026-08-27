@@ -11,7 +11,7 @@ import eu.domibus.api.pki.CertificateService;
 import eu.domibus.api.pki.KeyStoreContentInfo;
 import eu.domibus.api.pki.KeystorePersistenceInfo;
 import eu.domibus.api.property.DomibusPropertyProvider;
-import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.security.StoreEntry;
 import eu.domibus.common.DomibusCacheConstants;
 import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.core.exception.ConfigurationException;
@@ -94,7 +94,7 @@ public class TLSMshCertificateManagerImpl implements TLSMshCertificateManager {
     }
 
     @Override
-    public List<TrustStoreEntry> getTrustStoreEntries() {
+    public List<StoreEntry> getTrustStoreEntries() {
         try {
             final KeystorePersistenceInfo persistenceInfo = getPersistenceInfo();
             return certificateService.getStoreEntries(persistenceInfo);

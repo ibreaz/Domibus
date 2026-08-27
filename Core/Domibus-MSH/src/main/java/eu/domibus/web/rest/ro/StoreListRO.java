@@ -4,19 +4,20 @@ import java.util.List;
 
 /**
  * @author G. Maier
+ * @author Ionut Breaz
  * @since 5.2
  */
-public class TrustStoreListRO {
-    private List<TrustStoreRO> trustStoreList;
+public class StoreListRO {
+    private List<StoreEntryRO> trustStoreList;
     private boolean isReadOnly = false;
     private boolean isDownloadable = true;
 
 
-    public List<TrustStoreRO> getTrustStoreList() {
+    public List<StoreEntryRO> getTrustStoreList() {
         return trustStoreList;
     }
 
-    public TrustStoreListRO setTrustStoreList(List<TrustStoreRO> trustStoreList) {
+    public StoreListRO setTrustStoreList(List<StoreEntryRO> trustStoreList) {
         this.trustStoreList = trustStoreList;
         return this;
     }
@@ -25,7 +26,7 @@ public class TrustStoreListRO {
         return isReadOnly;
     }
 
-    public TrustStoreListRO setReadOnly(boolean readOnly) {
+    public StoreListRO setReadOnly(boolean readOnly) {
         isReadOnly = readOnly;
         return this;
     }
@@ -34,7 +35,7 @@ public class TrustStoreListRO {
         return isDownloadable;
     }
 
-    public TrustStoreListRO setDownloadable(boolean downloadable) {
+    public StoreListRO setDownloadable(boolean downloadable) {
         isDownloadable = downloadable;
         return this;
     }

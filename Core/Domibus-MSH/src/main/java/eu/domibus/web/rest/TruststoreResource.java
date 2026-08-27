@@ -8,7 +8,7 @@ import eu.domibus.api.pmode.ValidationIssue;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.CertificatePurpose;
 import eu.domibus.api.security.SecurityProfile;
-import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.security.StoreEntry;
 import eu.domibus.api.util.MultiPartFileUtil;
 import eu.domibus.api.validators.SkipWhiteListed;
 import eu.domibus.core.audit.AuditService;
@@ -17,7 +17,7 @@ import eu.domibus.core.converter.PartyCoreMapper;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.web.rest.error.ErrorHandlerService;
-import eu.domibus.web.rest.ro.TrustStoreListRO;
+import eu.domibus.web.rest.ro.StoreListRO;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.core.io.ByteArrayResource;
@@ -39,7 +39,7 @@ import static eu.domibus.core.crypto.MultiDomainCryptoServiceImpl.DOMIBUS_TRUSTS
  */
 @RestController
 @RequestMapping(value = "/rest/internal/admin/truststore")
-public class TruststoreResource extends TruststoreResourceBase {
+public class TruststoreResource extends StoreResourceBase {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(TruststoreResource.class);
 
@@ -85,7 +85,7 @@ public class TruststoreResource extends TruststoreResourceBase {
     public ResponseEntity<ByteArrayResource> downloadTrustStore() {
         LOG.debug("Downloading the truststore as byte array for the current domain");
 
-        return downloadTruststoreContent();
+        return downloadStoreContent();
     }
 
     @PostMapping(value = "/reset")
@@ -97,10 +97,10 @@ public class TruststoreResource extends TruststoreResourceBase {
     }
 
     @GetMapping(value = {"/list"})
-    public TrustStoreListRO trustStoreEntries() {
+    public StoreListRO trustStoreEntries() {
         LOG.debug("Listing entries of the truststore for the current domain");
-        return new TrustStoreListRO()
-                .setTrustStoreList(getTrustStoreEntries());
+        return new StoreListRO()
+                .setTrustStoreList(getStoreEntries());
     }
 
     @GetMapping(value = {"/securityProfiles"})
@@ -157,12 +157,12 @@ public class TruststoreResource extends TruststoreResourceBase {
     }
 
     @Override
-    protected KeyStoreContentInfo getTrustStoreContent() {
+    protected KeyStoreContentInfo getStoreContent() {
         return multiDomainCertificateProvider.getTrustStoreContent(domainProvider.getCurrentDomain());
     }
 
     @Override
-    protected List<TrustStoreEntry> doGetStoreEntries() {
+    protected List<StoreEntry> doGetStoreEntries() {
         return multiDomainCertificateProvider.getTrustStoreEntries(domainProvider.getCurrentDomain());
     }
 
@@ -175,12 +175,12 @@ public class TruststoreResource extends TruststoreResourceBase {
     protected boolean doAddCertificate(String alias, byte[] fileContent) {
         Domain currentDomain = domainProvider.getCurrentDomain();
         X509Certificate cert = certificateService.loadCertificate(fileContent);
-        return multiDomainCertificateProvider.addCertificate(currentDomain, cert, alias, true);
+        return multiDomainCertificateProvider.addCertificateToTrustStore(currentDomain, cert, alias, true);
     }
 
     @Override
     protected boolean doRemoveCertificate(String alias) {
         Domain currentDomain = domainProvider.getCurrentDomain();
-        return multiDomainCertificateProvider.removeCertificate(currentDomain, alias);
+        return multiDomainCertificateProvider.removeCertificateFromTrustStore(currentDomain, alias);
     }
 }

@@ -157,8 +157,8 @@ public class MultiDomainCryptoServiceImplTest {
         X509Certificate certificate = mock(X509Certificate.class);
         when(domainCryptoServiceFactory.domainCryptoService(domain)).thenReturn(cryptoService);
 
-        mdCryptoService.addCertificate(domain, certificate, alias, overwrite);
-        verify(cryptoService).addCertificate(certificate, alias, overwrite);
+        mdCryptoService.addCertificateToTrustStore(domain, certificate, alias, overwrite);
+        verify(cryptoService).addCertificateToTrustStore(certificate, alias, overwrite);
     }
 
     @Test
@@ -168,8 +168,8 @@ public class MultiDomainCryptoServiceImplTest {
         DomainCryptoServiceImpl cryptoService = mock(DomainCryptoServiceImpl.class);
         when(domainCryptoServiceFactory.domainCryptoService(domain)).thenReturn(cryptoService);
         List<CertificateEntry> certificates = new ArrayList<>();
-        mdCryptoService.addCertificate(domain, certificates, overwrite);
-        verify(cryptoService).addCertificate(certificates, overwrite);
+        mdCryptoService.addCertificatesToTrustStore(domain, certificates, overwrite);
+        verify(cryptoService).addCertificatesToTrustStore(certificates, overwrite);
     }
 
     @Test
@@ -190,8 +190,8 @@ public class MultiDomainCryptoServiceImplTest {
         DomainCryptoServiceImpl cryptoService = mock(DomainCryptoServiceImpl.class);
         when(domainCryptoServiceFactory.domainCryptoService(domain)).thenReturn(cryptoService);
 
-        mdCryptoService.removeCertificate(domain, alias);
-        verify(cryptoService).removeCertificate(alias);
+        mdCryptoService.removeCertificateFromTrustStore(domain, alias);
+        verify(cryptoService).removeCertificateFromTrustStore(alias);
     }
 
     @Test
@@ -201,7 +201,7 @@ public class MultiDomainCryptoServiceImplTest {
         DomainCryptoServiceImpl cryptoService = mock(DomainCryptoServiceImpl.class);
         when(domainCryptoServiceFactory.domainCryptoService(domain)).thenReturn(cryptoService);
 
-        mdCryptoService.removeCertificate(domain, aliases);
-        verify(cryptoService).removeCertificate(aliases);
+        mdCryptoService.removeCertificatesFromTrustStore(domain, aliases);
+        verify(cryptoService).removeCertificatesFromTrustStore(aliases);
     }
 }

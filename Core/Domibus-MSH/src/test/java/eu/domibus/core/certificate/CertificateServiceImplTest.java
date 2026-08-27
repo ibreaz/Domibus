@@ -8,7 +8,7 @@ import eu.domibus.api.multitenancy.DomibusTaskExecutor;
 import eu.domibus.api.pki.*;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.property.encryption.PasswordDecryptionService;
-import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.security.StoreEntry;
 import eu.domibus.api.util.DomibusStringUtil;
 import eu.domibus.core.alerts.configuration.common.AlertConfigurationService;
 import eu.domibus.core.alerts.configuration.generic.RepetitiveAlertConfiguration;
@@ -281,10 +281,10 @@ public class CertificateServiceImplTest {
         when(redCertificate.getNotAfter()).thenReturn(validUntil);
         when(trustStore.getCertificate("blue_gw")).thenReturn(blueCertificate);
         when(trustStore.getCertificate("red_gw")).thenReturn(redCertificate);
-        final List<TrustStoreEntry> trustStoreEntries = certificateService.getStoreEntries(trustStore);
+        final List<StoreEntry> trustStoreEntries = certificateService.getStoreEntries(trustStore);
         assertEquals(2, trustStoreEntries.size());
 
-        TrustStoreEntry trustStoreEntry = trustStoreEntries.get(0);
+        StoreEntry trustStoreEntry = trustStoreEntries.get(0);
         assertEquals("blue_gw", trustStoreEntry.getName());
         assertEquals("C=BE,O=eDelivery,CN=blue_gw", trustStoreEntry.getSubject());
         assertEquals("C=BE,O=eDelivery,CN=blue_gw", trustStoreEntry.getIssuer());
@@ -525,7 +525,7 @@ public class CertificateServiceImplTest {
         String subject = "OU=DEV, O=DIGIT, EMAILADDRESS=uumds@uumds.eu, C=BE, ST=Belgium, CN=UUMDS tests client certificate VALID";
         String fingerprint = "6bdfa1594a8b6ce48fe44ff6bb1989af7f3abd26c635ca304e8ee9036dfb36d7";
 
-        TrustStoreEntry entry = this.certificateService.convertCertificateContent(TEST_CERTIFICATE_CONTENT_PEM);
+        StoreEntry entry = this.certificateService.convertCertificateContent(TEST_CERTIFICATE_CONTENT_PEM);
         Assertions.assertEquals(subject, entry.getSubject());
         Assertions.assertEquals(fingerprint, entry.getFingerprints());
     }

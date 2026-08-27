@@ -121,13 +121,13 @@ public abstract class AbstractCryptoServiceSpi implements DomainCryptoServiceSpi
     }
 
     @Override
-    public boolean addCertificate(X509Certificate certificate, String alias, boolean overwrite) {
-        return defaultDomainCryptoService.addCertificate(certificate, alias, overwrite);
+    public boolean addCertificateToTrustStore(X509Certificate certificate, String alias, boolean overwrite) {
+        return defaultDomainCryptoService.addCertificateToTrustStore(certificate, alias, overwrite);
     }
 
     @Override
-    public void addCertificate(List<CertificateEntrySpi> certificates, boolean overwrite) {
-        defaultDomainCryptoService.addCertificate(certificates, overwrite);
+    public void addCertificatesToTrustStore(List<CertificateEntrySpi> certificates, boolean overwrite) {
+        defaultDomainCryptoService.addCertificatesToTrustStore(certificates, overwrite);
     }
 
     @Override
@@ -136,13 +136,13 @@ public abstract class AbstractCryptoServiceSpi implements DomainCryptoServiceSpi
     }
 
     @Override
-    public boolean removeCertificate(String alias) {
-        return defaultDomainCryptoService.removeCertificate(alias);
+    public boolean removeCertificateFromTrustStore(String alias) {
+        return defaultDomainCryptoService.removeCertificateFromTrustStore(alias);
     }
 
     @Override
-    public void removeCertificate(List<String> aliases) {
-        defaultDomainCryptoService.removeCertificate(aliases);
+    public void removeCertificatesFromTrustStore(List<String> aliases) {
+        defaultDomainCryptoService.removeCertificatesFromTrustStore(aliases);
     }
 
     @Override

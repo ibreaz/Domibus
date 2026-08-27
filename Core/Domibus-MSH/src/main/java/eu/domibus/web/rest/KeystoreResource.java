@@ -6,7 +6,7 @@ import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pki.*;
 import eu.domibus.api.pmode.ValidationIssue;
 import eu.domibus.api.property.DomibusPropertyProvider;
-import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.security.StoreEntry;
 import eu.domibus.api.util.MultiPartFileUtil;
 import eu.domibus.api.validators.SkipWhiteListed;
 import eu.domibus.core.audit.AuditService;
@@ -15,7 +15,7 @@ import eu.domibus.core.converter.PartyCoreMapper;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.web.rest.error.ErrorHandlerService;
-import eu.domibus.web.rest.ro.TrustStoreListRO;
+import eu.domibus.web.rest.ro.StoreListRO;
 import eu.domibus.web.rest.ro.ValidationResponseRO;
 import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.core.io.ByteArrayResource;
@@ -34,7 +34,7 @@ import static eu.domibus.core.crypto.MultiDomainCryptoServiceImpl.DOMIBUS_KEYSTO
  */
 @RestController
 @RequestMapping(value = "/rest/internal/admin/keystore")
-public class KeystoreResource extends TruststoreResourceBase {
+public class KeystoreResource extends StoreResourceBase {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(KeystoreResource.class);
 
     private final MultiDomainCryptoService multiDomainCertificateProvider;
@@ -72,7 +72,7 @@ public class KeystoreResource extends TruststoreResourceBase {
     }
 
     @Override
-    protected KeyStoreContentInfo getTrustStoreContent() {
+    protected KeyStoreContentInfo getStoreContent() {
         return multiDomainCertificateProvider.getKeyStoreContent(domainProvider.getCurrentDomain());
     }
 
@@ -84,11 +84,11 @@ public class KeystoreResource extends TruststoreResourceBase {
     }
 
     @GetMapping(value = {"/list"})
-    public TrustStoreListRO listEntries() {
+    public StoreListRO listEntries() {
         LOG.debug("Listing entries of the keystore for the current domain");
         KeystorePersistenceInfo keyStorePersistenceInfo = multiDomainCertificateProvider.getKeyStorePersistenceInfo(domainProvider.getCurrentDomain());
-        return new TrustStoreListRO()
-                .setTrustStoreList(getTrustStoreEntries())
+        return new StoreListRO()
+                .setTrustStoreList(getStoreEntries())
                 .setReadOnly(keyStorePersistenceInfo.isReadOnly())
                 .setDownloadable(keyStorePersistenceInfo.isDownloadable());
     }
@@ -107,14 +107,14 @@ public class KeystoreResource extends TruststoreResourceBase {
     }
 
     @Override
-    protected List<TrustStoreEntry> doGetStoreEntries() {
+    protected List<StoreEntry> doGetStoreEntries() {
         return multiDomainCertificateProvider.getKeyStoreEntries(domainProvider.getCurrentDomain());
     }
 
     @GetMapping(value = "/download", produces = "application/octet-stream")
     public ResponseEntity<ByteArrayResource> downloadKeystore() {
         LOG.debug("Downloading the keystore as byte array for the current domain");
-        return downloadTruststoreContent();
+        return downloadStoreContent();
     }
 
     @PostMapping(value = "/save")

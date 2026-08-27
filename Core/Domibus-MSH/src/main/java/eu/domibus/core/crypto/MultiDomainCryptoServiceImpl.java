@@ -9,7 +9,7 @@ import eu.domibus.api.pki.*;
 import eu.domibus.api.pmode.ValidationIssue;
 import eu.domibus.api.security.StoreEntry;
 import eu.domibus.core.cache.DomibusCacheKey;
-import eu.domibus.common.DomibusCacheConstants;
+import eu.domibus.core.cache.DomibusCacheService;
 import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.core.crypto.api.DomainCryptoService;
 import eu.domibus.logging.DomibusLogger;

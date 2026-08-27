@@ -1,7 +1,8 @@
 package eu.domibus.core.certificate.revocation.ocsp;
 
 import eu.domibus.api.util.HttpUtil;
-import eu.domibus.common.DomibusCacheConstants;
+import eu.domibus.core.cache.DomibusCacheKey;
+import eu.domibus.core.cache.DomibusCacheService;
 import eu.domibus.core.certificate.revocation.DomibusCertificateRevocationCheckException;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -20,7 +21,6 @@ import org.bouncycastle.operator.DigestCalculator;
 import org.bouncycastle.operator.DigestCalculatorProvider;
 import org.bouncycastle.operator.OperatorCreationException;
 import org.bouncycastle.operator.jcajce.JcaDigestCalculatorProviderBuilder;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayInputStream;
@@ -35,8 +35,6 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 
-import static eu.domibus.api.cache.DomibusLocalCacheService.OCSP_BY_CERT;
-
 /**
  * @see eu.domibus.core.certificate.revocation.ocsp.OCSPRevocationCheckStrategy
  *
@@ -49,9 +47,11 @@ public class OCSPUtil {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(OCSPUtil.class);
 
     private final HttpUtil httpUtil;
+    private final DomibusCacheService domibusCacheService;
 
-    public OCSPUtil(HttpUtil httpUtil) {
+    public OCSPUtil(HttpUtil httpUtil, DomibusCacheService domibusCacheService) {
         this.httpUtil = httpUtil;
+        this.domibusCacheService = domibusCacheService;
     }
 
     /**
@@ -100,13 +100,30 @@ public class OCSPUtil {
      * @throws IOException
      * @throws OperatorCreationException
      */
-    @Cacheable(cacheManager = DomibusCacheConstants.CACHE_MANAGER, value = OCSP_BY_CERT, key = "#certificateToCheck.serialNumber + #ocspUrl + #issuerCertificate.subjectX500Principal.name", condition = "#useCache")
     public boolean isCertificateRevoked(X509Certificate certificateToCheck, X509Certificate issuerCertificate, String ocspUrl, boolean useCache)
             throws OCSPException, CertificateEncodingException, IOException, OperatorCreationException, NoSuchAlgorithmException, KeyManagementException {
 
         if (issuerCertificate == null) {
             throw new DomibusCertificateRevocationCheckException("Cannot check OCSP without the issuer certificate");
         }
+
+        if (!useCache) {
+            return getCertificateRevocationStatus(certificateToCheck, issuerCertificate, ocspUrl);
+        }
+
+        DomibusCacheKey.Ocsp cacheKey = new DomibusCacheKey.Ocsp(
+                certificateToCheck.getSerialNumber(),
+                ocspUrl,
+                issuerCertificate.getSubjectX500Principal().getName());
+        return domibusCacheService.getOcspResult(cacheKey,
+                () -> getCertificateRevocationStatus(certificateToCheck, issuerCertificate, ocspUrl));
+    }
+
+    private boolean getCertificateRevocationStatus(X509Certificate certificateToCheck,
+                                                   X509Certificate issuerCertificate,
+                                                   String ocspUrl)
+            throws OCSPException, CertificateEncodingException, IOException, OperatorCreationException,
+            NoSuchAlgorithmException, KeyManagementException {
 
         BigInteger serialNumber = certificateToCheck.getSerialNumber();
         OCSPResp ocspResponse = checkOCSP(serialNumber, ocspUrl, issuerCertificate);

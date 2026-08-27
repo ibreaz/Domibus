@@ -28,17 +28,17 @@ public class ComposablePropertyMetadataResolver {
      */
     public boolean matchesComposableChildPrototype(String propertyName, String propertyTemplate) {
         if (!containsComposableSegmentPlaceholder(propertyTemplate)) {
-            LOG.debug("Returning [false] from matchesComposableChildPrototype for property [{}] and template [{}] because the template does not contain a composable placeholder segment.", propertyName, propertyTemplate);
+            LOG.trace("Returning [false] from matchesComposableChildPrototype for property [{}] and template [{}] because the template does not contain a composable placeholder segment.", propertyName, propertyTemplate);
             return false;
         }
         if (!toComposableChildRegex(propertyTemplate).matcher(propertyName).matches()) {
-            LOG.debug("Returning [false] from matchesComposableChildPrototype for property [{}] and template [{}] because the compiled composable child regex does not match.", propertyName, propertyTemplate);
+            LOG.trace("Returning [false] from matchesComposableChildPrototype for property [{}] and template [{}] because the compiled composable child regex does not match.", propertyName, propertyTemplate);
             return false;
         }
 
         int templateSpecificity = getTemplateSpecificity(propertyName, propertyTemplate);
         boolean matchesTemplate = templateSpecificity >= 0;
-        LOG.debug("Returning [{}] from matchesComposableChildPrototype for property [{}] and template [{}] with specificity [{}].",
+        LOG.trace("Returning [{}] from matchesComposableChildPrototype for property [{}] and template [{}] with specificity [{}].",
                 matchesTemplate, propertyName, propertyTemplate, templateSpecificity);
         return matchesTemplate;
     }
@@ -49,7 +49,7 @@ public class ComposablePropertyMetadataResolver {
     public boolean containsComposableSegmentPlaceholder(String propertyTemplate) {
         boolean containsPlaceholder = propertyTemplate != null
                 && COMPOSABLE_PLACEHOLDER_SEGMENT_IN_PROPERTY_PATTERN.matcher(propertyTemplate).find();
-        LOG.debug("Returning [{}] from containsComposableSegmentPlaceholder for property template [{}].", containsPlaceholder, propertyTemplate);
+        LOG.trace("Returning [{}] from containsComposableSegmentPlaceholder for property template [{}].", containsPlaceholder, propertyTemplate);
         return containsPlaceholder;
     }
 

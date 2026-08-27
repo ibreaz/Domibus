@@ -1,6 +1,7 @@
 package eu.domibus.core.certificate.revocation.ocsp;
 
 import eu.domibus.api.util.HttpUtil;
+import eu.domibus.core.cache.DomibusCacheService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.test.common.PKIUtil;
@@ -51,7 +52,7 @@ class OCSPUtilTest {
 
     @BeforeEach
     public void initTest() {
-        ocspUtil = new OCSPUtil(httpUtil);
+        ocspUtil = new OCSPUtil(httpUtil, new DomibusCacheService());
     }
 
     @Test

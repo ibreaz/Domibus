@@ -4,7 +4,6 @@ import eu.domibus.api.cache.DomibusLocalCacheService;
 import eu.domibus.api.cluster.SignalService;
 import eu.domibus.api.crypto.CryptoException;
 import eu.domibus.api.crypto.NoKeyStoreContentInformationException;
-import eu.domibus.api.crypto.SameResourceCryptoException;
 import eu.domibus.api.crypto.TLSGenericCertificateManager;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
@@ -22,8 +21,9 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 import java.security.KeyStore;
-import java.util.ArrayList;
 import java.util.List;
+
+import static eu.domibus.core.cache.DomibusCacheKeyGeneratorConfiguration.CURRENT_DOMAIN_CACHE_KEY_GENERATOR;
 
 @Service
 public class TLSGenericCertificateManagerImpl implements TLSGenericCertificateManager {
@@ -54,7 +54,7 @@ public class TLSGenericCertificateManagerImpl implements TLSGenericCertificateMa
         this.tlsGenericCertificateManagerHelper = tlsGenericCertificateManagerHelper;
     }
 
-    @Cacheable(cacheManager = DomibusCacheConstants.CACHE_MANAGER, value = TLS_GENERIC_CACHE, key = "#root.target.getCurrentDomainCode()")
+    @Cacheable(cacheManager = DomibusCacheConstants.CACHE_MANAGER, value = TLS_GENERIC_CACHE, keyGenerator = CURRENT_DOMAIN_CACHE_KEY_GENERATOR)
     @Override
     public KeyStore getTLSGenericTruststore() {
         try {
@@ -71,7 +71,6 @@ public class TLSGenericCertificateManagerImpl implements TLSGenericCertificateMa
         }
     }
 
-    // this method is used as a cache key and needs to be public
     public String getCurrentDomainCode() {
         Domain currentDomain = domainContextProvider.getCurrentDomain();
         return currentDomain != null ? currentDomain.getCode() : StringUtils.EMPTY;

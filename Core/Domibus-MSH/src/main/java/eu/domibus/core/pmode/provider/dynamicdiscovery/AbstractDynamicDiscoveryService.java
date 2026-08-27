@@ -12,7 +12,8 @@ import eu.domibus.api.proxy.DomibusProxyService;
 import eu.domibus.api.security.X509CertificateService;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.api.util.DomibusStringUtil;
-import eu.domibus.common.DomibusCacheConstants;
+import eu.domibus.core.cache.DomibusCacheKey;
+import eu.domibus.core.cache.DomibusCacheService;
 import eu.domibus.core.crypto.TLSGenericSSLContextImpl;
 import eu.domibus.core.exception.ConfigurationException;
 import eu.domibus.core.message.UserMessageServiceHelper;
@@ -138,6 +139,9 @@ public abstract class AbstractDynamicDiscoveryService implements DynamicDiscover
     @Autowired
     protected ObjectProvider<EndpointInfo> endpointInfos;
 
+    @Autowired
+    DomibusCacheService domibusCacheService;
+
     /**
      * Get Default Discovery partyId type specific to implementation of the dynamic discovery service
      *
@@ -157,13 +161,23 @@ public abstract class AbstractDynamicDiscoveryService implements DynamicDiscover
     protected abstract List<IExtension> getSMPDocumentExtensions();
 
 
-    @Cacheable(cacheManager = DomibusCacheConstants.CACHE_MANAGER, value = DomibusLocalCacheService.DYNAMIC_DISCOVERY_ENDPOINT, key = "#lookupKey")
     public EndpointInfo lookupInformation(final String lookupKey,
                                           final String dynamicDiscoveryIdentifierValue,
                                           final String dynamicDiscoveryIdentifierType,
                                           final String documentId,
                                           final String processId,
                                           final String processIdScheme) {
+        DomibusCacheKey.DynamicDiscovery cacheKey = new DomibusCacheKey.DynamicDiscovery(lookupKey);
+        return domibusCacheService.getDynamicDiscoveryEndpoint(cacheKey,
+                () -> lookupInformationUncached(dynamicDiscoveryIdentifierValue, dynamicDiscoveryIdentifierType,
+                        documentId, processId, processIdScheme));
+    }
+
+    private EndpointInfo lookupInformationUncached(final String dynamicDiscoveryIdentifierValue,
+                                                   final String dynamicDiscoveryIdentifierType,
+                                                   final String documentId,
+                                                   final String processId,
+                                                   final String processIdScheme) {
 
         LOG.info("[SMP] Do the lookup by participant identifier [{}] and scheme [{}], document identifier [{}], process identifier [{}] and scheme [{}]",
                 dynamicDiscoveryIdentifierValue,

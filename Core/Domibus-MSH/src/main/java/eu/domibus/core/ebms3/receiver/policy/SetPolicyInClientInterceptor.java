@@ -10,6 +10,7 @@ import eu.domibus.api.security.SecurityProfileMetadata;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.core.crypto.SecurityProfileHelper;
 import eu.domibus.core.crypto.SecurityProfileProviderImpl;
+import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.ebms3.receiver.interceptor.CheckEBMSHeaderInterceptor;
 import eu.domibus.core.ebms3.receiver.interceptor.SOAPMessageBuilderInterceptor;
@@ -95,9 +96,10 @@ public class SetPolicyInClientInterceptor extends SetPolicyInInterceptor {
         message.getInterceptorChain().add(wss4JInInterceptor);
 
         try {
-            saveRawMessageMessageContext(soapEnvelopeBytes);
-        } catch (IOException e) {
-            LOG.warn("Could not save the raw message envelope content (to have the encrypted data section)", e);
+            saveRawMessageMessageContextIfPull(message, soapEnvelopeBytes);
+        } catch (Exception e) {
+            RAW_MESSAGE_XML.remove();
+            LOG.warn("Could not determine whether the response is a Pull message or save its raw envelope content", e);
         }
     }
 
@@ -116,8 +118,7 @@ public class SetPolicyInClientInterceptor extends SetPolicyInInterceptor {
         //we determine the security profile from the incoming message because the outgoing and the incoming security profiles might be different eg outgoing can use ecdsa and incoming eddsa
         SecurityProfile securityProfile = null;
         try {
-            final Element soapEnvelopeElement = soapService.getSoapEnvelope(message, soapEnvelopeBytes);
-            Ebms3MessagingWithSecurityProfileMetadata ebms3MessagingWithSecurityProfileMetadata = soapService.getMessageWithSecurityProfileMetadata(soapEnvelopeElement);
+            Ebms3MessagingWithSecurityProfileMetadata ebms3MessagingWithSecurityProfileMetadata = getMessagingWithSecurityProfileMetadata(message, soapEnvelopeBytes);
             securityProfile = getSecurityProfile(ebms3MessagingWithSecurityProfileMetadata);
         } catch (Exception ex) {
             LOG.error("Could not parse Soap Envelope", ex);
@@ -135,6 +136,34 @@ public class SetPolicyInClientInterceptor extends SetPolicyInInterceptor {
             throwFault(message, ErrorCode.EbMS3ErrorCode.EBMS_0010, "No valid security configuration found");
         }
         return securityProfileConfiguration;
+    }
+
+    /**
+     * Saves the raw SOAP envelope in the message context only for a successful Pull response.
+     * An inbound client response containing a UserMessage is a Pull response, while a Push
+     * response contains a SignalMessage (receipt or error). For non-Pull responses, any value
+     * left in the current thread's raw-message context is removed to prevent stale data reuse.
+     *
+     * @param message           the inbound CXF SOAP message
+     * @param soapEnvelopeBytes the serialized SOAP envelope
+     * @throws EbMS3Exception if the ebMS messaging header cannot be parsed
+     * @throws IOException    if the raw SOAP envelope cannot be saved
+     */
+    protected void saveRawMessageMessageContextIfPull(SoapMessage message, byte[] soapEnvelopeBytes) throws EbMS3Exception, IOException {
+        Ebms3MessagingWithSecurityProfileMetadata messagingWithSecurityProfileMetadata = getMessagingWithSecurityProfileMetadata(message, soapEnvelopeBytes);
+        if (messagingWithSecurityProfileMetadata != null
+                && messagingWithSecurityProfileMetadata.getEbms3Messaging() != null
+                && messagingWithSecurityProfileMetadata.getEbms3Messaging().getUserMessage() != null) {
+            saveRawMessageMessageContext(soapEnvelopeBytes);
+            return;
+        }
+
+        RAW_MESSAGE_XML.remove();
+    }
+
+    private Ebms3MessagingWithSecurityProfileMetadata getMessagingWithSecurityProfileMetadata(SoapMessage message, byte[] soapEnvelopeBytes) throws EbMS3Exception {
+        Element soapEnvelopeElement = soapService.getSoapEnvelope(message, soapEnvelopeBytes);
+        return soapService.getMessageWithSecurityProfileMetadata(soapEnvelopeElement);
     }
 
     /**

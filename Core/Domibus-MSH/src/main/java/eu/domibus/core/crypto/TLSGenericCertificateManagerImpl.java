@@ -25,6 +25,8 @@ import java.security.KeyStore;
 import java.util.ArrayList;
 import java.util.List;
 
+import static eu.domibus.core.cache.DomibusCacheKeyGeneratorConfiguration.CURRENT_DOMAIN_CACHE_KEY_GENERATOR;
+
 @Service
 public class TLSGenericCertificateManagerImpl implements TLSGenericCertificateManager {
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(TLSGenericCertificateManagerImpl.class);
@@ -54,7 +56,7 @@ public class TLSGenericCertificateManagerImpl implements TLSGenericCertificateMa
         this.tlsGenericCertificateManagerHelper = tlsGenericCertificateManagerHelper;
     }
 
-    @Cacheable(cacheManager = DomibusCacheConstants.CACHE_MANAGER, value = TLS_GENERIC_CACHE, key = "#root.target.getCurrentDomainCode()")
+    @Cacheable(cacheManager = DomibusCacheConstants.CACHE_MANAGER, value = TLS_GENERIC_CACHE, keyGenerator = CURRENT_DOMAIN_CACHE_KEY_GENERATOR)
     @Override
     public KeyStore getTLSGenericTruststore() {
         try {
@@ -71,7 +73,6 @@ public class TLSGenericCertificateManagerImpl implements TLSGenericCertificateMa
         }
     }
 
-    // this method is used as a cache key and needs to be public
     public String getCurrentDomainCode() {
         Domain currentDomain = domainContextProvider.getCurrentDomain();
         return currentDomain != null ? currentDomain.getCode() : StringUtils.EMPTY;

@@ -65,7 +65,7 @@ import java.util.concurrent.Executor;
 import java.util.stream.Collectors;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
-import static eu.domibus.common.TaskExecutorConstants.DOMIBUS_TASK_EXECUTOR_BEAN_NAME;
+import static eu.domibus.common.TaskExecutorConstants.DOMIBUS_LONG_RUNNING_TASK_EXECUTOR_BEAN_NAME;
 
 /**
  * @author Cosmin Baciu, Tiago Miguel
@@ -97,8 +97,8 @@ public class DomainSchedulerFactoryConfiguration {
     Environment environment;
 
     @Autowired
-    @Qualifier(DOMIBUS_TASK_EXECUTOR_BEAN_NAME)
-    protected Executor executor;
+    @Qualifier(DOMIBUS_LONG_RUNNING_TASK_EXECUTOR_BEAN_NAME)
+    protected Executor quartzExecutor;
 
     @Autowired
     protected ApplicationContext applicationContext;
@@ -760,7 +760,7 @@ public class DomainSchedulerFactoryConfiguration {
     private SchedulerFactoryBean schedulerFactory(String schedulerName, String tablePrefix, Domain domain) {
         SchedulerFactoryBean scheduler = new SchedulerFactoryBean();
         scheduler.setSchedulerName(schedulerName);
-        scheduler.setTaskExecutor(executor);
+        scheduler.setTaskExecutor(quartzExecutor);
         scheduler.setAutoStartup(false);
         scheduler.setApplicationContext(applicationContext);
         scheduler.setWaitForJobsToCompleteOnShutdown(true);

@@ -1,4 +1,6 @@
 Domibus 5.2
+- Improved Tomcat task executor resource management by separating general asynchronous tasks, Quartz jobs and MSH endpoint requests into dedicated thread pools. Replaced domibus.taskExecutor.threadCount with domibus.taskExecutor.corePoolSize, domibus.taskExecutor.maxPoolSize, domibus.taskExecutor.queueCapacity and domibus.taskExecutor.keepAliveSeconds, and added domibus.quartz.taskExecutor.threadCount.
+- Fixed client-side raw SOAP envelope handling so that the raw envelope is retained only for successful Pull responses containing a UserMessage and is cleared for Push responses containing a SignalMessage.
 - Added interceptor to optionally strip inherited SOAP header attributes from incoming messages. Added property domibus.msh.header.attributes.stripping.enabled to enable/disable this behaviour. By default, this behaviour is disabled.
 - Default Plugins 5.1.x are not functional with Domibus 5.2-JEE10.
 - TLSReaderDelegate and TLSReaderExtService are deprecated.

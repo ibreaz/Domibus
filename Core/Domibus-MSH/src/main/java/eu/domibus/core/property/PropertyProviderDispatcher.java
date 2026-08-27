@@ -1,17 +1,14 @@
 package eu.domibus.core.property;
 
-import eu.domibus.api.cache.CacheConstants;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.property.DomibusPropertyException;
 import eu.domibus.api.property.DomibusPropertyMetadata;
 import eu.domibus.api.util.ClassUtil;
-import eu.domibus.api.cache.DomibusLocalCacheService;
-import eu.domibus.common.DomibusCacheConstants;
+import eu.domibus.core.cache.DomibusCacheKey;
+import eu.domibus.core.cache.DomibusCacheService;
 import eu.domibus.ext.services.DomibusPropertyManagerExt;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 /**
@@ -26,8 +23,6 @@ public class PropertyProviderDispatcher {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(PropertyProviderDispatcher.class);
 
-    private static final String CACHE_KEY_EXPRESSION = "#root.target.getCacheKeyValue(#domain, #propertyName)";
-
     private final ClassUtil classUtil;
 
     private final GlobalPropertyMetadataManager globalPropertyMetadataManager;
@@ -38,19 +33,27 @@ public class PropertyProviderDispatcher {
 
     private final PropertyProviderHelper propertyProviderHelper;
 
+    private final DomibusCacheService domibusCacheService;
+
     public PropertyProviderDispatcher(GlobalPropertyMetadataManager globalPropertyMetadataManager,
                                       PropertyRetrieveManager propertyRetrieveManager,
                                       PropertyChangeManager propertyChangeManager, ClassUtil classUtil,
-                                      PropertyProviderHelper propertyProviderHelper) {
+                                      PropertyProviderHelper propertyProviderHelper,
+                                      DomibusCacheService domibusCacheService) {
         this.globalPropertyMetadataManager = globalPropertyMetadataManager;
         this.propertyRetrieveManager = propertyRetrieveManager;
         this.propertyChangeManager = propertyChangeManager;
         this.classUtil = classUtil;
         this.propertyProviderHelper = propertyProviderHelper;
+        this.domibusCacheService = domibusCacheService;
     }
 
-    @Cacheable(cacheManager = DomibusCacheConstants.CACHE_MANAGER, value = DomibusLocalCacheService.DOMIBUS_PROPERTY_CACHE, key = CACHE_KEY_EXPRESSION)
     public String getInternalOrExternalProperty(String propertyName, Domain domain) throws DomibusPropertyException {
+        DomibusCacheKey.Property cacheKey = new DomibusCacheKey.Property(getCacheKeyValue(domain, propertyName));
+        return domibusCacheService.getProperty(cacheKey, () -> getInternalOrExternalPropertyUncached(propertyName, domain));
+    }
+
+    private String getInternalOrExternalPropertyUncached(String propertyName, Domain domain) throws DomibusPropertyException {
 
         DomibusPropertyMetadata propMeta = globalPropertyMetadataManager.getPropertyMetadata(propertyName);
         if (propMeta.isStoredGlobally()) {
@@ -65,8 +68,10 @@ public class PropertyProviderDispatcher {
         return getExternalPropertyValue(propertyName, domain, manager);
     }
 
-    @CacheEvict(value = DomibusLocalCacheService.DOMIBUS_PROPERTY_CACHE, key = CACHE_KEY_EXPRESSION, beforeInvocation = true)
     public void setInternalOrExternalProperty(Domain domain, String propertyName, String propertyValue, boolean broadcast) throws DomibusPropertyException {
+        DomibusCacheKey.Property cacheKey = new DomibusCacheKey.Property(getCacheKeyValue(domain, propertyName));
+        domibusCacheService.evictProperty(cacheKey);
+
         DomibusPropertyMetadata propMeta = globalPropertyMetadataManager.getPropertyMetadata(propertyName);
         if (propMeta.isStoredGlobally()) {
             setInternalPropertyValue(domain, propertyName, propertyValue, broadcast);
@@ -120,7 +125,7 @@ public class PropertyProviderDispatcher {
         return propertyManager.getKnownPropertyValue(currentDomainCode, propertyName);
     }
 
-    //this method needs to be public for the ehCache to be able to call it
+    // Used to build the explicit property cache key and by callers that need to inspect the cache directly.
     public String getCacheKeyValue(Domain domain, String propertyName) {
         return propertyProviderHelper.getCacheKeyValue(domain, globalPropertyMetadataManager.getPropertyMetadata(propertyName));
     }

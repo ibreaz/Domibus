@@ -66,6 +66,10 @@ public interface MultiDomainCryptoService extends DomainsAware {
 
     void removeCertificate(Domain domain, List<String> aliases);
 
+    boolean addCertificateToKeyStore(Domain domain, final X509Certificate certificate, final String alias, final boolean overwrite);
+
+    boolean removeCertificateFromKeyStore(Domain domain, String alias);
+
     void reset(Domain domain);
 
     void resetKeyStore(Domain domain);
@@ -89,6 +93,8 @@ public interface MultiDomainCryptoService extends DomainsAware {
     boolean isKeyStoreChangedOnDisk(Domain currentDomain);
 
     String getTrustStoreFileExtension();
+
+    String getKeyStoreFileExtension();
 
     void refreshTrustedLists(Domain domain);
 }

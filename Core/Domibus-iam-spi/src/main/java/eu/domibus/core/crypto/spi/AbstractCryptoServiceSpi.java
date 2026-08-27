@@ -146,6 +146,16 @@ public abstract class AbstractCryptoServiceSpi implements DomainCryptoServiceSpi
     }
 
     @Override
+    public boolean addCertificateToKeyStore(X509Certificate certificate, String alias, boolean overwrite) {
+        return defaultDomainCryptoService.addCertificateToKeyStore(certificate, alias, overwrite);
+    }
+
+    @Override
+    public boolean removeCertificateFromKeyStore(String alias) {
+        return defaultDomainCryptoService.removeCertificateFromKeyStore(alias);
+    }
+
+    @Override
     public void setDomain(DomainSpi domain) {
         defaultDomainCryptoService.setDomain(domain);
         this.domain = domain;

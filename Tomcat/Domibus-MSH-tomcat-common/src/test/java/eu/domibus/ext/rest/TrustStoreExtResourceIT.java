@@ -28,7 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * Pay attention with using gateway_truststore.jks because it will be overridden by 'uploadTruststore'
  */
-public class TrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
+public class TrustStoreExtResourceIT extends StoreExtResourceBaseIT {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(TrustStoreExtResourceIT.class);
 
@@ -53,10 +53,10 @@ public class TrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
     @Test
     public void uploadTrustStore() throws Exception {
         //given
-        uploadTrustStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
+        uploadStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
 
         //when
-        MvcResult result = uploadTrustStore("keystores/gateway_truststore2.jks", "gateway_truststore2.jks", TEST_ENDPOINT_RESOURCE);
+        MvcResult result = uploadStore("keystores/gateway_truststore2.jks", "gateway_truststore2.jks", TEST_ENDPOINT_RESOURCE);
 
         //then
         String content = result.getResponse().getContentAsString();
@@ -96,10 +96,10 @@ public class TrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
     @Test
     public void downloadTrustStore() throws Exception {
         //given
-        uploadTrustStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
+        uploadStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
 
         //when
-        MvcResult result = downloadTrustStore(TEST_ENDPOINT_DOWNLOAD);
+        MvcResult result = downloadStore(TEST_ENDPOINT_DOWNLOAD);
 
         // then
         String content = result.getResponse().getContentAsString();
@@ -109,10 +109,10 @@ public class TrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
     @Test
     public void downloadTrustStoreContainsExpectedFilename() throws Exception {
         //given
-        uploadTrustStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
+        uploadStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
 
         //when
-        MvcResult result = downloadTrustStore(TEST_ENDPOINT_DOWNLOAD);
+        MvcResult result = downloadStore(TEST_ENDPOINT_DOWNLOAD);
 
         //then
         String contentDisposition = result.getResponse().getHeader("Content-Disposition");
@@ -124,10 +124,10 @@ public class TrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
     @Test
     public void getEntries() throws Exception {
         //given
-        uploadTrustStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
+        uploadStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
 
         //when
-        MvcResult result = getTrustStoreEntries(TEST_ENDPOINT_ENTRIES);
+        MvcResult result = getStoreEntries(TEST_ENDPOINT_ENTRIES);
 
         //then
         String content = result.getResponse().getContentAsString();
@@ -137,7 +137,7 @@ public class TrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
     @Test
     public void add() throws Exception {
         //given
-        uploadTrustStore("keystores/gateway_truststore2.jks", "gateway_truststore2.jks", TEST_ENDPOINT_RESOURCE);
+        uploadStore("keystores/gateway_truststore2.jks", "gateway_truststore2.jks", TEST_ENDPOINT_RESOURCE);
 
         //when
         MvcResult result = legacyRestUtil.addCertificateToStore(TEST_ENDPOINT_ADD);
@@ -150,7 +150,7 @@ public class TrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
     @Test
     public void addCertificateMissingAlias() throws Exception {
         //given
-        uploadTrustStore("keystores/gateway_truststore2.jks", "gateway_truststore2.jks", TEST_ENDPOINT_RESOURCE);
+        uploadStore("keystores/gateway_truststore2.jks", "gateway_truststore2.jks", TEST_ENDPOINT_RESOURCE);
 
         MvcResult result;
         try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream("keystores/red_gw.cer")) {
@@ -172,7 +172,7 @@ public class TrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
     @Test
     public void addWithSecurityProfiles() throws Exception {
         //given
-        uploadTrustStore("keystores/gateway_truststore2.jks", "gateway_truststore2.jks", TEST_ENDPOINT_RESOURCE);
+        uploadStore("keystores/gateway_truststore2.jks", "gateway_truststore2.jks", TEST_ENDPOINT_RESOURCE);
 
         //when
         MvcResult result = restUtil.addCertificateToStore(TEST_ENDPOINT_ADD_WITH_SECURITY_PROFILES);
@@ -185,7 +185,7 @@ public class TrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
     @Test
     public void delete() throws Exception {
         //given
-        uploadTrustStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
+        uploadStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
 
         //when
         MvcResult result = legacyRestUtil.deleteCertificateFromStore(TEST_ENDPOINT_DELETE);
@@ -198,7 +198,7 @@ public class TrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
     @Test
     public void deleteWithSecurityProfiles() throws Exception {
         //given
-        uploadTrustStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
+        uploadStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
 
         try {
             restUtil.addCertificateToStore(TEST_ENDPOINT_ADD_WITH_SECURITY_PROFILES);
@@ -222,7 +222,7 @@ public class TrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
     @Test
     public void addCertificateDupSerialNumber() throws Exception {
         //given
-        uploadTrustStore("keystores/gateway_truststore_dupSerialNumber.jks", "gateway_truststore_dupSerialNumber.jks", TEST_ENDPOINT_RESOURCE);
+        uploadStore("keystores/gateway_truststore_dupSerialNumber.jks", "gateway_truststore_dupSerialNumber.jks", TEST_ENDPOINT_RESOURCE);
 
         final String dupSNCertificate = "keystores/dupissuersn2_new_dupSerialNumber.cer";
         MvcResult result;

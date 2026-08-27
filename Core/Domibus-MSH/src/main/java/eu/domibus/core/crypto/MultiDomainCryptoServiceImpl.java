@@ -161,6 +161,11 @@ public class MultiDomainCryptoServiceImpl implements MultiDomainCryptoService {
     }
 
     @Override
+    public String getKeyStoreFileExtension() {
+        return certificateHelper.getStoreFileExtension(keystorePersistenceService.getKeyStorePersistenceInfo().getType());
+    }
+
+    @Override
     public void replaceTrustStore(Domain domain, KeyStoreContentInfo storeInfo) {
         replaceStore(domain, storeInfo, (domainCertificateProvider) -> domainCertificateProvider.replaceTrustStore(storeInfo));
     }
@@ -229,6 +234,18 @@ public class MultiDomainCryptoServiceImpl implements MultiDomainCryptoService {
     public void removeCertificate(Domain domain, List<String> aliases) {
         final DomainCryptoService domainCertificateProvider = getDomainCertificateProvider(domain);
         domainCertificateProvider.removeCertificate(aliases);
+    }
+
+    @Override
+    public boolean addCertificateToKeyStore(Domain domain, X509Certificate certificate, String alias, boolean overwrite) {
+        final DomainCryptoService domainCertificateProvider = getDomainCertificateProvider(domain);
+        return domainCertificateProvider.addCertificateToKeyStore(certificate, alias, overwrite);
+    }
+
+    @Override
+    public boolean removeCertificateFromKeyStore(Domain domain, String alias) {
+        final DomainCryptoService domainCertificateProvider = getDomainCertificateProvider(domain);
+        return domainCertificateProvider.removeCertificateFromKeyStore(alias);
     }
 
     @Override

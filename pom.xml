@@ -2030,7 +2030,10 @@
                 </property>
             </activation>
             <modules>
-                <module>Tomcat</module>
+                <module>Tomcat/Domibus-MSH-jms-activemq</module>
+                <module>Tomcat/Domibus-MSH-taskexecutor-tomcat</module>
+                <module>Tomcat/Domibus-MSH-tomcat</module>
+                <module>Tomcat/Domibus-MSH-tomcat-distribution</module>
             </modules>
         </profile>
         <profile>

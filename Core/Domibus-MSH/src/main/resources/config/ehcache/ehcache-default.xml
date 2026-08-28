@@ -11,6 +11,8 @@
         <jsr107:defaults enable-management="false" enable-statistics="true"/>
     </service>
 
+    <persistence directory="${domibus.cache.location}"/>
+
     <!-- cache definitions start here -->
     <cache uses-template="ttl-3600-heap-5000" alias="policyCache"/>
     <cache uses-template="ttl-3600-heap-5000" alias="backendFilterCache"/>
@@ -18,6 +20,17 @@
     <cache uses-template="ttl-3600-heap-5000" alias="tlsGenericCache"/>
     <cache uses-template="ttl-3600-heap-5000" alias="certValidationByAlias"/>
     <cache uses-template="ttl-3600-heap-5000" alias="crlByCert"/>
+    <cache alias="crlByUrl">        <!-- Note that, while a CRL is cached, any certificates that were revoked since it was cached would still be accepted -->
+        <expiry>
+            <ttl>300</ttl>
+        </expiry>
+        <resources>
+            <heap unit="MB">10</heap>
+            <offheap unit="MB">100</offheap>
+            <disk unit="GB">10</disk>
+        </resources>
+    </cache>
+
     <cache uses-template="ttl-3600-heap-5000" alias="ocspByCert"/>
     <cache uses-template="ttl-3600-heap-5000" alias="dispatchClient"/>
     <cache uses-template="ttl-3600-heap-5000" alias="auditTarget"/>

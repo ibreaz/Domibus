@@ -18,7 +18,7 @@
         </expiry>
         <resources>
             <heap unit="MB">10</heap>
-            <offheap unit="MB">15</offheap>
+            <offheap unit="MB">100</offheap>
             <disk unit="GB">10</disk>
         </resources>
     </cache>

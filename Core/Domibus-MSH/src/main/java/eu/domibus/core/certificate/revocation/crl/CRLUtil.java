@@ -108,13 +108,11 @@ public class CRLUtil {
     public X509CRL downloadCRL(String crlURL, boolean useCache, int offsetCacheDays) throws DomibusCertificateRevocationCheckException {
         if(useCache) {
             return (X509CRL) getCachedOrEvaluate(CRL_BY_URL, crlURL, () -> {
-                synchronized (crlURL) {
-                    X509CRL crl = downloadCRL(crlURL);
-                    Date expiryDate = Optional.ofNullable(crl.getNextUpdate())
-                            .map(nextUpdate -> dateUtil.getDateMinusMinutesFromReference(nextUpdate, TimeUnit.DAYS.toMinutes(offsetCacheDays)))
-                            .orElse(null); // a null expiry Date means the default TTL is being used
-                    return new TimedRevocationResultCacheEntry(crl, expiryDate);
-                }
+                X509CRL crl = downloadCRL(crlURL);
+                Date expiryDate = Optional.ofNullable(crl.getNextUpdate())
+                        .map(nextUpdate -> getExpiryDate(nextUpdate, offsetCacheDays))
+                        .orElse(null); // a null expiry Date means the default TTL is being used
+                return new TimedRevocationResultCacheEntry(crl, expiryDate);
             });
         }
         return downloadCRL(crlURL);

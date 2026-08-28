@@ -63,13 +63,8 @@ public class CRLRevocationCheckStrategy extends AbstractCertificateRevocationChe
             LOG.debug("CRL by certificate cache is [{}]", useCache ? "enabled" : "disabled");
         }
         if(useCache) {
-            final String cacheKey = getCertificateKey(cert);
-            return (Boolean) crlUtil.getCachedOrEvaluate(CRL_BY_CERT, cacheKey,
-                    () -> {
-                        synchronized (cacheKey) {
-                            return new TimedRevocationResultCacheEntry(isCertificateRevokedInternal(cert));
-                        }
-                    });
+            return (Boolean) crlUtil.getCachedOrEvaluate(CRL_BY_CERT, getCertificateKey(cert),
+                    () -> new TimedRevocationResultCacheEntry(isCertificateRevokedInternal(cert)));
         }
 
         return isCertificateRevokedInternal(cert);
@@ -105,7 +100,7 @@ public class CRLRevocationCheckStrategy extends AbstractCertificateRevocationChe
 
     protected boolean isCertificateRevoked(X509Certificate cert, String crlDistributionPointURL) {
         boolean useCache = BooleanUtils.isTrue(domibusPropertyProvider.getBooleanProperty(DOMIBUS_CRL_BY_URL_CACHE_ENABLED));
-        int offsetCacheDays = domibusPropertyProvider.getIntegerProperty(DOMIBUS_CRL_BY_URL_CACHE_ENABLED);
+        int offsetCacheDays = domibusPropertyProvider.getIntegerProperty(DOMIBUS_CRL_BY_URL_CACHE_OFFSET_DAYS);
 
         LOG.debug("CRL by url cache is [{}]", useCache ? "enabled" : "disabled");
         X509CRL crl = crlUtil.downloadCRL(crlDistributionPointURL, useCache, offsetCacheDays);

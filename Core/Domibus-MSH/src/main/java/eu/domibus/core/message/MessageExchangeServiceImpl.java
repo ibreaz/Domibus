@@ -71,6 +71,9 @@ public class MessageExchangeServiceImpl implements MessageExchangeService {
     @Autowired
     UserMessageDao userMessageDao;
 
+    @Autowired
+    UserMessageLogDao userMessageLogDao;
+
     @SuppressWarnings("SpringJavaInjectionPointsAutowiringInspection")
     @Autowired
     @Qualifier(PULL_MESSAGE_QUEUE)
@@ -163,8 +166,17 @@ public class MessageExchangeServiceImpl implements MessageExchangeService {
      * {@inheritDoc}
      */
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public MessageStatusEntity retrieveMessageRestoreStatus(final String messageId, MSHRole role) {
+        // try to find the original processing type:
+        UserMessageLog userMessageLog = userMessageLogDao.findByMessageId(messageId, role);
+        if (userMessageLog != null && userMessageLog.getProcessingType() != null) {
+            MessageStatus messageStatusAfterRestore = userMessageLog.getProcessingType() == eu.domibus.api.model.ProcessingType.PULL ? MessageStatus.READY_TO_PULL : MessageStatus.SEND_ENQUEUED;
+            LOG.debug("Message status after restore will be [{}] for message [{}] with processing type [{}]", messageStatusAfterRestore, messageId, userMessageLog.getProcessingType());
+            return messageStatusDao.findOrCreate(messageStatusAfterRestore);
+        }
+
+        LOG.warn("Processing type not found for message id [{}] with role [{}]; determining processing type from PMode again", messageId, role);
         final UserMessage userMessage = userMessageDao.findByMessageId(messageId, role);
         try {
             if (forcePullOnMpc(userMessage)) {
@@ -414,7 +426,7 @@ public class MessageExchangeServiceImpl implements MessageExchangeService {
      * Saving the raw xml message in the case of the pull is occurring on the last outgoing interceptor in order
      * to have all the cxf message modification saved (reliability check.) Unfortunately this saving is not done in the
      * same transaction.
-     *  @param rawXml    the soap envelope
+     * @param rawXml    the soap envelope
      * @param messageId the user message
      * @param mshRole
      */

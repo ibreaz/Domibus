@@ -9,6 +9,7 @@ import eu.domibus.api.pki.DomibusCertificateException;
 import eu.domibus.api.pmode.PModeConstants;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.common.ErrorCode;
+import eu.domibus.common.model.configuration.Party;
 import eu.domibus.core.certificate.CertificateExchangeType;
 import eu.domibus.core.crypto.Wss4JMultiDomainCryptoProvider;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
@@ -17,6 +18,7 @@ import eu.domibus.core.ebms3.receiver.token.TokenReference;
 import eu.domibus.core.ebms3.receiver.token.TokenReferenceExtractor;
 import eu.domibus.core.ebms3.sender.client.MSHDispatcher;
 import eu.domibus.core.message.MessageExchangeConfiguration;
+import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.codec.binary.Base64;
@@ -66,6 +68,7 @@ import java.util.List;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static eu.domibus.core.crypto.spi.AbstractCryptoServiceSpi.KEYSTORE_PERSISTENCE_TYPE_PKCS11;
+import static org.apache.wss4j.common.ConfigurationConstants.SIG_SUBJECT_CERT_CONSTRAINTS;
 
 /**
  * Intercepts a message to verify the sender certificate is valid and not revoked
@@ -102,6 +105,9 @@ public class TrustSenderInterceptor extends WSS4JInInterceptor {
 
     @Autowired
     private TokenReferenceExtractor tokenReferenceExtractor;
+
+    @Autowired
+    protected PModeProvider pModeProvider;
 
 
     public TrustSenderInterceptor() {
@@ -158,7 +164,7 @@ public class TrustSenderInterceptor extends WSS4JInInterceptor {
         }
 
         //set the regex validation for the leaf certificate in case dynamic receiver is used
-        setDynamicReceiverCertSubjectExpression(message);
+        setDynamicReceiverCertSubjectExpression(message, messageTypeIn, senderPartyName);
 
         LOG.debug("Validating sender certificate for party [{}]", senderPartyName);
         List<? extends Certificate> certificateChain = getSenderCertificateChain(message);
@@ -177,16 +183,44 @@ public class TrustSenderInterceptor extends WSS4JInInterceptor {
      * When this property is not empty Domibus will verify before receiving a message using dynamic discovery receiver, that the subject of the sender's certificate matches the regular expression when only issuer chain is added to truststore
      * A string separated comma(,) of regular expressions which will be applied to the subject DN of the certificate used for signature validation, after trust verification of the certificate chain associated with the certificate.
      */
-    protected void setDynamicReceiverCertSubjectExpression(SoapMessage message) {
+    protected void setDynamicReceiverCertSubjectExpression(SoapMessage message, MessageType messageTypeIn, String senderPartyName) {
         final String propertyName = DOMIBUS_SENDER_TRUST_DYNAMIC_RECEIVER_VALIDATION_EXPRESSION;
         String dynamicReceiverCertSubjectExpression = domibusPropertyProvider.getProperty(propertyName);
         if (StringUtils.isBlank(dynamicReceiverCertSubjectExpression)) {
             LOG.debug("[{}] is empty, verification is disabled.", propertyName);
             return;
         }
+        if (!MessageType.USER_MESSAGE.equals(messageTypeIn)) {
+            LOG.debug("Only a user message received by the MSH endpoint can come from a dynamic receiver, [{}] is not applied.", propertyName);
+            return;
+        }
+        if (BooleanUtils.isFalse(domibusPropertyProvider.getBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY))) {
+            LOG.debug("Dynamic discovery is not enabled, [{}] is not applied.", propertyName);
+            return;
+        }
+        if (!isDynamicSenderParty(senderPartyName)) {
+            LOG.debug("Sender party [{}] was not discovered dynamically, [{}] is not applied.", senderPartyName, propertyName);
+            return;
+        }
         LOG.debug("Setting value for property [{}] to [{}]", propertyName, dynamicReceiverCertSubjectExpression);
 
-        message.put("sigSubjectCertConstraints", dynamicReceiverCertSubjectExpression);
+        message.put(SIG_SUBJECT_CERT_CONSTRAINTS, dynamicReceiverCertSubjectExpression);
+    }
+
+    /**
+     * The sender party is flagged as dynamic when it was added or updated by the dynamic discovery process.
+     */
+    protected boolean isDynamicSenderParty(String senderPartyName) {
+        if (StringUtils.isBlank(senderPartyName)) {
+            LOG.debug("No sender party name available");        // eg. on pull requests
+            return false;
+        }
+        final Party senderParty = pModeProvider.getPartyByName(senderPartyName);
+        if (senderParty == null) {
+            LOG.warn("Sender party [{}] comes from the PMode key but was not found in the PMode", senderPartyName);
+            return false;
+        }
+        return senderParty.isDynamic();
     }
 
     protected String getCertificateAlias(Certificate leafCertificate) throws CertificateException {

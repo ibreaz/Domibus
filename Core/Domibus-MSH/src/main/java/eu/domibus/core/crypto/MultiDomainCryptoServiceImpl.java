@@ -3,10 +3,11 @@ package eu.domibus.core.crypto;
 import eu.domibus.api.cache.DomibusLocalCacheService;
 import eu.domibus.api.crypto.DomibusCryptoType;
 import eu.domibus.api.multitenancy.Domain;
+import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.pki.*;
 import eu.domibus.api.pmode.ValidationIssue;
-import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.security.StoreEntry;
 import eu.domibus.core.cache.DomibusCacheKey;
 import eu.domibus.core.cache.DomibusCacheService;
 import eu.domibus.core.certificate.CertificateHelper;
@@ -57,10 +58,11 @@ public class MultiDomainCryptoServiceImpl implements MultiDomainCryptoService {
 
     protected final DomainService domainService;
 
-    private final KeystorePersistenceService keystorePersistenceService;
+    private final DomainContextProvider domainContextProvider;
 
     private final ObjectProvider<DomibusCryptoType> domibusCryptoTypes;
 
+    // TODO IB double check this
     private final DomibusCacheService domibusCacheService;
 
     public MultiDomainCryptoServiceImpl(DomainCryptoServiceFactory domainCryptoServiceFactory,
@@ -68,7 +70,7 @@ public class MultiDomainCryptoServiceImpl implements MultiDomainCryptoService {
                                         CertificateHelper certificateHelper,
                                         CertificateService certificateService,
                                         DomainService domainService,
-                                        KeystorePersistenceService keystorePersistenceService,
+                                        DomainContextProvider domainContextProvider,
                                         ObjectProvider<DomibusCryptoType> domibusCryptoTypes,
                                         DomibusCacheService domibusCacheService) {
         this.domainCryptoServiceFactory = domainCryptoServiceFactory;
@@ -76,7 +78,7 @@ public class MultiDomainCryptoServiceImpl implements MultiDomainCryptoService {
         this.certificateHelper = certificateHelper;
         this.certificateService = certificateService;
         this.domainService = domainService;
-        this.keystorePersistenceService = keystorePersistenceService;
+        this.domainContextProvider = domainContextProvider;
         this.domibusCryptoTypes = domibusCryptoTypes;
         this.domibusCacheService = domibusCacheService;
     }
@@ -163,7 +165,12 @@ public class MultiDomainCryptoServiceImpl implements MultiDomainCryptoService {
 
     @Override
     public String getTrustStoreFileExtension() {
-        return certificateHelper.getStoreFileExtension(keystorePersistenceService.getTrustStorePersistenceInfo().getType());
+        return certificateHelper.getStoreFileExtension(getTrustStorePersistenceInfo(domainContextProvider.getCurrentDomain()).getType());
+    }
+
+    @Override
+    public String getKeyStoreFileExtension() {
+        return certificateHelper.getStoreFileExtension(getKeyStorePersistenceInfo(domainContextProvider.getCurrentDomain()).getType());
     }
 
     @Override
@@ -211,15 +218,15 @@ public class MultiDomainCryptoServiceImpl implements MultiDomainCryptoService {
     }
 
     @Override
-    public boolean addCertificate(Domain domain, X509Certificate certificate, String alias, boolean overwrite) {
+    public boolean addCertificateToTrustStore(Domain domain, X509Certificate certificate, String alias, boolean overwrite) {
         final DomainCryptoService domainCertificateProvider = getDomainCertificateProvider(domain);
-        return domainCertificateProvider.addCertificate(certificate, alias, overwrite);
+        return domainCertificateProvider.addCertificateToTrustStore(certificate, alias, overwrite);
     }
 
     @Override
-    public void addCertificate(Domain domain, List<CertificateEntry> certificates, boolean overwrite) {
+    public void addCertificatesToTrustStore(Domain domain, List<CertificateEntry> certificates, boolean overwrite) {
         final DomainCryptoService domainCertificateProvider = getDomainCertificateProvider(domain);
-        domainCertificateProvider.addCertificate(certificates, overwrite);
+        domainCertificateProvider.addCertificatesToTrustStore(certificates, overwrite);
     }
 
     @Override
@@ -229,19 +236,31 @@ public class MultiDomainCryptoServiceImpl implements MultiDomainCryptoService {
     }
 
     @Override
-    public boolean removeCertificate(Domain domain, String alias) {
+    public boolean removeCertificateFromTrustStore(Domain domain, String alias) {
         final DomainCryptoService domainCertificateProvider = getDomainCertificateProvider(domain);
-        return domainCertificateProvider.removeCertificate(alias);
+        return domainCertificateProvider.removeCertificateFromTrustStore(alias);
     }
 
     @Override
-    public void removeCertificate(Domain domain, List<String> aliases) {
+    public void removeCertificatesFromTrustStore(Domain domain, List<String> aliases) {
         final DomainCryptoService domainCertificateProvider = getDomainCertificateProvider(domain);
-        domainCertificateProvider.removeCertificate(aliases);
+        domainCertificateProvider.removeCertificatesFromTrustStore(aliases);
     }
 
     @Override
-    public void reset(Domain domain) {
+    public boolean addCertificateToKeyStore(Domain domain, X509Certificate certificate, String alias, boolean overwrite) {
+        final DomainCryptoService domainCertificateProvider = getDomainCertificateProvider(domain);
+        return domainCertificateProvider.addCertificateToKeyStore(certificate, alias, overwrite);
+    }
+
+    @Override
+    public boolean removeCertificateFromKeyStore(Domain domain, String alias) {
+        final DomainCryptoService domainCertificateProvider = getDomainCertificateProvider(domain);
+        return domainCertificateProvider.removeCertificateFromKeyStore(alias);
+    }
+
+    @Override
+    public void resetStores(Domain domain) {
         final DomainCryptoService domainCertificateProvider = getDomainCertificateProvider(domain);
         domainCertificateProvider.resetStores();
     }
@@ -253,7 +272,7 @@ public class MultiDomainCryptoServiceImpl implements MultiDomainCryptoService {
     }
 
     @Override
-    public List<TrustStoreEntry> getKeyStoreEntries(Domain domain) {
+    public List<StoreEntry> getKeyStoreEntries(Domain domain) {
         final DomainCryptoService domainCertificateProvider = getDomainCertificateProvider(domain);
         return domainCertificateProvider.getKeyStoreEntries();
     }
@@ -271,7 +290,7 @@ public class MultiDomainCryptoServiceImpl implements MultiDomainCryptoService {
     }
 
     @Override
-    public List<TrustStoreEntry> getTrustStoreEntries(Domain domain) {
+    public List<StoreEntry> getTrustStoreEntries(Domain domain) {
         final DomainCryptoService domainCertificateProvider = getDomainCertificateProvider(domain);
         return domainCertificateProvider.getTrustStoreEntries();
     }
@@ -280,6 +299,12 @@ public class MultiDomainCryptoServiceImpl implements MultiDomainCryptoService {
     public KeyStoreContentInfo getTrustStoreContent(Domain domain) {
         final DomainCryptoService domainCertificateProvider = getDomainCertificateProvider(domain);
         return domainCertificateProvider.getTrustStoreContent();
+    }
+
+    @Override
+    public KeystorePersistenceInfo getTrustStorePersistenceInfo(Domain domain) {
+        final DomainCryptoService domainCertificateProvider = getDomainCertificateProvider(domain);
+        return domainCertificateProvider.getTrustStorePersistenceInfo();
     }
 
     @Override

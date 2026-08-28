@@ -1,11 +1,11 @@
 package eu.domibus.core.converter;
 
 import eu.domibus.api.party.Party;
-import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.security.StoreEntry;
 import eu.domibus.common.model.configuration.Process;
 import eu.domibus.core.party.PartyResponseRo;
 import eu.domibus.core.party.ProcessRo;
-import eu.domibus.web.rest.ro.TrustStoreRO;
+import eu.domibus.web.rest.ro.StoreEntryRO;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -70,10 +70,10 @@ public class PartyCoreMapperTest extends AbstractMapperTest {
     }
 
     @Test
-    public void testTrustStore() {
-        TrustStoreEntry toConvert = (TrustStoreEntry) objectService.createInstance(TrustStoreEntry.class);
-        final TrustStoreRO converted = partyCoreMapper.trustStoreEntryToTrustStoreRO(toConvert);
-        final TrustStoreEntry convertedBack = partyCoreMapper.trustStoreROToTrustStoreEntry(converted);
+    public void testStoreEntry() {
+        StoreEntry toConvert = (StoreEntry) objectService.createInstance(StoreEntry.class);
+        final StoreEntryRO converted = partyCoreMapper.storeEntryToStoreEntryRO(toConvert);
+        final StoreEntry convertedBack = partyCoreMapper.storeEntryROToStoreEntry(converted);
         objectService.assertObjects(convertedBack, toConvert);
     }
 

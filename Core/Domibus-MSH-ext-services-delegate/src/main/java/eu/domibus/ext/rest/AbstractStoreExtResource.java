@@ -13,7 +13,7 @@ import eu.domibus.ext.domain.CertificatePurposeDTO;
 import eu.domibus.ext.domain.DomainDTO;
 import eu.domibus.ext.domain.ErrorDTO;
 import eu.domibus.ext.domain.KeyStoreContentInfoDTO;
-import eu.domibus.ext.domain.TrustStoreDTO;
+import eu.domibus.ext.domain.StoreEntryDTO;
 import eu.domibus.ext.exceptions.CryptoExtException;
 import eu.domibus.ext.rest.error.ExtExceptionHelper;
 import eu.domibus.ext.services.DomainContextExtService;
@@ -29,14 +29,14 @@ import org.springframework.web.multipart.MultipartFile;
 import java.time.LocalDateTime;
 import java.util.List;
 
-public abstract class AbstractTruststoreExtResource {
+public abstract class AbstractStoreExtResource {
 
-    protected interface TruststoreOps {
-        KeyStoreContentInfoDTO downloadTruststoreContent();
+    protected interface StoreOps {
+        KeyStoreContentInfoDTO downloadStoreContent();
 
-        List<TrustStoreDTO> getTrustStoreEntries();
+        List<StoreEntryDTO> getStoreEntries();
 
-        void uploadTruststoreFile(KeyStoreContentInfoDTO contentInfo);
+        void uploadStoreFile(KeyStoreContentInfoDTO contentInfo);
 
         void addCertificate(byte[] fileContent, String alias);
 
@@ -46,7 +46,7 @@ public abstract class AbstractTruststoreExtResource {
     }
 
     @SuppressWarnings("squid:S2068")
-    protected static final String ERROR_MESSAGE_EMPTY_TRUSTSTORE_PASSWORD = "Failed to upload the truststoreFile file since its password was empty.";
+    protected static final String ERROR_MESSAGE_EMPTY_STORE_PASSWORD = "Failed to upload the store file since its password was empty.";
 
     protected final ExtExceptionHelper extExceptionHelper;
     protected final MultiPartFileUtil multiPartFileUtil;
@@ -57,14 +57,14 @@ public abstract class AbstractTruststoreExtResource {
     protected final DomainContextProvider domainContextProvider;
     protected final SecurityProfileService securityProfileService;
 
-    protected AbstractTruststoreExtResource(ExtExceptionHelper extExceptionHelper,
-                                            MultiPartFileUtil multiPartFileUtil,
-                                            DomainContextExtService domainContextExtService,
-                                            DomibusPropertyExtService domibusPropertyExtService,
-                                            SecurityProfileProvider securityProfileProvider,
-                                            DomibusExtMapper domibusExtMapper,
-                                            DomainContextProvider domainContextProvider,
-                                            SecurityProfileService securityProfileService) {
+    protected AbstractStoreExtResource(ExtExceptionHelper extExceptionHelper,
+                                       MultiPartFileUtil multiPartFileUtil,
+                                       DomainContextExtService domainContextExtService,
+                                       DomibusPropertyExtService domibusPropertyExtService,
+                                       SecurityProfileProvider securityProfileProvider,
+                                       DomibusExtMapper domibusExtMapper,
+                                       DomainContextProvider domainContextProvider,
+                                       SecurityProfileService securityProfileService) {
         this.extExceptionHelper = extExceptionHelper;
         this.multiPartFileUtil = multiPartFileUtil;
         this.domainContextExtService = domainContextExtService;
@@ -76,15 +76,15 @@ public abstract class AbstractTruststoreExtResource {
     }
 
     @ExceptionHandler(CryptoExtException.class)
-    protected ResponseEntity<ErrorDTO> handleTrustStoreExtException(CryptoExtException e) {
+    protected ResponseEntity<ErrorDTO> handleStoreExtException(CryptoExtException e) {
         return extExceptionHelper.handleExtException(e);
     }
 
-    protected ResponseEntity<ByteArrayResource> downloadTrustStore() {
+    protected ResponseEntity<ByteArrayResource> downloadStore() {
         KeyStoreContentInfoDTO info;
         byte[] content;
         try {
-            info = getTruststoreOps().downloadTruststoreContent();
+            info = getStoreOps().downloadStoreContent();
             content = info.getContent();
         } catch (Exception exception) {
             throw new CryptoExtException(getDownloadErrorMessage(), exception);
@@ -100,18 +100,18 @@ public abstract class AbstractTruststoreExtResource {
                 .body(new ByteArrayResource(content));
     }
 
-    protected List<TrustStoreDTO> getTruststoreEntries() {
-        return getTruststoreOps().getTrustStoreEntries();
+    protected List<StoreEntryDTO> getStoreEntries() {
+        return getStoreOps().getStoreEntries();
     }
 
-    protected String uploadTruststoreFile(MultipartFile truststoreFile, String password) {
+    protected String uploadStoreFile(MultipartFile storeFile, String password) {
         if (StringUtils.isBlank(password)) {
-            throw new RequestValidationException(ERROR_MESSAGE_EMPTY_TRUSTSTORE_PASSWORD);
+            throw new RequestValidationException(ERROR_MESSAGE_EMPTY_STORE_PASSWORD);
         }
 
-        byte[] truststoreFileContent = multiPartFileUtil.validateAndGetFileContent(truststoreFile);
-        KeyStoreContentInfoDTO contentInfo = new KeyStoreContentInfoDTO(getStoreName(), truststoreFileContent, truststoreFile.getOriginalFilename(), password);
-        getTruststoreOps().uploadTruststoreFile(contentInfo);
+        byte[] storeFileContent = multiPartFileUtil.validateAndGetFileContent(storeFile);
+        KeyStoreContentInfoDTO contentInfo = new KeyStoreContentInfoDTO(getStoreName(), storeFileContent, storeFile.getOriginalFilename(), password);
+        getStoreOps().uploadStoreFile(contentInfo);
 
         return getUploadSuccessMessage();
     }
@@ -132,7 +132,7 @@ public abstract class AbstractTruststoreExtResource {
         }
 
         byte[] fileContent = multiPartFileUtil.validateAndGetFileContent(certificateFile);
-    getTruststoreOps().addCertificate(fileContent, alias);
+        getStoreOps().addCertificate(fileContent, alias);
         return getAddCertificateSuccessMessage(alias);
     }
 
@@ -146,7 +146,7 @@ public abstract class AbstractTruststoreExtResource {
     }
 
     protected String removeCertificateByAlias(String alias) {
-        getTruststoreOps().removeCertificate(alias);
+        getStoreOps().removeCertificate(alias);
         return getRemoveCertificateSuccessMessage(alias);
     }
 
@@ -158,11 +158,11 @@ public abstract class AbstractTruststoreExtResource {
         }
         fileName = fileName + "_"
                 + LocalDateTime.now().format(DateUtil.DEFAULT_FORMATTER)
-                + "." + getTruststoreOps().getStoreFileExtension();
+                + "." + getStoreOps().getStoreFileExtension();
         return fileName;
     }
 
-    protected abstract TruststoreOps getTruststoreOps();
+    protected abstract StoreOps getStoreOps();
 
     protected abstract String getDownloadErrorMessage();
 

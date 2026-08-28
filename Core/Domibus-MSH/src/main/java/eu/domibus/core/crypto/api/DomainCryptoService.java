@@ -5,7 +5,7 @@ import eu.domibus.api.pki.DomibusCertificateException;
 import eu.domibus.api.pki.KeyStoreContentInfo;
 import eu.domibus.api.pki.KeystorePersistenceInfo;
 import eu.domibus.api.pmode.ValidationIssue;
-import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.security.StoreEntry;
 import eu.domibus.ext.domain.ValidationIssueDTO;
 import org.apache.wss4j.common.crypto.Crypto;
 import org.apache.wss4j.common.crypto.CryptoType;
@@ -61,25 +61,31 @@ public interface DomainCryptoService {
 
     boolean isCertificateChainValid(String alias) throws DomibusCertificateException;
 
-    boolean addCertificate(X509Certificate certificate, String alias, boolean overwrite);
+    boolean addCertificateToTrustStore(X509Certificate certificate, String alias, boolean overwrite);
 
-    void addCertificate(List<CertificateEntry> certificates, boolean overwrite);
+    void addCertificatesToTrustStore(List<CertificateEntry> certificates, boolean overwrite);
 
     X509Certificate getCertificateFromTrustStore(String alias) throws KeyStoreException;
 
-    boolean removeCertificate(String alias);
+    boolean removeCertificateFromTrustStore(String alias);
 
-    void removeCertificate(List<String> aliases);
+    void removeCertificatesFromTrustStore(List<String> aliases);
 
-    List<TrustStoreEntry> getKeyStoreEntries();
+    boolean addCertificateToKeyStore(X509Certificate certificate, String alias, boolean overwrite);
+
+    boolean removeCertificateFromKeyStore(String alias);
+
+    List<StoreEntry> getKeyStoreEntries();
 
     KeyStoreContentInfo getKeyStoreContent();
 
     KeystorePersistenceInfo getKeyStorePersistenceInfo();
 
-    List<TrustStoreEntry> getTrustStoreEntries();
+    List<StoreEntry> getTrustStoreEntries();
 
     KeyStoreContentInfo getTrustStoreContent();
+
+    KeystorePersistenceInfo getTrustStorePersistenceInfo();
 
     List<ValidationIssue> replaceKeyStore(KeyStoreContentInfo storeInfo);
 

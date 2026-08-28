@@ -10,7 +10,7 @@ import eu.domibus.api.pmode.ValidationIssue;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.api.security.SecurityProfileConfiguration;
-import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.security.StoreEntry;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.core.converter.DomibusCoreMapper;
 import eu.domibus.core.crypto.api.DomainCryptoService;
@@ -263,20 +263,20 @@ public class DomainCryptoServiceImpl implements DomainCryptoService {
     }
 
     @Override
-    public boolean addCertificate(X509Certificate certificate, String alias, boolean overwrite) {
-        return iamProvider.addCertificate(certificate, alias, overwrite);
+    public boolean addCertificateToTrustStore(X509Certificate certificate, String alias, boolean overwrite) {
+        return iamProvider.addCertificateToTrustStore(certificate, alias, overwrite);
     }
 
     @Override
-    public void addCertificate(List<CertificateEntry> certificates, boolean overwrite) {
+    public void addCertificatesToTrustStore(List<CertificateEntry> certificates, boolean overwrite) {
         List<CertificateEntrySpi> list = certificates.stream()
                 .map(c -> new CertificateEntrySpi(c.getAlias(), c.getCertificate()))
                 .collect(Collectors.toList());
-        iamProvider.addCertificate(list, overwrite);
+        iamProvider.addCertificatesToTrustStore(list, overwrite);
     }
 
     @Override
-    public List<TrustStoreEntry> getKeyStoreEntries() {
+    public List<StoreEntry> getKeyStoreEntries() {
         KeyStore store = iamProvider.getKeyStore();
         return certificateService.getStoreEntries(store);
     }
@@ -294,7 +294,7 @@ public class DomainCryptoServiceImpl implements DomainCryptoService {
     }
 
     @Override
-    public List<TrustStoreEntry> getTrustStoreEntries() {
+    public List<StoreEntry> getTrustStoreEntries() {
         KeyStore store = iamProvider.getTrustStore();
         return certificateService.getStoreEntries(store);
     }
@@ -307,13 +307,28 @@ public class DomainCryptoServiceImpl implements DomainCryptoService {
     }
 
     @Override
-    public boolean removeCertificate(String alias) {
-        return iamProvider.removeCertificate(alias);
+    public KeystorePersistenceInfo getTrustStorePersistenceInfo() {
+        return keystorePersistenceService.getTrustStorePersistenceInfo();
     }
 
     @Override
-    public void removeCertificate(List<String> aliases) {
-        iamProvider.removeCertificate(aliases);
+    public boolean removeCertificateFromTrustStore(String alias) {
+        return iamProvider.removeCertificateFromTrustStore(alias);
+    }
+
+    @Override
+    public void removeCertificatesFromTrustStore(List<String> aliases) {
+        iamProvider.removeCertificatesFromTrustStore(aliases);
+    }
+
+    @Override
+    public boolean addCertificateToKeyStore(X509Certificate certificate, String alias, boolean overwrite) {
+        return iamProvider.addCertificateToKeyStore(certificate, alias, overwrite);
+    }
+
+    @Override
+    public boolean removeCertificateFromKeyStore(String alias) {
+        return iamProvider.removeCertificateFromKeyStore(alias);
     }
 
     protected void setDomainCryptoServiceSpiList(List<DomainCryptoServiceSpi> domainCryptoServiceSpiList) {

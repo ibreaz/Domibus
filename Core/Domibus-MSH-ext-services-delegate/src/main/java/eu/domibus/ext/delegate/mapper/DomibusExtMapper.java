@@ -18,7 +18,7 @@ import eu.domibus.api.process.Process;
 import eu.domibus.api.security.CertificatePurpose;
 import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.api.security.SecurityProfileConfiguration;
-import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.security.StoreEntry;
 import eu.domibus.api.user.plugin.AuthenticationEntity;
 import eu.domibus.ext.domain.*;
 import eu.domibus.ext.domain.diagnostics.AlertsCountsDTO;
@@ -99,11 +99,11 @@ public interface DomibusExtMapper {
     @Mapping(target = "certificateContent", ignore = true)
     PartyDTO partyToPartyDTO(Party party);
 
-    TrustStoreEntry trustStoreDTOToTrustStoreEntry(TrustStoreDTO  trustStoreDTO);
+    StoreEntry storeEntryDTOToStoreEntry(StoreEntryDTO storeEntryDTO);
 
-    TrustStoreDTO trustStoreEntryToTrustStoreDTO(TrustStoreEntry trustStoreEntry);
+    StoreEntryDTO storeEntryToStoreEntryDTO(StoreEntry storeEntry);
 
-    List<TrustStoreDTO> trustStoreEntriesToTrustStoresDTO(List<TrustStoreEntry> trustStoreEntries);
+    List<StoreEntryDTO> storeEntriesToStoreEntriesDTO(List<StoreEntry> storeEntries);
 
     List<PartyDTO> partiesToPartiesDTO(List<Party> parties);
 

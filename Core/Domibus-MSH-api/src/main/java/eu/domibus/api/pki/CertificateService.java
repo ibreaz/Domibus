@@ -2,7 +2,7 @@ package eu.domibus.api.pki;
 
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.pmode.ValidationIssue;
-import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.security.StoreEntry;
 
 import javax.naming.InvalidNameException;
 import java.security.KeyStore;
@@ -76,7 +76,7 @@ public interface CertificateService {
      * @return a certificate entry
      * @throws KeyStoreException if the trust store was not initialized
      */
-    TrustStoreEntry createTrustStoreEntry(X509Certificate cert, String alias) throws KeyStoreException;
+    StoreEntry createStoreEntry(X509Certificate cert, String alias) throws KeyStoreException;
 
     /**
      * Given a list of certificates, returns a string containing the certificates in a 64 base encoded format and
@@ -120,7 +120,7 @@ public interface CertificateService {
      * @return a certificate entry
      * @throws CertificateException if the base64 string cannot be converted to a certificate entry
      */
-    TrustStoreEntry convertCertificateContent(String certificateContent);
+    StoreEntry convertCertificateContent(String certificateContent);
 
     boolean replaceStore(KeyStoreContentInfo storeInfo, KeystorePersistenceInfo persistenceInfo, boolean checkEqual);
 
@@ -134,9 +134,9 @@ public interface CertificateService {
      * @param store the store
      * @return the list of certificates and their names
      */
-    List<TrustStoreEntry> getStoreEntries(KeyStore store);
+    List<StoreEntry> getStoreEntries(KeyStore store);
 
-    List<TrustStoreEntry> getStoreEntries(KeystorePersistenceInfo keystorePersistenceInfo);
+    List<StoreEntry> getStoreEntries(KeystorePersistenceInfo keystorePersistenceInfo);
 
     /**
      * Adds the specified certificate to the truststore pointed by the parameters

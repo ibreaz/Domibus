@@ -138,8 +138,7 @@ public class UnsentMessageSanitizingWorkerTest {
 
     @Test
     public void testSanitize_DateTimeException() {
-
-        when(dateUtil.getDateMinutesAgo(anyInt())).thenThrow(new DomibusDateTimeException(""));
+        when(dateUtil.getDateMinutesAgo(anyLong())).thenThrow(new DomibusDateTimeException(""));
 
         unsentMessageSanitizingWorker.sanitize(() -> false);
         verify(tsidUtil, never()).createMaxEntityId(anyInt());

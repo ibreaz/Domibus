@@ -662,6 +662,7 @@ public class CorePropertyMetadataManagerImpl implements DomibusPropertyMetadataM
                 DomibusPropertyMetadata.getGlobalProperty(DOMIBUS_CERTIFICATE_CRL_EXCLUDED_PROTOCOLS, Type.COMMA_SEPARATED_LIST),
                 DomibusPropertyMetadata.getGlobalProperty(DOMIBUS_CACHE_LOCATION),
                 new DomibusPropertyMetadata(DOMIBUS_CRL_BY_URL_CACHE_ENABLED, Type.BOOLEAN, Usage.DOMAIN, true),
+                new DomibusPropertyMetadata(DOMIBUS_CRL_BY_URL_CACHE_OFFSET_DAYS, Type.NUMERIC, Usage.DOMAIN, true),
                 new DomibusPropertyMetadata(DOMIBUS_CRL_BY_CERT_CACHE_ENABLED, Type.BOOLEAN, Usage.DOMAIN, true),
                 new DomibusPropertyMetadata(DOMIBUS_OCSP_BY_CERT_CACHE_ENABLED, Type.BOOLEAN, Usage.DOMAIN, true),
                 new DomibusPropertyMetadata(DOMIBUS_CERT_REVOCATION_CHECK_STRATEGIES, Type.COMMA_SEPARATED_LIST, Usage.DOMAIN, true),

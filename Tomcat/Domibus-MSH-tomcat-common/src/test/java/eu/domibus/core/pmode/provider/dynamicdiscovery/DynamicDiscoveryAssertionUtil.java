@@ -2,7 +2,7 @@ package eu.domibus.core.pmode.provider.dynamicdiscovery;
 
 import eu.domibus.api.dynamicdyscovery.DynamicDiscoveryLookupEntity;
 import eu.domibus.api.pki.MultiDomainCryptoService;
-import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.security.StoreEntry;
 import eu.domibus.common.model.configuration.Party;
 import eu.domibus.common.model.configuration.Process;
 import eu.domibus.core.pmode.multitenancy.MultiDomainPModeProvider;
@@ -30,7 +30,7 @@ public class DynamicDiscoveryAssertionUtil {
     MultiDomainPModeProvider multiDomainPModeProvider;
 
     public void verifyNumberOfEntriesInTheTruststore(int expectedTruststoreEntriesAfterLookup) {
-        List<TrustStoreEntry> trustStoreEntries = multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN);
+        List<StoreEntry> trustStoreEntries = multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN);
         assertEquals(expectedTruststoreEntriesAfterLookup, trustStoreEntries.size());
     }
 

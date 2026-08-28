@@ -3,7 +3,7 @@ package eu.domibus.api.crypto;
 import eu.domibus.api.multitenancy.DomainsAware;
 import eu.domibus.api.pki.KeyStoreContentInfo;
 import eu.domibus.api.pki.KeystorePersistenceInfo;
-import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.security.StoreEntry;
 import org.apache.cxf.configuration.jsse.TLSClientParameters;
 
 import java.security.KeyStore;
@@ -34,7 +34,7 @@ public interface TLSMshCertificateManager extends DomainsAware {
      *
      * @return the list of entries
      */
-    List<TrustStoreEntry> getTrustStoreEntries();
+    List<StoreEntry> getTrustStoreEntries();
 
     /**
      * Returns the tls truststore content

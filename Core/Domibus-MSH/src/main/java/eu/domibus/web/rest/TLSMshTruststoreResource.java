@@ -9,14 +9,14 @@ import eu.domibus.api.pki.SecurityProfileProvider;
 import eu.domibus.api.pki.SecurityProfileService;
 import eu.domibus.api.pmode.ValidationIssue;
 import eu.domibus.api.property.DomibusPropertyProvider;
-import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.security.StoreEntry;
 import eu.domibus.api.util.MultiPartFileUtil;
 import eu.domibus.api.validators.SkipWhiteListed;
 import eu.domibus.core.audit.AuditService;
 import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.core.converter.PartyCoreMapper;
 import eu.domibus.web.rest.error.ErrorHandlerService;
-import eu.domibus.web.rest.ro.TrustStoreListRO;
+import eu.domibus.web.rest.ro.StoreListRO;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -34,7 +34,7 @@ import static eu.domibus.api.crypto.TLSMshCertificateManager.TLS_MSH_TRUSTSTORE_
  */
 @RestController
 @RequestMapping(value = "/rest/internal/admin/tlstruststore")
-public class TLSMshTruststoreResource extends TruststoreResourceBase {
+public class TLSMshTruststoreResource extends StoreResourceBase {
 
     private final TLSMshCertificateManager tlsMshCertificateManager;
 
@@ -64,13 +64,13 @@ public class TLSMshTruststoreResource extends TruststoreResourceBase {
 
     @GetMapping(produces = "application/octet-stream")
     public ResponseEntity<ByteArrayResource> downloadTLSTrustStore() {
-        return downloadTruststoreContent();
+        return downloadStoreContent();
     }
 
     @GetMapping(value = {"/entries"})
-    public TrustStoreListRO getTLSTruststoreEntries() {
-        return new TrustStoreListRO()
-                .setTrustStoreList(getTrustStoreEntries());
+    public StoreListRO getTLSTruststoreEntries() {
+        return new StoreListRO()
+                .setStoreEntries(getStoreEntries());
     }
 
     @GetMapping(path = "/entries/csv")
@@ -96,12 +96,12 @@ public class TLSMshTruststoreResource extends TruststoreResourceBase {
     }
 
     @Override
-    protected KeyStoreContentInfo getTrustStoreContent() {
+    protected KeyStoreContentInfo getStoreContent() {
         return tlsMshCertificateManager.getTruststoreContent();
     }
 
     @Override
-    protected List<TrustStoreEntry> doGetStoreEntries() {
+    protected List<StoreEntry> doGetStoreEntries() {
         return tlsMshCertificateManager.getTrustStoreEntries();
     }
 

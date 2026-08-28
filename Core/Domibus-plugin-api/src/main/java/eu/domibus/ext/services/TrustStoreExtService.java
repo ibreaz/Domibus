@@ -1,7 +1,7 @@
 package eu.domibus.ext.services;
 
 import eu.domibus.ext.domain.KeyStoreContentInfoDTO;
-import eu.domibus.ext.domain.TrustStoreDTO;
+import eu.domibus.ext.domain.StoreEntryDTO;
 
 import java.util.List;
 
@@ -23,9 +23,9 @@ public interface TrustStoreExtService {
     /**
      * Returns PMode current file information
      *
-     * @return list of {@code TrustStoreDTO}
+     * @return list of {@code StoreEntryDTO}
      */
-    List<TrustStoreDTO> getTrustStoreEntries();
+    List<StoreEntryDTO> getTrustStoreEntries();
 
     /**
      * Upload a new version of the truststore file

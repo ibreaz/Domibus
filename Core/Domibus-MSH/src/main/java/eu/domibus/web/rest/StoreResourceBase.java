@@ -11,7 +11,7 @@ import eu.domibus.api.pmode.ValidationIssue;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.CertificatePurpose;
 import eu.domibus.api.security.SecurityProfileConfiguration;
-import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.security.StoreEntry;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.api.util.MultiPartFileUtil;
 import eu.domibus.core.audit.AuditService;
@@ -22,7 +22,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.web.rest.error.ErrorHandlerService;
 import eu.domibus.web.rest.ro.ErrorRO;
-import eu.domibus.web.rest.ro.TrustStoreRO;
+import eu.domibus.web.rest.ro.StoreEntryRO;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpStatus;
@@ -42,10 +42,10 @@ import java.util.List;
  * @author Ion Perpegel
  * @since 5.0
  */
-public abstract class TruststoreResourceBase extends BaseResource {
-    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(TruststoreResourceBase.class);
+public abstract class StoreResourceBase extends BaseResource {
+    private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(StoreResourceBase.class);
 
-    public static final String ERROR_MESSAGE_EMPTY_TRUSTSTORE_PASSWORD = "Failed to upload the truststoreFile file since its password was empty."; //NOSONAR
+    public static final String ERROR_MESSAGE_EMPTY_STORE_PASSWORD = "Failed to upload the store file since its password was empty."; //NOSONAR
 
     protected final PartyCoreMapper partyConverter;
 
@@ -67,11 +67,11 @@ public abstract class TruststoreResourceBase extends BaseResource {
 
     protected final SecurityProfileService securityProfileService;
 
-    public TruststoreResourceBase(PartyCoreMapper partyConverter, ErrorHandlerService errorHandlerService,
-                                  MultiPartFileUtil multiPartFileUtil, AuditService auditService,
-                                  DomainContextProvider domainContextProvider, DomibusPropertyProvider domibusPropertyProvider,
-                                  CertificateHelper certificateHelper, KeystorePersistenceService keystorePersistenceService, SecurityProfileProvider securityProfileProvider,
-                                  SecurityProfileService securityProfileService) {
+    public StoreResourceBase(PartyCoreMapper partyConverter, ErrorHandlerService errorHandlerService,
+                             MultiPartFileUtil multiPartFileUtil, AuditService auditService,
+                             DomainContextProvider domainContextProvider, DomibusPropertyProvider domibusPropertyProvider,
+                             CertificateHelper certificateHelper, KeystorePersistenceService keystorePersistenceService, SecurityProfileProvider securityProfileProvider,
+                             SecurityProfileService securityProfileService) {
         this.partyConverter = partyConverter;
         this.errorHandlerService = errorHandlerService;
         this.multiPartFileUtil = multiPartFileUtil;
@@ -97,7 +97,7 @@ public abstract class TruststoreResourceBase extends BaseResource {
         byte[] storeFileContent = multiPartFileUtil.validateAndGetFileContent(storeFile);
 
         if (StringUtils.isBlank(password)) {
-            throw new RequestValidationException(ERROR_MESSAGE_EMPTY_TRUSTSTORE_PASSWORD);
+            throw new RequestValidationException(ERROR_MESSAGE_EMPTY_STORE_PASSWORD);
         }
 
         KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(
@@ -112,8 +112,8 @@ public abstract class TruststoreResourceBase extends BaseResource {
 
     protected abstract List<ValidationIssue> doUploadStore(KeyStoreContentInfo storeInfo);
 
-    protected ResponseEntity<ByteArrayResource> downloadTruststoreContent() {
-        KeyStoreContentInfo storeInfo = getTrustStoreContent();
+    protected ResponseEntity<ByteArrayResource> downloadStoreContent() {
+        KeyStoreContentInfo storeInfo = getStoreContent();
 
         auditService.addKeystoreDownloadedAudit(getStoreName());
 
@@ -128,28 +128,28 @@ public abstract class TruststoreResourceBase extends BaseResource {
                 .body(resource);
     }
 
-    protected abstract KeyStoreContentInfo getTrustStoreContent();
+    protected abstract KeyStoreContentInfo getStoreContent();
 
-    protected List<TrustStoreRO> getTrustStoreEntries() {
-        List<TrustStoreEntry> trustStoreEntries = doGetStoreEntries();
-        return partyConverter.trustStoreEntryListToTrustStoreROList(trustStoreEntries);
+    protected List<StoreEntryRO> getStoreEntries() {
+        List<StoreEntry> storeEntries = doGetStoreEntries();
+        return partyConverter.storeEntryListToStoreEntryROList(storeEntries);
     }
 
-    protected abstract List<TrustStoreEntry> doGetStoreEntries();
+    protected abstract List<StoreEntry> doGetStoreEntries();
 
     protected abstract String getStoreName();
 
     protected ResponseEntity<String> getEntriesAsCSV(String moduleName) {
-        List<TrustStoreRO> entries = Collections.emptyList();
+        List<StoreEntryRO> entries = Collections.emptyList();
         try {
-            entries = getTrustStoreEntries();
+            entries = getStoreEntries();
         } catch (ConfigurationException ex) {
             LOG.error("Could not find [{}]", getStoreName(), ex);
         }
         getCsvService().validateMaxRows(entries.size());
 
         return exportToCSV(entries,
-                TrustStoreRO.class,
+                StoreEntryRO.class,
                 ImmutableMap.of(
                         "ValidFrom".toUpperCase(), "Valid from",
                         "ValidUntil".toUpperCase(), "Valid until"

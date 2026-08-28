@@ -1,7 +1,7 @@
 package eu.domibus.ext.services;
 
 import eu.domibus.ext.domain.KeyStoreContentInfoDTO;
-import eu.domibus.ext.domain.TrustStoreDTO;
+import eu.domibus.ext.domain.StoreEntryDTO;
 
 import java.util.List;
 
@@ -23,9 +23,9 @@ public interface KeyStoreExtService {
     /**
      * Returns the current keystore entries
      *
-     * @return list of {@code TrustStoreDTO}
+     * @return list of {@code StoreEntryDTO}
      */
-    List<TrustStoreDTO> getKeyStoreEntries();
+    List<StoreEntryDTO> getKeyStoreEntries();
 
     /**
      * Upload a new version of the keystore file

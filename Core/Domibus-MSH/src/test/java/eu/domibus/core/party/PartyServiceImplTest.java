@@ -768,7 +768,7 @@ public class PartyServiceImplTest {
 
         // Then
         // Fix ambiguous method call by using anyList() and verify argument contains "removed"
-        verify(multiDomainCertificateProvider, times(1)).removeCertificate(eq(currentDomain), anyList());
+        verify(multiDomainCertificateProvider, times(1)).removeCertificatesFromTrustStore(eq(currentDomain), anyList());
         // Optionally, capture the argument and assert it contains "removed"
     }
 
@@ -785,14 +785,14 @@ public class PartyServiceImplTest {
         when(pModeProvider.getCurrentConfiguration()).thenReturn(configuration);
         when(pModeProvider.serializePModeConfiguration(configuration)).thenReturn(new byte[0]);
         when(pModeProvider.updatePModes(any(byte[].class), startsWith("Updated parties to version of"))).thenReturn(null);
-        doNothing().when(multiDomainCertificateProvider).removeCertificate(eq(currentDomain), anyList());
+        doNothing().when(multiDomainCertificateProvider).removeCertificatesFromTrustStore(eq(currentDomain), anyList());
 
         // When
         partyService.updateParties(Lists.newArrayList(), partyToCertificateMap);
 
         // Then
         verify(certificateService, never()).loadCertificate((String) isNull());
-        verify(multiDomainCertificateProvider, never()).addCertificate(eq(currentDomain), isNull(), anyBoolean());
+        verify(multiDomainCertificateProvider, never()).addCertificatesToTrustStore(eq(currentDomain), isNull(), anyBoolean());
     }
 
     @Test
@@ -813,8 +813,8 @@ public class PartyServiceImplTest {
         partyService.updatePartyCertificate(partyToCertificateMap, replacementResult);
 
         // Then
-        verify(multiDomainCertificateProvider, times(1)).removeCertificate(eq(currentDomain), eq(aliases));
-        verify(multiDomainCertificateProvider, times(1)).addCertificate(eq(currentDomain), anyList(), eq(true));
+        verify(multiDomainCertificateProvider, times(1)).removeCertificatesFromTrustStore(eq(currentDomain), eq(aliases));
+        verify(multiDomainCertificateProvider, times(1)).addCertificatesToTrustStore(eq(currentDomain), anyList(), eq(true));
         verify(certificateService, times(1)).saveCertificateAndLogRevocation(any(KeyStore.class), any(KeyStore.class), any(BooleanSupplier.class));
     }
 
@@ -832,14 +832,14 @@ public class PartyServiceImplTest {
         when(pModeProvider.getCurrentConfiguration()).thenReturn(configuration);
         when(pModeProvider.serializePModeConfiguration(configuration)).thenReturn(new byte[0]);
         when(pModeProvider.updatePModes(any(byte[].class), startsWith("Updated parties to version of"))).thenReturn(null);
-        doNothing().when(multiDomainCertificateProvider).removeCertificate(eq(currentDomain), anyList());
+        doNothing().when(multiDomainCertificateProvider).removeCertificatesFromTrustStore(eq(currentDomain), anyList());
         when(certificateService.loadCertificate("certificate_1")).thenReturn(x509Certificate);
 
         // When
         partyService.updateParties(Lists.newArrayList(), partyToCertificateMap);
 
         // Then
-        verify(multiDomainCertificateProvider, times(1)).addCertificate(eq(currentDomain), anyList(), eq(true));
+        verify(multiDomainCertificateProvider, times(1)).addCertificatesToTrustStore(eq(currentDomain), anyList(), eq(true));
     }
 
     @Test
@@ -855,7 +855,7 @@ public class PartyServiceImplTest {
         when(pModeProvider.getCurrentConfiguration()).thenReturn(configuration);
         when(pModeProvider.serializePModeConfiguration(configuration)).thenReturn(new byte[0]);
         when(pModeProvider.updatePModes(any(byte[].class), startsWith("Updated parties to version of"))).thenReturn(null);
-        doNothing().when(multiDomainCertificateProvider).removeCertificate(eq(currentDomain), anyList());
+        doNothing().when(multiDomainCertificateProvider).removeCertificatesFromTrustStore(eq(currentDomain), anyList());
         when(certificateService.loadCertificate("certificate_1")).thenThrow(new DomibusCertificateException("Certificate content cannot be null."));
 
         // When & Then

@@ -10,7 +10,7 @@ import eu.domibus.api.util.MultiPartFileUtil;
 import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
-import eu.domibus.web.rest.ro.TrustStoreRO;
+import eu.domibus.web.rest.ro.StoreEntryRO;
 import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -75,17 +75,17 @@ public class TLSGenericTruststoreResourceIT extends BaseResourceIT {
 
     @Test
     public void testTruststoreEntries_ok() {
-        List<TrustStoreRO> trustStoreROS = tlsGenericTruststoreResource.getTLSTruststoreEntries().getTrustStoreList();
+        List<StoreEntryRO> trustStoreROS = tlsGenericTruststoreResource.getTLSTruststoreEntries().getStoreEntries();
 
-        for (TrustStoreRO trustStoreRO : trustStoreROS) {
-            Assertions.assertNotNull(trustStoreRO.getName(), "Certificate name should be populated in TrustStoreRO:");
-            Assertions.assertNotNull(trustStoreRO.getSubject(), "Certificate subject should be populated in TrustStoreRO:");
-            Assertions.assertNotNull(trustStoreRO.getIssuer(), "Certificate issuer should be populated in TrustStoreRO:");
-            Assertions.assertNotNull(trustStoreRO.getValidFrom(), "Certificate validity from should be populated in TrustStoreRO:");
-            Assertions.assertNotNull(trustStoreRO.getValidUntil(), "Certificate validity until should be populated in TrustStoreRO:");
-            Assertions.assertNotNull(trustStoreRO.getFingerprints(), "Certificate fingerprints should be populated in TrustStoreRO:");
-            Assertions.assertNotNull(trustStoreRO.getCertificateExpiryAlertDays(), "Certificate imminent expiry alert days should be populated in TrustStoreRO:");
-            Assertions.assertEquals(60, trustStoreRO.getCertificateExpiryAlertDays(), "Certificate imminent expiry alert days should be populated in TrustStoreRO:");
+        for (StoreEntryRO trustStoreRO : trustStoreROS) {
+            Assertions.assertNotNull(trustStoreRO.getName(), "Certificate name should be populated in StoreEntryRO:");
+            Assertions.assertNotNull(trustStoreRO.getSubject(), "Certificate subject should be populated in StoreEntryRO:");
+            Assertions.assertNotNull(trustStoreRO.getIssuer(), "Certificate issuer should be populated in StoreEntryRO:");
+            Assertions.assertNotNull(trustStoreRO.getValidFrom(), "Certificate validity from should be populated in StoreEntryRO:");
+            Assertions.assertNotNull(trustStoreRO.getValidUntil(), "Certificate validity until should be populated in StoreEntryRO:");
+            Assertions.assertNotNull(trustStoreRO.getFingerprints(), "Certificate fingerprints should be populated in StoreEntryRO:");
+            Assertions.assertNotNull(trustStoreRO.getCertificateExpiryAlertDays(), "Certificate imminent expiry alert days should be populated in StoreEntryRO:");
+            Assertions.assertEquals(60, trustStoreRO.getCertificateExpiryAlertDays(), "Certificate imminent expiry alert days should be populated in StoreEntryRO:");
         }
     }
 
@@ -98,7 +98,7 @@ public class TLSGenericTruststoreResourceIT extends BaseResourceIT {
             tlsGenericTruststoreResource.uploadTLSTruststoreFile(truststoreFile, "", false);
             Assertions.fail();
         } catch (RequestValidationException ex) {
-            Assertions.assertEquals("[DOM_001]:Failed to upload the truststoreFile file since its password was empty.", ex.getMessage());
+            Assertions.assertEquals("[DOM_001]:Failed to upload the store file since its password was empty.", ex.getMessage());
         }
     }
 
@@ -117,7 +117,7 @@ public class TLSGenericTruststoreResourceIT extends BaseResourceIT {
 
     @Test
     public void replaceExisting() throws IOException {
-        List<TrustStoreRO> entries = tlsGenericTruststoreResource.getTLSTruststoreEntries().getTrustStoreList();
+        List<StoreEntryRO> entries = tlsGenericTruststoreResource.getTLSTruststoreEntries().getStoreEntries();
         Assertions.assertEquals(2, entries.size());
 
         try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream("keystores/gateway_truststore2.jks")) {
@@ -125,7 +125,7 @@ public class TLSGenericTruststoreResourceIT extends BaseResourceIT {
                     "octetstream", IOUtils.toByteArray(resourceAsStream));
             tlsGenericTruststoreResource.uploadTLSTruststoreFile(multiPartFile, "test123", false);
 
-            List<TrustStoreRO> newEntries = tlsGenericTruststoreResource.getTLSTruststoreEntries().getTrustStoreList();
+            List<StoreEntryRO> newEntries = tlsGenericTruststoreResource.getTLSTruststoreEntries().getStoreEntries();
 
             Assertions.assertEquals(9, newEntries.size());
         }
@@ -144,7 +144,7 @@ public class TLSGenericTruststoreResourceIT extends BaseResourceIT {
                     "octetstream", IOUtils.toByteArray(resourceAsStream));
             tlsGenericTruststoreResource.uploadTLSTruststoreFile(multiPartFile, "test123", false);
 
-            List<TrustStoreRO> newEntries = tlsGenericTruststoreResource.getTLSTruststoreEntries().getTrustStoreList();
+            List<StoreEntryRO> newEntries = tlsGenericTruststoreResource.getTLSTruststoreEntries().getStoreEntries();
 
             Assertions.assertEquals(9, newEntries.size());
         } finally {

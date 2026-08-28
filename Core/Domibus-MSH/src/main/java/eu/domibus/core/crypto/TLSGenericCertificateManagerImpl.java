@@ -12,7 +12,7 @@ import eu.domibus.api.pki.CertificateService;
 import eu.domibus.api.pki.KeyStoreContentInfo;
 import eu.domibus.api.pki.KeystorePersistenceInfo;
 import eu.domibus.api.pki.KeystorePersistenceService;
-import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.security.StoreEntry;
 import eu.domibus.common.DomibusCacheConstants;
 import eu.domibus.core.certificate.TLSGenericTrustStorePersistenceInfoImpl;
 import eu.domibus.logging.DomibusLogger;
@@ -79,7 +79,7 @@ public class TLSGenericCertificateManagerImpl implements TLSGenericCertificateMa
     }
 
     @Override
-    public List<TrustStoreEntry> getTrustStoreEntries() {
+    public List<StoreEntry> getTrustStoreEntries() {
         try {
             final KeystorePersistenceInfo persistenceInfo = getPersistenceInfo();
             return certificateService.getStoreEntries(persistenceInfo);

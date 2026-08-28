@@ -86,15 +86,55 @@ public interface DomainCryptoServiceSpi {
 
     boolean isCertificateChainValid(String alias) throws DomibusCertificateSpiException;
 
-    boolean addCertificate(X509Certificate certificate, String alias, boolean overwrite);
+    default boolean addCertificateToTrustStore(X509Certificate certificate, String alias, boolean overwrite) {
+        return addCertificate(certificate, alias, overwrite);
+    }
 
-    void addCertificate(List<CertificateEntrySpi> certificates, boolean overwrite);
+    default void addCertificatesToTrustStore(List<CertificateEntrySpi> certificates, boolean overwrite) {
+        addCertificate(certificates, overwrite);
+    }
 
     X509Certificate getCertificateFromTrustStore(String alias) throws KeyStoreException;
 
-    boolean removeCertificate(String alias);
+    default boolean removeCertificateFromTrustStore(String alias) {
+        return removeCertificate(alias);
+    }
 
-    void removeCertificate(List<String> aliases);
+    default void removeCertificatesFromTrustStore(List<String> aliases) {
+        removeCertificate(aliases);
+    }
+
+    /**
+     * @deprecated use {@link #addCertificateToTrustStore(X509Certificate, String, boolean)} instead
+     */
+    @Deprecated
+    default boolean addCertificate(X509Certificate certificate, String alias, boolean overwrite) {
+        return addCertificateToTrustStore(certificate, alias, overwrite);
+    }
+
+    /**
+     * @deprecated use {@link #addCertificatesToTrustStore(List, boolean)} instead
+     */
+    @Deprecated
+    default void addCertificate(List<CertificateEntrySpi> certificates, boolean overwrite) {
+        addCertificatesToTrustStore(certificates, overwrite);
+    }
+
+    /**
+     * @deprecated use {@link #removeCertificateFromTrustStore(String)} instead
+     */
+    @Deprecated
+    default boolean removeCertificate(String alias) {
+        return removeCertificateFromTrustStore(alias);
+    }
+
+    /**
+     * @deprecated use {@link #removeCertificatesFromTrustStore(List)} instead
+     */
+    @Deprecated
+    default void removeCertificate(List<String> aliases) {
+        removeCertificatesFromTrustStore(aliases);
+    }
 
     /**
      * Adds the given certificate to the keystore under the specified alias.

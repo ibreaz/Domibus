@@ -213,7 +213,7 @@ public class DynamicDiscoveryLookupService implements PModeEventListener {
 
     protected void deleteCertificatesFromTruststore(List<String> certificateCNs) {
         final Domain currentDomain = domainProvider.getCurrentDomain();
-        multiDomainCryptoService.removeCertificate(currentDomain, certificateCNs);
+        multiDomainCryptoService.removeCertificatesFromTrustStore(currentDomain, certificateCNs);
     }
 
 }

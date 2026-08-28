@@ -3,7 +3,7 @@ package eu.domibus.core;
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.pki.KeyStoreContentInfo;
 import eu.domibus.api.property.DomibusConfigurationService;
-import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.security.StoreEntry;
 import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.core.crypto.TLSMshCertificateManagerImpl;
 import eu.domibus.logging.DomibusLogger;
@@ -50,13 +50,13 @@ public class TLSMshCertificateManagerIT extends AbstractTomcatTestIT {
 
     @Test
     public void getTrustStoreEntries() {
-        List<TrustStoreEntry> trustStoreEntries = tlsMshCertificateManager.getTrustStoreEntries();
+        List<StoreEntry> trustStoreEntries = tlsMshCertificateManager.getTrustStoreEntries();
         Assertions.assertEquals(2, trustStoreEntries.size());
     }
 
     @Test
     public void addCertificate() throws IOException {
-        List<TrustStoreEntry> trustStoreEntries = tlsMshCertificateManager.getTrustStoreEntries();
+        List<StoreEntry> trustStoreEntries = tlsMshCertificateManager.getTrustStoreEntries();
         Assertions.assertEquals(2, trustStoreEntries.size());
 
         Path path = Paths.get(domibusConfigurationService.getConfigLocation(), KEYSTORES, "green_gw.cer");
@@ -71,7 +71,7 @@ public class TLSMshCertificateManagerIT extends AbstractTomcatTestIT {
 
     @Test
     public void removeCertificate() {
-        List<TrustStoreEntry> trustStoreEntries = tlsMshCertificateManager.getTrustStoreEntries();
+        List<StoreEntry> trustStoreEntries = tlsMshCertificateManager.getTrustStoreEntries();
         Assertions.assertEquals(2, trustStoreEntries.size());
 
         String blue_gw = "blue_gw";
@@ -85,7 +85,7 @@ public class TLSMshCertificateManagerIT extends AbstractTomcatTestIT {
     @Test
     @Transactional
     public void replaceTrustStore() throws IOException {
-        List<TrustStoreEntry> trustStoreEntries = tlsMshCertificateManager.getTrustStoreEntries();
+        List<StoreEntry> trustStoreEntries = tlsMshCertificateManager.getTrustStoreEntries();
         Assertions.assertEquals(2, trustStoreEntries.size());
 
         String relativePath = KEYSTORES + "/cefsupportgwtruststore.jks";

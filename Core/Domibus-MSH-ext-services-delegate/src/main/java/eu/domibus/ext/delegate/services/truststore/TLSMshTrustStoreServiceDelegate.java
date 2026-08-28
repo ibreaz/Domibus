@@ -5,10 +5,10 @@ import eu.domibus.api.crypto.TLSMshCertificateManager;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.pki.KeyStoreContentInfo;
-import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.security.StoreEntry;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
 import eu.domibus.ext.domain.KeyStoreContentInfoDTO;
-import eu.domibus.ext.domain.TrustStoreDTO;
+import eu.domibus.ext.domain.StoreEntryDTO;
 import eu.domibus.ext.services.TLSMshTrustStoreExtService;
 import org.springframework.stereotype.Service;
 
@@ -39,9 +39,9 @@ public class TLSMshTrustStoreServiceDelegate implements TLSMshTrustStoreExtServi
     }
 
     @Override
-    public List<TrustStoreDTO> getTrustStoreEntries() {
-        List<TrustStoreEntry> trustStoreEntries = tlsMshCertificateManager.getTrustStoreEntries();
-        return domibusExtMapper.trustStoreEntriesToTrustStoresDTO(trustStoreEntries);
+    public List<StoreEntryDTO> getTrustStoreEntries() {
+        List<StoreEntry> trustStoreEntries = tlsMshCertificateManager.getTrustStoreEntries();
+        return domibusExtMapper.storeEntriesToStoreEntriesDTO(trustStoreEntries);
     }
 
     @Override

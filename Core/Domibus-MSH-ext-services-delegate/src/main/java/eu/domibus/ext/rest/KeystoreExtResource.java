@@ -9,7 +9,7 @@ import eu.domibus.api.validators.SkipWhiteListed;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
 import eu.domibus.ext.domain.CertificatePurposeDTO;
 import eu.domibus.ext.domain.KeyStoreContentInfoDTO;
-import eu.domibus.ext.domain.TrustStoreDTO;
+import eu.domibus.ext.domain.StoreEntryDTO;
 import eu.domibus.ext.rest.error.ExtExceptionHelper;
 import eu.domibus.ext.rest.validator.ValidString;
 import eu.domibus.ext.services.DomainContextExtService;
@@ -52,25 +52,25 @@ import java.util.List;
 @SecurityScheme(type = SecuritySchemeType.HTTP, name = "DomibusBasicAuth", scheme = "basic")
 @Tag(name = "keystore", description = "Domibus keystore services API")
 @PreAuthorize("hasAnyRole('ROLE_ADMIN','ROLE_AP_ADMIN')")
-public class KeystoreExtResource extends AbstractTruststoreExtResource {
+public class KeystoreExtResource extends AbstractStoreExtResource {
 
     public static final String DOMIBUS_KEYSTORE = "domibus.keystore";
 
     final KeyStoreExtService keystoreExtService;
 
-    private final TruststoreOps keystoreOps = new TruststoreOps() {
+    private final StoreOps keystoreOps = new StoreOps() {
         @Override
-        public KeyStoreContentInfoDTO downloadTruststoreContent() {
+        public KeyStoreContentInfoDTO downloadStoreContent() {
             return keystoreExtService.downloadKeystoreContent();
         }
 
         @Override
-        public List<TrustStoreDTO> getTrustStoreEntries() {
+        public List<StoreEntryDTO> getStoreEntries() {
             return keystoreExtService.getKeyStoreEntries();
         }
 
         @Override
-        public void uploadTruststoreFile(KeyStoreContentInfoDTO contentInfo) {
+        public void uploadStoreFile(KeyStoreContentInfoDTO contentInfo) {
             keystoreExtService.uploadKeystoreFile(contentInfo);
         }
 
@@ -113,14 +113,14 @@ public class KeystoreExtResource extends AbstractTruststoreExtResource {
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @GetMapping(value = "/download", produces = {MediaType.APPLICATION_OCTET_STREAM_VALUE, MediaType.APPLICATION_JSON_VALUE})
     public ResponseEntity<ByteArrayResource> downloadKeyStore() {
-        return super.downloadTrustStore();
+        return super.downloadStore();
     }
 
     @Operation(summary = "Get keystore entries", description = "Get the keystore details",
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @GetMapping(value = {"/entries"})
-    public List<TrustStoreDTO> getKeystoreEntries() {
-        return super.getTruststoreEntries();
+    public List<StoreEntryDTO> getKeystoreEntries() {
+        return super.getStoreEntries();
     }
 
     @Operation(summary = "Upload keystore", description = "Upload the keystore file",
@@ -129,7 +129,7 @@ public class KeystoreExtResource extends AbstractTruststoreExtResource {
     public String uploadKeystoreFile(
             @RequestPart("file") MultipartFile keystoreFile,
             @SkipWhiteListed @RequestParam("password") String password) {
-        return super.uploadTruststoreFile(keystoreFile, password);
+        return super.uploadStoreFile(keystoreFile, password);
     }
 
     @Operation(summary = "Add Certificate", description = "Add Certificate to the keystore",
@@ -177,7 +177,7 @@ public class KeystoreExtResource extends AbstractTruststoreExtResource {
     }
 
     @Override
-    protected TruststoreOps getTruststoreOps() {
+    protected StoreOps getStoreOps() {
         return keystoreOps;
     }
 

@@ -26,7 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Pay attention with using gateway_truststore.jks because it will be overridden by 'uploadTruststore'
  */
 @EnableMethodSecurity
-public class TLSMshTrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
+public class TLSMshTrustStoreExtResourceIT extends StoreExtResourceBaseIT {
     @Autowired
     private TLSMshTrustStoreExtResource tlsMshTrustStoreExtResource;
 
@@ -49,10 +49,10 @@ public class TLSMshTrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
     @WithMockUser(username = TEST_ADMIN_USERNAME, roles = {"ADMIN"})
     public void uploadTrustStore() throws Exception {
         //given
-        uploadTrustStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
+        uploadStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
 
         //when
-        MvcResult result = uploadTrustStore("keystores/gateway_truststore2.jks", "gateway_truststore2.jks", TEST_ENDPOINT_RESOURCE);
+        MvcResult result = uploadStore("keystores/gateway_truststore2.jks", "gateway_truststore2.jks", TEST_ENDPOINT_RESOURCE);
 
         //then
         String content = result.getResponse().getContentAsString();
@@ -63,10 +63,10 @@ public class TLSMshTrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
     @WithMockUser(username = TEST_ADMIN_USERNAME, roles = {"ADMIN"})
     public void downloadTrustStore() throws Exception {
         //given
-        uploadTrustStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
+        uploadStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
 
         //when
-        MvcResult result = downloadTrustStore(TEST_ENDPOINT_DOWNLOAD);
+        MvcResult result = downloadStore(TEST_ENDPOINT_DOWNLOAD);
 
         // then
         String content = result.getResponse().getContentAsString();
@@ -77,10 +77,10 @@ public class TLSMshTrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
     @WithMockUser(username = TEST_ADMIN_USERNAME, roles = {"ADMIN"})
     public void downloadTrustStoreContainsExpectedFilename() throws Exception {
         //given
-        uploadTrustStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
+        uploadStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
 
         //when
-        MvcResult result = downloadTrustStore(TEST_ENDPOINT_DOWNLOAD);
+        MvcResult result = downloadStore(TEST_ENDPOINT_DOWNLOAD);
 
         //then
         String contentDisposition = result.getResponse().getHeader("Content-Disposition");
@@ -93,10 +93,10 @@ public class TLSMshTrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
     @WithMockUser(username = TEST_ADMIN_USERNAME, roles = {"ADMIN"})
     public void getEntries() throws Exception {
         //given
-        uploadTrustStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
+        uploadStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
 
         //when
-        MvcResult result = getTrustStoreEntries(TEST_ENDPOINT_ENTRIES);
+        MvcResult result = getStoreEntries(TEST_ENDPOINT_ENTRIES);
 
         //then
         String content = result.getResponse().getContentAsString();
@@ -130,7 +130,7 @@ public class TLSMshTrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
     @WithMockUser(username = TEST_ADMIN_USERNAME, roles = {"ADMIN"})
     public void add() throws Exception {
         //given
-        uploadTrustStore("keystores/gateway_truststore2.jks", "gateway_truststore2.jks", TEST_ENDPOINT_RESOURCE);
+        uploadStore("keystores/gateway_truststore2.jks", "gateway_truststore2.jks", TEST_ENDPOINT_RESOURCE);
 
         //when
         MvcResult result = legacyRestUtil.addCertificateToStore(TEST_ENDPOINT_ADD);
@@ -144,7 +144,7 @@ public class TLSMshTrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
     @WithMockUser(username = TEST_ADMIN_USERNAME, roles = {"ADMIN"})
     public void addCertificateMissingAlias() throws Exception {
         //given
-        uploadTrustStore("keystores/gateway_truststore2.jks", "gateway_truststore2.jks", TEST_ENDPOINT_RESOURCE);
+        uploadStore("keystores/gateway_truststore2.jks", "gateway_truststore2.jks", TEST_ENDPOINT_RESOURCE);
 
         MvcResult result;
         try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream("keystores/red_gw.cer")) {
@@ -167,7 +167,7 @@ public class TLSMshTrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
     @WithMockUser(username = TEST_ADMIN_USERNAME, roles = {"ADMIN"})
     public void addWithSecurityProfiles() throws Exception {
         //given
-        uploadTrustStore("keystores/gateway_truststore2.jks", "gateway_truststore2.jks", TEST_ENDPOINT_RESOURCE);
+        uploadStore("keystores/gateway_truststore2.jks", "gateway_truststore2.jks", TEST_ENDPOINT_RESOURCE);
 
         //when
         MvcResult result = restUtil.addCertificateToStore(TEST_ENDPOINT_ADD_WITH_SECURITY_PROFILES);
@@ -181,7 +181,7 @@ public class TLSMshTrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
     @WithMockUser(username = TEST_ADMIN_USERNAME, roles = {"ADMIN"})
     public void delete() throws Exception {
         //given
-        uploadTrustStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
+        uploadStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
 
         //when
         MvcResult result = legacyRestUtil.deleteCertificateFromStore(TEST_ENDPOINT_DELETE);
@@ -195,7 +195,7 @@ public class TLSMshTrustStoreExtResourceIT extends TrustStoreExtResourceBaseIT {
     @WithMockUser(username = TEST_ADMIN_USERNAME, roles = {"ADMIN"})
     public void deleteWithSecurityProfiles() throws Exception {
         //given
-        uploadTrustStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
+        uploadStore("keystores/default.jks", "default.jks", TEST_ENDPOINT_RESOURCE);
         restUtil.addCertificateToStore(TEST_ENDPOINT_ADD_WITH_SECURITY_PROFILES);
 
         //when

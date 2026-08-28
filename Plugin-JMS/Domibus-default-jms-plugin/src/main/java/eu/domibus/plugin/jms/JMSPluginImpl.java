@@ -158,7 +158,7 @@ public class JMSPluginImpl extends AbstractBackendConnector<MapMessage, MapMessa
 
     protected void sendReplyMessage(QueueContext queueContext, final String errorMessage, final String correlationId) {
         String messageId = queueContext.getMessageId();
-        LOG.info("Sending reply message with message id [{}], error message [{}] and correlation id [{}]", messageId, errorMessage, correlationId);
+        LOG.info("Sending reply message with message id [{}], error message [{}] and correlation id [{}]", messageId, errorMessage, correlationId); // TODO: EDELIVERY-17192 this log message could be clearer
 
         final JmsMessageDTO jmsMessageDTO = new ReplyMessageCreator(messageId, errorMessage, correlationId).createMessage();
         sendJmsMessage(jmsMessageDTO, queueContext, JMSPLUGIN_QUEUE_REPLY, JMSPLUGIN_QUEUE_REPLY_ROUTING);
@@ -221,6 +221,7 @@ public class JMSPluginImpl extends AbstractBackendConnector<MapMessage, MapMessa
         final JmsMessageDTO jmsMessageDTO = new ErrorMessageCreator(errorResult, null, NotificationType.MESSAGE_SEND_FAILURE).createMessage();
 
         if (errorResult == null) {
+            LOG.info("No error found for message [{}] with mshRole [{}]. Set manually Message id", event.getMessageId(), MSHRole.SENDING);
             jmsMessageDTO.setProperty(MESSAGE_ID, event.getMessageId());
             jmsMessageDTO.setProperty(ERROR_CODE, ErrorCode.EBMS_0202.getErrorCodeName());
             jmsMessageDTO.setProperty(ERROR_DETAIL, "Message Send Failure");

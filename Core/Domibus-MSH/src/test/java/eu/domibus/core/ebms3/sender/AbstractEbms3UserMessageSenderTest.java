@@ -141,7 +141,7 @@ public class AbstractEbms3UserMessageSenderTest {
             userMessage.getMessageId();
             result = messageId;
 
-            pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING).getPmodeKey();
+            pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, false, eu.domibus.plugin.ProcessingType.PUSH).getPmodeKey();
             result = pModeKey;
 
             pModeProvider.getLegConfiguration(pModeKey);
@@ -228,7 +228,7 @@ public class AbstractEbms3UserMessageSenderTest {
             userMessage.getMessageId();
             result = messageId;
 
-            pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING).getPmodeKey();
+            pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, false, eu.domibus.plugin.ProcessingType.PUSH).getPmodeKey();
             result = pModeKey;
 
             pModeProvider.getLegConfiguration(pModeKey);
@@ -272,7 +272,7 @@ public class AbstractEbms3UserMessageSenderTest {
             userMessage.getMessageId();
             result = messageId;
 
-            pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING).getPmodeKey();
+            pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, false, eu.domibus.plugin.ProcessingType.PUSH).getPmodeKey();
             result = pModeKey;
 
             pModeProvider.getLegConfiguration(pModeKey);
@@ -325,7 +325,7 @@ public class AbstractEbms3UserMessageSenderTest {
             userMessage.getMessageId();
             result = messageId;
 
-            pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING).getPmodeKey();
+            pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, false, eu.domibus.plugin.ProcessingType.PUSH).getPmodeKey();
             result = pModeKey;
 
             pModeProvider.getLegConfiguration(pModeKey);
@@ -425,7 +425,7 @@ public class AbstractEbms3UserMessageSenderTest {
             abstractUserMessageSender.getLog();
             result = DomibusLoggerFactory.getLogger(AbstractEbms3UserMessageSenderTest.class);
 
-            pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING).getPmodeKey();
+            pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, false, eu.domibus.plugin.ProcessingType.PUSH).getPmodeKey();
             result = pModeKey;
 
             pModeProvider.getLegConfiguration(pModeKey);

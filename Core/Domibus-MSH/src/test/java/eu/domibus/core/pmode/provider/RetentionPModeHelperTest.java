@@ -5,6 +5,8 @@ import eu.domibus.common.model.configuration.Mpc;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -182,6 +184,19 @@ public class RetentionPModeHelperTest {
 
         // THEN
         Assertions.assertEquals(4, retentionValue);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "14400, -1, -1, true",
+            "-1, -1, -1, false",
+            "14400, 10, -1, false",
+            "14400, -1, 10, false",
+            "14400, 10, 10, false",
+            "-1, 10, 10, false"
+    })
+    public void testIsDeprecatedConfigEnabled(int retentionSent, int retentionSentFailure, int retentionSentSuccess, boolean expectedResult) {
+        Assertions.assertEquals(expectedResult, RetentionPModeHelper.isDeprecatedConfigEnabled(retentionSent, retentionSentFailure, retentionSentSuccess));
     }
 
 }

@@ -111,4 +111,15 @@ public class UserMessageLogInfoFilterTestIT extends AbstractTomcatTestIT {
         Assertions.assertFalse(query.contains("propsFrom"),
                 "propsFrom join should be omitted when originalSender is neither filtered nor requested in fields");
     }
+
+    @Test
+    public void testGetFilterMessageLogQuery_WithAgreementRef() {
+        Map<String, Object> emptyFilters = Collections.emptyMap();
+        List<String> requestedFields = Arrays.asList("agreementRef", "agreementRefType");
+
+        String query = userMessageLogInfoFilter.getFilterMessageLogQuery("entityId", true, emptyFilters, requestedFields);
+
+        Assertions.assertTrue(query.contains("message.agreementRef.entityId"),
+                "Query must include message.agreementRef.entityId projection when agreementRef or agreementRefType is in requested fields");
+    }
 }

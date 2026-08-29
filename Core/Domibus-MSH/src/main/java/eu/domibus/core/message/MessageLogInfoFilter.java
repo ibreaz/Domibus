@@ -54,8 +54,11 @@ public abstract class MessageLogInfoFilter {
     public static final String MESSAGE_ACTION = "action";
     public static final String MESSAGE_SERVICE_TYPE = "serviceType";
     public static final String MESSAGE_SERVICE_VALUE = "serviceValue";
+    public static final String MESSAGE_AGREEMENT_REF = "agreementRef";
+    public static final String MESSAGE_AGREEMENT_REF_TYPE = "agreementRefType";
     public static final String MESSAGE_COLLABORATION_INFO_ACTION = "message.action";
     public static final String MESSAGE_COLLABORATION_INFO_SERVICE = "message.service";
+    public static final String MESSAGE_COLLABORATION_INFO_AGREEMENT_REF = "message.agreementRef";
     public static final String MESSAGE_PARTY_INFO_FROM_FROM_PARTY_ID = "message.partyInfo.from.fromPartyId";
     public static final String MESSAGE_PARTY_INFO_TO_TO_PARTY_ID = "message.partyInfo.to.toPartyId";
     public static final String MIN_ENTITY_ID = "minEntityId";

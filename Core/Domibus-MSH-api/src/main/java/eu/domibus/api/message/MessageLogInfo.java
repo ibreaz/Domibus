@@ -94,6 +94,12 @@ public class MessageLogInfo {
 
     private String serviceValue;
 
+    private Long agreementRefId;
+
+    private String agreementRef;
+
+    private String agreementRefType;
+
     private String pluginType;
 
     private Long partLength;
@@ -197,6 +203,7 @@ public class MessageLogInfo {
                           final Boolean autoSendIfComplete,
                           final Long actionId,
                           final Long serviceId,
+                          final Long agreementRefId,
                           final String pluginType,
                           final Long partLength,
                           final Date archived,
@@ -223,6 +230,7 @@ public class MessageLogInfo {
         this.autoSendIfComplete = autoSendIfComplete;
         this.actionId = actionId;
         this.serviceId = serviceId;
+        this.agreementRefId = agreementRefId;
         this.failed = failed;
         this.restored = restored;
         this.pluginType = pluginType;
@@ -264,6 +272,7 @@ public class MessageLogInfo {
                           final Boolean autoSendIfComplete,
                           final Long actionId,
                           final Long serviceId,
+                          final Long agreementRefId,
                           final String pluginType,
                           final Long partLength,
                           final Date archived,
@@ -277,7 +286,7 @@ public class MessageLogInfo {
         this(entityId, messageId, messageStatusId, notificationStatusId, mshRoleId, deleted, received, sendAttempts,
                 sendAttemptsMax, nextAttempt, nextAttemptTimezonePk, conversationId, fromPartyIdPk, fromRoleId,
                 toPartyIdPk, toRoleId, originalSender, finalRecipient, refToMessageId, failed, restored,
-                testMessage, messageFragment, sourceMessage, autoSendIfComplete, actionId, serviceId, pluginType,
+                testMessage, messageFragment, sourceMessage, autoSendIfComplete, actionId, serviceId, agreementRefId, pluginType,
                 partLength, archived, exported, downloaded, acknowledged, processingType, securityProfile,
                 modificationTime);
         this.mpc = mpc;
@@ -690,6 +699,30 @@ public class MessageLogInfo {
 
     public void setSecurityProfile(String securityProfile) {
         this.securityProfile = securityProfile;
+    }
+
+    public Long getAgreementRefId() {
+        return agreementRefId;
+    }
+
+    public void setAgreementRefId(Long agreementRefId) {
+        this.agreementRefId = agreementRefId;
+    }
+
+    public String getAgreementRef() {
+        return agreementRef;
+    }
+
+    public void setAgreementRef(String agreementRef) {
+        this.agreementRef = agreementRef;
+    }
+
+    public String getAgreementRefType() {
+        return agreementRefType;
+    }
+
+    public void setAgreementRefType(String agreementRefType) {
+        this.agreementRefType = agreementRefType;
     }
 
     public ProcessingType getProcessingType() {

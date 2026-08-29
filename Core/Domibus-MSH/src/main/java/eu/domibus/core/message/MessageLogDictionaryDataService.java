@@ -39,6 +39,8 @@ public class MessageLogDictionaryDataService {
 
     private final TimezoneOffsetDao timezoneOffsetDao;
 
+    private final AgreementDao agreementDao;
+
     private static final List<String> ALL_FIELDS = Arrays.asList(
             PROPERTY_MESSAGE_STATUS,
             PROPERTY_MSH_ROLE,
@@ -46,12 +48,15 @@ public class MessageLogDictionaryDataService {
             MESSAGE_ACTION,
             MESSAGE_SERVICE_TYPE,
             MESSAGE_SERVICE_VALUE,
+            MESSAGE_AGREEMENT_REF,
+            MESSAGE_AGREEMENT_REF_TYPE,
             PROPERTY_FROM_PARTY_ID,
             PROPERTY_TO_PARTY_ID);
 
     public MessageLogDictionaryDataService(MessageStatusDao messageStatusDao, MshRoleDao mshRoleDao,
                                            NotificationStatusDao notificationStatusDao, ActionDao actionDao,
-                                           ServiceDao serviceDao, PartyIdDao partyIdDao, PartyRoleDao partyRoleDao, TimezoneOffsetDao timezoneOffsetDao) {
+                                           ServiceDao serviceDao, PartyIdDao partyIdDao, PartyRoleDao partyRoleDao,
+                                           TimezoneOffsetDao timezoneOffsetDao, AgreementDao agreementDao) {
         this.messageStatusDao = messageStatusDao;
         this.mshRoleDao = mshRoleDao;
         this.notificationStatusDao = notificationStatusDao;
@@ -60,6 +65,7 @@ public class MessageLogDictionaryDataService {
         this.partyIdDao = partyIdDao;
         this.partyRoleDao = partyRoleDao;
         this.timezoneOffsetDao = timezoneOffsetDao;
+        this.agreementDao = agreementDao;
     }
 
     public void addDictionaryData(MessageLogInfo msgInfo) {
@@ -96,6 +102,23 @@ public class MessageLogDictionaryDataService {
         }
 
         addTimeZoneOffset(msgInfo);
+        addAgreementRef(msgInfo);
+    }
+
+    private void addAgreementRef(MessageLogInfo msgInfo) {
+        Long agreementRefId = msgInfo.getAgreementRefId();
+        if (agreementRefId == null || agreementRefId <= 0) {
+            LOG.debug("AgreementRefId is null");
+            return;
+        }
+        LOG.debug("Adding AgreementRefId.");
+        AgreementRefEntity entity = agreementDao.read(agreementRefId);
+        if (entity == null) {
+            LOG.warn("Could not find AgreementRefEntity with id [{}]", agreementRefId);
+            return;
+        }
+        msgInfo.setAgreementRef(entity.getValue());
+        msgInfo.setAgreementRefType(entity.getType());
     }
 
     private void addTimeZoneOffset(MessageLogInfo msgInfo) {

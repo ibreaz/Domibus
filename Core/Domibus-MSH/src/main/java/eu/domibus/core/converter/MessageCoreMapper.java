@@ -43,6 +43,8 @@ public interface MessageCoreMapper {
     @Mapping(target = "testMessage", source = "userMessage.testMessage")
     @Mapping(target = "messageFragment", source = "userMessage.messageFragment")
     @Mapping(target = "sourceMessage", source = "userMessage.sourceMessage")
+    @Mapping(target = "agreementRef", source = "userMessage.agreementRef.value")
+    @Mapping(target = "agreementRefType", source = "userMessage.agreementRef.type")
     MessageLogInfo userMessageLogToMessageLogInfo(UserMessageLog userMessageLog);
 
     @AfterMapping
@@ -81,6 +83,11 @@ public interface MessageCoreMapper {
                 }
                 if (userMessage.getService() != null) {
                     target.setServiceId(userMessage.getService().getEntityId());
+                }
+                if (userMessage.getAgreementRef() != null) {
+                    target.setAgreementRefId(userMessage.getAgreementRef().getEntityId());
+                    target.setAgreementRef(userMessage.getAgreementRef().getValue());
+                    target.setAgreementRefType(userMessage.getAgreementRef().getType());
                 }
 
                 if (userMessage.getMessageProperties() != null) {

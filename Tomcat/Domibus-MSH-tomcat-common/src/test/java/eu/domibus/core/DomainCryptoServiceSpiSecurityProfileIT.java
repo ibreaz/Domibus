@@ -10,6 +10,9 @@ import org.springframework.test.context.TestPropertySource;
 
 import java.security.KeyStoreException;
 
+import static org.awaitility.Awaitility.await;
+import java.util.concurrent.TimeUnit;
+
 @TestPropertySource(properties = {
         "domibus.security.keystore.location=${domibus.config.location}/domains/default/keystores/legacy_security_profile_alias.p12",
         "domibus.security.keystore.type=PKCS12",
@@ -42,7 +45,10 @@ class DomainCryptoServiceSpiSecurityProfileIT extends AbstractTomcatTestIT {
         domainCryptoServiceSpi.setDomain(new DomainSpi("default", "default"));
         domainCryptoServiceSpi.init();
 
-        // init must publish the loaded store even when profile-alias validation fails, preventing the later NPE.
+        // init must publish the loaded store even when profile-alias validation fails.
+        // wait for asynchronous domainTaskExecutor initialization to complete.
+        await().atMost(5, TimeUnit.SECONDS).until(() -> domainCryptoServiceSpi.getKeyStore() != null);
+
         Assertions.assertNotNull(domainCryptoServiceSpi.getCertificateFromKeyStore("nl17770844"));
     }
 }

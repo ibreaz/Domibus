@@ -93,21 +93,21 @@ public class FSPurgeReceivedServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testPurgeMessages() throws FileSystemException, FSSetUpException {
         final String domain = FSSendMessagesService.DEFAULT_DOMAIN;
         when(fsMultiTenancyService.getFSPluginDomain()).thenReturn(domain);
         when(fsFilesManager.setUpFileSystem(FSSendMessagesService.DEFAULT_DOMAIN)).thenReturn(rootDir);
         when(fsFilesManager.getEnsureChildFolder(rootDir, FSFilesManager.INCOMING_FOLDER)).thenReturn(incomingFolder);
         when(fsPluginProperties.getReceivedPurgeExpired(FSSendMessagesService.DEFAULT_DOMAIN)).thenReturn(20);
-        when(fsFilesManager.isFileOlderThan(recentFile, 20)).thenReturn(false);
-        when(fsFilesManager.isFileOlderThan(oldFile, 20)).thenReturn(true);
+        // the purge walks the per-message-id folders, not the files they contain
+        when(fsFilesManager.isFileOlderThan(recentIncomingFolderByMessageId, 20)).thenReturn(false);
+        when(fsFilesManager.isFileOlderThan(oldIncomingFolderByMessageId, 20)).thenReturn(true);
 
         instance.purgeMessages(() -> false);
 
         InOrder inOrder = inOrder(fsFilesManager);
 
-        inOrder.verify(fsFilesManager).deleteFile(oldFile);
+        inOrder.verify(fsFilesManager).deleteFolder(oldIncomingFolderByMessageId);
     }
 
     @Test

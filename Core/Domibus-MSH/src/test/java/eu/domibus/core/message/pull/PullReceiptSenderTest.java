@@ -12,7 +12,6 @@ import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.util.MessageUtil;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -35,7 +34,6 @@ import static org.mockito.Mockito.when;
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16641")
 public class PullReceiptSenderTest {
 
     @Mock
@@ -56,11 +54,11 @@ public class PullReceiptSenderTest {
 
     @Test
     public void sendReceiptOKTest(@Mock SOAPMessage soapMessage,
-            @Mock String endpoint,
             @Mock LegConfiguration legConfiguration,
             @Mock MessageExchangeConfiguration exchangeConfig,
-            @Mock String messsageId,
             @Mock SecurityProfileConfiguration securityProfileConfiguration) throws EbMS3Exception {
+        final String endpoint = "http://localhost:8080/domibus/services/msh";
+        final String messsageId = "123123123123@domibus.eu";
 
         when(mshDispatcher.dispatch(soapMessage, endpoint, false, securityProfileConfiguration, legConfiguration, exchangeConfig.getPmodeKey())).thenReturn(null);
 
@@ -68,8 +66,9 @@ public class PullReceiptSenderTest {
     }
 
     @Test
-    void sendReceiptNotSignalTest(@Mock SOAPMessage soapMessage, @Mock String endpoint, @Mock LegConfiguration legConfiguration, @Mock MessageExchangeConfiguration exchangeConfig,
+    void sendReceiptNotSignalTest(@Mock SOAPMessage soapMessage, @Mock LegConfiguration legConfiguration, @Mock MessageExchangeConfiguration exchangeConfig,
             @Mock SecurityProfileConfiguration securityProfileConfiguration) throws Exception {
+        final String endpoint = "http://localhost:8080/domibus/services/msh";
         final String messsageId = "123123123123@domibus.eu";
         Ebms3SignalMessage signalMessage = new Ebms3SignalMessage();
         Ebms3Error error = new Ebms3Error();
@@ -87,8 +86,10 @@ public class PullReceiptSenderTest {
     }
 
     @Test
-    public void sendReceiptNullSignalTest(@Mock SOAPMessage soapMessage, @Mock String endpoint, @Mock LegConfiguration legConfiguration, @Mock MessageExchangeConfiguration exchangeConfig, @Mock String messsageId,
+    public void sendReceiptNullSignalTest(@Mock SOAPMessage soapMessage, @Mock LegConfiguration legConfiguration, @Mock MessageExchangeConfiguration exchangeConfig,
             @Mock SecurityProfileConfiguration securityProfileConfiguration) throws Exception {
+        final String endpoint = "http://localhost:8080/domibus/services/msh";
+        final String messsageId = "123123123123@domibus.eu";
         Ebms3Messaging messaging = new Ebms3Messaging();
         messaging.setSignalMessage(null);
         when(mshDispatcher.dispatch(soapMessage, endpoint, false, securityProfileConfiguration, legConfiguration, exchangeConfig.getPmodeKey())).thenReturn(messageFactory.createMessage());

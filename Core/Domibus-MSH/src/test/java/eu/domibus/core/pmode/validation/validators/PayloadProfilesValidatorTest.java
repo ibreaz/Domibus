@@ -4,7 +4,6 @@ import eu.domibus.api.pmode.ValidationIssue;
 import eu.domibus.common.model.configuration.*;
 import eu.domibus.core.pmode.validation.PModeValidationHelper;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -72,16 +71,15 @@ class PayloadProfilesValidatorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void test_validatePayloadProfile_MaxSizeNegative() {
         PayloadProfile payloadProfile = getPayloadProfile(-20L);
         List<Attachment> attachments = Collections.singletonList(getAttachment("businessContentAttachment"));
         Mockito.when(pModeValidationHelper.getAttributeValue(payloadProfile, "attachment", List.class)).thenReturn(attachments);
-        Mockito.when(pModeValidationHelper.createValidationIssue(Mockito.anyString(), Mockito.anyString(), Mockito.anyString(), Mockito.anyString()))
+        Mockito.when(pModeValidationHelper.createValidationIssue(Mockito.anyString(), Mockito.nullable(String.class), Mockito.nullable(String.class), Mockito.nullable(String.class)))
                 .thenReturn(Mockito.mock(ValidationIssue.class));
         List<ValidationIssue> validationIssues = payloadProfilesValidator.validatePayloadProfile(payloadProfile, Collections.singleton(getPayload("test payload")));
         Assertions.assertEquals(1, validationIssues.size());
-        Mockito.verify(pModeValidationHelper).createValidationIssue(Mockito.anyString(), Mockito.anyString(), Mockito.anyString(), Mockito.anyString());
+        Mockito.verify(pModeValidationHelper).createValidationIssue(Mockito.anyString(), Mockito.nullable(String.class), Mockito.nullable(String.class), Mockito.nullable(String.class));
     }
 
     @Test
@@ -122,7 +120,6 @@ class PayloadProfilesValidatorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void test_validatePayloadProfileCaseRegex_nok() {
         List<Attachment> attachmentList = new ArrayList<>();
         attachmentList.add(getAttachment("businessContentAttachment"));
@@ -134,12 +131,13 @@ class PayloadProfilesValidatorTest {
         validPayloads.add(getPayload("message2", "regex(.*)", "regex(.*)"));
         PayloadProfile payloadProfile = getPayloadProfile(20L);
         Mockito.when(pModeValidationHelper.getAttributeValue(payloadProfile, "attachment", List.class)).thenReturn(attachmentList);
-        Mockito.when(pModeValidationHelper.createValidationIssue(Mockito.anyString(), Mockito.anyString(), Mockito.anyString(), Mockito.anyString()))
+        // both regex issues go through the three-argument overload
+        Mockito.when(pModeValidationHelper.createValidationIssue(Mockito.anyString(), Mockito.nullable(String.class), Mockito.nullable(String.class)))
                 .thenReturn(Mockito.mock(ValidationIssue.class));
         List<ValidationIssue> validationIssues = payloadProfilesValidator.validatePayloadProfile(payloadProfile, validPayloads);
         Assertions.assertEquals(2, validationIssues.size());
         Mockito.verify(pModeValidationHelper).getAttributeValue(payloadProfile, "attachment", List.class);
-        Mockito.verify(pModeValidationHelper, Mockito.times(2)).createValidationIssue(Mockito.anyString(), Mockito.anyString(), Mockito.anyString(), Mockito.anyString());
+        Mockito.verify(pModeValidationHelper, Mockito.times(2)).createValidationIssue(Mockito.anyString(), Mockito.nullable(String.class), Mockito.nullable(String.class));
     }
 
     private PayloadProfile getPayloadProfile(Long value) {

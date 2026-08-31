@@ -103,7 +103,6 @@ public class SslOffloadServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void offloadAddress_revertsProtocolToHttps() throws Exception {
         // GIVEN
         Address secureAddress = new Address("https://ec.europa.eu");

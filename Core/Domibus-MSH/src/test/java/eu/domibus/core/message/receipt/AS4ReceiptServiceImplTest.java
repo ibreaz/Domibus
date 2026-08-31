@@ -21,9 +21,9 @@ import eu.domibus.core.message.splitandjoin.MessageGroupDao;
 import eu.domibus.core.util.MessageUtil;
 import eu.domibus.core.util.SoapUtil;
 import eu.domibus.core.util.TimestampDateFormatter;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
@@ -104,7 +104,6 @@ public class AS4ReceiptServiceImplTest {
     private SOAPMessage soapRequestMessage;
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void testGenerateReceipt_WithReliabilityAndResponseRequired() throws Exception {
         Source messageToReceiptTransform = Mockito.mock(Source.class);
         Transformer transformer = Mockito.mock(Transformer.class);
@@ -121,6 +120,8 @@ public class AS4ReceiptServiceImplTest {
         Mockito.when(timestampDateFormatter.generateTimestamp()).thenReturn("mydate");
         Mockito.when(soapPart.getContent()).thenReturn(messageToReceiptTransform);
         Mockito.when(templates.newTransformer()).thenReturn(transformer);
+        // the service lazily builds its own Templates unless one is already set
+        ReflectionTestUtils.setField(as4ReceiptService, "templates", templates);
         Mockito.when(soapResponseMessage.getSOAPPart()).thenReturn(soapPart);
 
         as4ReceiptService.generateReceipt(soapRequestMessage, userMessage, ReplyPattern.RESPONSE, false, false, false);
@@ -131,7 +132,6 @@ public class AS4ReceiptServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void testGenerateReceipt_TransformException() throws Exception {
         Source messageToReceiptTransform = Mockito.mock(Source.class);
         Transformer transformer = Mockito.mock(Transformer.class);
@@ -145,6 +145,8 @@ public class AS4ReceiptServiceImplTest {
         Mockito.when(soapRequestMessage.getSOAPPart()).thenReturn(soapPart);
         Mockito.when(soapPart.getContent()).thenReturn(messageToReceiptTransform);
         Mockito.when(templates.newTransformer()).thenReturn(transformer);
+        // the service lazily builds its own Templates unless one is already set
+        ReflectionTestUtils.setField(as4ReceiptService, "templates", templates);
         Mockito.when(messageIdGenerator.generateReceiptMessageId()).thenReturn("1234");
         Mockito.when(timestampDateFormatter.generateTimestamp()).thenReturn("mydate");
         Mockito.doThrow(new TransformerException("TEST Transformer Exception"))

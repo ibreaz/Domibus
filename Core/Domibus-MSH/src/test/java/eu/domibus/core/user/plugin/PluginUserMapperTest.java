@@ -9,11 +9,11 @@ import eu.domibus.core.user.plugin.security.PluginUserSecurityPolicyManager;
 import eu.domibus.web.rest.ro.PluginUserRO;
 import org.junit.jupiter.api.Assertions;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -25,6 +25,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.when;
 
 
@@ -37,6 +38,7 @@ import static org.mockito.Mockito.when;
 @MockitoSettings(strictness = Strictness.WARN)
 public class PluginUserMapperTest {
 
+    @Spy
     @InjectMocks
     private PluginUserMapper pluginUserMapper;
 
@@ -51,7 +53,6 @@ public class PluginUserMapperTest {
 
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void convertAndPrepareUsers() {
         AuthenticationEntity user = new AuthenticationEntity();
         user.setUserName("user1");
@@ -63,7 +64,7 @@ public class PluginUserMapperTest {
 
         LocalDateTime expDate = LocalDateTime.now(ZoneOffset.UTC).plusDays(30);
 
-        when(pluginUserMapper.convertAndPrepareUser(user)).thenReturn(userRO);
+        doReturn(userRO).when(pluginUserMapper).convertAndPrepareUser(user);
 
         List<PluginUserRO> result = pluginUserMapper.convertAndPrepareUsers(userList);
 

@@ -54,26 +54,24 @@ public class WSPluginFaultOutInterceptorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void handleMessageWithNoException() {
         WSPluginFaultOutInterceptor spy = Mockito.spy(wsPluginFaultOutInterceptor);
         Mockito.doReturn(null).when(spy).getExceptionContent(message);
 
         spy.handleMessage(message);
 
+        Mockito.verify(spy, Mockito.times(1)).handleMessage(message);
         Mockito.verify(spy, Mockito.times(1)).getExceptionContent(message);
         Mockito.verifyNoMoreInteractions(spy);
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void handleMessageWithException_forbiddenCode() {
         WSPluginFaultOutInterceptor spy = Mockito.spy(wsPluginFaultOutInterceptor);
         Mockito.doReturn(soapFault).when(spy).getExceptionContent(message);
         Mockito.doReturn(true).when(spy).soapFaultHasForbiddenCode(soapFault);
         Mockito.doReturn("Nope").when(spy).getMethodName(message);
-        Mockito.doNothing().when(message).setContent(Mockito.eq(Exception.class), Mockito.any());
-        Mockito.doReturn(null).when(soapFault).getCause();
+        // soapFault is a real SoapFault here, whose cause is already null
 
         spy.handleMessage(message);
 
@@ -83,7 +81,6 @@ public class WSPluginFaultOutInterceptorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void handleMessageWithException_UnknownMethod() {
         WSPluginFaultOutInterceptor spy = Mockito.spy(wsPluginFaultOutInterceptor);
         Mockito.doReturn(soapFault).when(spy).getExceptionContent(message);
@@ -98,7 +95,6 @@ public class WSPluginFaultOutInterceptorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void handleMessageWithException_RETRIEVE_MESSAGE() {
         WSPluginFaultOutInterceptor spy = Mockito.spy(wsPluginFaultOutInterceptor);
         Mockito.doReturn(soapFault).when(spy).getExceptionContent(message);
@@ -159,8 +155,8 @@ public class WSPluginFaultOutInterceptorTest {
         UnexpectedRollbackException cause = new UnexpectedRollbackException("TEST");
         String errorMessage = "customMessage";
         WSPluginFaultOutInterceptor spy = Mockito.spy(wsPluginFaultOutInterceptor);
-        Mockito.doReturn(errorMessage).when(spy).getRetrieveMessageErrorMessage(Mockito.any(UnexpectedRollbackException.class), Mockito.anyString());
-        Mockito.when(webServicePluginExceptionFactory.createFault(Mockito.anyString())).thenReturn(WebServicePluginImpl.WEBSERVICE_OF.createFaultDetail());
+        Mockito.doReturn(errorMessage).when(spy).getRetrieveMessageErrorMessage(Mockito.any(UnexpectedRollbackException.class), Mockito.nullable(String.class));
+        Mockito.lenient().when(webServicePluginExceptionFactory.createFault(Mockito.nullable(String.class))).thenReturn(WebServicePluginImpl.WEBSERVICE_OF.createFaultDetail());
 
         spy.handleRetrieveMessageUnexpectedRollbackException(message, exception, cause);
 

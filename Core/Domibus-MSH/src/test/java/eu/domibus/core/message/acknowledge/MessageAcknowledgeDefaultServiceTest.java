@@ -5,10 +5,10 @@ import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.security.AuthUtils;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageServiceHelper;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -20,6 +20,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -31,6 +32,7 @@ import static org.mockito.Mockito.when;
 @MockitoSettings(strictness = Strictness.WARN)
 public class MessageAcknowledgeDefaultServiceTest {
 
+    @Spy
     @InjectMocks
     MessageAcknowledgeDefaultService messageAcknowledgeDefaultService;
 
@@ -53,7 +55,6 @@ public class MessageAcknowledgeDefaultServiceTest {
     UserMessageDao userMessageDao;
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testAcknowledgeMessageDelivered(@Mock final MessageAcknowledgementEntity entity) {
         final String messageId = "1";
         final Timestamp acknowledgeTimestamp = new Timestamp(System.currentTimeMillis());
@@ -63,8 +64,8 @@ public class MessageAcknowledgeDefaultServiceTest {
 
         final UserMessage userMessage = new UserMessage();
         final String localAccessPointId = "C3";
-        when(messageAcknowledgeDefaultService.getUserMessage(messageId, MSHRole.RECEIVING)).thenReturn(userMessage);
-        when(messageAcknowledgeDefaultService.getLocalAccessPointId(userMessage)).thenReturn(localAccessPointId);
+        doReturn(userMessage).when(messageAcknowledgeDefaultService).getUserMessage(messageId, MSHRole.RECEIVING);
+        doReturn(localAccessPointId).when(messageAcknowledgeDefaultService).getLocalAccessPointId(userMessage);
         when(userMessageServiceHelper.getFinalRecipientValue(userMessage)).thenReturn(finalRecipient);
 
         messageAcknowledgeDefaultService.acknowledgeMessageDelivered(messageId, acknowledgeTimestamp, properties, true);
@@ -74,10 +75,12 @@ public class MessageAcknowledgeDefaultServiceTest {
 
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testAcknowledgeMessageDeliveredWithNoProperties(@Mock final MessageAcknowledgementEntity entity) {
         final String messageId = "1";
         final Timestamp acknowledgeTimestamp = new Timestamp(System.currentTimeMillis());
+
+        // the 2-arg overload delegates to the 4-arg one, which is what this test asserts
+        doReturn(null).when(messageAcknowledgeDefaultService).acknowledgeMessageDelivered(messageId, acknowledgeTimestamp, null, true);
 
         messageAcknowledgeDefaultService.acknowledgeMessageDelivered(messageId, acknowledgeTimestamp);
         verify(messageAcknowledgeDefaultService).acknowledgeMessageDelivered(messageId, acknowledgeTimestamp, null, true);
@@ -85,7 +88,6 @@ public class MessageAcknowledgeDefaultServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testAcknowledgeMessageProcessed(@Mock final MessageAcknowledgementEntity entity) {
         final UserMessage userMessage = new UserMessage();
         final String localAccessPointId = "C3";
@@ -95,8 +97,8 @@ public class MessageAcknowledgeDefaultServiceTest {
         final String finalRecipient = "C4";
         final Map<String, String> properties = new HashMap<>();
         properties.put("prop1", "value1");
-        when(messageAcknowledgeDefaultService.getUserMessage(messageId, MSHRole.RECEIVING)).thenReturn(userMessage);
-        when(messageAcknowledgeDefaultService.getLocalAccessPointId(userMessage)).thenReturn(localAccessPointId);
+        doReturn(userMessage).when(messageAcknowledgeDefaultService).getUserMessage(messageId, MSHRole.RECEIVING);
+        doReturn(localAccessPointId).when(messageAcknowledgeDefaultService).getLocalAccessPointId(userMessage);
         when(userMessageServiceHelper.getFinalRecipientValue(userMessage)).thenReturn(finalRecipient);
 
         messageAcknowledgeDefaultService.acknowledgeMessageProcessed(messageId, acknowledgeTimestamp, properties);

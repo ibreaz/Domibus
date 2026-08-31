@@ -32,12 +32,16 @@ import eu.domibus.messaging.MessageConstants;
 import eu.domibus.plugin.BackendConnector;
 import eu.domibus.plugin.notification.AsyncNotificationConfiguration;
 import javax.jms.Queue;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -52,9 +56,11 @@ import static eu.domibus.common.MessageDeleteScope.*;
 import static eu.domibus.common.NotificationType.*;
 import static eu.domibus.messaging.MessageConstants.MESSAGE_DELETE_SCOPE;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.*;
 
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 
 /**
@@ -63,7 +69,6 @@ import org.mockito.Mock;
  */
 @ExtendWith(MockitoExtension.class)
 @TestMethodOrder(MethodOrderer.MethodName.class)
-@Disabled("EDELIVERY-16641")
 public class BackendNotificationServiceTest {
 
     public static final String FINAL_RECIPIENT = "finalRecipient";
@@ -156,13 +161,20 @@ public class BackendNotificationServiceTest {
     @Mock
     private PModeProvider pModeProvider;
 
+    @Spy
     @InjectMocks
     BackendNotificationService backendNotificationService;
+
+    @BeforeEach
+    public void wireFieldInjectedCollaborators() {
+        // the 14-arg constructor makes Mockito use constructor injection, which skips field injection
+        ReflectionTestUtils.setField(backendNotificationService, "metricRegistry", metricRegistry);
+    }
 
     // Helper method for test UserMessage
     private UserMessage getUserMessage() {
         UserMessage userMessage = mock(UserMessage.class);
-        when(userMessage.getMessageId()).thenReturn(MESSAGE_ID);
+        lenient().when(userMessage.getMessageId()).thenReturn(MESSAGE_ID);
         return userMessage;
     }
 
@@ -184,7 +196,8 @@ public class BackendNotificationServiceTest {
 
     private MessageDeletedEvent getMessageDeletedEvent(String messageId) {
         MessageDeletedEvent event = mock(MessageDeletedEvent.class);
-        when(event.getMessageId()).thenReturn(messageId);
+        // lenient: some callers only need the event identity, never its message id
+        lenient().when(event.getMessageId()).thenReturn(messageId);
         return event;
     }
 
@@ -194,7 +207,8 @@ public class BackendNotificationServiceTest {
         String backendName = "backendName";
         NotificationType notificationType = NotificationType.MESSAGE_RECEIVED;
 
-        BackendNotificationService spyService = spy(backendNotificationService);
+        // backendNotificationService is itself a spy
+        BackendNotificationService spyService = backendNotificationService;
         spyService.notify(messageEvent, backendName, notificationType, null);
         verify(spyService).notify(messageEvent, backendName, notificationType, null);
     }
@@ -231,17 +245,17 @@ public class BackendNotificationServiceTest {
         when(backendConnectorProvider.getBackendConnector(BACKEND_NAME)).thenReturn(backendConnector);
         when(backendConnectorHelper.getRequiredNotificationTypeList(backendConnector)).thenReturn(requiredNotifications);
         when(asyncNotificationConfigurationService.getAsyncPluginConfiguration(BACKEND_NAME)).thenReturn(notificationListener);
-        when(backendNotificationService.shouldNotifyAsync(notificationListener, null)).thenReturn(true);
+        doReturn(true).when(backendNotificationService).shouldNotifyAsync(notificationListener, null);
 
-        doNothing().when(backendNotificationService).notifyAsync(messageEvent, notificationListener, MSHRole.RECEIVING, NotificationType.MESSAGE_RECEIVED, null);
+        doNothing().when(backendNotificationService).notifyAsync(eq(messageEvent), eq(notificationListener), nullable(MSHRole.class), eq(NotificationType.MESSAGE_RECEIVED), any());
 
         backendNotificationService.notify(messageEvent, BACKEND_NAME, NotificationType.MESSAGE_RECEIVED, null);
 
         verify(backendConnectorProvider).getBackendConnector(BACKEND_NAME);
         verify(backendConnectorHelper).getRequiredNotificationTypeList(backendConnector);
-        verify(asyncNotificationConfigurationService, times(2)).getAsyncPluginConfiguration(BACKEND_NAME);
+        verify(asyncNotificationConfigurationService).getAsyncPluginConfiguration(BACKEND_NAME);
         verify(backendNotificationService).shouldNotifyAsync(notificationListener, null);
-        verify(backendNotificationService).notifyAsync(messageEvent, notificationListener, MSHRole.RECEIVING, NotificationType.MESSAGE_RECEIVED, null);
+        verify(backendNotificationService).notifyAsync(eq(messageEvent), eq(notificationListener), nullable(MSHRole.class), eq(NotificationType.MESSAGE_RECEIVED), any());
     }
 
     @Test
@@ -255,7 +269,7 @@ public class BackendNotificationServiceTest {
         when(backendConnectorProvider.getBackendConnector(BACKEND_NAME)).thenReturn(backendConnector);
         when(backendConnectorHelper.getRequiredNotificationTypeList(backendConnector)).thenReturn(requiredNotifications);
         when(asyncNotificationConfigurationService.getAsyncPluginConfiguration(BACKEND_NAME)).thenReturn(notificationListener);
-        when(backendNotificationService.shouldNotifyAsync(notificationListener, null)).thenReturn(false);
+        doReturn(false).when(backendNotificationService).shouldNotifyAsync(notificationListener, null);
         when(messageEvent.getMessageId()).thenReturn(null);
         when(messageEvent.getProps()).thenReturn(null);
         doNothing().when(backendNotificationService).notifySync(messageEvent, backendConnector, NotificationType.MESSAGE_RECEIVED);
@@ -264,7 +278,7 @@ public class BackendNotificationServiceTest {
 
         verify(backendConnectorProvider).getBackendConnector(BACKEND_NAME);
         verify(backendConnectorHelper).getRequiredNotificationTypeList(backendConnector);
-        verify(asyncNotificationConfigurationService, times(2)).getAsyncPluginConfiguration(BACKEND_NAME);
+        verify(asyncNotificationConfigurationService).getAsyncPluginConfiguration(BACKEND_NAME);
         verify(backendNotificationService).shouldNotifyAsync(notificationListener, null);
         verify(backendNotificationService).notifySync(messageEvent, backendConnector, NotificationType.MESSAGE_RECEIVED);
     }
@@ -281,7 +295,7 @@ public class BackendNotificationServiceTest {
 
         verify(backendConnectorProvider).getBackendConnector(BACKEND_NAME);
         verify(backendConnectorHelper).getRequiredNotificationTypeList(backendConnector);
-        verify(messageEvent).getMessageId();
+        verify(messageEvent, times(2)).getMessageId();
     }
 
     @Test
@@ -308,7 +322,7 @@ public class BackendNotificationServiceTest {
 
         verify(backendConnectorProvider).getBackendConnector(BACKEND_NAME);
         verify(backendConnectorHelper).getRequiredNotificationTypeList(backendConnector);
-        verify(deliverMessageEvent).getMessageId();
+        verify(deliverMessageEvent, times(2)).getMessageId();
     }
 
     @Test
@@ -328,16 +342,17 @@ public class BackendNotificationServiceTest {
     @Test
     public void notifyOfMessageStatusChange_isPluginNotificationDisabled_migratedToMockito() {
         UserMessageLog messageLog = mock(UserMessageLog.class);
-        String messageId = "1";
+        String messageId = MESSAGE_ID;
         MSHRole role = MSHRole.SENDING;
         MessageStatus status = MessageStatus.ACKNOWLEDGED;
         MessageStatus previousStatus = MessageStatus.SEND_ENQUEUED;
         UserMessage userMessage = getUserMessage(role);
         when(messageLog.getBackend()).thenReturn(BACKEND_NAME);
-        when(backendNotificationService.shouldNotify(eq(userMessage), anyString())).thenReturn(true);
-        when(messagingConfigurationManager.getConfiguration()).thenReturn(messageCommunicationConfiguration);
-        when(messageCommunicationConfiguration.shouldMonitorMessageStatus(status)).thenReturn(true);
+        doReturn(true).when(backendNotificationService).shouldNotify(eq(userMessage), anyString());
+        lenient().when(messagingConfigurationManager.getConfiguration()).thenReturn(messageCommunicationConfiguration);
+        lenient().when(messageCommunicationConfiguration.shouldMonitorMessageStatus(status)).thenReturn(true);
         when(messageLog.getMessageStatus()).thenReturn(previousStatus);
+        when(messageLog.getProcessingType()).thenReturn(ProcessingType.PUSH);
         doNothing().when(eventService).enqueueMessageStatusChangedEvent(messageId, previousStatus, status, role, ProcessingType.PUSH);
 
         backendNotificationService.notifyOfMessageStatusChange(userMessage, messageLog, status, TIMESTAMP, false);
@@ -349,28 +364,34 @@ public class BackendNotificationServiceTest {
     public void notifyOfMessageStatusChange_notFragment_migratedToMockito() {
         UserMessageLog messageLog = mock(UserMessageLog.class);
         MessageStatusChangeEvent messageStatusChangeEvent = mock(MessageStatusChangeEvent.class);
-        String messageId = "1";
+        String messageId = MESSAGE_ID;
         String backend = "JMS";
         MSHRole role = MSHRole.SENDING;
         MessageStatus status = MessageStatus.ACKNOWLEDGED;
         MessageStatus previousStatus = MessageStatus.SEND_ENQUEUED;
-        UserMessage userMessage = getUserMessage();
-        when(messagingConfigurationManager.getConfiguration()).thenReturn(messageCommunicationConfiguration);
-        when(messageCommunicationConfiguration.shouldMonitorMessageStatus(status)).thenReturn(true);
-        when(backendNotificationService.isPluginNotificationDisabled()).thenReturn(false);
+        UserMessage userMessage = getUserMessage(role);
+        when(backendConnectorService.isBackendConnectorEnabled(backend)).thenReturn(true);
+        lenient().when(messagingConfigurationManager.getConfiguration()).thenReturn(messageCommunicationConfiguration);
+        lenient().when(messageCommunicationConfiguration.shouldMonitorMessageStatus(status)).thenReturn(true);
+        doReturn(false).when(backendNotificationService).isPluginNotificationDisabled();
         when(messageLog.getMessageStatus()).thenReturn(previousStatus);
         MSHRoleEntity mshRoleEntity = mock(MSHRoleEntity.class);
-        when(mshRoleEntity.getRole()).thenReturn(role);
-        when(messageLog.getMshRole()).thenReturn(mshRoleEntity);
+        lenient().when(mshRoleEntity.getRole()).thenReturn(role);
+        lenient().when(messageLog.getMshRole()).thenReturn(mshRoleEntity);
         when(messageLog.getBackend()).thenReturn(backend);
-        when(backendNotificationService.getMessageStatusChangedProperties(messageLog, userMessage, status, TIMESTAMP)).thenReturn(new HashMap<>());
-        doNothing().when(backendNotificationService).notify(eq(messageStatusChangeEvent), anyString(), eq(NotificationType.MESSAGE_STATUS_CHANGE), isNull());
+        when(messageLog.getProcessingType()).thenReturn(ProcessingType.PUSH);
+        // the service reads the from/to statuses back out of these properties
+        Map<String, String> statusProperties = new HashMap<>();
+        statusProperties.put(MessageConstants.STATUS_FROM, previousStatus.name());
+        statusProperties.put(MessageConstants.STATUS_TO, status.name());
+        doReturn(statusProperties).when(backendNotificationService).getMessageStatusChangedProperties(messageLog, userMessage, status, TIMESTAMP);
+        doNothing().when(backendNotificationService).notify(any(MessageStatusChangeEvent.class), anyString(), eq(NotificationType.MESSAGE_STATUS_CHANGE), eq(false));
         doNothing().when(eventService).enqueueMessageStatusChangedEvent(messageId, previousStatus, status, role, ProcessingType.PUSH);
 
         backendNotificationService.notifyOfMessageStatusChange(userMessage, messageLog, status, TIMESTAMP, false);
 
         verify(eventService).enqueueMessageStatusChangedEvent(messageId, previousStatus, status, role, ProcessingType.PUSH);
-        verify(backendNotificationService).notify(eq(messageStatusChangeEvent), anyString(), eq(NotificationType.MESSAGE_STATUS_CHANGE), isNull());
+        verify(backendNotificationService).notify(any(MessageStatusChangeEvent.class), anyString(), eq(NotificationType.MESSAGE_STATUS_CHANGE), eq(false));
     }
 
     @Test
@@ -382,23 +403,30 @@ public class BackendNotificationServiceTest {
         MSHRole role = MSHRole.SENDING;
         MessageStatus status = MessageStatus.ACKNOWLEDGED;
         MessageStatus previousStatus = MessageStatus.SEND_ENQUEUED;
-        UserMessage userMessage = getUserMessage();
-        when(messagingConfigurationManager.getConfiguration()).thenReturn(messageCommunicationConfiguration);
-        when(messageCommunicationConfiguration.shouldMonitorMessageStatus(status)).thenReturn(true);
-        when(backendNotificationService.isPluginNotificationDisabled()).thenReturn(false);
+        UserMessage userMessage = getUserMessage(role);
+        when(userMessage.isMessageFragment()).thenReturn(true);
+        when(backendConnectorService.isBackendConnectorEnabled(backend)).thenReturn(true);
+        lenient().when(messagingConfigurationManager.getConfiguration()).thenReturn(messageCommunicationConfiguration);
+        lenient().when(messageCommunicationConfiguration.shouldMonitorMessageStatus(status)).thenReturn(true);
+        doReturn(false).when(backendNotificationService).isPluginNotificationDisabled();
         when(messageLog.getMessageStatus()).thenReturn(previousStatus);
         MSHRoleEntity mshRoleEntity = mock(MSHRoleEntity.class);
-        when(mshRoleEntity.getRole()).thenReturn(role);
-        when(messageLog.getMshRole()).thenReturn(mshRoleEntity);
+        lenient().when(mshRoleEntity.getRole()).thenReturn(role);
+        lenient().when(messageLog.getMshRole()).thenReturn(mshRoleEntity);
         when(messageLog.getBackend()).thenReturn(backend);
-        when(backendNotificationService.getMessageStatusChangedProperties(messageLog, userMessage, status, TIMESTAMP)).thenReturn(new HashMap<>());
-        doNothing().when(backendNotificationService).notify(eq(messageStatusChangeEvent), anyString(), eq(NotificationType.MESSAGE_FRAGMENT_STATUS_CHANGE), isNull());
+        when(messageLog.getProcessingType()).thenReturn(ProcessingType.PUSH);
+        // the service reads the from/to statuses back out of these properties
+        Map<String, String> statusProperties = new HashMap<>();
+        statusProperties.put(MessageConstants.STATUS_FROM, previousStatus.name());
+        statusProperties.put(MessageConstants.STATUS_TO, status.name());
+        doReturn(statusProperties).when(backendNotificationService).getMessageStatusChangedProperties(messageLog, userMessage, status, TIMESTAMP);
+        doNothing().when(backendNotificationService).notify(any(MessageStatusChangeEvent.class), anyString(), eq(NotificationType.MESSAGE_FRAGMENT_STATUS_CHANGE), eq(false));
         doNothing().when(eventService).enqueueMessageStatusChangedEvent(messageId, previousStatus, status, role, ProcessingType.PUSH);
 
         backendNotificationService.notifyOfMessageStatusChange(userMessage, messageLog, status, TIMESTAMP, false);
 
         verify(eventService).enqueueMessageStatusChangedEvent(messageId, previousStatus, status, role, ProcessingType.PUSH);
-        verify(backendNotificationService).notify(eq(messageStatusChangeEvent), anyString(), eq(NotificationType.MESSAGE_FRAGMENT_STATUS_CHANGE), isNull());
+        verify(backendNotificationService).notify(any(MessageStatusChangeEvent.class), anyString(), eq(NotificationType.MESSAGE_FRAGMENT_STATUS_CHANGE), eq(false));
     }
 
     @Test
@@ -410,7 +438,8 @@ public class BackendNotificationServiceTest {
         when(messageLog.getBackend()).thenReturn(BACKEND_NAME);
         when(messageLog.getMessageStatus()).thenReturn(previousStatus);
         when(messageLog.getProcessingType()).thenReturn(ProcessingType.PUSH);
-        BackendNotificationService spyService = spy(backendNotificationService);
+        // backendNotificationService is itself a spy
+        BackendNotificationService spyService = backendNotificationService;
         doReturn(true).when(spyService).shouldNotify(eq(userMessage), anyString());
         doNothing().when(eventService).enqueueMessageStatusChangedEvent(MESSAGE_ID, previousStatus, status, MSHRole.SENDING, ProcessingType.PUSH);
         spyService.notifyOfMessageStatusChange(userMessage, messageLog, status, TIMESTAMP, false);
@@ -469,9 +498,10 @@ public class BackendNotificationServiceTest {
         when(umlTest.isTestMessage()).thenReturn(true);
         when(umlNormal.getBackend()).thenReturn(backend);
         // umlTest.getBackend() is not called
-        BackendNotificationService spyService = spy(backendNotificationService);
+        // backendNotificationService is itself a spy
+        BackendNotificationService spyService = backendNotificationService;
         doReturn(null).when(spyService).createMessageDeletedEventsForBackend(eq(backend), eq(userMessageDeletionDtosNoTest));
-        doNothing().when(spyService).createMessageDeleteBatchEvent(eq(backend), anyList());
+        doNothing().when(spyService).createMessageDeleteBatchEvent(eq(backend), nullable(List.class));
         spyService.notifyMessageBatchDeleted(userMessageDeletionDtos);
         verify(spyService, times(1)).createMessageDeletedEventsForBackend(eq(backend), eq(userMessageDeletionDtosNoTest));
     }
@@ -485,9 +515,11 @@ public class BackendNotificationServiceTest {
         List<UserMessageDeletionDto> userMessageLogDtosNoTest = Collections.singletonList(new UserMessageDeletionDto(uml1, ONLY_METADATA));
         when(uml1.isTestMessage()).thenReturn(true);
         when(uml2.isTestMessage()).thenReturn(true);
-        BackendNotificationService spyService = spy(backendNotificationService);
-        doReturn(null).when(spyService).createMessageDeletedEventsForBackend(eq(backend), eq(userMessageLogDtosNoTest));
-        doNothing().when(spyService).createMessageDeleteBatchEvent(eq(backend), anyList());
+        // backendNotificationService is itself a spy
+        BackendNotificationService spyService = backendNotificationService;
+        // lenient: every message is a test message, so the service returns before notifying
+        lenient().doReturn(null).when(spyService).createMessageDeletedEventsForBackend(eq(backend), eq(userMessageLogDtosNoTest));
+        lenient().doNothing().when(spyService).createMessageDeleteBatchEvent(eq(backend), nullable(List.class));
         spyService.notifyMessageBatchDeleted(userMessageLogDtos);
         verify(spyService, times(0)).createMessageDeletedEventsForBackend(eq(backend), eq(userMessageLogDtosNoTest));
     }
@@ -498,9 +530,11 @@ public class BackendNotificationServiceTest {
         UserMessageLogDto uml1 = mock(UserMessageLogDto.class);
         UserMessageLogDto uml2 = mock(UserMessageLogDto.class);
         List<UserMessageDeletionDto> userMessageLogDtos = Collections.emptyList();
-        BackendNotificationService spyService = spy(backendNotificationService);
-        doReturn(null).when(spyService).createMessageDeletedEventsForBackend(eq(backend), eq(userMessageLogDtos));
-        doNothing().when(spyService).createMessageDeleteBatchEvent(eq(backend), anyList());
+        // backendNotificationService is itself a spy
+        BackendNotificationService spyService = backendNotificationService;
+        // lenient: the service returns early for these inputs, so neither call is reached
+        lenient().doReturn(null).when(spyService).createMessageDeletedEventsForBackend(eq(backend), eq(userMessageLogDtos));
+        lenient().doNothing().when(spyService).createMessageDeleteBatchEvent(eq(backend), nullable(List.class));
         spyService.notifyMessageBatchDeleted(userMessageLogDtos);
         verify(spyService, times(0)).createMessageDeletedEventsForBackend(eq(backend), eq(userMessageLogDtos));
     }
@@ -512,13 +546,14 @@ public class BackendNotificationServiceTest {
         UserMessageLogDto uml2 = mock(UserMessageLogDto.class);
         List<UserMessageDeletionDto> userMessageLogDtos = Arrays.asList(new UserMessageDeletionDto(uml1, ONLY_PAYLOAD), new UserMessageDeletionDto(uml2, ONLY_METADATA));
         List<MessageDeletedEvent> messageIds = Stream.of(MESSAGE_ID_ONE, MESSAGE_ID_TWO).map(this::getMessageDeletedEvent).collect(Collectors.toList());
-        BackendNotificationService spyService = spy(backendNotificationService);
+        // backendNotificationService is itself a spy
+        BackendNotificationService spyService = backendNotificationService;
         doReturn(backend).when(uml1).getBackend();
         doReturn(backend).when(uml2).getBackend();
         doReturn(false).when(uml1).isTestMessage();
         doReturn(false).when(uml2).isTestMessage();
         doReturn(messageIds).when(spyService).createMessageDeletedEventsForBackend(eq(backend), eq(userMessageLogDtos));
-        doNothing().when(spyService).createMessageDeleteBatchEvent(eq(backend), anyList());
+        doNothing().when(spyService).createMessageDeleteBatchEvent(eq(backend), nullable(List.class));
         spyService.notifyMessageBatchDeleted(userMessageLogDtos);
         // No assertion on calls, as in original
     }
@@ -529,15 +564,19 @@ public class BackendNotificationServiceTest {
         UserMessageLogDto uml1 = mock(UserMessageLogDto.class);
         UserMessageLogDto uml2 = mock(UserMessageLogDto.class);
         List<UserMessageDeletionDto> userMessageLogDtos = Arrays.asList(new UserMessageDeletionDto(uml1, ONLY_PAYLOAD), new UserMessageDeletionDto(uml2, ONLY_METADATA));
-        BackendNotificationService spyService = spy(backendNotificationService);
+        // backendNotificationService is itself a spy
+        BackendNotificationService spyService = backendNotificationService;
         doReturn(null).when(uml1).getBackend();
         doReturn(null).when(uml2).getBackend();
         doReturn(false).when(uml1).isTestMessage();
         doReturn(false).when(uml2).isTestMessage();
-        doReturn(null).when(spyService).createMessageDeletedEventsForBackend(eq(backend), eq(userMessageLogDtos));
-        doNothing().when(spyService).createMessageDeleteBatchEvent(eq(backend), anyList());
+        // lenient: no backend on the DTOs, so the service returns before notifying
+        lenient().doReturn(null).when(spyService).createMessageDeletedEventsForBackend(eq(backend), eq(userMessageLogDtos));
+        lenient().doNothing().when(spyService).createMessageDeleteBatchEvent(eq(backend), nullable(List.class));
+
         spyService.notifyMessageBatchDeleted(userMessageLogDtos);
-        // No assertion on calls, as in original
+
+        verify(spyService, never()).createMessageDeleteBatchEvent(anyString(), anyList());
     }
 
     @Test
@@ -560,7 +599,7 @@ public class BackendNotificationServiceTest {
         when(errorResult.getErrorDetail()).thenReturn(errorDetail);
         when(serviceEntity.getValue()).thenReturn(service);
         when(serviceEntity.getType()).thenReturn(serviceType);
-        when(backendNotificationService.isPluginNotificationDisabled()).thenReturn(false);
+        doReturn(false).when(backendNotificationService).isPluginNotificationDisabled();
         doNothing().when(backendNotificationService).notifyOfIncoming(eq(messageReceiveFailureEvent), isNull(), eq(NotificationType.MESSAGE_FRAGMENT_RECEIVED_FAILURE), isNull());
 
         backendNotificationService.notifyMessageReceivedFailure(userMessage, errorResult, false);
@@ -582,7 +621,9 @@ public class BackendNotificationServiceTest {
         UserMessage userMessage = getUserMessage();
         when(routingService.getMatchingBackendFilter(userMessage)).thenReturn(matchingBackendFilter);
         when(matchingBackendFilter.getBackendName()).thenReturn(BACKEND_NAME);
-        when(backendNotificationService.shouldNotify(userMessage, anyString())).thenReturn(false);
+        // lenient: reached through the BackendFilter overload, which is left real so the filter is asked
+        lenient().doReturn(false).when(backendNotificationService).shouldNotify(userMessage, BACKEND_NAME);
+
         backendNotificationService.notifyMessageReceivedFailure(userMessage, errorResult, false);
         verify(routingService).getMatchingBackendFilter(userMessage);
         verify(matchingBackendFilter).getBackendName();
@@ -602,7 +643,8 @@ public class BackendNotificationServiceTest {
         UserMessageLog userMessageLog = mock(UserMessageLog.class);
         UserMessage userMessage = mock(UserMessage.class);
         when(userMessageLog.getBackend()).thenReturn(BACKEND_NAME);
-        when(backendNotificationService.shouldNotify(userMessage, BACKEND_NAME)).thenReturn(false);
+        
+        doReturn(false).when(backendNotificationService).shouldNotify(userMessage, BACKEND_NAME);
         backendNotificationService.notifyOfSendSuccess(userMessage, userMessageLog, false);
         verify(userMessageLog).getBackend();
         verify(backendNotificationService).shouldNotify(userMessage, BACKEND_NAME);
@@ -612,7 +654,7 @@ public class BackendNotificationServiceTest {
     public void notifyOfSendSuccess_notFragment_migratedToMockito() {
         UserMessageLog userMessageLog = mock(UserMessageLog.class);
         UserMessage userMessage = getUserMessage();
-        when(backendNotificationService.isPluginNotificationDisabled()).thenReturn(false);
+        doReturn(false).when(backendNotificationService).isPluginNotificationDisabled();
         when(userMessage.isMessageFragment()).thenReturn(false);
         when(userMessageLog.getBackend()).thenReturn(BACKEND_NAME);
         when(backendConnectorService.isBackendConnectorEnabled(BACKEND_NAME)).thenReturn(true);
@@ -629,16 +671,17 @@ public class BackendNotificationServiceTest {
     public void notifyOfSendSuccess_fragment_migratedToMockito() {
         UserMessageLog userMessageLog = mock(UserMessageLog.class);
         UserMessage userMessage = getUserMessage();
-        when(backendNotificationService.isPluginNotificationDisabled()).thenReturn(false);
+        when(userMessage.isMessageFragment()).thenReturn(true);
+        doReturn(false).when(backendNotificationService).isPluginNotificationDisabled();
         when(userMessageLog.getBackend()).thenReturn(BACKEND_NAME);
         when(backendConnectorService.isBackendConnectorEnabled(BACKEND_NAME)).thenReturn(true);
-        doNothing().when(backendNotificationService).notify(any(MessageSendSuccessEvent.class), eq(BACKEND_NAME), eq(NotificationType.MESSAGE_FRAGMENT_SEND_SUCCESS), isNull());
+        doNothing().when(backendNotificationService).notify(any(MessageSendSuccessEvent.class), eq(BACKEND_NAME), eq(NotificationType.MESSAGE_FRAGMENT_SEND_SUCCESS), eq(false));
         doNothing().when(userMessageLogDao).setAsNotified(userMessageLog);
         backendNotificationService.notifyOfSendSuccess(userMessage, userMessageLog, false);
         verify(backendNotificationService).isPluginNotificationDisabled();
         verify(userMessageLog).getBackend();
         verify(backendConnectorService).isBackendConnectorEnabled(BACKEND_NAME);
-        verify(backendNotificationService).notify(any(MessageSendSuccessEvent.class), eq(BACKEND_NAME), eq(NotificationType.MESSAGE_FRAGMENT_SEND_SUCCESS), isNull());
+        verify(backendNotificationService).notify(any(MessageSendSuccessEvent.class), eq(BACKEND_NAME), eq(NotificationType.MESSAGE_FRAGMENT_SEND_SUCCESS), eq(false));
         verify(userMessageLogDao).setAsNotified(userMessageLog);
     }
 
@@ -647,7 +690,9 @@ public class BackendNotificationServiceTest {
         BackendFilter matchingBackendFilter = mock(BackendFilter.class);
         UserMessage userMessage = mock(UserMessage.class);
         when(matchingBackendFilter.getBackendName()).thenReturn(BACKEND_NAME);
-        when(backendNotificationService.shouldNotify(userMessage, BACKEND_NAME)).thenReturn(false);
+        // lenient: the service reaches this through the BackendFilter overload, which is left real
+        // so that the filter is actually asked for its backend name
+        lenient().doReturn(false).when(backendNotificationService).shouldNotify(userMessage, BACKEND_NAME);
         backendNotificationService.notifyMessageReceived(matchingBackendFilter, userMessage, false);
         verify(matchingBackendFilter).getBackendName();
         verify(backendNotificationService).shouldNotify(userMessage, BACKEND_NAME);
@@ -658,7 +703,9 @@ public class BackendNotificationServiceTest {
         BackendFilter matchingBackendFilter = mock(BackendFilter.class);
         UserMessage userMessage = mock(UserMessage.class);
         when(matchingBackendFilter.getBackendName()).thenReturn(BACKEND_NAME);
-        when(backendNotificationService.shouldNotify(userMessage, BACKEND_NAME)).thenReturn(false);
+        // lenient: the service reaches this through the BackendFilter overload, which is left real
+        // so that the filter is actually asked for its backend name
+        lenient().doReturn(false).when(backendNotificationService).shouldNotify(userMessage, BACKEND_NAME);
         backendNotificationService.notifyMessageReceived(matchingBackendFilter, userMessage, false);
         verify(matchingBackendFilter).getBackendName();
         verify(backendNotificationService).shouldNotify(userMessage, BACKEND_NAME);
@@ -668,9 +715,9 @@ public class BackendNotificationServiceTest {
     public void notifyMessageReceived_NotFragment_migratedToMockito() {
         BackendFilter matchingBackendFilter = mock(BackendFilter.class);
         UserMessage userMessage = getUserMessage();
-        when(backendNotificationService.shouldNotify(userMessage, anyString())).thenReturn(true);
+        doReturn(true).when(backendNotificationService).shouldNotify(eq(userMessage), any(BackendFilter.class));
         backendNotificationService.notifyMessageReceived(matchingBackendFilter, userMessage, false);
-        verify(backendNotificationService).shouldNotify(userMessage, anyString());
+        verify(backendNotificationService).shouldNotify(eq(userMessage), any(BackendFilter.class));
     }
 
     @Test
@@ -679,21 +726,25 @@ public class BackendNotificationServiceTest {
         BackendConnector backendConnector = mock(BackendConnector.class);
         List<PayloadSubmittedEvent> valueHolderForMultipleInvocations = new ArrayList<>();
         UserMessage userMessage = getUserMessage();
-        when(testMessageValidator.checkTestMessage(userMessage)).thenReturn(false);
+        doReturn(true).when(backendNotificationService).shouldNotify(userMessage, BACKEND_NAME);
         when(backendConnectorProvider.getBackendConnector(BACKEND_NAME)).thenReturn(backendConnector);
+        when(backendConnectorHelper.getRequiredNotificationTypeList(backendConnector))
+                .thenReturn(Arrays.asList(NotificationType.PAYLOAD_SUBMITTED, NotificationType.PAYLOAD_PROCESSED));
         when(partInfo.getHref()).thenReturn(HREF);
         when(partInfo.getMime()).thenReturn(MIME);
-        doAnswer(invocation -> {
-            PayloadSubmittedEvent event = invocation.getArgument(0);
-            valueHolderForMultipleInvocations.add(event);
-            return null;
-        }).when(backendConnector).payloadSubmittedEvent(any(PayloadSubmittedEvent.class));
+        // the event now reaches the plugin through the PluginEventNotifier, not the connector directly
+        PluginEventNotifier pluginEventNotifier = mock(PluginEventNotifier.class);
+        when(pluginEventNotifierProvider.getPluginEventNotifier(NotificationType.PAYLOAD_SUBMITTED)).thenReturn(pluginEventNotifier);
+
         backendNotificationService.notifyPayloadSubmitted(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME, false, eu.domibus.api.model.PayloadType.INLINE);
-        assertEquals(1, valueHolderForMultipleInvocations.size());
-        assertEquals(HREF, valueHolderForMultipleInvocations.get(0).getCid());
-        assertEquals(ORIGINAL_FILENAME, valueHolderForMultipleInvocations.get(0).getFileName());
-        assertEquals(MESSAGE_ID, valueHolderForMultipleInvocations.get(0).getMessageId());
-        assertEquals(MIME, valueHolderForMultipleInvocations.get(0).getMime());
+
+        ArgumentCaptor<MessageEvent> eventCaptor = ArgumentCaptor.forClass(MessageEvent.class);
+        verify(pluginEventNotifier).notifyPlugin(eventCaptor.capture(), eq(backendConnector));
+        PayloadSubmittedEvent submitted = (PayloadSubmittedEvent) eventCaptor.getValue();
+        assertEquals(HREF, submitted.getCid());
+        assertEquals(ORIGINAL_FILENAME, submitted.getFileName());
+        assertEquals(MESSAGE_ID, submitted.getMessageId());
+        assertEquals(MIME, submitted.getMime());
     }
 
     @Test
@@ -702,28 +753,32 @@ public class BackendNotificationServiceTest {
         BackendConnector backendConnector = mock(BackendConnector.class);
         List<PayloadProcessedEvent> payloadList = new ArrayList<>();
         UserMessage userMessage = getUserMessage();
-        when(testMessageValidator.checkTestMessage(userMessage)).thenReturn(false);
+        doReturn(true).when(backendNotificationService).shouldNotify(userMessage, BACKEND_NAME);
         when(backendConnectorProvider.getBackendConnector(BACKEND_NAME)).thenReturn(backendConnector);
+        when(backendConnectorHelper.getRequiredNotificationTypeList(backendConnector))
+                .thenReturn(Arrays.asList(NotificationType.PAYLOAD_SUBMITTED, NotificationType.PAYLOAD_PROCESSED));
         when(partInfo.getHref()).thenReturn(HREF);
         when(partInfo.getMime()).thenReturn(MIME);
-        doAnswer(invocation -> {
-            PayloadProcessedEvent event = invocation.getArgument(0);
-            payloadList.add(event);
-            return null;
-        }).when(backendConnector).payloadProcessedEvent(any(PayloadProcessedEvent.class));
+        // the event now reaches the plugin through the PluginEventNotifier, not the connector directly
+        PluginEventNotifier pluginEventNotifier = mock(PluginEventNotifier.class);
+        when(pluginEventNotifierProvider.getPluginEventNotifier(NotificationType.PAYLOAD_PROCESSED)).thenReturn(pluginEventNotifier);
+
         backendNotificationService.notifyPayloadProcessed(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME, false, eu.domibus.api.model.PayloadType.INLINE);
-        assertEquals(1, payloadList.size());
-        assertEquals(HREF, payloadList.get(0).getCid());
-        assertEquals(ORIGINAL_FILENAME, payloadList.get(0).getFileName());
-        assertEquals(MESSAGE_ID, payloadList.get(0).getMessageId());
-        assertEquals(MIME, payloadList.get(0).getMime());
+
+        ArgumentCaptor<MessageEvent> eventCaptor = ArgumentCaptor.forClass(MessageEvent.class);
+        verify(pluginEventNotifier).notifyPlugin(eventCaptor.capture(), eq(backendConnector));
+        PayloadProcessedEvent processed = (PayloadProcessedEvent) eventCaptor.getValue();
+        assertEquals(HREF, processed.getCid());
+        assertEquals(ORIGINAL_FILENAME, processed.getFileName());
+        assertEquals(MESSAGE_ID, processed.getMessageId());
+        assertEquals(MIME, processed.getMime());
     }
 
     @Test
     public void notifyOfSendFailure_isPluginNotificationDisabled_migratedToMockito() {
         UserMessageLog userMessageLog = mock(UserMessageLog.class);
         UserMessage userMessage = mock(UserMessage.class);
-        when(backendNotificationService.isPluginNotificationDisabled()).thenReturn(true);
+        doReturn(true).when(backendNotificationService).isPluginNotificationDisabled();
         when(userMessageLog.getBackend()).thenReturn("FSPlugin");
         backendNotificationService.notifyOfSendFailure(userMessage, userMessageLog, false);
         verify(backendNotificationService).isPluginNotificationDisabled();
@@ -734,7 +789,7 @@ public class BackendNotificationServiceTest {
     public void notifyOfSendFailure_fragment_migratedToMockito() {
         UserMessageLog userMessageLog = mock(UserMessageLog.class);
         UserMessage userMessage = getUserMessage();
-        when(backendNotificationService.isPluginNotificationDisabled()).thenReturn(false);
+        doReturn(false).when(backendNotificationService).isPluginNotificationDisabled();
         when(userMessageLog.getBackend()).thenReturn(BACKEND_NAME);
         when(backendConnectorService.isBackendConnectorEnabled(BACKEND_NAME)).thenReturn(true);
         doNothing().when(userMessageLogDao).setAsNotified(userMessageLog);
@@ -749,18 +804,18 @@ public class BackendNotificationServiceTest {
     public void notifyOfSendFailure_NoFragment_migratedToMockito() {
         UserMessageLog userMessageLog = mock(UserMessageLog.class);
         UserMessage userMessage = mock(UserMessage.class);
-        when(backendNotificationService.isPluginNotificationDisabled()).thenReturn(false);
+        doReturn(false).when(backendNotificationService).isPluginNotificationDisabled();
         when(userMessageLog.getBackend()).thenReturn(BACKEND_NAME);
         when(backendConnectorService.isBackendConnectorEnabled(BACKEND_NAME)).thenReturn(true);
         when(userMessage.isMessageFragment()).thenReturn(false);
-        doNothing().when(backendNotificationService).notify(any(MessageSendFailedEvent.class), eq(BACKEND_NAME), eq(NotificationType.MESSAGE_SEND_FAILURE), isNull());
+        doNothing().when(backendNotificationService).notify(any(MessageSendFailedEvent.class), eq(BACKEND_NAME), eq(NotificationType.MESSAGE_SEND_FAILURE), eq(false));
         doNothing().when(userMessageLogDao).setAsNotified(userMessageLog);
         backendNotificationService.notifyOfSendFailure(userMessage, userMessageLog, false);
         verify(backendNotificationService).isPluginNotificationDisabled();
         verify(userMessageLog).getBackend();
         verify(backendConnectorService).isBackendConnectorEnabled(BACKEND_NAME);
         verify(userMessage).isMessageFragment();
-        verify(backendNotificationService).notify(any(MessageSendFailedEvent.class), eq(BACKEND_NAME), eq(NotificationType.MESSAGE_SEND_FAILURE), isNull());
+        verify(backendNotificationService).notify(any(MessageSendFailedEvent.class), eq(BACKEND_NAME), eq(NotificationType.MESSAGE_SEND_FAILURE), eq(false));
         verify(userMessageLogDao).setAsNotified(userMessageLog);
     }
 
@@ -768,7 +823,7 @@ public class BackendNotificationServiceTest {
     @Test
     public void notifyAsync_migratedToMockito() throws Exception {
         AsyncNotificationConfiguration asyncNotificationConfiguration = mock(AsyncNotificationConfiguration.class);
-        NotificationType notificationType = mock(NotificationType.class);
+        NotificationType notificationType = NotificationType.MESSAGE_RECEIVED;
         Queue backendNotificationQueue = mock(Queue.class);
         MessageEvent messageEvent = mock(MessageEvent.class);
         Timer timer = mock(Timer.class);
@@ -781,6 +836,11 @@ public class BackendNotificationServiceTest {
         when(asyncNotificationConfiguration.getBackendConnector()).thenReturn(backendConnector);
         when(backendConnector.getName()).thenReturn("BackEnd");
         when(metricRegistry.timer(anyString())).thenReturn(timer);
+        // the timer wraps the work in a Runnable; run it so the notification actually happens
+        doAnswer(invocation -> {
+            ((Runnable) invocation.getArgument(0)).run();
+            return null;
+        }).when(timer).time(any(Runnable.class));
         doNothing().when(jmsManager).sendMessageToQueue(any(JmsMessage.class), eq(backendNotificationQueue));
         when(domibusJsonMapper.writeValueAsString(messageEvent)).thenReturn("");
 

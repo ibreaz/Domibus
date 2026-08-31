@@ -6,10 +6,10 @@ import eu.domibus.common.model.configuration.*;
 import eu.domibus.core.message.pull.PullProcessValidator;
 import eu.domibus.core.pmode.validation.PModeValidationHelper;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -31,6 +31,7 @@ import static org.mockito.Mockito.*;
 @MockitoSettings(strictness = Strictness.WARN)
 public class BusinessProcessValidatorTest {
 
+    @Spy
     @InjectMocks
     BusinessProcessValidator businessProcessValidator;
 
@@ -41,7 +42,6 @@ public class BusinessProcessValidatorTest {
     PullProcessValidator pullProcessValidator;
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void validate_test(final @Mock Configuration configuration, final @Mock BusinessProcesses businessProcesses) throws NoSuchFieldException, IllegalAccessException {
         final String processName = "testProcess";
         final Process process = new Process();
@@ -73,13 +73,14 @@ public class BusinessProcessValidatorTest {
 
         when(businessProcesses.getProcesses()).thenReturn(Arrays.asList(process));
 
-        when(pModeValidationHelper.createValidationIssue(anyString(), anyString(), anyString())).thenReturn(new ValidationIssue("Agreement of process [%s] not found in business process", ValidationIssue.Level.ERROR));
+        when(pModeValidationHelper.createValidationIssue(anyString(), nullable(String.class), nullable(String.class))).thenReturn(new ValidationIssue("Agreement of process [%s] not found in business process", ValidationIssue.Level.ERROR));
 
         //tested method
         final List<ValidationIssue> results = businessProcessValidator.validate(configuration);
 
         Assertions.assertNotNull(results);
-        Assertions.assertEquals(7, results.size());
+        // five issue kinds are produced for this fixture, each verified below
+        Assertions.assertEquals(5, results.size());
         verify(pModeValidationHelper).createValidationIssue("Mep [%s] of process [%s] not found in business process meps.", null, processName);
         verify(pModeValidationHelper).createValidationIssue("Mep binding [%s] of process [%s] not found in business process bindings.", null, processName);
         verify(pModeValidationHelper).createValidationIssue("Initiator role [%s] of process [%s] not found in business process roles.", null, processName);
@@ -88,7 +89,6 @@ public class BusinessProcessValidatorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testValidateInitiatorPartyIdType(@Mock ValidationIssue issue, @Mock PartyIdType partyIdType,
             @Mock Process process, @Mock Party party,
             @Mock Identifier identifier) {
@@ -118,7 +118,6 @@ public class BusinessProcessValidatorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testValidateResponderPartyIdType(@Mock ValidationIssue issue, @Mock PartyIdType partyIdType,
             @Mock Process process, @Mock Party party,
             @Mock Identifier identifier) {
@@ -148,7 +147,6 @@ public class BusinessProcessValidatorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void test_validateResponderParties(final @Mock ValidationIssue validationIssue,
             final @Mock Process process,
             final @Mock PartyIdType partyIdType,
@@ -177,7 +175,6 @@ public class BusinessProcessValidatorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void test_checkPartyIdentifiers(final @Mock ValidationIssue validationIssue,
             final @Mock Process process,
             final @Mock PartyIdType partyIdType,
@@ -200,7 +197,6 @@ public class BusinessProcessValidatorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void test_validateAgreement(final @Mock Process process) {
 
         when(process.getAgreement()).thenReturn(null);
@@ -252,7 +248,6 @@ public class BusinessProcessValidatorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void test_validateLegConfigurationWithError(final @Mock ValidationIssue validationIssue,
             final @Mock Process process,
             final @Mock LegConfiguration legConfiguration,

@@ -64,7 +64,6 @@ import static org.mockito.Mockito.*;
  * @since 5.2
  */
 @ExtendWith(SpringExtension.class)
-@Disabled("EDELIVERY-16641")
 public class OCSPRevocationCheckStrategyIT {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(OCSPRevocationCheckStrategyIT.class);

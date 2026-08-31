@@ -149,11 +149,12 @@ public abstract class UserSecurityPolicyManager<U extends UserEntityBase> {
             return null;
         }
 
-        LocalDate passwordDate = passwordChangeDate.toLocalDate();
-        if (passwordDate == null) {
+        if (passwordChangeDate == null) {
             LOG.debug("Password policy: expiration date for user [{}] is not set", userName);
             return null;
         }
+
+        LocalDate passwordDate = passwordChangeDate.toLocalDate();
 
         LocalDate expirationDate = passwordDate.plusDays(maxPasswordAgeInDays);
         LocalDate today = LocalDate.now();

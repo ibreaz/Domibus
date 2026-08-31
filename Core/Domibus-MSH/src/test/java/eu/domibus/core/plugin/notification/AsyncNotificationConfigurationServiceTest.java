@@ -1,7 +1,6 @@
 package eu.domibus.core.plugin.notification;
 
 import eu.domibus.plugin.notification.AsyncNotificationConfiguration;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -14,6 +13,8 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
 /**
@@ -25,12 +26,11 @@ import static org.mockito.Mockito.when;
 public class AsyncNotificationConfigurationServiceTest {
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testGetNotificationListener(@Mock final AsyncNotificationConfiguration notificationListener1,
             @Mock final AsyncNotificationConfiguration notificationListener2) {
         final String backendName = "customPlugin";
-        AsyncNotificationConfigurationService asyncNotificationConfigurationService = new AsyncNotificationConfigurationService();
-        when(asyncNotificationConfigurationService.matches(notificationListener1, backendName)).thenReturn(true);
+        AsyncNotificationConfigurationService asyncNotificationConfigurationService = spy(new AsyncNotificationConfigurationService());
+        doReturn(true).when(asyncNotificationConfigurationService).matches(notificationListener1, backendName);
 
         List<AsyncNotificationConfiguration> notificationListeners = new ArrayList<>();
         notificationListeners.add(notificationListener1);

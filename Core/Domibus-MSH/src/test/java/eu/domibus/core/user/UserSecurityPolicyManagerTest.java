@@ -16,9 +16,11 @@ import eu.domibus.core.user.ui.UserDao;
 import eu.domibus.core.user.ui.security.password.ConsoleUserPasswordHistoryDao;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
@@ -37,7 +39,6 @@ import static java.time.LocalDateTime.of;
 import static org.junit.jupiter.api.Assertions.*;
 
 @ExtendWith(MockitoExtension.class)
-@Disabled("EDELIVERY-16641")
 class UserSecurityPolicyManagerTest {
 
     private static final String PASSWORD_COMPLEXITY_PATTERN = "^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[~`!@#$%^&+=\\-_<>.,?:;*/()|\\[\\]{}'\"\\\\]).{16,32}$";
@@ -76,8 +77,22 @@ class UserSecurityPolicyManagerTest {
     @Mock
     private UserPasswordHistoryDao dao;
 
-    @InjectMocks
+    // UserSecurityPolicyManager is abstract: a CALLS_REAL_METHODS mock gives the partial-mock
+    // semantics these tests need, with the collaborators wired in by hand below.
     UserSecurityPolicyManager<User> securityPolicyManager;
+
+    @BeforeEach
+    public void setUpPolicyManager() {
+        securityPolicyManager = Mockito.mock(UserSecurityPolicyManager.class, Mockito.CALLS_REAL_METHODS);
+        ReflectionTestUtils.setField(securityPolicyManager, "domibusPropertyProvider", domibusPropertyProvider);
+        ReflectionTestUtils.setField(securityPolicyManager, "bCryptEncoder", bCryptEncoder);
+        ReflectionTestUtils.setField(securityPolicyManager, "userDomainService", userDomainService);
+        // the abstract accessors return null on a CALLS_REAL_METHODS mock
+        Mockito.lenient().doReturn(userAlertsService).when(securityPolicyManager).getUserAlertsService();
+        Mockito.lenient().doReturn(userDao).when(securityPolicyManager).getUserDao();
+        Mockito.lenient().doReturn(userPasswordHistoryDao).when(securityPolicyManager).getUserHistoryDao();
+        Mockito.lenient().doReturn(UserEntityBase.Type.CONSOLE).when(securityPolicyManager).getUserType();
+    }
 
     @Test
     public void checkPasswordComplexity_blank() {
@@ -89,7 +104,7 @@ class UserSecurityPolicyManagerTest {
 
     @Test
     public void checkPasswordComplexity_ok1() {
-        Mockito.when(domibusPropertyProvider.getProperty(Mockito.anyString())).thenReturn(PASSWORD_COMPLEXITY_PATTERN);
+        Mockito.when(domibusPropertyProvider.getProperty(Mockito.nullable(String.class))).thenReturn(PASSWORD_COMPLEXITY_PATTERN);
         String userName = "user1";
         String testPassword1 = "Sixteencharsss-5";
         securityPolicyManager.validateComplexity(userName, testPassword1);
@@ -97,7 +112,7 @@ class UserSecurityPolicyManagerTest {
 
     @Test
     public void checkPasswordComplexity_ok2() {
-        Mockito.when(domibusPropertyProvider.getProperty(Mockito.anyString())).thenReturn(PASSWORD_COMPLEXITY_PATTERN);
+        Mockito.when(domibusPropertyProvider.getProperty(Mockito.nullable(String.class))).thenReturn(PASSWORD_COMPLEXITY_PATTERN);
         String userName = "user1";
         String testPassword2 = "UPPER lower 12345 /`~!@#$%^&*()-"; // 32 characters
         securityPolicyManager.validateComplexity(userName, testPassword2);
@@ -105,7 +120,7 @@ class UserSecurityPolicyManagerTest {
 
     @Test
     public void checkPasswordComplexity_ok3() {
-        Mockito.when(domibusPropertyProvider.getProperty(Mockito.anyString())).thenReturn(PASSWORD_COMPLEXITY_PATTERN);
+        Mockito.when(domibusPropertyProvider.getProperty(Mockito.nullable(String.class))).thenReturn(PASSWORD_COMPLEXITY_PATTERN);
         String userName = "user1";
         String testPassword3 = "Aa`()-_=+\\|,<.>/?;:'\"|\\[{]}.0";
         securityPolicyManager.validateComplexity(userName, testPassword3);
@@ -113,7 +128,7 @@ class UserSecurityPolicyManagerTest {
 
     @Test
     public void checkPasswordComplexity_ok4() {
-        Mockito.when(domibusPropertyProvider.getProperty(Mockito.anyString())).thenReturn(PASSWORD_COMPLEXITY_PATTERN);
+        Mockito.when(domibusPropertyProvider.getProperty(Mockito.nullable(String.class))).thenReturn(PASSWORD_COMPLEXITY_PATTERN);
         String userName = "user1";
         char[] specialCharacters = new char[]{'~', '`', '!', '@', '#', '$', '%', '^', '&', '*', '+', '=', '-', '_',
                 '|', '(', ')', '[', ']', '{', '}', '?', '/', ';', ':', ',', '.', '<', '>', '\'', '"', '\\'};
@@ -125,7 +140,7 @@ class UserSecurityPolicyManagerTest {
 
     @Test
     public void checkPasswordComplexity_nok_min16() {
-        Mockito.when(domibusPropertyProvider.getProperty(Mockito.anyString())).thenReturn(PASSWORD_COMPLEXITY_PATTERN);
+        Mockito.when(domibusPropertyProvider.getProperty(Mockito.nullable(String.class))).thenReturn(PASSWORD_COMPLEXITY_PATTERN);
         String userName = "user1";
         try {
             String invalidPassword1 = "Lalalalala-5";
@@ -138,7 +153,7 @@ class UserSecurityPolicyManagerTest {
 
     @Test
     public void checkPasswordComplexity_nok_max32() {
-        Mockito.when(domibusPropertyProvider.getProperty(Mockito.anyString())).thenReturn(PASSWORD_COMPLEXITY_PATTERN);
+        Mockito.when(domibusPropertyProvider.getProperty(Mockito.nullable(String.class))).thenReturn(PASSWORD_COMPLEXITY_PATTERN);
         String userName = "user1";
         try {
             String invalidPassword1 = "UPPER lower 12345 /`~!@#$%^&*()- 12345"; // this is 38 chars long
@@ -151,7 +166,7 @@ class UserSecurityPolicyManagerTest {
 
     @Test
     public void checkPasswordComplexity_nok_lowerCase() {
-        Mockito.when(domibusPropertyProvider.getProperty(Mockito.anyString())).thenReturn(PASSWORD_COMPLEXITY_PATTERN);
+        Mockito.when(domibusPropertyProvider.getProperty(Mockito.nullable(String.class))).thenReturn(PASSWORD_COMPLEXITY_PATTERN);
         String userName = "user1";
         try {
             String invalidPassword1 = "LALALALALALALALA-5";
@@ -164,7 +179,7 @@ class UserSecurityPolicyManagerTest {
 
     @Test
     public void checkPasswordComplexity_nok_uppercase() {
-        Mockito.when(domibusPropertyProvider.getProperty(Mockito.anyString())).thenReturn(PASSWORD_COMPLEXITY_PATTERN);
+        Mockito.when(domibusPropertyProvider.getProperty(Mockito.nullable(String.class))).thenReturn(PASSWORD_COMPLEXITY_PATTERN);
         String userName = "user1";
         try {
             String invalidPassword1 = "lalalalalalalala-5";
@@ -177,7 +192,7 @@ class UserSecurityPolicyManagerTest {
 
     @Test
     public void checkPasswordComplexity_nok_digit() {
-        Mockito.when(domibusPropertyProvider.getProperty(Mockito.anyString())).thenReturn(PASSWORD_COMPLEXITY_PATTERN);
+        Mockito.when(domibusPropertyProvider.getProperty(Mockito.nullable(String.class))).thenReturn(PASSWORD_COMPLEXITY_PATTERN);
         String userName = "user1";
         try {
             String invalidPassword1 = "lalalalalalalala-LA";
@@ -190,7 +205,7 @@ class UserSecurityPolicyManagerTest {
 
     @Test
     public void checkPasswordComplexity_nok_specialChar() {
-        Mockito.when(domibusPropertyProvider.getProperty(Mockito.anyString())).thenReturn(PASSWORD_COMPLEXITY_PATTERN);
+        Mockito.when(domibusPropertyProvider.getProperty(Mockito.nullable(String.class))).thenReturn(PASSWORD_COMPLEXITY_PATTERN);
         String userName = "user1";
         try {
             String invalidPassword1 = "Lalalalalalala55";
@@ -205,7 +220,7 @@ class UserSecurityPolicyManagerTest {
     public void testPasswordHistoryDisabled() {
         String username = "user1";
         String testPassword = "testPassword123.";
-        Mockito.when(domibusPropertyProvider.getIntegerProperty(Mockito.anyString())).thenReturn(0);
+        Mockito.when(domibusPropertyProvider.getIntegerProperty(Mockito.nullable(String.class))).thenReturn(0);
         securityPolicyManager.validateHistory(username, testPassword);
     }
 
@@ -214,7 +229,7 @@ class UserSecurityPolicyManagerTest {
         String username = "anyname";
         String testPassword = "anypassword";
         int oldPasswordsToCheck = 5;
-        Mockito.when(domibusPropertyProvider.getIntegerProperty(Mockito.anyString())).thenReturn(oldPasswordsToCheck);
+        Mockito.when(domibusPropertyProvider.getIntegerProperty(Mockito.nullable(String.class))).thenReturn(oldPasswordsToCheck);
         Mockito.when(userDao.findByUserName(username)).thenReturn(user);
         List<UserPasswordHistory> oldPasswords = Collections.singletonList(new UserPasswordHistory(user, testPassword, LocalDateTime.now(ZoneOffset.UTC)));
         Mockito.when(userPasswordHistoryDao.getPasswordHistory(user, oldPasswordsToCheck)).thenReturn(oldPasswords);
@@ -229,7 +244,7 @@ class UserSecurityPolicyManagerTest {
         String username = "anyname";
         String testPassword = "anypassword";
         int oldPasswordsToCheck = 5;
-        Mockito.when(domibusPropertyProvider.getIntegerProperty(Mockito.anyString())).thenReturn(oldPasswordsToCheck);
+        Mockito.when(domibusPropertyProvider.getIntegerProperty(Mockito.nullable(String.class))).thenReturn(oldPasswordsToCheck);
         Mockito.when(userDao.findByUserName(username)).thenReturn(user);
         List<UserPasswordHistory> oldPasswords = Collections.singletonList(new UserPasswordHistory(user, testPassword, LocalDateTime.now(ZoneOffset.UTC)));
         Mockito.when(userPasswordHistoryDao.getPasswordHistory(user, oldPasswordsToCheck)).thenReturn(oldPasswords);
@@ -404,8 +419,9 @@ class UserSecurityPolicyManagerTest {
 
         securityPolicyManager.applyLockingPolicyOnUpdate(user, userEntity);
 
-        Mockito.verify(userEntity, Mockito.times(1)).setSuspensionDate(null);
-        Mockito.verify(userEntity, Mockito.times(1)).setAttemptCount(0);
+        // userEntity here is a real User, so assert its resulting state rather than verifying setters
+        assertNull(userEntity.getSuspensionDate());
+        assertEquals(0, userEntity.getAttemptCount());
         Mockito.verify(userAlertsService, Mockito.times(1)).triggerEnabledEvent(user);
 
         assertNull(userEntity.getSuspensionDate());
@@ -551,6 +567,7 @@ class UserSecurityPolicyManagerTest {
         List<User> users = Collections.singletonList(user1);
         Mockito.when(securityPolicyManager.getSuspensionInterval()).thenReturn(1);
         Mockito.when(securityPolicyManager.getUserDao()).thenReturn(userDao);
+        Mockito.when(user1.getType()).thenReturn(UserEntityBase.Type.CONSOLE);
         Mockito.when(userDao.getSuspendedUsers(Mockito.any(Date.class))).thenReturn(users);
         securityPolicyManager.reactivateSuspendedUsers(() -> false);
         Mockito.verify(user1).setActive(true);

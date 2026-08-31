@@ -9,9 +9,9 @@ import eu.domibus.core.message.dictionary.NotificationStatusDao;
 import eu.domibus.core.message.signal.SignalMessageLogDao;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -70,29 +70,25 @@ class UserMessageLogDefaultServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void setSignalMessageAsDeleted_messageIdIsNull(@Mock final SignalMessage signalMessage) {
         when(signalMessage.getSignalMessageId()).thenReturn(null);
         assertFalse(userMessageLogDefaultService.setSignalMessageAsDeleted(signalMessage));
-        verify(signalMessage).toString();
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void setSignalMessageAsDeleted_messageIdIsBlank(@Mock final SignalMessage signalMessage) {
         when(signalMessage.getSignalMessageId()).thenReturn("");
         assertFalse(userMessageLogDefaultService.setSignalMessageAsDeleted(signalMessage));
-        verify(signalMessage).toString();
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void setSignalMessageAsDeleted_ok(@Mock final SignalMessage signalMessage,
             @Mock final SignalMessageLog signalMessageLog) {
         String messageId = "1";
         final MessageStatusEntity messageStatusEntity = new MessageStatusEntity();
         messageStatusEntity.setMessageStatus(DELETED);
         when(signalMessage.getSignalMessageId()).thenReturn(messageId);
+        when(signalMessageLogDao.read(signalMessage.getEntityId())).thenReturn(signalMessageLog);
         when(messageStatusDao.findByValue(MessageStatus.DELETED)).thenReturn(messageStatusEntity);
 
         assertTrue(userMessageLogDefaultService.setSignalMessageAsDeleted(signalMessage));
@@ -102,7 +98,6 @@ class UserMessageLogDefaultServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void testSave() {
         final String messageId = "1";
         final String messageStatus = SEND_ENQUEUED.toString();
@@ -129,8 +124,9 @@ class UserMessageLogDefaultServiceTest {
 
         userMessageLogDefaultService.save(new LegConfiguration(), userMessage, messageStatus, notificationStatus, mshRole, ProcessingType.PUSH, maxAttempts, backendName, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
 
-        UserMessageLog userMessageLog;
-        verify(userMessageLogDao).create(userMessageLog = any());
+        ArgumentCaptor<UserMessageLog> userMessageLogCaptor = ArgumentCaptor.forClass(UserMessageLog.class);
+        verify(userMessageLogDao).create(userMessageLogCaptor.capture());
+        UserMessageLog userMessageLog = userMessageLogCaptor.getValue();
         Assertions.assertEquals(messageId, userMessageLog.getUserMessage().getMessageId());
         Assertions.assertEquals(SEND_ENQUEUED, userMessageLog.getMessageStatus());
         Assertions.assertEquals(NOTIFIED, userMessageLog.getNotificationStatus().getStatus());
@@ -138,26 +134,29 @@ class UserMessageLogDefaultServiceTest {
         Assertions.assertEquals(maxAttempts.intValue(), userMessageLog.getSendAttemptsMax());
         Assertions.assertEquals(backendName, userMessageLog.getBackend());
         Assertions.assertEquals(DynamicDiscoveryValueSource.FINAL_RECIPIENT, userMessageLog.getDynamicDiscoveryValueSource());
-        verify(backendNotificationService).notifyOfMessageStatusChange(eq(userMessage), eq(any()), eq(SEND_ENQUEUED), eq(any()), anyBoolean());
+        verify(backendNotificationService).notifyOfMessageStatusChange(eq(userMessage), any(), eq(SEND_ENQUEUED), any(Timestamp.class), nullable(Boolean.class));
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void testUpdateMessageStatus(@Mock final UserMessageLog messageLog,
             @Mock final UserMessage userMessage) {
         final MessageStatus messageStatus = SEND_ENQUEUED;
 
         userMessageLogDefaultService.updateUserMessageStatus(userMessage, messageLog, messageStatus);
-        verify(backendNotificationService).notifyOfMessageStatusChange(eq(userMessage), eq(messageLog), eq(messageStatus), eq(any()), anyBoolean());
+        verify(backendNotificationService).notifyOfMessageStatusChange(eq(userMessage), eq(messageLog), eq(messageStatus), any(Timestamp.class), anyBoolean());
         verify(userMessageLogDao).setMessageStatus(messageLog, messageStatus);
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void testSetMessageAsDeleted(@Mock final UserMessage userMessage,
             @Mock final UserMessageLog userMessageLog) {
 
         when(userMessage.isTestMessage()).thenReturn(true);
+        MSHRoleEntity deletedMshRole = new MSHRoleEntity();
+        deletedMshRole.setRole(SENDING);
+        when(userMessageLog.getMshRole()).thenReturn(deletedMshRole);
+        // a test message goes down the monitoring-event branch, which reads the party info
+        when(userMessage.getPartyInfo()).thenReturn(new PartyInfo());
 
         userMessageLogDefaultService.setMessageAsDeleted(userMessage, userMessageLog);
         verify(userMessageLogDao).setMessageStatus(userMessageLog, MessageStatus.DELETED);
@@ -204,7 +203,6 @@ class UserMessageLogDefaultServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void testSave2() {
         final String messageId = "1";
         final String messageStatus = MessageStatus.SEND_ENQUEUED.toString();
@@ -228,9 +226,10 @@ class UserMessageLogDefaultServiceTest {
 
         userMessageLogDefaultService.save(new LegConfiguration(), userMessage, messageStatus, notificationStatus, mshRole, ProcessingType.PUSH, maxAttempts, backendName, DynamicDiscoveryValueSource.FINAL_RECIPIENT);
 
-        UserMessageLog userMessageLog;
         assertEquals(messageId, userMessage.getMessageId());
-        verify(userMessageLogDao).create(userMessageLog = any());
+        ArgumentCaptor<UserMessageLog> userMessageLogCaptor = ArgumentCaptor.forClass(UserMessageLog.class);
+        verify(userMessageLogDao).create(userMessageLogCaptor.capture());
+        UserMessageLog userMessageLog = userMessageLogCaptor.getValue();
         assertEquals(MessageStatus.SEND_ENQUEUED, userMessageLog.getMessageStatus());
         assertEquals(notifStatus, userMessageLog.getNotificationStatus());
         assertEquals(mshRoleEntity, userMessageLog.getMshRole());

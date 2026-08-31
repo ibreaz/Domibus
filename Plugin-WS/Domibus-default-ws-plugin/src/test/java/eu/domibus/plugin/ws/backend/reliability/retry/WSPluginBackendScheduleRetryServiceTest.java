@@ -11,7 +11,9 @@ import eu.domibus.plugin.ws.backend.rules.WSPluginDispatchRule;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -42,8 +44,9 @@ public class WSPluginBackendScheduleRetryServiceTest {
     public static final long BACKEND_MESSAGE_ID2 = 2L;
     public static final String MESSAGE_ID_2 = "messageId2";
 
+    @Spy
     @InjectMocks
-    private WSPluginBackendScheduleRetryService retryService;
+    WSPluginBackendScheduleRetryService retryService;
 
     @Mock
     private WSBackendMessageLogDao wsBackendMessageLogDao;
@@ -73,7 +76,6 @@ public class WSPluginBackendScheduleRetryServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void sendNotification(@Mock WSPluginDispatchRule rule) {
 
         when(rule.getRuleName()).thenReturn(RULE_NAME);
@@ -85,7 +87,10 @@ public class WSPluginBackendScheduleRetryServiceTest {
         props.put(ORIGINAL_SENDER, ORIGINAL_SENDER);
         props.put(MessageConstants.STATUS_TO, ACKNOWLEDGED.name());
         retryService.schedule(MESSAGE_ID, MESSAGE_ENTITY_ID, props, rule, WSBackendMessageType.SEND_SUCCESS);
-        WSBackendMessageLogEntity wsBackendMessageLogEntity = null;
+
+        ArgumentCaptor<WSBackendMessageLogEntity> entityCaptor = ArgumentCaptor.forClass(WSBackendMessageLogEntity.class);
+        verify(wsBackendMessageLogDao).create(entityCaptor.capture());
+        WSBackendMessageLogEntity wsBackendMessageLogEntity = entityCaptor.getValue();
 
         assertEquals(MESSAGE_ID, wsBackendMessageLogEntity.getMessageId());
         assertEquals(RULE_NAME, wsBackendMessageLogEntity.getRuleName());
@@ -97,21 +102,19 @@ public class WSPluginBackendScheduleRetryServiceTest {
         assertEquals(RETRY_MAX, wsBackendMessageLogEntity.getSendAttemptsMax());
         assertTrue(wsBackendMessageLogEntity.getScheduled());
 
-        JmsMessageDTO jmsMessageDTO = null;
+        ArgumentCaptor<JmsMessageDTO> jmsCaptor = ArgumentCaptor.forClass(JmsMessageDTO.class);
+        verify(jmsExtService).sendMessageToQueue(jmsCaptor.capture(), eq(wsPluginSendQueue));
+        JmsMessageDTO jmsMessageDTO = jmsCaptor.getValue();
         assertEquals(MESSAGE_ID, jmsMessageDTO.getProperties().get(MessageConstants.MESSAGE_ID));
         assertEquals(0L, jmsMessageDTO.getProperties().get(WSSendMessageListener.ID));
         assertEquals(WSBackendMessageType.SEND_SUCCESS.name(), jmsMessageDTO.getProperties().get(WSSendMessageListener.TYPE));
-        verify(wsBackendMessageLogDao).create(wsBackendMessageLogEntity = any());
-        verify(jmsExtService).sendMessageToQueue(jmsMessageDTO = any(), wsPluginSendQueue);
-
         verify(rule).getRetryCount();
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void sendNotifications(@Mock WSBackendMessageLogEntity entity1, @Mock WSBackendMessageLogEntity entity2) throws JMSException {
         List<WSBackendMessageLogEntity> entities = Arrays.asList(entity1, entity2);
-        when(retryService.getMessagesNotAlreadyScheduled()).thenReturn(entities);
+        doReturn(entities).when(retryService).getMessagesNotAlreadyScheduled();
         when(entity1.getMessageId()).thenReturn(MESSAGE_ID);
         when(entity1.getEntityId()).thenReturn(BACKEND_MESSAGE_ID);
         when(entity1.getType()).thenReturn(WSBackendMessageType.SEND_SUCCESS);
@@ -122,7 +125,9 @@ public class WSPluginBackendScheduleRetryServiceTest {
 
         retryService.scheduleWaitingForRetry(() -> false);
 
-        List<JmsMessageDTO> jmsMessageDTO = new ArrayList<>();
+        ArgumentCaptor<JmsMessageDTO> jmsCaptor = ArgumentCaptor.forClass(JmsMessageDTO.class);
+        verify(jmsExtService, times(2)).sendMessageToQueue(jmsCaptor.capture(), eq(wsPluginSendQueue));
+        List<JmsMessageDTO> jmsMessageDTO = jmsCaptor.getAllValues();
 
         assertEquals(MESSAGE_ID, jmsMessageDTO.get(0).getProperties().get(MessageConstants.MESSAGE_ID));
         assertEquals(BACKEND_MESSAGE_ID, jmsMessageDTO.get(0).getProperties().get(WSSendMessageListener.ID));
@@ -131,7 +136,6 @@ public class WSPluginBackendScheduleRetryServiceTest {
         assertEquals(MESSAGE_ID_2, jmsMessageDTO.get(1).getProperties().get(MessageConstants.MESSAGE_ID));
         assertEquals(BACKEND_MESSAGE_ID2, jmsMessageDTO.get(1).getProperties().get(WSSendMessageListener.ID));
         assertEquals(WSBackendMessageType.SEND_FAILURE.name(), jmsMessageDTO.get(1).getProperties().get(WSSendMessageListener.TYPE));
-//        verify(jmsExtService).sendMessageToQueue(withCapture(jmsMessageDTO), wsPluginSendQueue);
 
 
         verify(entity1).setScheduled(true);
@@ -140,13 +144,14 @@ public class WSPluginBackendScheduleRetryServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void send(@Mock WSPluginDispatchRule rule,
             @Mock WSBackendMessageLogEntity backendMessage) {
 
-        when(retryService.createWsBackendMessageLogEntity(anyList(), eq(WSBackendMessageType.DELETED_BATCH), eq(FINAL_RECIPIENT), eq(rule))).thenReturn(backendMessage);
+        doReturn(backendMessage).when(retryService).createWsBackendMessageLogEntity(anyList(), eq(WSBackendMessageType.DELETED_BATCH), eq(FINAL_RECIPIENT), eq(rule));
 
         when(backendMessage.getEntityId()).thenReturn(1L);
+        when(backendMessage.getType()).thenReturn(WSBackendMessageType.DELETED_BATCH);
+        when(backendMessage.getMessageId()).thenReturn(MESSAGE_ID);
 
         retryService.schedule(Arrays.asList("1", "2"), FINAL_RECIPIENT, rule, WSBackendMessageType.DELETED_BATCH);
         verify(wsBackendMessageLogDao).create(backendMessage);

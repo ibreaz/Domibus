@@ -11,7 +11,6 @@ import org.mockito.quality.Strictness;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16641")
 public class UserDomainEbms3ServiceSingleDomainImplTest {
 
     @InjectMocks

@@ -8,7 +8,6 @@ import eu.domibus.api.security.AuthenticationException;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.messaging.MessageConstants;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -17,6 +16,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -53,14 +53,15 @@ public class UserMessageSecurityDefaultServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testCheckMessageAuthorizationWithExistingMessage(@Mock UserMessage userMessage) {
         final String messageId = "1";
         when(userMessageDao.findByMessageId(messageId, MSHRole.RECEIVING)).thenReturn(userMessage);
 
-        userMessageSecurityDefaultService.checkMessageAuthorizationWithUnsecureLoginAllowed(messageId, MSHRole.RECEIVING);
+        UserMessageSecurityDefaultService spyService = spy(userMessageSecurityDefaultService);
 
-        verify(userMessageSecurityDefaultService).checkMessageAuthorizationWithUnsecureLoginAllowed(userMessage);
+        spyService.checkMessageAuthorizationWithUnsecureLoginAllowed(messageId, MSHRole.RECEIVING);
+
+        verify(spyService).checkMessageAuthorizationWithUnsecureLoginAllowed(userMessage);
 
     }
 

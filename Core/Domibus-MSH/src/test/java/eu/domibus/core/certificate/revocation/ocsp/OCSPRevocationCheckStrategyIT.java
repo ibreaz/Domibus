@@ -5,6 +5,7 @@ import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.util.ClassUtil;
 import eu.domibus.api.util.HttpUtil;
 import eu.domibus.core.cache.DomibusCacheConfiguration;
+import eu.domibus.core.cache.DomibusCacheKeyGeneratorConfiguration;
 import eu.domibus.core.cache.DomibusCacheService;
 import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.core.certificate.revocation.AbstractCertificateRevocationCheckStrategy;
@@ -85,7 +86,7 @@ public class OCSPRevocationCheckStrategyIT {
 
     @Configuration
     @EnableCaching
-    @Import({DomibusCacheConfiguration.class, SpringTestConfiguration.class})
+    @Import({DomibusCacheConfiguration.class, DomibusCacheKeyGeneratorConfiguration.class, SpringTestConfiguration.class})
     static class SpringConfig {
         @Bean
         public AbstractCertificateRevocationCheckStrategy ocspCheckStrategy() {
@@ -97,8 +98,14 @@ public class OCSPRevocationCheckStrategyIT {
         }
 
         @Bean
+        public DomibusCacheService domibusCacheService() {
+            // must be a bean so that the @Cacheable on getOcspResult is actually proxied
+            return new DomibusCacheService();
+        }
+
+        @Bean
         public OCSPUtil getOcspUtil() {
-            return new OCSPUtil(getHttpUtil(), new DomibusCacheService());
+            return new OCSPUtil(getHttpUtil(), domibusCacheService());
         }
 
         @Bean(name = CACHE_MANAGER)

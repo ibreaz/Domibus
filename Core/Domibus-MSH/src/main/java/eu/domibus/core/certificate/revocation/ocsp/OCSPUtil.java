@@ -91,15 +91,6 @@ public class OCSPUtil {
     }
 
     /**
-     * Builds the OCSP cache key. Kept as a public method rather than a SpEL property expression:
-     * the concrete X509Certificate implementation is not an exported type, so Spring cannot invoke
-     * its getters reflectively on JDK 17+ and the expression fails with EL1021E.
-     */
-    public String buildOcspCacheKey(X509Certificate certificateToCheck, String ocspUrl, X509Certificate issuerCertificate) {
-        return certificateToCheck.getSerialNumber() + ocspUrl + issuerCertificate.getSubjectX500Principal().getName();
-    }
-
-    /**
      *
      * @param certificateToCheck
      * @param issuerCertificate the certificate required by the OCSP responder server

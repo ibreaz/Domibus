@@ -9,7 +9,7 @@ import java.util.Date;
  * @author Thomas Dussart
  * @since 3.3
  */
-public class TrustStoreRO {
+public class StoreEntryRO {
 
     private String name;
     private String subject;
@@ -81,7 +81,7 @@ public class TrustStoreRO {
 
         if (o == null || getClass() != o.getClass()) return false;
 
-        TrustStoreRO that = (TrustStoreRO) o;
+        StoreEntryRO that = (StoreEntryRO) o;
 
         return new EqualsBuilder()
                 .append(name, that.name)

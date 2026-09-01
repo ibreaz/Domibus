@@ -66,7 +66,8 @@ public class RetentionPModeHelper {
             int retentionSent = mpc.get().getRetentionSent();
             int retentionSentFailure = mpc.get().getRetentionSentFailure();
             int retentionSentSuccess = mpc.get().getRetentionSentSuccess();
-            if (isDeprecatedConfigEnabled(retentionSentFailure, retentionSentSuccess)) {
+            if (isDeprecatedConfigEnabled(retentionSent, retentionSentFailure, retentionSentSuccess)) {
+                LOG.debug("Deprecated PMode configuration active: returning retentionSent [{}] for success case on mpc [{}]", retentionSent, mpcURI);
                 return retentionSent;
             }
             return mpc.get().getRetentionSentSuccess();
@@ -86,7 +87,8 @@ public class RetentionPModeHelper {
             int retentionSent = mpc1.getRetentionSent();
             int retentionSentFailure = mpc1.getRetentionSentFailure();
             int retentionSentSuccess = mpc1.getRetentionSentSuccess();
-            if (isDeprecatedConfigEnabled(retentionSentFailure, retentionSentSuccess)) {
+            if (isDeprecatedConfigEnabled(retentionSent, retentionSentFailure, retentionSentSuccess)) {
+                LOG.debug("Deprecated PMode configuration active: returning retentionSent [{}] for failure case on mpc [{}]", retentionSent, mpcURI);
                 return retentionSent;
             }
             return mpc1.getRetentionSentFailure();
@@ -97,7 +99,11 @@ public class RetentionPModeHelper {
         return maxRetention;
     }
 
-    public static boolean isDeprecatedConfigEnabled(int retentionSentFailure, int retentionSentSuccess) {
+    public static boolean isDeprecatedConfigEnabled(int retentionSent, int retentionSentFailure, int retentionSentSuccess) {
+        if (retentionSent <= -1) {
+            LOG.debug("'retention_sent' is not configured in the pMode.");
+            return false;
+        }
         if (retentionSentFailure > -1 || retentionSentSuccess > -1) {
             LOG.trace("One of 'retention_sent_failure' or 'retention_sent_success' are configured in the pMode. The 'retention_sent' value will be ignored.");
             return false;

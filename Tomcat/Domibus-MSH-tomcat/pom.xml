@@ -5,8 +5,9 @@
 
     <parent>
         <groupId>eu.domibus</groupId>
-        <artifactId>tomcat</artifactId>
-        <version>5.2.2-JEE-8-SNAPSHOT</version>
+        <artifactId>domibus</artifactId>
+        <version>5.2.2-JEE8-SNAPSHOT</version>
+        <relativePath>../../pom.xml</relativePath>
     </parent>
 
     <artifactId>domibus-MSH-tomcat</artifactId>

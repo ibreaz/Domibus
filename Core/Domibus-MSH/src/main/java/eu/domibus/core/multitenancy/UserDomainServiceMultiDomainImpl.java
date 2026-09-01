@@ -43,7 +43,7 @@ import java.util.ArrayList;
      *
      * @return the domain code of the user
      */
-    @Cacheable(cacheManager = DomibusCacheConstants.CACHE_MANAGER, value = DomibusLocalCacheService.USER_DOMAIN_CACHE, key = "#userName")
+    @Cacheable(cacheManager = DomibusCacheConstants.CACHE_MANAGER, value = DomibusLocalCacheService.USER_DOMAIN_CACHE)
     @Override
     @Transactional
     public String getDomainForUser(String userName) {
@@ -59,7 +59,7 @@ import java.util.ArrayList;
      *
      * @return the code of the preferred domain of a super user
      */
-    @Cacheable(cacheManager = DomibusCacheConstants.CACHE_MANAGER, value = DomibusLocalCacheService.PREFERRED_USER_DOMAIN_CACHE, key = "#user", unless="#result == null")
+    @Cacheable(cacheManager = DomibusCacheConstants.CACHE_MANAGER, value = DomibusLocalCacheService.PREFERRED_USER_DOMAIN_CACHE, unless="#result == null")
     @Override
     @Transactional
     public String getPreferredDomainForUser(String user) {

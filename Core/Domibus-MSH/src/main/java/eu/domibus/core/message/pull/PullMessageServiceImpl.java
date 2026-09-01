@@ -1,9 +1,15 @@
 package eu.domibus.core.message.pull;
 
+import eu.domibus.api.cluster.ClusterNodeIdentifierService;
 import eu.domibus.api.jms.JMSManager;
 import eu.domibus.api.jms.JMSMessageBuilder;
 import eu.domibus.api.messaging.MessageNotFoundException;
 import eu.domibus.api.model.*;
+import eu.domibus.api.multitenancy.Domain;
+import eu.domibus.api.multitenancy.DomainService;
+import eu.domibus.api.multitenancy.DomibusTaskExecutor;
+import eu.domibus.api.multitenancy.ExecutorWaitPolicy;
+import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.common.ErrorCode;
@@ -27,6 +33,7 @@ import eu.domibus.core.scheduler.ReprogrammableService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
+import org.apache.commons.lang3.time.DateUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
@@ -38,9 +45,12 @@ import javax.xml.soap.SOAPMessage;
 import java.time.ZoneOffset;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_PULL_REQUEST_RETENTION_EXPIRATION;
 import static eu.domibus.core.message.pull.PullContext.PMODE_KEY;
 import static eu.domibus.core.message.pull.PullContext.PULL_REQUEST_ID;
 import static eu.domibus.jms.spi.InternalJMSConstants.PULL_MESSAGE_QUEUE;
@@ -105,6 +115,18 @@ public class PullMessageServiceImpl implements PullMessageService {
     @Autowired
     private ErrorLogService errorLogService;
 
+    @Autowired
+    private ClusterNodeIdentifierService clusterNodeIdentifierService;
+
+    @Autowired
+    private DomibusPropertyProvider domibusPropertyProvider;
+
+    @Autowired
+    private DomainService domainService;
+
+    @Autowired
+    private DomibusTaskExecutor domainTaskExecutor;
+
     /**
      * {@inheritDoc}
      */
@@ -127,10 +149,10 @@ public class PullMessageServiceImpl implements PullMessageService {
         userMessageLog.setSendAttempts(sendAttempts);
         switch (state) {
             case WAITING_FOR_CALLBACK:
-                waitingForCallBack(userMessage, legConfiguration, userMessageLog);
+                waitingForCallBack(userMessage, legConfiguration, userMessageLog, lock);
                 break;
             case PULL_FAILED:
-                pullFailedOnRequest(userMessage, legConfiguration, userMessageLog);
+                pullFailedOnRequest(userMessage, legConfiguration, userMessageLog, lock);
                 break;
             case ABORT:
                 errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0004, String.format("[PULL_REQUEST]:Message aborted by reliability check. Increased send attempts to [%d]", sendAttempts), MSHRole.SENDING, userMessage);
@@ -294,8 +316,7 @@ public class PullMessageServiceImpl implements PullMessageService {
      * @param userMessageLog   the user message
      */
     protected void waitingForCallBack(UserMessage userMessage, LegConfiguration legConfiguration, UserMessageLog
-            userMessageLog) {
-        final MessagingLock lock = messagingLockDao.findMessagingLockForMessageId(userMessage.getMessageId());
+            userMessageLog, MessagingLock lock) {
         if (updateRetryLoggingService.isExpired(legConfiguration, userMessageLog)) {
             LOG.debug("[WAITING_FOR_CALLBACK]:Message:[{}] expired]", userMessage.getMessageId());
             errorLogService.createErrorLog(userMessage.getMessageId(), ErrorCode.EBMS_0004, "[WAITING_FOR_CALLBACK]:Message expired", MSHRole.SENDING, userMessage);
@@ -352,9 +373,8 @@ public class PullMessageServiceImpl implements PullMessageService {
     }
 
     protected void pullFailedOnRequest(UserMessage userMessage, LegConfiguration legConfiguration, UserMessageLog
-            userMessageLog) {
+            userMessageLog, MessagingLock lock) {
         LOG.debug("[PULL_REQUEST]:Message:[{}] failed on pull message retrieval", userMessage.getMessageId());
-        final MessagingLock lock = messagingLockDao.findMessagingLockForMessageId(userMessage.getMessageId());
         if (attemptNumberLeftIsStrictlyLowerThanMaxAttempts(userMessageLog, legConfiguration)) {
             LOG.debug("[PULL_REQUEST]:Message:[{}] has been pulled [{}] times", userMessage.getMessageId(), userMessageLog.getSendAttempts() + 1);
             updateRetryLoggingService.updateMessageLogNextAttemptDate(legConfiguration, userMessageLog);
@@ -440,9 +460,9 @@ public class PullMessageServiceImpl implements PullMessageService {
             messagingLockDao.save(lock);
             errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0004,
                     String.format("[resetWaitingForReceiptPullMessages]: Message has no more attempt or is expired. Send Attempts: [%d]; Send Attempts max: [%d]. Staled [%s]",
-                    lock.getSendAttempts(),
-                    lock.getSendAttemptsMax(),
-                    DateUtil.DEFAULT_FORMATTER.withZone(ZoneOffset.UTC).format(lock.getStaled().toInstant())),
+                            lock.getSendAttempts(),
+                            lock.getSendAttemptsMax(),
+                            DateUtil.DEFAULT_FORMATTER.withZone(ZoneOffset.UTC).format(lock.getStaled().toInstant())),
                     MSHRole.SENDING,
                     userMessageLog.getUserMessage());
 
@@ -464,14 +484,15 @@ public class PullMessageServiceImpl implements PullMessageService {
             LOG.debug("[bulkExpirePullMessages]:Message:[{}] expired.", lock.getMessageId());
             UserMessageLog userMessageLog = userMessageLogService.findByMessageId(lock.getMessageId(), mshRole);
             if (userMessageLog == null) {
-                throw new MessageNotFoundException(messageId);
-            }
-            if (userMessageLog.getMessageStatus() == MessageStatus.WAITING_FOR_RECEIPT) {
-                errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0301, "Receipt is missing", MSHRole.SENDING, userMessageLog.getUserMessage());
+                LOG.error("PULL message to expire: [{}] not found any more", lock.getMessageId());
             } else {
-                errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0004, "Message expired before being pulled", MSHRole.SENDING, userMessageLog.getUserMessage());
+                if (userMessageLog.getMessageStatus() == MessageStatus.WAITING_FOR_RECEIPT) {
+                    errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0301, "Receipt is missing", MSHRole.SENDING, userMessageLog.getUserMessage());
+                } else {
+                    errorLogService.createErrorLog(messageId, ErrorCode.EBMS_0004, "Message expired before being pulled", MSHRole.SENDING, userMessageLog.getUserMessage());
+                }
+                pullMessageStateService.sendFailed(userMessageLog, messageId);
             }
-            pullMessageStateService.sendFailed(userMessageLog, messageId);
             delete(lock);
         }
     }
@@ -514,6 +535,8 @@ public class PullMessageServiceImpl implements PullMessageService {
         String uuid = messageIdGenerator.generatePullRequestId();
         pullRequest.setUuid(uuid);
         pullRequest.setMpc(legConfiguration.getDefaultMpc().getQualifiedName());
+        pullRequest.setCreationTime(new Date());
+        pullRequest.setNodeId(clusterNodeIdentifierService.getNodeId());
         LOG.trace("Sending pull request with UUID:[{}], MPC:[{}]", pullRequest.getUuid(), pullRequest.getMpc());
         pullRequestDao.savePullRequest(pullRequest);
         jmsManager.sendMapMessageToQueue(JMSMessageBuilder.create()
@@ -557,6 +580,39 @@ public class PullMessageServiceImpl implements PullMessageService {
                 .flatMap(pullProcess -> pullProcess.getLegs().stream().map(leg -> leg.getDefaultMpc().getName()))
                 .collect(Collectors.toSet());
         pullFrequencyHelper.setMpcNames(mpcNames);
+    }
+
+    @Override
+    public void cleanupStalePullRequests() {
+        Runnable cleanupTask = this::cleanupStalePullRequestsForCurrentDomain;
+        if (domibusPropertyProvider.isSingleTenantAware()) {
+            LOG.debug("Cleaning stale pull requests in single tenancy mode");
+            cleanupTask.run();
+            return;
+        }
+
+        List<Domain> domains = domainService.getDomains();
+        LOG.debug("Cleaning stale pull requests for domains [{}]", domains);
+        for (Domain domain : domains) {
+            domainTaskExecutor.submit(cleanupTask, domain, ExecutorWaitPolicy.WAIT, 3L, TimeUnit.MINUTES);
+        }
+    }
+
+    private void cleanupStalePullRequestsForCurrentDomain() {
+        final int expirationThresholdInMinutes = domibusPropertyProvider.getIntegerProperty(DOMIBUS_PULL_REQUEST_RETENTION_EXPIRATION);
+        LOG.debug("Using pull request retention expiration threshold in minutes [{}]", expirationThresholdInMinutes);
+
+        Date expirationCutoff = DateUtils.addMinutes(new Date(), -expirationThresholdInMinutes);
+
+        Map<Integer, Long> staleRequestCountByCreatorNodeId = pullRequestDao.getStalePullRequestCountByNodeId(expirationCutoff);
+        if (staleRequestCountByCreatorNodeId.isEmpty()) {
+            LOG.debug("No stale pull requests found older than [{}]", expirationCutoff);
+            return;
+        }
+
+        int deletedCount = pullRequestDao.deletePullRequestsOlderThan(expirationCutoff);
+        LOG.info("Deleted [{}] stale pull requests older than [{}] on cleanup node [{}]; stale requests by creator node [{}]",
+            deletedCount, expirationCutoff, clusterNodeIdentifierService.getNodeId(), staleRequestCountByCreatorNodeId);
     }
 
     /**

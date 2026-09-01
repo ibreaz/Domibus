@@ -232,14 +232,13 @@ import java.util.Date;
                         "   uml.messageStatus = :DELETED_STATUS                    " +
                         "WHERE uml.entityId IN( :ENTITY_IDS )                       "),
         @NamedQuery(name = "UserMessageLog.findUnsentAndWaitingForRetryMessages",
-                query = "select new eu.domibus.api.model.UserMessageLogDto(um.entityId, um.messageId, uml.backend) " +
+                query = "select new eu.domibus.api.model.UserMessageLogDto(um.entityId, um.messageId, uml.backend, uml.acknowledged, uml.messageStatus.messageStatus) " +
                         "FROM UserMessageLog uml " +
                         "INNER JOIN uml.userMessage um " +
                         "where uml.received <= :MINUTES_AGO_TIMESTAMP " +
                         "and (uml.restored is null or uml.restored <= :MINUTES_AGO_TIMESTAMP) " +
                         "and (uml.messageStatus = :SEND_ENQUEUED or uml.messageStatus = :WAITING_FOR_RETRY) " +
                         "and uml.entityId < :MAX_ENTITY_ID " +
-                        "and uml.acknowledged is null " + // this is only a preventive measure, as WFR and SEND_ENQUEUED messages should not normally have the 'acknowledged' timestamp set
                         "order by uml.entityId asc"), // ensure consistent ordering when retrying messages (prioritize older messages)
         @NamedQuery(name = "UserMessageLog.countUnsentAndWaitingForRetryMessages",
                 query = "select count(um.messageId) " +
@@ -248,8 +247,7 @@ import java.util.Date;
                         "where uml.received <= :MINUTES_AGO_TIMESTAMP " +
                         "and (uml.restored is null or uml.restored <= :MINUTES_AGO_TIMESTAMP) " +
                         "and (uml.messageStatus = :SEND_ENQUEUED or uml.messageStatus = :WAITING_FOR_RETRY) " +
-                        "and uml.entityId < :MAX_ENTITY_ID " +
-                        "and uml.acknowledged is null"), // this is only a preventive measure, as WFR and SEND_ENQUEUED messages should not normally have the 'acknowledged' timestamp set
+                        "and uml.entityId < :MAX_ENTITY_ID "),
 })
 public class UserMessageLog extends AbstractNoGeneratedPkEntity implements Reprogrammable {
 

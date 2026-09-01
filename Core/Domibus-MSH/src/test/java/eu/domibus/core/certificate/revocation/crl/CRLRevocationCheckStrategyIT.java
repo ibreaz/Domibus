@@ -1,15 +1,18 @@
 package eu.domibus.core.certificate.revocation.crl;
 
 import eu.domibus.SpringTestConfiguration;
+import eu.domibus.api.cache.DomibusLocalCacheService;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.util.ClassUtil;
+import eu.domibus.api.util.DateUtil;
 import eu.domibus.api.util.HttpUtil;
 import eu.domibus.common.DomibusCacheConstants;
 import eu.domibus.core.cache.DomibusCacheConfiguration;
 import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.core.certificate.revocation.AbstractCertificateRevocationCheckStrategy;
 import eu.domibus.core.property.*;
+import eu.domibus.core.util.DateUtilImpl;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.test.common.PKIUtil;
@@ -57,13 +60,13 @@ public class CRLRevocationCheckStrategyIT {
     static class SpringConfig {
 
         @Bean
-        public AbstractCertificateRevocationCheckStrategy crlCheckStrategy() {
-            return new CRLRevocationCheckStrategy();
+        public AbstractCertificateRevocationCheckStrategy crlCheckStrategy(DomibusLocalCacheService domibusLocalCacheService, DateUtil dateUtil) {
+            return new CRLRevocationCheckStrategy(crlUtil(), domibusPropertyProvider(), domibusLocalCacheService, dateUtil);
         }
 
         @Bean
         CRLUtil crlUtil() {
-            return new CRLUtil(getHttpUtil(), getCacheManger());
+            return new CRLUtil(getHttpUtil(), dateUtil(), getCacheManger());
         }
 
         @Bean(name = CACHE_MANAGER)
@@ -122,8 +125,18 @@ public class CRLRevocationCheckStrategyIT {
         }
 
         @Bean
+        public DomibusPropertyProvider domibusPropertyProvider() {
+            return mock(DomibusPropertyProvider.class);
+        }
+
+        @Bean
         public CertificateHelper certificateHelper(){
             return mock(CertificateHelper.class);
+        }
+
+        @Bean
+        public DateUtil dateUtil() {
+            return new DateUtilImpl();
         }
     }
 

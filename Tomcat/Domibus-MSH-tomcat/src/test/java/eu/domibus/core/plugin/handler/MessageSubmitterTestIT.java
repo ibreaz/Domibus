@@ -430,7 +430,7 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
         domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_CLIENT_SPECIFICATION, DynamicDiscoveryClientSpecification.OASIS.getName());
         domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_TRANSPORTPROFILEAS_4, "bdxr-transport-ebms3-as4-v1p0");
 
-        multiDomainCryptoService.removeCertificate(currentDomain, expectedDiscoveredPartyName);
+        multiDomainCryptoService.removeCertificateFromTrustStore(currentDomain, expectedDiscoveredPartyName);
         itTestsService.deleteAllMessages(messageId);
 
     }

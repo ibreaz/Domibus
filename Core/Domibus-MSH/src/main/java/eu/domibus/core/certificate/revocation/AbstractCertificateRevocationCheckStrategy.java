@@ -24,8 +24,9 @@ public abstract class AbstractCertificateRevocationCheckStrategy {
      * @param cert the pki to be checked for revocation
      * @return true if the pki is revoked
      * @throws DomibusCertificateRevocationCheckException if the CRLs from the pki could not be retrieved
+     * @throws DomibusCertificateRevocationNetworkException if networking errors occur while retrieving the CRLs
      */
-    public abstract boolean isCertificateRevoked(X509Certificate cert) throws DomibusCertificateRevocationCheckException;
+    public abstract boolean isCertificateRevoked(X509Certificate cert) throws DomibusCertificateRevocationCheckException, DomibusCertificateRevocationNetworkException;
 
     /**
      * Reset and clear cache
@@ -41,7 +42,7 @@ public abstract class AbstractCertificateRevocationCheckStrategy {
     protected abstract List<String> getExcludedProtocolsList();
 
     protected String getCertificateKey(X509Certificate cert) {
-        if(cert == null){
+        if(cert == null) {
             return "";
         }
         return String.format("[%s][%s]", cert.getIssuerX500Principal().getName(), cert.getSerialNumber());

@@ -19,7 +19,6 @@ import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.MessagingProcessingException;
-import eu.domibus.plugin.ProcessingType;
 import eu.domibus.plugin.Submission;
 import eu.domibus.plugin.handler.MessageSubmitter;
 import eu.domibus.web.rest.ro.TestErrorsInfoRO;
@@ -93,12 +92,19 @@ public class TestService {
     }
 
     public String submitTest(String senderParty, String receiverParty) throws IOException, MessagingProcessingException {
-        LOG.info("Submitting test message from [{}] to [{}]", senderParty, receiverParty);
+        return submitTest(senderParty, receiverParty, null);
+    }
+
+    public String submitTest(String senderParty, String receiverParty, ProcessingType processingType) throws IOException, MessagingProcessingException {
+        if (processingType == null) {
+            processingType = ProcessingType.PUSH;
+        }
+        LOG.info("Submitting {} test message from [{}] to [{}]", processingType, senderParty, receiverParty);
 
         connectionMonitoringHelper.validateSender(senderParty);
-        connectionMonitoringHelper.validateReceiver(receiverParty);
+        connectionMonitoringHelper.validateReceiver(receiverParty, processingType);
 
-        Submission messageData = createSubmission(senderParty, receiverParty);
+        Submission messageData = createSubmission(senderParty, receiverParty, processingType);
 
         String result = messageSubmitter.submit(messageData, BACKEND_NAME);
 
@@ -112,7 +118,7 @@ public class TestService {
 
         connectionMonitoringHelper.validateSender(senderParty);
 
-        Submission messageData = createSubmission(senderParty, null);
+        Submission messageData = createSubmission(senderParty, null, ProcessingType.PUSH);
 
         // Clears Receivers
         messageData.getToParties().clear();
@@ -245,7 +251,8 @@ public class TestService {
             }
         }
 
-        return getTestServiceMessageInfoRO(partyId, signalMessage);
+        UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(signalMessage.getEntityId());
+        return getTestServiceMessageInfoRO(partyId, signalMessage, userMessageLog);
     }
 
     public void deleteReceivedMessageHistoryFromParty(String party) {
@@ -272,7 +279,7 @@ public class TestService {
         return result;
     }
 
-    public Submission createSubmission(String senderPartyId, String receiverPartyId) throws IOException {
+    public Submission createSubmission(String senderPartyId, String receiverPartyId, ProcessingType processingType) throws IOException {
         Resource testServiceFile = new ClassPathResource("messages/testservice/testservicemessage.json");
         String jsonStr = new String(IOUtils.toByteArray(testServiceFile.getInputStream()), StandardCharsets.UTF_8);
         ObjectMapper mapper = new ObjectMapper();
@@ -290,7 +297,7 @@ public class TestService {
 
         submission.setServiceType(pModeProvider.getServiceType(Ebms3Constants.TEST_SERVICE));
 
-        List<Process> processes = pModeProvider.findMatchingProcesses(senderPartyId, receiverPartyId, Ebms3Constants.TEST_SERVICE);
+        List<Process> processes = pModeProvider.findMatchingProcesses(processingType, senderPartyId, receiverPartyId, Ebms3Constants.TEST_SERVICE);
         if (processes.isEmpty()) {
             throw new TestServiceException("No suitable process found for service [" + Ebms3Constants.TEST_SERVICE + "]");
         }
@@ -300,8 +307,13 @@ public class TestService {
         }
         Process process = processes.get(0);
 
-        submission.setFromRole(process.getInitiatorRole().getValue());
-        submission.setToRole(process.getResponderRole().getValue());
+        if (processingType == ProcessingType.PULL) {
+            submission.setFromRole(process.getResponderRole().getValue());
+            submission.setToRole(process.getInitiatorRole().getValue());
+        } else {
+            submission.setFromRole(process.getInitiatorRole().getValue());
+            submission.setToRole(process.getResponderRole().getValue());
+        }
 
         Agreement agreementRef = process.getAgreement();
         if (agreementRef != null) {
@@ -314,10 +326,10 @@ public class TestService {
         // the Access Point MUST set the value of 302 eb:ConversationId to “1” as specified in section 4.3 of [ebMS3CORE].
         submission.setConversationId("1");
 
-        submission.setProcessingType(ProcessingType.PUSH);
+        submission.setProcessingType(eu.domibus.plugin.ProcessingType.valueOf(processingType.name()));
 
         // Set Receiver
-        if(receiverPartyId != null) {
+        if (receiverPartyId != null) {
             submission.getToParties().clear();
             submission.addToParty(receiverPartyId, pModeProvider.getPartyIdType(receiverPartyId));
         }
@@ -338,12 +350,15 @@ public class TestService {
         );
     }
 
-    protected TestServiceMessageInfoRO getTestServiceMessageInfoRO(String partyId, SignalMessage signalMessage) {
+    protected TestServiceMessageInfoRO getTestServiceMessageInfoRO(String partyId, SignalMessage signalMessage, UserMessageLog userMessageLog) {
         TestServiceMessageInfoRO messageInfoRO = new TestServiceMessageInfoRO();
         if (signalMessage != null) {
             messageInfoRO.setMessageId(signalMessage.getSignalMessageId());
             messageInfoRO.setTimeReceived(signalMessage.getTimestamp());
             messageInfoRO.setMshRole(signalMessage.getUserMessage().getMshRole().getRole());
+        }
+        if (userMessageLog != null) {
+            messageInfoRO.setProcessingType(userMessageLog.getProcessingType());
         }
 
         messageInfoRO.setPartyId(partyId);
@@ -361,6 +376,7 @@ public class TestService {
             messageInfoRO.setMessageStatus(userMessageLog.getMessageStatus());
             messageInfoRO.setTimeReceived(userMessageLog.getReceived());
             messageInfoRO.setMshRole(userMessageLog.getMshRole().getRole());
+            messageInfoRO.setProcessingType(userMessageLog.getProcessingType());
         }
 
         messageInfoRO.setPartyId(partyId);
@@ -395,7 +411,7 @@ public class TestService {
         // find last successful message
         UserMessage lastSentSuccess = getLastTestSentWithStatus(toParty, MessageStatus.ACKNOWLEDGED);
         if (lastSentSuccess != null) {
-            LOG.debug("Adding the last successful message [{}]", lastSentSuccess.getMessageId());
+            LOG.debug("Keeping the last successful message [{}]", lastSentSuccess.getMessageId());
             userMessages.add(lastSentSuccess);
         }
 
@@ -403,7 +419,7 @@ public class TestService {
         UserMessage lastSentError = getLastTestSentWithStatus(toParty, MessageStatus.SEND_FAILURE);
         if (lastSentError != null) {
             if (lastSentSuccess == null || lastSentError.getTimestamp().after(lastSentSuccess.getTimestamp())) {
-                LOG.debug("Adding the last sent message with error [{}]", lastSentError.getMessageId());
+                LOG.debug("Keeping the last sent message with error [{}]", lastSentError.getMessageId());
                 userMessages.add(lastSentError);
             }
         }
@@ -411,9 +427,27 @@ public class TestService {
         // find pending message newer than any of those before
         UserMessage lastSentPending = getLastTestSentWithStatus(toParty, MessageStatus.SEND_ENQUEUED);
         if (lastSentPending != null) {
-            if (userMessages.isEmpty() || userMessages.get(userMessages.size() - 1).getTimestamp().before(lastSentPending.getTimestamp())) {
-                LOG.debug("Adding the last pending message [{}]", lastSentPending.getMessageId());
+            if (userMessages.isEmpty() || (lastSentSuccess != null && lastSentSuccess.getTimestamp().before(lastSentPending.getTimestamp())) || (lastSentError != null && lastSentError.getTimestamp().before(lastSentPending.getTimestamp()))) {
+                LOG.debug("Keeping the last pending message [{}]", lastSentPending.getMessageId());
                 userMessages.add(lastSentPending);
+            }
+        }
+
+        // find pull message ready to pull newer than any of those before
+        UserMessage lastSentReadyToPull = getLastTestSentWithStatus(toParty, MessageStatus.READY_TO_PULL);
+        if (lastSentReadyToPull != null) {
+            if (userMessages.isEmpty() || (lastSentSuccess != null && lastSentSuccess.getTimestamp().before(lastSentReadyToPull.getTimestamp())) || (lastSentError != null && lastSentError.getTimestamp().before(lastSentReadyToPull.getTimestamp())) || (lastSentPending != null && lastSentPending.getTimestamp().before(lastSentReadyToPull.getTimestamp()))) {
+                LOG.debug("Keeping the last ready to pull message [{}]", lastSentReadyToPull.getMessageId());
+                userMessages.add(lastSentReadyToPull);
+            }
+        }
+
+        // find pull message waiting for receipt newer than any of those before
+        UserMessage lastSentWaitingReceipt = getLastTestSentWithStatus(toParty, MessageStatus.WAITING_FOR_RECEIPT);
+        if (lastSentWaitingReceipt != null) {
+            if (userMessages.isEmpty() || (lastSentSuccess != null && lastSentSuccess.getTimestamp().before(lastSentWaitingReceipt.getTimestamp())) || (lastSentError != null && lastSentError.getTimestamp().before(lastSentWaitingReceipt.getTimestamp())) || (lastSentPending != null && lastSentPending.getTimestamp().before(lastSentWaitingReceipt.getTimestamp())) || (lastSentReadyToPull != null && lastSentReadyToPull.getTimestamp().before(lastSentWaitingReceipt.getTimestamp()))) {
+                LOG.debug("Keeping the last waiting for receipt message [{}]", lastSentWaitingReceipt.getMessageId());
+                userMessages.add(lastSentWaitingReceipt);
             }
         }
 
@@ -456,7 +490,7 @@ public class TestService {
                 .filter(el -> except.stream().noneMatch(el1 -> el1.getEntityId() == el.getEntityId()))
                 .map(userMessage -> new UserMessageLogDto(userMessage.getEntityId(), userMessage.getMessageId(), userMessage.getMshRole().getRole()))
                 .collect(Collectors.toList());
-        LOG.debug("Deleting messages with ids [{}]", toDelete);
+        LOG.debug("Deleting test messages with ids [{}]", toDelete);
         deletionService.deleteMessagesWithIDs(toDelete);
     }
 

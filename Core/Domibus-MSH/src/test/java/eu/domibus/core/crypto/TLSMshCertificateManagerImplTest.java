@@ -11,7 +11,7 @@ import eu.domibus.api.pki.KeyStoreContentInfo;
 import eu.domibus.api.pki.KeystorePersistenceInfo;
 import eu.domibus.api.property.DomibusConfigurationService;
 import eu.domibus.api.property.DomibusPropertyProvider;
-import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.security.StoreEntry;
 import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.core.property.DomibusRawPropertyProvider;
 import eu.domibus.core.util.TLSMshTrustManager;
@@ -94,11 +94,11 @@ class TLSMshCertificateManagerImplTest {
 
     @Test
     void getTrustStoreEntries(@Mock KeystorePersistenceInfo persistenceInfo) {
-        List<TrustStoreEntry> entries = new ArrayList<>();
+        List<StoreEntry> entries = new ArrayList<>();
         when(tlsMshCertificateManager.getPersistenceInfo()).thenReturn(persistenceInfo);
         when(certificateService.getStoreEntries(persistenceInfo)).thenReturn(entries);
 
-        List<TrustStoreEntry> result = tlsMshCertificateManager.getTrustStoreEntries();
+        List<StoreEntry> result = tlsMshCertificateManager.getTrustStoreEntries();
 
         assertEquals(entries, result);
         verify(certificateService).getStoreEntries(persistenceInfo);

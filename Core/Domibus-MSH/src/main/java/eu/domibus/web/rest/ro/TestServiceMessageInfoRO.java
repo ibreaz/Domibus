@@ -2,6 +2,8 @@ package eu.domibus.web.rest.ro;
 
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.MessageStatus;
+import eu.domibus.api.model.ProcessingType;
+
 import java.util.Date;
 
 /**
@@ -20,6 +22,8 @@ public class TestServiceMessageInfoRO {
     String messageId;
 
     MSHRole mshRole;
+
+    ProcessingType processingType;
 
     MessageStatus messageStatus;
 
@@ -79,5 +83,13 @@ public class TestServiceMessageInfoRO {
 
     public void setMshRole(MSHRole mshRole) {
         this.mshRole = mshRole;
+    }
+
+    public ProcessingType getProcessingType() {
+        return processingType;
+    }
+
+    public void setProcessingType(ProcessingType processingType) {
+        this.processingType = processingType;
     }
 }

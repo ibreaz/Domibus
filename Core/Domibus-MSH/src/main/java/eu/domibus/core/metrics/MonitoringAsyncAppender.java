@@ -5,12 +5,20 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.concurrent.atomic.AtomicLong;
 
+/**
+ * Async appender that tracks logging metrics: total appended, soft/hard dropped, and blocking events.
+ *
+ * @author Stefan Lacatusu
+ * @since 5.1.11
+ */
 
 public class MonitoringAsyncAppender extends AsyncAppender {
 
-    protected static final Logger LOG = LoggerFactory.getLogger(MonitoringAsyncAppender.class);
+    private static final Logger LOG = LoggerFactory.getLogger(MonitoringAsyncAppender.class);
 
     private final AtomicLong totalAppended = new AtomicLong(0);
     private final AtomicLong softDropped = new AtomicLong(0);
@@ -22,27 +30,28 @@ public class MonitoringAsyncAppender extends AsyncAppender {
         totalAppended.incrementAndGet();
 
         int remainingCapacity = getRemainingCapacity();
-        // Soft drop logic (replicates Logback behavior)
+
+        // Case 1 – Soft drop: capacity below discarding threshold and event is discardable => Logback silently discards it
         if (remainingCapacity < getDiscardingThreshold() && isDiscardable(eventObject)) {
             LOG.warn("Soft drop - discarding event {}", eventObject.getFormattedMessage());
             softDropped.incrementAndGet();
             return;
         }
-
-        // Hard drop: queue full + neverBlock=true
-        if (isNeverBlock() && getRemainingCapacity() == 0) {
+        // Case 2 – Hard drop: queue is full and neverBlock=true => Logback drops the event without blocking
+        else if (remainingCapacity == 0 && isNeverBlock()) {
             hardDropped.incrementAndGet();
             LOG.warn("Hard drop - dropping event {}", eventObject.getFormattedMessage());
             return;
         }
-
-        // async appender queue saturation causing caller blocking: queue full + neverBlock=false
-        if (!isNeverBlock() && getRemainingCapacity() == 0) {
+        // Case 3 – Blocking: queue is full and neverBlock=false => caller thread blocks until space is available
+        else if (remainingCapacity == 0 && !isNeverBlock()) {
             blockingOnQueueFull.incrementAndGet();
             LOG.warn("Blocking on queue full {}", eventObject.getFormattedMessage());
             return;
         }
+        // Case 4 – Normal: none of the above conditions apply => event is enqueued successfully
 
+        // Always delegate to Logback's built-in append logic
         super.append(eventObject);
     }
 
@@ -60,5 +69,20 @@ public class MonitoringAsyncAppender extends AsyncAppender {
 
     public long getBlockingOnQueueFullCount() {
         return blockingOnQueueFull.get();
+    }
+
+    public void logStatistics(boolean useLogger) {
+        String message = "MonitoringAsyncAppender [" + getName() + "] statistics: " +
+                "queueSize=[" + getNumberOfElementsInQueue() + "], " +
+                "remainingCapacity=[" + getRemainingCapacity() + "], " +
+                "totalAppended=[" + getTotalAppendedCount() + "], " +
+                "softDropped=[" + getSoftDroppedCount() + "], " +
+                "hardDropped=[" + getHardDroppedCount() + "], " +
+                "blockingOnQueueFull=[" + getBlockingOnQueueFullCount() + "]";
+        if (useLogger) {
+            LOG.info(message);
+        } else {
+            System.out.println(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss,SSS").format(new Date()) + " " + message);
+        }
     }
 }

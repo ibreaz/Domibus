@@ -34,7 +34,7 @@ class FileSystemFileManagerSpiPathTraversalTest {
         fileSystemFileManagerSpi = new FileSystemFileManagerSpi(domibusPropertyProvider) {
             @Override
             public File getStorageDirectory(String domain) {
-                return null;
+                return tempDir.resolve(domain).toFile();
             }
 
             @Override
@@ -50,7 +50,7 @@ class FileSystemFileManagerSpiPathTraversalTest {
     }
 
     @Test
-    void testGetStreamForStoringFromBase_PathTraversal() throws IOException {
+    void testGetStreamForStoring_PathTraversal() throws IOException {
         String baseLocation = tempDir.resolve("base").toAbsolutePath().toString();
         Files.createDirectories(Paths.get(baseLocation));
 
@@ -58,7 +58,7 @@ class FileSystemFileManagerSpiPathTraversalTest {
 
         // This should now fail with DomibusPayloadException
         Assertions.assertThrows(DomibusPayloadException.class, () -> {
-            fileSystemFileManagerSpi.getStreamForStoringFromBase(baseLocation, relativePathOutside);
+            fileSystemFileManagerSpi.getStreamForStoring("base", relativePathOutside);
         });
 
         File outsideFile = tempDir.resolve("outside.txt").toFile();
@@ -66,13 +66,13 @@ class FileSystemFileManagerSpiPathTraversalTest {
     }
 
     @Test
-    void testGetStreamForStoringFromBase_ValidPath() throws IOException {
+    void testGetStreamForStoring_ValidPath() throws IOException {
         String baseLocation = tempDir.resolve("base").toAbsolutePath().toString();
         Files.createDirectories(Paths.get(baseLocation));
 
         String relativePathInside = "inside/test.txt";
 
-        OutputStream os = fileSystemFileManagerSpi.getStreamForStoringFromBase(baseLocation, relativePathInside);
+        OutputStream os = fileSystemFileManagerSpi.getStreamForStoring("base", relativePathInside);
         os.close();
 
         File insideFile = new File(baseLocation, relativePathInside);

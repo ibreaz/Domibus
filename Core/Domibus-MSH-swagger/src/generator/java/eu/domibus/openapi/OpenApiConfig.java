@@ -193,6 +193,11 @@ public class OpenApiConfig {
     }
 
     @Bean
+    public KeyStoreExtService keystoreExtService() {
+        return Mockito.mock(KeyStoreExtService.class);
+    }
+
+    @Bean
     public DistributedCacheExtService distributedCacheExtService() {
         return Mockito.mock(DistributedCacheExtService.class);
     }

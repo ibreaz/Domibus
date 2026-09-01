@@ -1,4 +1,4 @@
-<mat-dialog-content style="min-width: 50vw;">
+<mat-dialog-content style="min-width: 70vw;">
   <div class="scroll-div">
     <div class="selectionCriteria">
       <mat-card appearance="outlined">
@@ -18,11 +18,19 @@
                   <mat-icon>refresh</mat-icon>
                   <span>Update</span>
                 </button>
-                <!-- Test Button -->
-                <button mat-raised-button color="primary" [disabled]="!sender || isBusy" id="testbutton_id" (click)="test()"
-                        button-click-behaviour>
-                  <mat-icon>import_export</mat-icon>
-                  <span>Test</span>
+                <!-- PUSH Test Button -->
+                <button mat-raised-button color="primary" type="button"
+                        [disabled]="!sender || !testableWithPUSH || isBusy"
+                        id="pushTestButton_id" (click)="test('PUSH')" button-click-behaviour>
+                  <mat-icon>send</mat-icon>
+                  <span>PUSH Test</span>
+                </button>
+                <!-- PULL Test Button -->
+                <button mat-raised-button color="primary" type="button"
+                        [disabled]="!sender || !testableWithPULL || isBusy"
+                        id="pullTestButton_id" (click)="test('PULL')" button-click-behaviour>
+                  <mat-icon>schedule_send</mat-icon>
+                  <span>PULL Test</span>
                 </button>
               </div>
             </form>
@@ -30,7 +38,7 @@
         </mat-card-content>
       </mat-card>
     </div>
-    <div>
+    <div class="message-details-cards">
       <mat-card appearance="outlined">
         <mat-card-header>
           <mat-card-title>Last Sent Echo Request</mat-card-title>
@@ -64,6 +72,14 @@
                 <mat-label>Message Id</mat-label>
                 <input matInput name="toMessageId" id="toMessageId_id"
                        [(ngModel)]="messageInfoSent.messageId" readonly>
+              </mat-form-field>
+            </div>
+
+            <div>
+              <mat-form-field>
+                <mat-label>Processing Type</mat-label>
+                <input matInput name="processingType" id="processingType_id"
+                       [(ngModel)]="messageInfoSent.processingType" readonly>
               </mat-form-field>
             </div>
           </div>
@@ -104,6 +120,14 @@
                 <mat-label>Message Id</mat-label>
                 <input matInput name="fromMessageId" id="fromMessageId_id"
                        [(ngModel)]="messageInfoReceived.messageId" readonly>
+              </mat-form-field>
+            </div>
+
+            <div>
+              <mat-form-field>
+                <mat-label>Processing Type</mat-label>
+                <input matInput name="receivedProcessingType" id="receivedProcessingType_id"
+                       [(ngModel)]="messageInfoReceived.processingType" readonly>
               </mat-form-field>
             </div>
           </div>

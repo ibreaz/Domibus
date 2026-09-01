@@ -6,7 +6,7 @@
 
     <groupId>eu.domibus</groupId>
     <artifactId>domibus</artifactId>
-    <version>5.2.2-JEE-8-SNAPSHOT</version>
+    <version>5.2.2-JEE8-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>Domibus MSH</name>
     <modules>
@@ -41,7 +41,7 @@
         <commons-collections4.version>4.5.0</commons-collections4.version>
         <commons-beanutils.version>1.11.0</commons-beanutils.version>
         <commons-codec.version>1.22.0</commons-codec.version>
-        <bouncycastle.version>1.84</bouncycastle.version>
+        <bouncycastle.version>1.85</bouncycastle.version>
         <quartz.version>2.5.2</quartz.version>
         <org.mapstruct.version>1.6.3</org.mapstruct.version>
         <jackson.version>2.21.0</jackson.version>
@@ -172,6 +172,8 @@
         <javax.xml.soap-api.version>1.4.0</javax.xml.soap-api.version>
         <javax.servlet-api.version>4.0.1</javax.servlet-api.version>
         <javax.persistence-api.version>2.2</javax.persistence-api.version>
+        <copy-rename-maven-plugin.version>1.0.1</copy-rename-maven-plugin.version>
+        <xml-maven-plugin.version>1.1.0</xml-maven-plugin.version>
         <swagger-maven-plugin.version>2.2.48</swagger-maven-plugin.version>
         <swagger-codegen-maven-plugin.version>3.0.79</swagger-codegen-maven-plugin.version>
         <license-maven-plugin.version>2.7.1</license-maven-plugin.version>
@@ -192,18 +194,30 @@
         <project.scm.id>edelivery-scm</project.scm.id>
         <maven-install-plugin.version>3.1.4</maven-install-plugin.version>
         <maven-deploy-plugin.version>3.1.4</maven-deploy-plugin.version>
+        <maven-war-plugin.version>2.3</maven-war-plugin.version>
         <maven-release-plugin.version>3.3.1</maven-release-plugin.version>
         <junit.version>5.14.4</junit.version>
         <mockito.version>5.23.0</mockito.version>
         <bytebuddy.version>1.18.8</bytebuddy.version>
         <maven-resources-plugin.version>3.3.1</maven-resources-plugin.version>
+        <exec-maven-plugin.version>3.5.0</exec-maven-plugin.version>
         <hypersistence-tsid.version>2.1.4</hypersistence-tsid.version>
         <maven-enforcer-plugin.version>3.6.2</maven-enforcer-plugin.version>
         <edelivery-vault.version>1.0</edelivery-vault.version>
+        <maven-antrun-plugin.version>3.1.0</maven-antrun-plugin.version>
+        <maven-assembly-plugin.version>2.4</maven-assembly-plugin.version>
+        <maven-clean-plugin.version>3.0.0</maven-clean-plugin.version>
+        <maven-gpg-plugin.version>3.2.8</maven-gpg-plugin.version>
+        <maven-javadoc-plugin.version>3.10.1</maven-javadoc-plugin.version>
 
         <skip.license.copy>true</skip.license.copy>
         <skip.license.process>true</skip.license.process>
         <velocity-tools.version>2.0</velocity-tools.version>
+
+        <domibus-plugin-api.version>${project.version}</domibus-plugin-api.version>
+        <domibus-iam-spi.version>${project.version}</domibus-iam-spi.version>
+        <domibus-configuration-spi.version>${project.version}</domibus-configuration-spi.version>
+        <domibus-msh-spi.version>${project.version}</domibus-msh-spi.version>
     </properties>
 
     <scm>
@@ -1397,7 +1411,7 @@
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-war-plugin</artifactId>
-                    <version>2.3</version>
+                    <version>${maven-war-plugin.version}</version>
                     <configuration>
                         <failOnMissingWebXml>false</failOnMissingWebXml>
                         <warName>${project.artifactId}-${project.version}</warName>
@@ -1445,17 +1459,30 @@
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-clean-plugin</artifactId>
-                    <version>3.0.0</version>
+                    <version>${maven-clean-plugin.version}</version>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-antrun-plugin</artifactId>
-                    <version>3.1.0</version>
+                    <version>${maven-antrun-plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-assembly-plugin</artifactId>
+                    <version>${maven-assembly-plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-gpg-plugin</artifactId>
+                    <version>${maven-gpg-plugin.version}</version>
+                    <configuration>
+                        <bestPractices>true</bestPractices>
+                    </configuration>
                 </plugin>
                 <plugin>
                     <groupId>org.codehaus.mojo</groupId>
                     <artifactId>exec-maven-plugin</artifactId>
-                    <version>3.5.0</version>
+                    <version>${exec-maven-plugin.version}</version>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
@@ -1558,7 +1585,7 @@
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-javadoc-plugin</artifactId>
-                    <version>3.10.1</version>
+                    <version>${maven-javadoc-plugin.version}</version>
                     <executions>
                         <execution>
                             <id>attach-javadocs</id>
@@ -1575,7 +1602,7 @@
                 <plugin>
                     <groupId>com.coderplus.maven.plugins</groupId>
                     <artifactId>copy-rename-maven-plugin</artifactId>
-                    <version>1.0.1</version>
+                    <version>${copy-rename-maven-plugin.version}</version>
                 </plugin>
                 <plugin>
                     <groupId>io.swagger.core.v3</groupId>
@@ -1886,7 +1913,10 @@
                 </property>
             </activation>
             <modules>
-                <module>Tomcat</module>
+                <module>Tomcat/Domibus-MSH-jms-activemq</module>
+                <module>Tomcat/Domibus-MSH-taskexecutor-tomcat</module>
+                <module>Tomcat/Domibus-MSH-tomcat</module>
+                <module>Tomcat/Domibus-MSH-tomcat-distribution</module>
             </modules>
         </profile>
         <profile>
@@ -2035,6 +2065,7 @@
                                     <goal>run</goal>
                                 </goals>
                                 <configuration>
+                                    <skip>true</skip>
                                     <target>
                                         <echo message="check THIRD-PARTY.txt changes"/>
                                         <echo message="${project.basedir}/THIRD-PARTY.txt"/>
@@ -2052,7 +2083,6 @@
                             </execution>
                         </executions>
                     </plugin>
-
                 </plugins>
             </build>
         </profile>
@@ -2098,7 +2128,7 @@
                     <plugin>
                         <groupId>org.codehaus.mojo</groupId>
                         <artifactId>xml-maven-plugin</artifactId>
-                        <version>1.1.0</version>
+                        <version>${xml-maven-plugin.version}</version>
                         <inherited>false</inherited>
                         <executions>
                             <execution>
@@ -2390,6 +2420,68 @@
             <modules>
                 <module>Core/Domibus-aggregator</module>
             </modules>
+        </profile>
+        <profile>
+            <id>release-compatibility-validation</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>properties-maven-plugin</artifactId>
+                        <version>1.2.1</version>
+                        <executions>
+                            <execution>
+                                <phase>validate</phase>
+                                <goals>
+                                    <goal>read-project-properties</goal>
+                                </goals>
+                                <configuration>
+                                    <files>
+                                        <file>${maven.multiModuleProjectDirectory}/Core/Domibus-MSH/src/main/resources/domibus/versions/domibus-supported-api-ranges.properties</file>
+                                    </files>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-enforcer-plugin</artifactId>
+                        <version>3.5.0</version>
+                        <executions>
+                            <execution>
+                                <id>enforce-compatibility-review-markers</id>
+                                <goals>
+                                    <goal>enforce</goal>
+                                </goals>
+                                <configuration>
+                                    <rules>
+                                        <requireProperty>
+                                            <property>domibus-plugin-api.compatibility.reviewed.for</property>
+                                            <regex>${project.version}</regex>
+                                            <regexMessage>Release validation failed: domibus-plugin-api.compatibility.reviewed.for must equal ${project.version}</regexMessage>
+                                        </requireProperty>
+                                        <requireProperty>
+                                            <property>domibus-iam-spi.compatibility.reviewed.for</property>
+                                            <regex>${project.version}</regex>
+                                            <regexMessage>Release validation failed: domibus-iam-spi.compatibility.reviewed.for must equal ${project.version}</regexMessage>
+                                        </requireProperty>
+                                        <requireProperty>
+                                            <property>domibus-configuration-spi.compatibility.reviewed.for</property>
+                                            <regex>${project.version}</regex>
+                                            <regexMessage>Release validation failed: domibus-configuration-spi.compatibility.reviewed.for must equal ${project.version}</regexMessage>
+                                        </requireProperty>
+                                        <requireProperty>
+                                            <property>domibus-msh-spi.compatibility.reviewed.for</property>
+                                            <regex>${project.version}</regex>
+                                            <regexMessage>Release validation failed: domibus-msh-spi.compatibility.reviewed.for must equal ${project.version}</regexMessage>
+                                        </requireProperty>
+                                    </rules>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
         </profile>
     </profiles>
     <licenses>

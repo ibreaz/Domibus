@@ -183,4 +183,8 @@
         <appender-ref ref="error_file"/>
         <appender-ref ref="stdout"/>
     </root>
+    <!-- Activate the shutdownHook when using async logging -->
+    <shutdownHook class="eu.domibus.core.logging.DomibusShutdownHook">
+        <delay>5 seconds</delay>
+    </shutdownHook>
 </configuration>

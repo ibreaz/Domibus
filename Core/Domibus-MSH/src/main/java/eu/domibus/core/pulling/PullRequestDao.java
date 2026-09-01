@@ -10,6 +10,11 @@ import javax.persistence.PersistenceContext;
 import javax.persistence.Query;
 import javax.persistence.TypedQuery;
 
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+
 /**
  * @author Thomas Dussart
  * @since 5.0
@@ -37,5 +42,24 @@ public class PullRequestDao {
     public Long countPendingPullRequest() {
         final TypedQuery<Long> query = this.em.createNamedQuery("PullRequest.count", Long.class);
         return query.getSingleResult();
+    }
+
+    public Map<Integer, Long> getStalePullRequestCountByNodeId(Date creationTime) {
+        TypedQuery<Object[]> query = em.createNamedQuery("PullRequest.countOlderThanByNodeId", Object[].class);
+        query.setParameter("creationTime", creationTime);
+
+        Map<Integer, Long> countByNodeId = new TreeMap<>();
+        List<Object[]> rows = query.getResultList();
+        for (Object[] row : rows) {
+            countByNodeId.put((Integer) row[0], (Long) row[1]);
+        }
+        return countByNodeId;
+    }
+
+    @Transactional(propagation = Propagation.REQUIRED)
+    public int deletePullRequestsOlderThan(Date creationTime) {
+        Query query = this.em.createNamedQuery("PullRequest.deleteOlderThan");
+        query.setParameter("creationTime", creationTime);
+        return query.executeUpdate();
     }
 }

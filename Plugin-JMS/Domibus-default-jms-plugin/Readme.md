@@ -6,4 +6,4 @@ The JMS Service plugin is deployed by default with Domibus core.
 
 To learn how to uninstall or reinstall the plugin, check the _Quick Start Guide_ and _Administration Guide_ on the Access Point page.
 
-Access Point: https://ec.europa.eu/digital-building-blocks/wikis/display/CEFDIGITAL/Access+Point+software
+Access Point: https://ec.europa.eu/digital-building-blocks/sites/spaces/DIGITAL/pages/467110137/Access+Point+software

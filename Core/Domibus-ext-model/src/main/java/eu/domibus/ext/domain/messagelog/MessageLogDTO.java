@@ -62,6 +62,8 @@ public class MessageLogDTO implements Serializable {
     private String action;
     private String serviceType;
     private String serviceValue;
+    private String agreementRef;
+    private String agreementRefType;
     private String pluginType;
 
     private Long partLength;
@@ -420,5 +422,21 @@ public class MessageLogDTO implements Serializable {
 
     public void setEntityId(Long entityId) {
         this.entityId = entityId;
+    }
+
+    public String getAgreementRef() {
+        return agreementRef;
+    }
+
+    public void setAgreementRef(String agreementRef) {
+        this.agreementRef = agreementRef;
+    }
+
+    public String getAgreementRefType() {
+        return agreementRefType;
+    }
+
+    public void setAgreementRefType(String agreementRefType) {
+        this.agreementRefType = agreementRefType;
     }
 }

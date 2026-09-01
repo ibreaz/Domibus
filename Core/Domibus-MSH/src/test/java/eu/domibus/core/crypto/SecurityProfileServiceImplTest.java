@@ -40,7 +40,11 @@ public class SecurityProfileServiceImplTest {
 
     @Test
     void extractCertificatePurposeUnexpectedValue() {
-        assertThrows(DomibusCertificateException.class, () -> securityProfileService.extractCertificatePurpose("abc"));
+        DomibusCertificateException exception = assertThrows(DomibusCertificateException.class,
+            () -> securityProfileService.extractCertificatePurpose("abc"));
+
+        assertEquals("[DOM_005]:Invalid certificate alias [abc] when security profiles are enabled. " +
+            "The alias must use the format <name>_<profile>_<purpose>, where <purpose> is sign, encrypt, or decrypt.", exception.getMessage());
     }
 
     @ParameterizedTest

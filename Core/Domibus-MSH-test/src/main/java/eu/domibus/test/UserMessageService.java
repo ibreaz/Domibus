@@ -71,7 +71,7 @@ public class UserMessageService {
                 "value",
                 "type"));
         userMessage.setMessageProperties(messageProperties);
-        userMessage.setMshRole(mshRoleDao.findOrCreate(MSHRole.SENDING));
+        userMessage.setMshRole(mshRoleDao.findByValue(MSHRole.SENDING));
         userMessageDao.merge(userMessage);
         return userMessage;
     }

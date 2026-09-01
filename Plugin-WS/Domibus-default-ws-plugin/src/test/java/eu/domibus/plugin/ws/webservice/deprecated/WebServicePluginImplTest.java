@@ -114,13 +114,16 @@ public class WebServicePluginImplTest {
     @Mock Messaging ebMSHeaderInfo;
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void test_SubmitMessage_MessageIdHavingEmptySpaces() throws SubmitMessageFault {
         UserMessage userMessage = Mockito.mock(UserMessage.class);
         MessageInfo messageInfo = Mockito.mock(MessageInfo.class);
         Mockito.when(ebMSHeaderInfo.getUserMessage()).thenReturn(userMessage);
         Mockito.when(userMessage.getMessageInfo()).thenReturn(messageInfo);
         Mockito.when(messageInfo.getMessageId()).thenReturn("-Dom137-- ");
+        Mockito.when(messageExtService.cleanMessageIdentifier("-Dom137-- ")).thenReturn("-Dom137--");
+        // the header is mapped to the generated model before submission
+        Mockito.when(messagingMapper.messagingToEntity(ebMSHeaderInfo)).thenReturn(
+                new eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.Messaging());
 
         webServicePlugin.submitMessage(submitRequest, ebMSHeaderInfo);
 
@@ -132,11 +135,13 @@ public class WebServicePluginImplTest {
     @Mock RetrieveMessageRequest retrieveMessageRequest;
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void cleansTheMessageIdentifierBeforeRetrievingTheMessageByItsIdentifier() throws RetrieveMessageFault {
         Mockito.when(retrieveMessageRequest.getMessageID()).thenReturn("-Dom137--");
+        Mockito.when(messageExtService.cleanMessageIdentifier("-Dom137--")).thenReturn("-Dom137--");
 
-        webServicePlugin.retrieveMessage(retrieveMessageRequest, new Holder<>(retrieveMessageResponse), new Holder<>(ebMSHeaderInfo));
+        // the lookup itself fails here; what matters is that the identifier was cleaned first
+        Assertions.assertThrows(RetrieveMessageFault.class,
+                () -> webServicePlugin.retrieveMessage(retrieveMessageRequest, new Holder<>(retrieveMessageResponse), new Holder<>(ebMSHeaderInfo)));
 
         ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
         Mockito.verify(messageExtService).cleanMessageIdentifier(captor.capture());

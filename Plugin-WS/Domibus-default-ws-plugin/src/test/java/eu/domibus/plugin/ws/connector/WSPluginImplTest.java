@@ -8,6 +8,7 @@ import eu.domibus.common.MessageSendFailedEvent;
 import eu.domibus.common.MessageSendSuccessEvent;
 import eu.domibus.common.MessageStatusChangeEvent;
 import eu.domibus.ext.services.BackendConnectorProviderExtService;
+import eu.domibus.ext.domain.DomainDTO;
 import eu.domibus.ext.services.DomainContextExtService;
 import eu.domibus.ext.services.DomainExtService;
 import eu.domibus.ext.services.DomibusPropertyExtService;
@@ -28,9 +29,12 @@ import eu.domibus.plugin.ws.webservice.StubDtoTransformer;
 import org.hamcrest.MatcherAssert;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -45,6 +49,7 @@ import static eu.domibus.plugin.ws.backend.WSBackendMessageType.*;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -55,13 +60,26 @@ import static org.mockito.Mockito.when;
 @SuppressWarnings("ResultOfMethodCallIgnored")
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16641")
 public class WSPluginImplTest {
 
     public static final String MESSAGE_ID = "messageId";
 
+    @Spy
     @InjectMocks
     private WSPluginImpl wsPlugin;
+
+    @BeforeEach
+    public void wireFieldInjectedCollaborators() {
+        // WSPluginImpl only has a 7-arg constructor, so Mockito uses constructor injection and
+        // skips field injection, leaving the inherited collaborators null.
+        ReflectionTestUtils.setField(wsPlugin, "domainContextExtService", domainContextExtService);
+        ReflectionTestUtils.setField(wsPlugin, "domainExtService", domainExtService);
+        ReflectionTestUtils.setField(wsPlugin, "messageRetriever", messageRetriever);
+        ReflectionTestUtils.setField(wsPlugin, "messageSubmitter", messageSubmitter);
+        ReflectionTestUtils.setField(wsPlugin, "messagePuller", messagePuller);
+        ReflectionTestUtils.setField(wsPlugin, "messageExtService", messageExtService);
+        lenient().when(domainContextExtService.getCurrentDomain()).thenReturn(DomainDTO.DEFAULT_DOMAIN);
+    }
 
     @Mock
     private StubDtoTransformer defaultTransformer;
@@ -118,7 +136,6 @@ public class WSPluginImplTest {
     WSPluginInitializer wsPluginInitializer;
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void deliverMessage(@Mock DeliverMessageEvent deliverMessageEvent,
             @Mock WSMessageLogEntity wsMessageLogEntity) {
 
@@ -162,7 +179,6 @@ public class WSPluginImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void messageDeletedBatchEvent(@Mock MessageDeletedBatchEvent event) {
         MessageDeletedEvent deletedEvent = new MessageDeletedEvent();
         String messageId = "abc";

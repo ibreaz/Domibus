@@ -6,7 +6,6 @@ import eu.domibus.common.NotificationType;
 import eu.domibus.core.plugin.delegate.BackendConnectorDelegate;
 import eu.domibus.messaging.MessageConstants;
 import eu.domibus.plugin.BackendConnector;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -20,6 +19,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 
@@ -43,7 +43,6 @@ public class PluginMessageReceivedFailureNotifierTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void notifyPlugin(@Mock BackendConnector backendConnector, @Mock MessageReceiveFailureEvent messageReceiveFailureEvent) {
         String messageId = "123";
         Map<String, String> properties = new HashMap<>();
@@ -58,7 +57,6 @@ public class PluginMessageReceivedFailureNotifierTest {
         properties.put(MessageConstants.ENDPOINT, endpoint);
 
         pluginMessageReceivedFailureNotifier.notifyPlugin(messageReceiveFailureEvent, backendConnector);
-        MessageReceiveFailureEvent event = null;
-        verify(backendConnectorDelegate).messageReceiveFailed(backendConnector, event = any());
+        verify(backendConnectorDelegate).messageReceiveFailed(eq(backendConnector), any());
     }
 }

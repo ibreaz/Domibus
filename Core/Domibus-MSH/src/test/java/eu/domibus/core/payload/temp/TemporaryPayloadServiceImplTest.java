@@ -5,10 +5,11 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import org.apache.commons.io.filefilter.AgeFileFilter;
 import org.apache.commons.io.filefilter.IOFileFilter;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -18,6 +19,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.File;
 import java.time.Instant;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -38,6 +40,7 @@ import static org.mockito.Mockito.*;
 @MockitoSettings(strictness = Strictness.WARN)
 public class TemporaryPayloadServiceImplTest {
 
+    @Spy
     @InjectMocks
     TemporaryPayloadServiceImpl temporaryPayloadService;
 
@@ -45,13 +48,12 @@ public class TemporaryPayloadServiceImplTest {
     protected DomibusPropertyProvider domibusPropertyProvider;
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void cleanTemporaryPayloads(@Mock File directory,
             @Mock File file1,
             @Mock Domain domain) {
         final Collection<File> filesToClean = new ArrayList<>();
         filesToClean.add(file1);
-        when(temporaryPayloadService.getFilesToClean(directory)).thenReturn(filesToClean);
+        doReturn(filesToClean).when(temporaryPayloadService).getFilesToClean(directory);
 
         temporaryPayloadService.cleanTemporaryPayloads(directory);
         verify(temporaryPayloadService).deleteFileSafely(file1);
@@ -76,7 +78,6 @@ public class TemporaryPayloadServiceImplTest {
 
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void getRegexFileFilter(@Mock Pattern regexPattern,
             @Mock RegexIOFileFilter regexIOFileFilterBase,
             @Mock Domain domain) {
@@ -125,14 +126,13 @@ public class TemporaryPayloadServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void getTemporaryLocations(@Mock File dir1,
             @Mock File dir2,
             @Mock Domain domain) {
         String directories = "dir1,dir2";
         when(domibusPropertyProvider.getProperty(DOMIBUS_PAYLOAD_TEMP_JOB_RETENTION_DIRECTORIES)).thenReturn(directories);
-        when(temporaryPayloadService.getDirectory("dir1")).thenReturn(dir1);
-        when(temporaryPayloadService.getDirectory("dir2")).thenReturn(dir2);
+        doReturn(dir1).when(temporaryPayloadService).getDirectory("dir1");
+        doReturn(dir2).when(temporaryPayloadService).getDirectory("dir2");
 
         final List<File> temporaryLocations = temporaryPayloadService.getTemporaryLocations();
         Assertions.assertEquals(2, temporaryLocations.size());
@@ -141,10 +141,9 @@ public class TemporaryPayloadServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void getDirectory(@Mock File directoryFile) {
         String directory = "dir1";
-        when(temporaryPayloadService.getDirectoryIfExists(directory)).thenReturn(directoryFile);
+        doReturn(directoryFile).when(temporaryPayloadService).getDirectoryIfExists(directory);
 
         final File payloadServiceDirectory = temporaryPayloadService.getDirectory(directory);
         Assertions.assertSame(payloadServiceDirectory, directoryFile);
@@ -152,26 +151,20 @@ public class TemporaryPayloadServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void getDirectoryFromDomibusProperties(@Mock File directoryFile) {
         String directory = "dir1";
-        when(temporaryPayloadService.getDirectoryIfExists(directory)).thenReturn(null);
+        doReturn(null).when(temporaryPayloadService).getDirectoryIfExists(directory);
         when(domibusPropertyProvider.getProperty(directory)).thenReturn("myprop");
-        when(temporaryPayloadService.getDirectoryIfExists("myprop")).thenReturn(directoryFile);
+        doReturn(directoryFile).when(temporaryPayloadService).getDirectoryIfExists("myprop");
 
         final File payloadServiceDirectory = temporaryPayloadService.getDirectory(directory);
         Assertions.assertSame(payloadServiceDirectory, directoryFile);
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    public void getDirectoryIfExists(@Mock File fileBased) {
-        String directory = "dir1";
-        File file = new File(directory);
-
-        file.exists();
-
-        final File result = temporaryPayloadService.getDirectoryIfExists(directory);
+    public void getDirectoryIfExists(@TempDir Path tempDir) {
+        // an existing directory is returned as-is
+        final File result = temporaryPayloadService.getDirectoryIfExists(tempDir.toString());
         Assertions.assertNotNull(result);
     }
 }

@@ -4,7 +4,6 @@ import eu.domibus.api.cache.DomibusLocalCacheService;
 import eu.domibus.api.cluster.SignalService;
 import eu.domibus.api.crypto.CryptoException;
 import eu.domibus.api.crypto.NoKeyStoreContentInformationException;
-import eu.domibus.api.crypto.SameResourceCryptoException;
 import eu.domibus.api.crypto.TLSGenericCertificateManager;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
@@ -22,7 +21,6 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 import java.security.KeyStore;
-import java.util.ArrayList;
 import java.util.List;
 
 import static eu.domibus.core.cache.DomibusCacheKeyGeneratorConfiguration.CURRENT_DOMAIN_CACHE_KEY_GENERATOR;

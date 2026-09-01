@@ -9,9 +9,9 @@ import org.apache.hc.core5.http.HttpRequest;
 import org.apache.hc.core5.http.protocol.HttpContext;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedConstruction;
@@ -22,6 +22,8 @@ import org.mockito.quality.Strictness;
 import java.net.InetAddress;
 import java.net.URL;
 
+import static org.mockito.Mockito.lenient;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.AdditionalAnswers.delegatesTo;
 import static org.mockito.Answers.CALLS_REAL_METHODS;
 import static org.mockito.ArgumentMatchers.nullable;
@@ -34,7 +36,6 @@ import static org.mockito.Mockito.when;
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16641")
 public class DomibusHttpRoutePlannerTest {
 
     @Mock
@@ -56,16 +57,17 @@ public class DomibusHttpRoutePlannerTest {
     private DomibusHttpRoutePlanner domibusHttpRoutePlanner;
 
     @BeforeEach
-    public void stubSuperCallToDetermineRoute() {
-        DefaultRoutePlanner mockDefaultRoutePlanner = mock(DefaultRoutePlanner.class, CALLS_REAL_METHODS);
-//        doAnswer(invocation -> route).when(mockDefaultRoutePlanner).determineRoute(nullable(org.apache.hc.core5.http.HttpHost.class), nullable(org.apache.hc.core5.http.HttpRequest.class), nullable(org.apache.hc.core5.http.protocol.HttpContext.class));
-        try (MockedConstruction mockConsDefaultRoutePlanner = mockConstructionWithAnswer(DefaultRoutePlanner.class, delegatesTo(mockDefaultRoutePlanner))) {
-        }
+    public void stubDelegateRoutePlanner() throws Exception {
+        // DomibusHttpRoutePlanner delegates to its own DefaultRoutePlanner field, which it builds in
+        // the constructor; replace it so the delegated route is the one under assertion.
+        DefaultRoutePlanner delegate = mock(DefaultRoutePlanner.class);
+        lenient().when(delegate.determineRoute(nullable(HttpHost.class), nullable(HttpContext.class))).thenReturn(route);
+        // a target host is required whenever the offloaded route is rebuilt
+        lenient().when(route.getTargetHost()).thenReturn(host);
+        ReflectionTestUtils.setField(domibusHttpRoutePlanner, "routePlanner", delegate);
     }
 
-
     @Test
-    @Disabled
     public void testDetermineRoute_sslOffloadDisabled() throws Exception {
         // GIVEN
         final String unsecuredTargetUri = "http://ec.europa.eu";
@@ -81,7 +83,6 @@ public class DomibusHttpRoutePlannerTest {
 
 
     @Test
-    @Disabled
     public void testDetermineRoute_sslOffloadDisabledForMalformedUrl() throws Exception {
 
         when(host.toURI()).thenReturn(null);
@@ -97,7 +98,6 @@ public class DomibusHttpRoutePlannerTest {
 
 
     @Test
-    @Disabled
     public void testDetermineRoute_sslOffloadEnabled() throws Exception {
         // GIVEN
         final String unsecuredTargetUri = "https://ec.europa.eu";
@@ -112,7 +112,6 @@ public class DomibusHttpRoutePlannerTest {
     }
 
     @Test
-    @Disabled
     public void testDetermineRoute_sslOffloadEnabled_routeWithoutProxy(@Mock HttpHost initialTargetHost,
             @Mock InetAddress initialLocalAddress) throws Exception {
         // GIVEN
@@ -130,7 +129,6 @@ public class DomibusHttpRoutePlannerTest {
 
 
     @Test
-    @Disabled
     public void testDetermineRoute_sslOffloadEnabled_routeWithProxy(@Mock HttpHost initialTargetHost,
             @Mock InetAddress initialLocalAddress,
             @Mock HttpHost initialProxyHost) throws Exception {

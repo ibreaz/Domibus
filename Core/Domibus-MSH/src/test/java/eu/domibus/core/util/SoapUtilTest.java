@@ -14,10 +14,10 @@ import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.IOUtils;
 import org.apache.wss4j.dom.WSConstants;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -35,6 +35,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_LOGGING_EBMS3_ERROR_PRINT;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
@@ -49,6 +50,7 @@ public class SoapUtilTest {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(SoapUtilTest.class);
 
+    @Spy
     @InjectMocks
     SoapUtil soapUtil;
 
@@ -126,12 +128,11 @@ public class SoapUtilTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void test_logRawXmlMessageWhenEbMS3Error(final @Mock SOAPMessage soapMessage, final @Mock SOAPPart soapPart) throws Exception {
         final String rawXmlMessage = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?><env:Envelope xmlns:env=\"http://www.w3.org/2003/05/soap-envelope\"><env:Header><eb:Messaging xmlns:eb=\"http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/\" env:mustUnderstand=\"true\"><eb:SignalMessage><eb:MessageInfo><eb:Timestamp>2020-06-03T12:59:13.453Z</eb:Timestamp><eb:MessageId>062005ed-a59a-11ea-9306-0242ac150004@domibus.eu</eb:MessageId></eb:MessageInfo><eb:Error category=\"CONTENT\" errorCode=\"EBMS:0004\" origin=\"ebMS\" severity=\"failure\" shortDescription=\"Other\"><eb:Description xml:lang=\"\">Other</eb:Description><eb:ErrorDetail>unknown error occurred</eb:ErrorDetail></eb:Error></eb:SignalMessage></eb:Messaging></env:Header><env:Body><env:Fault><env:Code><env:Value>env:Receiver</env:Value></env:Code><env:Reason><env:Text xml:lang=\"en\">An error occurred while processing your request. Please check the message header for more details.</env:Text></env:Reason></env:Fault></env:Body></env:Envelope>";
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_LOGGING_EBMS3_ERROR_PRINT)).thenReturn(true);
         when(soapMessage.getSOAPPart()).thenReturn(soapPart);
-        when(soapUtil.getRawXMLMessageForLogging(soapPart)).thenReturn(rawXmlMessage);
+        doReturn(rawXmlMessage).when(soapUtil).getRawXMLMessageForLogging(soapPart);
 
         soapUtil.logRawXmlMessageWhenEbMS3Error(soapMessage);
 //        LOG.error(anyString(), any());

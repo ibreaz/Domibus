@@ -8,6 +8,7 @@ import eu.domibus.plugin.ws.backend.reliability.strategy.WSPluginRetryStrategyTy
 import eu.domibus.plugin.ws.exception.WSPluginException;
 import org.junit.jupiter.api.Disabled;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -96,19 +97,19 @@ public class WSPluginDispatchRulesServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void initRules_2rules() {
+        // lenient: the service also reads per-rule properties this fixture does not define
         Mockito.when(domibusPropertyExtService.getNestedProperties("wsplugin.push.rules")).thenReturn(Arrays.asList(RULE_NAME_1, RULE_NAME_3));
-        Mockito.when(domibusPropertyExtService.getProperty(PUSH_RULE_PREFIX + RULE_NAME_1)).thenReturn("desc1");
-        Mockito.when(domibusPropertyExtService.getProperty(PUSH_RULE_PREFIX + RULE_NAME_1 + PUSH_RULE_RECIPIENT)).thenReturn("recipient1");
-        Mockito.when(domibusPropertyExtService.getProperty(PUSH_RULE_PREFIX + RULE_NAME_1 + PUSH_RULE_ENDPOINT)).thenReturn("endPoint1");
-        Mockito.when(domibusPropertyExtService.getProperty(PUSH_RULE_PREFIX + RULE_NAME_1 + PUSH_RULE_RETRY)).thenReturn("1;1;CONSTANT");
-        Mockito.when(domibusPropertyExtService.getProperty(PUSH_RULE_PREFIX + RULE_NAME_1 + PUSH_RULE_TYPE)).thenReturn("SEND_SUCCESS");
-        Mockito.when(domibusPropertyExtService.getProperty(PUSH_RULE_PREFIX + RULE_NAME_3)).thenReturn("desc3");
-        Mockito.when(domibusPropertyExtService.getProperty(PUSH_RULE_PREFIX + RULE_NAME_3 + PUSH_RULE_RECIPIENT)).thenReturn("recipient3");
-        Mockito.when(domibusPropertyExtService.getProperty(PUSH_RULE_PREFIX + RULE_NAME_3 + PUSH_RULE_ENDPOINT)).thenReturn("endPoint3");
-        Mockito.when(domibusPropertyExtService.getProperty(PUSH_RULE_PREFIX + RULE_NAME_3 + PUSH_RULE_RETRY)).thenReturn("3;3;CONSTANT");
-        Mockito.when(domibusPropertyExtService.getProperty(PUSH_RULE_PREFIX + RULE_NAME_3 + PUSH_RULE_TYPE)).thenReturn("SEND_SUCCESS");
+        Mockito.lenient().when(domibusPropertyExtService.getProperty(PUSH_RULE_PREFIX + RULE_NAME_1)).thenReturn("desc1");
+        Mockito.lenient().when(domibusPropertyExtService.getProperty(PUSH_RULE_PREFIX + RULE_NAME_1 + PUSH_RULE_RECIPIENT)).thenReturn("recipient1");
+        Mockito.lenient().when(domibusPropertyExtService.getProperty(PUSH_RULE_PREFIX + RULE_NAME_1 + PUSH_RULE_ENDPOINT)).thenReturn("endPoint1");
+        Mockito.lenient().when(domibusPropertyExtService.getProperty(PUSH_RULE_PREFIX + RULE_NAME_1 + PUSH_RULE_RETRY)).thenReturn("1;1;CONSTANT");
+        Mockito.lenient().when(domibusPropertyExtService.getProperty(PUSH_RULE_PREFIX + RULE_NAME_1 + PUSH_RULE_TYPE)).thenReturn("SEND_SUCCESS");
+        Mockito.lenient().when(domibusPropertyExtService.getProperty(PUSH_RULE_PREFIX + RULE_NAME_3)).thenReturn("desc3");
+        Mockito.lenient().when(domibusPropertyExtService.getProperty(PUSH_RULE_PREFIX + RULE_NAME_3 + PUSH_RULE_RECIPIENT)).thenReturn("recipient3");
+        Mockito.lenient().when(domibusPropertyExtService.getProperty(PUSH_RULE_PREFIX + RULE_NAME_3 + PUSH_RULE_ENDPOINT)).thenReturn("endPoint3");
+        Mockito.lenient().when(domibusPropertyExtService.getProperty(PUSH_RULE_PREFIX + RULE_NAME_3 + PUSH_RULE_RETRY)).thenReturn("3;3;CONSTANT");
+        Mockito.lenient().when(domibusPropertyExtService.getProperty(PUSH_RULE_PREFIX + RULE_NAME_3 + PUSH_RULE_TYPE)).thenReturn("SEND_SUCCESS");
 
         List<WSPluginDispatchRule> wsPluginDispatchRules = rulesService.generateRules();
         assertEquals(2, wsPluginDispatchRules.size());
@@ -170,21 +171,20 @@ public class WSPluginDispatchRulesServiceTest {
     @Mock WSPluginDispatchRule wsPluginDispatchRule;
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void getOneRule_found() {
         WSPluginDispatchRule rule1 = new WSPluginDispatchRuleBuilder(RULE_NAME_1).build();
         WSPluginDispatchRulesService spy = Mockito.spy(rulesService);
-        Mockito.doReturn(rule1).when(spy).getRulesByName(RULE_NAME_1);
+        Mockito.doReturn(Collections.singletonList(rule1)).when(spy).getRulesByName(RULE_NAME_1);
         WSPluginDispatchRule ruleFound = spy.getRule(RULE_NAME_1);
         assertEquals(rule1, ruleFound);
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void getOneRule_notFound() {
         WSPluginDispatchRule rule3 = new WSPluginDispatchRuleBuilder(RULE_NAME_3).build();
         WSPluginDispatchRulesService spy = Mockito.spy(rulesService);
-        Mockito.doReturn(rule3).when(spy).getRulesByName(RULE_NAME_1);
+        // no rule matches the requested name, so an empty rule is returned
+        Mockito.doReturn(Collections.emptyList()).when(spy).getRulesByName(RULE_NAME_1);
         WSPluginDispatchRule ruleFound = spy.getRule(RULE_NAME_1);
         assertNotNull(ruleFound);
         assertNotNull(StringUtils.EMPTY, ruleFound.getRuleName());

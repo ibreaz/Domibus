@@ -7,10 +7,10 @@ import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -31,6 +31,7 @@ import static org.mockito.Mockito.*;
 @MockitoSettings(strictness = Strictness.WARN)
 public class UserMessagePriorityEbms3ServiceImplTest {
 
+    @Spy
     @InjectMocks
     UserMessagePriorityServiceImpl userMessagePriorityService;
 
@@ -44,7 +45,6 @@ public class UserMessagePriorityEbms3ServiceImplTest {
     private static final String USER_MESSAGE_ACTION = "my action";
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void getPriority() {
         String rule1 = "rule1";
         String rule2 = "rule2";
@@ -55,9 +55,9 @@ public class UserMessagePriorityEbms3ServiceImplTest {
 
         when(domibusPropertyProvider.getNestedProperties(DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_PRIORITY)).thenReturn(priorityRuleNames);
 
-        when(userMessagePriorityService.getPriorityValue(priorityRuleNames, USER_MESSAGE_SERVICE, USER_MESSAGE_ACTION)).thenReturn(priorityValueString);
+        doReturn(priorityValueString).when(userMessagePriorityService).getPriorityValue(priorityRuleNames, USER_MESSAGE_SERVICE, USER_MESSAGE_ACTION);
 
-        when(userMessagePriorityService.convertPriorityToInteger(priorityValueString)).thenReturn(priorityValue);
+        doReturn(priorityValue).when(userMessagePriorityService).convertPriorityToInteger(priorityValueString);
 
         userMessagePriorityService.getPriority(USER_MESSAGE_SERVICE, USER_MESSAGE_ACTION);
         verify(userMessagePriorityService).validatePriority(priorityValue);
@@ -91,7 +91,6 @@ public class UserMessagePriorityEbms3ServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void getPriorityValue() {
         String rule1 = "rule1";
         String rule2 = "rule2";
@@ -99,13 +98,12 @@ public class UserMessagePriorityEbms3ServiceImplTest {
 
         List<String> priorityRuleNames = Arrays.asList(rule1, rule2);
 
-        when(userMessagePriorityService.getMatchingPriority(rule2, USER_MESSAGE_SERVICE, USER_MESSAGE_SERVICE)).thenReturn(priorityValueString);
+        doReturn(priorityValueString).when(userMessagePriorityService).getMatchingPriority(rule2, USER_MESSAGE_SERVICE, USER_MESSAGE_SERVICE);
 
         assertEquals(priorityValueString, userMessagePriorityService.getPriorityValue(priorityRuleNames, USER_MESSAGE_SERVICE, USER_MESSAGE_SERVICE));
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void getMatchingPriority() {
         String rule1 = "rule1";
         String servicePropertyName = DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_PRIORITY + "." + DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_PRIORITY_SERVICE;
@@ -114,28 +112,27 @@ public class UserMessagePriorityEbms3ServiceImplTest {
 
         String priorityValue = "3";
 
-        when(userMessagePriorityService.getConfiguredServiceForRule(rule1)).thenReturn(USER_MESSAGE_SERVICE);
+        doReturn(USER_MESSAGE_SERVICE).when(userMessagePriorityService).getConfiguredServiceForRule(rule1);
 
-        when(userMessagePriorityService.getConfiguredActionForRule(rule1)).thenReturn(USER_MESSAGE_ACTION);
+        doReturn(USER_MESSAGE_ACTION).when(userMessagePriorityService).getConfiguredActionForRule(rule1);
 
-        when(userMessagePriorityService.matchesServiceAndAction(USER_MESSAGE_SERVICE, USER_MESSAGE_ACTION, USER_MESSAGE_SERVICE, USER_MESSAGE_ACTION)).thenReturn(true);
+        doReturn(true).when(userMessagePriorityService).matchesServiceAndAction(USER_MESSAGE_SERVICE, USER_MESSAGE_ACTION, USER_MESSAGE_SERVICE, USER_MESSAGE_ACTION);
 
         when(domainContextProvider.getCurrentDomainSafely()).thenReturn(DomainService.DEFAULT_DOMAIN);
 
-        when(userMessagePriorityService.getConfiguredPriorityForRule(DomainService.DEFAULT_DOMAIN, rule1)).thenReturn(priorityValue);
+        doReturn(priorityValue).when(userMessagePriorityService).getConfiguredPriorityForRule(DomainService.DEFAULT_DOMAIN, rule1);
 
         assertEquals(priorityValue, userMessagePriorityService.getMatchingPriority(rule1, USER_MESSAGE_SERVICE, USER_MESSAGE_ACTION));
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void matchesServiceAndActionWithBothValues() {
         String userMessageService = "message service";
         String userMessageAction = "message action";
         String servicePropertyValue = "service property value";
         String actionPropertyValue = "action property value";
-        when(userMessagePriorityService.matchesService(userMessageService, servicePropertyValue)).thenReturn(true);
-        when(userMessagePriorityService.matchesActionList(userMessageAction, actionPropertyValue)).thenReturn(true);
+        doReturn(true).when(userMessagePriorityService).matchesService(userMessageService, servicePropertyValue);
+        doReturn(true).when(userMessagePriorityService).matchesActionList(userMessageAction, actionPropertyValue);
 
         assertEquals(true, userMessagePriorityService.matchesServiceAndAction(userMessageService, userMessageAction, servicePropertyValue, actionPropertyValue));
         verify(userMessagePriorityService).matchesService(userMessageService, servicePropertyValue);
@@ -144,12 +141,11 @@ public class UserMessagePriorityEbms3ServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void matchesServiceAndActionWithOnlyService() {
         String userMessageService = "message service";
         String userMessageAction = "message action";
         String servicePropertyValue = "service property value";
-        when(userMessagePriorityService.matchesService(userMessageService, servicePropertyValue)).thenReturn(true);
+        doReturn(true).when(userMessagePriorityService).matchesService(userMessageService, servicePropertyValue);
 
         assertEquals(true, userMessagePriorityService.matchesServiceAndAction(userMessageService, userMessageAction, servicePropertyValue, null));
         verify(userMessagePriorityService).matchesService(userMessageService, servicePropertyValue);
@@ -166,7 +162,6 @@ public class UserMessagePriorityEbms3ServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void matchesActionList() {
         String userMessageAction = "action1";
         String actionPropertyValue = "action1,action2";
@@ -191,13 +186,12 @@ public class UserMessagePriorityEbms3ServiceImplTest {
 
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void getConfiguredRulesWithConcurrency(@Mock Domain domain,
             @Mock UserMessagePriorityConfiguration priorityConfiguration) {
         String rule1 = "rule1";
         List<String> priorityRuleNames = Arrays.asList(rule1);
         when(domibusPropertyProvider.getNestedProperties(domain, DomibusPropertyMetadataManagerSPI.DOMIBUS_DISPATCHER_PRIORITY)).thenReturn(priorityRuleNames);
-        when(userMessagePriorityService.getPriorityConfiguration(domain, rule1)).thenReturn(priorityConfiguration);
+        doReturn(priorityConfiguration).when(userMessagePriorityService).getPriorityConfiguration(domain, rule1);
         when(priorityConfiguration.getConcurrencyPropertyName()).thenReturn("domibus.dispatcher.priority.rule1.concurrency");
         when(domibusPropertyProvider.getProperty(domain, priorityConfiguration.getConcurrencyPropertyName())).thenReturn("1-6");
 
@@ -207,14 +201,13 @@ public class UserMessagePriorityEbms3ServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void getPriorityConfiguration(@Mock Domain domain) {
         String priorityRuleName = "rule1";
         String priority = "3";
         String concurrency = "dispatcher.rule1";
-        when(userMessagePriorityService.getConfiguredPriorityForRule(domain, priorityRuleName)).thenReturn(priority);
-        when(userMessagePriorityService.getPriorityAsInteger(priority)).thenReturn(3);
-        when(userMessagePriorityService.getConcurrencyPropertyName(priorityRuleName)).thenReturn(concurrency);
+        doReturn(priority).when(userMessagePriorityService).getConfiguredPriorityForRule(domain, priorityRuleName);
+        doReturn(3).when(userMessagePriorityService).getPriorityAsInteger(priority);
+        doReturn(concurrency).when(userMessagePriorityService).getConcurrencyPropertyName(priorityRuleName);
 
         UserMessagePriorityConfiguration priorityConfiguration = userMessagePriorityService.getPriorityConfiguration(domain, priorityRuleName);
         assertEquals(priorityRuleName, priorityConfiguration.getRuleName());

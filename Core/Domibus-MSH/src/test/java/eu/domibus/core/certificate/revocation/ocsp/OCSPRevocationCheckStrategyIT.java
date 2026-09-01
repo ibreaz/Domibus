@@ -5,6 +5,7 @@ import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.util.ClassUtil;
 import eu.domibus.api.util.HttpUtil;
 import eu.domibus.core.cache.DomibusCacheConfiguration;
+import eu.domibus.core.cache.DomibusCacheKeyGeneratorConfiguration;
 import eu.domibus.core.cache.DomibusCacheService;
 import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.core.certificate.revocation.AbstractCertificateRevocationCheckStrategy;
@@ -64,7 +65,6 @@ import static org.mockito.Mockito.*;
  * @since 5.2
  */
 @ExtendWith(SpringExtension.class)
-@Disabled("EDELIVERY-16641")
 public class OCSPRevocationCheckStrategyIT {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(OCSPRevocationCheckStrategyIT.class);
@@ -86,7 +86,7 @@ public class OCSPRevocationCheckStrategyIT {
 
     @Configuration
     @EnableCaching
-    @Import({DomibusCacheConfiguration.class, SpringTestConfiguration.class})
+    @Import({DomibusCacheConfiguration.class, DomibusCacheKeyGeneratorConfiguration.class, SpringTestConfiguration.class})
     static class SpringConfig {
         @Bean
         public AbstractCertificateRevocationCheckStrategy ocspCheckStrategy() {
@@ -95,6 +95,12 @@ public class OCSPRevocationCheckStrategyIT {
             DomibusPropertyProviderImpl propertyProvider = mock(DomibusPropertyProviderImpl.class);
             doReturn(true).when(propertyProvider).getBooleanProperty(anyString());
             return new OCSPRevocationCheckStrategy(getOcspUtil(), genericCertificateManager, propertyProvider);
+        }
+
+        @Bean
+        public DomibusCacheService domibusCacheService() {
+            // must be a bean so that the @Cacheable on getOcspResult is actually proxied
+            return new DomibusCacheService();
         }
 
         @Bean

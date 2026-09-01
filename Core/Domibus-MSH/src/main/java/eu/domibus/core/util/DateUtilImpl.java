@@ -90,14 +90,27 @@ public class DateUtilImpl implements DateUtil {
     }
 
     @Override
-    public Date getDateMinutesAgo(int minutesIntoThePast) throws DomibusDateTimeException {
+    public Date getDateMinutesAgo(long minutesIntoThePast) throws DomibusDateTimeException {
         if (minutesIntoThePast <= 0) {
             throw new DomibusDateTimeException("Please provide a positive values that's greater than 0 for specifying the number of minutes into the past: minutesIntoThePast=" + minutesIntoThePast);
         }
 
+        return getDateMinusMinutes(minutesIntoThePast);
+    }
+
+    @Override
+    public Date getDateMinusMinutes(long minutesIntoThePast) {
         return Date.from(ZonedDateTime
                 .now(ZoneOffset.UTC)
                 .minusMinutes(minutesIntoThePast)
+                .toInstant());
+    }
+
+    @Override
+    public Date getDateMinusMinutesFromReference(Date reference, long minutes) {
+        return Date.from(ZonedDateTime
+                .ofInstant(reference.toInstant(), ZoneOffset.UTC)
+                .minusMinutes(minutes)
                 .toInstant());
     }
 

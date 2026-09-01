@@ -19,7 +19,6 @@ import static org.mockito.Mockito.*;
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16641")
 public class SubmissionValidatorListProviderImplTest {
 
     @Mock
@@ -30,16 +29,18 @@ public class SubmissionValidatorListProviderImplTest {
 
     @Test
     public void testGetSubmissionValidatorListWithOneBeanFound() throws Exception {
+        when(applicationContext.getBeanNamesForType(SubmissionValidatorList.class))
+                .thenReturn(new String[]{"customPluginValidatorList"});
 
         submissionValidatorListProvider.getSubmissionValidatorList("customPlugin");
-        String springBean = null;
 
-        Assertions.assertEquals(springBean, "customPlugin");
-        verify(applicationContext).getBean(springBean = any(), SubmissionValidatorList.class);
+        verify(applicationContext).getBean("customPluginValidatorList", SubmissionValidatorList.class);
     }
 
     @Test
     public void testGetSubmissionValidatorListWithNoBeanFound() throws Exception {
+        when(applicationContext.getBeanNamesForType(SubmissionValidatorList.class))
+                .thenReturn(new String[]{"customPluginValidatorList"});
 
         SubmissionValidatorList noPlugin = submissionValidatorListProvider.getSubmissionValidatorList("noPlugin");
         Assertions.assertNull(noPlugin);

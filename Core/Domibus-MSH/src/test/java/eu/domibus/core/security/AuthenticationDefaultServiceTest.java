@@ -96,10 +96,9 @@ public class AuthenticationDefaultServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void authenticateX509InvalidTest() {
         X509Certificate certificate = createCertificate(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, TEST_KEYSTORE_PASSWORD);
-        when(securityCustomAuthenticationProvider.authenticate(any(Authentication.class))).thenThrow(new AuthenticationCredentialsNotFoundException(anyString()));
+        when(securityCustomAuthenticationProvider.authenticate(any(Authentication.class))).thenThrow(new AuthenticationCredentialsNotFoundException("credentials not found"));
 
         MockHttpServletRequest postProcessedRequest = createHttpRequest(certificate, "https");
         Assertions.assertThrows(AuthenticationException. class, () -> authenticationService.authenticate(postProcessedRequest));

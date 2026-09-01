@@ -12,7 +12,7 @@ import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.pmode.provider.RetentionPModeHelper;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -21,6 +21,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import java.util.Date;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -34,6 +35,7 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.empty;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.anyString;
 import static org.mockito.Mockito.when;
 
@@ -75,6 +77,12 @@ public class MessageRetentionPartitionsServiceTest {
     @Mock
     DateUtil dateUtil;
 
+    @BeforeEach
+    public void setUpDateUtil() {
+        // the service derives the partition cut-off from the current UTC date
+        lenient().when(dateUtil.getUtcDate()).thenReturn(new Date());
+    }
+
     @Mock
     PartitionService partitionService;
 
@@ -94,7 +102,6 @@ public class MessageRetentionPartitionsServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void deleteExpiredMessagesTest() {
         List<String> mpcs = new ArrayList<>();
         mpcs.add("mpc1");
@@ -128,7 +135,6 @@ public class MessageRetentionPartitionsServiceTest {
 
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testGetExpiredPartitionsWithNothingExpired() {
         List<DatabasePartition> partitions = Arrays.asList(
                 DB_PARTITION_DEFAULT,
@@ -143,7 +149,6 @@ public class MessageRetentionPartitionsServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testGetExpiredPartitionsWithNoPartitions() {
         List<DatabasePartition> partitions = Collections.singletonList(
                 DB_PARTITION_DEFAULT
@@ -156,7 +161,6 @@ public class MessageRetentionPartitionsServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testGetExpiredPartitionsWithOneExpiredPartition() {
         List<DatabasePartition> partitions = Arrays.asList(
                 DB_PARTITION_DEFAULT,
@@ -165,6 +169,7 @@ public class MessageRetentionPartitionsServiceTest {
                 DB_PARTITION_UNTIL_NOW,
                 DB_PARTITION_UNTIL_NOW_PLUS_1H
         );
+        when(partitionService.getNewestNonDefaultPartition(partitions)).thenReturn(DB_PARTITION_UNTIL_NOW_PLUS_1H);
         when(partitionService.getPartitionHighValueFromDate(any())).thenReturn(NOW_AS_NUMBER);
 
         List<DatabasePartition> expiredPartitions = messageRetentionPartitionsService.getExpiredPartitionNames(partitions);

@@ -7,7 +7,6 @@ import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.common.model.configuration.Service;
 import eu.domibus.core.pmode.validation.PModeValidationHelper;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -36,7 +35,6 @@ public class LegConfigurationValidatorTest {
     PModeValidationHelper pModeValidationHelper;
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void test_validate(final @Mock Configuration configuration, final @Mock BusinessProcesses businessProcesses) {
 
         final String legConfigurationName = "testConfiguration";
@@ -48,7 +46,7 @@ public class LegConfigurationValidatorTest {
         legConfiguration.setService(service);
         when(configuration.getBusinessProcesses()).thenReturn(businessProcesses);
         when(businessProcesses.getLegConfigurations()).thenReturn(Collections.singleton(legConfiguration));
-        when(pModeValidationHelper.createValidationIssue(anyString(), anyString(), anyString())).thenReturn(new ValidationIssue("of leg configuration [" + legConfigurationName + "] not found in business process", ValidationIssue.Level.ERROR));
+        when(pModeValidationHelper.createValidationIssue(anyString(), nullable(String.class), anyString())).thenReturn(new ValidationIssue("of leg configuration [" + legConfigurationName + "] not found in business process", ValidationIssue.Level.ERROR));
 
         //tested method
         final List<ValidationIssue> results = legValidator.validate(configuration);
@@ -60,7 +58,7 @@ public class LegConfigurationValidatorTest {
         verify(pModeValidationHelper).createValidationIssue("ErrorHandling [%s] of leg configuration [%s] not found in business process error handlings.", null, legConfigurationName);
 
         Assertions.assertNotNull(results);
-        Assertions.assertTrue(results.size() == 6);
+        Assertions.assertEquals(6, results.size());
     }
 
 }

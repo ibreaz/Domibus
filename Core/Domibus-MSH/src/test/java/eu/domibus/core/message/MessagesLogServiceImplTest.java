@@ -9,7 +9,6 @@ import eu.domibus.core.message.signal.SignalMessageLogDao;
 import eu.domibus.web.rest.ro.MessageLogRO;
 import eu.domibus.web.rest.ro.MessageLogResultRO;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -70,7 +69,6 @@ public class MessagesLogServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void countAndFindPagedTest2() {
         int from = 2, max = 30;
         String column = "col1";
@@ -79,10 +77,15 @@ public class MessagesLogServiceImplTest {
         HashMap<String, Object> filters = new HashMap<>();
         MessageLogInfo item1 = new MessageLogInfo();
         List<MessageLogInfo> resultList = Arrays.asList(item1);
-        when(messagesLogServiceImpl.countAndFilter(any(MessageLogDao.class), eq(from), eq(max), eq(column), eq(asc), eq(filters), isNull(), any(MessageLogResultRO.class))).thenReturn(resultList);
+        MessageLogRO messageLogRO = new MessageLogRO();
+        messageLogRO.setMessageType(messageType);
+        when(messageCoreConverter.messageLogInfoToMessageLogRO(item1)).thenReturn(messageLogRO);
 
-        MessageLogResultRO res = messagesLogServiceImpl.countAndFindPaged(messageType, from, max, column, asc, filters, Collections.emptyList());
-        verify(messagesLogServiceImpl).getMessageLogDao(messageType);
+        MessagesLogServiceImpl spyService = spy(messagesLogServiceImpl);
+        doReturn(resultList).when(spyService).countAndFilter(any(MessageLogDao.class), eq(from), eq(max), eq(column), eq(asc), eq(filters), eq(Collections.emptyList()), any(MessageLogResultRO.class));
+
+        MessageLogResultRO res = spyService.countAndFindPaged(messageType, from, max, column, asc, filters, Collections.emptyList());
+        verify(spyService).getMessageLogDao(messageType);
 
         Assertions.assertEquals(resultList.size(), res.getMessageLogEntries().size());
     }

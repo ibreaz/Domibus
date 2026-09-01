@@ -391,7 +391,6 @@ public class DefaultAuthorizationServiceSpiImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void authorizePullTestSecurityProfileException() throws Exception {
         when(securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(SecurityProfile.RSA)).thenThrow(new SecurityProfileException("some error"));
         Assertions.assertThrows(AuthorizationException.class,
@@ -401,8 +400,9 @@ public class DefaultAuthorizationServiceSpiImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    public void authorizePullTestPullContextException() throws Exception {
+    public void authorizePullTestPullContextException(@Mock SecurityProfileConfiguration securityProfileConfig) throws Exception {
+        // the security profile must resolve so that the flow actually reaches the pull context extraction
+        when(securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(any())).thenReturn(securityProfileConfig);
         when(messageExchangeService.extractPullContextByMpc(eq(testQualifiedMpc), any(SecurityProfile.class))).thenThrow(new PModeException(DomibusCoreErrorCode.DOM_001, "pmode mismatch"));
 
         Assertions.assertThrows(AuthorizationException.class,

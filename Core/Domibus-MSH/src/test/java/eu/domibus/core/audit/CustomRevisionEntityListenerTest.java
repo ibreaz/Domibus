@@ -5,7 +5,6 @@ import eu.domibus.api.util.DatabaseUtil;
 import eu.domibus.common.model.configuration.Configuration;
 import eu.domibus.core.audit.envers.ModificationType;
 import eu.domibus.core.audit.envers.RevisionLog;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -15,10 +14,13 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.context.ApplicationContext;
 import org.springframework.security.core.Authentication;
+import org.mockito.MockedStatic;
+import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import static org.hibernate.envers.RevisionType.*;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -35,14 +37,19 @@ public class CustomRevisionEntityListenerTest {
     CustomRevisionEntityListener customRevisionEntityListener;
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    public void newRevisionWithAuthentication(@Mock SecurityContextHolder securityContextHolder, @Mock Authentication authentication) {
-        SecurityContextHolder.getContext().getAuthentication();
+    public void newRevisionWithAuthentication(@Mock Authentication authentication, @Mock SecurityContext securityContext) {
         when(authentication.getName()).thenReturn("Thomas");
-        RevisionLog revision = new RevisionLog();
-        customRevisionEntityListener.newRevision(revision);
-        assertNotNull(revision.getRevisionDate());
-        assertEquals("Thomas", revision.getUserName());
+        when(securityContext.getAuthentication()).thenReturn(authentication);
+
+        try (MockedStatic<SecurityContextHolder> mockedHolder = mockStatic(SecurityContextHolder.class)) {
+            mockedHolder.when(SecurityContextHolder::getContext).thenReturn(securityContext);
+
+            RevisionLog revision = new RevisionLog();
+            customRevisionEntityListener.newRevision(revision);
+
+            assertNotNull(revision.getRevisionDate());
+            assertEquals("Thomas", revision.getUserName());
+        }
     }
 
     @Test
@@ -55,23 +62,25 @@ public class CustomRevisionEntityListenerTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    public void newRevisionWithDatabaseAuthentication(@Mock SecurityContextHolder securityContextHolder,
-            @Mock SpringContextProvider springContextProvider,
-            @Mock ApplicationContext applicationContext,
-            @Mock DatabaseUtil databaseUtil) {
+    public void newRevisionWithDatabaseAuthentication(@Mock ApplicationContext applicationContext,
+            @Mock DatabaseUtil databaseUtil,
+            @Mock SecurityContext securityContext) {
         String databaseUsername = "DatabaseUser";
-        SpringContextProvider.getApplicationContext();
-
-        SecurityContextHolder.getContext().getAuthentication();
-
+        when(securityContext.getAuthentication()).thenReturn(null);
         when(applicationContext.getBean(DatabaseUtil.DATABASE_USER, DatabaseUtil.class)).thenReturn(databaseUtil);
+        when(databaseUtil.getDatabaseUserName()).thenReturn(databaseUsername);
 
-        when(databaseUtil.getDatabaseUserName()).thenReturn(databaseUsername, null);
-        RevisionLog revision = new RevisionLog();
-        customRevisionEntityListener.newRevision(revision);
-        assertNotNull(revision.getRevisionDate());
-        assertEquals(databaseUsername, revision.getUserName());
+        try (MockedStatic<SecurityContextHolder> mockedHolder = mockStatic(SecurityContextHolder.class);
+             MockedStatic<SpringContextProvider> mockedProvider = mockStatic(SpringContextProvider.class)) {
+            mockedHolder.when(SecurityContextHolder::getContext).thenReturn(securityContext);
+            mockedProvider.when(SpringContextProvider::getApplicationContext).thenReturn(applicationContext);
+
+            RevisionLog revision = new RevisionLog();
+            customRevisionEntityListener.newRevision(revision);
+
+            assertNotNull(revision.getRevisionDate());
+            assertEquals(databaseUsername, revision.getUserName());
+        }
     }
 
     @Test

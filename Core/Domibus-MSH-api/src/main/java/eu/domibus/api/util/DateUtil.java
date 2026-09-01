@@ -76,14 +76,33 @@ public interface DateUtil {
     /**
      * Returns a past {@code Date} that reflects an instant of time that is minutes ago from the current system {@code Date}.
      * The exact number of minutes into the past is passed in as a parameter and must be a positive non-zero value;  a
-     * {@code DomibusDateTimeException} exception is thrown otherwise. The resulting {@Date} is reflected in
+     * {@code DomibusDateTimeException} exception is thrown otherwise. The resulting {@code Date} is reflected in
      * coordinated universal time (UTC).
      *
      * @param minutesIntoThePast how many minutes ago should the resulting date be
      * @return a UTC date that is taken from an instant that happened exactly the number of minutes ago
      * @throws eu.domibus.api.exceptions.DomibusDateTimeException if the minutes has a negative value or is equal to {@code 0}.
      */
-    Date getDateMinutesAgo(int minutesIntoThePast) throws DomibusDateTimeException;
+    Date getDateMinutesAgo(long minutesIntoThePast) throws DomibusDateTimeException;
+
+    /**
+     * Returns a future or past {@code Date} that reflects an instant of time that calculated by subtracting minutes from
+     * the current system {@code Date}. The resulting {@code Date} is reflected in coordinated universal time (UTC).
+     *
+     * @param minutes the minutes to subtract, may be negative
+     * @return a UTC future or past date that is taken from an instant that happened exactly the number of minutes from now
+     */
+    Date getDateMinusMinutes(long minutes);
+
+    /**
+     * Returns a future or past {@code Date} that reflects an instant of time that calculated by subtracting minutes from
+     * the reference {@code Date}. The resulting {@code Date} is reflected in coordinated universal time (UTC).
+     *
+     * @param reference the reference date to start subtracting from
+     * @param minutes the minutes to subtract, may be negative
+     * @return a UTC future or past date that is taken from an instant that happened exactly the number of minutes from now
+     */
+    Date getDateMinusMinutesFromReference(Date reference, long minutes);
 
     /**
      * Returns the current system {@code Date}, reflected in coordinated universal time (UTC).

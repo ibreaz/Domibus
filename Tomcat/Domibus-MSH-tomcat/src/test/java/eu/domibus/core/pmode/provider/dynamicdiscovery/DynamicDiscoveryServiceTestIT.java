@@ -16,7 +16,7 @@ import eu.domibus.api.pmode.PModeService;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.AuthenticationException;
-import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.security.StoreEntry;
 import eu.domibus.common.model.configuration.Configuration;
 import eu.domibus.common.model.configuration.Party;
 import eu.domibus.common.model.configuration.Process;
@@ -937,11 +937,11 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         dynamicDiscoveryLookupService.clearFinalRecipientAccessPointUrlsCache();
     }
 
-    private List<TrustStoreEntry> keepOnlyInitialCertificates(List<String> initialAliasesInTheTruststore) {
-        List<TrustStoreEntry> trustStoreEntries = multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN);
+    private List<StoreEntry> keepOnlyInitialCertificates(List<String> initialAliasesInTheTruststore) {
+        List<StoreEntry> trustStoreEntries = multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN);
         //we delete any other certificates apart from blue and red to have a clean state
-        final Collection<TrustStoreEntry> certificatesToBeDeleted = trustStoreEntries.stream().filter(trustStoreEntry -> !initialAliasesInTheTruststore.contains(trustStoreEntry.getName())).collect(Collectors.toList());
-        certificatesToBeDeleted.stream().forEach(trustStoreEntry -> multiDomainCertificateProvider.removeCertificate(DOMAIN, trustStoreEntry.getName()));
+        final Collection<StoreEntry> certificatesToBeDeleted = trustStoreEntries.stream().filter(trustStoreEntry -> !initialAliasesInTheTruststore.contains(trustStoreEntry.getName())).collect(Collectors.toList());
+        certificatesToBeDeleted.stream().forEach(trustStoreEntry -> multiDomainCertificateProvider.removeCertificateFromTrustStore(DOMAIN, trustStoreEntry.getName()));
 
         //check that we have only the initial certificates
         trustStoreEntries = multiDomainCertificateProvider.getTrustStoreEntries(DOMAIN);

@@ -3,11 +3,11 @@ package eu.domibus.core.crypto;
 import eu.domibus.api.cache.DomibusLocalCacheService;
 import eu.domibus.api.crypto.DomibusCryptoType;
 import eu.domibus.api.multitenancy.Domain;
+import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.pki.CertificateEntry;
 import eu.domibus.api.pki.CertificateService;
 import eu.domibus.api.pki.KeyStoreContentInfo;
-import eu.domibus.api.pki.KeystorePersistenceService;
 import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.core.cache.DomibusCacheService;
 import eu.domibus.core.crypto.api.DomainCryptoService;
@@ -56,7 +56,7 @@ public class MultiDomainCryptoServiceImplTest {
     private DomainService domainService;
 
     @Mock
-    private KeystorePersistenceService keystorePersistenceService;
+    private DomainContextProvider domainContextProvider;
 
     @Mock
     private ObjectProvider<DomibusCryptoType> domibusCryptoTypes;
@@ -162,8 +162,8 @@ public class MultiDomainCryptoServiceImplTest {
         X509Certificate certificate = mock(X509Certificate.class);
         when(domainCryptoServiceFactory.domainCryptoService(domain)).thenReturn(cryptoService);
 
-        mdCryptoService.addCertificate(domain, certificate, alias, overwrite);
-        verify(cryptoService).addCertificate(certificate, alias, overwrite);
+        mdCryptoService.addCertificateToTrustStore(domain, certificate, alias, overwrite);
+        verify(cryptoService).addCertificateToTrustStore(certificate, alias, overwrite);
     }
 
     @Test
@@ -173,8 +173,8 @@ public class MultiDomainCryptoServiceImplTest {
         DomainCryptoServiceImpl cryptoService = mock(DomainCryptoServiceImpl.class);
         when(domainCryptoServiceFactory.domainCryptoService(domain)).thenReturn(cryptoService);
         List<CertificateEntry> certificates = new ArrayList<>();
-        mdCryptoService.addCertificate(domain, certificates, overwrite);
-        verify(cryptoService).addCertificate(certificates, overwrite);
+        mdCryptoService.addCertificatesToTrustStore(domain, certificates, overwrite);
+        verify(cryptoService).addCertificatesToTrustStore(certificates, overwrite);
     }
 
     @Test
@@ -195,8 +195,8 @@ public class MultiDomainCryptoServiceImplTest {
         DomainCryptoServiceImpl cryptoService = mock(DomainCryptoServiceImpl.class);
         when(domainCryptoServiceFactory.domainCryptoService(domain)).thenReturn(cryptoService);
 
-        mdCryptoService.removeCertificate(domain, alias);
-        verify(cryptoService).removeCertificate(alias);
+        mdCryptoService.removeCertificateFromTrustStore(domain, alias);
+        verify(cryptoService).removeCertificateFromTrustStore(alias);
     }
 
     @Test
@@ -206,7 +206,7 @@ public class MultiDomainCryptoServiceImplTest {
         DomainCryptoServiceImpl cryptoService = mock(DomainCryptoServiceImpl.class);
         when(domainCryptoServiceFactory.domainCryptoService(domain)).thenReturn(cryptoService);
 
-        mdCryptoService.removeCertificate(domain, aliases);
-        verify(cryptoService).removeCertificate(aliases);
+        mdCryptoService.removeCertificatesFromTrustStore(domain, aliases);
+        verify(cryptoService).removeCertificatesFromTrustStore(aliases);
     }
 }

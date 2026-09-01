@@ -11,7 +11,7 @@ import eu.domibus.api.pmode.ValidationIssue;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.property.encryption.PasswordDecryptionService;
-import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.security.StoreEntry;
 import eu.domibus.api.util.DomibusStringUtil;
 import eu.domibus.core.alerts.configuration.common.AlertConfigurationService;
 import eu.domibus.core.alerts.configuration.generic.RepetitiveAlertConfiguration;
@@ -351,15 +351,15 @@ public class CertificateServiceImpl implements CertificateService {
     }
 
     @Override
-    public TrustStoreEntry convertCertificateContent(String certificateContent) {
+    public StoreEntry convertCertificateContent(String certificateContent) {
         X509Certificate cert = loadCertificate(certificateContent);
-        return createTrustStoreEntry(null, cert);
+        return createStoreEntry(null, cert);
     }
 
     @Override
-    public TrustStoreEntry createTrustStoreEntry(X509Certificate cert, String alias) {
-        LOG.debug("Create TrustStore Entry for [{}] = [{}] ", alias, cert);
-        return createTrustStoreEntry(alias, cert);
+    public StoreEntry createStoreEntry(X509Certificate cert, String alias) {
+        LOG.debug("Create Store Entry for [{}] = [{}] ", alias, cert);
+        return createStoreEntry(alias, cert);
     }
 
     public boolean replaceStore(KeyStoreContentInfo storeInfo, KeystorePersistenceInfo persistenceInfo, boolean checkEqual) {
@@ -452,7 +452,7 @@ public class CertificateServiceImpl implements CertificateService {
     }
 
     @Override
-    public List<TrustStoreEntry> getStoreEntries(KeystorePersistenceInfo keystorePersistenceInfo) {
+    public List<StoreEntry> getStoreEntries(KeystorePersistenceInfo keystorePersistenceInfo) {
         KeyStoreContentInfo storeInfo = keystorePersistenceService.loadStore(keystorePersistenceInfo);
         KeyStore store = loadStore(storeInfo);
 
@@ -512,14 +512,14 @@ public class CertificateServiceImpl implements CertificateService {
     }
 
     @Override
-    public List<TrustStoreEntry> getStoreEntries(final KeyStore store) {
+    public List<StoreEntry> getStoreEntries(final KeyStore store) {
         try {
-            List<TrustStoreEntry> storeEntries = new ArrayList<>();
+            List<StoreEntry> storeEntries = new ArrayList<>();
             final Enumeration<String> aliases = store.aliases();
             while (aliases.hasMoreElements()) {
                 final String alias = aliases.nextElement();
                 final X509Certificate certificate = (X509Certificate) store.getCertificate(alias);
-                TrustStoreEntry storeEntry = createTrustStoreEntry(alias, certificate);
+                StoreEntry storeEntry = createStoreEntry(alias, certificate);
                 if (storeEntry != null) {
                     Integer certificateExpiryAlertDays = domibusPropertyProvider.getIntegerProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_ALERT_CERT_IMMINENT_EXPIRATION_DELAY_DAYS);
                     storeEntry.setCertificateExpiryAlertDays(certificateExpiryAlertDays);
@@ -929,10 +929,10 @@ public class CertificateServiceImpl implements CertificateService {
         return StringUtils.startsWith(StringUtils.trim(content), "-----BEGIN CERTIFICATE-----");
     }
 
-    private TrustStoreEntry createTrustStoreEntry(String alias, final X509Certificate certificate) {
+    private StoreEntry createStoreEntry(String alias, final X509Certificate certificate) {
         if (certificate == null)
             return null;
-        TrustStoreEntry entry = new TrustStoreEntry(
+        StoreEntry entry = new StoreEntry(
                 alias,
                 certificate.getSubjectDN().getName(),
                 certificate.getIssuerDN().getName(),

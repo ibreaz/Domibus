@@ -44,23 +44,23 @@ import static eu.domibus.api.crypto.TLSMshCertificateManager.TLS_MSH_TRUSTSTORE_
 @SecurityScheme(type = SecuritySchemeType.HTTP, name = "DomibusBasicAuth", scheme = "basic")
 @Tag(name = "TLS truststore", description = "Domibus TLS truststore services API")
 @PreAuthorize("hasAnyRole('ROLE_ADMIN','ROLE_AP_ADMIN')")
-public class TLSMshTrustStoreExtResource extends AbstractTruststoreExtResource {
+public class TLSMshTrustStoreExtResource extends AbstractStoreExtResource {
 
     final TLSMshTrustStoreExtService tlsMshTruststoreExtService;
 
-    private final TruststoreOps truststoreOps = new TruststoreOps() {
+    private final StoreOps truststoreOps = new StoreOps() {
         @Override
-        public KeyStoreContentInfoDTO downloadTruststoreContent() {
+        public KeyStoreContentInfoDTO downloadStoreContent() {
             return tlsMshTruststoreExtService.downloadTruststoreContent();
         }
 
         @Override
-        public List<TrustStoreDTO> getTrustStoreEntries() {
+        public List<StoreEntryDTO> getStoreEntries() {
             return tlsMshTruststoreExtService.getTrustStoreEntries();
         }
 
         @Override
-        public void uploadTruststoreFile(KeyStoreContentInfoDTO contentInfo) {
+        public void uploadStoreFile(KeyStoreContentInfoDTO contentInfo) {
             tlsMshTruststoreExtService.uploadTruststoreFile(contentInfo);
         }
 
@@ -102,15 +102,15 @@ public class TLSMshTrustStoreExtResource extends AbstractTruststoreExtResource {
     @Operation(summary = "Get TLS truststore entries", description = "Get the TLS truststore details",
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @GetMapping(value = {"/entries"})
-    public List<TrustStoreDTO> getTLSTruststoreEntries() {
-        return super.getTruststoreEntries();
+    public List<StoreEntryDTO> getTLSTruststoreEntries() {
+        return super.getStoreEntries();
     }
 
     @Operation(summary = "Download TLS truststore", description = "Upload the TLS truststore file",
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @GetMapping(value = "/download", produces = {MediaType.APPLICATION_OCTET_STREAM_VALUE, MediaType.APPLICATION_JSON_VALUE})
     public ResponseEntity<ByteArrayResource> downloadTLSTrustStore() {
-        return super.downloadTrustStore();
+        return super.downloadStore();
     }
 
     @Operation(summary = "Upload TLS truststore", description = "Upload the TLS truststore file",
@@ -119,7 +119,7 @@ public class TLSMshTrustStoreExtResource extends AbstractTruststoreExtResource {
     public String uploadTLSTruststoreFile(
             @RequestPart("file") MultipartFile truststoreFile,
             @SkipWhiteListed @RequestParam("password") String password) {
-        return super.uploadTruststoreFile(truststoreFile, password);
+        return super.uploadStoreFile(truststoreFile, password);
     }
 
     //TODO: remove with EDELIVERY-11496
@@ -169,7 +169,7 @@ public class TLSMshTrustStoreExtResource extends AbstractTruststoreExtResource {
     }
 
     @Override
-    protected TruststoreOps getTruststoreOps() {
+    protected StoreOps getStoreOps() {
         return truststoreOps;
     }
 

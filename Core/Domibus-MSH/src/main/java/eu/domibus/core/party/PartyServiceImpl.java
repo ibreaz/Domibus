@@ -630,14 +630,14 @@ public class PartyServiceImpl implements PartyService {
             }
         }
         if (CollectionUtils.isNotEmpty(certificates)) {
-            multiDomainCertificateProvider.addCertificate(currentDomain, certificates, true);
+            multiDomainCertificateProvider.addCertificatesToTrustStore(currentDomain, certificates, true);
         }
     }
 
     protected void removePartyCertificate(final List<String> aliases) {
         if (CollectionUtils.isNotEmpty(aliases)) {
             Domain currentDomain = domainProvider.getCurrentDomain();
-            multiDomainCertificateProvider.removeCertificate(currentDomain, aliases);
+            multiDomainCertificateProvider.removeCertificatesFromTrustStore(currentDomain, aliases);
         }
     }
 

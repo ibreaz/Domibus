@@ -17,7 +17,6 @@ import eu.domibus.common.model.configuration.Identifier;
 import eu.domibus.common.model.configuration.Party;
 import eu.domibus.core.crypto.DomainSecurityProfileProvider;
 import eu.domibus.core.spi.payload.DomibusPayloadManagerSpi;
-import eu.domibus.core.crypto.TLSMshTruststorePropertyChangeListener;
 import eu.domibus.core.ebms3.sender.retry.SmartRetryService;
 import eu.domibus.core.email.EmailDefaultService;
 import eu.domibus.core.alerts.configuration.account.AccountDisabledModuleConfiguration;
@@ -294,7 +293,7 @@ public class DomibusPropertiesChangeListenersTest {
         verify(loggingSender).setPrintMetadata(anyBoolean());
         verify(loggingSender).setPrintPayload(anyBoolean());
 
-        verify(tlsMshCertificateManager, times(7)).resetTLSTruststore();
+        verify(tlsMshCertificateManager, times(10)).resetTLSTruststore();
     }
 
     private Party getParty() {

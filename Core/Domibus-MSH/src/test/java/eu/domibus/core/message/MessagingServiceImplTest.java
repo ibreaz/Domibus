@@ -1,6 +1,6 @@
 package eu.domibus.core.message;
 
-import javax.activation.DataHandler;
+import jakarta.activation.DataHandler;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.PartProperty;

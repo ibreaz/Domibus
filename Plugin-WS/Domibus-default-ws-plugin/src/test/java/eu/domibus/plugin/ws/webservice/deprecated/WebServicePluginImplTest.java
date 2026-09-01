@@ -11,10 +11,12 @@ import eu.domibus.plugin.handler.MessageRetriever;
 import eu.domibus.plugin.webService.generated.*;
 import eu.domibus.plugin.ws.connector.WSPluginImpl;
 import eu.domibus.plugin.ws.property.WSPluginPropertyManager;
+import eu.domibus.plugin.ws.webservice.WSPluginDateUtil;
 import eu.domibus.plugin.ws.message.WSMessageLogDao;
 import eu.domibus.plugin.ws.webservice.deprecated.mapper.WSPluginMessagingMapper;
 import jakarta.xml.ws.Holder;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,6 +25,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -69,12 +72,20 @@ public class WebServicePluginImplTest {
     private WSPluginImpl wsPlugin;
     @Mock
     private WSPluginMessagingMapper messagingMapper;
+    @Mock
+    private WSPluginDateUtil wsPluginDateUtil;
 
 
     @Mock SubmitRequest submitRequest;
     @Mock LargePayloadType payload1;
     @Mock LargePayloadType payload2;
     @Mock LargePayloadType bodyLoad;
+
+    @BeforeEach
+    public void injectAutowiredFields() {
+        // Mockito instantiates WebServicePluginImpl through its constructor, so its @Autowired fields are not populated
+        ReflectionTestUtils.setField(webServicePlugin, "wsPluginDateUtil", wsPluginDateUtil);
+    }
 
     @Test
     void validateSubmitRequestWithPayloadsAndBodyLoad() {

@@ -32,6 +32,8 @@ variables:
   # The scheduled branch pipeline is sufficient.
   AST_ENABLE_MR_PIPELINES: "false"
 
+  DS_INCLUDE_DEV_DEPENDENCIES: "false"
+
   # Domibus contains deeply nested Maven modules.
   DS_MAX_DEPTH: "-1"
 

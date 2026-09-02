@@ -3,9 +3,11 @@ package eu.domibus.core.cache;
 import eu.domibus.core.spring.DomibusApplicationInitializerHelper;
 import org.ehcache.Cache;
 import org.ehcache.CacheManager;
+import org.ehcache.config.Configuration;
 import org.ehcache.config.ResourceType;
 import org.ehcache.config.units.EntryUnit;
 import org.ehcache.config.units.MemoryUnit;
+import org.ehcache.jsr107.EhcacheCachingProvider;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
@@ -22,10 +24,11 @@ import org.springframework.cache.jcache.JCacheCacheManager;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import javax.cache.spi.CachingProvider;
 import java.net.URI;
 import java.time.Duration;
+import java.util.List;
 
+import static org.mockito.Answers.RETURNS_DEEP_STUBS;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -196,16 +199,18 @@ public class DomibusCacheConfigurationTest {
 
     @Test
     public void test_mergeExternalCacheConfiguration(@Mock javax.cache.CacheManager defaultCacheManager,
-            @Mock javax.cache.CacheManager externalCacheManager,
-            @Mock CachingProvider cachingProvider) {
+                                                     @Mock(answer = RETURNS_DEEP_STUBS) CacheManager defaultEhCacheManager,
+                                                     @Mock javax.cache.CacheManager externalCacheManager,
+                                                     @Mock EhcacheCachingProvider cachingProvider) {
 
         try (MockedConstruction<DomibusApplicationInitializerHelper> ignored = mockInitializerHelper()) {
-            when(cachingProvider.getCacheManager(any(URI.class), any(ClassLoader.class))).thenReturn(externalCacheManager);
+            when(defaultEhCacheManager.getRuntimeConfiguration().getServiceCreationConfigurations()).thenReturn(List.of());
+            when(cachingProvider.getCacheManager(any(URI.class), any(Configuration.class))).thenReturn(externalCacheManager);
             doNothing().when(domibusCacheConfiguration).overridesDefaultCache(defaultCacheManager, externalCacheManager);
 
             domibusCacheConfiguration.mergeExternalCacheConfiguration(cachingProvider, defaultCacheManager);
 
-            verify(cachingProvider).getCacheManager(any(URI.class), any(ClassLoader.class));
+            verify(cachingProvider).getCacheManager(any(URI.class), any(Configuration.class));
             verify(domibusCacheConfiguration).overridesDefaultCache(defaultCacheManager, externalCacheManager);
             verify(externalCacheManager).close();
         }

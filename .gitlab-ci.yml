@@ -30,12 +30,9 @@ variables:
   # Find nested POM and Angular dependency files.
   DS_MAX_DEPTH: "-1"
 
-  # Clone the repository into the 'domibus/' subdirectory (mirrors Bamboo
-  # "checkout to folder"). Requires GitLab Runner >= 11.10.
-  GIT_CLONE_PATH: "$CI_BUILDS_DIR/5.2.2-JEE-10/0_Domibus/$CI_PIPELINE_ID"
-
-  # fetch + full git-clean gives a clean working directory before every build,
-  # which mirrors Bamboo's "Clean working directory after each build" option.
+  # Let GitLab Runner select its concurrency-safe checkout directory. Security
+  # analyzers run in parallel and must not share a pipeline-level Git worktree.
+  # fetch + full git-clean gives each runner-managed worktree a clean state.
   GIT_STRATEGY: fetch
   GIT_CLEAN_FLAGS: "-ffdx"
 

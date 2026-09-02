@@ -90,7 +90,7 @@ public class DatabasePayloadPersistence implements PayloadPersistence {
         try (InputStream is = partInfo.getPayloadDatahandler().getInputStream()) {
             final String originalFileName = partInfo.getFileName();
 
-            backendNotificationService.notifyPayloadSubmitted(userMessage, originalFileName, partInfo, backendName);
+            backendNotificationService.notifyPayloadSubmitted(userMessage, originalFileName, partInfo, backendName, legConfiguration);
 
             final Boolean encryptionActive = payloadPersistenceHelper.isPayloadEncryptionActive(userMessage);
 
@@ -105,7 +105,7 @@ public class DatabasePayloadPersistence implements PayloadPersistence {
 
             payloadPersistenceHelper.validatePayloadSize(legConfiguration, partInfoLength);
 
-            backendNotificationService.notifyPayloadProcessed(userMessage, originalFileName, partInfo, backendName);
+            backendNotificationService.notifyPayloadProcessed(userMessage, originalFileName, partInfo, backendName, legConfiguration);
         }
     }
 

@@ -118,8 +118,8 @@ public class DatabasePayloadPersistenceTest {
         databasePayloadPersistence.storeOutgoingPayload(partInfo, userMessage, legConfiguration, backendName);
 
         new Verifications() {{
-            backendNotificationService.notifyPayloadSubmitted(userMessage, myfile, partInfo, backendName);
-            backendNotificationService.notifyPayloadProcessed(userMessage, myfile, partInfo, backendName);
+            backendNotificationService.notifyPayloadSubmitted(userMessage, myfile, partInfo, backendName, legConfiguration);
+            backendNotificationService.notifyPayloadProcessed(userMessage, myfile, partInfo, backendName, legConfiguration);
 
             partInfo.setBinaryData(binaryData);
             partInfo.setLength(binaryData.length);

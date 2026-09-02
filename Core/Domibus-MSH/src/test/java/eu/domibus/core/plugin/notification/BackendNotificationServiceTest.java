@@ -1,5 +1,6 @@
 package eu.domibus.core.plugin.notification;
 
+import eu.domibus.common.model.configuration.LegConfiguration;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.codahale.metrics.MetricRegistry;
@@ -1026,7 +1027,8 @@ public class BackendNotificationServiceTest {
     public void notifyPayloadSubmitted(
             @Mocked UserMessage userMessage,
             @Mocked PartInfo partInfo,
-            @Mocked BackendConnector<?, ?> backendConnector) {
+            @Mocked BackendConnector<?, ?> backendConnector,
+            @Mocked LegConfiguration legConfiguration) {
         List<PayloadSubmittedEvent> valueHolderForMultipleInvocations = new ArrayList<>();
 
         new Expectations(backendNotificationService) {{
@@ -1052,7 +1054,7 @@ public class BackendNotificationServiceTest {
             times = 1;
         }};
 
-        backendNotificationService.notifyPayloadSubmitted(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME);
+        backendNotificationService.notifyPayloadSubmitted(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME, legConfiguration);
 
         new FullVerifications() {
         };
@@ -1067,14 +1069,15 @@ public class BackendNotificationServiceTest {
     @Test
     public void notifyPayloadSubmitted_test(
             @Mocked UserMessage userMessage,
-            @Mocked PartInfo partInfo) {
+            @Mocked PartInfo partInfo,
+            @Mocked LegConfiguration legConfiguration) {
 
         new Expectations() {{
 //            userMessageHandlerService.checkTestMessage(userMessage);
 //            result = true;
         }};
 
-        backendNotificationService.notifyPayloadSubmitted(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME);
+        backendNotificationService.notifyPayloadSubmitted(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME, legConfiguration);
 
         new Verifications() {
         };
@@ -1085,7 +1088,8 @@ public class BackendNotificationServiceTest {
     public void notifyPayloadProcessed(
             @Mocked UserMessage userMessage,
             @Mocked PartInfo partInfo,
-            @Mocked BackendConnector<?, ?> backendConnector) {
+            @Mocked BackendConnector<?, ?> backendConnector,
+            @Mocked LegConfiguration legConfiguration) {
         List<PayloadProcessedEvent> payloadList = new ArrayList<>();
 
         new Expectations(backendNotificationService) {{
@@ -1118,7 +1122,7 @@ public class BackendNotificationServiceTest {
 
         }};
 
-        backendNotificationService.notifyPayloadProcessed(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME);
+        backendNotificationService.notifyPayloadProcessed(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME, legConfiguration);
 
         new FullVerifications() {
         };
@@ -1133,7 +1137,8 @@ public class BackendNotificationServiceTest {
     @Test
     public void notifyPayloadProcessed_test(
             @Mocked UserMessage userMessage,
-            @Mocked PartInfo partInfo) {
+            @Mocked PartInfo partInfo,
+            @Mocked LegConfiguration legConfiguration) {
 
         new Expectations(backendNotificationService) {{
             backendConnectorService.isBackendConnectorEnabled(anyString);
@@ -1146,7 +1151,7 @@ public class BackendNotificationServiceTest {
             result = false;
         }};
 
-        backendNotificationService.notifyPayloadProcessed(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME);
+        backendNotificationService.notifyPayloadProcessed(userMessage, ORIGINAL_FILENAME, partInfo, BACKEND_NAME, legConfiguration);
 
         new Verifications() {
         };

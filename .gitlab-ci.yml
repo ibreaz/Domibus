@@ -5,11 +5,25 @@
 stages:
   - prepare
   - build
+  - security-scanning
+
+include:
+  - template: Jobs/SAST.gitlab-ci.yml
+  - template: Jobs/Dependency-Scanning.gitlab-ci.yml
+  - template: Jobs/Secret-Detection.gitlab-ci.yml
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Global Variables
 # ─────────────────────────────────────────────────────────────────────────────
 variables:
+  DS_JAVA_VERSION: "21"
+
+  # Use branch/scheduled pipelines, not MR-specific security pipelines.
+  AST_ENABLE_MR_PIPELINES: "false"
+
+  # Find nested POM and Angular dependency files.
+  DS_MAX_DEPTH: "-1"
+
   # Clone the repository into the 'domibus/' subdirectory (mirrors Bamboo
   # "checkout to folder"). Requires GitLab Runner >= 11.10.
   GIT_CLONE_PATH: "$CI_BUILDS_DIR/5.2.2-JEE-10/0_Domibus/$CI_PIPELINE_ID"
@@ -43,6 +57,22 @@ variables:
   FORCE_RELEASE_ARTEFACTS: ""
   MAIN_BRANCH_RELEASE_ARTEFACTS: "bugfix/5.2.2-JEE-10"
 
+
+sast:
+  stage: security-scanning
+  tags:
+    - cq-sans-dind
+
+dependency_scanning:
+  stage: security-scanning
+  tags:
+    - cq-sans-dind
+
+.secret-analyzer:
+  stage: security-scanning
+  tags:
+    - cq-sans-dind
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Workflow Rules
 #
@@ -70,6 +100,12 @@ workflow:
 # ─────────────────────────────────────────────────────────────────────────────
 export-maven-goal:
   stage: prepare
+
+  rules:
+    - if: '$SECURITY_SCAN_ONLY == "true"'
+      when: never
+    - when: on_success
+
   tags:
     - java
     - docker
@@ -111,6 +147,12 @@ export-maven-goal:
 # ─────────────────────────────────────────────────────────────────────────────
 maven-build:
   stage: build
+
+  rules:
+    - if: '$SECURITY_SCAN_ONLY == "true"'
+      when: never
+    - when: on_success
+
   tags:
     - java
     - docker

@@ -1,13 +1,19 @@
 package eu.domibus.core.cache;
 
+import eu.domibus.api.cache.DomibusCacheException;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.common.DomibusCacheConstants;
 import eu.domibus.core.spring.DomibusApplicationInitializerHelper;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import jakarta.validation.constraints.NotNull;
 import org.apache.commons.collections4.CollectionUtils;
+import org.ehcache.impl.config.persistence.CacheManagerPersistenceConfiguration;
+import org.ehcache.impl.config.persistence.DefaultPersistenceConfiguration;
 import org.ehcache.jsr107.EhcacheCachingProvider;
+import org.ehcache.spi.service.ServiceCreationConfiguration;
+import org.ehcache.xml.XmlConfiguration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.jcache.JCacheCacheManager;
@@ -19,18 +25,23 @@ import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 
 import javax.cache.CacheManager;
-import javax.cache.spi.CachingProvider;
-import jakarta.validation.constraints.NotNull;
 import java.io.File;
 import java.io.IOException;
+import java.net.URI;
 import java.net.URISyntaxException;
+import java.net.URL;
+import java.nio.channels.OverlappingFileLockException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
+import static eu.domibus.api.exceptions.DomibusCoreErrorCode.DOM_016;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_CACHE_LOCATION;
 
 
@@ -97,17 +108,16 @@ public class DomibusCacheConfiguration {
      * Get the configuration defined in the external ehcache.xml file and merge it into the default ehcache-default.xml configuration.
      * Any existing cache entry is overridden, otherwise a new cache entry is created.
      *
+     * @param provider
      * @param cacheManager
      */
-    protected void mergeExternalCacheConfiguration(CachingProvider provider, CacheManager cacheManager) {
+    protected void mergeExternalCacheConfiguration(EhcacheCachingProvider provider, CacheManager cacheManager) {
         String externalEhCacheFile = getTempExternalEhCacheFileLocation();
 
         LOG.debug("External ehCache file exists [{}]. Overriding the default ehCache configuration", externalEhCacheFile);
 
         //external cache file
-        CacheManager cacheManagerExternal = provider.getCacheManager(
-                new File(externalEhCacheFile).toURI(),
-                getClass().getClassLoader());
+        CacheManager cacheManagerExternal = getTemporaryCacheManager(provider, new File(externalEhCacheFile).toURI(), getClass().getClassLoader());
 
         overridesDefaultCache(cacheManager, cacheManagerExternal);
         cacheManagerExternal.close();
@@ -119,7 +129,7 @@ public class DomibusCacheConfiguration {
      * @param cacheManager          Domibus core cache Manager
      * @param pluginsConfigLocation plugins config location
      */
-    protected void addPluginsCacheConfiguration(CachingProvider cachingProvider, CacheManager cacheManager,
+    protected void addPluginsCacheConfiguration(EhcacheCachingProvider cachingProvider, CacheManager cacheManager,
                                                 final String pluginsConfigLocation, final String extensionsConfigLocation) {
         List<Resource> pluginDefaultEhcacheList = new ArrayList<>();
         pluginDefaultEhcacheList.addAll(readPluginEhcacheFiles("classpath*:config/ehcache/*-plugin-default-ehcache.xml"));
@@ -184,7 +194,7 @@ public class DomibusCacheConfiguration {
      * @param cacheManager Domibus core cacheManager
      * @param resource     new Resource file
      */
-    protected void applyPluginCacheConfig(CachingProvider cachingProvider, @NotNull CacheManager cacheManager, @NotNull Resource resource) {
+    protected void applyPluginCacheConfig(EhcacheCachingProvider cachingProvider, @NotNull CacheManager cacheManager, @NotNull Resource resource) {
         final String configurationFileName = resource.getFilename();
         if (configurationFileName == null) {
             LOG.info("unable to add plugin ehcache config from [{}]", resource);
@@ -197,6 +207,8 @@ public class DomibusCacheConfiguration {
                     getClass().getClassLoader());
             overridesDefaultCache(cacheManager, pluginCacheManager);
             pluginCacheManager.close();
+        } catch (OverlappingFileLockException e) {
+            throw new DomibusCacheException(DOM_016, "You cannot define an extra persistence service using the same directory attribute value inside [" + configurationFileName + "]", e);
         } catch (IOException | URISyntaxException e) {
             LOG.error("Error while loading cache from [{}]", configurationFileName, e);
         }
@@ -275,5 +287,54 @@ public class DomibusCacheConfiguration {
         return
                 StreamSupport.stream(cacheManager.getCacheNames().spliterator(), false)
                         .collect(Collectors.toList());
+    }
+
+    private CacheManager getTemporaryCacheManager(EhcacheCachingProvider provider, URI resource, ClassLoader classLoader) {
+        try {
+            URL url = resource.toURL();
+            XmlConfiguration xmlConfiguration = new DomibusXmlConfiguration(url, classLoader);
+            return provider.getCacheManager(url.toURI(), xmlConfiguration);
+        } catch (Exception e) {
+            throw new DomibusCacheException(DOM_016, "There was an issue creating the cache manager for [" + resource + "]", e);
+        }
+    }
+
+    /**
+     * An XML configuration which overrides the default persistence service root directory. This XML configuration should
+     * only be used by cache managers which are created temporarily for loading the XML content into their corresponding
+     * Java objects.
+     *
+     * <p>If any persistent service is present, we update its root directory to a temporary location on the disk and
+     * thus avoid any possible {@code OverlappingFileLockException} in case this would collide with the default
+     * persistence service root directory location. The temporary cache manager created this way doesn't actually
+     * use the temporary root directory because its purpose is just to merge its cache object into the real
+     * cache manager, before being finally destroyed.</p>
+     *
+     * @author Sebastian-Ion TINCU
+     * @since 5.2.2
+     */
+    private static final class DomibusXmlConfiguration extends XmlConfiguration {
+
+        public DomibusXmlConfiguration(URL url, final ClassLoader classLoader) {
+            super(url, classLoader);
+        }
+
+        @Override
+        public Collection<ServiceCreationConfiguration<?, ?>> getServiceCreationConfigurations() {
+            return super.getServiceCreationConfigurations().stream()
+                    .map(serviceConfiguration -> {
+                        if (serviceConfiguration instanceof DefaultPersistenceConfiguration) {
+                            LOG.info("Overriding the default persistence configuration with a temporary root directory");
+                            Path tempDirectory;
+                            try {
+                                tempDirectory = Files.createTempDirectory("domibus-temp-cache-");
+                            } catch (IOException e) {
+                                throw new DomibusCacheException(DOM_016, "Could not create a temporary cache directory", e);
+                            }
+                            return new CacheManagerPersistenceConfiguration(tempDirectory.toFile());
+                        }
+                        return serviceConfiguration;
+                    }).toList();
+        }
     }
 }

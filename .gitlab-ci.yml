@@ -1,0 +1,73 @@
+# Domibus security-only pipeline
+
+stages:
+  - test
+
+workflow:
+  rules:
+    # Nightly pipeline schedule
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+
+    # Manual pipeline from the GitLab UI
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+
+    # Do not run automatically following repository mirroring
+    - when: never
+
+include:
+  # Static Application Security Testing
+  - template: Jobs/SAST.gitlab-ci.yml
+
+  # Maven dependency vulnerability scanning
+  - template: Jobs/Dependency-Scanning.gitlab-ci.yml
+
+  # Credentials, passwords, tokens and keys
+  - template: Jobs/Secret-Detection.gitlab-ci.yml
+
+variables:
+  # Enable Advanced SAST when supported by GitLab Ultimate.
+#  GITLAB_ADVANCED_SAST_ENABLED: "true"
+  DS_JAVA_VERSION: "8"
+
+  # The scheduled branch pipeline is sufficient.
+  AST_ENABLE_MR_PIPELINES: "false"
+
+  DS_INCLUDE_DEV_DEPENDENCIES: "false"
+
+  # Domibus contains deeply nested Maven modules.
+  DS_MAX_DEPTH: "-1"
+
+  # Required by the legacy Gemnasium analyzer.
+  MAVEN_CLI_OPTS: >-
+    -DskipTests
+    --batch-mode
+    --errors
+    --fail-at-end
+    --show-version
+    --no-transfer-progress
+
+  MAVEN_OPTS: >-
+    -Dhttps.protocols=TLSv1.2
+    -Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository
+    -Dorg.slf4j.simpleLogger.showDateTime=true
+    -Djava.awt.headless=true
+
+  # Temporary diagnostic logging.
+  SECURE_LOG_LEVEL: "debug"
+
+sast:
+  tags:
+    - cq-sans-dind     # Set this job to only run on our new specialized runner
+
+dependency_scanning:
+  tags:
+    - cq-sans-dind     # Set this job to only run on our new specialized runner
+
+.secret-analyzer:
+  tags:
+    - cq-sans-dind     # Set this job to only run on our new specialized runner
+
+cache:
+  key: "maven-${CI_DEFAULT_BRANCH}"
+  paths:
+    - .m2/repository/

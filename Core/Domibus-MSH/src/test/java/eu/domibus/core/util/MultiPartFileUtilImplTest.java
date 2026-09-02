@@ -3,7 +3,6 @@ package eu.domibus.core.util;
 import eu.domibus.api.exceptions.RequestValidationException;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -52,10 +51,10 @@ public class MultiPartFileUtilImplTest {
     }
 
     @Test()
-    @Disabled("EDELIVERY-16641")
     public void sanitiseFileUpload(final @Mock MultipartFile file) throws IOException {
         byte[] bytes = new byte[]{1, 2, 3};
         when(file.isEmpty()).thenReturn(false);
+        when(file.getBytes()).thenReturn(bytes);
 
         //tested
         byte[] result = multiPartFileUtil.validateAndGetFileContent(file);

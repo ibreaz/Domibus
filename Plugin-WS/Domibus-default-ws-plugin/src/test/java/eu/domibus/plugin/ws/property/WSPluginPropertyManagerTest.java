@@ -27,7 +27,6 @@ import java.util.Map;
 public class WSPluginPropertyManagerTest {
 
     @InjectMocks
-    @Mock
     WSPluginPropertyManager wsPluginPropertyManager;
 
     @Mock
@@ -46,7 +45,6 @@ public class WSPluginPropertyManagerTest {
     DomibusConfigurationExtService domibusConfigurationExtService;
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void getKnownProperties() {
         Map<String, DomibusPropertyMetadataDTO> properties = wsPluginPropertyManager.getKnownProperties();
         Assertions.assertTrue(properties.containsKey(WSPluginPropertyManager.SCHEMA_VALIDATION_ENABLED_PROPERTY));

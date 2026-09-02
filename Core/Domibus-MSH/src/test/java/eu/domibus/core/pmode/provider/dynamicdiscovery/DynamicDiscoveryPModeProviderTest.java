@@ -3,6 +3,7 @@ package eu.domibus.core.pmode.provider.dynamicdiscovery;
 import eu.domibus.api.cache.DomibusLocalCacheService;
 import eu.domibus.api.cluster.SignalService;
 import eu.domibus.api.model.*;
+import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pki.KeystorePersistenceService;
@@ -41,7 +42,7 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.MessageConstants;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -116,8 +117,10 @@ public class DynamicDiscoveryPModeProviderTest {
     @Spy
     private CertificateServiceImpl certificateService = initCertificateService();
 
+    // the instance is supplied so Mockito does field injection: with only a Domain constructor it
+    // would otherwise use constructor injection and skip the @Autowired collaborators entirely
     @InjectMocks
-    private DynamicDiscoveryPModeProvider dynamicDiscoveryPModeProvider;
+    private DynamicDiscoveryPModeProvider dynamicDiscoveryPModeProvider = new DynamicDiscoveryPModeProvider(DomainService.DEFAULT_DOMAIN);
 
     @Mock
     DynamicDiscoveryService dynamicDiscoveryService;
@@ -198,7 +201,6 @@ public class DynamicDiscoveryPModeProviderTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testDynamicDiscoveryClientSelection() throws Exception {
         Configuration testData = initializeConfiguration(DYNAMIC_DISCOVERY_ENABLED);
 //        doReturn(true).when(configurationDAO).configurationExists();
@@ -215,7 +217,6 @@ public class DynamicDiscoveryPModeProviderTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testFindDynamicProcesses() throws Exception {
         Configuration testData = initializeConfiguration(DYNAMIC_DISCOVERY_ENABLED);
         doReturn(testData).when(configurationDAO).readEager();
@@ -228,7 +229,6 @@ public class DynamicDiscoveryPModeProviderTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testUseDynamicDiscovery() {
         doReturn(false).when(domibusPropertyProvider).getBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY);
         assertFalse(dynamicDiscoveryPModeProvider.useDynamicDiscovery());
@@ -423,7 +423,6 @@ public class DynamicDiscoveryPModeProviderTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testUpdateConfigurationParty_new() throws Exception {
         Configuration testData = initializeConfiguration(DYNAMIC_DISCOVERY_ENABLED);
         doReturn(testData).when(configurationDAO).readEager();
@@ -437,7 +436,6 @@ public class DynamicDiscoveryPModeProviderTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testUpdateConfigurationParty_exists() throws Exception {
         Configuration testData = initializeConfiguration(DYNAMIC_DISCOVERY_ENABLED);
         doReturn(testData).when(configurationDAO).readEager();

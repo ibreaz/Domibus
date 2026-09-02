@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -19,6 +20,7 @@ import javax.servlet.ServletRequest;
 import javax.servlet.ServletResponse;
 import java.io.IOException;
 
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -30,6 +32,7 @@ import static org.mockito.Mockito.when;
 @MockitoSettings(strictness = Strictness.WARN)
 public class SetDomainFilterTest {
 
+    @Spy
     @InjectMocks
     SetDomainFilter setDomainFilter;
 
@@ -43,7 +46,6 @@ public class SetDomainFilterTest {
     AuthUtils authUtils;
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void doFilter(@Mock ServletRequest request, @Mock ServletResponse response,
             @Mock FilterChain chain, @Mock DomibusUserDetailsImpl domibusUserDetails)
             throws IOException, ServletException {
@@ -52,7 +54,7 @@ public class SetDomainFilterTest {
 
         when(authUtils.getUserDetails()).thenReturn(domibusUserDetails);
 
-        when(setDomainFilter.getDomain(domibusUserDetails)).thenReturn(domainCode);
+        doReturn(domainCode).when(setDomainFilter).getDomain(domibusUserDetails);
 
         setDomainFilter.doFilter(request, response, chain);
         verify(domainContextProvider).setCurrentDomainWithValidation(domainCode);

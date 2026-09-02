@@ -4,7 +4,6 @@ import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.property.DomibusPropertyMetadata;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -58,25 +57,24 @@ public class NestedPropertiesManagerTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void getPropertyPrefix(@Mock DomibusPropertyMetadata prop) {
         String prefix = "domain1.rule1";
-        when(nestedPropertiesManager.computePropertyPrefix(any(Domain.class), eq(prop))).thenReturn(prefix);
+        NestedPropertiesManager spyManager = spy(nestedPropertiesManager);
+        doReturn(prefix).when(spyManager).computePropertyPrefix(any(Domain.class), eq(prop));
 
-        String propertyPrefix = nestedPropertiesManager.getPropertyPrefix(DomainService.DEFAULT_DOMAIN, prop);
+        String propertyPrefix = spyManager.getPropertyPrefix(DomainService.DEFAULT_DOMAIN, prop);
         assertEquals(prefix + NAME_SEPARATOR, propertyPrefix);
-        verify(nestedPropertiesManager).computePropertyPrefix(any(Domain.class), eq(prop));
+        verify(spyManager).computePropertyPrefix(any(Domain.class), eq(prop));
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void getPropertyPrefixForMultitenancy(@Mock DomibusPropertyMetadata prop) {
-        String prefix = "rule1";
         String domainPrefix = "default.rule1";
         String propertyPrefix = domainPrefix + ".";
-        when(nestedPropertiesManager.computePropertyPrefix(DomainService.DEFAULT_DOMAIN, prop)).thenReturn(domainPrefix);
+        NestedPropertiesManager spyManager = spy(nestedPropertiesManager);
+        doReturn(domainPrefix).when(spyManager).computePropertyPrefix(DomainService.DEFAULT_DOMAIN, prop);
 
-        String propertyName = nestedPropertiesManager.getPropertyPrefix(DomainService.DEFAULT_DOMAIN, prop);
+        String propertyName = spyManager.getPropertyPrefix(DomainService.DEFAULT_DOMAIN, prop);
         assertEquals(propertyPrefix, propertyName);
     }
 

@@ -6,9 +6,11 @@ import eu.domibus.api.multitenancy.DomibusTaskExecutor;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.AuthUtils;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import java.util.Arrays;
+import org.mockito.ArgumentCaptor;
+import org.mockito.MockedConstruction;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -25,7 +27,6 @@ import static org.mockito.Mockito.*;
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16641")
 public class MetricsConfigurationTest {
 
     @InjectMocks
@@ -38,11 +39,13 @@ public class MetricsConfigurationTest {
             final @Mock DomibusTaskExecutor domainTaskExecutor,
             final @Mock MetricRegistry metricRegistry) {
 
-        when(metricsConfiguration.createMetricRegistry(domibusPropertyProvider, jmsManager, authUtils, domainTaskExecutor)).thenReturn(metricRegistry);
+        MetricsConfiguration spyConfiguration = spy(metricsConfiguration);
+        doReturn(metricRegistry).when(spyConfiguration).createMetricRegistry(domibusPropertyProvider, jmsManager, authUtils, domainTaskExecutor);
+        doNothing().when(spyConfiguration).addMetricsToLogs(domibusPropertyProvider, metricRegistry);
 
         //tested method
-        metricsConfiguration.metricRegistry(domibusPropertyProvider, jmsManager, authUtils, domainTaskExecutor);
-        verify(metricsConfiguration).addMetricsToLogs(domibusPropertyProvider, metricRegistry);
+        spyConfiguration.metricRegistry(domibusPropertyProvider, jmsManager, authUtils, domainTaskExecutor);
+        verify(spyConfiguration).addMetricsToLogs(domibusPropertyProvider, metricRegistry);
     }
 
     @Test
@@ -51,22 +54,20 @@ public class MetricsConfigurationTest {
             final @Mock JMSManager jmsManager,
             final @Mock AuthUtils authUtils,
             final @Mock DomibusTaskExecutor domainTaskExecutor) {
-        new MetricRegistry();
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_METRICS_MONITOR_MEMORY)).thenReturn(true);
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_METRICS_MONITOR_GC)).thenReturn(true);
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_METRICS_MONITOR_CACHED_THREADS)).thenReturn(true);
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_METRICS_JMX_REPORTER_ENABLE)).thenReturn(true);
 
-        //tested method
-        metricsConfiguration.createMetricRegistry(domibusPropertyProvider, jmsManager, authUtils, domainTaskExecutor);
-        String name;
-        InOrder inOrder = inOrder(metricRegistry);
-        inOrder.verify(metricRegistry).register(name = any(), any());
-        Assertions.assertEquals("memory", name);
-        inOrder.verify(metricRegistry).register(name = any(), any());
-        Assertions.assertEquals("gc", name);
-        inOrder.verify(metricRegistry).register(name = any(), any());
-        Assertions.assertEquals("threads", name);
+        // the method builds its own MetricRegistry, so intercept the construction
+        try (MockedConstruction<MetricRegistry> constructed = mockConstruction(MetricRegistry.class)) {
+            metricsConfiguration.createMetricRegistry(domibusPropertyProvider, jmsManager, authUtils, domainTaskExecutor);
+
+            MetricRegistry created = constructed.constructed().get(0);
+            ArgumentCaptor<String> nameCaptor = ArgumentCaptor.forClass(String.class);
+            verify(created, times(3)).register(nameCaptor.capture(), any());
+            Assertions.assertEquals(Arrays.asList("memory", "gc", "threads"), nameCaptor.getAllValues());
+        }
 
 
     }

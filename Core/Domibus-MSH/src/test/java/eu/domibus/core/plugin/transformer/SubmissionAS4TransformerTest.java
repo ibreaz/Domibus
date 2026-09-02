@@ -1,5 +1,10 @@
 package eu.domibus.core.plugin.transformer;
 
+import eu.domibus.api.model.PartyRole;
+import eu.domibus.api.model.PartyInfo;
+import eu.domibus.api.model.To;
+import eu.domibus.api.model.From;
+import eu.domibus.api.model.ServiceEntity;
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.PartProperty;
 import eu.domibus.api.model.PartyId;
@@ -11,9 +16,9 @@ import eu.domibus.core.plugin.handler.BackendMessageValidator;
 import eu.domibus.plugin.Submission;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -23,6 +28,7 @@ import org.mockito.quality.Strictness;
 import java.io.File;
 import java.util.*;
 
+import static org.mockito.Mockito.spy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -108,7 +114,6 @@ public class SubmissionAS4TransformerTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testTransformFromMessaging_NotNullUserMessage_TransformationOK(final @Mock UserMessage userMessage) {
 
         final String action = "TC1Leg1";
@@ -116,6 +121,13 @@ public class SubmissionAS4TransformerTest {
         final String serviceType = "tc1";
         final String fromRole = "http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/sender";
         final String toRole = "http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/receiver";
+
+        // the transformer reads the action and service off the user message
+        ServiceEntity serviceEntity = new ServiceEntity();
+        serviceEntity.setValue(service);
+        serviceEntity.setType(serviceType);
+        when(userMessage.getActionValue()).thenReturn(action);
+        when(userMessage.getService()).thenReturn(serviceEntity);
 
 
         final PartInfo partInfo = new PartInfo();
@@ -126,13 +138,31 @@ public class SubmissionAS4TransformerTest {
 
         final Set<PartyId> toPartyIdSet = createPartyId("domibus-red");
 
-        final Submission submission = submissionAS4Transformer.transformFromMessaging(userMessage, Collections.singletonList(partInfo));
+        PartyInfo partyInfo = new PartyInfo();
+        From from = new From();
+        from.setFromPartyId(fromPartyIdSet.iterator().next());
+        PartyRole fromPartyRole = new PartyRole();
+        fromPartyRole.setValue(fromRole);
+        from.setFromRole(fromPartyRole);
+        To to = new To();
+        to.setToPartyId(toPartyIdSet.iterator().next());
+        PartyRole toPartyRole = new PartyRole();
+        toPartyRole.setValue(toRole);
+        to.setToRole(toPartyRole);
+        partyInfo.setFrom(from);
+        partyInfo.setTo(to);
+        when(userMessage.getPartyInfo()).thenReturn(partyInfo);
+
+        SubmissionAS4Transformer spyTransformer = spy(submissionAS4Transformer);
+
+        final Submission submission = spyTransformer.transformFromMessaging(userMessage, Collections.singletonList(partInfo));
         Assertions.assertNotNull(submission);
-        Submission submissionActual;
-        PartInfo partInfoActual;
-        verify(submissionAS4Transformer).addPayload(submissionActual = any(), partInfoActual = any());
-        Assertions.assertNotNull(submissionActual);
-        Assertions.assertNotNull(partInfoActual);
+
+        ArgumentCaptor<Submission> submissionCaptor = ArgumentCaptor.forClass(Submission.class);
+        ArgumentCaptor<PartInfo> partInfoCaptor = ArgumentCaptor.forClass(PartInfo.class);
+        verify(spyTransformer).addPayload(submissionCaptor.capture(), partInfoCaptor.capture());
+        Assertions.assertNotNull(submissionCaptor.getValue());
+        Assertions.assertNotNull(partInfoCaptor.getValue());
     }
 
 

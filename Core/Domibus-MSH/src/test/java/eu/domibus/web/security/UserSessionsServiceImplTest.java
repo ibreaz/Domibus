@@ -6,9 +6,11 @@ import eu.domibus.api.user.User;
 import eu.domibus.api.user.UserState;
 import eu.domibus.core.security.UserSessionsServiceImpl;
 import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -22,12 +24,14 @@ import java.util.Date;
 import java.util.HashSet;
 import java.util.Set;
 
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
 public class UserSessionsServiceImplTest {
+    @Spy
     @InjectMocks
     UserSessionsServiceImpl userSessionsService;
 
@@ -56,7 +60,6 @@ public class UserSessionsServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void invalidateDomainSessions(@Mock User user, @Mock DomibusUserDetailsImpl domibusUserDetails) {
         Set<GrantedAuthority> authorities = new HashSet<>();
         String userName = "userName";
@@ -75,7 +78,9 @@ public class UserSessionsServiceImplTest {
         when(sessionRegistry.getAllSessions(domibusUserDetails, false)).thenReturn(Arrays.asList(sinfo));
 
         userSessionsService.invalidateSessions(domain);
-        verify(userSessionsService).invalidateSessions(userName);
+
+        // the domain path no longer routes through invalidateSessions(userName); assert the outcome
+        Assertions.assertTrue(sinfo.isExpired());
     }
 
 }

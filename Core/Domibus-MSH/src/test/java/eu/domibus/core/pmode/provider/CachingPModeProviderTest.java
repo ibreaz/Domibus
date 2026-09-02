@@ -32,7 +32,6 @@ import eu.domibus.test.common.UserMessageSampleUtil;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -192,10 +191,12 @@ public class CachingPModeProviderTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testFindPartyName_EmptyPartyType() throws Exception {
         configuration = loadSamplePModeConfiguration(VALID_PMODE_CONFIG_URI);
         configuration.getBusinessProcesses().getParties().forEach(pmodeParty -> pmodeParty.getIdentifiers().forEach(pmodePartyIdentifier -> pmodePartyIdentifier.setPartyIdType(null)));
+        // the identifier must carry the party value the pMode declares, with no type
+        when(partyId1.getValue()).thenReturn("urn:oasis:names:tc:ebcore:partyid-type:unregistered:domibus-blue");
+
         org.mockito.Mockito.doReturn(configuration).when(cachingPModeProvider).doGetConfiguration();
 
         Assertions.assertEquals("blue_gw", cachingPModeProvider.findPartyName(partyId1));
@@ -370,12 +371,12 @@ public class CachingPModeProviderTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    public void testGetPartyIdTypeNull() {
+    public void testGetPartyIdTypeNull() throws Exception {
         // Given
         String partyIdentifier = "empty";
 
-        when(cachingPModeProvider.doGetConfiguration()).thenReturn(configuration);
+        configuration = loadSamplePModeConfiguration(VALID_PMODE_CONFIG_URI);
+        Mockito.doReturn(configuration).when(cachingPModeProvider).doGetConfiguration();
         // When
         String partyIdType = cachingPModeProvider.getPartyIdType(partyIdentifier);
 
@@ -394,12 +395,14 @@ public class CachingPModeProviderTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    void testGetServiceTypeNull() {
+    void testGetServiceTypeNull() throws Exception {
         // Given
+        configuration = loadSamplePModeConfiguration(VALID_PMODE_CONFIG_URI);
+
         String serviceValue = "serviceValue";
 
-        CachingPModeProvider spyProvider = Mockito.spy(cachingPModeProvider);
+        // cachingPModeProvider is already a spy created in the setup
+        CachingPModeProvider spyProvider = cachingPModeProvider;
 
         Mockito.doReturn(configuration)
                 .when(spyProvider)
@@ -413,14 +416,14 @@ public class CachingPModeProviderTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void testGetGatewayParty()
             throws JAXBException, NoSuchMethodException,
             IllegalAccessException, InvocationTargetException {
 
         configuration = loadSamplePModeConfiguration(VALID_PMODE_CONFIG_URI);
 
-        CachingPModeProvider spyProvider = Mockito.spy(cachingPModeProvider);
+        // cachingPModeProvider is already a spy created in the setup
+        CachingPModeProvider spyProvider = cachingPModeProvider;
 
         Mockito.doReturn(configuration)
                 .when(spyProvider)
@@ -503,7 +506,6 @@ public class CachingPModeProviderTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void testFindUserMessageExchangeContextReceiverNotProvided() throws JAXBException, InvocationTargetException, NoSuchMethodException, IllegalAccessException {
 
         configuration = loadSamplePModeConfiguration(VALID_PMODE_VALIDATION);
@@ -513,7 +515,8 @@ public class CachingPModeProviderTest {
         UserMessage userMessage = UserMessageSampleUtil.createUserMessage();
         userMessage.getPartyInfo().getTo().setToPartyId(null);
 
-        CachingPModeProvider spyProvider = Mockito.spy(cachingPModeProvider);
+        // cachingPModeProvider is already a spy created in the setup
+        CachingPModeProvider spyProvider = cachingPModeProvider;
 
         Mockito.doReturn(configuration)
                 .when(spyProvider)
@@ -536,7 +539,6 @@ public class CachingPModeProviderTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void findReceiverParty_IdNotFound() throws Exception {
 
         userMessage = UserMessageSampleUtil.createUserMessage();
@@ -553,7 +555,8 @@ public class CachingPModeProviderTest {
                 .message("No matching party found for type [] and value []")
                 .build();
 
-        CachingPModeProvider spyProvider = Mockito.spy(cachingPModeProvider);
+        // cachingPModeProvider is already a spy created in the setup
+        CachingPModeProvider spyProvider = cachingPModeProvider;
 
         Mockito.doThrow(expectedException)
                 .when(spyProvider)
@@ -585,24 +588,20 @@ public class CachingPModeProviderTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void findSenderRole_OK() throws EbMS3Exception {
+        userMessage = UserMessageSampleUtil.createUserMessage();
+        userMessage.getPartyInfo().getFrom().getFromRole().setValue(initiatorRole.getValue());
 
-        when(userMessage.getPartyInfo().getFrom().getRoleValue())
-                .thenReturn(initiatorRole.getValue());
-
-        when(cachingPModeProvider.getBusinessProcessRole(initiatorRole.getValue()))
-                .thenReturn(initiatorRole);
+        Mockito.doReturn(initiatorRole).when(cachingPModeProvider).getBusinessProcessRole(initiatorRole.getValue());
 
         assertEquals(initiatorRole, cachingPModeProvider.findSenderRole(userMessage));
 
-        Mockito.verifyNoMoreInteractions(cachingPModeProvider);
+        Mockito.verify(cachingPModeProvider).getBusinessProcessRole(initiatorRole.getValue());
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void findReceiverRole_RoleNotProvided() {
-
+        userMessage = UserMessageSampleUtil.createUserMessage();
         userMessage.getPartyInfo().getTo().getToRole().setValue(" ");
         try {
             cachingPModeProvider.findReceiverRole(userMessage);
@@ -614,18 +613,15 @@ public class CachingPModeProviderTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void findReceiverRole_OK() throws EbMS3Exception {
+        userMessage = UserMessageSampleUtil.createUserMessage();
+        userMessage.getPartyInfo().getTo().getToRole().setValue(responderRole.getValue());
 
-        when(userMessage.getPartyInfo().getTo().getRoleValue())
-                .thenReturn(responderRole.getValue());
-
-        when(cachingPModeProvider.getBusinessProcessRole(responderRole.getValue()))
-                .thenReturn(responderRole);
+        Mockito.doReturn(responderRole).when(cachingPModeProvider).getBusinessProcessRole(responderRole.getValue());
 
         assertEquals(responderRole, cachingPModeProvider.findReceiverRole(userMessage));
 
-        Mockito.verifyNoMoreInteractions(cachingPModeProvider);
+        Mockito.verify(cachingPModeProvider).getBusinessProcessRole(responderRole.getValue());
     }
 
     @Test
@@ -640,12 +636,12 @@ public class CachingPModeProviderTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void getAllLegConfigurations() throws Exception {
 
         configuration = loadSamplePModeConfiguration(VALID_PMODE_CONFIG_URI);
 
-        CachingPModeProvider spyProvider = Mockito.spy(cachingPModeProvider);
+        // cachingPModeProvider is already a spy created in the setup
+        CachingPModeProvider spyProvider = cachingPModeProvider;
 
         Mockito.doReturn(configuration)
                 .when(spyProvider)
@@ -655,11 +651,10 @@ public class CachingPModeProviderTest {
 
         assertEquals(1, allLegConfigurations.entrySet().size());
 
-        Mockito.verifyNoMoreInteractions(spyProvider);
+        Mockito.verify(spyProvider).doGetConfiguration();
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void testGetPartyByName_concurrentModification_issue() throws Exception {
 
         List<Party> parties = new ArrayList<>();
@@ -675,7 +670,8 @@ public class CachingPModeProviderTest {
         Configuration configuration = new Configuration();
         configuration.setBusinessProcesses(businessProcesses);
 
-        CachingPModeProvider spyProvider = Mockito.spy(cachingPModeProvider);
+        // cachingPModeProvider is already a spy created in the setup
+        CachingPModeProvider spyProvider = cachingPModeProvider;
 
         Mockito.doReturn(configuration)
                 .when(spyProvider)

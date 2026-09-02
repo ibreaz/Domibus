@@ -10,7 +10,6 @@ import eu.domibus.ext.services.ComposablePropertyMetadataResolver;
 import org.apache.commons.collections.map.HashedMap;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.*;
@@ -62,6 +61,9 @@ public class DomibusPropertyResourceHelperImplTest {
     @Mock
     private ComposablePropertyMetadataResolver composablePropertyMetadataResolver;
 
+    @Mock
+    DomibusPropertyWriteValidator domibusPropertyWriteValidator;
+
     Map<String, DomibusPropertyMetadata> props1, props2, allProps;
     List<DomibusPropertyMetadata> propertiesMetadataList;
 
@@ -93,7 +95,6 @@ public class DomibusPropertyResourceHelperImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void getAllWritableProperties() {
         String name = "domibus.ui";
         String testValue = "My Domibus value";
@@ -113,12 +114,12 @@ public class DomibusPropertyResourceHelperImplTest {
 
         when(globalPropertyMetadataManager.getAllProperties()).thenReturn(allProps);
 
-        when(configurationPropertyResourceHelper.filterProperties(allProps, filter)).thenReturn(propertiesMetadataList);
-
-        when(configurationPropertyResourceHelper.getPropertyValues(propertiesMetadataList)).thenReturn(properties);
+        DomibusPropertyResourceHelperImpl spyHelper = spy(configurationPropertyResourceHelper);
+        doReturn(propertiesMetadataList).when(spyHelper).filterProperties(allProps, filter);
+        doReturn(properties).when(spyHelper).getPropertyValues(propertiesMetadataList);
 
         filter.setType(testValue);
-        List<DomibusProperty> actual = configurationPropertyResourceHelper.getAllProperties(filter);
+        List<DomibusProperty> actual = spyHelper.getAllProperties(filter);
 
         Assertions.assertEquals(3, actual.size());
         Assertions.assertEquals(true, actual.stream().anyMatch(el -> el.getMetadata().getName().equals(DOMIBUS_UI_TITLE_NAME)));
@@ -126,43 +127,52 @@ public class DomibusPropertyResourceHelperImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void setPropertyValue() {
         String name = DOMIBUS_UI_TITLE_NAME;
         boolean isDomain = true;
         String value = "propValue";
+        when(domibusPropertyWriteValidator.validatePropertyWrite(name, value))
+                .thenReturn(new DomibusPropertyMetadata(name, DomibusPropertyMetadata.Usage.DOMAIN, true));
 
-        configurationPropertyResourceHelper.setPropertyValue(name, isDomain, value);
+        DomibusPropertyResourceHelperImpl spyHelper = spy(configurationPropertyResourceHelper);
+
+        spyHelper.setPropertyValue(name, isDomain, value);
         verify(domibusPropertyProvider).setProperty(name, value);
-        verify(configurationPropertyResourceHelper).validatePropertyWrite(name, value);
+        verify(spyHelper).validatePropertyWrite(name, value);
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void setPropertyValueError() {
         String name = DOMIBUS_UI_TITLE_NAME;
         boolean isDomain = false;
         String value = "propValue";
         when(authUtils.isSuperAdmin()).thenReturn(false);
+        when(domibusPropertyWriteValidator.validatePropertyWrite(name, value))
+                .thenReturn(new DomibusPropertyMetadata(name, DomibusPropertyMetadata.Usage.DOMAIN, true));
+
+        DomibusPropertyResourceHelperImpl spyHelper = spy(configurationPropertyResourceHelper);
 
         Assertions.assertThrows(DomibusPropertyException.class,
-                () -> configurationPropertyResourceHelper.setPropertyValue(name, isDomain, value));
+                () -> spyHelper.setPropertyValue(name, isDomain, value));
         verify(domibusPropertyProvider, never()).setProperty(name, value);
-        verify(configurationPropertyResourceHelper).validatePropertyWrite(name, value);
+        verify(spyHelper).validatePropertyWrite(name, value);
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void setPropertyValueGlobal() throws Exception {
         String name = "some.global.property";
         boolean isDomain = false;
         String value = "propValue";
         when(authUtils.isSuperAdmin()).thenReturn(true);
+        when(domibusPropertyWriteValidator.validatePropertyWrite(name, value))
+                .thenReturn(new DomibusPropertyMetadata(name, DomibusPropertyMetadata.Usage.DOMAIN, true));
 
-        configurationPropertyResourceHelper.setPropertyValue(name, isDomain, value);
+        DomibusPropertyResourceHelperImpl spyHelper = spy(configurationPropertyResourceHelper);
+
+        spyHelper.setPropertyValue(name, isDomain, value);
         mockExecutorSubmitVoid();
         verify(domibusPropertyProvider).setProperty(name, value);
-        verify(configurationPropertyResourceHelper).validatePropertyWrite(name, value);
+        verify(spyHelper).validatePropertyWrite(name, value);
     }
 
     @Test
@@ -180,7 +190,6 @@ public class DomibusPropertyResourceHelperImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void getNestedProperties(@Mock DomibusPropertyMetadata propMeta,
             @Mock DomibusProperty prop1,
             @Mock DomibusProperty prop2,
@@ -188,17 +197,17 @@ public class DomibusPropertyResourceHelperImplTest {
 
         List<String> nestedProps = Arrays.asList("prop1", "prop2");
 
-        when(propMeta.getName()).thenReturn("domibus.property.name");
+        String propName = "domibus.property.name";
+        when(propMeta.getName()).thenReturn(propName);
 
-        when(configurationPropertyResourceHelper.getProperty(propMeta.getName())).thenReturn(parentProp);
+        when(domibusPropertyProvider.getNestedProperties(propName)).thenReturn(nestedProps);
 
-        when(domibusPropertyProvider.getNestedProperties(propMeta.getName())).thenReturn(nestedProps);
+        DomibusPropertyResourceHelperImpl spyHelper = spy(configurationPropertyResourceHelper);
+        doReturn(parentProp).when(spyHelper).getProperty(propName);
+        doReturn(prop1).when(spyHelper).getProperty(propName + ".prop1");
+        doReturn(prop2).when(spyHelper).getProperty(propName + ".prop2");
 
-        when(configurationPropertyResourceHelper.getProperty(propMeta.getName() + ".prop1")).thenReturn(prop1);
-
-        when(configurationPropertyResourceHelper.getProperty(propMeta.getName() + ".prop2")).thenReturn(prop2);
-
-        List<DomibusProperty> actual = configurationPropertyResourceHelper.getNestedProperties(propMeta);
+        List<DomibusProperty> actual = spyHelper.getNestedProperties(propMeta);
 
         Assertions.assertEquals(3, actual.size());
         Assertions.assertEquals(parentProp, actual.get(0));
@@ -324,13 +333,13 @@ public class DomibusPropertyResourceHelperImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void validatePropertyValue(@Mock DomibusProperty prop, @Mock DomibusPropertyMetadata propMeta) {
         String propertyName = "propName";
         String propertyValue = "prop value";
-        when(configurationPropertyResourceHelper.createProperty(propMeta, propertyValue, propertyValue)).thenReturn(prop);
+        DomibusPropertyResourceHelperImpl spyHelper = spy(configurationPropertyResourceHelper);
+        doReturn(prop).when(spyHelper).createProperty(propMeta, propertyValue, propertyValue);
 
-        configurationPropertyResourceHelper.validatePropertyValue(propertyValue, propMeta);
+        spyHelper.validatePropertyValue(propertyValue, propMeta);
         verify(domibusPropertyValueValidator).validate(prop);
     }
 
@@ -373,22 +382,19 @@ public class DomibusPropertyResourceHelperImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void validateProperty(@Mock DomibusProperty prop, @Mock DomibusPropertyMetadata propMeta) {
         String propertyName = "propName";
         String propertyValue = "prop value";
-        when(configurationPropertyResourceHelper.getPropertyMetadata(propertyName)).thenReturn(propMeta);
+        // the metadata/length/value/range checks now live in DomibusPropertyWriteValidator;
+        // the helper delegates to it and keeps only the global and property-name checks
+        when(domibusPropertyWriteValidator.validatePropertyWrite(propertyName, propertyValue)).thenReturn(propMeta);
 
-        configurationPropertyResourceHelper.validatePropertyWrite(propertyName, propertyValue);
-        verify(configurationPropertyResourceHelper).validatePropertyMetadata(propertyName, propMeta);
-        verify(configurationPropertyResourceHelper).validatePropertyName(propMeta, propertyName);
-        verify(configurationPropertyResourceHelper).validatePropertyLength(propertyName, propertyValue);
-        verify(configurationPropertyResourceHelper).validatePropertyValue(propertyValue, propMeta);
-        verify(configurationPropertyResourceHelper).validateNumericPropertyMinAndMaxValue(propertyValue, propMeta);
-        verify(configurationPropertyResourceHelper).validatePropertyMetadata(propertyName, propMeta);
-        verify(configurationPropertyResourceHelper).validatePropertyName(propMeta, propertyName);
-        verify(configurationPropertyResourceHelper).validatePropertyLength(propertyName, propertyValue);
-        verify(configurationPropertyResourceHelper).validatePropertyValue(propertyValue, propMeta);
+        DomibusPropertyResourceHelperImpl spyHelper = spy(configurationPropertyResourceHelper);
+
+        spyHelper.validatePropertyWrite(propertyName, propertyValue);
+
+        verify(domibusPropertyWriteValidator).validatePropertyWrite(propertyName, propertyValue);
+        verify(spyHelper).validatePropertyName(propMeta, propertyName);
     }
 
     @Test

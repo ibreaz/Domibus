@@ -14,7 +14,6 @@ import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryLookupSer
 import eu.domibus.core.pmode.validation.PModeValidationHelper;
 import eu.domibus.messaging.XmlProcessingException;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -55,14 +54,15 @@ public class PModeDefaultServiceTest {
 
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testGetLegConfiguration(@Mock final UserMessage userMessage,
             @Mock final eu.domibus.common.model.configuration.LegConfiguration legConfigurationEntity) throws Exception {
         final String legName = "leg1";
         when(pModeProvider.getLegConfigurationByName(legName)).thenReturn(legConfigurationEntity);
 
-        pModeDefaultService.getLegConfiguration(legName);
-        verify(pModeDefaultService).convert(legConfigurationEntity);
+        PModeDefaultService spyService = spy(pModeDefaultService);
+
+        spyService.getLegConfiguration(legName);
+        verify(spyService).convert(legConfigurationEntity);
     }
 
     @Test

@@ -138,7 +138,6 @@ public class DomibusCertificateValidatorIT {
 
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void testValidateSMPCertificateTrustVerificationFailed() throws Exception {
         DomibusCertificateValidator mockDomibusCertificateValidator = mock(DomibusCertificateValidator.class, CALLS_REAL_METHODS);
 //        doAnswer(invocation -> {

@@ -27,6 +27,7 @@ include:
 variables:
   # Enable Advanced SAST when supported by GitLab Ultimate.
 #  GITLAB_ADVANCED_SAST_ENABLED: "true"
+  DS_JAVA_VERSION: "11"
 
   # The scheduled branch pipeline is sufficient.
   AST_ENABLE_MR_PIPELINES: "false"

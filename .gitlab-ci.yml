@@ -27,7 +27,7 @@ include:
 variables:
   # Enable Advanced SAST when supported by GitLab Ultimate.
 #  GITLAB_ADVANCED_SAST_ENABLED: "true"
-  DS_JAVA_VERSION: "11"
+  DS_JAVA_VERSION: "8"
 
   # The scheduled branch pipeline is sufficient.
   AST_ENABLE_MR_PIPELINES: "false"
@@ -35,12 +35,9 @@ variables:
   # Domibus contains deeply nested Maven modules.
   DS_MAX_DEPTH: "-1"
 
-  # Use Maven 3.9.16 and Java 11 specifically for Maven dependency
-  # resolution. This does not replace the SAST or secret-detection images.
-  DS_MAVEN_RESOLUTION_IMAGE: "maven:3.9.16-eclipse-temurin-11"
-
-  # Additional Maven arguments used by dependency scanning v2.
-  MAVEN_ARGS: >-
+  # Required by the legacy Gemnasium analyzer.
+  MAVEN_CLI_OPTS: >-
+    -DskipTests
     --batch-mode
     --errors
     --fail-at-end
@@ -52,12 +49,9 @@ variables:
     -Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository
     -Dorg.slf4j.simpleLogger.showDateTime=true
     -Djava.awt.headless=true
-    --add-opens java.base/java.lang=ALL-UNNAMED
-    --add-opens java.base/java.lang.reflect=ALL-UNNAMED
-    --add-opens java.base/java.text=ALL-UNNAMED
-    --add-opens java.base/java.util=ALL-UNNAMED
-    --add-opens java.desktop/java.awt.font=ALL-UNNAMED
 
+  # Temporary diagnostic logging.
+  SECURE_LOG_LEVEL: "debug"
 
 sast:
   tags:

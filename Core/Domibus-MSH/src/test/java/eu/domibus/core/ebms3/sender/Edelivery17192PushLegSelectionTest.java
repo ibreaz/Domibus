@@ -37,6 +37,9 @@ import static org.junit.Assert.*;
 /**
  * EDELIVERY-17192 - [CCNEB]-[INC05277837] - Message associated with wrong reception awareness.
  * <p>
+ * The PUSH half of the problem. Its PULL counterpart is EDELIVERY-17292, covered by
+ * {@link Edelivery17292PullLegSelectionTest}; the two tests share one pMode.
+ * <p>
  * Reproduces the ticket on 5.1.9-HF3 and shows it fixed on 5.1.9-HF4. The two branches differ, in this code path,
  * only by the pMode lookup in {@link AbstractUserMessageSender#sendMessage}:
  * <pre>
@@ -54,14 +57,15 @@ import static org.junit.Assert.*;
  *   c2t_IE3Q02       receptionAwareness         10;10;CONSTANT   -> 10 attempts over 10 min   = one per minute
  *   c2t_IE3Q02_pull  receptionAwarenessPullMode 1200;10;CONSTANT -> 10 attempts over 1200 min = one every 2 hours
  * </pre>
- * Three EOs cover the three pMode shapes:
+ * The shared pMode declares four EOs; the three that matter for a PUSHed message are:
  * <pre>
  *   EO1  pull process declared FIRST, then the push process    HF3: PULL leg (BUG)   HF4: push leg
  *   EO2  push process declared FIRST, then the pull process    HF3: push leg (ok)    HF4: push leg
  *   EO3  pull process ONLY, no push process at all             HF3: PULL leg (BUG)   HF4: no leg at all
  * </pre>
- * EO3 is the "third EO" of the ticket: on the TAPAS pMode it was simply missing from the responder list of the push
- * process on its agreement, while the pull process - having no initiatorParties - matched every EO.
+ * EO3 is the "third EO" of this ticket: on the TAPAS pMode it was simply missing from the responder list of the
+ * push process on its agreement, while the pull process - having no initiatorParties - matched every EO. The fourth,
+ * EO4, is the mirror image used by EDELIVERY-17292 and is irrelevant here.
  *
  * @author Ionut Breaz
  */

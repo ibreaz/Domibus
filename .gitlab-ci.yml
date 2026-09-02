@@ -67,7 +67,6 @@ dependency_scanning:
     - cq-sans-dind     # Set this job to only run on our new specialized runner
 
 .secret-analyzer:
-  stage: security-scanning
   tags:
     - cq-sans-dind     # Set this job to only run on our new specialized runner
 

@@ -150,7 +150,7 @@ public class FileSystemPayloadPersistence implements PayloadPersistence {
         final String originalFileName = partInfo.getFileName();
         try (InputStream is = partInfo.getPayloadDatahandler().getInputStream()) {
 
-            backendNotificationService.notifyPayloadSubmitted(userMessage, originalFileName, partInfo, backendName);
+            backendNotificationService.notifyPayloadSubmitted(userMessage, originalFileName, partInfo, backendName, legConfiguration);
 
             final String payloadRelativeLocation = createPayloadRelativeLocation();
 
@@ -166,7 +166,7 @@ public class FileSystemPayloadPersistence implements PayloadPersistence {
             payloadPersistenceHelper.validatePayloadSize(legConfiguration, partInfo.getLength());
             LOG.debug("Finished saving outgoing payload [{}] to file disk", partInfo.getHref());
         }
-        backendNotificationService.notifyPayloadProcessed(userMessage, originalFileName, partInfo, backendName);
+        backendNotificationService.notifyPayloadProcessed(userMessage, originalFileName, partInfo, backendName, legConfiguration);
 
     }
 

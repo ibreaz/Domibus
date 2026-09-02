@@ -514,11 +514,15 @@ public abstract class PModeProvider {
     public abstract LegConfiguration getLegConfiguration(String pModeKey);
 
     public LegConfiguration getLegConfiguration(UserMessage userMessage, MSHRole role) {
+        return getLegConfiguration(userMessage, role, null);
+    }
+
+    public LegConfiguration getLegConfiguration(UserMessage userMessage, MSHRole role, ProcessingType processingType) {
         String pModeKey;
         LegConfiguration legConfiguration = null;
         final String messageId = userMessage.getMessageId();
         try {
-            pModeKey = findUserMessageExchangeContext(userMessage, role).getPmodeKey();
+            pModeKey = findUserMessageExchangeContext(userMessage, role, false, processingType).getPmodeKey();
         } catch (EbMS3Exception e) {
             LOG.debug("PMode key not found for message: [{}]", messageId, e);
             return null;

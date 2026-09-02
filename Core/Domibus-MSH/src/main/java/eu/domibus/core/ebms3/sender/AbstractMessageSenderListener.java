@@ -83,7 +83,7 @@ public abstract class AbstractMessageSenderListener implements MessageListener {
       
         getLogger().putMDC(DomibusLogger.MDC_MESSAGE_ID, messageId);
         getLogger().putMDC(DomibusLogger.MDC_MESSAGE_ENTITY_ID, String.valueOf(messageEntityId));
-        getLogger().info("Initiating message sending for ID [{}]", messageId);
+        getLogger().info("Initiating message sending for ID [{}]", messageId); // TODO: EDELIVERY-17192 make this a BUS log
 
         sendUserMessage(messageId, messageEntityId, retryCount);
 

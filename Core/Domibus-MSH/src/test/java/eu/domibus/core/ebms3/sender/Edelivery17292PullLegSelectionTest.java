@@ -38,7 +38,10 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static org.junit.Assert.*;
 
 /**
- * EDELIVERY-17292
+ * EDELIVERY-17292 - PULL message associated with the wrong receptionAwareness.
+ * <p>
+ * The PULL half of the problem. Its PUSH counterpart is EDELIVERY-17192, covered by
+ * {@link Edelivery17192PushLegSelectionTest}; the two tests share one pMode.
  * <p>
  * PR 3137 (5.1.9-HF4) filtered the pMode lookup only in {@code AbstractUserMessageSender}, i.e. only where a PUSHed
  * message is sent. Every other SENDING-side lookup still passes no processing type, so for a PULL message the leg of
@@ -59,9 +62,16 @@ import static org.junit.Assert.*;
  *   c2t_IE3Q02       receptionAwareness         10;10;CONSTANT    &lt;- what the unfiltered lookup returns
  *   c2t_IE3Q02_pull  receptionAwarenessPullMode 1200;10;CONSTANT  &lt;- what a PULL message must resolve to
  * </pre>
- * {@link #pullMessage_unfilteredLookup_mustResolveThePullLeg()} is EXPECTED TO FAIL on 5.1.9-HF3 and on 5.1.9-HF4
- * alike: PR 3137 did not touch this path. {@link #pullMessage_lookupFilteredOnPull_resolvesThePullLeg()} passes on
- * both, which proves the pMode itself is correct and it really is the lookup that is at fault.
+ * {@link #pullMessage_notifyPayloadSubmitted_usesTheLegResolvedBySubmission()} and
+ * {@link #pullMessage_notifyOfMessageStatusChange_mustUseThePullLeg()} assert the two notification paths as this
+ * branch fixes them; on 5.1.9-HF3 and on 5.1.9-HF4 both resolved the push leg, PR 3137 having left these paths
+ * alone. {@link #pullMessage_toEoWithoutPullProcess_resolvesNoLegAtAll()} does the same for the EO4 shape.
+ * <p>
+ * The other two are controls that pass either way and pin down where the fault is:
+ * {@link #pullMessage_toEoWithoutPullProcess_unfilteredLookupBorrowsThePushLeg()} shows an unfiltered lookup
+ * borrowing the push leg, and {@link #pullMessage_lookupFilteredOnPull_resolvesThePullLeg()} shows the same pMode
+ * handing back the pull leg once the lookup is told the message is pulled - so the pMode is correct and it really is
+ * the missing processing type that is at fault.
  *
  * @author Ionut Breaz
  */
@@ -117,16 +127,9 @@ public class Edelivery17292PullLegSelectionTest {
     }
 
     /**
-     * EO2 - push process declared FIRST, pull process second, and the message is a PULL message.
+     * EO2 - push process declared FIRST, pull process second, and the message is a PULL message. This is the lookup
+     * that produced {@code Leg name found [c2t_IE3Q02]} in the testing team's log.
      * <p>
-     * This is the lookup {@code BackendNotificationService.isAsyncNotification} performs on a pull message, and the
-     * one that produced {@code Leg name found [c2t_IE3Q02]} in the testing team's log. It must resolve the pull leg
-     * and its 1200;10 reception awareness; instead it resolves the push leg, because the push process is declared
-     * first and nothing tells the provider that this message is pulled.
-     * <p>
-     * EXPECTED TO FAIL on 5.1.9-HF3 and on 5.1.9-HF4: PR 3137 only fixed the push send path.
-     */
-    /**
      * The payload notifications fire during submission, before the message is persisted, so the processing type
      * cannot be recovered from a UserMessageLog. The fix passes down the leg the submission already resolved, so this
      * path performs no pMode lookup at all any more.

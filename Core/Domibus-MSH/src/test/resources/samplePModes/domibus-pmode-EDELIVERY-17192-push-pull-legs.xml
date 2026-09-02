@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <!--
-  EDELIVERY-17292.
+  EDELIVERY-17192 (the PUSH half) and EDELIVERY-17292 (the PULL half), shared by
+  Edelivery17192PushLegSelectionTest and Edelivery17292PullLegSelectionTest. The file name keeps the number of the
+  ticket that needed it first.
 
-  Modelled on the pMode attached to the ticket: for one and the same service/action/mpc there is a push leg and a
+  Modelled on the pMode attached to the tickets: for one and the same service/action/mpc there is a push leg and a
   pull leg, differing only by their reception awareness. Four EOs cover the four shapes a pMode can have:
 
     EO1 - push and pull process, PULL declared first
     EO2 - push and pull process, PUSH declared first
-    EO3 - pull process only, no push process at all (the "third EO" of the ticket)
+    EO3 - pull process only, no push process at all (the "third EO" of EDELIVERY-17192)
     EO4 - push process only, no pull process at all (the mirror image of EO3, for EDELIVERY-17292)
 
   The two legs also carry a different asyncNotification, so that a test driving BackendNotificationService can tell

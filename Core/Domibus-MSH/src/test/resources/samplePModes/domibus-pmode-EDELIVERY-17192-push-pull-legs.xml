@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!--
+  EDELIVERY-17192 (the PUSH half) and EDELIVERY-17292 (the PULL half), shared by
+  Edelivery17192PushLegSelectionTest and Edelivery17292PullLegSelectionTest. The file name keeps the number of the
+  ticket that needed it first.
+
+  Modelled on the pMode attached to the tickets: for one and the same service/action/mpc there is a push leg and a
+  pull leg, differing only by their reception awareness. Four EOs cover the four shapes a pMode can have:
+
+    EO1 - push and pull process, PULL declared first
+    EO2 - push and pull process, PUSH declared first
+    EO3 - pull process only, no push process at all (the "third EO" of EDELIVERY-17192)
+    EO4 - push process only, no pull process at all (the mirror image of EO3, for EDELIVERY-17292)
+
+  The two legs also carry a different asyncNotification, so that a test driving BackendNotificationService can tell
+  from the notification itself which leg the production code resolved.
+-->
+<ns2:configuration xmlns:ns2="http://domibus.eu/configuration" party="TAXUDParty">
+    <businessProcesses>
+        <roles>
+            <role name="traderRole" value="Trader"/>
+            <role name="customsRole" value="Customs"/>
+        </roles>
+        <parties>
+            <partyIdTypes>
+                <partyIdType name="authorityType" value="urn:oasis:names:tc:ebcore:partyid-type:unregistered:eu-customs:auth"/>
+                <partyIdType name="EORIType" value="urn:oasis:names:tc:ebcore:partyid-type:unregistered:eu-customs:EORI"/>
+            </partyIdTypes>
+            <party name="TAXUDParty" endpoint="http://localhost:8080/domibus/services/msh/">
+                <identifier partyId="sti-taxud" partyIdType="authorityType"/>
+            </party>
+            <party name="EO1" endpoint="http://localhost:8081/domibus/services/msh/">
+                <identifier partyId="EO100000001" partyIdType="EORIType"/>
+            </party>
+            <party name="EO2" endpoint="http://localhost:8082/domibus/services/msh/">
+                <identifier partyId="EO200000002" partyIdType="EORIType"/>
+            </party>
+            <party name="EO3" endpoint="http://localhost:8083/domibus/services/msh/">
+                <identifier partyId="EO300000003" partyIdType="EORIType"/>
+            </party>
+            <party name="EO4" endpoint="http://localhost:8084/domibus/services/msh/">
+                <identifier partyId="EO400000004" partyIdType="EORIType"/>
+            </party>
+        </parties>
+        <meps>
+            <mep name="oneway" value="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/oneWay" legs="0"/>
+            <binding name="push" value="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/push"/>
+            <binding name="pull" value="http://docs.oasis-open.org/ebxml-msg/ebms/v3.0/ns/core/200704/pull"/>
+        </meps>
+        <properties>
+            <property name="originalSenderProperty" key="originalSender" datatype="string" required="false"/>
+            <property name="finalRecipientProperty" key="finalRecipient" datatype="string" required="false"/>
+            <propertySet name="eDeliveryPropertySet">
+                <propertyRef property="finalRecipientProperty"/>
+                <propertyRef property="originalSenderProperty"/>
+            </propertySet>
+        </properties>
+        <payloadProfiles/>
+        <securities>
+            <security name="eDeliveryAS4Policy_BST_PKIP" policy="eDeliveryAS4Policy_BST_PKIP_signOnly.xml" signatureMethod="RSA_SHA256"/>
+        </securities>
+        <errorHandlings>
+            <errorHandling name="demoErrorHandling" errorAsResponse="true" businessErrorNotifyProducer="true" businessErrorNotifyConsumer="true" deliveryFailureNotifyProducer="true"/>
+        </errorHandlings>
+        <agreements>
+            <agreement name="agreementV1.0" value="EU-ICS2-TI-V1.0" type="ics2-interface-version"/>
+        </agreements>
+        <services>
+            <service name="c2t" value="eu_ics2_c2t" type="eu-customs-service-type"/>
+        </services>
+        <actions>
+            <action name="a_IE3Q02" value="IE3Q02"/>
+        </actions>
+        <as4>
+            <receptionAwareness name="receptionAwareness" retry="10;10;CONSTANT" duplicateDetection="true"/>
+            <receptionAwareness name="receptionAwarenessPullMode" retry="1200;10;CONSTANT" duplicateDetection="true"/>
+            <reliability name="AS4Reliability" replyPattern="response" nonRepudiation="true"/>
+        </as4>
+        <legConfigurations>
+            <legConfiguration name="c2t_IE3Q02" asyncNotification="false" reliability="AS4Reliability" security="eDeliveryAS4Policy_BST_PKIP" receptionAwareness="receptionAwareness" service="c2t" action="a_IE3Q02" defaultMpc="MPC_eu_ics2_c2t" propertySet="eDeliveryPropertySet" errorHandling="demoErrorHandling" compressPayloads="true"/>
+            <legConfiguration name="c2t_IE3Q02_pull" asyncNotification="true" reliability="AS4Reliability" security="eDeliveryAS4Policy_BST_PKIP" receptionAwareness="receptionAwarenessPullMode" service="c2t" action="a_IE3Q02" defaultMpc="MPC_eu_ics2_c2t" propertySet="eDeliveryPropertySet" errorHandling="demoErrorHandling" compressPayloads="true"/>
+        </legConfigurations>
+
+        <!-- EO1: pull process declared BEFORE the push process -->
+        <process name="pullC2TProcessEO1" initiatorRole="traderRole" responderRole="customsRole" agreement="agreementV1.0" mep="oneway" binding="pull">
+            <initiatorParties>
+                <initiatorParty name="EO1"/>
+            </initiatorParties>
+            <responderParties>
+                <responderParty name="TAXUDParty"/>
+            </responderParties>
+            <legs>
+                <leg name="c2t_IE3Q02_pull"/>
+            </legs>
+        </process>
+        <process name="pushC2TProcessEO1" initiatorRole="customsRole" responderRole="traderRole" agreement="agreementV1.0" mep="oneway" binding="push">
+            <initiatorParties>
+                <initiatorParty name="TAXUDParty"/>
+            </initiatorParties>
+            <responderParties>
+                <responderParty name="EO1"/>
+            </responderParties>
+            <legs>
+                <leg name="c2t_IE3Q02"/>
+            </legs>
+        </process>
+
+        <!-- EO2: push process declared BEFORE the pull process -->
+        <process name="pushC2TProcessEO2" initiatorRole="customsRole" responderRole="traderRole" agreement="agreementV1.0" mep="oneway" binding="push">
+            <initiatorParties>
+                <initiatorParty name="TAXUDParty"/>
+            </initiatorParties>
+            <responderParties>
+                <responderParty name="EO2"/>
+            </responderParties>
+            <legs>
+                <leg name="c2t_IE3Q02"/>
+            </legs>
+        </process>
+        <process name="pullC2TProcessEO2" initiatorRole="traderRole" responderRole="customsRole" agreement="agreementV1.0" mep="oneway" binding="pull">
+            <initiatorParties>
+                <initiatorParty name="EO2"/>
+            </initiatorParties>
+            <responderParties>
+                <responderParty name="TAXUDParty"/>
+            </responderParties>
+            <legs>
+                <leg name="c2t_IE3Q02_pull"/>
+            </legs>
+        </process>
+
+        <!-- EO3: pull process only, no push process -->
+        <process name="pullC2TProcessEO3" initiatorRole="traderRole" responderRole="customsRole" agreement="agreementV1.0" mep="oneway" binding="pull">
+            <initiatorParties>
+                <initiatorParty name="EO3"/>
+            </initiatorParties>
+            <responderParties>
+                <responderParty name="TAXUDParty"/>
+            </responderParties>
+            <legs>
+                <leg name="c2t_IE3Q02_pull"/>
+            </legs>
+        </process>
+
+        <!-- EO4: push process only, no pull process -->
+        <process name="pushC2TProcessEO4" initiatorRole="customsRole" responderRole="traderRole" agreement="agreementV1.0" mep="oneway" binding="push">
+            <initiatorParties>
+                <initiatorParty name="TAXUDParty"/>
+            </initiatorParties>
+            <responderParties>
+                <responderParty name="EO4"/>
+            </responderParties>
+            <legs>
+                <leg name="c2t_IE3Q02"/>
+            </legs>
+        </process>
+    </businessProcesses>
+    <mpcs>
+        <mpc name="MPC_eu_ics2_c2t" retention_downloaded="3600" retention_undownloaded="3600" retention_sent="3600" delete_message_metadata="true" max_batch_delete="-1" default="true" enabled="true" qualifiedName="urn:fdc:ec.europa.eu:2019:eu_ics2_c2t"/>
+    </mpcs>
+</ns2:configuration>

@@ -22,7 +22,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * <p>
  * Pay attention with using gateway_truststore.jks because it will be overridden by 'uploadTruststore'
  */
+@EnableMethodSecurity
 public class TLSMshTrustStoreExtResourceIT extends StoreExtResourceBaseIT {
+    @Autowired
+    private TLSMshTrustStoreExtResource tlsMshTrustStoreExtResource;
 
     public static final String TEST_ENDPOINT_RESOURCE = "/ext/tlstruststore";
     public static final String TEST_ENDPOINT_DOWNLOAD = TEST_ENDPOINT_RESOURCE + "/download";

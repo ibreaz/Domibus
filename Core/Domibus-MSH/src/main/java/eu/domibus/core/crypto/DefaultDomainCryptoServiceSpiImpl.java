@@ -438,12 +438,18 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
 
     @Override
     public void replaceKeyStore(KeyStoreContentInfoDTO storeContentInfoDTO) {
-        executeWithLock(() ->
+        replaceKeyStoreAndGetIssues(storeContentInfoDTO);
+    }
+
+    @Override
+    public List<ValidationIssueDTO> replaceKeyStoreAndGetIssues(KeyStoreContentInfoDTO storeContentInfoDTO) {
+        List<ValidationIssue> issues = executeWithLock(() ->
                 replaceStore(storeContentInfoDTO.getContent(), storeContentInfoDTO.getFileName(), storeContentInfoDTO.getPassword(),
-                        storeContentInfoDTO.isAllowChangingDiskStoreProps(), DOMIBUS_KEYSTORE_NAME,
+                        storeContentInfoDTO.getKeyPassword(), storeContentInfoDTO.isAllowChangingDiskStoreProps(), DOMIBUS_KEYSTORE_NAME,
                         keystorePersistenceService::getKeyStorePersistenceInfo, this::reloadKeyStore,
                         this::validateKeyStoreCertificateTypes, this::getKeyStore)
         );
+        return coreMapper.validationIssueListToValidationIssueDtoList(issues);
     }
 
     @Override
@@ -625,7 +631,16 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
                                    String storeName, Supplier<KeystorePersistenceInfo> persistenceInfoGetter,
                                    Runnable storeReloader, Function<KeyStore, List<ValidationIssue>> storeValidator,
                                    Supplier<KeyStore> storeGetter) throws CryptoSpiException {
-        KeyStoreContentInfo storeContentInfo = certificateHelper.createStoreContentInfo(storeName, storeFileName, storeContent, storePassword, allowChangingDiskStoreProps);
+        return replaceStore(storeContent, storeFileName, storePassword, null, allowChangingDiskStoreProps, storeName,
+                persistenceInfoGetter, storeReloader, storeValidator, storeGetter);
+    }
+
+    protected List<ValidationIssue> replaceStore(byte[] storeContent, String storeFileName, String storePassword, String keyPassword,
+                                   boolean allowChangingDiskStoreProps,
+                                   String storeName, Supplier<KeystorePersistenceInfo> persistenceInfoGetter,
+                                   Runnable storeReloader, Function<KeyStore, List<ValidationIssue>> storeValidator,
+                                   Supplier<KeyStore> storeGetter) throws CryptoSpiException {
+        KeyStoreContentInfo storeContentInfo = certificateHelper.createKeyStoreContentInfo(storeName, storeFileName, storeContent, storePassword, keyPassword, allowChangingDiskStoreProps);
         KeyStore newStore = certificateService.loadStore(storeContentInfo);
         try {
             KeyStore currentStore = storeGetter.get();

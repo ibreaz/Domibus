@@ -1,11 +1,13 @@
 package eu.domibus.core.rest.validators;
 
 import eu.domibus.api.validators.CustomWhiteListed;
+import eu.domibus.api.validators.MessageIdWhiteListed;
 import eu.domibus.api.validators.SkipWhiteListed;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.web.rest.validators.ObjectWhiteListed;
 import org.apache.commons.lang3.ClassUtils;
 import org.slf4j.Logger;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.util.ReflectionUtils;
 
@@ -33,6 +35,9 @@ public class ObjectBlacklistValidator extends BaseBlacklistValidator<ObjectWhite
     private static final Logger LOG = DomibusLoggerFactory.getLogger(ObjectBlacklistValidator.class);
 
     private static ThreadLocal<String> messageHolder = ThreadLocal.withInitial(() -> ObjectWhiteListed.MESSAGE);
+
+    @Autowired
+    MessageIdParameterValidator messageIdParameterValidator;
 
     @Override
     public String getErrorMessage() {
@@ -94,7 +99,13 @@ public class ObjectBlacklistValidator extends BaseBlacklistValidator<ObjectWhite
                             field.setAccessible(true); //NOSONAR the accessibility level is restored after the validation
                         }
                         Object value = ReflectionUtils.getField(field, obj);
-                        validate(value, ROOT.equals(path) ? field.getName() : path + "->" + field.getName(), field.getAnnotation(CustomWhiteListed.class));
+                        String fieldPath = ROOT.equals(path) ? field.getName() : path + "->" + field.getName();
+                        if (field.getAnnotation(MessageIdWhiteListed.class) != null) {
+                            // not user input: validated against the message id pattern instead of the whitelist
+                            validateMessageId(value, fieldPath);
+                        } else {
+                            validate(value, fieldPath, field.getAnnotation(CustomWhiteListed.class));
+                        }
                         if (inaccessibleField) {
                             field.setAccessible(false); //NOSONAR restore original accessibility level
                         }
@@ -102,6 +113,30 @@ public class ObjectBlacklistValidator extends BaseBlacklistValidator<ObjectWhite
                     field -> (field.getAnnotation(SkipWhiteListed.class) == null)
             );
         }
+    }
+
+    protected void validateMessageId(Object value, String path) {
+        if (value == null) {
+            return;
+        }
+        if (value instanceof String) {
+            if (!messageIdParameterValidator.isValid((String) value)) {
+                messageHolder.set(messageIdParameterValidator.getErrorMessage(path));
+                LOG.debug(messageHolder.get());
+                // the offending characters are not reported: the constraint is a pattern, not a character set
+                throw new DomibusStringValidationException(messageHolder.get(), ValidationResult.invalid(Collections.emptyList()));
+            }
+            return;
+        }
+        if (value instanceof Object[]) {
+            validateMessageId(Arrays.asList((Object[]) value), path);
+            return;
+        }
+        if (value instanceof Iterable<?>) {
+            ((Iterable<?>) value).forEach(el -> validateMessageId(el, path));
+            return;
+        }
+        LOG.trace("Property [{}] is annotated as a message id but is not a String or a collection of Strings; skipping", path);
     }
 
     private boolean isPrimitive(Object obj) {

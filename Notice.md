@@ -70,7 +70,7 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2008 - 2024 FasterXML (http://fasterxml.com/), Tatu Saloranta
 
-***com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.22.1*** 
+***com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.22.2*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
@@ -297,6 +297,13 @@ This product includes dynamically linked software developed by third parties whi
 - File: license/third-party-licenses/BSD-3-Clause.txt
 - Copyright:
   - Copyright (c) 2024 dnsjava.org (https://github.com/dnsjava/dnsjava), Brian Wellington, Ingo Bauersachs
+
+***eu.europa.ec.dynamic-discovery:dynamic-discovery-client:3.4*** 
+- License: LGPL-2.1+
+- Url: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt
+- File: license/third-party-licenses/LGPL-2.1+.txt
+- Copyright:
+  - Copyright (c) 2024
 
 ***eu.europa.ec.edelivery.vault:edelivery-vault-api:2.1*** 
 - License: EUPL-1.2
@@ -672,7 +679,7 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2014 - 2024, Rafael Winterhalter
 
-***net.bytebuddy:byte-buddy:1.18.11-jdk5*** 
+***net.bytebuddy:byte-buddy:1.18.12-jdk5*** 
 - License: Apache-2.0
 - Url: https://www.apache.org/licenses/LICENSE-2.0.txt
 - File: license/third-party-licenses/Apache-2.0.txt
@@ -1088,7 +1095,7 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024, The Legion of the Bouncy Castle Inc.
 
-***org.bouncycastle:bcpkix-jdk18on:1.84*** 
+***org.bouncycastle:bcpkix-jdk18on:1.85*** 
 - License: BCL
 - Url: https://www.bouncycastle.org/licence.html
 - File: license/third-party-licenses/BCL.txt
@@ -1102,7 +1109,7 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024, The Legion of the Bouncy Castle Inc.
 
-***org.bouncycastle:bcprov-jdk18on:1.84*** 
+***org.bouncycastle:bcprov-jdk18on:1.85*** 
 - License: BCL
 - Url: https://www.bouncycastle.org/licence.html
 - File: license/third-party-licenses/BCL.txt
@@ -1116,7 +1123,7 @@ This product includes dynamically linked software developed by third parties whi
 - Copyright:
   - Copyright (c) 2024, The Legion of the Bouncy Castle Inc.
 
-***org.bouncycastle:bcutil-jdk18on:1.84*** 
+***org.bouncycastle:bcutil-jdk18on:1.85*** 
 - License: BCL
 - Url: https://www.bouncycastle.org/licence.html
 - File: license/third-party-licenses/BCL.txt

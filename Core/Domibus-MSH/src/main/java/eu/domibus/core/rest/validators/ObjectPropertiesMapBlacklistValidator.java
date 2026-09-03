@@ -8,7 +8,9 @@ import org.slf4j.Logger;
 import org.springframework.stereotype.Component;
 
 import java.lang.reflect.Field;
+import java.util.Collections;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Custom validator that checks that all Strings in the map do not contain any char from the blacklist
@@ -28,8 +30,12 @@ public class ObjectPropertiesMapBlacklistValidator extends BaseBlacklistValidato
 
     private ItemsBlacklistValidator listValidator;
 
-    public ObjectPropertiesMapBlacklistValidator(ItemsBlacklistValidator listValidator) {
+    private MessageIdParameterValidator messageIdParameterValidator;
+
+    public ObjectPropertiesMapBlacklistValidator(ItemsBlacklistValidator listValidator,
+                                                 MessageIdParameterValidator messageIdParameterValidator) {
         this.listValidator = listValidator;
+        this.messageIdParameterValidator = messageIdParameterValidator;
     }
 
     @Override
@@ -52,6 +58,15 @@ public class ObjectPropertiesMapBlacklistValidator extends BaseBlacklistValidato
         }
 
         for (Map.Entry<String, String[]> pair : valuesMap.entrySet()) {
+            if (value.isMessageIdParameter(pair.getKey())) {
+                // not user input: validated against the message id pattern instead of the whitelist
+                ValidationResult messageIdResult = validateMessageIdParameter(pair.getKey(), pair.getValue());
+                if (messageIdResult.isInvalid()) {
+                    return messageIdResult;
+                }
+                continue;
+            }
+
             CustomWhiteListed whitelistAnnotation = null;
             Class parameterType = value.getParameterType();
             if (parameterType != null) {
@@ -85,10 +100,39 @@ public class ObjectPropertiesMapBlacklistValidator extends BaseBlacklistValidato
         return ValidationResult.valid();
     }
 
+    protected ValidationResult validateMessageIdParameter(String parameterName, String[] values) {
+        if (values == null) {
+            return ValidationResult.valid();
+        }
+        for (String messageId : values) {
+            if (!messageIdParameterValidator.isValid(messageId)) {
+                messageHolder.set(messageIdParameterValidator.getErrorMessage(parameterName));
+                LOG.debug(messageHolder.get());
+                // the offending characters are not reported: the constraint is a pattern, not a character set
+                return ValidationResult.invalid(Collections.emptyList());
+            }
+        }
+        return ValidationResult.valid();
+    }
+
     public static class Parameter {
         private Map<String, String[]> values;
         private Class parameterType;
         private CustomWhiteListed parameterAnnotation;
+        // names of the query parameters annotated with MessageIdWhiteListed
+        private Set<String> messageIdParameters = Collections.emptySet();
+
+        public Set<String> getMessageIdParameters() {
+            return messageIdParameters;
+        }
+
+        public void setMessageIdParameters(Set<String> messageIdParameters) {
+            this.messageIdParameters = messageIdParameters == null ? Collections.emptySet() : messageIdParameters;
+        }
+
+        public boolean isMessageIdParameter(String parameterName) {
+            return messageIdParameters.contains(parameterName);
+        }
 
         public Class getParameterType() {
             return parameterType;
@@ -115,9 +159,15 @@ public class ObjectPropertiesMapBlacklistValidator extends BaseBlacklistValidato
         }
 
         public Parameter(Map<String, String[]> values, Class parameterType, CustomWhiteListed parameterAnnotation) {
+            this(values, parameterType, parameterAnnotation, Collections.emptySet());
+        }
+
+        public Parameter(Map<String, String[]> values, Class parameterType, CustomWhiteListed parameterAnnotation,
+                         Set<String> messageIdParameters) {
             this.values = values;
             this.parameterType = parameterType;
             this.parameterAnnotation = parameterAnnotation;
+            setMessageIdParameters(messageIdParameters);
         }
     }
 }

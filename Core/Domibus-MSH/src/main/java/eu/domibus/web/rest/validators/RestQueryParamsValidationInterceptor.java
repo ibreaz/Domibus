@@ -1,16 +1,19 @@
 package eu.domibus.web.rest.validators;
 
 import eu.domibus.api.validators.CustomWhiteListed;
+import eu.domibus.api.validators.MessageIdWhiteListed;
 import eu.domibus.api.validators.SkipWhiteListed;
 import eu.domibus.core.rest.validators.ObjectPropertiesMapBlacklistValidator;
 import eu.domibus.core.rest.validators.QueryParamLengthValidator;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.ArrayUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.MethodParameter;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
@@ -19,9 +22,13 @@ import jakarta.annotation.PostConstruct;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.ValidationException;
+import java.lang.reflect.Field;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -86,7 +93,8 @@ public class RestQueryParamsValidationInterceptor implements HandlerInterceptor 
             ParameterInfo paramInfo = extractMethodParameterInfo(method);
             //François Gautier 31-08-21 If you add another validator, think to refactor use the autowire of an interface as list (warning: the order matters)
             queryParamLengthValidator.validate(queryParams);
-            blacklistValidator.validateWithEmptyWhitelist(new ObjectPropertiesMapBlacklistValidator.Parameter(queryParams, paramInfo.getParameterType(), paramInfo.getParameterAnnotation()));
+            blacklistValidator.validateWithEmptyWhitelist(new ObjectPropertiesMapBlacklistValidator.Parameter(queryParams,
+                    paramInfo.getParameterType(), paramInfo.getParameterAnnotation(), paramInfo.getMessageIdParameters()));
             LOG.debug("Query params:[{}] validated successfully", queryParams);
             return true;
         } catch (ValidationException ex) {
@@ -119,9 +127,53 @@ public class RestQueryParamsValidationInterceptor implements HandlerInterceptor 
                     LOG.trace("Method [{}] has [{}] request parameters instead of maximum one so blacklist validation will not have type information!",
                             method.getMethod().getName(), parameters.size());
                 }
+                res.setMessageIdParameters(extractMessageIdParameters(parameters, parameterType));
             }
         }
         return res;
+    }
+
+    /**
+     * Collects the names of the query parameters that carry the message identifier semantics, so that they can be
+     * validated against the message id pattern instead of the user input whitelist. They are read both from the
+     * method parameters themselves and, for the filter methods that take a single request object, from the fields of
+     * that object. Unlike the type information above, this works for methods with any number of parameters.
+     */
+    protected Set<String> extractMessageIdParameters(List<MethodParameter> parameters, Class parameterType) {
+        Set<String> result = new HashSet<>();
+
+        parameters.stream()
+                .filter(param -> param.getParameterAnnotation(MessageIdWhiteListed.class) != null)
+                .map(this::getRequestParameterName)
+                .filter(StringUtils::isNotBlank)
+                .forEach(result::add);
+
+        if (parameterType != null) {
+            Arrays.stream(parameterType.getDeclaredFields())
+                    .filter(field -> field.getAnnotation(MessageIdWhiteListed.class) != null)
+                    .map(Field::getName)
+                    .forEach(result::add);
+        }
+
+        LOG.trace("Message id query parameters: [{}]", result);
+        return result;
+    }
+
+    /**
+     * The name a query parameter is bound to: taken from the RequestParam annotation when declared there, since the
+     * compiled parameter name is only available when the code is compiled with the -parameters flag.
+     */
+    protected String getRequestParameterName(MethodParameter parameter) {
+        RequestParam requestParam = parameter.getParameterAnnotation(RequestParam.class);
+        if (requestParam != null) {
+            if (StringUtils.isNotBlank(requestParam.value())) {
+                return requestParam.value();
+            }
+            if (StringUtils.isNotBlank(requestParam.name())) {
+                return requestParam.name();
+            }
+        }
+        return parameter.getParameterName();
     }
 
     private List<MethodParameter> getMethodParameters(HandlerMethod method) {
@@ -132,6 +184,16 @@ public class RestQueryParamsValidationInterceptor implements HandlerInterceptor 
     }
 
     class ParameterInfo {
+        Set<String> messageIdParameters = Collections.emptySet();
+
+        public Set<String> getMessageIdParameters() {
+            return messageIdParameters;
+        }
+
+        public void setMessageIdParameters(Set<String> messageIdParameters) {
+            this.messageIdParameters = messageIdParameters == null ? Collections.emptySet() : messageIdParameters;
+        }
+
         public Class getParameterType() {
             return parameterType;
         }

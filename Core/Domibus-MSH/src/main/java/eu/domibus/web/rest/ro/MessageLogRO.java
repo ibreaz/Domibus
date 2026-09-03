@@ -1,6 +1,7 @@
 package eu.domibus.web.rest.ro;
 
 import eu.domibus.api.model.*;
+import eu.domibus.api.validators.MessageIdWhiteListed;
 
 import java.io.Serializable;
 import java.util.Date;
@@ -11,6 +12,7 @@ import java.util.Date;
  */
 public class MessageLogRO implements Serializable {
 
+    @MessageIdWhiteListed
     private String messageId;
 
     private String conversationId;

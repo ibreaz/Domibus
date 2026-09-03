@@ -5,17 +5,34 @@
 stages:
   - prepare
   - build
+  - security-scanning
+
+include:
+  - template: Jobs/SAST.gitlab-ci.yml
+  - template: Jobs/Dependency-Scanning.gitlab-ci.yml
+  - template: Jobs/Secret-Detection.gitlab-ci.yml
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Global Variables
 # ─────────────────────────────────────────────────────────────────────────────
 variables:
-  # Clone the repository into the 'domibus/' subdirectory (mirrors Bamboo
-  # "checkout to folder"). Requires GitLab Runner >= 11.10.
-  GIT_CLONE_PATH: "$CI_BUILDS_DIR/5.2.2-JEE-10/0_Domibus/$CI_PIPELINE_ID"
+  DS_JAVA_VERSION: "21"
 
-  # fetch + full git-clean gives a clean working directory before every build,
-  # which mirrors Bamboo's "Clean working directory after each build" option.
+  # Use branch/scheduled pipelines, not MR-specific security pipelines.
+  AST_ENABLE_MR_PIPELINES: "false"
+
+  # Keep security analyzers out of normal push and manual build pipelines.
+  # Security-only pipelines override these defaults in workflow:rules below.
+  SAST_DISABLED: "true"
+  DEPENDENCY_SCANNING_DISABLED: "true"
+  SECRET_DETECTION_DISABLED: "true"
+
+  # Find nested POM and Angular dependency files.
+  DS_MAX_DEPTH: "-1"
+
+  # Let GitLab Runner select its concurrency-safe checkout directory. Security
+  # analyzers run in parallel and must not share a pipeline-level Git worktree.
+  # fetch + full git-clean gives each runner-managed worktree a clean state.
   GIT_STRATEGY: fetch
   GIT_CLEAN_FLAGS: "-ffdx"
 
@@ -43,6 +60,22 @@ variables:
   FORCE_RELEASE_ARTEFACTS: ""
   MAIN_BRANCH_RELEASE_ARTEFACTS: "bugfix/5.2.2-JEE-10"
 
+
+sast:
+  stage: security-scanning
+  tags:
+    - cq-sans-dind
+
+dependency_scanning:
+  stage: security-scanning
+  tags:
+    - cq-sans-dind
+
+.secret-analyzer:
+  stage: security-scanning
+  tags:
+    - cq-sans-dind
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Workflow Rules
 #
@@ -54,8 +87,19 @@ variables:
 workflow:
   name: "Domibus 5.2.2 JEE 10 / 0. Domibus / $CI_COMMIT_BRANCH"
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "push"'
+    # Enable security-only pipelines started by the nightly schedule or manually.
+    - if: '$SECURITY_SCAN_ONLY == "true" && ($CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "web")'
+      variables:
+        SAST_DISABLED: "false"
+        DEPENDENCY_SCANNING_DISABLED: "false"
+        SECRET_DETECTION_DISABLED: "false"
+
+    # Prevent an unmarked schedule from running the full Maven build.
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
+      when: never
+
+    # Normal push and manual pipelines continue to run the Maven build.
+    - if: '$CI_PIPELINE_SOURCE == "push"'
     - if: '$CI_PIPELINE_SOURCE == "web"'
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -70,6 +114,12 @@ workflow:
 # ─────────────────────────────────────────────────────────────────────────────
 export-maven-goal:
   stage: prepare
+
+  rules:
+    - if: '$SECURITY_SCAN_ONLY == "true"'
+      when: never
+    - when: on_success
+
   tags:
     - java
     - docker
@@ -111,6 +161,12 @@ export-maven-goal:
 # ─────────────────────────────────────────────────────────────────────────────
 maven-build:
   stage: build
+
+  rules:
+    - if: '$SECURITY_SCAN_ONLY == "true"'
+      when: never
+    - when: on_success
+
   tags:
     - java
     - docker

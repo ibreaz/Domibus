@@ -42,7 +42,6 @@ public class DomibusCookieClearingLogoutHandlerTest {
     private Authentication authentication;
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void removesCookiesNotHavingTheirPathsEndingWithForwardSlashInAdditionToTheOnesEndingWithIt() {
         givenCookieClearingLogoutHandler(SESSION_COOKIE_NAME, CSRF_COOKIE_NAME);
         givenContextPath();

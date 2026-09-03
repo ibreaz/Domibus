@@ -119,6 +119,7 @@ public class RetryDefaultServiceTest {
         when(updateRetryLoggingService.failIfExpired(userMessage, userMessageLog, legConfiguration)).thenReturn(true);
         when(userMessageLogDao.findByEntityId(messageEntityId)).thenReturn(userMessageLog);
         when(userMessageLog.getProcessingType()).thenReturn(processingType);
+        // the leg is now resolved in one step from the user message and its processing type
         when(pModeProvider.getLegConfiguration(userMessage, MSHRole.SENDING, processingType)).thenReturn(legConfiguration);
         when(userMessageLog.getScheduled()).thenReturn(null);
 

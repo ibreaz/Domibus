@@ -4,7 +4,6 @@ import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.property.DomibusPropertyException;
 import eu.domibus.api.property.DomibusPropertyMetadata;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -44,17 +43,18 @@ public class PropertyProviderHelperTest {
     private Domain domain = new Domain("domain1", "Domain 1");
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void filterPropertiesName(@Mock PropertySource propertySource,
             @Mock Predicate<String> predicate) {
         MutablePropertySources propertySources = new MutablePropertySources();
         propertySources.addFirst(propertySource);
         when(environment.getPropertySources()).thenReturn(propertySources);
 
-        propertyProviderHelper.filterPropertyNames(predicate);
-        verify(propertyProviderHelper).filterPropertySource(predicate, propertySource);
+        PropertyProviderHelper spyHelper = spy(propertyProviderHelper);
 
-        verify(propertyProviderHelper).filterPropertySource(any(Predicate.class), any(PropertySource.class));
+        spyHelper.filterPropertyNames(predicate);
+        verify(spyHelper).filterPropertySource(predicate, propertySource);
+
+        verify(spyHelper).filterPropertySource(any(Predicate.class), any(PropertySource.class));
     }
 
     @Test

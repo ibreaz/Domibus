@@ -8,15 +8,16 @@ import eu.domibus.core.property.listeners.ConcurrencyChangeListener;
 import eu.domibus.core.property.listeners.CronExpressionChangeListener;
 import eu.domibus.plugin.property.PluginPropertyChangeListener;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -27,14 +28,7 @@ import static org.mockito.Mockito.*;
 @Disabled("EDELIVERY-6896")
 public class PropertyChangeNotifierImplTest {
 
-    @InjectMocks
     PropertyChangeNotifierImpl domibusPropertyChangeNotifier;
-
-    @Mock
-    List<DomibusPropertyChangeListener> propertyChangeListeners;
-
-    @Mock
-    List<PluginPropertyChangeListener> pluginPropertyChangeListeners;
 
     @Mock
     SignalService signalService;
@@ -47,6 +41,12 @@ public class PropertyChangeNotifierImplTest {
 
     @Mock
     CronExpressionChangeListener cronExpressionChangeListener;
+
+    @BeforeEach
+    public void setUp() {
+        // built explicitly: the constructor copies both lists with addAll, which mocked Lists cannot satisfy
+        domibusPropertyChangeNotifier = new PropertyChangeNotifierImpl(new ArrayList<>(), new ArrayList<>(), signalService);
+    }
 
     @Test
     public void signalPropertyValueChanged() {
@@ -73,7 +73,6 @@ public class PropertyChangeNotifierImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void signalPropertyValueChanged_error() {
         String domainCode = "domain1";
         String propertyName = "prop1";
@@ -83,18 +82,17 @@ public class PropertyChangeNotifierImplTest {
         domibusPropertyChangeNotifier.allPropertyChangeListeners = Arrays.asList(blacklistChangeListener);
 
         when(blacklistChangeListener.handlesProperty(propertyName)).thenReturn(true);
+        // a failing listener aborts the notification before the cluster is signalled
+        doThrow(new IllegalStateException("listener failed"))
+                .when(blacklistChangeListener).propertyValueChanged(domainCode, propertyName, propertyValue);
 
-//        when(blacklistChangeListener.propertyValueChanged(domainCode, propertyName, propertyValue)).thenThrow(new Exception(""));
+        Assertions.assertThrows(DomibusPropertyException.class,
+                () -> domibusPropertyChangeNotifier.signalPropertyValueChanged(domainCode, propertyName, propertyValue, broadcast));
 
-        Assertions.assertThrows(DomibusPropertyException. class,
-                () -> domibusPropertyChangeNotifier.signalPropertyValueChanged(domainCode, propertyName, propertyValue, broadcast))
-        ;
-        Assertions.fail();
         verify(signalService, never()).signalDomibusPropertyChange(domainCode, propertyName, propertyValue);
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void signalPropertyValueChanged_error2() {
         String domainCode = "domain1";
         String propertyName = "prop1";
@@ -104,13 +102,13 @@ public class PropertyChangeNotifierImplTest {
         domibusPropertyChangeNotifier.allPropertyChangeListeners = Arrays.asList(blacklistChangeListener);
 
         when(blacklistChangeListener.handlesProperty(propertyName)).thenReturn(true);
+        // a failing cluster broadcast is wrapped into a DomibusPropertyException
+        doThrow(new IllegalStateException("broadcast failed"))
+                .when(signalService).signalDomibusPropertyChange(domainCode, propertyName, propertyValue);
 
-//        when(signalService.signalDomibusPropertyChange(domainCode, propertyName, propertyValue)).thenThrow(new Exception(""));
+        Assertions.assertThrows(DomibusPropertyException.class,
+                () -> domibusPropertyChangeNotifier.signalPropertyValueChanged(domainCode, propertyName, propertyValue, broadcast));
 
-        Assertions.assertThrows(DomibusPropertyException. class,
-                () -> domibusPropertyChangeNotifier.signalPropertyValueChanged(domainCode, propertyName, propertyValue, broadcast))
-        ;
-        Assertions.fail();
         verify(blacklistChangeListener).handlesProperty(propertyName);
     }
 }

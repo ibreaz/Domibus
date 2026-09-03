@@ -1,12 +1,10 @@
 package eu.domibus.core.property;
 
-import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.property.DomibusPropertyException;
 import eu.domibus.ext.exceptions.DomibusPropertyExtException;
 import eu.domibus.plugin.property.PluginPropertyChangeListener;
 
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -15,12 +13,12 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16641")
 public class PluginPropertyChangeListenerAdapterTest {
 
     @InjectMocks
@@ -30,7 +28,8 @@ public class PluginPropertyChangeListenerAdapterTest {
     PluginPropertyChangeListener pluginPropertyChangeListener;
 
     @Test
-    public void handlesProperty(@Mock String propertyName) {
+    public void handlesProperty() {
+        String propertyName = "domibus.property.name";
         Boolean handles = true;
         when(pluginPropertyChangeListener.handlesProperty(propertyName)).thenReturn(handles);
 
@@ -40,25 +39,27 @@ public class PluginPropertyChangeListenerAdapterTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    public void propertyValueChanged_error(@Mock String domainCode, @Mock String propertyName,
-            @Mock String propertyValue) {
+    public void propertyValueChanged_error() {
+        String domainCode = "domain1";
+        String propertyName = "domibus.property.name";
+        String propertyValue = "value";
         String errorMessage = "errorMessage";
-        DomibusCoreException cause = new DomibusCoreException("test");
-        DomibusPropertyException exception = new DomibusPropertyException(errorMessage, cause);
-//        when(pluginPropertyChangeListener.propertyValueChanged(domainCode, propertyName, propertyValue)).thenThrow(exception);
+        // the adapter wraps the plugin exception into a core DomibusPropertyException
+        DomibusPropertyExtException cause = new DomibusPropertyExtException(errorMessage);
+        doThrow(cause).when(pluginPropertyChangeListener).propertyValueChanged(domainCode, propertyName, propertyValue);
 
-        try {
-            pluginPropertyChangeListenerAdapter.propertyValueChanged(domainCode, propertyName, propertyValue);
-            Assertions.fail();
-        } catch (DomibusPropertyException ex) {
-            Assertions.assertEquals(ex.getCause(), cause);
-            Assertions.assertTrue(ex.getMessage().contains(errorMessage));
-        }
+        DomibusPropertyException ex = Assertions.assertThrows(DomibusPropertyException.class,
+                () -> pluginPropertyChangeListenerAdapter.propertyValueChanged(domainCode, propertyName, propertyValue));
+
+        Assertions.assertEquals(cause, ex.getCause());
+        Assertions.assertTrue(ex.getMessage().contains(errorMessage));
     }
 
     @Test
-    public void propertyValueChanged_ok(@Mock String domainCode, @Mock String propertyName, @Mock String propertyValue) {
+    public void propertyValueChanged_ok() {
+        String domainCode = "domain1";
+        String propertyName = "domibus.property.name";
+        String propertyValue = "value";
         pluginPropertyChangeListenerAdapter.propertyValueChanged(domainCode, propertyName, propertyValue);
         verify(pluginPropertyChangeListener).propertyValueChanged(domainCode, propertyName, propertyValue);
 

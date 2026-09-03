@@ -31,7 +31,6 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.neethi.Policy;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -218,7 +217,6 @@ public class AbstractUserMessageSenderTest {
 
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testSendMessage_DispatchError_Exception(final @Mock Messaging messaging,
             @Mock final UserMessage userMessage,
             @Mock final UserMessageLog userMessageLog,
@@ -237,23 +235,25 @@ public class AbstractUserMessageSenderTest {
         String finalRecipient = "0151:123";
         String receiverURL = "http://localhost";
         when(userMessage.getMessageId()).thenReturn(messageId);
-        when(abstractUserMessageSender.getLog()).thenReturn(DomibusLoggerFactory.getLogger(AbstractUserMessageSenderTest.class));
+        UserMessageSender spySender = spy(abstractUserMessageSender);
+        doReturn(DomibusLoggerFactory.getLogger(AbstractUserMessageSenderTest.class)).when(spySender).getLog();
         when(pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH, null, null)).thenReturn(messageExchangeConfiguration);
         when(pModeProvider.getLegConfigurationByName("pushTestLeg")).thenReturn(legConfiguration);
         when(pModeProvider.getPartyByName("blue_gw")).thenReturn(senderParty);
         when(pModeProvider.getPartyByName("red_gw")).thenReturn(receiverParty);
         when(receiverParty.getName()).thenReturn(receiverName);
         when(senderParty.getName()).thenReturn(senderName);
-        when(abstractUserMessageSender.createSOAPMessage(userMessage, legConfiguration)).thenReturn(soapMessage);
+        doReturn(soapMessage).when(spySender).createSOAPMessage(userMessage, legConfiguration);
         when(userMessageSoapEnvelopeSpiDelegate.beforeSigningAndEncryption(soapMessage)).thenReturn(soapMessage);
         when(userMessageServiceHelper.getFinalRecipientValue(userMessage)).thenReturn(finalRecipient);
         when(pModeService.getReceiverPartyEndpoint(receiverParty.getName(), receiverParty.getEndpoint(), finalRecipient, null)).thenReturn(receiverURL);
         when(mshDispatcher.dispatch(soapMessage, receiverURL, false, securityProfileConfiguration, legConfiguration, pModeKey)).thenThrow(new OutOfMemoryError(attemptError));
 
         //tested method
-        abstractUserMessageSender.sendMessage(userMessage, userMessageLog);
-        ReliabilityDTO checkResultActual;
-        verify(reliabilityService).handleReliability(checkResultActual = any());
-        Assertions.assertEquals(reliabilityCheckSuccessful, checkResultActual.getReliabilityCheck());
+        spySender.sendMessage(userMessage, userMessageLog);
+
+        ArgumentCaptor<ReliabilityDTO> reliabilityCaptor = ArgumentCaptor.forClass(ReliabilityDTO.class);
+        verify(reliabilityService).handleReliability(reliabilityCaptor.capture());
+        Assertions.assertEquals(reliabilityCheckSuccessful, reliabilityCaptor.getValue().getReliabilityCheck());
     }
 }

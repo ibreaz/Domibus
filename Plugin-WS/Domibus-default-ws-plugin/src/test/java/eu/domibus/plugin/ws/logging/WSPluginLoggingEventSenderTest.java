@@ -33,32 +33,22 @@ public class WSPluginLoggingEventSenderTest {
     WSPluginLoggingEventSender wsPluginLoggingEventSender;
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void test_getLogMessage_StripHeadersPayload(final @Mock LogEvent logEvent) {
 
-        when(wsPluginLoggingEventSender.isCxfLoggingInfoEnabled()).thenReturn(true);
-
-        when(wsPluginLoggingEventSender.checkIfStripPayloadPossible()).thenReturn(true);
+        WSPluginLoggingEventSender spySender = spy(wsPluginLoggingEventSender);
+        doReturn(true).when(spySender).isCxfLoggingInfoEnabled();
+        doReturn(true).when(spySender).checkIfStripPayloadPossible();
 
         //tested method
-        wsPluginLoggingEventSender.getLogMessage(logEvent);
+        spySender.getLogMessage(logEvent);
 //        verify(wsPluginLoggingEventHelper).stripHeaders(any(class));
 //        verify(wsPluginLoggingEventHelper).stripPayload(any(class));
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void test_checkIfApacheCxfLoggingInfoEnabled(final @Mock Logger logger) {
-        try (MockedStatic mockStaticLoggerFactory = mockStatic(LoggerFactory.class)) {
-//            mockStaticLoggerFactory.when(() -> LoggerFactory.getLogger(nullable(java.lang.String.class))).thenAnswer(invocation -> logger);
-//            mockStaticLoggerFactory.when(() -> LoggerFactory.getProvider()).thenCallRealMethod();
-//            mockStaticLoggerFactory.when(() -> LoggerFactory.getILoggerFactory()).thenCallRealMethod();
-//            mockStaticLoggerFactory.when(() -> LoggerFactory.getLogger(nullable(java.lang.Class.class))).thenCallRealMethod();
-//            mockStaticLoggerFactory.when(() -> LoggerFactory.failedBinding(nullable(java.lang.Throwable.class))).thenCallRealMethod();
-//            mockStaticLoggerFactory.when(() -> LoggerFactory.findPossibleStaticLoggerBinderPathSet()).thenCallRealMethod();
-//            mockStaticLoggerFactory.when(() -> LoggerFactory.loadExplicitlySpecified(nullable(java.lang.ClassLoader.class))).thenCallRealMethod();
-//            mockStaticLoggerFactory.when(() -> LoggerFactory.reset()).thenCallRealMethod();
-//            mockStaticLoggerFactory.when(() -> LoggerFactory.findServiceProviders()).thenCallRealMethod();
+        try (MockedStatic<LoggerFactory> mockStaticLoggerFactory = mockStatic(LoggerFactory.class)) {
+            mockStaticLoggerFactory.when(() -> LoggerFactory.getLogger(nullable(String.class))).thenReturn(logger);
             when(logger.isInfoEnabled()).thenReturn(true);
 
             //tested method

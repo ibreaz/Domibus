@@ -10,11 +10,14 @@ import eu.domibus.plugin.fs.ebms3.UserMessage;
 import eu.domibus.plugin.fs.exception.FSSetUpException;
 import eu.domibus.plugin.fs.property.FSPluginProperties;
 import org.apache.commons.io.IOUtils;
+import org.apache.commons.vfs2.FileContent;
+import org.apache.commons.vfs2.FileName;
 import org.apache.commons.vfs2.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -41,6 +44,7 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 public class FSSendMessagesServiceTest {
 
+    @Spy
     @InjectMocks
     private FSSendMessagesService instance;
 
@@ -128,28 +132,30 @@ public class FSSendMessagesServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void test_SendMessages_Root_Domain1() {
         final String domain0 = FSSendMessagesService.DEFAULT_DOMAIN;
         when(fsDomainService.getFSPluginDomain()).thenReturn(domain0);
         BooleanSupplier shouldStop = () -> false;
+        // the per-domain overload is what this test asserts is reached
+        doNothing().when(instance).sendMessages(domain0, shouldStop);
 
         //tested method
         instance.sendMessages(shouldStop);
-        verify(fsAuthenticationService).authenticateForDomain(anyString());
 
+        verify(instance).sendMessages(shouldStop);
+        verify(instance).sendMessagesSafely(domain0, shouldStop);
         verify(instance).sendMessages(domain0, shouldStop);
-
-        verifyNoMoreInteractions(fsAuthenticationService, instance);
+        verify(instance).clearObservedFiles(domain0);
+        verifyNoMoreInteractions(instance);
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testSendMessages_RootDomain_NoMultitenancy() throws FileSystemException, FSSetUpException {
         final String domain = null;
         when(fsFilesManager.setUpFileSystem(domain)).thenReturn(rootDir);
         when(fsFilesManager.getEnsureChildFolder(rootDir, FSFilesManager.OUTGOING_FOLDER)).thenReturn(outgoingFolder);
-        when(instance.canReadFileSafely(any(FileObject.class), anyString())).thenReturn(true);
+        when(fsFilesManager.findAllDescendantFiles(outgoingFolder)).thenReturn(new FileObject[]{contentFile});
+        doReturn(true).when(instance).canReadFileSafely(any(FileObject.class), nullable(String.class));
 
         //tested method
         instance.sendMessages(() -> false);
@@ -162,12 +168,12 @@ public class FSSendMessagesServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void test_SendMessages_RootDomain_Multitenancy() throws FileSystemException, FSSetUpException {
         final String domainDefault = FSSendMessagesService.DEFAULT_DOMAIN;
         when(fsFilesManager.setUpFileSystem(domainDefault)).thenReturn(rootDir);
         when(fsFilesManager.getEnsureChildFolder(rootDir, FSFilesManager.OUTGOING_FOLDER)).thenReturn(outgoingFolder);
-        when(instance.canReadFileSafely(any(FileObject.class), anyString())).thenReturn(true);
+        when(fsFilesManager.findAllDescendantFiles(outgoingFolder)).thenReturn(new FileObject[]{contentFile});
+        doReturn(true).when(instance).canReadFileSafely(any(FileObject.class), nullable(String.class));
 
         //tested method
         instance.sendMessages(domainDefault, () -> false);
@@ -180,12 +186,12 @@ public class FSSendMessagesServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testSendMessages_Domain1() throws MessagingProcessingException, FileSystemException {
         final String domain1 = "DOMAIN1";
         when(fsFilesManager.setUpFileSystem(domain1)).thenReturn(rootDir);
         when(fsFilesManager.getEnsureChildFolder(rootDir, FSFilesManager.OUTGOING_FOLDER)).thenReturn(outgoingFolder);
-        when(instance.canReadFileSafely(any(FileObject.class), anyString())).thenReturn(true);
+        when(fsFilesManager.findAllDescendantFiles(outgoingFolder)).thenReturn(new FileObject[]{contentFile});
+        doReturn(true).when(instance).canReadFileSafely(any(FileObject.class), nullable(String.class));
 
         instance.sendMessages(domain1, () -> false);
 
@@ -196,7 +202,6 @@ public class FSSendMessagesServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testSendMessages_Domain1_BadConfiguration() throws FileSystemException, FSSetUpException {
         final String domain1 = "DOMAIN1";
         when(fsFilesManager.setUpFileSystem("DOMAIN1")).thenThrow(new FSSetUpException("Test-forced exception"));
@@ -207,12 +212,11 @@ public class FSSendMessagesServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testCanReadFileSafely() {
         String domain = "domain1";
-        when(instance.checkSizeChangedRecently(contentFile, domain)).thenReturn(false);
-        when(instance.checkTimestampChangedRecently(contentFile, domain)).thenReturn(false);
-        when(instance.checkHasWriteLock(contentFile)).thenReturn(false);
+        doReturn(false).when(instance).checkSizeChangedRecently(contentFile, domain);
+        doReturn(false).when(instance).checkTimestampChangedRecently(contentFile, domain);
+        doReturn(false).when(instance).checkHasWriteLock(contentFile);
 
         //tested method
         boolean actualRes = instance.canReadFileSafely(contentFile, domain);
@@ -221,11 +225,10 @@ public class FSSendMessagesServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testCanReadFileSafelyFalse() {
         String domain = "domain1";
-        when(instance.checkSizeChangedRecently(contentFile, domain)).thenReturn(false);
-        when(instance.checkTimestampChangedRecently(contentFile, domain)).thenReturn(true);
+        doReturn(false).when(instance).checkSizeChangedRecently(contentFile, domain);
+        doReturn(true).when(instance).checkTimestampChangedRecently(contentFile, domain);
 
         //tested method
         boolean actualRes = instance.canReadFileSafely(contentFile, domain);
@@ -234,9 +237,17 @@ public class FSSendMessagesServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testCheckSizeChangedRecently_RecentFile_SameSize(final @Mock FileObject contentFile2) throws FileSystemException {
         final String domain = "default";
+        // a zero delay disables the check entirely
+        when(fsPluginProperties.getSendDelay(domain)).thenReturn(3000);
+        FileName mockedFileName = mock(FileName.class);
+        when(mockedFileName.getPath()).thenReturn("ram:///FSSendMessagesServiceTest/OUT/content.xml2");
+        when(contentFile2.getName()).thenReturn(mockedFileName);
+        FileContent mockedContent = mock(FileContent.class);
+        lenient().when(mockedContent.getSize()).thenReturn(1234L);
+        lenient().when(mockedContent.getLastModifiedTime()).thenReturn(new Date().getTime());
+        when(contentFile2.getContent()).thenReturn(mockedContent);
         final String fileName = "ram:///FSSendMessagesServiceTest/OUT/content.xml2";
         long fileSize = 1234;
         long currentTime = new Date().getTime();
@@ -249,7 +260,6 @@ public class FSSendMessagesServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testCheckSizeChangedRecently_OldFile_SameSize(final @Mock FileObject contentFile2) throws FileSystemException {
         final String domain = "default";
         final String fileName = "ram:///FSSendMessagesServiceTest/OUT/content.xml2";
@@ -264,10 +274,17 @@ public class FSSendMessagesServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testCheckTimestampChangedRecently_RecentFile(final @Mock FileObject contentFile2) throws FileSystemException {
         final String domain = "default";
-
+        // a zero delay disables the check entirely
+        when(fsPluginProperties.getSendDelay(domain)).thenReturn(3000);
+        FileName mockedFileName = mock(FileName.class);
+        when(mockedFileName.getPath()).thenReturn("ram:///FSSendMessagesServiceTest/OUT/content.xml2");
+        when(contentFile2.getName()).thenReturn(mockedFileName);
+        FileContent mockedContent = mock(FileContent.class);
+        lenient().when(mockedContent.getSize()).thenReturn(1234L);
+        lenient().when(mockedContent.getLastModifiedTime()).thenReturn(new Date().getTime());
+        when(contentFile2.getContent()).thenReturn(mockedContent);
 
         //tested method
         boolean actualRes = instance.checkTimestampChangedRecently(contentFile2, domain);
@@ -314,7 +331,6 @@ public class FSSendMessagesServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void isLocked() {
         List<String> lockedFileNames = Arrays.asList("file1.pdf", "file2.pdf");
         Optional<String> existingFileName = Optional.of("file1.pdf");

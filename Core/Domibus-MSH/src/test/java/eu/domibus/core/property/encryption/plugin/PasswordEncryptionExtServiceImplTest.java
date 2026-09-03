@@ -8,7 +8,6 @@ import eu.domibus.api.property.encryption.PasswordEncryptionService;
 import eu.domibus.core.converter.DomibusCoreMapper;
 import eu.domibus.core.property.encryption.PasswordEncryptionContextFactory;
 import eu.domibus.ext.services.PluginPasswordEncryptionContext;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -16,6 +15,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+
+import java.io.File;
 
 import static eu.domibus.ext.domain.DomainDTO.DEFAULT_DOMAIN;
 import static org.mockito.Mockito.*;
@@ -44,14 +45,13 @@ public class PasswordEncryptionExtServiceImplTest {
     protected DomibusCoreMapper coreMapper;
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void encryptPasswordsInFilePositive(@Mock PluginPasswordEncryptionContext pluginPasswordEncryptionContext,
             @Mock Domain domain,
             @Mock PasswordEncryptionContext passwordEncryptionContext) {
 
         when(pluginPasswordEncryptionContext.isEncryptionActive()).thenReturn(true);
 
-//        when(pluginPasswordEncryptionContext.getConfigurationFile()).thenReturn("conf.properties");
+        when(pluginPasswordEncryptionContext.getConfigurationFile()).thenReturn(new File("conf.properties"));
 
         when(coreMapper.domainDTOToDomain(pluginPasswordEncryptionContext.getDomain())).thenReturn(domain);
 
@@ -96,11 +96,11 @@ public class PasswordEncryptionExtServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    public void encryptProperty(@Mock String propertyName,
-            @Mock String encryptedFormatValue,
-            @Mock Domain domain,
+    public void encryptProperty(@Mock Domain domain,
             @Mock PasswordEncryptionResult passwordEncryptionResult) {
+
+        String propertyName = "domibus.property.name";
+        String encryptedFormatValue = "ENC(encryptedValue)";
 
         when(coreMapper.domainDTOToDomain(DEFAULT_DOMAIN)).thenReturn(domain);
 

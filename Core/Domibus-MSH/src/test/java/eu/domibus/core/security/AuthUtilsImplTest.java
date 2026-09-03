@@ -122,36 +122,30 @@ public class AuthUtilsImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void getUserDetails_noAuth() {
         SecurityContext securityContext = Mockito.mock(SecurityContext.class);
         try (MockedStatic<SecurityContextHolder> mockedStatic = Mockito.mockStatic(SecurityContextHolder.class)) {
             mockedStatic.when(SecurityContextHolder::getContext).thenReturn(securityContext);
-            Mockito.when(authUtilsImpl.isUnsecureLoginAllowed()).thenReturn(false);
             Mockito.when(securityContext.getAuthentication()).thenReturn(null);
             assertNull(authUtilsImpl.getUserDetails());
         }
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void getUserDetails_noContext() {
         SecurityContext securityContext = Mockito.mock(SecurityContext.class);
         try (MockedStatic<SecurityContextHolder> mockedStatic = Mockito.mockStatic(SecurityContextHolder.class)) {
             mockedStatic.when(SecurityContextHolder::getContext).thenReturn(securityContext);
-            Mockito.when(authUtilsImpl.isUnsecureLoginAllowed()).thenReturn(false);
             Mockito.when(securityContext.getAuthentication()).thenReturn(null);
             assertNull(authUtilsImpl.getUserDetails());
         }
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void getUserDetails_noUserDetails() {
 
         try (MockedStatic<SecurityContextHolder> mockedStatic = Mockito.mockStatic(SecurityContextHolder.class)) {
             mockedStatic.when(SecurityContextHolder::getContext).thenReturn(securityContext);
-            Mockito.when(authUtilsImpl.isUnsecureLoginAllowed()).thenReturn(false);
             Mockito.when(securityContext.getAuthentication()).thenReturn(authentication);
             Mockito.when(authentication.getPrincipal()).thenReturn(null);
             assertNull(authUtilsImpl.getUserDetails());
@@ -159,14 +153,12 @@ public class AuthUtilsImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void getUserDetails() {
         Authentication authentication = Mockito.mock(Authentication.class);
         DomibusUserDetailsImpl userDetails = Mockito.mock(DomibusUserDetailsImpl.class);
         SecurityContext securityContext = Mockito.mock(SecurityContext.class);
         try (MockedStatic<SecurityContextHolder> mockedStatic = Mockito.mockStatic(SecurityContextHolder.class)) {
             mockedStatic.when(SecurityContextHolder::getContext).thenReturn(securityContext);
-            Mockito.when(authUtilsImpl.isUnsecureLoginAllowed()).thenReturn(false);
             Mockito.when(securityContext.getAuthentication()).thenReturn(authentication);
             Mockito.when(authentication.getPrincipal()).thenReturn(userDetails);
             assertEquals(userDetails, authUtilsImpl.getUserDetails());

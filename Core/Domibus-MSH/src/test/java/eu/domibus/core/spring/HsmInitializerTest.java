@@ -1,9 +1,9 @@
 package eu.domibus.core.spring;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.MockedStatic;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -13,6 +13,7 @@ import org.springframework.core.env.PropertySource;
 import java.security.Provider;
 import java.security.Security;
 
+import static org.mockito.Mockito.mockStatic;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
@@ -31,7 +32,7 @@ public class HsmInitializerTest {
         private boolean configured;
 
         protected ProviderMock() {
-            super("", "", "");
+            super("AbcProvider", "1.0", "test provider");
             configured = false;
         }
 
@@ -48,16 +49,20 @@ public class HsmInitializerTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    public void registerShouldAddAndConfigureANewProvider(@Mock Security security) {
-        Provider provider = new ProviderMock();
-//        Security.getProvider(withEqual("AbcProvider"));
-//        Security.getProvider(withEqual(HsmInitializer.SUN_PKCS_11));
-        Security.addProvider(provider);
+    public void registerShouldAddAndConfigureANewProvider() {
+        ProviderMock provider = new ProviderMock();
         assertFalse(provider.isConfigured());
 
-        Provider actualProvider = hsmInitializer.register("AbcProvider", "some/path");
-        assertEquals(provider, actualProvider);
-        assertTrue(actualProvider.isConfigured());
+        try (MockedStatic<Security> mockedSecurity = mockStatic(Security.class)) {
+            // no provider registered under the requested name, so the PKCS#11 one is configured
+            mockedSecurity.when(() -> Security.getProvider("AbcProvider")).thenReturn(null);
+            mockedSecurity.when(() -> Security.getProvider(HsmInitializer.SUN_PKCS_11)).thenReturn(provider);
+            mockedSecurity.when(() -> Security.addProvider(provider)).thenReturn(1);
+
+            Provider actualProvider = hsmInitializer.register("AbcProvider", "some/path");
+
+            assertEquals(provider, actualProvider);
+            assertTrue(provider.isConfigured());
+        }
     }
 }

@@ -4,9 +4,9 @@ import eu.domibus.api.multitenancy.DomibusTaskExecutor;
 import eu.domibus.api.security.AuthUtils;
 import eu.domibus.api.cache.DomibusLocalCacheService;
 import eu.domibus.core.multitenancy.dao.UserDomainDao;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -15,6 +15,7 @@ import org.mockito.quality.Strictness;
 import java.util.concurrent.Callable;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -65,23 +66,35 @@ public class UserDomainServiceMultiDomainImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void setDomainForUser() {
         String user = "user1";
         String domainCode = "domain1";
 
-        userDomainServiceMultiDomainImpl.setDomainForUser(user, domainCode);
-        verify(userDomainServiceMultiDomainImpl).executeInContext(() -> userDomainDao.updateOrCreateUserDomain(user, domainCode));
+        UserDomainServiceMultiDomainImpl spyService = spy(userDomainServiceMultiDomainImpl);
+
+        spyService.setDomainForUser(user, domainCode);
+
+        // the lambda identity cannot be matched, so capture and run it instead
+        ArgumentCaptor<Runnable> runnableCaptor = ArgumentCaptor.forClass(Runnable.class);
+        verify(spyService).executeInContext(runnableCaptor.capture());
+        runnableCaptor.getValue().run();
+        verify(userDomainDao).updateOrCreateUserDomain(user, domainCode);
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void setPreferredDomainForUser() {
         String user = "user1";
         String domainCode = "domain1";
 
-        userDomainServiceMultiDomainImpl.setPreferredDomainForUser(user, domainCode);
-        verify(userDomainServiceMultiDomainImpl).executeInContext(() -> userDomainDao.updateOrCreateUserPreferredDomain(user, domainCode));
+        UserDomainServiceMultiDomainImpl spyService = spy(userDomainServiceMultiDomainImpl);
+
+        spyService.setPreferredDomainForUser(user, domainCode);
+
+        // the lambda identity cannot be matched, so capture and run it instead
+        ArgumentCaptor<Runnable> runnableCaptor = ArgumentCaptor.forClass(Runnable.class);
+        verify(spyService).executeInContext(runnableCaptor.capture());
+        runnableCaptor.getValue().run();
+        verify(userDomainDao).updateOrCreateUserPreferredDomain(user, domainCode);
     }
 
     private <T> T mockExecutorSubmit() throws Exception {

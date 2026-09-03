@@ -15,7 +15,8 @@ import eu.domibus.api.scheduler.DomibusScheduler;
 import eu.domibus.core.crypto.TLSMshTruststorePropertyChangeListener;
 import eu.domibus.common.model.configuration.Identifier;
 import eu.domibus.common.model.configuration.Party;
-import eu.domibus.core.crypto.TLSMshTruststorePropertyChangeListener;
+import eu.domibus.core.crypto.DomainSecurityProfileProvider;
+import eu.domibus.core.spi.payload.DomibusPayloadManagerSpi;
 import eu.domibus.core.ebms3.sender.retry.SmartRetryService;
 import eu.domibus.core.email.EmailDefaultService;
 import eu.domibus.core.alerts.configuration.account.AccountDisabledModuleConfiguration;
@@ -36,7 +37,6 @@ import eu.domibus.core.rest.validators.*;
 import eu.domibus.core.scheduler.DomibusQuartzStarter;
 import org.apache.commons.lang3.Strings;
 import org.apache.cxf.ext.logging.LoggingFeature;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -129,7 +129,6 @@ public class DomibusPropertiesChangeListenersTest {
     DomibusLoggingApacheCXFChangeListener loggingApacheCXFChangeListener;
 
     @InjectMocks
-    @Mock
     CorePropertyMetadataManagerImpl corePropertyMetadataManager;
 
     @Mock
@@ -210,11 +209,16 @@ public class DomibusPropertiesChangeListenersTest {
     @Mock
     SmartRetryService smartRetryService;
 
+    @Mock
+    DomainSecurityProfileProvider domainSecurityProfileProvider;
+
+    @Mock
+    DomibusPayloadManagerSpi domibusPayloadManagerSpi;
+
     @InjectMocks
     TLSMshTruststorePropertyChangeListener tlsMshTruststorePropertyChangeListener;
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testPropertyChangeListeners() {
         blacklistChangeListener = new BlacklistChangeListener();
 
@@ -225,6 +229,9 @@ public class DomibusPropertiesChangeListenersTest {
                 objectPropertiesMapBlacklistValidator
         );
         ReflectionTestUtils.setField(blacklistChangeListener, "blacklistValidators", blacklistValidators);
+        // Mockito uses constructor injection for this validator, so its @Autowired fields are not populated
+        ReflectionTestUtils.setField(objectPropertiesMapBlacklistValidator, "domibusPropertyProvider", domibusPropertyProvider);
+        ReflectionTestUtils.setField(objectPropertiesMapBlacklistValidator, "listValidator", itemsBlacklistValidator);
 
         DomibusPropertyChangeListener[] domibusPropertyChangeListeners = new DomibusPropertyChangeListener[]{
                 blacklistChangeListener,
@@ -249,6 +256,9 @@ public class DomibusPropertiesChangeListenersTest {
         };
 
         when(pModeProvider.findAllParties()).thenReturn(List.of(getParty()));
+        when(domainService.getDomain(anyString())).thenReturn(DomainService.DEFAULT_DOMAIN);
+        when(securityProfileProvider.getDomainSecurityProfileProvider(any(Domain.class))).thenReturn(domainSecurityProfileProvider);
+        when(domibusPayloadManagerSpiProvider.getDomibusPayloadManagerSpi(any(Domain.class))).thenReturn(domibusPayloadManagerSpi);
 
         Map<String, DomibusPropertyMetadata> properties = corePropertyMetadataManager.getKnownProperties();
 
@@ -265,18 +275,18 @@ public class DomibusPropertiesChangeListenersTest {
         for (BaseBlacklistValidator<? extends Annotation, ?> blacklistValidator : blacklistValidators) {
             blacklistValidator.reset();
         }
-        verify(pullFrequencyHelper).reset();
+        verify(pullFrequencyHelper, times(5)).reset();
         verify(payloadEncryptionService).createPayloadEncryptionKeyIfNotExists(any(Domain.class));
-        verify(domibusProxyService).resetProxy();
-        verify(messageListenerContainerInitializer).setConcurrency(any(Domain.class), anyString(), anyString());
-        verify(domibusScheduler).rescheduleJob(any(Domain.class), anyString(), anyString());
-        verify(domibusLocalCacheService).clearCache(anyString());
+        verify(domibusProxyService, times(6)).resetProxy();
+        verify(messageListenerContainerInitializer, times(7)).setConcurrency(any(Domain.class), anyString(), anyString());
+        verify(domibusScheduler, times(19)).rescheduleJob(any(Domain.class), anyString(), anyString());
+        verify(domibusLocalCacheService, times(64)).clearCache(anyString());
         verify(pModeProvider).refresh();
 
-        verify(emailService).reset();
+        verify(emailService, times(7)).reset();
         verify(alertConfigurationService).resetAll();
 
-        verify(emailService).reset();
+        verify(emailService, times(7)).reset();
         verify(certificateRevocationCheckStrategy).resetAndClearCache();
 
         verify(loggingFeature).setLimit(anyInt());

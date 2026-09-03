@@ -17,6 +17,7 @@ import eu.domibus.plugin.ws.exception.WSPluginException;
 import eu.domibus.plugin.ws.property.WSPluginPropertyManager;
 import org.junit.jupiter.api.Disabled;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -68,6 +69,7 @@ public class WSPluginBackendReliabilityServiceTest {
 
     public static final String BODY = "body";
 
+    @Spy
     @InjectMocks
     private WSPluginBackendReliabilityService reliabilityService;
 
@@ -149,7 +151,6 @@ public class WSPluginBackendReliabilityServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void handleReliability_hasAttemptsLeft() {
         Mockito.when(backendMessage.getSendAttempts()).thenReturn(ATTEMPTS);
         Mockito.when(backendMessage.getCreationTime()).thenReturn(ONE_MINUTE_AGO);
@@ -167,7 +168,6 @@ public class WSPluginBackendReliabilityServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void handleReliability_noAttemptsLeft() {
         Mockito.when(backendMessage.getSendAttempts()).thenReturn(ATTEMPTS);
         Mockito.when(backendMessage.getCreationTime()).thenReturn(ONE_MINUTE_AGO);
@@ -186,7 +186,6 @@ public class WSPluginBackendReliabilityServiceTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void createEventForAlert() {
         Mockito.when(wsPluginPropertyManager.getKnownBooleanPropertyValue(PUSH_ALERT_ACTIVE)).thenReturn(IS_ACTIVE);
         Mockito.when(wsPluginPropertyManager.getKnownPropertyValue(PUSH_ALERT_LEVEL)).thenReturn(ALERT_LEVEL);

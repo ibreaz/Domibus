@@ -11,10 +11,12 @@ import eu.domibus.plugin.handler.MessageRetriever;
 import eu.domibus.plugin.webService.generated.*;
 import eu.domibus.plugin.ws.connector.WSPluginImpl;
 import eu.domibus.plugin.ws.property.WSPluginPropertyManager;
+import eu.domibus.plugin.ws.webservice.WSPluginDateUtil;
 import eu.domibus.plugin.ws.message.WSMessageLogDao;
 import eu.domibus.plugin.ws.webservice.deprecated.mapper.WSPluginMessagingMapper;
 import jakarta.xml.ws.Holder;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,6 +25,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -69,12 +72,20 @@ public class WebServicePluginImplTest {
     private WSPluginImpl wsPlugin;
     @Mock
     private WSPluginMessagingMapper messagingMapper;
+    @Mock
+    private WSPluginDateUtil wsPluginDateUtil;
 
 
     @Mock SubmitRequest submitRequest;
     @Mock LargePayloadType payload1;
     @Mock LargePayloadType payload2;
     @Mock LargePayloadType bodyLoad;
+
+    @BeforeEach
+    public void injectAutowiredFields() {
+        // Mockito instantiates WebServicePluginImpl through its constructor, so its @Autowired fields are not populated
+        ReflectionTestUtils.setField(webServicePlugin, "wsPluginDateUtil", wsPluginDateUtil);
+    }
 
     @Test
     void validateSubmitRequestWithPayloadsAndBodyLoad() {
@@ -114,13 +125,16 @@ public class WebServicePluginImplTest {
     @Mock Messaging ebMSHeaderInfo;
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void test_SubmitMessage_MessageIdHavingEmptySpaces() throws SubmitMessageFault {
         UserMessage userMessage = Mockito.mock(UserMessage.class);
         MessageInfo messageInfo = Mockito.mock(MessageInfo.class);
         Mockito.when(ebMSHeaderInfo.getUserMessage()).thenReturn(userMessage);
         Mockito.when(userMessage.getMessageInfo()).thenReturn(messageInfo);
         Mockito.when(messageInfo.getMessageId()).thenReturn("-Dom137-- ");
+        Mockito.when(messageExtService.cleanMessageIdentifier("-Dom137-- ")).thenReturn("-Dom137--");
+        // the header is mapped to the generated model before submission
+        Mockito.when(messagingMapper.messagingToEntity(ebMSHeaderInfo)).thenReturn(
+                new eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.Messaging());
 
         webServicePlugin.submitMessage(submitRequest, ebMSHeaderInfo);
 
@@ -132,11 +146,13 @@ public class WebServicePluginImplTest {
     @Mock RetrieveMessageRequest retrieveMessageRequest;
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void cleansTheMessageIdentifierBeforeRetrievingTheMessageByItsIdentifier() throws RetrieveMessageFault {
         Mockito.when(retrieveMessageRequest.getMessageID()).thenReturn("-Dom137--");
+        Mockito.when(messageExtService.cleanMessageIdentifier("-Dom137--")).thenReturn("-Dom137--");
 
-        webServicePlugin.retrieveMessage(retrieveMessageRequest, new Holder<>(retrieveMessageResponse), new Holder<>(ebMSHeaderInfo));
+        // the lookup itself fails here; what matters is that the identifier was cleaned first
+        Assertions.assertThrows(RetrieveMessageFault.class,
+                () -> webServicePlugin.retrieveMessage(retrieveMessageRequest, new Holder<>(retrieveMessageResponse), new Holder<>(ebMSHeaderInfo)));
 
         ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
         Mockito.verify(messageExtService).cleanMessageIdentifier(captor.capture());

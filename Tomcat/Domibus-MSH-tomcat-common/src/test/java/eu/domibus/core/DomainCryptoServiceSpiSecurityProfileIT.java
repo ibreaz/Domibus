@@ -10,9 +10,6 @@ import org.springframework.test.context.TestPropertySource;
 
 import java.security.KeyStoreException;
 
-import static org.awaitility.Awaitility.await;
-import java.util.concurrent.TimeUnit;
-
 @TestPropertySource(properties = {
         "domibus.security.keystore.location=${domibus.config.location}/domains/default/keystores/legacy_security_profile_alias.p12",
         "domibus.security.keystore.type=PKCS12",
@@ -43,12 +40,14 @@ class DomainCryptoServiceSpiSecurityProfileIT extends AbstractTomcatTestIT {
     @Test
     void invalidSecurityProfileAliasDoesNotLeaveKeyStoreNull() throws KeyStoreException {
         domainCryptoServiceSpi.setDomain(new DomainSpi("default", "default"));
+
+        // init loads the store through DomibusTaskExecutor.submit(Runnable, Domain), which waits for the
+        // submitted task, so the store is already published (or the initialization failed) when init returns.
         domainCryptoServiceSpi.init();
 
         // init must publish the loaded store even when profile-alias validation fails.
-        // wait for asynchronous domainTaskExecutor initialization to complete.
-        await().atMost(5, TimeUnit.SECONDS).until(() -> domainCryptoServiceSpi.getKeyStore() != null);
-
+        Assertions.assertNotNull(domainCryptoServiceSpi.getKeyStore(),
+                "The keystore was not published; see the 'Exception while trying to initialize the domibus keystore' error logged by init()");
         Assertions.assertNotNull(domainCryptoServiceSpi.getCertificateFromKeyStore("nl17770844"));
     }
 }

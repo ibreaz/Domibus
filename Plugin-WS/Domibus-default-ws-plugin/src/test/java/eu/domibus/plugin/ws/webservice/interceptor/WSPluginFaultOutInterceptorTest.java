@@ -65,14 +65,12 @@ public class WSPluginFaultOutInterceptorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void handleMessageWithException_forbiddenCode() {
         WebServiceFaultOutInterceptor spy = Mockito.spy(wsPluginFaultOutInterceptor);
         Mockito.doReturn(soapFault).when(spy).getExceptionContent(message);
         Mockito.doReturn(true).when(spy).soapFaultHasForbiddenCode(soapFault);
         Mockito.doReturn("Nope").when(spy).getMethodName(message);
-        Mockito.doNothing().when(message).setContent(Mockito.eq(Exception.class), Mockito.any());
-        Mockito.doReturn(null).when(soapFault).getCause();
+        // message and soapFault are real objects here, so neither can be stubbed
 
         spy.handleMessage(message);
 
@@ -82,7 +80,6 @@ public class WSPluginFaultOutInterceptorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void handleMessageWithException_UnknownMethod() {
         WebServiceFaultOutInterceptor spy = Mockito.spy(wsPluginFaultOutInterceptor);
         Mockito.doReturn(soapFault).when(spy).getExceptionContent(message);
@@ -97,7 +94,6 @@ public class WSPluginFaultOutInterceptorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void handleMessageWithException_RETRIEVE_MESSAGE() {
         WebServiceFaultOutInterceptor spy = Mockito.spy(wsPluginFaultOutInterceptor);
         Mockito.doReturn(soapFault).when(spy).getExceptionContent(message);
@@ -154,7 +150,6 @@ public class WSPluginFaultOutInterceptorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void handleRetrieveMessageUnexpectedRollbackException() {
         UnexpectedRollbackException cause = new UnexpectedRollbackException("TEST");
         Exception exception = new Exception("Exception Message");
@@ -200,7 +195,8 @@ public class WSPluginFaultOutInterceptorTest {
     @Test
     @Disabled("EDELIVERY-16641")
     public void getMethodName_exchangeNull() {
-        Mockito.when(message.getExchange()).thenReturn(null);
+        // message is a real SoapMessage; clear its exchange instead of stubbing
+        message.setExchange(null);
         String result = wsPluginFaultOutInterceptor.getMethodName(message);
         Assertions.assertNull(result);
     }

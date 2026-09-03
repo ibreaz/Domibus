@@ -1,5 +1,6 @@
 package eu.domibus.core.message;
 
+import jakarta.activation.DataHandler;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.PartProperty;
@@ -15,7 +16,6 @@ import eu.domibus.core.payload.persistence.DomibusPayloadManagerSpiProviderImpl;
 import eu.domibus.core.payload.persistence.PayloadPersistence;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.core.plugin.transformer.SubmissionAS4Transformer;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -96,9 +96,10 @@ class MessagingServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    void setContentType_unknown(@Mock PartInfo partInfo) {
+    void setContentType_unknown(@Mock PartInfo partInfo, @Mock DataHandler dataHandler) {
 
+        // setContentType exits early without a DataHandler
+        when(partInfo.getPayloadDatahandler()).thenReturn(dataHandler);
         when(partInfo.getHref()).thenReturn("href");
 
         messagingService.setContentType(partInfo);
@@ -106,9 +107,11 @@ class MessagingServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void setContentType(@Mock PartInfo partInfo,
-            @Mock PartProperty partProperty) {
+            @Mock PartProperty partProperty,
+            @Mock DataHandler dataHandler) {
+
+        when(partInfo.getPayloadDatahandler()).thenReturn(dataHandler);
 
         HashSet<PartProperty> partProperties = new HashSet<>();
         partProperties.add(partProperty);

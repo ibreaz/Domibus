@@ -1,6 +1,7 @@
 package eu.domibus.core.plugin.notification;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import eu.domibus.plugin.BackendConnector;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.security.AuthRole;
 import eu.domibus.api.security.AuthUtils;
@@ -11,9 +12,9 @@ import eu.domibus.core.util.JmsUtil;
 import eu.domibus.messaging.MessageConstants;
 import eu.domibus.plugin.notification.AsyncNotificationConfiguration;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -35,7 +36,6 @@ import static org.mockito.Mockito.*;
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16641")
 public class PluginAsyncNotificationListenerTest {
 
     @InjectMocks
@@ -66,7 +66,7 @@ public class PluginAsyncNotificationListenerTest {
     @Test
     public void onMessage(@Mock Message message,
             @Mock PluginEventNotifier pluginEventNotifier,
-            @Mock DeliverMessageEvent deliverMessageEvent) throws JMSException {
+            @Mock DeliverMessageEvent deliverMessageEvent) throws Exception {
         String messageId = "123";
         NotificationType notificationType = NotificationType.MESSAGE_FRAGMENT_RECEIVED;
         when(message.getStringProperty(MessageConstants.MESSAGE_ID)).thenReturn(messageId);
@@ -74,10 +74,15 @@ public class PluginAsyncNotificationListenerTest {
         when(message.getStringProperty(AsyncNotificationConfiguration.BODY)).thenReturn("{}");
         when(message.getStringProperty(AsyncNotificationConfiguration.EVENT_CLASS)).thenReturn(DeliverMessageEvent.class.getName());
         when(pluginEventNotifierProvider.getPluginEventNotifier(notificationType)).thenReturn(pluginEventNotifier);
-        when(pluginAsyncNotificationListener.getMessageProperties(message)).thenReturn(new HashMap<>());
+        // the body is deserialised into the event instance the notifier receives
+        when(objectMapper.readValue("{}", DeliverMessageEvent.class)).thenReturn(deliverMessageEvent);
+        PluginAsyncNotificationListener spyListener = spy(pluginAsyncNotificationListener);
+        doReturn(new HashMap<>()).when(spyListener).getMessageProperties(message);
 
-        pluginAsyncNotificationListener.doOnMessage(message);
-        verify(pluginEventNotifier).notifyPlugin(deliverMessageEvent, notificationListenerService.getBackendConnector());
+        spyListener.doOnMessage(message);
+
+        BackendConnector<?, ?> backendConnector = notificationListenerService.getBackendConnector();
+        verify(pluginEventNotifier).notifyPlugin(any(DeliverMessageEvent.class), eq(backendConnector));
     }
 
     @Test
@@ -86,16 +91,16 @@ public class PluginAsyncNotificationListenerTest {
 
         // When
         pluginAsyncNotificationListener.onMessage(message);
-        AuthenticatedProcedure function;
-        String username;
-        String password;
-        AuthRole role;
-        verify(authUtils).runWithSecurityContext(function = any(),
-                username = any(), password = any(), role = any());
-        Assertions.assertNotNull(function);
-        Assertions.assertEquals("notif", username);
-        Assertions.assertEquals("notif", password);
-        Assertions.assertEquals(AuthRole.ROLE_ADMIN, role);
-        verify(authUtils).runWithSecurityContext(any(AuthenticatedProcedure.class), anyString(), anyString(), any(AuthRole.class));
+
+        ArgumentCaptor<AuthenticatedProcedure> functionCaptor = ArgumentCaptor.forClass(AuthenticatedProcedure.class);
+        ArgumentCaptor<String> usernameCaptor = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<String> passwordCaptor = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<AuthRole> roleCaptor = ArgumentCaptor.forClass(AuthRole.class);
+        verify(authUtils).runWithSecurityContext(functionCaptor.capture(),
+                usernameCaptor.capture(), passwordCaptor.capture(), roleCaptor.capture());
+        Assertions.assertNotNull(functionCaptor.getValue());
+        Assertions.assertEquals("notif", usernameCaptor.getValue());
+        Assertions.assertEquals("notif", passwordCaptor.getValue());
+        Assertions.assertEquals(AuthRole.ROLE_ADMIN, roleCaptor.getValue());
     }
 }

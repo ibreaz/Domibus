@@ -11,7 +11,6 @@ import eu.domibus.jms.spi.InternalJMSDestination;
 import eu.domibus.jms.spi.InternalJmsMessage;
 import eu.domibus.jms.spi.helper.JMSSelectorUtil;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -125,7 +124,6 @@ public class JMSManagerWeblogicTest {
 
 
     @Test
-    @Disabled("DELIVERY-16641")
     public void testGetMessagesFromDestinationNOk() throws Exception {
         ObjectName destination = Mockito.mock(ObjectName.class);
         MBeanServerConnection mbsc = Mockito.mock(MBeanServerConnection.class);
@@ -135,6 +133,7 @@ public class JMSManagerWeblogicTest {
         final String selector = "";
         final CompositeData[] compositeDatas = new CompositeData[]{data1, data2};
 
+        Mockito.when(mbsc.invoke(Mockito.eq(destination), Mockito.eq("getMessages"), any(Object[].class), any(String[].class))).thenReturn("cursor");
         Mockito.when(mbsc.invoke(Mockito.eq(destination), Mockito.eq("getCursorSize"), any(Object[].class), any(String[].class))).thenReturn(2L);
         Mockito.when(mbsc.invoke(Mockito.eq(destination), Mockito.eq("getItems"), any(Object[].class), any(String[].class))).thenReturn(compositeDatas);
         Mockito.doThrow(new RuntimeException("Simulating a message conversion error"))
@@ -142,11 +141,11 @@ public class JMSManagerWeblogicTest {
         Mockito.doReturn(internalJmsMessage1)
                 .when(jmsManagerWeblogic).getInternalJmsMessage(Mockito.eq(destination), Mockito.eq(mbsc), Mockito.anyString(), Mockito.eq(data2));
 
-        try {
-            jmsManagerWeblogic.doGetMessagesFromDestination(mbsc, selector, destination);
-        } catch (RuntimeException runEx) {
-            assertEquals("Simulating a message conversion error", runEx.getMessage());
-        }
+        // the conversion error on the first message is logged and skipped, the second one is still returned
+        List<InternalJmsMessage> messages = jmsManagerWeblogic.doGetMessagesFromDestination(mbsc, selector, destination);
+
+        assertEquals(1, messages.size());
+        assertEquals(internalJmsMessage1, messages.get(0));
     }
 
     @Test
@@ -173,7 +172,6 @@ public class JMSManagerWeblogicTest {
     }
 
     @Test
-    @Disabled("DELIVERY-16641")
     public void testGetDestinationsSingleServer() throws Exception {
         ObjectName[] servers = new ObjectName[]{server1};
         ObjectName[] jmsServers = new ObjectName[]{jmsServer};
@@ -182,13 +180,6 @@ public class JMSManagerWeblogicTest {
         String queueName = "DomibusDLQ";
         queueMap.put(queueName, configQueue);
         String moduleAndQueueName = "eDeliveryModule!DomibusDLQ";
-
-        // Create real InternalJMSDestination with fake data
-        InternalJMSDestination internalJmsDestination = new InternalJMSDestination();
-        internalJmsDestination.setName(queueName);
-        internalJmsDestination.setProperty("ObjectName", jmsDestination);
-        internalJmsDestination.setProperty("Jndi", "jms/domibus.DLQ");
-        internalJmsDestination.setNumberOfMessages(2L);
 
         Mockito.when(jmxHelper.getDomainRuntimeService()).thenReturn(drs);
         Mockito.when(mbsc.getAttribute(drs, "ServerRuntimes")).thenReturn(servers);
@@ -199,11 +190,9 @@ public class JMSManagerWeblogicTest {
         Mockito.doReturn(queueMap).when(jmsManagerWeblogic).getQueueMap(mbsc);
         Mockito.when(mbsc.getAttribute(configQueue, "JNDIName")).thenReturn("jms/domibus.DLQ");
         Mockito.when(mbsc.getAttribute(jmsDestination, "MessagesCurrentCount")).thenReturn(2L);
+        Mockito.when(mbsc.getAttribute(jmsDestination, "MessagesPendingCount")).thenReturn(null);
 
-        // Patch: use a map with the real instance
-        Map<String, InternalJMSDestination> destinations = new HashMap<>();
-        destinations.put(moduleAndQueueName, internalJmsDestination);
-        Mockito.doCallRealMethod().when(jmsManagerWeblogic).findDestinationsGroupedByFQName(mbsc);
+        final Map<String, InternalJMSDestination> destinations = jmsManagerWeblogic.findDestinationsGroupedByFQName(mbsc);
 
         assertNotNull(destinations);
         final InternalJMSDestination resultInternalJmsDestination = destinations.get(moduleAndQueueName);
@@ -215,7 +204,6 @@ public class JMSManagerWeblogicTest {
     }
 
     @Test
-    @Disabled("DELIVERY-16641")
     public void testGetDestinationsCluster() throws Exception {
         ObjectName[] servers = new ObjectName[]{server1};
         ObjectName[] jmsServers = new ObjectName[]{jmsServer};
@@ -223,14 +211,6 @@ public class JMSManagerWeblogicTest {
         Map<String, ObjectName> queueMap = new HashMap<>();
         String queueName = "DomibusDLQ";
         queueMap.put(queueName, configQueue);
-
-        // Create real InternalJMSDestination with fake data
-        InternalJMSDestination internalJmsDestination = new InternalJMSDestination();
-        internalJmsDestination.setName("ms1@DomibusDLQ");
-        internalJmsDestination.setFullyQualifiedName("eDeliveryJMS@ms1@DomibusDLQ");
-        internalJmsDestination.setProperty("ObjectName", jmsDestination);
-        internalJmsDestination.setProperty("Jndi", "jms/domibus.DLQ");
-        internalJmsDestination.setNumberOfMessages(2L);
 
         Mockito.when(jmxHelper.getDomainRuntimeService()).thenReturn(drs);
         Mockito.when(mbsc.getAttribute(drs, "ServerRuntimes")).thenReturn(servers);
@@ -241,11 +221,9 @@ public class JMSManagerWeblogicTest {
         Mockito.doReturn(queueMap).when(jmsManagerWeblogic).getQueueMap(mbsc);
         Mockito.when(mbsc.getAttribute(configQueue, "JNDIName")).thenReturn("jms/domibus.DLQ");
         Mockito.when(mbsc.getAttribute(jmsDestination, "MessagesCurrentCount")).thenReturn(2L);
+        Mockito.when(mbsc.getAttribute(jmsDestination, "MessagesPendingCount")).thenReturn(null);
 
-        // Patch: use a map with the real instance
-        Map<String, InternalJMSDestination> destinations = new HashMap<>();
-        destinations.put("ms1@DomibusDLQ", internalJmsDestination);
-        Mockito.doCallRealMethod().when(jmsManagerWeblogic).findDestinationsGroupedByFQName(mbsc);
+        final Map<String, InternalJMSDestination> destinations = jmsManagerWeblogic.findDestinationsGroupedByFQName(mbsc);
 
         assertNotNull(destinations);
         String queueNameWithServerName = "ms1@DomibusDLQ";
@@ -453,7 +431,6 @@ public class JMSManagerWeblogicTest {
 //    }
 
     @Test
-    @Disabled("DELIVERY-16641")
     public void testConsumeMessage() throws Exception {
         final String sourceQueue = "eDeliveryJMS@ms2@machineName@DomibusNotifyBackendQueue";
         final String customMessageId = "ID1";
@@ -461,11 +438,14 @@ public class JMSManagerWeblogicTest {
         // Create real InternalJMSDestination with fake data
         InternalJMSDestination internalJmsDestination = new InternalJMSDestination();
         internalJmsDestination.setProperty("ObjectName", destination);
-        Mockito.when(jmsManagerWeblogic.getInternalJMSDestinations(sourceQueue)).thenReturn(Arrays.asList(internalJmsDestination));
-        Mockito.when(jmsManagerWeblogic.getMessageFromDestinationUsingCustomSelector(destination, selector)).thenReturn(internalJmsMessage);
-        Mockito.when(jmsManagerWeblogic.deleteMessages(destination, selector)).thenReturn(1);
-        jmsManagerWeblogic.consumeMessage(sourceQueue, customMessageId);
-        Mockito.verify(jmsManagerWeblogic).consumeMessage(sourceQueue, customMessageId);
+        Mockito.doReturn(Arrays.asList(internalJmsDestination)).when(jmsManagerWeblogic).getInternalJMSDestinations(sourceQueue);
+        Mockito.doReturn(internalJmsMessage).when(jmsManagerWeblogic).getMessageFromDestinationUsingCustomSelector(destination, selector);
+        Mockito.doReturn(1).when(jmsManagerWeblogic).deleteMessages(destination, selector);
+
+        final InternalJmsMessage result = jmsManagerWeblogic.consumeMessage(sourceQueue, customMessageId);
+
+        assertEquals(internalJmsMessage, result);
+        Mockito.verify(jmsManagerWeblogic).deleteMessages(destination, selector);
     }
 
     @Test

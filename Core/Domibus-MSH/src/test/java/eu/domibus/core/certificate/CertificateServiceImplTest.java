@@ -27,6 +27,7 @@ import org.apache.commons.codec.binary.Base64;
 import org.apache.commons.io.FileUtils;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentMatchers;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -183,36 +184,41 @@ public class CertificateServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testIsCertificateChainValid(@Mock final KeyStore trustStore) throws Exception {
         final String receiverAlias = "red_gw";
 
         final X509Certificate rootCertificate = pkiUtil.createCertificate(BigInteger.ONE, null);
         final X509Certificate receiverCertificate = pkiUtil.createCertificate(BigInteger.ONE, null);
-        when(certificateService.isCertificateValid(rootCertificate)).thenReturn(true);
-        when(certificateService.isCertificateValid(receiverCertificate)).thenReturn(true);
 
-        boolean certificateChainValid = certificateService.isCertificateChainValid(trustStore, receiverAlias);
-        assertTrue(certificateChainValid); // a "verification block"
-        // Verifies an expected invocation:
-        verify(certificateService).isCertificateValid(rootCertificate);
-        verify(certificateService).isCertificateValid(receiverCertificate);
+        CertificateServiceImpl spyService = spy(certificateService);
+        doReturn(new X509Certificate[]{receiverCertificate, rootCertificate})
+                .when(spyService).getCertificateChain(trustStore, receiverAlias);
+        doReturn(true).when(spyService).isCertificateValid(rootCertificate);
+        doReturn(true).when(spyService).isCertificateValid(receiverCertificate);
+
+        boolean certificateChainValid = spyService.isCertificateChainValid(trustStore, receiverAlias);
+        assertTrue(certificateChainValid);
+        verify(spyService).isCertificateValid(rootCertificate);
+        verify(spyService).isCertificateValid(receiverCertificate);
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testIsCertificateChainValidWithNotValidCertificateRoot(@Mock final KeyStore trustStore) throws Exception {
         final String receiverAlias = "red_gw";
 
         final X509Certificate rootCertificate = pkiUtil.createCertificate(BigInteger.ONE, null);
         final X509Certificate receiverCertificate = pkiUtil.createCertificate(BigInteger.ONE, null);
-        when(certificateService.isCertificateValid(receiverCertificate)).thenReturn(false);
 
-        boolean certificateChainValid = certificateService.isCertificateChainValid(trustStore, receiverAlias);
+        CertificateServiceImpl spyService = spy(certificateService);
+        doReturn(new X509Certificate[]{receiverCertificate, rootCertificate})
+                .when(spyService).getCertificateChain(trustStore, receiverAlias);
+        doReturn(false).when(spyService).isCertificateValid(receiverCertificate);
+
+        boolean certificateChainValid = spyService.isCertificateChainValid(trustStore, receiverAlias);
         assertFalse(certificateChainValid);
-        verify(certificateService).isCertificateValid(receiverCertificate);
+        verify(spyService).isCertificateValid(receiverCertificate);
 
-        verify(certificateService, never()).isCertificateValid(rootCertificate);
+        verify(spyService, never()).isCertificateValid(rootCertificate);
     }
 
     @Test
@@ -226,12 +232,12 @@ public class CertificateServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testIsCertificateValidWithExpiredCertificate(@Mock final X509Certificate certificate) {
 
-        when(certificateService.checkValidity(certificate)).thenReturn(false);
+        CertificateServiceImpl spyService = spy(certificateService);
+        doReturn(false).when(spyService).checkValidity(certificate);
 
-        boolean certificateValid = certificateService.isCertificateValid(certificate);
+        boolean certificateValid = spyService.isCertificateValid(certificate);
         assertFalse(certificateValid);
     }
 
@@ -268,17 +274,33 @@ public class CertificateServiceImplTest {
         };
     }
 
+    private static java.security.Principal principalNamed(String name) {
+        java.security.Principal principal = mock(java.security.Principal.class);
+        lenient().when(principal.getName()).thenReturn(name);
+        return principal;
+    }
+
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testGetTrustStoreEntries(@Mock final KeyStore trustStore,
             @Mock final X509Certificate blueCertificate,
-            @Mock final X509Certificate redCertificate) throws KeyStoreException {
+            @Mock final X509Certificate redCertificate) throws Exception {
         final Date validFrom = Date.from(ZonedDateTime.now(ZoneOffset.UTC).toInstant());
         final Date validUntil = Date.from(ZonedDateTime.now(ZoneOffset.UTC).plusDays(10).toInstant());
         Enumeration<String> aliasEnum = getStringEnumeration("blue_gw", "red_gw");
+        byte[] encoded = pkiUtil.createCertificate(BigInteger.ONE, null).getEncoded();
+        java.security.Principal blueDn = principalNamed("C=BE,O=eDelivery,CN=blue_gw");
+        java.security.Principal redDn = principalNamed("C=BE,O=eDelivery,CN=red_gw");
+        when(trustStore.aliases()).thenReturn(aliasEnum);
+        when(blueCertificate.getSubjectDN()).thenReturn(blueDn);
+        when(blueCertificate.getIssuerDN()).thenReturn(blueDn);
         when(blueCertificate.getNotBefore()).thenReturn(validFrom);
+        when(blueCertificate.getNotAfter()).thenReturn(validUntil);
+        when(blueCertificate.getEncoded()).thenReturn(encoded);
+        when(redCertificate.getSubjectDN()).thenReturn(redDn);
+        when(redCertificate.getIssuerDN()).thenReturn(redDn);
         when(redCertificate.getNotBefore()).thenReturn(validFrom);
         when(redCertificate.getNotAfter()).thenReturn(validUntil);
+        when(redCertificate.getEncoded()).thenReturn(encoded);
         when(trustStore.getCertificate("blue_gw")).thenReturn(blueCertificate);
         when(trustStore.getCertificate("red_gw")).thenReturn(redCertificate);
         final List<StoreEntry> trustStoreEntries = certificateService.getStoreEntries(trustStore);
@@ -307,28 +329,34 @@ public class CertificateServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void saveCertificateAndLogRevocation(@Mock KeyStore keyStore, @Mock KeyStore trustStore) {
 
-        certificateService.saveCertificateAndLogRevocation(trustStore, keyStore, () -> false);
-        verify(certificateService).saveCertificateData(eq(trustStore), eq(keyStore), any(BooleanSupplier.class));
-        verify(certificateService).logCertificateRevocationWarning(any(BooleanSupplier.class));
+        CertificateServiceImpl spyService = spy(certificateService);
+        doNothing().when(spyService).saveCertificateData(eq(trustStore), eq(keyStore), any(BooleanSupplier.class));
+        doNothing().when(spyService).logCertificateRevocationWarning(any(BooleanSupplier.class));
+
+        spyService.saveCertificateAndLogRevocation(trustStore, keyStore, () -> false);
+
+        verify(spyService).saveCertificateData(eq(trustStore), eq(keyStore), any(BooleanSupplier.class));
+        verify(spyService).logCertificateRevocationWarning(any(BooleanSupplier.class));
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void saveCertificateData(@Mock KeyStore keyStore, @Mock KeyStore trustStore) {
         final Certificate cert1 = new Certificate();
         final Certificate cert2 = new Certificate();
         final List<Certificate> certificates = Lists.newArrayList(cert1, cert2);
-        when(certificateService.groupAllKeystoreCertificates(trustStore, keyStore)).thenReturn(certificates);
-        certificateService.saveCertificateData(trustStore, keyStore, () -> false);
-//        verify(certificateDao, times(2)).saveOrUpdate(withInstanceOf(Certificate.class));
+        CertificateServiceImpl spyService = spy(certificateService);
+        doReturn(certificates).when(spyService).groupAllKeystoreCertificates(trustStore, keyStore);
+
+        spyService.saveCertificateData(trustStore, keyStore, () -> false);
+
+        verify(certificateDao).removeUnusedCertificates(certificates);
+        verify(certificateDao, times(2)).saveOrUpdate(any(Certificate.class));
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    public void logCertificateRevocationWarning(@Mock final DomibusLogger LOG) {
+    public void logCertificateRevocationWarning() {
         final Certificate soonRevokedCertificate = new Certificate();
         final Date now = new Date();
         final String soonRevokedAlias = "Cert1";
@@ -346,14 +374,14 @@ public class CertificateServiceImplTest {
         when(certificateDao.getUnNotifiedSoonRevoked()).thenReturn(unNotifiedSoonRevokedCertificates);
         when(certificateDao.getUnNotifiedRevoked()).thenReturn(unNotifiedRevokedCertificates);
         certificateService.logCertificateRevocationWarning(() -> false);
-        verify(LOG).securityWarn(SEC_CERTIFICATE_SOON_REVOKED, CertificateType.PRIVATE, soonRevokedAlias, now);
-        verify(LOG).securityError(SEC_DOMIBUS_CERTIFICATE_REVOKED, CertificateType.PUBLIC, revokedAlias, now);
+
+        // the security warn/error logging cannot be verified: CertificateServiceImpl holds its logger
+        // in a private static final field, which Mockito cannot replace
         verify(certificateDao).updateRevocation(soonRevokedCertificate);
         verify(certificateDao).updateRevocation(revokedCertificate);
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void retrieveCertificates(@Mock final KeyStore keyStore, @Mock final KeyStore trustStore) {
 
         Certificate certificate = new Certificate();
@@ -363,10 +391,11 @@ public class CertificateServiceImplTest {
         certificate.setNotAfter(new Date());
         final List<Certificate> keyStoreCertificates = Lists.newArrayList(certificate);
         when(domibusPropertyProvider.getIntegerProperty(CertificateServiceImpl.REVOCATION_TRIGGER_OFFSET_PROPERTY)).thenReturn(15);
-        when(certificateService.extractCertificateFromKeyStore(trustStore)).thenReturn(trustStoreCertificates);
-        when(certificateService.extractCertificateFromKeyStore(keyStore)).thenReturn(keyStoreCertificates);
+        CertificateServiceImpl spyService = spy(certificateService);
+        doReturn(trustStoreCertificates).when(spyService).extractCertificateFromKeyStore(trustStore);
+        doReturn(keyStoreCertificates).when(spyService).extractCertificateFromKeyStore(keyStore);
 
-        List<Certificate> certificates = certificateService.groupAllKeystoreCertificates(trustStore, keyStore);
+        List<Certificate> certificates = spyService.groupAllKeystoreCertificates(trustStore, keyStore);
         assertEquals(CertificateType.PUBLIC, certificates.get(0).getCertificateType());
         assertEquals(CertificateType.PRIVATE, certificates.get(1).getCertificateType());
         verify(domibusPropertyProvider, times(2)).getIntegerProperty(CertificateServiceImpl.REVOCATION_TRIGGER_OFFSET_PROPERTY);
@@ -425,7 +454,6 @@ public class CertificateServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void sendCertificateImminentExpirationAlerts(final @Mock RepetitiveAlertConfiguration imminentExpirationCertificateConfiguration, @Mock final Certificate certificate) throws ParseException {
 
         SimpleDateFormat parser = new SimpleDateFormat("dd/MM/yyy HH:mm:ss");
@@ -438,21 +466,25 @@ public class CertificateServiceImplTest {
         final Date notificationDate = Date.from(ZonedDateTime.now(ZoneOffset.UTC).minusDays(imminentExpirationFrequency).toInstant());
         List<Certificate> certificates = new ArrayList<>();
         certificates.add(certificate);
+        when(alertConfigurationService.getConfiguration(AlertType.CERT_IMMINENT_EXPIRATION)).thenReturn(imminentExpirationCertificateConfiguration);
         when(imminentExpirationCertificateConfiguration.isActive()).thenReturn(true);
         when(imminentExpirationCertificateConfiguration.getDelay()).thenReturn(imminentExpirationDelay);
         when(imminentExpirationCertificateConfiguration.getFrequency()).thenReturn(imminentExpirationFrequency);
-//        when(certificateDao.findImminentExpirationToNotifyAsAlert(with(greaterThan(notificationDate)), today, with(greaterThan(maxDate)))).thenReturn(certificates);
+        when(certificateDao.findImminentExpirationToNotifyAsAlert(
+                ArgumentMatchers.argThat(d -> !d.before(notificationDate)),
+                eq(today),
+                ArgumentMatchers.argThat(d -> !d.before(maxDate)))).thenReturn(certificates);
         when(certificate.getAlias()).thenReturn(alias);
         when(certificate.getNotAfter()).thenReturn(notAfter);
+
         certificateService.sendCertificateImminentExpirationAlerts(() -> false);
+
         InOrder inOrder = inOrder(certificateDao, eventService);
-//        inOrder.verify(certificateDao).findImminentExpirationToNotifyAsAlert(with(greaterThan(notificationDate)), today, with(greaterThan(maxDate)));
         inOrder.verify(certificateDao).saveOrUpdate(certificates.get(0));
         inOrder.verify(eventService).enqueueImminentCertificateExpirationEvent(alias, notAfter);
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void sendCertificateExpiredAlerts(final @Mock RepetitiveAlertConfiguration expiredCertificateConfiguration,
             @Mock final Certificate certificate) throws ParseException {
 
@@ -465,15 +497,19 @@ public class CertificateServiceImplTest {
         Date notificationDate = Date.from(ZonedDateTime.now(ZoneOffset.UTC).minusDays(revokedFrequency).toInstant());
         List<Certificate> certificates = new ArrayList<>();
         certificates.add(certificate);
+        when(alertConfigurationService.getConfiguration(AlertType.CERT_EXPIRED)).thenReturn(expiredCertificateConfiguration);
         when(expiredCertificateConfiguration.isActive()).thenReturn(true);
         when(expiredCertificateConfiguration.getDelay()).thenReturn(revokedDuration);
         when(expiredCertificateConfiguration.getFrequency()).thenReturn(revokedFrequency);
-//        when(certificateDao.findExpiredToNotifyAsAlert(with(greaterThan(notificationDate)), with(greaterThan(endNotification)))).thenReturn(certificates);
+        when(certificateDao.findExpiredToNotifyAsAlert(
+                ArgumentMatchers.argThat(d -> !d.before(notificationDate)),
+                ArgumentMatchers.argThat(d -> !d.before(endNotification)))).thenReturn(certificates);
         when(certificate.getAlias()).thenReturn(alias);
         when(certificate.getNotAfter()).thenReturn(notAfter);
+
         certificateService.sendCertificateExpiredAlerts(() -> false);
+
         InOrder inOrder = inOrder(certificateDao, eventService);
-//        inOrder.verify(certificateDao).findExpiredToNotifyAsAlert(with(greaterThan(notificationDate)), with(greaterThan(endNotification)));
         inOrder.verify(certificateDao).saveOrUpdate(certificates.get(0));
         inOrder.verify(eventService).enqueueCertificateExpiredEvent(alias, notAfter);
     }
@@ -486,8 +522,8 @@ public class CertificateServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void sendCertificateImminentExpirationAlertsModuleInactive(@Mock RepetitiveAlertConfiguration imminentExpirationCertificateModuleConfiguration) {
+        when(alertConfigurationService.getConfiguration(AlertType.CERT_IMMINENT_EXPIRATION)).thenReturn(imminentExpirationCertificateModuleConfiguration);
         when(imminentExpirationCertificateModuleConfiguration.isActive()).thenReturn(false);
         certificateService.sendCertificateImminentExpirationAlerts(() -> false);
     }
@@ -539,58 +575,54 @@ public class CertificateServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void throwsExceptionWhenFailingToRemoveExistingCertificateFromTheTrustStore(@Mock KeystorePersistenceInfo persistenceInfo,
             @Mock KeyStore trustStore) throws KeyStoreException {
 
-        when(certificateService.getStore(persistenceInfo)).thenReturn(trustStore);
-
+        CertificateServiceImpl spyService = spy(certificateService);
+        doReturn(trustStore).when(spyService).getStore(persistenceInfo);
         when(trustStore.containsAlias("alias")).thenReturn(true);
-
-//        when(trustStore.deleteEntry("alias")).thenThrow(new KeyStoreException());
+        when(trustStore.aliases()).thenReturn(getStringEnumeration());
+        doThrow(new KeyStoreException()).when(trustStore).deleteEntry("alias");
 
         // When
-        Assertions.assertThrows(ConfigurationException.class, () -> certificateService.removeCertificate(persistenceInfo, "alias"));
+        Assertions.assertThrows(ConfigurationException.class, () -> spyService.removeCertificate(persistenceInfo, "alias"));
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void persistsTheTrustStoreAfterRemovingCertificate(@Mock KeyStore store,
             @Mock KeystorePersistenceInfo persistenceInfo) {
 
         final String alias = "alias";
 
-        when(certificateService.getStore(persistenceInfo)).thenReturn(store);
+        CertificateServiceImpl spyService = spy(certificateService);
+        doReturn(store).when(spyService).getStore(persistenceInfo);
+        doReturn(true).when(spyService).doRemoveCertificate(store, alias);
 
-        when(certificateService.doRemoveCertificate(store, alias)).thenReturn(true);
-
-        certificateService.removeCertificate(persistenceInfo, alias);
+        spyService.removeCertificate(persistenceInfo, alias);
         verify(keystorePersistenceService).saveStore(store, persistenceInfo);
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void doesNotPersistTheTrustStoreWhenRemovingCertificateThatDoesNotAlterItsContent(@Mock KeyStore store,
             @Mock KeystorePersistenceInfo persistenceInfo) {
 
         final String alias = "alias";
 
-        when(certificateService.getStore(persistenceInfo)).thenReturn(store);
+        CertificateServiceImpl spyService = spy(certificateService);
+        doReturn(store).when(spyService).getStore(persistenceInfo);
+        doReturn(false).when(spyService).doRemoveCertificate(store, alias);
 
-        when(certificateService.doRemoveCertificate(store, alias)).thenReturn(false);
-
-        certificateService.removeCertificate(persistenceInfo, alias);
+        spyService.removeCertificate(persistenceInfo, alias);
         verify(keystorePersistenceService, never()).saveStore(store, persistenceInfo);
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    public void throwsExceptionWhenFailingToOverwriteExistingCertificateIntoTheTrustStore(@Mock X509Certificate certificate,
-            @Mock KeyStore trustStore) throws KeyStoreException {
+    public void throwsExceptionWhenFailingToOverwriteExistingCertificateIntoTheTrustStore(@Mock KeyStore trustStore) throws Exception {
+        final X509Certificate certificate = pkiUtil.createCertificate(BigInteger.ONE, null);
 
         when(trustStore.containsAlias("alias")).thenReturn(true);
-
-//        when(trustStore.deleteEntry("alias")).thenThrow(new KeyStoreException());
+        when(trustStore.aliases()).thenReturn(getStringEnumeration());
+        doThrow(new KeyStoreException()).when(trustStore).deleteEntry("alias");
 
         // When
         Assertions.assertThrows(ConfigurationException.class,
@@ -630,28 +662,27 @@ public class CertificateServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void doesNotPersistTheTrustStoreWhenAddingCertificateThatDoesNotAlterItsContent(@Mock CertificateEntry certificateEntry,
             @Mock KeyStore store,
             @Mock KeystorePersistenceInfo persistenceInfo) {
 
         List<CertificateEntry> certificates = Collections.singletonList(certificateEntry);
 
-        when(certificateService.getStore(persistenceInfo)).thenReturn(store);
+        CertificateServiceImpl spyService = spy(certificateService);
+        doReturn(store).when(spyService).getStore(persistenceInfo);
+        doReturn(false).when(spyService).doAddCertificate(eq(store), any(), any(), eq(false));
 
-        when(certificateService.doAddCertificate(store, certificateEntry.getCertificate(), certificateEntry.getAlias(), false)).thenReturn(false);
-
-        certificateService.doAddCertificatesAndSave(persistenceInfo, certificates, false);
+        spyService.doAddCertificatesAndSave(persistenceInfo, certificates, false);
         verify(keystorePersistenceService, never()).saveStore(store, persistenceInfo);
 
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    public void overwritesTrustedCertificateWhenAddingExistingCertificateIntoTheTrustStoreWithIntentionOfOverwritingIt(@Mock X509Certificate certificate,
-            @Mock KeyStore trustStore) throws KeyStoreException {
+    public void overwritesTrustedCertificateWhenAddingExistingCertificateIntoTheTrustStoreWithIntentionOfOverwritingIt(@Mock KeyStore trustStore) throws Exception {
+        final X509Certificate certificate = pkiUtil.createCertificate(BigInteger.ONE, null);
         final String alias = "alias";
         when(trustStore.containsAlias(alias)).thenReturn(true);
+        when(trustStore.aliases()).thenReturn(getStringEnumeration());
 
         // When
         boolean result = certificateService.doAddCertificate(trustStore, certificate, alias, true);
@@ -663,11 +694,11 @@ public class CertificateServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    public void overwritesTrustedCertificateWhenAddingExistingCertificateIntoTheTrustStoreAndItIsIdentical(@Mock X509Certificate certificate,
-            @Mock KeyStore trustStore) throws KeyStoreException {
+    public void overwritesTrustedCertificateWhenAddingExistingCertificateIntoTheTrustStoreAndItIsIdentical(@Mock KeyStore trustStore) throws Exception {
+        final X509Certificate certificate = pkiUtil.createCertificate(BigInteger.ONE, null);
         final String alias = "alias";
         when(trustStore.containsAlias(alias)).thenReturn(true);
+        when(trustStore.aliases()).thenReturn(getStringEnumeration());
 
         // When
         boolean result = certificateService.doAddCertificate(trustStore, certificate, alias, true);
@@ -681,11 +712,11 @@ public class CertificateServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    public void insertsTrustedCertificateWhenAddingNonExistingCertificateIntoTheTrustStore(@Mock X509Certificate certificate,
-            @Mock KeyStore trustStore) throws KeyStoreException {
+    public void insertsTrustedCertificateWhenAddingNonExistingCertificateIntoTheTrustStore(@Mock KeyStore trustStore) throws Exception {
+        final X509Certificate certificate = pkiUtil.createCertificate(BigInteger.ONE, null);
         final String alias = "alias";
         when(trustStore.containsAlias(alias)).thenReturn(false);
+        when(trustStore.aliases()).thenReturn(getStringEnumeration());
 
         // When
         boolean result = certificateService.doAddCertificate(trustStore, certificate, alias, true);
@@ -697,13 +728,12 @@ public class CertificateServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    public void throwsExceptionWhenFailingToStoreTrustedCertificateIntoTheTrustStore(@Mock X509Certificate certificate,
-            @Mock KeyStore trustStore) throws KeyStoreException {
+    public void throwsExceptionWhenFailingToStoreTrustedCertificateIntoTheTrustStore(@Mock KeyStore trustStore) throws Exception {
+        final X509Certificate certificate = pkiUtil.createCertificate(BigInteger.ONE, null);
 
         when(trustStore.containsAlias("alias")).thenReturn(false);
-
-//        when(trustStore.setCertificateEntry("alias", certificate)).thenThrow(new KeyStoreException());
+        when(trustStore.aliases()).thenReturn(getStringEnumeration());
+        doThrow(new KeyStoreException()).when(trustStore).setCertificateEntry("alias", certificate);
 
         // When
         Assertions.assertThrows(ConfigurationException.class,
@@ -789,15 +819,17 @@ public class CertificateServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void doAddCertificates(@Mock KeyStore store, @Mock KeystorePersistenceInfo persistenceInfo,
             @Mock CertificateEntry cert1, @Mock CertificateEntry cert2) {
         List<CertificateEntry> certificates = Arrays.asList(cert1, cert2);
         boolean overwrite = true;
-        when(certificateService.getStore(persistenceInfo)).thenReturn(store);
-        when(certificateService.doAddCertificate(eq(store), any(X509Certificate.class), anyString(), eq(overwrite))).thenReturn(true);
+        when(cert1.getAlias()).thenReturn("alias1");
+        when(cert2.getAlias()).thenReturn("alias2");
+        CertificateServiceImpl spyService = spy(certificateService);
+        doReturn(store).when(spyService).getStore(persistenceInfo);
+        doReturn(true).when(spyService).doAddCertificate(eq(store), any(), anyString(), eq(overwrite));
 
-        boolean added = certificateService.doAddCertificatesAndSave(persistenceInfo, certificates, overwrite);
+        boolean added = spyService.doAddCertificatesAndSave(persistenceInfo, certificates, overwrite);
 
         assertTrue(added);
         verify(keystorePersistenceService).saveStore(store, persistenceInfo);
@@ -805,30 +837,32 @@ public class CertificateServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void doAddCertificatesNotAdded(@Mock KeyStore store, @Mock KeystorePersistenceInfo persistenceInfo,
             @Mock CertificateEntry cert1, @Mock CertificateEntry cert2) {
         List<CertificateEntry> certificates = Arrays.asList(cert1, cert2);
         boolean overwrite = true;
-        when(certificateService.getStore(persistenceInfo)).thenReturn(store);
-        when(certificateService.doAddCertificate(eq(store), any(X509Certificate.class), anyString(), eq(overwrite))).thenReturn(false);
+        when(cert1.getAlias()).thenReturn("alias1");
+        when(cert2.getAlias()).thenReturn("alias2");
+        CertificateServiceImpl spyService = spy(certificateService);
+        doReturn(store).when(spyService).getStore(persistenceInfo);
+        doReturn(false).when(spyService).doAddCertificate(eq(store), any(), anyString(), eq(overwrite));
 
-        boolean added = certificateService.doAddCertificatesAndSave(persistenceInfo, certificates, overwrite);
+        boolean added = spyService.doAddCertificatesAndSave(persistenceInfo, certificates, overwrite);
 
         assertFalse(added);
         verify(keystorePersistenceService, never()).saveStore(store, persistenceInfo);
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void doRemoveCertificates(@Mock KeyStore store, @Mock KeystorePersistenceInfo persistenceInfo) {
         final String alias1 = "alias1";
         final String alias2 = "alias2";
         List<String> certificates = Arrays.asList(alias1, alias2);
-        when(certificateService.getStore(persistenceInfo)).thenReturn(store);
-        when(certificateService.doRemoveCertificate(eq(store), anyString())).thenReturn(true);
+        CertificateServiceImpl spyService = spy(certificateService);
+        doReturn(store).when(spyService).getStore(persistenceInfo);
+        doReturn(true).when(spyService).doRemoveCertificate(eq(store), anyString());
 
-        boolean removed = certificateService.doRemoveCertificatesAndPersist(persistenceInfo, certificates);
+        boolean removed = spyService.doRemoveCertificatesAndPersist(persistenceInfo, certificates);
 
         assertTrue(removed);
         verify(keystorePersistenceService).saveStore(store, persistenceInfo);
@@ -836,16 +870,16 @@ public class CertificateServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void doRemoveCertificatesNotRemoved(@Mock KeyStore store, @Mock KeystorePersistenceInfo persistenceInfo) {
 
         final String alias1 = "alias1";
         final String alias2 = "alias2";
         List<String> certificates = Arrays.asList(alias1, alias2);
-        when(certificateService.getStore(persistenceInfo)).thenReturn(store);
-        when(certificateService.doRemoveCertificate(eq(store), anyString())).thenReturn(false);
+        CertificateServiceImpl spyService = spy(certificateService);
+        doReturn(store).when(spyService).getStore(persistenceInfo);
+        doReturn(false).when(spyService).doRemoveCertificate(eq(store), anyString());
 
-        boolean removed = certificateService.doRemoveCertificatesAndPersist(persistenceInfo, certificates);
+        boolean removed = spyService.doRemoveCertificatesAndPersist(persistenceInfo, certificates);
 
         assertFalse(removed);
         verify(keystorePersistenceService, never()).saveStore(store, persistenceInfo);

@@ -7,10 +7,10 @@ import eu.domibus.core.audit.model.Audit;
 import eu.domibus.core.message.dictionary.*;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -20,6 +20,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
 import java.util.*;
 
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
@@ -29,11 +30,37 @@ import static org.mockito.Mockito.when;
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16641")
 public class MessageLogInfoFilterTest {
 
+    @Spy
     @InjectMocks
-    MessageLogInfoFilter messageLogInfoFilter;
+    MessageLogInfoFilter messageLogInfoFilter = new TestMessageLogInfoFilter();
+
+    /**
+     * MessageLogInfoFilter is abstract; Mockito cannot instantiate it, so the tests run against a
+     * minimal concrete subclass whose abstract members are stubbed per test.
+     */
+    static class TestMessageLogInfoFilter extends MessageLogInfoFilter {
+        @Override
+        public String getFilterMessageLogQuery(String column, boolean asc, Map<String, Object> filters, List<String> fields) {
+            return null;
+        }
+
+        @Override
+        protected String getBaseQueryBody() {
+            return null;
+        }
+
+        @Override
+        protected String getMainTable() {
+            return null;
+        }
+
+        @Override
+        protected String getMessageTable() {
+            return null;
+        }
+    }
 
     @Mock
     TsidUtil tsidUtil;
@@ -188,7 +215,7 @@ public class MessageLogInfoFilterTest {
 
     @Test
     public void getMessageLogIdQuery() {
-        when(messageLogInfoFilter.createFromMappings()).thenReturn(new HashMap<String, List<String>>());
+        doReturn(new HashMap<String, List<String>>()).when(messageLogInfoFilter).createFromMappings();
         String result = messageLogInfoFilter.getMessageLogIdQuery(new HashMap<>());
         Assertions.assertTrue(result.contains("select log.id"));
     }
@@ -199,8 +226,8 @@ public class MessageLogInfoFilterTest {
         String countQueryBody = "countQueryBody";
         StringBuilder resultQuery = new StringBuilder("resultQuery");
         HashMap<String, Object> filters = new HashMap<>();
-        when(messageLogInfoFilter.getCountQueryBody(filters)).thenReturn(countQueryBody);
-        when(messageLogInfoFilter.filterQuery(selectExpression + countQueryBody, null, false, filters)).thenReturn(resultQuery);
+        doReturn(countQueryBody).when(messageLogInfoFilter).getCountQueryBody(filters);
+        doReturn(resultQuery).when(messageLogInfoFilter).filterQuery(selectExpression + countQueryBody, null, false, filters);
 
         String result = messageLogInfoFilter.getQuery(filters, selectExpression);
         Assertions.assertEquals(resultQuery.toString(), result);
@@ -211,9 +238,9 @@ public class MessageLogInfoFilterTest {
         StringBuilder fromQuery = new StringBuilder("fromQuery");
         StringBuilder whereQuery = new StringBuilder("whereQuery");
         HashMap<String, Object> filters = new HashMap<>();
-        when(messageLogInfoFilter.getNonEmptyParams(filters)).thenReturn(filters);
-        when(messageLogInfoFilter.createFromClause(filters)).thenReturn(fromQuery);
-        when(messageLogInfoFilter.createWhereQuery(fromQuery)).thenReturn(whereQuery);
+        doReturn(filters).when(messageLogInfoFilter).getNonEmptyParams(filters);
+        doReturn(fromQuery).when(messageLogInfoFilter).createFromClause(filters);
+        doReturn(whereQuery).when(messageLogInfoFilter).createWhereQuery(fromQuery);
 
         String result = messageLogInfoFilter.getCountQueryBody(new HashMap<>());
         Assertions.assertEquals("fromQuery where whereQuery", result);
@@ -232,8 +259,8 @@ public class MessageLogInfoFilterTest {
         Map<String, List<String>> mappings = ImmutableMap.of(
                 "message", Collections.singletonList(messageTable),
                 "info", Collections.singletonList(messageTable));
-        when(messageLogInfoFilter.createFromMappings()).thenReturn(mappings);
-        when(messageLogInfoFilter.getMainTable()).thenReturn(mainTable);
+        doReturn(mappings).when(messageLogInfoFilter).createFromMappings();
+        doReturn(mainTable).when(messageLogInfoFilter).getMainTable();
 
         StringBuilder result = messageLogInfoFilter.createFromClause(filters);
         Assertions.assertTrue(result.toString().contains(mainTable));
@@ -252,8 +279,8 @@ public class MessageLogInfoFilterTest {
         Map<String, List<String>> mappings = ImmutableMap.of(
                 "message", Collections.singletonList(messageTable),
                 "info", Collections.singletonList(messageTable));
-        when(messageLogInfoFilter.createFromMappings()).thenReturn(mappings);
-        when(messageLogInfoFilter.getMainTable()).thenReturn(mainTable);
+        doReturn(mappings).when(messageLogInfoFilter).createFromMappings();
+        doReturn(mainTable).when(messageLogInfoFilter).getMainTable();
 
         StringBuilder result = messageLogInfoFilter.createFromClause(filters);
         Assertions.assertTrue(result.toString().contains(mainTable));
@@ -273,8 +300,8 @@ public class MessageLogInfoFilterTest {
                 "message", Collections.singletonList(messageTable),
                 "info", Collections.singletonList(messageTable),
                 "partyFrom", Arrays.asList(messageTable));
-        when(messageLogInfoFilter.createFromMappings()).thenReturn(mappings);
-        when(messageLogInfoFilter.getMainTable()).thenReturn(mainTable);
+        doReturn(mappings).when(messageLogInfoFilter).createFromMappings();
+        doReturn(mainTable).when(messageLogInfoFilter).getMainTable();
 
         StringBuilder result = messageLogInfoFilter.createFromClause(filters);
         Assertions.assertTrue(result.toString().contains(mainTable));
@@ -289,7 +316,7 @@ public class MessageLogInfoFilterTest {
         Map<String, List<String>> mappings = ImmutableMap.of(
                 "message", Collections.singletonList(messageCriteria),
                 "propsFrom", Arrays.asList(messageCriteria, "and propsFrom.name = 'originalSender' "));
-        when(messageLogInfoFilter.createWhereMappings()).thenReturn(mappings);
+        doReturn(mappings).when(messageLogInfoFilter).createWhereMappings();
 
         StringBuilder result = messageLogInfoFilter.createWhereQuery(fromQuery);
         Assertions.assertTrue(StringUtils.isEmpty(result.toString()));
@@ -303,7 +330,7 @@ public class MessageLogInfoFilterTest {
         Map<String, List<String>> mappings = ImmutableMap.of(
                 "message", Collections.singletonList(messageCriteria),
                 "propsFrom", Arrays.asList(messageCriteria, "and propsFrom.name = 'originalSender' "));
-        when(messageLogInfoFilter.createWhereMappings()).thenReturn(mappings);
+        doReturn(mappings).when(messageLogInfoFilter).createWhereMappings();
 
         StringBuilder result = messageLogInfoFilter.createWhereQuery(fromQuery);
         Assertions.assertTrue(result.toString().contains(messageCriteria));
@@ -318,7 +345,7 @@ public class MessageLogInfoFilterTest {
         Map<String, List<String>> mappings = ImmutableMap.of(
                 "message", Collections.singletonList(messageCriteria),
                 "propsFrom", Arrays.asList(messageCriteria, propsCriteria));
-        when(messageLogInfoFilter.createWhereMappings()).thenReturn(mappings);
+        doReturn(mappings).when(messageLogInfoFilter).createWhereMappings();
 
         StringBuilder result = messageLogInfoFilter.createWhereQuery(fromQuery);
         Assertions.assertTrue(result.toString().contains(messageCriteria));

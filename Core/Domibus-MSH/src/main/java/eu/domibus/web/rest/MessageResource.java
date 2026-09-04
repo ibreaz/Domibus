@@ -8,6 +8,7 @@ import eu.domibus.api.model.MessageType;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.usermessage.UserMessageRestoreService;
 import eu.domibus.api.usermessage.UserMessageService;
+import eu.domibus.api.validators.MessageIdWhiteListed;
 import eu.domibus.ext.exceptions.DomibusErrorCode;
 import eu.domibus.ext.exceptions.MessageExtException;
 import eu.domibus.logging.DomibusLogger;
@@ -71,7 +72,7 @@ public class MessageResource {
 
     @Operation(description = "Resend directly a message that is in WAITING_FOR_RETRY, SEND_ENQUEUED or SEND_FAILURE status")
     @RequestMapping(path = "/internal/admin/message/restore", method = RequestMethod.PUT)
-    public void resend(@RequestParam(value = "messageId", required = true) String messageId) {
+    public void resend(@MessageIdWhiteListed @RequestParam(value = "messageId", required = true) String messageId) {
         restoreService.resendEnqueuedFailedOrWaitingMessage(messageId);
     }
 
@@ -133,7 +134,7 @@ public class MessageResource {
     }
 
     @RequestMapping(value = "/internal/user/message/download")
-    public ResponseEntity<ByteArrayResource> downloadUserMessage(@RequestParam(value = "messageId", required = true) String messageId,
+    public ResponseEntity<ByteArrayResource> downloadUserMessage(@MessageIdWhiteListed @RequestParam(value = "messageId", required = true) String messageId,
                                                                  @RequestParam(value = "mshRole") MSHRole mshRole)
             throws MessageNotFoundException, IOException {
         byte[] zip = userMessageService.getMessageWithAttachmentsAsZip(messageId, mshRole);
@@ -145,13 +146,13 @@ public class MessageResource {
     }
 
     @RequestMapping(value = "/internal/user/message/exists", method = RequestMethod.GET)
-    public void checkCanDownload(@RequestParam(value = "messageId") String messageId,
+    public void checkCanDownload(@MessageIdWhiteListed @RequestParam(value = "messageId") String messageId,
                                  @RequestParam(value = "mshRole") MSHRole mshRole) {
         userMessageService.checkCanGetMessageContent(messageId, mshRole);
     }
 
     @GetMapping(value = "/internal/user/message/envelopes")
-    public ResponseEntity<ByteArrayResource> downloadEnvelopes(@RequestParam(value = "messageId", required = true) String messageId,
+    public ResponseEntity<ByteArrayResource> downloadEnvelopes(@MessageIdWhiteListed @RequestParam(value = "messageId", required = true) String messageId,
                                                                @RequestParam(value = "mshRole") MSHRole mshRole) {
         return getByteArrayResourceResponseEntity(messageId, mshRole);
     }

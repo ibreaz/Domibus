@@ -2,6 +2,7 @@ package eu.domibus.web.rest.ro;
 
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.validators.CustomWhiteListed;
+import eu.domibus.api.validators.MessageIdWhiteListed;
 
 import java.io.Serializable;
 
@@ -19,10 +20,12 @@ public class ErrorLogFilterRequestRO implements Serializable {
 
     private String orderBy;
 
+    @MessageIdWhiteListed
     private String errorSignalMessageId;
 
     private MSHRole mshRole;
 
+    @MessageIdWhiteListed
     private String messageInErrorId;
 
     private String errorCode;

@@ -9,9 +9,11 @@ import org.w3c.dom.Attr;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NamedNodeMap;
+import org.w3c.dom.Node;
 import org.xml.sax.InputSource;
 import org.springframework.stereotype.Service;
 
+import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.StringReader;
@@ -41,6 +43,10 @@ public class MessageHeaderServiceImpl implements MessageHeaderService {
         LOG.debug("removeInheritedHeaderAttributes invoked; CXF header elements count={} rawXML present={}",
                 (cxfHeaderElements == null ? null : cxfHeaderElements.size()),
                 (rawXMLMessage != null && !rawXMLMessage.isEmpty()));
+        if (!mayContainInheritedAttributes(cxfHeaderElements)) {
+            LOG.debug("No CXF header child carries an attribute the SOAP Header could have propagated; skipping the parsing of RAW_MESSAGE_XML.");
+            return;
+        }
         Element rawHeadersElement = getHeaderElement(rawXMLMessage);
         if (rawHeadersElement == null) {
             LOG.error("Raw SOAP Header element could not be extracted from RAW_MESSAGE_XML; header attributes stripping cannot proceed.");
@@ -57,6 +63,42 @@ public class MessageHeaderServiceImpl implements MessageHeaderService {
                 LOG.warn("No matching raw SOAP Header element found for CXF header [localName='{}', namespace='{}'] — cannot compare attributes.", local, ns);
             }
         }
+    }
+
+    /**
+     * Tells whether any header child carries an attribute that CXF could have copied down from the SOAP Header.
+     * <p>
+     * Answered on the in-memory DOM alone, to avoid parsing RAW_MESSAGE_XML when there is nothing to strip. CXF only
+     * copies onto a child the attributes present on {@code soap:Header} itself, so a child attribute can be inherited
+     * only if the Header carries one with the same namespace and local name. When none does, every child attribute
+     * came from the wire and the comparison against the raw XML would find nothing to remove. A normal AS4 Header has
+     * no attributes at all, so this is the usual outcome. When a child does match, the DOM cannot tell whether the
+     * sender sent that attribute or CXF copied it, and only the raw XML can. Namespace declarations are never
+     * stripped, so they are ignored here too.
+     *
+     * @return false when nothing can have been inherited, true when only the raw XML can tell
+     */
+    protected boolean mayContainInheritedAttributes(List<Element> cxfHeaderElements) {
+        for (Element cxfHeaderElement : cxfHeaderElements) {
+            Node parent = cxfHeaderElement == null ? null : cxfHeaderElement.getParentNode();
+            if (!(parent instanceof Element) || !"Header".equals(((Element) parent).getLocalName())) {
+                LOG.debug("SOAP Header element is not reachable from the CXF header; falling back to the comparison with RAW_MESSAGE_XML.");
+                return true;
+            }
+            NamedNodeMap soapHeaderAttrs = ((Element) parent).getAttributes();
+            NamedNodeMap cxfHeaderAttrs = cxfHeaderElement.getAttributes();
+            for (int i = 0; soapHeaderAttrs.getLength() > 0 && i < cxfHeaderAttrs.getLength(); i++) {
+                Node cxfHeaderAttr = cxfHeaderAttrs.item(i);
+                // same lookup CXF uses to decide whether an attribute has to be propagated to the child
+                if (!XMLConstants.XMLNS_ATTRIBUTE_NS_URI.equals(cxfHeaderAttr.getNamespaceURI())
+                        && soapHeaderAttrs.getNamedItemNS(cxfHeaderAttr.getNamespaceURI(), cxfHeaderAttr.getLocalName()) != null) {
+                    LOG.debug("Element [localName='{}'] carries attribute [name='{}'] which is also present on the SOAP Header; the comparison with RAW_MESSAGE_XML is needed.",
+                            cxfHeaderElement.getLocalName(), cxfHeaderAttr.getNodeName());
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     protected Element getHeaderElement(String rawXMLMessage) {

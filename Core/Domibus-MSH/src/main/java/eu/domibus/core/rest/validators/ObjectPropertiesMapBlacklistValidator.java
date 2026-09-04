@@ -59,7 +59,7 @@ public class ObjectPropertiesMapBlacklistValidator extends BaseBlacklistValidato
 
         for (Map.Entry<String, String[]> pair : valuesMap.entrySet()) {
             if (value.isMessageIdParameter(pair.getKey())) {
-                // not user input: validated against the message id pattern instead of the whitelist
+                // not user input: validated against the message id pattern
                 ValidationResult messageIdResult = validateMessageIdParameter(pair.getKey(), pair.getValue());
                 if (messageIdResult.isInvalid()) {
                     return messageIdResult;
@@ -108,7 +108,7 @@ public class ObjectPropertiesMapBlacklistValidator extends BaseBlacklistValidato
             if (!messageIdParameterValidator.isValid(messageId)) {
                 messageHolder.set(messageIdParameterValidator.getErrorMessage(parameterName));
                 LOG.debug(messageHolder.get());
-                // the offending characters are not reported: the constraint is a pattern, not a character set
+                // no forbidden characters to report: the constraint is a pattern
                 return ValidationResult.invalid(Collections.emptyList());
             }
         }
@@ -119,7 +119,7 @@ public class ObjectPropertiesMapBlacklistValidator extends BaseBlacklistValidato
         private Map<String, String[]> values;
         private Class parameterType;
         private CustomWhiteListed parameterAnnotation;
-        // names of the query parameters annotated with MessageIdWhiteListed
+        // query parameters annotated with MessageIdWhiteListed
         private Set<String> messageIdParameters = Collections.emptySet();
 
         public Set<String> getMessageIdParameters() {

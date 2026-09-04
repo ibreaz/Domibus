@@ -8,9 +8,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Validates values marked with {@link eu.domibus.api.validators.MessageIdWhiteListed} against
- * domibus.sendMessage.messageIdPattern instead of the user input whitelist/blacklist.
- * <p>
- * This is the same rule the /ext REST API applies through
+ * domibus.sendMessage.messageIdPattern. Same rule the /ext API applies through
  * eu.domibus.ext.rest.validator.MessageIdValidator, so both APIs accept the same identifiers.
  *
  * @author Ionut Breaz
@@ -28,9 +26,8 @@ public class MessageIdParameterValidator {
     }
 
     /**
-     * @param value the message identifier to validate
-     * @return true when the value conforms to domibus.sendMessage.messageIdPattern. A blank value is
-     * valid: it carries no identifier to check, which is the case for an unused search filter.
+     * @return true when the value conforms to the message id pattern. Blank is valid: an unused
+     * search filter carries no identifier to check.
      */
     public boolean isValid(String value) {
         if (StringUtils.isBlank(value)) {
@@ -43,12 +40,8 @@ public class MessageIdParameterValidator {
     }
 
     /**
-     * Builds the error message for an invalid message identifier.
-     * <p>
-     * The offending value is deliberately left out: the message travels back to the caller and the
-     * value is request controlled, so echoing it would reflect unvalidated input.
-     *
-     * @param location the parameter or property name the value was read from
+     * @param location the parameter or property name the value was read from. The value itself is
+     * left out: it is request controlled and the message travels back to the caller.
      */
     public String getErrorMessage(String location) {
         return "Invalid message id in [" + location + "]: it does not conform to "

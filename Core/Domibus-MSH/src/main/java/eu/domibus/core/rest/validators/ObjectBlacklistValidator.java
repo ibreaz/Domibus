@@ -101,7 +101,7 @@ public class ObjectBlacklistValidator extends BaseBlacklistValidator<ObjectWhite
                         Object value = ReflectionUtils.getField(field, obj);
                         String fieldPath = ROOT.equals(path) ? field.getName() : path + "->" + field.getName();
                         if (field.getAnnotation(MessageIdWhiteListed.class) != null) {
-                            // not user input: validated against the message id pattern instead of the whitelist
+                            // not user input: validated against the message id pattern
                             validateMessageId(value, fieldPath);
                         } else {
                             validate(value, fieldPath, field.getAnnotation(CustomWhiteListed.class));
@@ -123,7 +123,7 @@ public class ObjectBlacklistValidator extends BaseBlacklistValidator<ObjectWhite
             if (!messageIdParameterValidator.isValid((String) value)) {
                 messageHolder.set(messageIdParameterValidator.getErrorMessage(path));
                 LOG.debug(messageHolder.get());
-                // the offending characters are not reported: the constraint is a pattern, not a character set
+                // no forbidden characters to report: the constraint is a pattern
                 throw new DomibusStringValidationException(messageHolder.get(), ValidationResult.invalid(Collections.emptyList()));
             }
             return;

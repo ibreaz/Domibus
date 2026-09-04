@@ -134,10 +134,9 @@ public class RestQueryParamsValidationInterceptor implements HandlerInterceptor 
     }
 
     /**
-     * Collects the names of the query parameters that carry the message identifier semantics, so that they can be
-     * validated against the message id pattern instead of the user input whitelist. They are read both from the
-     * method parameters themselves and, for the filter methods that take a single request object, from the fields of
-     * that object. Unlike the type information above, this works for methods with any number of parameters.
+     * Names of the query parameters holding a message identifier, read from the method parameters and,
+     * for methods taking a single filter object, from its fields. Unlike the type information above,
+     * this works for any number of parameters.
      */
     protected Set<String> extractMessageIdParameters(List<MethodParameter> parameters, Class parameterType) {
         Set<String> result = new HashSet<>();
@@ -160,8 +159,8 @@ public class RestQueryParamsValidationInterceptor implements HandlerInterceptor 
     }
 
     /**
-     * The name a query parameter is bound to: taken from the RequestParam annotation when declared there, since the
-     * compiled parameter name is only available when the code is compiled with the -parameters flag.
+     * The name a query parameter is bound to, preferring the RequestParam attribute: the compiled
+     * parameter name is only available when built with -parameters.
      */
     protected String getRequestParameterName(MethodParameter parameter) {
         RequestParam requestParam = parameter.getParameterAnnotation(RequestParam.class);

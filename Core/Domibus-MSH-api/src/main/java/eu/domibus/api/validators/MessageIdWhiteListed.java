@@ -8,16 +8,11 @@ import static java.lang.annotation.ElementType.PARAMETER;
 import static java.lang.annotation.RetentionPolicy.RUNTIME;
 
 /**
- * Annotation marking a value as an AS4 message identifier rather than user input.
+ * Marks a value as an AS4 message identifier rather than user input: validated against
+ * domibus.sendMessage.messageIdPattern instead of domibus.userInput.whiteList/blackList.
  * <p>
- * The decorated parameter or field is excluded from the user input blacklist/whitelist validation
- * (domibus.userInput.blackList and domibus.userInput.whiteList) and is validated instead against
- * domibus.sendMessage.messageIdPattern, which is the property that defines what a legal message
- * identifier is.
- * <p>
- * A message identifier is chosen by the remote access point and has already been accepted by the MSH
- * by the time the Admin Console reads it back, so validating it against the characters a user is
- * allowed to type would make an already stored message unreachable. See EDELIVERY-17203.
+ * The identifier is chosen by the remote access point and already accepted by the MSH, so
+ * restricting it to the characters a user may type would make a stored message unreachable.
  *
  * @author Ionut Breaz
  * @since 5.2.2

@@ -51,6 +51,7 @@ public class MessageLogRO implements Serializable {
 
     private String finalRecipient;
 
+    @MessageIdWhiteListed
     private String refToMessageId;
 
     private Date failed;

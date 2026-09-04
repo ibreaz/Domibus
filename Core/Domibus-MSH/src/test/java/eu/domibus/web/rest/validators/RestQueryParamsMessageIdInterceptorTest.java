@@ -3,6 +3,7 @@ package eu.domibus.web.rest.validators;
 import eu.domibus.api.validators.MessageIdWhiteListed;
 import eu.domibus.web.rest.MessageResource;
 import eu.domibus.web.rest.ro.ErrorLogFilterRequestRO;
+import eu.domibus.web.rest.ro.LatestIncomingMessageRequestRO;
 import eu.domibus.web.rest.ro.MessageLogFilterRequestRO;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -93,6 +94,15 @@ public class RestQueryParamsMessageIdInterceptorTest {
         Set<String> result = interceptor.extractMessageIdParameters(List.of(), ErrorLogFilterRequestRO.class);
 
         Assertions.assertEquals(Set.of("errorSignalMessageId", "messageInErrorId"), result);
+    }
+
+    @Test
+    public void collectsTheTestMessageIdOfTheConnectionMonitoringFilter() {
+        Set<String> result = interceptor.extractMessageIdParameters(List.of(), LatestIncomingMessageRequestRO.class);
+
+        Assertions.assertEquals(Set.of("userMessageId"), result);
+        // partyId and senderPartyId are user input and stay on the whitelist
+        Assertions.assertFalse(result.contains("partyId"));
     }
 
     @Test

@@ -332,7 +332,7 @@ public class BackendNotificationService {
         notify(event, backendName, NotificationType.PAYLOAD_PROCESSING_FAILED, asyncNotification);
     }
 
-    private Boolean isAsyncNotification(Boolean legConfigurationAsyncNotification) {
+    protected Boolean isAsyncNotification(Boolean legConfigurationAsyncNotification) {
         final boolean result = Optional.ofNullable(legConfigurationAsyncNotification)
                 .map(BooleanUtils::toBoolean)
                 .orElse(Boolean.TRUE);

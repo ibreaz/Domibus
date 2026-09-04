@@ -10,6 +10,11 @@ public class KeyStoreContentInfoDTO {
 
     private String password;
 
+    /**
+     * The password protecting the private key entries of the store; it can differ from the store password.
+     */
+    private String keyPassword;
+
     protected byte[] content;
 
     private String fileName;
@@ -38,6 +43,14 @@ public class KeyStoreContentInfoDTO {
 
     public void setPassword(String password) {
         this.password = password;
+    }
+
+    public String getKeyPassword() {
+        return keyPassword;
+    }
+
+    public void setKeyPassword(String keyPassword) {
+        this.keyPassword = keyPassword;
     }
 
     public byte[] getContent() {
@@ -77,6 +90,7 @@ public class KeyStoreContentInfoDTO {
                 .append(name, store.name)
                 .append(type, store.type)
                 .append(password, store.password)
+                .append(keyPassword, store.keyPassword)
                 .append(content, store.content)
                 .append(fileName, store.fileName)
                 .isEquals();
@@ -89,6 +103,7 @@ public class KeyStoreContentInfoDTO {
                 .append(name)
                 .append(type)
                 .append(password)
+                .append(keyPassword)
                 .append(content)
                 .append(fileName)
                 .toHashCode();

@@ -44,6 +44,7 @@ import java.sql.Timestamp;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static com.codahale.metrics.MetricRegistry.name;
 import static eu.domibus.api.property.DomibusGeneralConstants.JSON_MAPPER_BEAN;
@@ -332,7 +333,9 @@ public class BackendNotificationService {
     }
 
     private Boolean isAsyncNotification(Boolean legConfigurationAsyncNotification) {
-        final boolean result = BooleanUtils.toBoolean(legConfigurationAsyncNotification);
+        final boolean result = Optional.ofNullable(legConfigurationAsyncNotification)
+                .map(BooleanUtils::toBoolean)
+                .orElse(Boolean.TRUE);
         LOG.debug("The asyncNotification configuration from the leg has  [{}]", legConfigurationAsyncNotification == null ? "not set to any value" : legConfigurationAsyncNotification);
         return result;
     }

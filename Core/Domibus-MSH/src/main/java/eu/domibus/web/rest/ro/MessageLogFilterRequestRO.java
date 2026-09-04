@@ -2,6 +2,7 @@ package eu.domibus.web.rest.ro;
 
 import eu.domibus.api.model.*;
 import eu.domibus.api.validators.CustomWhiteListed;
+import eu.domibus.api.validators.MessageIdWhiteListed;
 
 import java.io.Serializable;
 import java.util.ArrayList;
@@ -21,6 +22,7 @@ public class MessageLogFilterRequestRO implements Serializable {
 
     private String orderBy;
 
+    @MessageIdWhiteListed
     private String messageId;
 
     private String conversationId;
@@ -39,6 +41,7 @@ public class MessageLogFilterRequestRO implements Serializable {
 
     private String toPartyId;
 
+    @MessageIdWhiteListed
     private String refToMessageId;
 
     private String originalSender;

@@ -11,10 +11,11 @@ import eu.domibus.core.user.ui.UserManagementServiceImpl;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.mockito.InjectMocks;
+import org.mockito.Mockito;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -39,11 +40,18 @@ import static org.mockito.Mockito.*;
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16641")
 public class AuthenticationServiceBaseTest {
 
-    @InjectMocks
+    // AuthenticationServiceBase is abstract: a CALLS_REAL_METHODS mock gives the partial-mock
+    // semantics these tests need, with the collaborators wired in by hand below.
     AuthenticationServiceBase authenticationServiceBase;
+
+    @BeforeEach
+    public void setUpAuthenticationService() {
+        authenticationServiceBase = Mockito.mock(AuthenticationServiceBase.class, Mockito.CALLS_REAL_METHODS);
+        ReflectionTestUtils.setField(authenticationServiceBase, "domainService", domainService);
+        ReflectionTestUtils.setField(authenticationServiceBase, "authUtils", authUtils);
+    }
 
     @Mock
     DomainService domainService;
@@ -100,7 +108,9 @@ public class AuthenticationServiceBaseTest {
     @Test
     public void testChangePassword(@Mock DomibusUserDetailsImpl loggedUser) {
         String currentPass = "old", newPass = "new";
-        when(authenticationServiceBase.getLoggedUser()).thenReturn(loggedUser);
+        // getUserService is abstract and returns null on a CALLS_REAL_METHODS mock
+        doReturn(userManagementService).when(authenticationServiceBase).getUserService();
+        doReturn(loggedUser).when(authenticationServiceBase).getLoggedUser();
         when(authUtils.isSuperAdmin()).thenReturn(false);
 
         authenticationServiceBase.changePassword(currentPass, newPass);

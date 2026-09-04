@@ -2,6 +2,7 @@ package eu.domibus.core.certificate.revocation.crl;
 
 import eu.domibus.api.cache.DomibusLocalCacheService;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.util.DateUtil;
 import eu.domibus.core.certificate.revocation.DomibusCertificateRevocationCheckException;
 import eu.domibus.test.common.PKIUtil;
 import org.junit.jupiter.api.Assertions;
@@ -46,15 +47,15 @@ public class CRLRevocationCheckStrategyTest {
     @Mock
     private DomibusLocalCacheService domibusLocalCacheService;
 
+    @Mock
+    private DateUtil dateUtil;
+
     PKIUtil pkiUtil = new PKIUtil();
 
     @BeforeEach
     public void init() {
         Security.addProvider(new org.bouncycastle.jce.provider.BouncyCastleProvider());
-        crlRevocationCheckStrategy = Mockito.spy(new CRLRevocationCheckStrategy());
-        ReflectionTestUtils.setField(crlRevocationCheckStrategy, "crlUtil", crlUtil);
-        ReflectionTestUtils.setField(crlRevocationCheckStrategy, "domibusPropertyProvider", domibusPropertyProvider);
-        ReflectionTestUtils.setField(crlRevocationCheckStrategy, "domibusLocalCacheService", domibusLocalCacheService);
+        crlRevocationCheckStrategy = Mockito.spy(new CRLRevocationCheckStrategy(crlUtil, domibusPropertyProvider, domibusLocalCacheService, dateUtil));
     }
     @Test
     public void testIsCertificateRevoked() {
@@ -135,7 +136,7 @@ public class CRLRevocationCheckStrategyTest {
         final String crlUrl1 = "ftp://domain1.crl";
         final List<String> crlUrlList = Arrays.asList(crlUrl1);
         Mockito.when(crlUtil.getCrlDistributionPoints(certificate)).thenReturn(crlUrlList);
-        Mockito.when(crlUtil.downloadCRL(crlUrl1, false)).thenThrow(new DomibusCertificateRevocationCheckException());
+        Mockito.when(crlUtil.downloadCRL(crlUrl1, false, 0)).thenThrow(new DomibusCertificateRevocationCheckException());
         Assertions.assertThrows(DomibusCertificateRevocationCheckException.class, () -> crlRevocationCheckStrategy.isCertificateRevoked(certificate));
     }
 
@@ -172,7 +173,7 @@ public class CRLRevocationCheckStrategyTest {
         final X509CRL x509CRL = pkiUtil.createCRL(Arrays.asList(
                 new BigInteger("0400000000011E44A5E405", 16),
                 new BigInteger("0400000000011E44A5E404", 16)));
-        Mockito.when(crlUtil.downloadCRL(crlUrlString, false)).thenReturn(x509CRL);
+        Mockito.when(crlUtil.downloadCRL(crlUrlString, false, 0)).thenReturn(x509CRL);
         X509Certificate certificate = pkiUtil.createCertificate(new BigInteger("0400000000011E44A5E405", 16), null);
         boolean certificateRevoked = crlRevocationCheckStrategy.isCertificateRevoked(certificate, crlUrlString);
         assertTrue(certificateRevoked);

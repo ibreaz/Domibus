@@ -10,7 +10,6 @@ import eu.domibus.api.scheduler.DomibusQuartzStatusService;
 import eu.domibus.core.plugin.BackendConnectorProvider;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -55,6 +54,9 @@ public class DomibusQuartzStarterTest {
     protected DomibusSchedulerFactory domibusSchedulerFactory;
 
     @Mock
+    protected BackendConnectorProvider backendConnectorProvider;
+
+    @Mock
     protected DomainService domainService;
 
     @Mock
@@ -92,12 +94,11 @@ public class DomibusQuartzStarterTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void checkSchedulerJob_InvalidConfig_JobDeleted() throws Exception {
         JobDetailImpl jobDetail = Mockito.mock(JobDetailImpl.class);
         SchedulerException se = new SchedulerException(new ClassNotFoundException("required class was not found: eu.domibus.core.ebms3.sender.retry.SendRetryWorker"));
-        Mockito.when(scheduler.getJobDetail(jobKey1)).thenReturn(jobDetail);
-        Mockito.<Class<? extends Job>>when(jobDetail.getJobClass()).thenThrow(se);
+        // getJobClass does not declare SchedulerException, so it is thrown from getJobDetail instead
+        Mockito.when(scheduler.getJobDetail(jobKey1)).thenThrow(se);
 
         DomibusQuartzStarter spyStarter = Mockito.spy(domibusQuartzStarter);
         Mockito.doNothing().when(spyStarter).deleteSchedulerJob(scheduler, jobKey1, se);
@@ -105,17 +106,17 @@ public class DomibusQuartzStarterTest {
         spyStarter.checkSchedulerJob(scheduler, jobKey1);
 
         Mockito.verify(spyStarter, Mockito.times(1)).deleteSchedulerJob(scheduler, jobKey1, se);
-        Mockito.verify(scheduler, Mockito.times(1)).deleteJob(jobKey1);
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void checkJobsAndStartSchedulerTest() throws Exception {
         Domain domain = Mockito.mock(Domain.class);
         Scheduler schedulerMock = Mockito.mock(Scheduler.class);
         DomibusQuartzStarter spyStarter = Mockito.spy(domibusQuartzStarter);
         Mockito.doReturn(schedulerMock).when(domibusSchedulerFactory).createScheduler(domain);
         Mockito.doNothing().when(spyStarter).checkSchedulerJobs(schedulerMock);
+        // without a current domain the service falls back to the empty general scheduler list
+        Mockito.when(domainContextProvider.getCurrentDomainSafely()).thenReturn(domain);
 
         spyStarter.schedulers.put(domain, schedulerMock);
         spyStarter.checkJobsAndStartScheduler(domain);
@@ -123,7 +124,6 @@ public class DomibusQuartzStarterTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void checkSchedulerJobsByTriggerGroupTest() throws Exception {
         Scheduler schedulerMock = Mockito.mock(Scheduler.class);
         TriggerKey triggerKey = Mockito.mock(TriggerKey.class);
@@ -136,20 +136,22 @@ public class DomibusQuartzStarterTest {
         Mockito.when(schedulerMock.getTriggerKeys(GroupMatcher.triggerGroupEquals(triggerGroup))).thenReturn(triggerKeys);
         Mockito.when(schedulerMock.getTrigger(triggerKey)).thenReturn(trigger);
         Mockito.when(trigger.getJobKey()).thenReturn(jobKey);
-        Mockito.when(schedulerMock.getJobDetail(jobKey)).thenReturn(jobDetail);
-        Mockito.<Class<? extends Job>>when(jobDetail.getJobClass()).thenThrow(new SchedulerException());
+        // getJobClass does not declare SchedulerException, so it is thrown from getJobDetail instead
+        Mockito.when(schedulerMock.getJobDetail(jobKey)).thenThrow(new SchedulerException());
 
         domibusQuartzStarter.checkSchedulerJobsByTriggerGroup(schedulerMock, triggerGroup);
         Mockito.verify(schedulerMock, Mockito.never()).deleteJob(jobKey);
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void test_markJobForDeletionByDomain() {
         Domain domain = Mockito.mock(Domain.class);
         String jobNameToDelete = "job1";
         domibusQuartzStarter.markJobForDeletionByDomain(domain, jobNameToDelete);
-        Assertions.assertTrue(domibusQuartzStarter.jobsToDelete.contains(new DomibusDomainQuartzJob(domain, jobNameToDelete)));
+
+        // DomibusDomainQuartzJob does not implement equals, so compare on its fields
+        Assertions.assertTrue(domibusQuartzStarter.jobsToDelete.stream()
+                .anyMatch(job -> job.getDomain() == domain && jobNameToDelete.equals(job.getQuartzJob())));
     }
 
 

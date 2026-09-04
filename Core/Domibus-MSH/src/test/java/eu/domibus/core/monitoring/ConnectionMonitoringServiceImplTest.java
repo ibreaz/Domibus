@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -35,6 +36,7 @@ import static org.mockito.Mockito.*;
 @MockitoSettings(strictness = Strictness.WARN)
 public class ConnectionMonitoringServiceImplTest {
 
+    @Spy
     @InjectMocks
     ConnectionMonitoringServiceImpl connectionMonitoringService;
 
@@ -63,11 +65,10 @@ public class ConnectionMonitoringServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void sendTestMessages_NotEnabled() throws IOException, MessagingProcessingException {
         String selfParty = "self";
         String partyId2 = "partyId2";
-        when(connectionMonitoringService.isMonitoringEnabled()).thenReturn(true);
+        doReturn(true).when(connectionMonitoringService).isMonitoringEnabled();
         when(partyService.findPushToPartyNamesForTest()).thenReturn(Arrays.asList(selfParty, partyId2));
 
         connectionMonitoringService.sendTestMessages(() -> false);

@@ -150,13 +150,13 @@ public class WebServicePluginImplTest {
     @Mock RetrieveMessageRequest retrieveMessageRequest;
 
     @Test
-    @Disabled("DELIVERY-16641")
-    public void cleansTheMessageIdentifierBeforeRetrievingTheMessageByItsIdentifier() throws RetrieveMessageFault {
+    public void cleansTheMessageIdentifierBeforeRetrievingTheMessageByItsIdentifier() {
         ObjectFactory objectFactory = new ObjectFactory();
-//        RetrieveMessageRequest.MessageID messageID = objectFactory.createRetrieveMessageRequestMessageID("-Dom137--");
-//        Mockito.when(retrieveMessageRequest.getMessageID()).thenReturn(messageID);
+        Mockito.when(retrieveMessageRequest.getMessageID()).thenReturn(objectFactory.createRetrieveMessageRequestMessageID("-Dom137--"));
 
-        webServicePlugin.retrieveMessage(retrieveMessageRequest, new Holder<>(retrieveMessageResponse), new Holder<>(ebMSHeaderInfo));
+        // retrieval fails because the message is not in the log, but only after the identifier has been cleaned
+        Assertions.assertThrows(RetrieveMessageFault.class, () -> webServicePlugin.retrieveMessage(
+                retrieveMessageRequest, new Holder<>(retrieveMessageResponse), new Holder<>(ebMSHeaderInfo)));
 
         ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
         Mockito.verify(messageExtService).cleanMessageIdentifier(captor.capture());

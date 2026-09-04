@@ -1,15 +1,17 @@
 package eu.domibus.core.pmode.validation.validators;
 
 import eu.domibus.api.pmode.ValidationIssue;
+import eu.domibus.common.model.configuration.PartyIdType;
+import eu.domibus.common.model.configuration.BusinessProcesses;
 import eu.domibus.common.model.configuration.Configuration;
 import eu.domibus.common.model.configuration.Identifier;
 import eu.domibus.common.model.configuration.Party;
 import eu.domibus.core.pmode.validation.PModeValidationHelper;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -30,6 +32,7 @@ import static org.mockito.Mockito.*;
 @MockitoSettings(strictness = Strictness.WARN)
 public class PartyIdentifierValidatorTest {
 
+    @Spy
     @InjectMocks
     PartyIdentifierValidator partyIdentifierValidator;
 
@@ -40,11 +43,14 @@ public class PartyIdentifierValidatorTest {
     BusinessProcessValidator businessProcessValidator;
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testValidate(@Mock Configuration pMode, @Mock Party party) {
         List<Party> parties = new ArrayList<>();
         parties.add(party);
         List<ValidationIssue> issues = new ArrayList<>();
+        BusinessProcesses businessProcesses = mock(BusinessProcesses.class);
+        when(pMode.getBusinessProcesses()).thenReturn(businessProcesses);
+        when(businessProcesses.getParties()).thenReturn(parties);
+
         partyIdentifierValidator.validate(pMode);
         verify(partyIdentifierValidator).validateDuplicatePartyIdentifiers(any(Party.class));
         verify(partyIdentifierValidator).validateForbiddenCharactersInParty(eq(issues), any(Party.class));
@@ -52,7 +58,6 @@ public class PartyIdentifierValidatorTest {
 
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testValidateDuplicatePartyIdentifiers(@Mock Party party1,
             @Mock Identifier identifier1
     ) {
@@ -67,12 +72,14 @@ public class PartyIdentifierValidatorTest {
         when(party1.getIdentifiers()).thenReturn(identifiers);
 
         //tested method
+        String expectedPartyId = identifier1.getPartyId();
+        String expectedPartyName = party1.getName();
+
         partyIdentifierValidator.validateDuplicatePartyIdentifiers(party1);
-        verify(partyIdentifierValidator).createIssue(eq(identifier1.getPartyId()), eq(party1.getName()), anyString());
+        verify(partyIdentifierValidator).createIssue(eq(expectedPartyId), eq(expectedPartyName), anyString());
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void testValidateDuplicateIdentifiersInAllParties(@Mock Party party1,
             @Mock Party party2,
             @Mock Identifier identifier) {
@@ -129,7 +136,6 @@ public class PartyIdentifierValidatorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void validateForbiddenCharactersInParty(@Mock Party party, @Mock Identifier identifier, @Mock ValidationIssue issue) {
         List<Identifier> identifiers = new ArrayList<>();
         identifiers.add(identifier);
@@ -137,8 +143,11 @@ public class PartyIdentifierValidatorTest {
         issues.add(issue);
         when(party.getName()).thenReturn("party3<img src=http://localhost/222/333>");
         when(party.getIdentifiers()).thenReturn(identifiers);
+        // a party id type is required for the type name and value checks to run
+        when(identifier.getPartyIdType()).thenReturn(new PartyIdType());
+
         partyIdentifierValidator.validateForbiddenCharactersInParty(issues, party);
-        verify(businessProcessValidator, times(4)).validateForbiddenCharacters(eq(issues), anyString(), anyString());
+        verify(businessProcessValidator, times(4)).validateForbiddenCharacters(eq(issues), nullable(String.class), nullable(String.class));
     }
 
     @Test

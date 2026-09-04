@@ -7,21 +7,25 @@ import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.Mockito;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16641")
 public class MetricsAspectTest {
 
     @Mock
     protected MetricRegistry metricRegistry;
+
+    @Mock
+    protected com.codahale.metrics.Timer codahaleTimer;
 
     @InjectMocks
     private MetricsAspect metricsAspect;
@@ -32,6 +36,9 @@ public class MetricsAspectTest {
         String metricName = "MetricName";
         Class<String> testClass = String.class;
         when(timer.value()).thenReturn(metricName);
+        Mockito.<Class<?>>when(timer.clazz()).thenReturn(testClass);
+        when(metricRegistry.timer(anyString())).thenReturn(codahaleTimer);
+        when(codahaleTimer.time()).thenReturn(methodTimer);
         metricsAspect.surroundWithATimer(pjp, timer);
         verify(pjp).proceed();
         verify(methodTimer).stop();
@@ -42,19 +49,21 @@ public class MetricsAspectTest {
         String metricName = "MetricName";
         Class<String> testClass = String.class;
         when(timer.value()).thenReturn(metricName);
+        Mockito.<Class<?>>when(timer.clazz()).thenReturn(testClass);
+        when(metricRegistry.timer(anyString())).thenReturn(codahaleTimer);
+        when(codahaleTimer.time()).thenReturn(methodTimer);
         metricsAspect.surroundWithATimer(pjp, timer);
         verify(pjp).proceed();
         verify(methodTimer).stop();
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void surroundWithACounter(@Mock ProceedingJoinPoint pjp, @Mock Counter timer, @Mock com.codahale.metrics.Counter counter) throws Throwable {
         String metricName = "MetricName";
         Class<String> testClass = String.class;
-//        com.codahale.metrics.Counter counter = metricRegistry.counter("java.lang.String." + metricName + ".counter");
-//        when(timer.value()).thenReturn(metricName);
-//        when(timer.clazz()).thenReturn(testClass, counter);
+        when(timer.value()).thenReturn(metricName);
+        Mockito.<Class<?>>when(timer.clazz()).thenReturn(testClass);
+        when(metricRegistry.counter(anyString())).thenReturn(counter);
         metricsAspect.surroundWithACounter(pjp, timer);
         verify(counter).inc();
         verify(pjp).proceed();
@@ -62,13 +71,12 @@ public class MetricsAspectTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void surroundWithACounterInPlugin(@Mock ProceedingJoinPoint pjp, @Mock eu.domibus.ext.domain.metrics.Counter timer, @Mock com.codahale.metrics.Counter counter) throws Throwable {
         String metricName = "MetricName";
         Class<String> testClass = String.class;
-//        com.codahale.metrics.Counter counter = metricRegistry.counter("java.lang.String." + metricName + ".counter");
-//        when(timer.value()).thenReturn(metricName);
-//        when(timer.clazz()).thenReturn(testClass, counter);
+        when(timer.value()).thenReturn(metricName);
+        Mockito.<Class<?>>when(timer.clazz()).thenReturn(testClass);
+        when(metricRegistry.counter(anyString())).thenReturn(counter);
         metricsAspect.surroundWithACounter(pjp, timer);
         verify(counter).inc();
         verify(pjp).proceed();

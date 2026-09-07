@@ -9,7 +9,6 @@ import eu.domibus.api.pki.DomibusCertificateException;
 import eu.domibus.api.pmode.PModeConstants;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.common.ErrorCode;
-import eu.domibus.common.model.configuration.Party;
 import eu.domibus.core.certificate.CertificateExchangeType;
 import eu.domibus.core.crypto.Wss4JMultiDomainCryptoProvider;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
@@ -198,29 +197,13 @@ public class TrustSenderInterceptor extends WSS4JInInterceptor {
             LOG.debug("Dynamic discovery is not enabled, [{}] is not applied.", propertyName);
             return;
         }
-        if (!isDynamicSenderParty(senderPartyName)) {
+        if (!pModeProvider.isDynamicParty(senderPartyName)) {
             LOG.debug("Sender party [{}] was not discovered dynamically, [{}] is not applied.", senderPartyName, propertyName);
             return;
         }
         LOG.debug("Setting value for property [{}] to [{}]", propertyName, dynamicReceiverCertSubjectExpression);
 
         message.put(SIG_SUBJECT_CERT_CONSTRAINTS, dynamicReceiverCertSubjectExpression);
-    }
-
-    /**
-     * The sender party is flagged as dynamic when it was added or updated by the dynamic discovery process.
-     */
-    protected boolean isDynamicSenderParty(String senderPartyName) {
-        if (StringUtils.isBlank(senderPartyName)) {
-            LOG.debug("No sender party name available");        // eg. on pull requests
-            return false;
-        }
-        final Party senderParty = pModeProvider.getPartyByName(senderPartyName);
-        if (senderParty == null) {
-            LOG.warn("Sender party [{}] comes from the PMode key but was not found in the PMode", senderPartyName);
-            return false;
-        }
-        return senderParty.isDynamic();
     }
 
     protected String getCertificateAlias(Certificate leafCertificate) throws CertificateException {

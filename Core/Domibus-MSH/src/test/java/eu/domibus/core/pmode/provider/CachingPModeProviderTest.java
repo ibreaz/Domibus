@@ -142,6 +142,8 @@ public class CachingPModeProviderTest {
     protected SecurityProfileService securityProfileService;
     CachingPModeProvider cachingPModeProvider;
 
+    private static final String DYNAMIC_DISCOVERY_PARTY_NAME = "domibus-blue";
+
     @BeforeEach
     public void setUp() {
         cachingPModeProvider = org.mockito.Mockito.spy(new CachingPModeProvider(domain) {
@@ -722,4 +724,56 @@ public class CachingPModeProviderTest {
         }
     }
 
+    @Test
+    public void isDynamicPartyForPartyAddedByDynamicDiscovery() {
+        //GIVEN
+        Mockito.doReturn(buildParty(true)).when(cachingPModeProvider).getPartyByName(DYNAMIC_DISCOVERY_PARTY_NAME);
+
+        //WHEN
+        boolean dynamic = cachingPModeProvider.isDynamicParty(DYNAMIC_DISCOVERY_PARTY_NAME);
+
+        //THEN
+        assertTrue(dynamic, "A party added by the dynamic discovery process should be reported as dynamic");
+    }
+
+    @Test
+    public void isDynamicPartyForStaticallyConfiguredParty() {
+        //GIVEN
+        Mockito.doReturn(buildParty(false)).when(cachingPModeProvider).getPartyByName(DYNAMIC_DISCOVERY_PARTY_NAME);
+
+        //WHEN
+        boolean dynamic = cachingPModeProvider.isDynamicParty(DYNAMIC_DISCOVERY_PARTY_NAME);
+
+        //THEN
+        assertFalse(dynamic, "A party configured in the PMode file should not be reported as dynamic");
+    }
+
+    @Test
+    public void isDynamicPartyForPartyMissingFromThePMode() {
+        //GIVEN
+        Mockito.doReturn(null).when(cachingPModeProvider).getPartyByName(DYNAMIC_DISCOVERY_PARTY_NAME);
+
+        //WHEN
+        boolean dynamic = cachingPModeProvider.isDynamicParty(DYNAMIC_DISCOVERY_PARTY_NAME);
+
+        //THEN
+        assertFalse(dynamic, "A party that is not present in the PMode should not be reported as dynamic");
+    }
+
+    @Test
+    public void isDynamicPartyWithoutPartyName() {
+        //WHEN
+        boolean dynamic = cachingPModeProvider.isDynamicParty(null);
+
+        //THEN
+        assertFalse(dynamic, "No party can be resolved without a party name");
+        Mockito.verify(cachingPModeProvider, Mockito.never()).getPartyByName(Mockito.anyString());
+    }
+
+    private Party buildParty(boolean dynamic) {
+        Party party = new Party();
+        party.setName(DYNAMIC_DISCOVERY_PARTY_NAME);
+        party.setDynamic(dynamic);
+        return party;
+    }
 }

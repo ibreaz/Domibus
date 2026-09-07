@@ -280,6 +280,8 @@ public class KeyStoreResourceIT extends BaseResourceIT {
     public void replaceKeyStoreWithKeyPasswordDifferentFromStorePassword() throws Exception {
         Domain domain = DomainService.DEFAULT_DOMAIN;
         KeystorePersistenceInfo persistenceInfo = multiDomainCryptoService.getKeyStorePersistenceInfo(domain);
+        //the store password is read raw, so it is still encrypted when the password encryption is active
+        String configuredStorePassword = persistenceInfo.getPassword();
 
         MultipartFile multiPartFile = getMultiPartFile(KEYSTORE_WITH_DIFFERENT_KEY_PASSWORD);
 
@@ -293,7 +295,7 @@ public class KeyStoreResourceIT extends BaseResourceIT {
         Assertions.assertEquals(BLUE_GW_ALIAS, newEntries.getFirst().getName());
 
         //the properties on disk were not changed
-        Assertions.assertEquals(CONFIGURED_PASSWORD, persistenceInfo.getPassword());
+        Assertions.assertEquals(configuredStorePassword, persistenceInfo.getPassword());
         Assertions.assertEquals(CONFIGURED_PASSWORD, persistenceInfo.getKeyEntryPassword());
 
         //the private key of the uploaded store was read with its own password and re-protected with the configured one
@@ -330,6 +332,8 @@ public class KeyStoreResourceIT extends BaseResourceIT {
         } finally {
             persistenceInfo.updateKeyEntryPassword(CONFIGURED_PASSWORD);
             persistenceInfo.updatePassword(CONFIGURED_PASSWORD);
+            //the store on disk is protected with the uploaded passwords, so it is restored to match the configured ones
+            resetInitialStore();
         }
     }
 

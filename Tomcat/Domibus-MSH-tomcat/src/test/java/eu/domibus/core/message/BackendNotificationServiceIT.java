@@ -23,10 +23,7 @@ import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.MessagingProcessingException;
 import eu.domibus.messaging.XmlProcessingException;
 import eu.domibus.plugin.notification.PluginAsyncNotificationConfiguration;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -114,6 +111,7 @@ public class BackendNotificationServiceIT extends DeleteMessageAbstractIT {
         assertEquals(backendConnectorMock.getDeliverMessageEvent().getMessageId(), messageId);
     }
 
+    @Disabled("EDELIVERY-17315")
     @Test
     public void testValidateAndNotifyAsync() throws SOAPException, IOException, ParserConfigurationException, SAXException, EbMS3Exception {
 

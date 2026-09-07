@@ -1,0 +1,27 @@
+# Domibus 5.2.1 to 5.2.2: add the Work Manager for the Admin Console and REST APIs.
+# Apply with the WebLogic Deploy Tooling Update Domain Tool before deploying
+# the Domibus 5.2.2 WAR. This model supports both single servers and clusters.
+# Supply Target in the WDT variables file: the server or cluster hosting Domibus,
+# using the same target as the existing DomibusWorkManager and MshWorkManager.
+# Only UiExtWorkManager and its request class/thread constraints are configured.
+# Reapplying this model sets these resources back to the values specified below.
+resources:
+  SelfTuning:
+    FairShareRequestClass:
+      UiExtFairShareRequestClass:
+        Target: '@@PROP:Target@@'
+        FairShare: 100
+    MinThreadsConstraint:
+      UiExtMinThreadsConstraint:
+        Count: 2
+        Target: '@@PROP:Target@@'
+    MaxThreadsConstraint:
+      UiExtMaxThreadsConstraint:
+        Count: 10
+        Target: '@@PROP:Target@@'
+    WorkManager:
+      UiExtWorkManager:
+        FairShareRequestClass: UiExtFairShareRequestClass
+        MinThreadsConstraint: UiExtMinThreadsConstraint
+        MaxThreadsConstraint: UiExtMaxThreadsConstraint
+        Target: '@@PROP:Target@@'

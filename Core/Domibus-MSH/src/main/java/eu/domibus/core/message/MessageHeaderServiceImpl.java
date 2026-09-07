@@ -68,24 +68,24 @@ public class MessageHeaderServiceImpl implements MessageHeaderService {
     /**
      * Tells whether any header child carries an attribute that CXF could have copied down from the SOAP Header.
      * <p>
-     * Answered on the in-memory DOM alone, to avoid parsing RAW_MESSAGE_XML when there is nothing to strip. CXF only
-     * copies onto a child the attributes present on {@code soap:Header} itself, so a child attribute can be inherited
-     * only if the Header carries one with the same namespace and local name. When none does, every child attribute
-     * came from the wire and the comparison against the raw XML would find nothing to remove. A normal AS4 Header has
-     * no attributes at all, so this is the usual outcome. When a child does match, the DOM cannot tell whether the
-     * sender sent that attribute or CXF copied it, and only the raw XML can. Namespace declarations are never
-     * stripped, so they are ignored here too.
+     * Checks the in-memory DOM alone, to avoid parsing RAW_MESSAGE_XML when there is nothing to strip.
+     * CXF only copies onto a child the attributes present on {@code soap:Header} itself, so a child attribute
+     * can be inherited only if the Header carries one with the same namespace and local name. When none does, every
+     * child attribute came from the wire and the comparison against the raw XML would find nothing to remove. A normal
+     * AS4 Header has no attributes at all, so this is the usual outcome. When a child does match, the DOM cannot tell
+     * whether the sender sent that attribute or CXF copied it, and only the raw XML can. Namespace declarations are
+     * never stripped, so they are ignored here too.
      *
      * @return false when nothing can have been inherited, true when only the raw XML can tell
      */
     protected boolean mayContainInheritedAttributes(List<Element> cxfHeaderElements) {
         for (Element cxfHeaderElement : cxfHeaderElements) {
             Node parent = cxfHeaderElement == null ? null : cxfHeaderElement.getParentNode();
-            if (!(parent instanceof Element) || !"Header".equals(((Element) parent).getLocalName())) {
+            if (!(parent instanceof Element) || !"Header".equals(parent.getLocalName())) {
                 LOG.debug("SOAP Header element is not reachable from the CXF header; falling back to the comparison with RAW_MESSAGE_XML.");
                 return true;
             }
-            NamedNodeMap soapHeaderAttrs = ((Element) parent).getAttributes();
+            NamedNodeMap soapHeaderAttrs = parent.getAttributes();
             NamedNodeMap cxfHeaderAttrs = cxfHeaderElement.getAttributes();
             for (int i = 0; soapHeaderAttrs.getLength() > 0 && i < cxfHeaderAttrs.getLength(); i++) {
                 Node cxfHeaderAttr = cxfHeaderAttrs.item(i);

@@ -30,6 +30,9 @@ public class ObjectPropertiesMapFieldBlacklistValidatorTest {
     ItemsBlacklistValidator listValidator;
 
     @Mock
+    MessageIdParameterValidator messageIdParameterValidator;
+
+    @Mock
     DomibusPropertyProvider domibusPropertyProvider;
 
     @Test

@@ -32,7 +32,9 @@ import static eu.domibus.messaging.MessageConstants.RAW_MESSAGE_XML;
  * Notes:
  * - The comparison uses RAW_MESSAGE_XML as the canonical source of truth.
  * - Only attributes that are not present in the raw XML are removed.
- * - This processing could affect performance and should be avoided when the Header element of the messages does not contain attributes
+ * - The comparison with the raw XML is skipped when no header child carries an attribute that the Header element
+ *   could have propagated, so the cost is paid only by the messages that actually need the fix
+ *   (see MessageHeaderServiceImpl#mayContainInheritedAttributes)
  * - This was last tested with CXF 4.1.5 in Domibus 5.2
  * Example: If the received XML contains
  *    <S12:Envelope ...>

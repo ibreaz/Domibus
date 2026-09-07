@@ -15,7 +15,7 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!--!!Important!! Please update also the WSS4J, XmlSec and Saaj version in case you update the CXF version -->
-        <cxf.version>3.6.11</cxf.version>
+        <cxf.version>3.6.12</cxf.version>
         <wss4j-ws-security.version>2.4.3-hsm.3</wss4j-ws-security.version>    <!-- Fork location: https://ec.europa.eu/digital-building-blocks/code/scm/edelivery/domibus-custom-wss4j.git -->
         <xmlsec.version>3.0.6</xmlsec.version>
         <messaging.saaj.version>1.5.3</messaging.saaj.version>
@@ -43,10 +43,10 @@
         <bouncycastle.version>1.85</bouncycastle.version>
         <quartz.version>2.5.2</quartz.version>
         <org.mapstruct.version>1.6.3</org.mapstruct.version>
-        <jackson.version>2.21.5</jackson.version>
+        <jackson.version>2.21.6</jackson.version>
         <jackson-annotations.version>2.21</jackson-annotations.version>
         <!-- see project-check-exclude.xml file -->
-        <jackson-databind.version>2.21.5</jackson-databind.version>
+        <jackson-databind.version>2.21.6</jackson-databind.version>
         <commons-test.version>4.3</commons-test.version>
         <freemarker.version>2.3.34</freemarker.version>
         <mail.version>1.6.2</mail.version>
@@ -167,7 +167,7 @@
         <jakarta.xml.bind-api.version>4.0.5</jakarta.xml.bind-api.version>
         <geronimo-1.1_spec.version>1.1.1</geronimo-1.1_spec.version>
         <geronimo-jms_2.0_spec.version>1.0-alpha-2</geronimo-jms_2.0_spec.version>
-        <neethi.version>3.2.2</neethi.version>
+        <neethi.version>3.2.3</neethi.version>
         <geronimo-javamail_1.4_mail.version>1.8.4</geronimo-javamail_1.4_mail.version>
         <javax.activation-api.version>1.2.0</javax.activation-api.version>
         <javax.xml.soap-api.version>1.4.0</javax.xml.soap-api.version>
@@ -186,7 +186,7 @@
         <httpmime.version>4.5.14</httpmime.version>
         <jdom2.version>2.0.6.1</jdom2.version>
         <xml-apis.version>1.4.01</xml-apis.version>
-        <hazelcast.version>5.6.0</hazelcast.version>
+        <hazelcast.version>5.7.0</hazelcast.version>
 
         <!-- For increased readability, please leave these Java properties at the very end -->
         <jdk.version>21</jdk.version>

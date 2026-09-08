@@ -37,8 +37,8 @@ class TLSMshTrustManagerIT extends AbstractTomcatTestIT {
 
         try {
             final String configLocation = domibusConfigurationService.getConfigLocation();
-            domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_LOCATION, configLocation + "/domains/default/keystores/tls_msh_truststore.jks");
-            domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_TYPE, "jks");
+            domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_LOCATION, configLocation + "/domains/default/keystores/tls_msh_truststore.p12");
+            domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_TYPE, "pkcs12");
             domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_PASSWORD, "test123");
 
 

@@ -9,13 +9,12 @@ import static org.mockito.Mockito.*;
 
 import java.security.cert.X509Certificate;
 
-import static eu.domibus.core.certificate.CertificateTestUtils.loadCertificateFromJKSFile;
+import static eu.domibus.test.common.CertificateTestUtils.loadCertificateFromPKCS12File;
 import eu.domibus.core.certificate.CertificateServiceImpl;
 import eu.domibus.core.certificate.revocation.CertificateRevocationCheckService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Assertions;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-
 
 /**
  * @author idragusa
@@ -32,11 +31,11 @@ public class X509CertificateServiceImplTest {
     CertificateRevocationCheckService certificateRevocationCheckService;
 
     private static final String RESOURCE_PATH = "src/test/resources/eu/domibus/ebms3/common/dao/DynamicDiscoveryPModeProviderTest/";
-    private static final String TEST_KEYSTORE = "testkeystore.jks";
+    private static final String TEST_KEYSTORE = "testkeystore.p12";
     private static final String ALIAS_CN_AVAILABLE = "cn_available";
-    private static final String TEST_KEYSTORE_PASSWORD = "1234";
+    private static final String TEST_KEYSTORE_PASSWORD = "test123";
 
-    private static final String EXPIRED_KEYSTORE = "expired_gateway_keystore.jks";
+    private static final String EXPIRED_KEYSTORE = "expired_gateway_keystore.p12";
     private static final String EXPIRED_ALIAS = "blue_gw";
     private static final String EXPIRED_KEYSTORE_PASSWORD = "test123";
 
@@ -69,7 +68,7 @@ public class X509CertificateServiceImplTest {
     }
 
     private X509Certificate[] createCertificates(String keystore_path, String alias, String password) {
-        X509Certificate certificate = loadCertificateFromJKSFile(keystore_path, alias, password);
+        X509Certificate certificate = loadCertificateFromPKCS12File(keystore_path, alias, password);
         assertNotNull(certificate);
         X509Certificate[] certificates = new X509Certificate[1];
         certificates[0] = certificate;

@@ -106,13 +106,13 @@ public class TLSGenericTruststoreResourceIT extends BaseResourceIT {
     @Test
     public void replaceTrust_NotValid() {
         byte[] content = {1, 0, 1};
-        String filename = "file.jks";
+        String filename = "file.p12";
         MockMultipartFile truststoreFile = new MockMultipartFile("file", filename, "octetstream", content);
         try {
             tlsGenericTruststoreResource.uploadTLSTruststoreFile(truststoreFile, "test123", false);
             Assertions.fail();
         } catch (CryptoException ex) {
-            Assertions.assertTrue(ex.getMessage().contains("[DOM_001]:Error while replacing the store [TLS.Generic.truststore] with content of the file named [file.jks]."));
+            Assertions.assertTrue(ex.getMessage().contains("[DOM_001]:Error while replacing the store [TLS.Generic.truststore] with content of the file named [file.p12]."));
         }
     }
 
@@ -121,8 +121,8 @@ public class TLSGenericTruststoreResourceIT extends BaseResourceIT {
         List<StoreEntryRO> entries = tlsGenericTruststoreResource.getTLSTruststoreEntries().getStoreEntries();
         Assertions.assertEquals(2, entries.size());
 
-        try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream("keystores/gateway_truststore2.jks")) {
-            MultipartFile multiPartFile = new MockMultipartFile("tls_truststore.jks", "tls_truststore.jks",
+        try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream("keystores/gateway_truststore2.p12")) {
+            MultipartFile multiPartFile = new MockMultipartFile("tls_truststore.p12", "tls_truststore.p12",
                     "octetstream", IOUtils.toByteArray(resourceAsStream));
             tlsGenericTruststoreResource.uploadTLSTruststoreFile(multiPartFile, "test123", false);
 
@@ -137,11 +137,11 @@ public class TLSGenericTruststoreResourceIT extends BaseResourceIT {
         final String initialTruststoreLocation = domibusPropertyProvider.getProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_LOCATION);
 
         //change the truststore location to a non-existing one
-        String nonExistingTruststore = "keystores/non_existent_gateway_truststore_" + UUID.randomUUID() + ".jks";
+        String nonExistingTruststore = "keystores/non_existent_gateway_truststore_" + UUID.randomUUID() + ".p12";
         domibusPropertyProvider.setProperty(DomainService.DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_LOCATION, nonExistingTruststore);
 
-        try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream("keystores/gateway_truststore2.jks")) {
-            MultipartFile multiPartFile = new MockMultipartFile("gateway_truststore2.jks", "gateway_truststore2.jks",
+        try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream("keystores/gateway_truststore2.p12")) {
+            MultipartFile multiPartFile = new MockMultipartFile("gateway_truststore2.p12", "gateway_truststore2.p12",
                     "octetstream", IOUtils.toByteArray(resourceAsStream));
             tlsGenericTruststoreResource.uploadTLSTruststoreFile(multiPartFile, "test123", false);
 
@@ -159,14 +159,14 @@ public class TLSGenericTruststoreResourceIT extends BaseResourceIT {
     @Test
     public void setAnew() throws IOException {
 
-        try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream("keystores/gateway_truststore_original.jks")) {
-            MultipartFile multiPartFile = new MockMultipartFile("gateway_truststore.jks", "gateway_truststore.jks",
+        try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream("keystores/gateway_truststore_original.p12")) {
+            MultipartFile multiPartFile = new MockMultipartFile("gateway_truststore.p12", "gateway_truststore.p12",
                     "octetstream", IOUtils.toByteArray(resourceAsStream));
             try {
                 tlsGenericTruststoreResource.uploadTLSTruststoreFile(multiPartFile, "test123", false);
                 Assertions.fail();
             } catch (CryptoException ex) {
-                Assertions.assertTrue(ex.getMessage().contains("[DOM_001]:Current store [TLS.Generic.truststore] was not replaced with the content of the file [gateway_truststore.jks] because they are identical."));
+                Assertions.assertTrue(ex.getMessage().contains("[DOM_001]:Current store [TLS.Generic.truststore] was not replaced with the content of the file [gateway_truststore.p12] because they are identical."));
             }
         }
     }
@@ -180,10 +180,10 @@ public class TLSGenericTruststoreResourceIT extends BaseResourceIT {
     @Test
     @WithMockUser(username = TEST_ADMIN_USERNAME, roles = {"ADMIN"})
     public void uploadTrustStore() throws Exception {
-        uploadTrustStore("keystores/default.jks", "default.jks");
+        uploadTrustStore("keystores/default.p12", "default.p12");
 
         MvcResult result;
-        result = uploadTrustStore("keystores/gateway_truststore2.jks", "gateway_truststore2.jks");
+        result = uploadTrustStore("keystores/gateway_truststore2.p12", "gateway_truststore2.p12");
         String content = result.getResponse().getContentAsString();
         Assertions.assertEquals("\"TLS Generic truststore file has been successfully uploaded.\"", content);
     }
@@ -201,7 +201,7 @@ public class TLSGenericTruststoreResourceIT extends BaseResourceIT {
         MvcResult result;
         KeyStore keystore;
         try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream(name)) {
-            keystore = KeyStore.getInstance("jks");
+            keystore = KeyStore.getInstance("pkcs12");
             keystore.load(resourceAsStream, "test123".toCharArray());
         }
         LOG.info("upload truststore with aliases [{}]", getAliases(keystore));
@@ -224,7 +224,7 @@ public class TLSGenericTruststoreResourceIT extends BaseResourceIT {
     @Test
     @WithMockUser(username = TEST_ADMIN_USERNAME, roles = {"ADMIN"})
     public void downloadTrustStore() throws Exception {
-        uploadTrustStore("keystores/default.jks", "default.jks");
+        uploadTrustStore("keystores/default.p12", "default.p12");
 
         // when
         MvcResult result = mockMvc.perform(get(TEST_ENDPOINT_RESOURCE)
@@ -262,16 +262,16 @@ public class TLSGenericTruststoreResourceIT extends BaseResourceIT {
     private void resetInitialTruststore() {
         try {
             String storePassword = "test123";
-            String relativePath = KEYSTORES + "/gateway_truststore_original.jks";
+            String relativePath = KEYSTORES + "/gateway_truststore_original.p12";
 
             Path path = Paths.get(domibusConfigurationService.getConfigLocation(), relativePath);
             byte[] content = Files.readAllBytes(path);
 
-            domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_LOCATION, KEYSTORES + "/mykeystore.jks");
-            domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_TYPE, "jks");
+            domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_LOCATION, KEYSTORES + "/mykeystore.p12");
+            domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_TYPE, "pkcs12");
             domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_GENERIC_TRUSTSTORE_PASSWORD, "test123");
 
-            KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(TLS_GENERIC_TRUSTSTORE_NAME, KEYSTORES + "/mykeystore.jks", content, storePassword);
+            KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(TLS_GENERIC_TRUSTSTORE_NAME, KEYSTORES + "/mykeystore.p12", content, storePassword);
             tlsGenericTruststoreResource.doUploadStore(storeInfo);
         } catch (Exception e) {
             LOG.info("Error restoring initial keystore", e);

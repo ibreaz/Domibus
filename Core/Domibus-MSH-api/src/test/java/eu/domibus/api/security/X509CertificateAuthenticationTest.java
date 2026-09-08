@@ -20,9 +20,9 @@ import java.security.cert.X509Certificate;
 @ExtendWith(MockitoExtension.class)
 public class X509CertificateAuthenticationTest {
 
-    private static final String RESOURCE_PATH = "src/test/resources/testkeystore.jks";
+    private static final String RESOURCE_PATH = "src/test/resources/testkeystore.p12";
     private static final String ALIAS_CN_AVAILABLE = "cn_available";
-    private static final String TEST_KEYSTORE_PASSWORD = "1234";
+    private static final String TEST_KEYSTORE_PASSWORD = "test123";
 
     private X509Certificate[] certificates;
 
@@ -46,7 +46,7 @@ public class X509CertificateAuthenticationTest {
         String password = TEST_KEYSTORE_PASSWORD;
         try (FileInputStream fileInputStream = new FileInputStream(filePath)) {
 
-            KeyStore keyStore = KeyStore.getInstance("JKS");
+            KeyStore keyStore = KeyStore.getInstance("PKCS12");
             keyStore.load(fileInputStream, password.toCharArray());
             X509Certificate cert = (X509Certificate) keyStore.getCertificate(alias);
             certificates = new X509Certificate[1];

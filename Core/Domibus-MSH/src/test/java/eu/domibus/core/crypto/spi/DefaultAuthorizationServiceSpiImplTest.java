@@ -27,7 +27,6 @@ import eu.domibus.test.common.PKIUtil;
 import org.hamcrest.CoreMatchers;
 import eu.domibus.api.security.SecurityProfileConfiguration;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -43,7 +42,7 @@ import java.util.Collections;
 import java.util.List;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
-import static eu.domibus.core.certificate.CertificateTestUtils.loadCertificateFromJKSFile;
+import static eu.domibus.test.common.CertificateTestUtils.loadCertificateFromPKCS12File;
 import static eu.domibus.test.common.PKIUtil.*;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
@@ -56,8 +55,8 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 public class DefaultAuthorizationServiceSpiImplTest {
     private static final String RESOURCE_PATH = "src/test/resources/eu/domibus/core/security/";
-    private static final String TEST_KEYSTORE = "testauthkeystore.jks";
-    private static final String TEST_TRUSTSTORE = "testauthtruststore.jks";
+    private static final String TEST_KEYSTORE = "testauthkeystore.p12";
+    private static final String TEST_TRUSTSTORE = "testauthtruststore.p12";
     private static final String ALIAS_CN_AVAILABLE = "blue_gw";
     private static final String ALIAS_TEST_AUTH = "test_auth";
     private static final String TEST_KEYSTORE_PASSWORD = "test123";
@@ -110,7 +109,7 @@ public class DefaultAuthorizationServiceSpiImplTest {
 
     @Test
     public void testFormatting() {
-        X509Certificate certificate = loadCertificateFromJKSFile(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, TEST_KEYSTORE_PASSWORD);
+        X509Certificate certificate = loadCertificateFromPKCS12File(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, TEST_KEYSTORE_PASSWORD);
         assertNotNull(certificate);
 
         String excMessage = "Signing certificate and truststore certificate do not match.";
@@ -143,7 +142,7 @@ public class DefaultAuthorizationServiceSpiImplTest {
 
     @Test
     void authorizeAgainstCertificateCNMatchTestExc() {
-        X509Certificate signingCertificate = loadCertificateFromJKSFile(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, TEST_KEYSTORE_PASSWORD);
+        X509Certificate signingCertificate = loadCertificateFromPKCS12File(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, TEST_KEYSTORE_PASSWORD);
 
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_SUBJECT_CHECK)).thenReturn(true);
         AuthorizationException nobodywho = assertThrows(AuthorizationException.class,
@@ -153,7 +152,7 @@ public class DefaultAuthorizationServiceSpiImplTest {
 
     @Test
     public void authorizeAgainstCertificateCNMatchTestOk() {
-        X509Certificate signingCertificate = loadCertificateFromJKSFile(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, TEST_KEYSTORE_PASSWORD);
+        X509Certificate signingCertificate = loadCertificateFromPKCS12File(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, TEST_KEYSTORE_PASSWORD);
 
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_SUBJECT_CHECK)).thenReturn(true);
 
@@ -191,7 +190,7 @@ public class DefaultAuthorizationServiceSpiImplTest {
 
     @Test
     public void authorizeAgainstCertificatePolicyMatchTestDisabled() {
-        X509Certificate signingCertificate = loadCertificateFromJKSFile(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_TEST_AUTH, TEST_KEYSTORE_PASSWORD);
+        X509Certificate signingCertificate = loadCertificateFromPKCS12File(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_TEST_AUTH, TEST_KEYSTORE_PASSWORD);
         when(domibusPropertyProvider.getProperty(DOMIBUS_SENDER_TRUST_VALIDATION_CERTIFICATE_POLICY_OIDS)).thenReturn(null);
 
         defaultAuthorizationServiceSpi.authorizeAgainstCertificatePolicyMatch(signingCertificate, "nobodywho", SENDER_PARTY_NAME);
@@ -303,7 +302,7 @@ public class DefaultAuthorizationServiceSpiImplTest {
 
     @Test
     void authorizeAgainstCertificateSubjectExpressionTestException() {
-        X509Certificate signingCertificate = loadCertificateFromJKSFile(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, TEST_KEYSTORE_PASSWORD);
+        X509Certificate signingCertificate = loadCertificateFromPKCS12File(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, TEST_KEYSTORE_PASSWORD);
         when(domibusPropertyProvider.getRegexCommaSeparatedProperty(DOMIBUS_SENDER_TRUST_VALIDATION_EXPRESSION)).thenReturn(List.of("TEST.EU"));
 
         AuthorizationException exception = assertThrows(AuthorizationException.class,
@@ -313,7 +312,7 @@ public class DefaultAuthorizationServiceSpiImplTest {
 
     @Test
     public void authorizeAgainstCertificateSubjectExpressionTestDisable() {
-        X509Certificate signingCertificate = loadCertificateFromJKSFile(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, TEST_KEYSTORE_PASSWORD);
+        X509Certificate signingCertificate = loadCertificateFromPKCS12File(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, TEST_KEYSTORE_PASSWORD);
         when(domibusPropertyProvider.getRegexCommaSeparatedProperty(DOMIBUS_SENDER_TRUST_VALIDATION_EXPRESSION)).thenReturn(Collections.emptyList());
 
         defaultAuthorizationServiceSpi.authorizeAgainstCertificateSubjectExpression(signingCertificate);
@@ -347,10 +346,10 @@ public class DefaultAuthorizationServiceSpiImplTest {
     @Test
     public void authorizeAgainstTruststoreAliasTestOK() throws Exception {
         Domain domain = mock(Domain.class);
-        X509Certificate signingCertificate = loadCertificateFromJKSFile(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, TEST_KEYSTORE_PASSWORD);
+        X509Certificate signingCertificate = loadCertificateFromPKCS12File(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, TEST_KEYSTORE_PASSWORD);
         when(domainProvider.getCurrentDomain()).thenReturn(domain);
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_TRUST_VALIDATION_TRUSTSTORE_ALIAS)).thenReturn(true);
-        when(multiDomainCryptoService.getCertificateFromTruststore(domain, ALIAS_CN_AVAILABLE)).thenReturn(loadCertificateFromJKSFile(RESOURCE_PATH + TEST_TRUSTSTORE, ALIAS_CN_AVAILABLE, TEST_KEYSTORE_PASSWORD));
+        when(multiDomainCryptoService.getCertificateFromTruststore(domain, ALIAS_CN_AVAILABLE)).thenReturn(loadCertificateFromPKCS12File(RESOURCE_PATH + TEST_TRUSTSTORE, ALIAS_CN_AVAILABLE, TEST_KEYSTORE_PASSWORD));
 
         defaultAuthorizationServiceSpi.authorizeAgainstTruststoreAlias(signingCertificate, ALIAS_CN_AVAILABLE);
     }
@@ -359,7 +358,7 @@ public class DefaultAuthorizationServiceSpiImplTest {
     @Test
     void authorizeAgainstTruststoreAliasTestNullTruststore() throws Exception {
         Domain domain = mock(Domain.class);
-        X509Certificate signingCertificate = loadCertificateFromJKSFile(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, TEST_KEYSTORE_PASSWORD);
+        X509Certificate signingCertificate = loadCertificateFromPKCS12File(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, TEST_KEYSTORE_PASSWORD);
         when(domainProvider.getCurrentDomain()).thenReturn(domain);
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_TRUST_VALIDATION_TRUSTSTORE_ALIAS)).thenReturn(true);
         when(multiDomainCryptoService.getCertificateFromTruststore(domain, ALIAS_CN_AVAILABLE)).thenReturn(null);
@@ -372,10 +371,10 @@ public class DefaultAuthorizationServiceSpiImplTest {
     @Test
     void authorizeAgainstTruststoreAliasTestNotOK() throws Exception {
         Domain domain = mock(Domain.class);
-        X509Certificate signingCertificate = loadCertificateFromJKSFile(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_TEST_AUTH, TEST_KEYSTORE_PASSWORD);
+        X509Certificate signingCertificate = loadCertificateFromPKCS12File(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_TEST_AUTH, TEST_KEYSTORE_PASSWORD);
         when(domainProvider.getCurrentDomain()).thenReturn(domain);
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_TRUST_VALIDATION_TRUSTSTORE_ALIAS)).thenReturn(true);
-        when(multiDomainCryptoService.getCertificateFromTruststore(domain, ALIAS_CN_AVAILABLE)).thenReturn(loadCertificateFromJKSFile(RESOURCE_PATH + TEST_TRUSTSTORE, ALIAS_CN_AVAILABLE, TEST_KEYSTORE_PASSWORD));
+        when(multiDomainCryptoService.getCertificateFromTruststore(domain, ALIAS_CN_AVAILABLE)).thenReturn(loadCertificateFromPKCS12File(RESOURCE_PATH + TEST_TRUSTSTORE, ALIAS_CN_AVAILABLE, TEST_KEYSTORE_PASSWORD));
 
         Assertions.assertThrows(AuthorizationException.class,
                 () -> defaultAuthorizationServiceSpi.authorizeAgainstTruststoreAlias(signingCertificate, ALIAS_CN_AVAILABLE));
@@ -383,7 +382,7 @@ public class DefaultAuthorizationServiceSpiImplTest {
 
     @Test
     public void doAuthorizeTest() {
-        X509Certificate signingCertificate = loadCertificateFromJKSFile(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_TEST_AUTH, TEST_KEYSTORE_PASSWORD);
+        X509Certificate signingCertificate = loadCertificateFromPKCS12File(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_TEST_AUTH, TEST_KEYSTORE_PASSWORD);
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_TRUST_VALIDATION_TRUSTSTORE_ALIAS)).thenReturn(false);
         when(domibusPropertyProvider.getRegexCommaSeparatedProperty(DOMIBUS_SENDER_TRUST_VALIDATION_EXPRESSION)).thenReturn(Collections.emptyList());
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_SUBJECT_CHECK)).thenReturn(false);
@@ -398,7 +397,7 @@ public class DefaultAuthorizationServiceSpiImplTest {
     @Test
     public void authorizeUserMessageTest() {
         UserMessagePmodeData userMessagePmodeData = new UserMessagePmodeData("service", "action", ALIAS_TEST_AUTH);
-        X509Certificate signingCertificate = loadCertificateFromJKSFile(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_TEST_AUTH, TEST_KEYSTORE_PASSWORD);
+        X509Certificate signingCertificate = loadCertificateFromPKCS12File(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_TEST_AUTH, TEST_KEYSTORE_PASSWORD);
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_TRUST_VALIDATION_TRUSTSTORE_ALIAS)).thenReturn(false);
         when(domibusPropertyProvider.getRegexCommaSeparatedProperty(DOMIBUS_SENDER_TRUST_VALIDATION_EXPRESSION)).thenReturn(Collections.emptyList());
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_SUBJECT_CHECK)).thenReturn(false);
@@ -418,7 +417,7 @@ public class DefaultAuthorizationServiceSpiImplTest {
 
     @Test
     public void authorizePullTest(@Mock SecurityProfileConfiguration securityProfileConfig) throws Exception {
-        X509Certificate signingCertificate = loadCertificateFromJKSFile(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_TEST_AUTH, TEST_KEYSTORE_PASSWORD);
+        X509Certificate signingCertificate = loadCertificateFromPKCS12File(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_TEST_AUTH, TEST_KEYSTORE_PASSWORD);
 
         when(securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(any())).thenReturn(securityProfileConfig);
         when(messageExchangeService.extractPullContextByMpc(eq(testQualifiedMpc), any())).thenReturn(pullContext);

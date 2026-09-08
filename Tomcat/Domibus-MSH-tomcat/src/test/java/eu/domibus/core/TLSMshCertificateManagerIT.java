@@ -88,7 +88,7 @@ public class TLSMshCertificateManagerIT extends AbstractTomcatTestIT {
         List<StoreEntry> trustStoreEntries = tlsMshCertificateManager.getTrustStoreEntries();
         Assertions.assertEquals(2, trustStoreEntries.size());
 
-        String relativePath = KEYSTORES + "/cefsupportgwtruststore.jks";
+        String relativePath = KEYSTORES + "/cefsupportgwtruststore.p12";
         Path path = Paths.get(domibusConfigurationService.getConfigLocation(), relativePath);
 
         byte[] content = Files.readAllBytes(path);
@@ -104,16 +104,16 @@ public class TLSMshCertificateManagerIT extends AbstractTomcatTestIT {
     private void resetCacheInitialTruststore() {
         try {
             String storePassword = "test123";
-            String relativePath = KEYSTORES + "/gateway_truststore_original.jks";
+            String relativePath = KEYSTORES + "/gateway_truststore_original.p12";
 
             Path path = Paths.get(domibusConfigurationService.getConfigLocation(), relativePath);
             byte[] content = Files.readAllBytes(path);
 
-            domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_LOCATION, KEYSTORES + "/mykeystore.jks");
-            domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_TYPE, "jks");
+            domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_LOCATION, KEYSTORES + "/mykeystore.p12");
+            domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_TYPE, "pkcs12");
             domibusPropertyProvider.setProperty(DEFAULT_DOMAIN, DOMIBUS_SECURITY_TLS_TRUSTSTORE_PASSWORD, "test123");
 
-            KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(TLS_MSH_TRUSTSTORE_NAME, KEYSTORES + "/mykeystore.jks", content, storePassword);
+            KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(TLS_MSH_TRUSTSTORE_NAME, KEYSTORES + "/mykeystore.p12", content, storePassword);
             tlsMshCertificateManager.replaceTrustStore(storeInfo);
         } catch (Exception e) {
             LOG.info("Error restoring initial keystore", e);

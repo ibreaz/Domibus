@@ -23,6 +23,7 @@ export class TrustStoreUploadComponent {
   constructor(public dialogRef: MatDialogRef<TrustStoreUploadComponent>, private fb: UntypedFormBuilder, @Inject(MAT_DIALOG_DATA) public data: any) {
     this.truststoreForm = fb.group({
       'password': new UntypedFormControl('', Validators.required),
+      'keyPassword': new UntypedFormControl(''),
       'allowChangingDiskStoreProps': new UntypedFormControl(false),
     });
   }
@@ -38,11 +39,15 @@ export class TrustStoreUploadComponent {
     const fileToUpload = this.fileInput.nativeElement.files[0];
     const password = this.truststoreForm.get('password').value;
     const allowChangingDiskStoreProps = this.truststoreForm.get('allowChangingDiskStoreProps').value;
-    const result = {
+    const result: any = {
       file: fileToUpload,
       password: password,
       allowChangingDiskStoreProps: allowChangingDiskStoreProps
     };
+    if (this.data.showKeyPassword) {
+      // only the stores holding private keys (the keystore) ask for a separate private key password
+      result.keyPassword = this.truststoreForm.get('keyPassword').value;
+    }
     this.dialogRef.close(result);
   }
 

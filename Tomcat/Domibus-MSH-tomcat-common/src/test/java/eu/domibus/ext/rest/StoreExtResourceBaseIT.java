@@ -21,7 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * @author Lucian Furca
  * @since 5.2
  *
- * Base class containing common functionality for the store (truststore, TLS truststore and keystore) IT tests.
+ * Base class containing common functionality for the store (truststore, TLS truststore and keystore) IT tests
  */
 public abstract class StoreExtResourceBaseIT extends BaseResourceIT {
     private final static DomibusLogger LOG = DomibusLoggerFactory.getLogger(StoreExtResourceBaseIT.class);

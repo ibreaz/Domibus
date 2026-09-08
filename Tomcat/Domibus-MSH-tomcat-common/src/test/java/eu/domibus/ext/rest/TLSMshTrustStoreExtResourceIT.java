@@ -7,7 +7,9 @@ import org.hamcrest.core.StringContains;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.io.InputStream;
@@ -22,7 +24,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * <p>
  * Pay attention with using gateway_truststore.jks because it will be overridden by 'uploadTruststore'
  */
+@EnableMethodSecurity
 public class TLSMshTrustStoreExtResourceIT extends StoreExtResourceBaseIT {
+    @Autowired
+    private TLSMshTrustStoreExtResource tlsMshTrustStoreExtResource;
 
     public static final String TEST_ENDPOINT_RESOURCE = "/ext/tlstruststore";
     public static final String TEST_ENDPOINT_DOWNLOAD = TEST_ENDPOINT_RESOURCE + "/download";

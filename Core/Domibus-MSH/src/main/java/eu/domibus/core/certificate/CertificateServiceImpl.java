@@ -1039,7 +1039,7 @@ public class CertificateServiceImpl implements CertificateService {
         // Create a temporary keystore with existing certs plus the new one
         KeyStore tempStore;
         try {
-            tempStore = KeyStore.getInstance("JKS");
+            tempStore = KeyStore.getInstance("PKCS12");
             tempStore.load(null, null);
         } catch (Exception e) {
             throw new DomibusCertificateException("Error initializing temporary keystore", e);

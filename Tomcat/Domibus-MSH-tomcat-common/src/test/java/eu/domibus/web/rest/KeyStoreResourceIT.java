@@ -63,7 +63,7 @@ public class KeyStoreResourceIT extends BaseResourceIT {
     public void replaceKeyStore() throws IOException {
         List<StoreEntryRO> entries = storeResource.listEntries().getStoreEntries();
 
-        String fileName = "gateway_keystore2.jks";
+        String fileName = "gateway_keystore2.p12";
         Path path = getPath(fileName);
         byte[] content = Files.readAllBytes(path);
         MultipartFile multiPartFile = new MockMultipartFile(fileName, fileName, "octetstream", content);
@@ -84,9 +84,9 @@ public class KeyStoreResourceIT extends BaseResourceIT {
         boolean isChangedOnDisk = storeResource.isChangedOnDisk();
         Assertions.assertFalse(isChangedOnDisk);
 
-        Path path = getPath("gateway_keystore2.jks");
+        Path path = getPath("gateway_keystore2.p12");
         byte[] content = Files.readAllBytes(path);
-        Path currentPath = getPath("gateway_keystore.jks");
+        Path currentPath = getPath("gateway_keystore.p12");
         Files.write(currentPath, content, StandardOpenOption.WRITE);
 
         isChangedOnDisk = storeResource.isChangedOnDisk();
@@ -106,7 +106,7 @@ public class KeyStoreResourceIT extends BaseResourceIT {
 
     @Test
     public void testEmptyUpload() {
-        String fileName = "gateway_keystore2.jks";
+        String fileName = "gateway_keystore2.p12";
         byte[] content = new byte[]{};
         MultipartFile multiPartFile = new MockMultipartFile(fileName, fileName, "octetstream", content);
 
@@ -121,7 +121,7 @@ public class KeyStoreResourceIT extends BaseResourceIT {
     @Test
     public void testUploadWithIOException() {
         byte[] content = new byte[]{1};
-        MultipartFile multiPartFile = new BrokenMockMultipartFile("file.jks", content);
+        MultipartFile multiPartFile = new BrokenMockMultipartFile("file.p12", content);
         try {
             storeResource.uploadKeystoreFile(multiPartFile, "test123", false);
             Assertions.fail("Expected exception was not raised!");
@@ -137,7 +137,7 @@ public class KeyStoreResourceIT extends BaseResourceIT {
 
         try {
             domibusPropertyProvider.setProperty(defaultDomain, DOMIBUS_FILE_UPLOAD_MAX_SIZE, "100", false);
-            String fileName = "gateway_keystore2.jks";
+            String fileName = "gateway_keystore2.p12";
             Path path = Paths.get(domibusConfigurationService.getConfigLocation(), KEYSTORES, fileName);
             byte[] content = Files.readAllBytes(path);
             MultipartFile multiPartFile = new MockMultipartFile(fileName, fileName, "octetstream", content);
@@ -156,7 +156,7 @@ public class KeyStoreResourceIT extends BaseResourceIT {
     public void replaceKeyStoreWithWarningsRelatedToSecurityProfiles() throws IOException {
         List<StoreEntryRO> entries = storeResource.listEntries().getStoreEntries();
 
-        String fileName = "keystore_security_profiles.jks";
+        String fileName = "keystore_security_profiles.p12";
         Path path = getPath(fileName);
         byte[] content = Files.readAllBytes(path);
         MultipartFile multiPartFile = new MockMultipartFile(fileName, fileName, "octetstream", content);
@@ -185,7 +185,7 @@ public class KeyStoreResourceIT extends BaseResourceIT {
         domibusPropertyProvider.setProperty("domibus.security.profile.rsa.key.private.decrypt.password", "123456");
         domibusPropertyProvider.setProperty("domibus.security.profile.rsa.key.private.decrypt.type", "ECD");
 
-        String fileName = "keystore_security_profiles_3.jks";
+        String fileName = "keystore_security_profiles_3.p12";
         Path path = getPath(fileName);
         byte[] content = Files.readAllBytes(path);
         MultipartFile multiPartFile = new MockMultipartFile(fileName, fileName, "octetstream", content);
@@ -217,7 +217,7 @@ public class KeyStoreResourceIT extends BaseResourceIT {
         domibusPropertyProvider.setProperty("domibus.security.profile.rsa.key.private.decrypt.password", "123456");
         domibusPropertyProvider.setProperty("domibus.security.profile.rsa.key.private.decrypt.type", "RSA");
 
-        String fileName = "keystore_security_profiles_3.jks";
+        String fileName = "keystore_security_profiles_3.p12";
         Path path = getPath(fileName);
         byte[] content = Files.readAllBytes(path);
         MultipartFile multiPartFile = new MockMultipartFile(fileName, fileName, "octetstream", content);
@@ -246,7 +246,7 @@ public class KeyStoreResourceIT extends BaseResourceIT {
         domibusPropertyProvider.setProperty("domibus.security.profile.rsa.key.private.sign.password", "test123");
         domibusPropertyProvider.setProperty("domibus.security.profile.rsa.key.private.sign.type", "RSA");
 
-        String fileName = "keystore_security_profiles_3.jks";
+        String fileName = "keystore_security_profiles_3.p12";
         Path path = getPath(fileName);
         byte[] content = Files.readAllBytes(path);
         MultipartFile multiPartFile = new MockMultipartFile(fileName, fileName, "octetstream", content);
@@ -264,9 +264,9 @@ public class KeyStoreResourceIT extends BaseResourceIT {
         try {
             String storePassword = "test123";
             Domain domain = DomainService.DEFAULT_DOMAIN;
-            Path path = getPath("gateway_keystore_original.jks");
+            Path path = getPath("gateway_keystore_original.p12");
             byte[] content = Files.readAllBytes(path);
-            KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(DOMIBUS_KEYSTORE_NAME, "gateway_keystore.jks", content, storePassword);
+            KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(DOMIBUS_KEYSTORE_NAME, "gateway_keystore.p12", content, storePassword);
             multiDomainCryptoService.replaceKeyStore(domain, storeInfo);
         } catch (Exception e) {
             LOG.info("Error restoring initial keystore", e);

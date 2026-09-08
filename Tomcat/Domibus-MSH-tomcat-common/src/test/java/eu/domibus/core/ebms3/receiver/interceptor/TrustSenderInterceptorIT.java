@@ -1,7 +1,7 @@
 package eu.domibus.core.ebms3.receiver.interceptor;
 
 import eu.domibus.AbstractTomcatTestIT;
-import eu.domibus.core.certificate.CertificateTestUtils;
+import eu.domibus.test.common.CertificateTestUtils;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,8 +20,8 @@ public class TrustSenderInterceptorIT extends AbstractTomcatTestIT {
     @Test
     public void testGetCertificateAlias() throws CertificateException {
         // Load a test certificate from the truststore
-        X509Certificate certificate = CertificateTestUtils.loadCertificateFromJKSFile(
-                "keystores/gateway_truststore.jks",
+        X509Certificate certificate = CertificateTestUtils.loadCertificateFromPKCS12File(
+                "keystores/gateway_truststore.p12",
                 "blue_gw",
                 "test123");
 
@@ -67,8 +67,8 @@ public class TrustSenderInterceptorIT extends AbstractTomcatTestIT {
     @Test
     public void testGetAliasBasedOnCertificateChain() throws CertificateException {
         // Load a test certificate from the truststore
-        X509Certificate certificate = CertificateTestUtils.loadCertificateFromJKSFile(
-                "keystores/gateway_truststore.jks",
+        X509Certificate certificate = CertificateTestUtils.loadCertificateFromPKCS12File(
+                "keystores/gateway_truststore.p12",
                 "blue_gw",
                 "test123");
 

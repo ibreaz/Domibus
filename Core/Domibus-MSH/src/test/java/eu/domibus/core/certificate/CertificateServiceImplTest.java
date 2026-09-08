@@ -54,8 +54,6 @@ import java.time.ZonedDateTime;
 import java.util.*;
 import java.util.function.BooleanSupplier;
 
-import static eu.domibus.logging.DomibusMessageCode.SEC_CERTIFICATE_SOON_REVOKED;
-import static eu.domibus.logging.DomibusMessageCode.SEC_DOMIBUS_CERTIFICATE_REVOKED;
 import static org.hamcrest.CoreMatchers.containsString;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
@@ -909,12 +907,12 @@ public class CertificateServiceImplTest {
     void testCopyStoreContent() throws Exception {
         String storePassword = "test123";
 
-        try (InputStream inputStream = this.getClass().getClassLoader().getResourceAsStream("keystores/mixed.jks")) {
+        try (InputStream inputStream = this.getClass().getClassLoader().getResourceAsStream("keystores/mixed.p12")) {
             byte[] contentBytes = inputStream.readAllBytes();
-            KeyStoreContentInfo storeInfo = realCertificateHelper.createStoreContentInfo("srcStore", "mixed.jks", contentBytes, storePassword, false);
+            KeyStoreContentInfo storeInfo = realCertificateHelper.createStoreContentInfo("srcStore", "mixed.p12", contentBytes, storePassword, false);
             KeyStore srcStore = certificateService.loadStore(storeInfo);
 
-            KeyStore destStore = realCertificateHelper.getNewKeystore("JKS");
+            KeyStore destStore = realCertificateHelper.getNewKeystore("PKCS12");
             certificateService.copyStoreContent(srcStore, destStore, storePassword, storePassword);
             Assertions.assertEquals(2, Collections.list(destStore.aliases()).size());
         }

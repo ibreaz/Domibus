@@ -12,11 +12,15 @@ import eu.domibus.test.AbstractIT;
 import eu.domibus.test.common.BackendConnectorMock;
 import javax.servlet.http.Cookie;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 
@@ -28,7 +32,6 @@ public class AbstractTomcatTestIT extends AbstractIT {
     protected static final String CSRF_COOKIE_NAME = "XSRF-TOKEN";
     protected static final String CSRF_HEADER_NAME = "X-XSRF-TOKEN";
 
-
     @Autowired
     protected BackendConnectorMock backendConnectorMock;
 
@@ -38,6 +41,15 @@ public class AbstractTomcatTestIT extends AbstractIT {
     @Override
     protected List<BackendConnector<?, ?>> getBackendConnectors() {
         return Arrays.asList(backendConnectorMock);
+    }
+
+    @TempDir
+    private static Path TEMP_DIR;
+
+    @DynamicPropertySource
+    static void dynamicProperties(DynamicPropertyRegistry registry) {
+        registry.add("domibus.cache.location",
+                () -> TEMP_DIR.resolve("cache").toString());
     }
 
     /**

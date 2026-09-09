@@ -526,6 +526,22 @@ public abstract class PModeProvider {
 
     public abstract Party getPartyByName(String partyName);
 
+    /**
+     * A party is flagged as dynamic when it was added or updated by the dynamic discovery process.
+     */
+    public boolean isDynamicParty(String partyName) {
+        if (isBlank(partyName)) {
+            LOG.debug("No party name available");
+            return false;
+        }
+        final Party party = getPartyByName(partyName);
+        if (party == null) {
+            LOG.warn("Party [{}] was not found in the PMode", partyName);
+            return false;
+        }
+        return party.isDynamic();
+    }
+
     public abstract LegConfiguration getLegConfigurationByName(String legName);
 
     public LegConfiguration getLegConfiguration(UserMessage userMessage, MSHRole mshRole, ProcessingType processingType) throws EbMS3Exception {

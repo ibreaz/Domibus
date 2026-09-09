@@ -4,6 +4,7 @@ import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.payload.DomibusPayloadException;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.spi.payload.DomibusPayloadManagerSpi;
+import eu.domibus.core.spi.DomibusMshSpiVersionProvider;
 import eu.domibus.core.util.FileSystemFileManagerSpi;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
@@ -16,7 +17,7 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 
 
 @Service
-public class FileSystemPayloadManagerSpi extends FileSystemFileManagerSpi implements DomibusPayloadManagerSpi {
+public class FileSystemPayloadManagerSpi extends FileSystemFileManagerSpi implements DomibusPayloadManagerSpi, DomibusMshSpiVersionProvider {
 
 
     public void initialize(String domain) {

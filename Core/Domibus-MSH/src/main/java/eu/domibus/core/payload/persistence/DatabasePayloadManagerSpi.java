@@ -3,6 +3,7 @@ package eu.domibus.core.payload.persistence;
 import eu.domibus.api.payload.DomibusPayloadException;
 import eu.domibus.core.spi.util.DeleteFolderResult;
 import eu.domibus.core.spi.payload.DomibusPayloadManagerSpi;
+import eu.domibus.core.spi.DomibusMshSpiVersionProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.stereotype.Service;
@@ -12,7 +13,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 
 @Service
-public class DatabasePayloadManagerSpi implements DomibusPayloadManagerSpi {
+public class DatabasePayloadManagerSpi implements DomibusPayloadManagerSpi, DomibusMshSpiVersionProvider {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DatabasePayloadManagerSpi.class);
 

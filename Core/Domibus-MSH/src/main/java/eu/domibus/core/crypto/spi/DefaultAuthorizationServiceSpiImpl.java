@@ -44,7 +44,7 @@ import static org.apache.commons.lang3.StringUtils.trimToEmpty;
  * Default authorization implementation.
  */
 @Component
-public class DefaultAuthorizationServiceSpiImpl implements AuthorizationServiceSpi {
+public class DefaultAuthorizationServiceSpiImpl implements AuthorizationServiceSpi, DomibusIamSpiVersionProvider {
 
     private static final Logger LOG = LoggerFactory.getLogger(DefaultAuthorizationServiceSpiImpl.class);
 

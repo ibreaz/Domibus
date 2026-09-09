@@ -20,7 +20,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.env.Environment;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 
@@ -29,15 +31,19 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
  * @since 4.1.1
  */
 @Configuration
+@Import(EmbeddedActiveMQXmlConfiguration.class)
 public class DomibusActiveMQConfiguration {
 
     private static final DomibusLogger LOGGER = DomibusLoggerFactory.getLogger(DomibusActiveMQConfiguration.class);
 
-    @Value("${activeMQ.embedded.configurationFile}")
+    @Value("${activeMQ.embedded.configurationFile:}")
     String activeMQConfigurationLocation;
 
     @Autowired
     protected DomibusPropertyProvider domibusPropertyProvider;
+
+    @Autowired
+    protected Environment environment;
 
     @Bean(name = "brokerFactory")
     @Conditional(DummyEmbeddedActiveMQCondition.class)
@@ -49,6 +55,7 @@ public class DomibusActiveMQConfiguration {
     @Bean(name = "brokerFactory")
     @Conditional(EmbeddedActiveMQCondition.class)
     public BrokerFactoryBean activeMQBroker() {
+        new EmbeddedActiveMQConfigurationValidator(environment).validate();
         LOGGER.debug("Creating the embedded Active MQ broker from [{}]", activeMQConfigurationLocation);
 
         final DomibusConfigurationManagerSpi domibusConfigurationProvider = DomibusConfigurationManagerSpiProvider.getConfigurationProvider();

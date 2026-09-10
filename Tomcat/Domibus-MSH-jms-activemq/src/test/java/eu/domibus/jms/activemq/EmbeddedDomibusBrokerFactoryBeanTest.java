@@ -12,6 +12,10 @@ import static eu.domibus.jms.spi.InternalJMSConstants.PROP_MAX_BROWSE_SIZE;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.Mockito.*;
 
+/**
+ * @author Cosmin Baciu
+ * @since 5.2.2
+ */
 class EmbeddedDomibusBrokerFactoryBeanTest {
 
     @Test

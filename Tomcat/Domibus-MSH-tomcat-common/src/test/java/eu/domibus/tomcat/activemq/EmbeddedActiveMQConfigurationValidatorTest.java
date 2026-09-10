@@ -7,6 +7,10 @@ import org.springframework.mock.env.MockEnvironment;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * @author Cosmin Baciu
+ * @since 5.2.2
+ */
 class EmbeddedActiveMQConfigurationValidatorTest {
 
     private MockEnvironment ha() {

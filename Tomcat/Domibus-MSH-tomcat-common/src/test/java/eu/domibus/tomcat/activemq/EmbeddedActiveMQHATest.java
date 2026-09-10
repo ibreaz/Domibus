@@ -35,7 +35,12 @@ import static eu.domibus.jms.spi.InternalJMSConstants.PROP_MAX_BROWSE_SIZE;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-/** Real brokers using the shipped XML and Spring factory; no Domibus database/application server is needed. */
+/**
+ * Real brokers using the shipped XML and Spring factory; no Domibus database/application server is needed.
+ *
+ * @author Cosmin Baciu
+ * @since 5.2.2
+ */
 @Timeout(75)
 class EmbeddedActiveMQHATest {
 

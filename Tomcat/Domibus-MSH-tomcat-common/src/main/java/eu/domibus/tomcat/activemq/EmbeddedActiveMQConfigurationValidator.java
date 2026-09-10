@@ -16,6 +16,9 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 /**
  * Validates the shared-store embedded broker configuration before XBean can start the broker.
  * Filesystem lock reliability and uniqueness of node-local settings must also be checked at deployment time.
+ *
+ * @author Cosmin Baciu
+ * @since 5.2.2
  */
 class EmbeddedActiveMQConfigurationValidator {
 

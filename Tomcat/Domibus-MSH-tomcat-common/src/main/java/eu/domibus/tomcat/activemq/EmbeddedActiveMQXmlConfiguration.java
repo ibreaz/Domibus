@@ -25,6 +25,9 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
  * <p>The bundled XML references these beans, so their values are still computed while the XML
  * context creates the broker, before broker startup. Lazy initialization does not make the broker
  * start asynchronously; that is controlled separately by ActiveMQ's startAsync setting.</p>
+ *
+ * @author Cosmin Baciu
+ * @since 5.2.2
  */
 @Configuration
 @Conditional(EmbeddedActiveMQCondition.class)

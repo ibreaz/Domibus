@@ -11,6 +11,10 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+/**
+ * @author Cosmin Baciu
+ * @since 5.2.2
+ */
 class DomibusJMSActiveMQConnectionManagerTest {
 
     @Test

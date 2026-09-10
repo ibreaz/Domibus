@@ -182,6 +182,9 @@
     <!--  In order to enable logging of request/responses please change the loglevel to INFO -->
     <logger name="org.apache.cxf" level="WARN"/>
 
+    <!-- Show ActiveMQ lifecycle events, including shared-store standby lock waiting. -->
+    <logger name="org.apache.activemq" level="INFO"/>
+
     <root level="WARN">
         <appender-ref ref="file"/>
         <!--        REPLACE appender-ref "file" with "DEFAULT-ASYNC-FILE" for async logging-->

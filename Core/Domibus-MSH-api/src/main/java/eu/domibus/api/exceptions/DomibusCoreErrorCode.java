@@ -72,6 +72,11 @@ public enum DomibusCoreErrorCode {
      * Vault exception
      */
     DOM_015("015"),
+
+    /**
+     * Invalid cache configuration
+     */
+    DOM_016("016"),
     ;
 
     private final String errorCode;

@@ -120,10 +120,11 @@ public class KeystoreResource extends StoreResourceBase {
     @PostMapping(value = "/save")
     public ValidationResponseRO uploadKeystoreFile(@RequestPart("file") MultipartFile keystoreFile,
                                                    @SkipWhiteListed @RequestParam("password") String password,
+                                                   @SkipWhiteListed @RequestParam(value = "keyPassword", required = false) String keyPassword,
                                                    @RequestParam("allowChangingDiskStoreProps") Boolean allowChangingDiskStoreProps) throws RequestValidationException {
         LOG.debug("Uploading file [{}] as the keystore for the current domain ", keystoreFile.getName());
 
-        List<ValidationIssue> issues = uploadStore(keystoreFile, password, allowChangingDiskStoreProps);
+        List<ValidationIssue> issues = uploadStore(keystoreFile, password, keyPassword, allowChangingDiskStoreProps);
 
         String message = "Keystore file has been successfully replaced.";
         if (CollectionUtils.isNotEmpty(issues)) {

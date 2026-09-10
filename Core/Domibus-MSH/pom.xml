@@ -605,6 +605,17 @@
             <resource>
                 <directory>src/main/resources</directory>
                 <filtering>true</filtering>
+                <excludes>
+                    <!-- filtering would replace placeholders like ${java.io.tmpdir} with the values from the machine building the distribution -->
+                    <exclude>config/domibus-default.properties</exclude>
+                </excludes>
+            </resource>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>false</filtering>
+                <includes>
+                    <include>config/domibus-default.properties</include>
+                </includes>
             </resource>
         </resources>
         <testResources>

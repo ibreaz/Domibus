@@ -39,7 +39,7 @@ public class AbstractTomcatTestIT extends AbstractIT {
 
     @Autowired
     protected ErrorLogService errorLogService;
-    
+
     @Override
     protected List<BackendConnector<?, ?>> getBackendConnectors() {
         return Arrays.asList(backendConnectorMock);

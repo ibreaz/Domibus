@@ -41,6 +41,7 @@ import org.junit.runner.RunWith;
 
 import javax.xml.soap.SOAPMessage;
 import java.util.UUID;
+import eu.domibus.plugin.ProcessingType;
 
 /**
  * @author Catalin Enache
@@ -141,7 +142,10 @@ public class AbstractEbms3UserMessageSenderTest {
             userMessage.getMessageId();
             result = messageId;
 
-            pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING).getPmodeKey();
+            userMessageLog.getProcessingType();
+            result = null;
+
+            pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, false, ProcessingType.PUSH).getPmodeKey();
             result = pModeKey;
 
             pModeProvider.getLegConfiguration(pModeKey);
@@ -228,7 +232,10 @@ public class AbstractEbms3UserMessageSenderTest {
             userMessage.getMessageId();
             result = messageId;
 
-            pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING).getPmodeKey();
+            userMessageLog.getProcessingType();
+            result = null;
+
+            pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, false, ProcessingType.PUSH).getPmodeKey();
             result = pModeKey;
 
             pModeProvider.getLegConfiguration(pModeKey);
@@ -272,7 +279,10 @@ public class AbstractEbms3UserMessageSenderTest {
             userMessage.getMessageId();
             result = messageId;
 
-            pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING).getPmodeKey();
+            userMessageLog.getProcessingType();
+            result = null;
+
+            pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, false, ProcessingType.PUSH).getPmodeKey();
             result = pModeKey;
 
             pModeProvider.getLegConfiguration(pModeKey);
@@ -425,7 +435,10 @@ public class AbstractEbms3UserMessageSenderTest {
             abstractUserMessageSender.getLog();
             result = DomibusLoggerFactory.getLogger(AbstractEbms3UserMessageSenderTest.class);
 
-            pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING).getPmodeKey();
+            userMessageLog.getProcessingType();
+            result = null;
+
+            pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, false, ProcessingType.PUSH).getPmodeKey();
             result = pModeKey;
 
             pModeProvider.getLegConfiguration(pModeKey);

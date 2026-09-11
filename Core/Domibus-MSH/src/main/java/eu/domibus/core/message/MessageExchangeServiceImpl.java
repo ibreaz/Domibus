@@ -166,7 +166,7 @@ public class MessageExchangeServiceImpl implements MessageExchangeService {
      * {@inheritDoc}
      */
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public MessageStatusEntity retrieveMessageRestoreStatus(final String messageId, MSHRole role) {
         // try to find the original processing type:
         UserMessageLog userMessageLog = userMessageLogDao.findByMessageId(messageId, role);

@@ -27,7 +27,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.IOException;
 import java.io.InputStream;
+import java.io.PushbackInputStream;
 
 @Service
 public class PayloadExtDelegate implements PayloadExtService {
@@ -148,6 +150,24 @@ public class PayloadExtDelegate implements PayloadExtService {
                 "Cannot update payload for message [" + messageEntityId + "] with status [" + messageStatus + "]. Only CREATED messages can be updated.");
         }
 
+        if (content == null) {
+            throw new PayloadExtException(DomibusErrorCode.DOM_005,
+                    "No content provided for attachment upload: payload stream is null.");
+        }
+
+        PushbackInputStream pushbackInputStream = new PushbackInputStream(content, 1);
+        try {
+            int firstByte = pushbackInputStream.read();
+            if (firstByte == -1) {
+                throw new PayloadExtException(DomibusErrorCode.DOM_005,
+                        "No content provided for attachment upload: payload stream is empty.");
+            }
+            pushbackInputStream.unread(firstByte);
+        } catch (IOException e) {
+            throw new PayloadExtException(DomibusErrorCode.DOM_005,
+                    "Failed to read payload stream for message [" + messageEntityId + "], cid [" + cid + "]: " + e.getMessage(), e);
+        }
+
         try {
             // This method is only called for manual uploads from REST API
             eu.domibus.api.model.PayloadType internalPayloadType =
@@ -157,7 +177,7 @@ public class PayloadExtDelegate implements PayloadExtService {
             payloadUploadOrchestratorService.storePayloadAndScheduleIfReady(
                     messageEntityId,
                     cid,
-                    content,
+                    pushbackInputStream,
                     mimeType,
                     internalPayloadType);
         } catch (DomibusPayloadException | UserMessageException e) {

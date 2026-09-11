@@ -55,26 +55,26 @@ public class EmbeddedActiveMQXmlConfiguration {
     /** Retains the legacy work/config location layout unless an embedded data directory is supplied. */
     @Bean
     public String domibusEmbeddedDataDirectory() {
-        return resolveDirectory(ACTIVE_MQ_EMBEDDED_DATA_DIRECTORY, "/work/activemq_data");
+        return resolveDirectory(ACTIVE_MQ_EMBEDDED_DATA_DIRECTORY, "work/activemq_data");
     }
 
     /** Resolves the message-store directory independently from the general broker data directory. */
     @Bean
     public String domibusEmbeddedKahadbDirectory() {
-        return resolveDirectory(ACTIVE_MQ_EMBEDDED_KAHADB_DIRECTORY, "/work/kahadb");
+        return resolveDirectory(ACTIVE_MQ_EMBEDDED_KAHADB_DIRECTORY, "work/kahadb");
     }
 
     /** Keeps disposable data under the local Tomcat base, retaining work/config fallbacks for standalone use. */
     @Bean
     public String domibusEmbeddedTmpDataDirectory() {
         String base = environment.getProperty("catalina.base");
-        return (base != null ? base : resolveWorkLocation()) + "/temp/activemq";
+        return new File(base != null ? base : resolveWorkLocation(), "temp/activemq").getPath();
     }
 
-    /** Enables non-blocking standby startup only when embedded HA is explicitly enabled. */
+    /** Enables non-blocking standby startup only when embedded shared-store master/slave is explicitly enabled. */
     @Bean
     public Boolean domibusEmbeddedStartAsync() {
-        return environment.getProperty(ACTIVE_MQ_EMBEDDED_HA_ENABLED, Boolean.class, false);
+        return environment.getProperty(ACTIVE_MQ_EMBEDDED_MASTER_SLAVE_ENABLED, Boolean.class, false);
     }
 
     /** Preserves the legacy rule that non-positive browse sizes leave ActiveMQ's default in effect. */
@@ -104,14 +104,22 @@ public class EmbeddedActiveMQXmlConfiguration {
         return new File(dataDirectory, brokerName + "/scheduler").getPath();
     }
 
+    /**
+     * Falls back only when the embedded property is absent (null), matching the legacy placeholder semantics.
+     * Explicit empty or whitespace-only values are preserved, not treated as omitted. Using a blank check
+     * would change standalone configuration behaviour for both the broker name and the bind URI.
+     * Preserving a value here does not make it valid: master/slave validation rejects missing or blank
+     * embedded settings before the broker XML is loaded.
+     */
     private String resolvePropertyWithLegacyFallback(String property, String legacyProperty) {
         String value = environment.getProperty(property);
         return value != null ? value : environment.getRequiredProperty(legacyProperty);
     }
 
-    private String resolveDirectory(String property, String legacySuffix) {
+    /** Applies the same absent-only fallback rule, joining the default path without duplicate separators. */
+    private String resolveDirectory(String property, String legacyRelativePath) {
         String directory = environment.getProperty(property);
-        return directory != null ? directory : resolveWorkLocation() + legacySuffix;
+        return directory != null ? directory : new File(resolveWorkLocation(), legacyRelativePath).getPath();
     }
 
     private String resolveWorkLocation() {

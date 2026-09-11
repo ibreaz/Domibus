@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.mock.env.MockEnvironment;
 
+import java.io.File;
 import java.nio.file.Path;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
@@ -57,8 +58,8 @@ class EmbeddedActiveMQXmlConfigurationTest {
     void directoryDefaultsUseConfigLocation() {
         EmbeddedActiveMQXmlConfiguration configuration = new EmbeddedActiveMQXmlConfiguration(
                 new MockEnvironment().withProperty(DOMIBUS_CONFIG_LOCATION, "config"));
-        assertEquals("config/work/activemq_data", configuration.domibusEmbeddedDataDirectory());
-        assertEquals("config/work/kahadb", configuration.domibusEmbeddedKahadbDirectory());
+        assertEquals(Path.of("config/work/activemq_data").toString(), configuration.domibusEmbeddedDataDirectory());
+        assertEquals(Path.of("config/work/kahadb").toString(), configuration.domibusEmbeddedKahadbDirectory());
     }
 
     @Test
@@ -67,8 +68,8 @@ class EmbeddedActiveMQXmlConfigurationTest {
                 .withProperty(DOMIBUS_CONFIG_LOCATION, "config")
                 .withProperty("domibus.work.location", "work-location");
         EmbeddedActiveMQXmlConfiguration configuration = new EmbeddedActiveMQXmlConfiguration(environment);
-        assertEquals("work-location/work/activemq_data", configuration.domibusEmbeddedDataDirectory());
-        assertEquals("work-location/work/kahadb", configuration.domibusEmbeddedKahadbDirectory());
+        assertEquals(Path.of("work-location/work/activemq_data").toString(), configuration.domibusEmbeddedDataDirectory());
+        assertEquals(Path.of("work-location/work/kahadb").toString(), configuration.domibusEmbeddedKahadbDirectory());
     }
 
     @Test
@@ -77,21 +78,49 @@ class EmbeddedActiveMQXmlConfigurationTest {
                 .withProperty(DOMIBUS_CONFIG_LOCATION, "config")
                 .withProperty(ACTIVE_MQ_EMBEDDED_DATA_DIRECTORY, "shared/data");
         EmbeddedActiveMQXmlConfiguration configuration = new EmbeddedActiveMQXmlConfiguration(environment);
-        assertEquals("config/temp/activemq", configuration.domibusEmbeddedTmpDataDirectory());
+        assertEquals(Path.of("config/temp/activemq").toString(), configuration.domibusEmbeddedTmpDataDirectory());
         environment.setProperty("domibus.work.location", "work-location");
-        assertEquals("work-location/temp/activemq", configuration.domibusEmbeddedTmpDataDirectory());
+        assertEquals(Path.of("work-location/temp/activemq").toString(), configuration.domibusEmbeddedTmpDataDirectory());
         environment.setProperty("catalina.base", "tomcat-node1");
-        assertEquals("tomcat-node1/temp/activemq", configuration.domibusEmbeddedTmpDataDirectory());
+        assertEquals(Path.of("tomcat-node1/temp/activemq").toString(), configuration.domibusEmbeddedTmpDataDirectory());
     }
 
     @Test
-    void asynchronousStartupDefaultsToFalseAndFollowsHaProperty() {
+    void temporaryDirectoryHandlesTrailingSeparatorsAtEveryFallbackLevel() {
+        Path base = Path.of("tomcat node1").toAbsolutePath();
+        for (String property : new String[]{"catalina.base", "domibus.work.location", DOMIBUS_CONFIG_LOCATION}) {
+            for (String suffix : new String[]{"", File.separator, File.separator + File.separator}) {
+                EmbeddedActiveMQXmlConfiguration configuration = new EmbeddedActiveMQXmlConfiguration(
+                        new MockEnvironment().withProperty(property, base + suffix));
+                assertEquals(base.resolve("temp/activemq").toString(), configuration.domibusEmbeddedTmpDataDirectory(),
+                        property + "=" + base + suffix);
+            }
+        }
+    }
+
+    @Test
+    void defaultStoreDirectoriesHandleTrailingSeparatorsAtEveryFallbackLevel() {
+        Path base = Path.of("broker work").toAbsolutePath();
+        for (String property : new String[]{"domibus.work.location", DOMIBUS_CONFIG_LOCATION}) {
+            for (String suffix : new String[]{"", File.separator, File.separator + File.separator}) {
+                EmbeddedActiveMQXmlConfiguration configuration = new EmbeddedActiveMQXmlConfiguration(
+                        new MockEnvironment().withProperty(property, base + suffix));
+                assertEquals(base.resolve("work/activemq_data").toString(), configuration.domibusEmbeddedDataDirectory(),
+                        property + "=" + base + suffix);
+                assertEquals(base.resolve("work/kahadb").toString(), configuration.domibusEmbeddedKahadbDirectory(),
+                        property + "=" + base + suffix);
+            }
+        }
+    }
+
+    @Test
+    void asynchronousStartupDefaultsToFalseAndFollowsMasterSlaveProperty() {
         MockEnvironment environment = new MockEnvironment();
         EmbeddedActiveMQXmlConfiguration configuration = new EmbeddedActiveMQXmlConfiguration(environment);
         assertFalse(configuration.domibusEmbeddedStartAsync());
-        environment.setProperty(ACTIVE_MQ_EMBEDDED_HA_ENABLED, "true");
+        environment.setProperty("activeMQ.embedded.masterSlave.enabled", "true");
         assertTrue(configuration.domibusEmbeddedStartAsync());
-        environment.setProperty(ACTIVE_MQ_EMBEDDED_HA_ENABLED, "false");
+        environment.setProperty(ACTIVE_MQ_EMBEDDED_MASTER_SLAVE_ENABLED, "false");
         assertFalse(configuration.domibusEmbeddedStartAsync());
     }
 
@@ -108,7 +137,21 @@ class EmbeddedActiveMQXmlConfigurationTest {
         assertEquals("", configuration.domibusEmbeddedBindUri());
         assertEquals("", configuration.domibusEmbeddedDataDirectory());
         assertEquals("", configuration.domibusEmbeddedKahadbDirectory());
-        assertEquals("/temp/activemq", configuration.domibusEmbeddedTmpDataDirectory());
+        assertEquals(Path.of("/temp/activemq").toString(), configuration.domibusEmbeddedTmpDataDirectory());
+    }
+
+    @Test
+    void blankBrokerNameAndBindUriDoNotUseConfiguredLegacyFallbacks() {
+        for (String value : new String[]{"", " \t "}) {
+            MockEnvironment environment = new MockEnvironment()
+                    .withProperty(ACTIVE_MQ_EMBEDDED_BROKER_NAME, value)
+                    .withProperty(ACTIVE_MQ_EMBEDDED_BIND_URI, value)
+                    .withProperty(ACTIVE_MQ_BROKER_NAME, "legacy-broker")
+                    .withProperty(ACTIVE_MQ_TRANSPORT_CONNECTOR_URI, "tcp://localhost:61616");
+            EmbeddedActiveMQXmlConfiguration configuration = new EmbeddedActiveMQXmlConfiguration(environment);
+            assertEquals(value, configuration.domibusEmbeddedBrokerName());
+            assertEquals(value, configuration.domibusEmbeddedBindUri());
+        }
     }
 
     @Test
@@ -166,7 +209,7 @@ class EmbeddedActiveMQXmlConfigurationTest {
     void haCandidatesWithDifferentNamesResolveTheSameSharedSchedulerDirectory() {
         for (String node : new String[]{"node1", "node2"}) {
             MockEnvironment environment = new MockEnvironment()
-                    .withProperty(ACTIVE_MQ_EMBEDDED_HA_ENABLED, "true")
+                    .withProperty(ACTIVE_MQ_EMBEDDED_MASTER_SLAVE_ENABLED, "true")
                     .withProperty(ACTIVE_MQ_EMBEDDED_DATA_DIRECTORY, "shared/data")
                     .withProperty(ACTIVE_MQ_EMBEDDED_BROKER_NAME, "domibus-amq-" + node);
             assertEquals(Path.of("shared/data/scheduler").toString(),

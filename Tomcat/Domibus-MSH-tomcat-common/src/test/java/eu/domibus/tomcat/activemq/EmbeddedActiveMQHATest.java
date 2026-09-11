@@ -208,7 +208,7 @@ class EmbeddedActiveMQHATest {
         properties.put(ACTIVE_MQ_PASSWORD, "test-password");
         properties.put(PROP_MAX_BROWSE_SIZE, "1234");
         if (ha) {
-            properties.put(ACTIVE_MQ_EMBEDDED_HA_ENABLED, "true");
+            properties.put(ACTIVE_MQ_EMBEDDED_MASTER_SLAVE_ENABLED, "true");
             properties.put(ACTIVE_MQ_EMBEDDED_BROKER_NAME, "domibus-amq-${domibus.node.id}");
             properties.put(ACTIVE_MQ_EMBEDDED_BIND_URI, "tcp://127.0.0.1:" + bindPort);
             properties.put(ACTIVE_MQ_EMBEDDED_DATA_DIRECTORY, directory.resolve("shared/data").toString());

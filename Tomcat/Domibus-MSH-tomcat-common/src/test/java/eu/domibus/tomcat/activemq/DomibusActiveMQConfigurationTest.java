@@ -20,11 +20,11 @@ import static org.mockito.Mockito.*;
 class DomibusActiveMQConfigurationTest {
 
     @Test
-    void explicitExternalModeIgnoresEmbeddedXmlAndHaSettingsButRetainsClientFailover() {
+    void explicitExternalModeIgnoresEmbeddedXmlAndMasterSlaveSettingsButRetainsClientFailover() {
         String clientUrl = "failover:(tcp://node1:61616,tcp://node2:61616)?randomize=false";
         try (AnnotationConfigApplicationContext context = context(new MockEnvironment()
                 .withProperty(ACTIVE_MQ_EMBEDDED_ENABLED, "false")
-                .withProperty(ACTIVE_MQ_EMBEDDED_HA_ENABLED, "true")
+                .withProperty(ACTIVE_MQ_EMBEDDED_MASTER_SLAVE_ENABLED, "true")
                 .withProperty(ACTIVE_MQ_EMBEDDED_CONFIGURATION_FILE, "file:/not-loaded/activemq.xml")
                 .withProperty(ACTIVE_MQ_TRANSPORT_CONNECTOR_URI, clientUrl))) {
             context.refresh();
@@ -62,7 +62,7 @@ class DomibusActiveMQConfigurationTest {
     void missingNodeIdSurfacesConfigurationErrorBeforeLoadingBrokerXml() {
         try (AnnotationConfigApplicationContext context = context(new MockEnvironment()
                 .withProperty(ACTIVE_MQ_EMBEDDED_ENABLED, "true")
-                .withProperty(ACTIVE_MQ_EMBEDDED_HA_ENABLED, "true")
+                .withProperty(ACTIVE_MQ_EMBEDDED_MASTER_SLAVE_ENABLED, "true")
                 .withProperty(ACTIVE_MQ_EMBEDDED_CONFIGURATION_FILE, "file:/not-loaded/activemq.xml")
                 .withProperty(ACTIVE_MQ_PERSISTENT, "true")
                 .withProperty(ACTIVE_MQ_EMBEDDED_DATA_DIRECTORY, "/shared/data")

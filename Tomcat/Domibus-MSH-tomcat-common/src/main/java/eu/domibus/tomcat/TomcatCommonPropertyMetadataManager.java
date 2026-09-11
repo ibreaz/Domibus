@@ -67,7 +67,7 @@ public class TomcatCommonPropertyMetadataManager implements DomibusPropertyMetad
             DomibusPropertyMetadata.getReadOnlyGlobalProperty(ACTIVE_MQ_BROKER_NAME, Type.COMMA_SEPARATED_LIST, module),
             DomibusPropertyMetadata.getReadOnlyGlobalProperty(ACTIVE_MQ_EMBEDDED_CONFIGURATION_FILE, Type.URI, module),
             DomibusPropertyMetadata.getReadOnlyGlobalProperty(ACTIVE_MQ_EMBEDDED_ENABLED, Type.BOOLEAN, module),
-            DomibusPropertyMetadata.getReadOnlyGlobalProperty(ACTIVE_MQ_EMBEDDED_HA_ENABLED, Type.BOOLEAN, module),
+            DomibusPropertyMetadata.getReadOnlyGlobalProperty(ACTIVE_MQ_EMBEDDED_MASTER_SLAVE_ENABLED, Type.BOOLEAN, module),
             DomibusPropertyMetadata.getReadOnlyGlobalProperty(ACTIVE_MQ_EMBEDDED_BROKER_NAME, Type.STRING, module),
             DomibusPropertyMetadata.getReadOnlyGlobalProperty(ACTIVE_MQ_EMBEDDED_BIND_URI, Type.URI, module),
             DomibusPropertyMetadata.getReadOnlyGlobalProperty(ACTIVE_MQ_EMBEDDED_DATA_DIRECTORY, Type.STRING, module),

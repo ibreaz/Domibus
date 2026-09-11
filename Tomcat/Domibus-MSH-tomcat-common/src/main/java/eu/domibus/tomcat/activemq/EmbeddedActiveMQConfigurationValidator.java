@@ -30,7 +30,7 @@ class EmbeddedActiveMQConfigurationValidator {
 
     void validate() {
         required(ACTIVE_MQ_EMBEDDED_CONFIGURATION_FILE);
-        if (!environment.getProperty(ACTIVE_MQ_EMBEDDED_HA_ENABLED, Boolean.class, false)) {
+        if (!environment.getProperty(ACTIVE_MQ_EMBEDDED_MASTER_SLAVE_ENABLED, Boolean.class, false)) {
             return;
         }
 

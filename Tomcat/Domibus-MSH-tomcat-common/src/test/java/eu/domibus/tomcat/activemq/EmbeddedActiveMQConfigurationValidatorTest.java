@@ -20,7 +20,7 @@ class EmbeddedActiveMQConfigurationValidatorTest {
     private MockEnvironment haWithoutNodeId() {
         return new MockEnvironment()
                 .withProperty(ACTIVE_MQ_EMBEDDED_CONFIGURATION_FILE, "file:/config/internal/activemq.xml")
-                .withProperty(ACTIVE_MQ_EMBEDDED_HA_ENABLED, "true")
+                .withProperty(ACTIVE_MQ_EMBEDDED_MASTER_SLAVE_ENABLED, "true")
                 .withProperty(ACTIVE_MQ_PERSISTENT, "true")
                 .withProperty(ACTIVE_MQ_EMBEDDED_BROKER_NAME, "domibus-amq-${domibus.node.id}")
                 .withProperty("catalina.base", "/tomcat/node1")

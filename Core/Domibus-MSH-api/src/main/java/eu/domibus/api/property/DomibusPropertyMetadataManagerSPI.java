@@ -546,7 +546,7 @@ public interface DomibusPropertyMetadataManagerSPI {
     String ACTIVE_MQ_BROKER_NAME = "activeMQ.brokerName";
     String ACTIVE_MQ_EMBEDDED_CONFIGURATION_FILE = "activeMQ.embedded.configurationFile";
     String ACTIVE_MQ_EMBEDDED_ENABLED = "activeMQ.embedded.enabled";
-    String ACTIVE_MQ_EMBEDDED_HA_ENABLED = "activeMQ.embedded.ha.enabled";
+    String ACTIVE_MQ_EMBEDDED_MASTER_SLAVE_ENABLED = "activeMQ.embedded.masterSlave.enabled";
     String ACTIVE_MQ_EMBEDDED_BROKER_NAME = "activeMQ.embedded.brokerName";
     String ACTIVE_MQ_EMBEDDED_BIND_URI = "activeMQ.embedded.bind.uri";
     String ACTIVE_MQ_EMBEDDED_DATA_DIRECTORY = "activeMQ.embedded.dataDirectory";

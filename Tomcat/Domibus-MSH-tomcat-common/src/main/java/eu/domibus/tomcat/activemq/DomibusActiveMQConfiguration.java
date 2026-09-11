@@ -36,7 +36,7 @@ public class DomibusActiveMQConfiguration {
 
     private static final DomibusLogger LOGGER = DomibusLoggerFactory.getLogger(DomibusActiveMQConfiguration.class);
 
-    @Value("${activeMQ.embedded.configurationFile:}")
+    @Value("${activeMQ.embedded.configurationFile:}") // Empty default permits omission for external brokers; embedded mode validates this as required.
     String activeMQConfigurationLocation;
 
     @Autowired

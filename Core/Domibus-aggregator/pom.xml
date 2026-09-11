@@ -3,7 +3,7 @@
     <parent>
         <groupId>eu.domibus</groupId>
         <artifactId>domibus</artifactId>
-        <version>5.2.1.3-JEE8-SNAPSHOT</version>
+        <version>5.2.1.3-JEE8</version>
     </parent>
 
     <modelVersion>4.0.0</modelVersion>

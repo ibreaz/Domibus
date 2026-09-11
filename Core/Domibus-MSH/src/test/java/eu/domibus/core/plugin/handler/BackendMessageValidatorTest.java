@@ -22,7 +22,6 @@ import eu.domibus.core.util.DomibusStringUtilImpl;
 import eu.domibus.ext.services.AttachmentReferenceValidationExtService;
 import eu.domibus.messaging.DuplicateMessageException;
 import eu.domibus.plugin.Submission;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -395,8 +394,7 @@ class BackendMessageValidatorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    void validateAgreementRef_NullCheck(AgreementRefEntity agreementRef) {
+    void validateAgreementRef_NullCheck(@Mock AgreementRefEntity agreementRef) {
         try {
             backendMessageValidatorObj.validateAgreementRef(null, null);
         } catch (EbMS3Exception e) {
@@ -405,11 +403,12 @@ class BackendMessageValidatorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void validateAgreementRef_TypeTooLong() {
         String type = "12345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890";
         String value = "AgreementRefValue";
 
+        // the value is checked before the type, so it must be stubbed as within limits
+        org.mockito.Mockito.lenient().when(domibusStringUtil.isTrimmedStringLengthLongerThanDefaultMaxLength(value)).thenReturn(false);
         org.mockito.Mockito.when(domibusStringUtil.isTrimmedStringLengthLongerThanDefaultMaxLength(type)).thenReturn(true);
 
         EbMS3Exception ebMS3Exception = Assertions.assertThrows(EbMS3Exception.class, () -> backendMessageValidatorObj.validateAgreementRef(value, type));
@@ -523,11 +522,12 @@ class BackendMessageValidatorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void validateFromPartyId_FromPartIdTypeTooLong() {
         Submission submission = new Submission();
         submission.getFromParties().add(new Submission.Party(StringUtils.repeat("X", 255), StringUtils.repeat("X", 256)));
 
+        // the party id is checked before its type, so it must be stubbed as within limits
+        org.mockito.Mockito.lenient().when(domibusStringUtil.isTrimmedStringLengthLongerThanDefaultMaxLength(StringUtils.repeat("X", 255))).thenReturn(false);
         org.mockito.Mockito.when(domibusStringUtil.isTrimmedStringLengthLongerThanDefaultMaxLength(submission.getFromParties().iterator().next().getPartyIdType())).thenReturn(true);
 
         EbMS3Exception ebMS3Exception = Assertions.assertThrows(EbMS3Exception.class, () -> backendMessageValidatorObj.validateFromPartyId(submission));
@@ -604,11 +604,12 @@ class BackendMessageValidatorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void validateToPartyIdForPModeMatch_ToPartIdTypeTooLong() {
         Submission submission = new Submission();
         submission.getToParties().add(new Submission.Party(StringUtils.repeat("X", 255), StringUtils.repeat("X", 256)));
 
+        // the party id is checked before its type, so it must be stubbed as within limits
+        org.mockito.Mockito.lenient().when(domibusStringUtil.isTrimmedStringLengthLongerThanDefaultMaxLength(StringUtils.repeat("X", 255))).thenReturn(false);
         org.mockito.Mockito.when(domibusStringUtil.isTrimmedStringLengthLongerThanDefaultMaxLength(submission.getToParties().iterator().next().getPartyIdType())).thenReturn(true);
 
         EbMS3Exception ebMS3Exception = Assertions.assertThrows(EbMS3Exception.class, () -> backendMessageValidatorObj.validateToPartyIdForPModeMatch(submission));
@@ -695,11 +696,12 @@ class BackendMessageValidatorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void validateService_ServiceTypeTooLong() {
         String value = StringUtils.repeat("X", 255);
         String type = StringUtils.repeat("X", 256);
 
+        // the value is checked before the type, so it must be stubbed as within limits
+        org.mockito.Mockito.lenient().when(domibusStringUtil.isTrimmedStringLengthLongerThanDefaultMaxLength(value)).thenReturn(false);
         org.mockito.Mockito.when(domibusStringUtil.isTrimmedStringLengthLongerThanDefaultMaxLength(type)).thenReturn(true);
 
         EbMS3Exception ebMS3Exception = Assertions.assertThrows(EbMS3Exception.class, () -> backendMessageValidatorObj.validateService(value, type));
@@ -751,8 +753,7 @@ class BackendMessageValidatorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    void validateSubmissionPayloadProperty_PayloadPropertyTooLong(Submission.TypedProperty payloadProperty) {
+    void validateSubmissionPayloadProperty_PayloadPropertyTooLong(@Mock Submission.TypedProperty payloadProperty) {
         String payloadPropertyValue = StringUtils.rightPad("TestString", 1025, "Test1");
         org.mockito.Mockito.when(payloadProperty.getValue()).thenReturn(payloadPropertyValue);
         org.mockito.Mockito.when(domibusStringUtil.isStringLengthLongerThan1024Chars(payloadPropertyValue)).thenReturn(true);
@@ -764,8 +765,7 @@ class BackendMessageValidatorTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    void validateSubmissionPayload_MoreThan28Attachments(Submission mockSubmission) {
+    void validateSubmissionPayload_MoreThan28Attachments(@Mock Submission mockSubmission) {
 
         Set<Submission.Payload> payloadSet = new HashSet<>();
         for (int i = 0; i < (DomibusGeneralConstants.DOMIBUS_MAX_ATTACHMENT_COUNT + 1); i++) {

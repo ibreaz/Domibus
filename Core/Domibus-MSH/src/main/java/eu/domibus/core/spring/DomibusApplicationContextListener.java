@@ -22,6 +22,7 @@ import eu.domibus.core.payload.persistence.PayloadPersistence;
 import eu.domibus.core.plugin.initializer.PluginInitializerProvider;
 import eu.domibus.core.plugin.routing.BackendFilterInitializerService;
 import eu.domibus.core.plugin.routing.RoutingService;
+import eu.domibus.core.plugin.validation.DomibusApiSpiVersionValidator;
 import eu.domibus.core.property.DomibusPropertyValidatorService;
 import eu.domibus.core.property.GatewayConfigurationValidator;
 import eu.domibus.core.scheduler.DomibusQuartzStarter;
@@ -103,6 +104,8 @@ public class DomibusApplicationContextListener {
 
     protected PModeInitializer pModeInitializer;
 
+    protected DomibusApiSpiVersionValidator domibusApiSpiVersionValidator;
+
     public DomibusApplicationContextListener(EncryptionService encryptionService,
                                              BackendFilterInitializerService backendFilterInitializerService,
                                              StaticDictionaryService messageDictionaryService,
@@ -125,7 +128,8 @@ public class DomibusApplicationContextListener {
                                              @Qualifier(MSHWebserviceConfiguration.MSH_BEAN_NAME) Endpoint mshEndpoint,
                                              ClusterNodeIdentifierService clusterNodeIdentifierService,
                                              PullMessageService pullMessageService,
-                                             PModeInitializer pModeInitializer) {
+                                             PModeInitializer pModeInitializer,
+                                             DomibusApiSpiVersionValidator domibusApiSpiVersionValidator) {
         this.encryptionService = encryptionService;
         this.backendFilterInitializerService = backendFilterInitializerService;
         this.messageDictionaryService = messageDictionaryService;
@@ -149,6 +153,7 @@ public class DomibusApplicationContextListener {
         this.pullMessageService = pullMessageService;
         this.mshEndpoint = mshEndpoint;
         this.pModeInitializer = pModeInitializer;
+        this.domibusApiSpiVersionValidator = domibusApiSpiVersionValidator;
     }
 
     @EventListener
@@ -171,6 +176,7 @@ public class DomibusApplicationContextListener {
     }
 
     public void initialize() {
+        domibusApiSpiVersionValidator.validateApiAndSpiVersions();
         try {
             executeWithLock(() -> executeSynchronized(true));
         } catch (DomainTaskException | DomibusSynchronizationException ex) {

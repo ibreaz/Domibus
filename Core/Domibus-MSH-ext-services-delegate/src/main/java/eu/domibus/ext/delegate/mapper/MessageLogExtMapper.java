@@ -54,6 +54,8 @@ public abstract class MessageLogExtMapper {
     @Mapping(target = "processingType", expression = "java(enumToString(messageLogInfo.getProcessingType()))")
     @Mapping(target = "messageStatus", expression = "java(enumToString(messageLogInfo.getMessageStatus()))")
     @Mapping(target = "notificationStatus", expression = "java(enumToString(messageLogInfo.getNotificationStatus()))")
+    @Mapping(target = "agreementRef", source = "agreementRef")
+    @Mapping(target = "agreementRefType", source = "agreementRefType")
     public abstract MessageLogDTO toMessageLogDTO(MessageLogInfo messageLogInfo);
 
     /**

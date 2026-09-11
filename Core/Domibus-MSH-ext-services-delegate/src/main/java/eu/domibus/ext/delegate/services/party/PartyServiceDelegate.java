@@ -6,11 +6,11 @@ import eu.domibus.api.party.PartyService;
 import eu.domibus.api.pki.CertificateService;
 import eu.domibus.api.pki.MultiDomainCryptoService;
 import eu.domibus.api.process.Process;
-import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.security.StoreEntry;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
 import eu.domibus.ext.domain.PartyDTO;
 import eu.domibus.ext.domain.ProcessDTO;
-import eu.domibus.ext.domain.TrustStoreDTO;
+import eu.domibus.ext.domain.StoreEntryDTO;
 import eu.domibus.ext.exceptions.PartyExtServiceException;
 import eu.domibus.ext.services.PartyExtService;
 import eu.domibus.logging.DomibusLogger;
@@ -107,19 +107,19 @@ public class PartyServiceDelegate implements PartyExtService {
      * {@inheritDoc}
      */
     @Override
-    public TrustStoreDTO getPartyCertificateFromTruststore(String partyName) {
+    public StoreEntryDTO getPartyCertificateFromTruststore(String partyName) {
 
-        TrustStoreEntry trustStoreEntry;
+        StoreEntry storeEntry;
         try {
             X509Certificate cert = multiDomainCertificateProvider.getCertificateFromTruststore(domainProvider.getCurrentDomain(), partyName);
-            trustStoreEntry = certificateService.createTrustStoreEntry(cert, partyName);
+            storeEntry = certificateService.createStoreEntry(cert, partyName);
         } catch (KeyStoreException e) {
             LOG.error("getPartyCertificateFromTruststore returned exception", e);
             throw new PartyExtServiceException(e);
         }
-        if (null != trustStoreEntry) {
-            LOG.debug("Returned trustStoreEntry=[{}] for party name=[{}]", trustStoreEntry.getName(), partyName);
-            return domibusExtMapper.trustStoreEntryToTrustStoreDTO(trustStoreEntry);
+        if (null != storeEntry) {
+            LOG.debug("Returned storeEntry=[{}] for party name=[{}]", storeEntry.getName(), partyName);
+            return domibusExtMapper.storeEntryToStoreEntryDTO(storeEntry);
         }
         return null;
     }

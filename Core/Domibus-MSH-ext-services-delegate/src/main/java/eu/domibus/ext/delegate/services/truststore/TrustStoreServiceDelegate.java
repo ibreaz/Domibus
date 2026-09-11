@@ -9,10 +9,10 @@ import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pki.CertificateService;
 import eu.domibus.api.pki.KeyStoreContentInfo;
 import eu.domibus.api.pki.MultiDomainCryptoService;
-import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.security.StoreEntry;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
 import eu.domibus.ext.domain.KeyStoreContentInfoDTO;
-import eu.domibus.ext.domain.TrustStoreDTO;
+import eu.domibus.ext.domain.StoreEntryDTO;
 import eu.domibus.ext.services.TrustStoreExtService;
 import org.springframework.stereotype.Service;
 
@@ -52,9 +52,9 @@ public class TrustStoreServiceDelegate implements TrustStoreExtService {
     }
 
     @Override
-    public List<TrustStoreDTO> getTrustStoreEntries() {
-        List<TrustStoreEntry> trustStoreEntries = multiDomainCertificateProvider.getTrustStoreEntries(domainProvider.getCurrentDomain());
-        return domibusExtMapper.trustStoreEntriesToTrustStoresDTO(trustStoreEntries);
+    public List<StoreEntryDTO> getTrustStoreEntries() {
+        List<StoreEntry> trustStoreEntries = multiDomainCertificateProvider.getTrustStoreEntries(domainProvider.getCurrentDomain());
+        return domibusExtMapper.storeEntriesToStoreEntriesDTO(trustStoreEntries);
     }
 
     @Override
@@ -68,7 +68,7 @@ public class TrustStoreServiceDelegate implements TrustStoreExtService {
     public void addCertificate(byte[] certificateFile, String alias) throws RequestValidationException {
         Domain currentDomain = domainProvider.getCurrentDomain();
         X509Certificate cert = certificateService.loadCertificate(certificateFile);
-        boolean added = multiDomainCertificateProvider.addCertificate(currentDomain, cert, alias, true);
+        boolean added = multiDomainCertificateProvider.addCertificateToTrustStore(currentDomain, cert, alias, true);
         if (!added) {
             throw new SameResourceCryptoException(alias, null,
                     "Certificate [" + alias + "] was not added to the Domibus TrustStore most probably because it already contains the same certificate.");
@@ -78,7 +78,7 @@ public class TrustStoreServiceDelegate implements TrustStoreExtService {
     @Override
     public void removeCertificate(String alias) throws RequestValidationException {
         Domain currentDomain = domainProvider.getCurrentDomain();
-        boolean removed = multiDomainCertificateProvider.removeCertificate(currentDomain, alias);
+        boolean removed = multiDomainCertificateProvider.removeCertificateFromTrustStore(currentDomain, alias);
         if (!removed) {
             throw new DomibusCoreException(DomibusCoreErrorCode.DOM_009,
                     "Certificate [" + alias + "] was not removed from the Domibus TrustStore because it does not exist.");

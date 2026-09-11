@@ -4,9 +4,11 @@ import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.ReceiptEntity;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pmode.PModeConstants;
+import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.api.security.SecurityProfileConfiguration;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.common.model.configuration.LegConfiguration;
+import eu.domibus.common.model.configuration.Security;
 import eu.domibus.core.crypto.SecurityProfileProviderImpl;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.sender.EbMS3MessageBuilder;
@@ -17,7 +19,7 @@ import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.core.util.JmsUtil;
 import eu.domibus.core.util.SoapUtil;
 import eu.domibus.messaging.MessageConstants;
-import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -39,7 +41,6 @@ import static org.mockito.Mockito.*;
 @SuppressWarnings("ConstantConditions")
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16641")
 public class PullReceiptListenerTest {
 
     @InjectMocks
@@ -77,6 +78,23 @@ public class PullReceiptListenerTest {
     NonRepudiationService nonRepudiationService;
 
     private final String pModeKey = new MessageExchangeConfiguration("agreementName", "senderParty", "receiverParty", "service", "action", "leg").getPmodeKey();
+
+    @BeforeEach
+    public void setUpLegConfiguration() {
+        // the listener resolves the leg by name before building the receipt
+        LegConfiguration legConfiguration = new LegConfiguration();
+        legConfiguration.setName("leg");
+        Security security = new Security();
+        security.setSecurityProfile(SecurityProfile.RSA);
+        legConfiguration.setSecurity(security);
+        lenient().when(pModeProvider.getLegConfigurationByName("leg")).thenReturn(legConfiguration);
+        lenient().when(securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(any()))
+                .thenReturn(mock(SecurityProfileConfiguration.class));
+        // the entity id is resolved from the message id when the JMS property is absent
+        eu.domibus.api.model.UserMessage pulledUserMessage = mock(eu.domibus.api.model.UserMessage.class);
+        lenient().when(pulledUserMessage.getEntityId()).thenReturn(1L);
+        lenient().when(userMessageService.getByMessageId("refToMessageId", MSHRole.RECEIVING)).thenReturn(pulledUserMessage);
+    }
 
     @Test
     public void onMessageTest_retry(@Mock Message message, @Mock ReceiptEntity receiptEntity) throws JMSException, EbMS3Exception {

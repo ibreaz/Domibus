@@ -1,7 +1,6 @@
 package eu.domibus.core.payload.temp;
 
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -31,15 +30,15 @@ public class RegexIOFileFilterTest {
     RegexIOFileFilter regexIOFileFilter;
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void acceptFile() {
         String myFile = "myFile";
         File file = new File(myFile);
-        when(regexIOFileFilter.accept(anyString())).thenReturn(true);
+        RegexIOFileFilter spyFilter = spy(regexIOFileFilter);
+        doReturn(true).when(spyFilter).accept(anyString());
 
-        final boolean accept = regexIOFileFilter.accept(file);
+        final boolean accept = spyFilter.accept(file);
         Assertions.assertTrue(accept);
-        verify(regexIOFileFilter).accept(myFile);
+        verify(spyFilter).accept(myFile);
 
     }
 

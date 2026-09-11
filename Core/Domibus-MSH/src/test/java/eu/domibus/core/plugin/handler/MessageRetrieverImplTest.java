@@ -2,6 +2,7 @@ package eu.domibus.core.plugin.handler;
 
 import eu.domibus.api.message.UserMessageSecurityService;
 import eu.domibus.api.messaging.DuplicateMessageFoundException;
+import eu.domibus.api.model.MSHRoleEntity;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.MessageStatus;
 import eu.domibus.api.model.UserMessage;
@@ -16,7 +17,6 @@ import eu.domibus.core.message.UserMessageLogDefaultService;
 import eu.domibus.messaging.DuplicateMessageException;
 import eu.domibus.messaging.MessageNotFoundException;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -63,11 +63,14 @@ class MessageRetrieverImplTest {
     AuthUtils authUtils;
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void testDownloadMessageOK(@Mock UserMessage userMessage,
             @Mock UserMessageLog userMessageLog) throws Exception {
 
         when(userMessageService.getByMessageId(MESS_ID, MSHRole.RECEIVING)).thenReturn(userMessage);
+
+        MSHRoleEntity receivingRole = new MSHRoleEntity();
+        receivingRole.setRole(MSHRole.RECEIVING);
+        when(userMessage.getMshRole()).thenReturn(receivingRole);
 
         when(userMessageLogService.findById(anyLong())).thenReturn(userMessageLog);
 
@@ -78,11 +81,14 @@ class MessageRetrieverImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void testDownloadMessageOK_RetentionNonZero(@Mock UserMessage userMessage,
             @Mock final UserMessageLog messageLog) throws Exception {
 
         when(userMessageService.getByMessageId(MESS_ID, MSHRole.RECEIVING)).thenReturn(userMessage);
+
+        MSHRoleEntity receivingRole = new MSHRoleEntity();
+        receivingRole.setRole(MSHRole.RECEIVING);
+        when(userMessage.getMshRole()).thenReturn(receivingRole);
 
         when(userMessageLogService.findById(anyLong())).thenReturn(messageLog);
 
@@ -122,10 +128,10 @@ class MessageRetrieverImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void testGetErrorsForMessageOk_Exception(@Mock ErrorLogEntry errorLogEntry, @Mock UserMessageLog userMessageLog) {
 
-//        when(userMessageSecurityService.checkMessageAuthorizationWithUnsecureLoginAllowed(MESS_ID)).thenThrow(new DuplicateMessageFoundException(MESS_ID));
+        doThrow(new DuplicateMessageFoundException(MESS_ID))
+                .when(userMessageSecurityService).checkMessageAuthorizationWithUnsecureLoginAllowed(MESS_ID);
 
         Assertions.assertThrows(DuplicateMessageException.class, () -> messageRetriever.getErrorsForMessage(MESS_ID));
         verify(errorLogService, never()).convert(errorLogEntry);
@@ -133,7 +139,6 @@ class MessageRetrieverImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     void testGetErrorsForMessageOk_NotFound(@Mock ErrorLogEntry errorLogEntry, @Mock UserMessageLog userMessageLog) throws MessageNotFoundException, DuplicateMessageException {
         List<ErrorLogEntry> list = new ArrayList<>();
         list.add(errorLogEntry);

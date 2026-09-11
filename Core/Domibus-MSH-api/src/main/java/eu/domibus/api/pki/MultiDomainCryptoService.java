@@ -3,7 +3,7 @@ package eu.domibus.api.pki;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainsAware;
 import eu.domibus.api.pmode.ValidationIssue;
-import eu.domibus.api.security.TrustStoreEntry;
+import eu.domibus.api.security.StoreEntry;
 import org.apache.wss4j.common.crypto.Crypto;
 import org.apache.wss4j.common.crypto.CryptoType;
 import org.apache.wss4j.common.ext.WSSecurityException;
@@ -56,29 +56,35 @@ public interface MultiDomainCryptoService extends DomainsAware {
 
     X509Certificate getCertificateFromKeystore(Domain domain, String senderName) throws KeyStoreException;
 
-    boolean addCertificate(Domain domain, final X509Certificate certificate, final String alias, final boolean overwrite);
+    boolean addCertificateToTrustStore(Domain domain, final X509Certificate certificate, final String alias, final boolean overwrite);
 
-    void addCertificate(Domain domain, List<CertificateEntry> certificates, final boolean overwrite);
+    void addCertificatesToTrustStore(Domain domain, List<CertificateEntry> certificates, final boolean overwrite);
 
     X509Certificate getCertificateFromTruststore(Domain domain, String senderName) throws KeyStoreException;
 
-    boolean removeCertificate(Domain domain, String alias);
+    boolean removeCertificateFromTrustStore(Domain domain, String alias);
 
-    void removeCertificate(Domain domain, List<String> aliases);
+    void removeCertificatesFromTrustStore(Domain domain, List<String> aliases);
 
-    void reset(Domain domain);
+    boolean addCertificateToKeyStore(Domain domain, final X509Certificate certificate, final String alias, final boolean overwrite);
+
+    boolean removeCertificateFromKeyStore(Domain domain, String alias);
+
+    void resetStores(Domain domain);
 
     void resetKeyStore(Domain domain);
 
-    List<TrustStoreEntry> getKeyStoreEntries(Domain domain);
+    List<StoreEntry> getKeyStoreEntries(Domain domain);
 
     KeyStoreContentInfo getKeyStoreContent(Domain domain);
 
     KeystorePersistenceInfo getKeyStorePersistenceInfo(Domain domain);
 
-    List<TrustStoreEntry> getTrustStoreEntries(Domain domain);
+    List<StoreEntry> getTrustStoreEntries(Domain domain);
 
     KeyStoreContentInfo getTrustStoreContent(Domain domain);
+
+    KeystorePersistenceInfo getTrustStorePersistenceInfo(Domain domain);
 
     void resetTrustStore(Domain domain);
 
@@ -89,6 +95,8 @@ public interface MultiDomainCryptoService extends DomainsAware {
     boolean isKeyStoreChangedOnDisk(Domain currentDomain);
 
     String getTrustStoreFileExtension();
+
+    String getKeyStoreFileExtension();
 
     void refreshTrustedLists(Domain domain);
 }

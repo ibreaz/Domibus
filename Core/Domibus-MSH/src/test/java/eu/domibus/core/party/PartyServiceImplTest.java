@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -54,7 +55,6 @@ import static org.mockito.ArgumentMatchers.*;
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.WARN)
-@Disabled("EDELIVERY-16641")
 public class PartyServiceImplTest {
 
     @Mock
@@ -72,6 +72,7 @@ public class PartyServiceImplTest {
     @Mock
     private CertificateService certificateService;
 
+    @Spy
     @InjectMocks
     private PartyServiceImpl partyService;
 
@@ -132,8 +133,8 @@ public class PartyServiceImplTest {
         int pageSize = 10;
 
         Predicate<Party> predicate = p -> true;
-        org.mockito.Mockito.when(partyService.getSearchPredicate(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.eq(false), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString())).thenReturn(predicate);
-        org.mockito.Mockito.when(partyService.linkPartyAndProcesses()).thenReturn(Collections.singletonList(party));
+        org.mockito.Mockito.doReturn(predicate).when(partyService).getSearchPredicate(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.eq(false), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString());
+        org.mockito.Mockito.doReturn(Collections.singletonList(party)).when(partyService).linkPartyAndProcesses();
 
         List<Party> parties = partyService.getParties(name, false, endPoint, partyId, processName, pageStart, pageSize);
 
@@ -312,7 +313,10 @@ public class PartyServiceImplTest {
     public void failsWhenReplacingPartiesIfTheNewReplacementPartiesDoNotContainTheGatewayPartyDefinitionAsCurrentlyPresentInConfiguration() {
         // Given
         List<Party> replacements = Lists.newArrayList();
-        List<eu.domibus.common.model.configuration.Party> convertedForReplacement = Lists.newArrayList(gatewayParty);
+        // the replacement list deliberately omits the gateway party, which the service must refuse
+        eu.domibus.common.model.configuration.Party replacement = mock(eu.domibus.common.model.configuration.Party.class);
+        when(replacement.getName()).thenReturn("replacementParty");
+        List<eu.domibus.common.model.configuration.Party> convertedForReplacement = Lists.newArrayList(replacement);
         List<eu.domibus.common.model.configuration.Party> configurationPartyList = Lists.newArrayList(gatewayParty);
 
         when(gatewayParty.getName()).thenReturn("gatewayParty");
@@ -321,9 +325,6 @@ public class PartyServiceImplTest {
         when(configurationBusinessProcesses.getPartiesXml()).thenReturn(configurationParties);
         when(partyConverter.partyListToConfigurationPartyList(replacements)).thenReturn(convertedForReplacement);
         when(configurationParties.getParty()).thenReturn(configurationPartyList);
-        // Simulate replacement party with a different name
-        eu.domibus.common.model.configuration.Party replacement = mock(eu.domibus.common.model.configuration.Party.class);
-        when(replacement.getName()).thenReturn("replacementParty");
 
         // When
         DomibusCoreException domibusCoreException = assertThrows(DomibusCoreException.class, () -> partyService.replaceParties(replacements, configuration));
@@ -333,9 +334,13 @@ public class PartyServiceImplTest {
     @Test
     public void addsPartyIdentifierTypesToTheOnesCurrentlyPresentInConfigurationWhenReplacingParties() {
         // Given
-        PartyIdType partyIdType = mock(PartyIdType.class);
-        PartyIdType matchingConfigurationPartyIdType = mock(PartyIdType.class);
-        PartyIdType nonMatchingConfigurationPartyIdType = mock(PartyIdType.class);
+        // real PartyIdType instances: equals() is name-based and cannot be stubbed on a mock
+        PartyIdType partyIdType = new PartyIdType();
+        partyIdType.setName("alreadyPresentType");
+        PartyIdType matchingConfigurationPartyIdType = new PartyIdType();
+        matchingConfigurationPartyIdType.setName("alreadyPresentType");
+        PartyIdType nonMatchingConfigurationPartyIdType = new PartyIdType();
+        nonMatchingConfigurationPartyIdType.setName("newType");
         eu.domibus.common.model.configuration.Identifier firstParty = mock(eu.domibus.common.model.configuration.Identifier.class);
         eu.domibus.common.model.configuration.Identifier secondParty = mock(eu.domibus.common.model.configuration.Identifier.class);
         eu.domibus.common.model.configuration.Party converted = mock(eu.domibus.common.model.configuration.Party.class);
@@ -343,7 +348,7 @@ public class PartyServiceImplTest {
         List<Party> replacements = Lists.newArrayList();
         List<eu.domibus.common.model.configuration.Party> convertedForReplacement = Lists.newArrayList(converted);
         List<eu.domibus.common.model.configuration.Party> configurationPartyList = Lists.newArrayList(gatewayParty);
-        List<PartyIdType> partyIdTypes = Lists.newArrayList(partyIdType);
+        List<PartyIdType> partyIdTypes = new ArrayList<>(Lists.newArrayList(partyIdType));
         List<eu.domibus.common.model.configuration.Identifier> identifiers = new ArrayList<>();
         identifiers.add(firstParty);
         identifiers.add(secondParty);
@@ -354,8 +359,6 @@ public class PartyServiceImplTest {
         when(configurationBusinessProcesses.getPartiesXml()).thenReturn(configurationParties);
         when(configurationParties.getPartyIdTypes()).thenReturn(configurationPartyIdTypes);
         when(configurationPartyIdTypes.getPartyIdType()).thenReturn(partyIdTypes);
-        when(partyIdType.equals(matchingConfigurationPartyIdType)).thenReturn(true);
-        when(partyIdType.equals(nonMatchingConfigurationPartyIdType)).thenReturn(false);
         when(firstParty.getPartyIdType()).thenReturn(matchingConfigurationPartyIdType);
         when(secondParty.getPartyIdType()).thenReturn(nonMatchingConfigurationPartyIdType);
         when(converted.getName()).thenReturn("gatewayParty");
@@ -367,8 +370,8 @@ public class PartyServiceImplTest {
         partyService.replaceParties(replacements, configuration);
 
         // Then
-        // Mockito can't verify list mutation directly, but we can check the list size or contents if needed.
-        // For now, just ensure no exceptions and stubbing is correct.
+        assertEquals(2, partyIdTypes.size(), "Should have added only the party id type not already present");
+        assertTrue(partyIdTypes.contains(nonMatchingConfigurationPartyIdType), "Should have added the new party id type");
     }
 
     @Test
@@ -391,8 +394,13 @@ public class PartyServiceImplTest {
         when(converted.getName()).thenReturn("gatewayParty");
         when(configurationInitiatorParty.getName()).thenReturn("configurationParty");
         when(configurationProcess.getInitiatorPartiesXml()).thenReturn(configurationInitiatorParties);
+        // the service now walks both sides of the process, so the other side must resolve too
+        ResponderParties emptyResponderParties = mock(ResponderParties.class);
+        lenient().when(emptyResponderParties.getResponderParty()).thenReturn(new ArrayList<>());
+        lenient().when(configurationProcess.getResponderPartiesXml()).thenReturn(emptyResponderParties);
         when(configurationInitiatorParties.getInitiatorParty()).thenReturn(configurationInitiatorPartyList);
-        when(gatewayParty.getName()).thenReturn("partyName");
+        // the replacement list must still contain the gateway party, or the service refuses the update
+        when(gatewayParty.getName()).thenReturn("gatewayParty");
         when(replacement.getProcessesWithPartyAsInitiator()).thenReturn(Lists.newArrayList(process));
         when(partyConverter.partyListToConfigurationPartyList(replacements)).thenReturn(convertedForReplacement);
         when(configurationParties.getParty()).thenReturn(configurationPartyList);
@@ -402,7 +410,9 @@ public class PartyServiceImplTest {
         partyService.replaceParties(replacements, configuration);
 
         // Then
-        verify(configurationInitiatorPartyList).remove(configurationInitiatorParty);
+        // the service now prunes with removeIf, so assert the resulting content rather than the call
+        assertFalse(configurationInitiatorPartyList.contains(configurationInitiatorParty),
+                "Should have removed the initiator party that no longer belongs to the process");
     }
 
     @Test
@@ -430,6 +440,10 @@ public class PartyServiceImplTest {
         when(converted.getName()).thenReturn("gatewayParty");
         when(configurationInitiatorParty.getName()).thenReturn("gatewayParty");
         when(configurationProcess.getInitiatorPartiesXml()).thenReturn(configurationInitiatorParties);
+        // the service now walks both sides of the process, so the other side must resolve too
+        ResponderParties emptyResponderParties = mock(ResponderParties.class);
+        lenient().when(emptyResponderParties.getResponderParty()).thenReturn(new ArrayList<>());
+        lenient().when(configurationProcess.getResponderPartiesXml()).thenReturn(emptyResponderParties);
         when(configurationInitiatorParties.getInitiatorParty()).thenReturn(configurationInitiatorPartyList);
         when(replacement.getProcessesWithPartyAsInitiator()).thenReturn(Lists.newArrayList(process));
         when(partyConverter.partyListToConfigurationPartyList(replacements)).thenReturn(convertedForReplacement);
@@ -471,6 +485,10 @@ public class PartyServiceImplTest {
         when(converted.getName()).thenReturn("gatewayParty");
         when(configurationInitiatorParty.getName()).thenReturn("gatewayParty");
         when(configurationProcess.getInitiatorPartiesXml()).thenReturn(configurationInitiatorParties);
+        // the service now walks both sides of the process, so the other side must resolve too
+        ResponderParties emptyResponderParties = mock(ResponderParties.class);
+        lenient().when(emptyResponderParties.getResponderParty()).thenReturn(new ArrayList<>());
+        lenient().when(configurationProcess.getResponderPartiesXml()).thenReturn(emptyResponderParties);
         when(configurationInitiatorParties.getInitiatorParty()).thenReturn(configurationInitiatorPartyList);
         when(gatewayReplacement.getProcessesWithPartyAsInitiator()).thenReturn(Lists.newArrayList(process));
         when(replacement.getProcessesWithPartyAsInitiator()).thenReturn(Lists.newArrayList(process));
@@ -500,9 +518,14 @@ public class PartyServiceImplTest {
 
         when(converted.getName()).thenReturn("gatewayParty");
         when(configurationProcess.getInitiatorPartiesXml()).thenReturn(configurationInitiatorParties);
+        // the service now walks both sides of the process, so the other side must resolve too
+        ResponderParties emptyResponderParties = mock(ResponderParties.class);
+        lenient().when(emptyResponderParties.getResponderParty()).thenReturn(new ArrayList<>());
+        lenient().when(configurationProcess.getResponderPartiesXml()).thenReturn(emptyResponderParties);
         when(configurationInitiatorParties.getInitiatorParty()).thenReturn(configurationInitiatorPartyList);
         when(gatewayReplacement.getProcessesWithPartyAsInitiator()).thenReturn(Lists.newArrayList());
-        when(gatewayParty.getName()).thenReturn("partyName");
+        // the replacement list must still contain the gateway party, or the service refuses the update
+        when(gatewayParty.getName()).thenReturn("gatewayParty");
         when(partyConverter.partyListToConfigurationPartyList(replacements)).thenReturn(convertedForReplacement);
         when(configurationParties.getParty()).thenReturn(configurationPartyList);
         when(configurationBusinessProcesses.getProcesses()).thenReturn(Lists.newArrayList(configurationProcess));
@@ -540,6 +563,10 @@ public class PartyServiceImplTest {
         when(converted.getName()).thenReturn("gatewayParty");
         when(configurationResponderParty.getName()).thenReturn("configurationParty");
         when(configurationProcess.getResponderPartiesXml()).thenReturn(configurationResponderParties);
+        // the service now walks both sides of the process, so the other side must resolve too
+        InitiatorParties emptyInitiatorParties = mock(InitiatorParties.class);
+        lenient().when(emptyInitiatorParties.getInitiatorParty()).thenReturn(new ArrayList<>());
+        lenient().when(configurationProcess.getInitiatorPartiesXml()).thenReturn(emptyInitiatorParties);
         when(configurationResponderParties.getResponderParty()).thenReturn(configurationResponderPartyList);
         when(replacement.getProcessesWithPartyAsResponder()).thenReturn(Lists.newArrayList(process));
         when(partyConverter.partyListToConfigurationPartyList(replacements)).thenReturn(convertedForReplacement);
@@ -550,7 +577,9 @@ public class PartyServiceImplTest {
         partyService.replaceParties(replacements, configuration);
 
         // Then
-        verify(configurationResponderPartyList).remove(configurationResponderParty);
+        // the service now prunes with removeIf, so assert the resulting content rather than the call
+        assertFalse(configurationResponderPartyList.contains(configurationResponderParty),
+                "Should have removed the responder party that no longer belongs to the process");
     }
 
     @Test
@@ -578,6 +607,10 @@ public class PartyServiceImplTest {
         when(converted.getName()).thenReturn("gatewayParty");
         when(configurationResponderParty.getName()).thenReturn("gatewayParty");
         when(configurationProcess.getResponderPartiesXml()).thenReturn(configurationResponderParties);
+        // the service now walks both sides of the process, so the other side must resolve too
+        InitiatorParties emptyInitiatorParties = mock(InitiatorParties.class);
+        lenient().when(emptyInitiatorParties.getInitiatorParty()).thenReturn(new ArrayList<>());
+        lenient().when(configurationProcess.getInitiatorPartiesXml()).thenReturn(emptyInitiatorParties);
         when(configurationResponderParties.getResponderParty()).thenReturn(configurationResponderPartyList);
         when(replacement.getProcessesWithPartyAsResponder()).thenReturn(Lists.newArrayList(process));
         when(partyConverter.partyListToConfigurationPartyList(replacements)).thenReturn(convertedForReplacement);
@@ -619,6 +652,10 @@ public class PartyServiceImplTest {
         when(converted.getName()).thenReturn("gatewayParty");
         when(configurationResponderParty.getName()).thenReturn("gatewayParty");
         when(configurationProcess.getResponderPartiesXml()).thenReturn(configurationResponderParties);
+        // the service now walks both sides of the process, so the other side must resolve too
+        InitiatorParties emptyInitiatorParties = mock(InitiatorParties.class);
+        lenient().when(emptyInitiatorParties.getInitiatorParty()).thenReturn(new ArrayList<>());
+        lenient().when(configurationProcess.getInitiatorPartiesXml()).thenReturn(emptyInitiatorParties);
         when(configurationResponderParties.getResponderParty()).thenReturn(configurationResponderPartyList);
         when(gatewayReplacement.getProcessesWithPartyAsResponder()).thenReturn(Lists.newArrayList(process));
         when(replacement.getProcessesWithPartyAsResponder()).thenReturn(Lists.newArrayList(process));
@@ -653,6 +690,10 @@ public class PartyServiceImplTest {
         when(configurationParties.getPartyIdTypes()).thenReturn(configurationPartyIdTypes);
         when(converted.getName()).thenReturn("gatewayParty");
         when(configurationProcess.getResponderPartiesXml()).thenReturn(configurationResponderParties);
+        // the service now walks both sides of the process, so the other side must resolve too
+        InitiatorParties emptyInitiatorParties = mock(InitiatorParties.class);
+        lenient().when(emptyInitiatorParties.getInitiatorParty()).thenReturn(new ArrayList<>());
+        lenient().when(configurationProcess.getInitiatorPartiesXml()).thenReturn(emptyInitiatorParties);
         when(configurationResponderParties.getResponderParty()).thenReturn(configurationResponderPartyList);
         when(gatewayReplacement.getProcessesWithPartyAsResponder()).thenReturn(Lists.newArrayList());
         when(partyConverter.partyListToConfigurationPartyList(replacements)).thenReturn(convertedForReplacement);
@@ -668,7 +709,6 @@ public class PartyServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void initializesTheInitiatorPartiesIfUndefinedForTheConfigurationProcessWhenReplacingParties() {
         // Given
         Party gatewayReplacement = mock(Party.class);
@@ -685,7 +725,11 @@ public class PartyServiceImplTest {
         when(configurationBusinessProcesses.getPartiesXml()).thenReturn(configurationParties);
         when(configurationParties.getPartyIdTypes()).thenReturn(configurationPartyIdTypes);
         when(converted.getName()).thenReturn("gatewayParty");
-        when(configurationProcess.getInitiatorPartiesXml()).thenReturn(null);
+        // undefined at first, then the container the service has just set
+        when(configurationProcess.getInitiatorPartiesXml()).thenReturn(null, configurationInitiatorParties);
+        ResponderParties otherSideResponderParties = mock(ResponderParties.class);
+        lenient().when(otherSideResponderParties.getResponderParty()).thenReturn(new ArrayList<>());
+        lenient().when(configurationProcess.getResponderPartiesXml()).thenReturn(otherSideResponderParties);
         when(configurationInitiatorParties.getInitiatorParty()).thenReturn(Lists.newArrayList());
         when(gatewayReplacement.getProcessesWithPartyAsInitiator()).thenReturn(Lists.newArrayList());
         when(partyConverter.partyListToConfigurationPartyList(replacements)).thenReturn(convertedForReplacement);
@@ -700,7 +744,6 @@ public class PartyServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void initializesTheResponderPartiesIfUndefinedForTheConfigurationProcessWhenReplacingParties() {
         // Given
         Party gatewayReplacement = mock(Party.class);
@@ -712,10 +755,15 @@ public class PartyServiceImplTest {
         List<eu.domibus.common.model.configuration.Party> configurationPartyList = Lists.newArrayList(gatewayParty);
 
         when(converted.getName()).thenReturn("gatewayParty");
-        when(configurationProcess.getResponderPartiesXml()).thenReturn(null);
+        // undefined at first, then the container the service has just set
+        when(configurationProcess.getResponderPartiesXml()).thenReturn(null, configurationResponderParties);
+        InitiatorParties otherSideInitiatorParties = mock(InitiatorParties.class);
+        lenient().when(otherSideInitiatorParties.getInitiatorParty()).thenReturn(new ArrayList<>());
+        lenient().when(configurationProcess.getInitiatorPartiesXml()).thenReturn(otherSideInitiatorParties);
         when(configurationResponderParties.getResponderParty()).thenReturn(Lists.newArrayList());
         when(gatewayReplacement.getProcessesWithPartyAsResponder()).thenReturn(Lists.newArrayList());
-        when(gatewayParty.getName()).thenReturn("partyName");
+        // the replacement list must still contain the gateway party, or the service refuses the update
+        when(gatewayParty.getName()).thenReturn("gatewayParty");
         when(partyConverter.partyListToConfigurationPartyList(replacements)).thenReturn(convertedForReplacement);
         when(configurationParties.getParty()).thenReturn(configurationPartyList);
         when(configurationBusinessProcesses.getProcesses()).thenReturn(Lists.newArrayList(configurationProcess));
@@ -742,11 +790,13 @@ public class PartyServiceImplTest {
         // Given
         XmlProcessingException xmlProcessingException = new XmlProcessingException("");
         PartyServiceImpl.ReplacementResult replacementResult = mock(PartyServiceImpl.ReplacementResult.class);
-        when(pModeProvider.getCurrentConfiguration()).thenReturn(configuration);
-        when(partyService.replaceParties(anyList(), eq(configuration))).thenReturn(replacementResult);
+        // the configuration is resolved through the service, not straight off the pMode provider
+        doReturn(configuration).when(partyService).getCurrentConfiguration();
+        when(replacementResult.getUpdatedConfiguration()).thenReturn(configuration);
+        doReturn(replacementResult).when(partyService).replaceParties(anyList(), eq(configuration));
         when(pModeProvider.serializePModeConfiguration(configuration)).thenReturn(new byte[0]);
-        when(pModeProvider.updatePModes(any(byte[].class), anyString())).thenThrow(xmlProcessingException);
-        when(pModeValidationHelper.getPModeValidationException(eq(xmlProcessingException), anyString())).thenReturn(new PModeValidationException(Collections.singletonList(new ValidationIssue("TEST"))));
+        when(pModeProvider.updatePModes(any(byte[].class), nullable(String.class))).thenThrow(xmlProcessingException);
+        when(pModeValidationHelper.getPModeValidationException(eq(xmlProcessingException), nullable(String.class))).thenReturn(new PModeValidationException(Collections.singletonList(new ValidationIssue("TEST"))));
 
         // When & Then
         Assertions.assertThrows(PModeValidationException.class, () -> partyService.updateParties(Lists.newArrayList(), Maps.newHashMap()));
@@ -757,7 +807,7 @@ public class PartyServiceImplTest {
         // Given
         eu.domibus.common.model.configuration.Party removedParty = mock(eu.domibus.common.model.configuration.Party.class);
         List<eu.domibus.common.model.configuration.Party> removedParties = Lists.newArrayList(removedParty);
-        when(partyService.replaceParties(anyList(), eq(configuration))).thenReturn(new PartyServiceImpl.ReplacementResult(configuration, removedParties));
+        doReturn(new PartyServiceImpl.ReplacementResult(configuration, removedParties)).when(partyService).replaceParties(anyList(), eq(configuration));
         when(removedParty.getName()).thenReturn("removed");
         when(pModeProvider.getCurrentConfiguration()).thenReturn(configuration);
         when(pModeProvider.serializePModeConfiguration(configuration)).thenReturn(new byte[0]);
@@ -768,7 +818,7 @@ public class PartyServiceImplTest {
 
         // Then
         // Fix ambiguous method call by using anyList() and verify argument contains "removed"
-        verify(multiDomainCertificateProvider, times(1)).removeCertificate(eq(currentDomain), anyList());
+        verify(multiDomainCertificateProvider, times(1)).removeCertificatesFromTrustStore(eq(currentDomain), anyList());
         // Optionally, capture the argument and assert it contains "removed"
     }
 
@@ -780,19 +830,19 @@ public class PartyServiceImplTest {
         Map<String, String> partyToCertificateMap = Maps.newHashMap();
         partyToCertificateMap.put("party_1", null);
         doNothing().when(partyService).validatePartyCertificates(partyToCertificateMap);
-        when(partyService.replaceParties(anyList(), eq(configuration))).thenReturn(new PartyServiceImpl.ReplacementResult(configuration, removedParties));
+        doReturn(new PartyServiceImpl.ReplacementResult(configuration, removedParties)).when(partyService).replaceParties(anyList(), eq(configuration));
         when(removedParty.getName()).thenReturn("removed");
         when(pModeProvider.getCurrentConfiguration()).thenReturn(configuration);
         when(pModeProvider.serializePModeConfiguration(configuration)).thenReturn(new byte[0]);
         when(pModeProvider.updatePModes(any(byte[].class), startsWith("Updated parties to version of"))).thenReturn(null);
-        doNothing().when(multiDomainCertificateProvider).removeCertificate(eq(currentDomain), anyList());
+        doNothing().when(multiDomainCertificateProvider).removeCertificatesFromTrustStore(eq(currentDomain), anyList());
 
         // When
         partyService.updateParties(Lists.newArrayList(), partyToCertificateMap);
 
         // Then
         verify(certificateService, never()).loadCertificate((String) isNull());
-        verify(multiDomainCertificateProvider, never()).addCertificate(eq(currentDomain), isNull(), anyBoolean());
+        verify(multiDomainCertificateProvider, never()).addCertificatesToTrustStore(eq(currentDomain), isNull(), anyBoolean());
     }
 
     @Test
@@ -806,15 +856,18 @@ public class PartyServiceImplTest {
         List<String> aliases = new ArrayList<>();
         aliases.add("party_blue");
         when(domainProvider.getCurrentDomain()).thenReturn(currentDomain);
-        when(partyService.getRemovedParties(replacementResult)).thenReturn(aliases);
+        doReturn(aliases).when(partyService).getRemovedParties(replacementResult);
         when(certificateService.loadCertificate("certificate_1")).thenReturn(x509Certificate);
+        // the stores feed saveCertificateAndLogRevocation, which the assertion below matches on
+        when(multiDomainCertificateProvider.getTrustStore(currentDomain)).thenReturn(mock(KeyStore.class));
+        when(multiDomainCertificateProvider.getKeyStore(currentDomain)).thenReturn(mock(KeyStore.class));
 
         // When
         partyService.updatePartyCertificate(partyToCertificateMap, replacementResult);
 
         // Then
-        verify(multiDomainCertificateProvider, times(1)).removeCertificate(eq(currentDomain), eq(aliases));
-        verify(multiDomainCertificateProvider, times(1)).addCertificate(eq(currentDomain), anyList(), eq(true));
+        verify(multiDomainCertificateProvider, times(1)).removeCertificatesFromTrustStore(eq(currentDomain), eq(aliases));
+        verify(multiDomainCertificateProvider, times(1)).addCertificatesToTrustStore(eq(currentDomain), anyList(), eq(true));
         verify(certificateService, times(1)).saveCertificateAndLogRevocation(any(KeyStore.class), any(KeyStore.class), any(BooleanSupplier.class));
     }
 
@@ -827,19 +880,19 @@ public class PartyServiceImplTest {
         Map<String, String> partyToCertificateMap = Maps.newHashMap();
         partyToCertificateMap.put("party_1", "certificate_1");
         doNothing().when(partyService).validatePartyCertificates(partyToCertificateMap);
-        when(partyService.replaceParties(anyList(), eq(configuration))).thenReturn(new PartyServiceImpl.ReplacementResult(configuration, removedParties));
+        doReturn(new PartyServiceImpl.ReplacementResult(configuration, removedParties)).when(partyService).replaceParties(anyList(), eq(configuration));
         when(removedParty.getName()).thenReturn("removed");
         when(pModeProvider.getCurrentConfiguration()).thenReturn(configuration);
         when(pModeProvider.serializePModeConfiguration(configuration)).thenReturn(new byte[0]);
         when(pModeProvider.updatePModes(any(byte[].class), startsWith("Updated parties to version of"))).thenReturn(null);
-        doNothing().when(multiDomainCertificateProvider).removeCertificate(eq(currentDomain), anyList());
+        doNothing().when(multiDomainCertificateProvider).removeCertificatesFromTrustStore(eq(currentDomain), anyList());
         when(certificateService.loadCertificate("certificate_1")).thenReturn(x509Certificate);
 
         // When
         partyService.updateParties(Lists.newArrayList(), partyToCertificateMap);
 
         // Then
-        verify(multiDomainCertificateProvider, times(1)).addCertificate(eq(currentDomain), anyList(), eq(true));
+        verify(multiDomainCertificateProvider, times(1)).addCertificatesToTrustStore(eq(currentDomain), anyList(), eq(true));
     }
 
     @Test
@@ -850,12 +903,12 @@ public class PartyServiceImplTest {
         Map<String, String> partyToCertificateMap = Maps.newHashMap();
         partyToCertificateMap.put("party_1", "certificate_1");
         doNothing().when(partyService).validatePartyCertificates(partyToCertificateMap);
-        when(partyService.replaceParties(anyList(), eq(configuration))).thenReturn(new PartyServiceImpl.ReplacementResult(configuration, removedParties));
+        doReturn(new PartyServiceImpl.ReplacementResult(configuration, removedParties)).when(partyService).replaceParties(anyList(), eq(configuration));
         when(removedParty.getName()).thenReturn("removed");
         when(pModeProvider.getCurrentConfiguration()).thenReturn(configuration);
         when(pModeProvider.serializePModeConfiguration(configuration)).thenReturn(new byte[0]);
         when(pModeProvider.updatePModes(any(byte[].class), startsWith("Updated parties to version of"))).thenReturn(null);
-        doNothing().when(multiDomainCertificateProvider).removeCertificate(eq(currentDomain), anyList());
+        doNothing().when(multiDomainCertificateProvider).removeCertificatesFromTrustStore(eq(currentDomain), anyList());
         when(certificateService.loadCertificate("certificate_1")).thenThrow(new DomibusCertificateException("Certificate content cannot be null."));
 
         // When & Then
@@ -887,7 +940,8 @@ public class PartyServiceImplTest {
 
         // configuration/configurationBusinessProcesses/configurationParties/configurationPartyIdTypes are wired
         // together in @BeforeEach; reuse that chain instead of unrelated local mocks.
-        PartyServiceImpl spyService = spy(partyService);
+        // partyService is itself a spy
+        PartyServiceImpl spyService = partyService;
         doReturn(configuration).when(spyService).getCurrentConfiguration();
         when(configurationParties.getParty()).thenReturn(listParties);
         when(configurationPartyIdTypes.getPartyIdType()).thenReturn(new ArrayList<>());
@@ -910,6 +964,8 @@ public class PartyServiceImplTest {
         when(configuration.getBusinessProcesses()).thenReturn(businessProcesses);
         when(businessProcesses.getPartiesXml()).thenReturn(parties);
         when(parties.getParty()).thenReturn(listParties);
+        PartyIdTypes updatePartyIdTypes = new PartyIdTypes();
+        when(parties.getPartyIdTypes()).thenReturn(updatePartyIdTypes);
 
         partyService.addPartyToConfiguration(configParty, configuration);
 
@@ -928,7 +984,7 @@ public class PartyServiceImplTest {
 
         when(party.getProcessesWithPartyAsInitiator()).thenReturn(listProcesses);
         when(party.getProcessesWithPartyAsResponder()).thenReturn(listProcesses);
-        when(partyService.getProcess("tc1Process", configuration)).thenReturn(configProcess);
+        doReturn(configProcess).when(partyService).getProcess("tc1Process", configuration);
         InitiatorParties initiatorParties = mock(InitiatorParties.class);
         ResponderParties responderParties = mock(ResponderParties.class);
         when(configProcess.getInitiatorPartiesXml()).thenReturn(initiatorParties);
@@ -994,7 +1050,8 @@ public class PartyServiceImplTest {
 
         // gatewayParty/pModeProvider.getGatewayParty() and the configuration/.../configurationPartyIdTypes chain
         // are already wired in @BeforeEach; reuse them instead of unrelated local mocks.
-        PartyServiceImpl spyService = spy(partyService);
+        // partyService is itself a spy
+        PartyServiceImpl spyService = partyService;
         doReturn(configuration).when(spyService).getCurrentConfiguration();
         when(configurationParties.getParty()).thenReturn(listParties);
         when(configurationPartyIdTypes.getPartyIdType()).thenReturn(new ArrayList<>());
@@ -1037,7 +1094,6 @@ public class PartyServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void test_updateParty() {
         Configuration configuration = mock(Configuration.class);
         BusinessProcesses businessProcesses = mock(BusinessProcesses.class);
@@ -1054,11 +1110,13 @@ public class PartyServiceImplTest {
         when(pModeProvider.getGatewayParty()).thenReturn(gatewayParty);
         when(configuration.getBusinessProcesses()).thenReturn(configurationBusinessProcesses);
         when(party.getName()).thenReturn(partyName);
-        when(partyService.getCurrentConfiguration()).thenReturn(configuration);
+        doReturn(configuration).when(partyService).getCurrentConfiguration();
         when(configuration.getBusinessProcesses()).thenReturn(businessProcesses);
         when(businessProcesses.getPartiesXml()).thenReturn(parties);
         when(parties.getParty()).thenReturn(listParties);
-        when(partyService.getParty(partyName, listParties)).thenReturn(configParty);
+        PartyIdTypes updatePartyIdTypes = new PartyIdTypes();
+        when(parties.getPartyIdTypes()).thenReturn(updatePartyIdTypes);
+        doReturn(configParty).when(partyService).getParty(partyName, listParties);
         when(partyConverter.partyToConfigurationParty(party)).thenReturn(newParty);
 
         partyService.updateParty(party, certificateContent);

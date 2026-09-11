@@ -23,16 +23,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * @author Lucian Furca
  * @since 5.2
  *
- * Base class containing common functionality for the TrustStore and TLSTrustStore IT tests
+ * Base class containing common functionality for the store (truststore, TLS truststore and keystore) IT tests
  */
-public abstract class TrustStoreExtResourceBaseIT extends BaseResourceIT {
-    private final static DomibusLogger LOG = DomibusLoggerFactory.getLogger(TrustStoreExtResourceBaseIT.class);
+public abstract class StoreExtResourceBaseIT extends BaseResourceIT {
+    private final static DomibusLogger LOG = DomibusLoggerFactory.getLogger(StoreExtResourceBaseIT.class);
 
     protected RestUtilBase restUtil;
 
     protected RestUtilBase legacyRestUtil;
 
-    protected MvcResult downloadTrustStore(String downloadEndpoint) throws Exception {
+    protected MvcResult downloadStore(String downloadEndpoint) throws Exception {
         return mockMvc.perform(get(downloadEndpoint)
                         .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD))
                         .with(csrf()))
@@ -40,21 +40,21 @@ public abstract class TrustStoreExtResourceBaseIT extends BaseResourceIT {
                 .andReturn();
     }
 
-    protected MvcResult getTrustStoreEntries(String entriesEndpoint) throws Exception {
+    protected MvcResult getStoreEntries(String entriesEndpoint) throws Exception {
         return mockMvc.perform(get(entriesEndpoint)
                         .with(httpBasic(TEST_ADMIN_USERNAME, TEST_ADMIN_PASSWORD)))
                 .andExpect(status().is2xxSuccessful())
                 .andReturn();
     }
 
-    protected MvcResult uploadTrustStore(String name, String originalFilename, String uploadEndpoint) throws Exception {
+    protected MvcResult uploadStore(String name, String originalFilename, String uploadEndpoint) throws Exception {
         MvcResult result;
         KeyStore keystore;
         try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream(name)) {
             keystore = KeyStore.getInstance("jks");
             keystore.load(resourceAsStream, "test123".toCharArray());
         }
-        LOG.info("upload truststore with aliases [{}]", getAliases(keystore));
+        LOG.info("upload store with aliases [{}]", getAliases(keystore));
 
         try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream(name)) {
             MockMultipartFile multiPartFile = getMultiPartFile(originalFilename, resourceAsStream);

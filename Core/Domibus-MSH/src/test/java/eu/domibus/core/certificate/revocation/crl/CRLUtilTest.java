@@ -57,7 +57,7 @@ public class CRLUtilTest {
         final String crlUrlString = "file://test";
         when(crlUtil.getCrlURL(crlUrlString)).thenReturn(null);
 
-        Assertions.assertThrows(DomibusCertificateRevocationCheckException.class, () -> crlUtil.downloadCRL(crlUrlString, false));
+        Assertions.assertThrows(DomibusCertificateRevocationCheckException.class, () -> crlUtil.downloadCRL(crlUrlString, false, 0));
     }
 
     @Test
@@ -72,7 +72,7 @@ public class CRLUtilTest {
 
         when(crlUtil.getCrlURL(crlUrlString)).thenReturn(crlUrl);
 
-        X509CRL x509CRL = crlUtil.downloadCRL(crlUrlString, false);
+        X509CRL x509CRL = crlUtil.downloadCRL(crlUrlString, false, 0);
         assertNotNull(x509CRL);
         assertEquals(crl, x509CRL);
     }

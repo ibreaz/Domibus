@@ -1,10 +1,12 @@
 package eu.domibus.core.ebms3.receiver.interceptor;
 
+import eu.domibus.api.model.MessageType;
 import eu.domibus.api.pki.CertificateService;
 import eu.domibus.core.crypto.Wss4JMultiDomainCryptoProvider;
 import eu.domibus.core.ebms3.receiver.token.BinarySecurityTokenReference;
 import eu.domibus.core.ebms3.receiver.token.TokenReferenceExtractor;
 import eu.domibus.core.ebms3.sender.interceptor.SoapInterceptorTest;
+import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.test.common.PKIUtil;
 import eu.domibus.test.common.SoapSampleUtil;
 import org.apache.cxf.binding.soap.SoapMessage;
@@ -29,9 +31,13 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SENDER_CERTIFICATE_VALIDATION_ONRECEIVING;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SENDER_TRUST_DYNAMIC_RECEIVER_VALIDATION_EXPRESSION;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_SENDER_TRUST_VALIDATION_ONRECEIVING;
 import static eu.domibus.core.ebms3.receiver.interceptor.TrustSenderInterceptor.X_509_V_3;
+import static org.apache.wss4j.common.ConfigurationConstants.SIG_SUBJECT_CERT_CONSTRAINTS;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 /**
@@ -54,10 +60,17 @@ public class TrustSenderInterceptorTest extends SoapInterceptorTest {
     @Mock
     Wss4JMultiDomainCryptoProvider wss4JMultiDomainCryptoProvider;
 
+    @Mock
+    PModeProvider pModeProvider;
+
     @InjectMocks
     TrustSenderInterceptor trustSenderInterceptor;
 
     PKIUtil pkiUtil = new PKIUtil();
+
+    private static final String SENDER_CERT_SUBJECT_EXPRESSION = ".*";
+
+    private static final String SENDER_PARTY_NAME = "domibus-blue";
 
     @Test
     public void testHandleMessageBinaryToken() throws Exception {
@@ -161,5 +174,98 @@ public class TrustSenderInterceptorTest extends SoapInterceptorTest {
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_TRUST_VALIDATION_ONRECEIVING)).thenReturn(false);
         trustSenderInterceptor.handleMessage(message);
         // No further verification needed
+    }
+
+    @Test
+    public void testSetDynamicReceiverCertSubjectExpressionForDynamicSenderParty() throws Exception {
+        //GIVEN
+        SoapMessage soapMessage = getSoapMessageForDom(readDocument("dataset/as4/SoapRequestBinaryToken.xml"));
+        when(domibusPropertyProvider.getProperty(DOMIBUS_SENDER_TRUST_DYNAMIC_RECEIVER_VALIDATION_EXPRESSION)).thenReturn(SENDER_CERT_SUBJECT_EXPRESSION);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY)).thenReturn(true);
+        when(pModeProvider.isDynamicParty(SENDER_PARTY_NAME)).thenReturn(true);
+
+        //WHEN
+        trustSenderInterceptor.setDynamicReceiverCertSubjectExpression(soapMessage, MessageType.USER_MESSAGE, SENDER_PARTY_NAME);
+
+        //THEN
+        Assertions.assertEquals(SENDER_CERT_SUBJECT_EXPRESSION, soapMessage.get(SIG_SUBJECT_CERT_CONSTRAINTS),
+                "The certificate subject constraint should be applied when the sender party was discovered dynamically");
+    }
+
+    @Test
+    public void testSetDynamicReceiverCertSubjectExpressionForStaticSenderParty() throws Exception {
+        //GIVEN
+        SoapMessage soapMessage = getSoapMessageForDom(readDocument("dataset/as4/SoapRequestBinaryToken.xml"));
+        when(domibusPropertyProvider.getProperty(DOMIBUS_SENDER_TRUST_DYNAMIC_RECEIVER_VALIDATION_EXPRESSION)).thenReturn(SENDER_CERT_SUBJECT_EXPRESSION);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY)).thenReturn(true);
+        when(pModeProvider.isDynamicParty(SENDER_PARTY_NAME)).thenReturn(false);
+
+        //WHEN
+        trustSenderInterceptor.setDynamicReceiverCertSubjectExpression(soapMessage, MessageType.USER_MESSAGE, SENDER_PARTY_NAME);
+
+        //THEN
+        Assertions.assertNull(soapMessage.get(SIG_SUBJECT_CERT_CONSTRAINTS),
+                "The certificate subject constraint should not be applied when the sender party is statically configured");
+    }
+
+    @Test
+    public void testSetDynamicReceiverCertSubjectExpressionWithoutExpression() throws Exception {
+        //GIVEN
+        SoapMessage soapMessage = getSoapMessageForDom(readDocument("dataset/as4/SoapRequestBinaryToken.xml"));
+        when(domibusPropertyProvider.getProperty(DOMIBUS_SENDER_TRUST_DYNAMIC_RECEIVER_VALIDATION_EXPRESSION)).thenReturn(null);
+
+        //WHEN
+        trustSenderInterceptor.setDynamicReceiverCertSubjectExpression(soapMessage, MessageType.USER_MESSAGE, SENDER_PARTY_NAME);
+
+        //THEN
+        Assertions.assertNull(soapMessage.get(SIG_SUBJECT_CERT_CONSTRAINTS),
+                "The certificate subject constraint should not be applied when the expression is not configured");
+        verify(pModeProvider, never()).isDynamicParty(anyString());
+    }
+
+    @Test
+    public void testSetDynamicReceiverCertSubjectExpressionWithDynamicDiscoveryDisabled() throws Exception {
+        //GIVEN
+        SoapMessage soapMessage = getSoapMessageForDom(readDocument("dataset/as4/SoapRequestBinaryToken.xml"));
+        when(domibusPropertyProvider.getProperty(DOMIBUS_SENDER_TRUST_DYNAMIC_RECEIVER_VALIDATION_EXPRESSION)).thenReturn(SENDER_CERT_SUBJECT_EXPRESSION);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY)).thenReturn(false);
+
+        //WHEN
+        trustSenderInterceptor.setDynamicReceiverCertSubjectExpression(soapMessage, MessageType.USER_MESSAGE, SENDER_PARTY_NAME);
+
+        //THEN
+        Assertions.assertNull(soapMessage.get(SIG_SUBJECT_CERT_CONSTRAINTS),
+                "The certificate subject constraint should not be applied when dynamic discovery is disabled for the domain");
+        verify(pModeProvider, never()).isDynamicParty(anyString());
+    }
+
+    @Test
+    public void testSetDynamicReceiverCertSubjectExpressionForSignalMessage() throws Exception {
+        //GIVEN
+        SoapMessage soapMessage = getSoapMessageForDom(readDocument("dataset/as4/SoapRequestBinaryToken.xml"));
+        when(domibusPropertyProvider.getProperty(DOMIBUS_SENDER_TRUST_DYNAMIC_RECEIVER_VALIDATION_EXPRESSION)).thenReturn(SENDER_CERT_SUBJECT_EXPRESSION);
+
+        //WHEN
+        trustSenderInterceptor.setDynamicReceiverCertSubjectExpression(soapMessage, MessageType.SIGNAL_MESSAGE, SENDER_PARTY_NAME);
+
+        //THEN
+        Assertions.assertNull(soapMessage.get(SIG_SUBJECT_CERT_CONSTRAINTS),
+                "The certificate subject constraint should not be applied to a signal message such as an incoming pull request");
+        verify(pModeProvider, never()).isDynamicParty(anyString());
+    }
+
+    @Test
+    public void testSetDynamicReceiverCertSubjectExpressionForPulledUserMessage() throws Exception {
+        //GIVEN
+        SoapMessage soapMessage = getSoapMessageForDom(readDocument("dataset/as4/SoapRequestBinaryToken.xml"));
+        when(domibusPropertyProvider.getProperty(DOMIBUS_SENDER_TRUST_DYNAMIC_RECEIVER_VALIDATION_EXPRESSION)).thenReturn(SENDER_CERT_SUBJECT_EXPRESSION);
+
+        //WHEN
+        trustSenderInterceptor.setDynamicReceiverCertSubjectExpression(soapMessage, null, SENDER_PARTY_NAME);
+
+        //THEN
+        Assertions.assertNull(soapMessage.get(SIG_SUBJECT_CERT_CONSTRAINTS),
+                "The certificate subject constraint should not be applied to a user message pulled from another access point, since dynamic discovery is not performed when pulling");
+        verify(pModeProvider, never()).isDynamicParty(anyString());
     }
 }

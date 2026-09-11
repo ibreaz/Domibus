@@ -20,10 +20,11 @@ import eu.domibus.core.pmode.validation.PModeValidationHelper;
 import eu.domibus.core.pmode.validation.PModeValidationService;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -42,14 +43,14 @@ import static org.mockito.Mockito.*;
  * @since 5.0
  */
 @ExtendWith(MockitoExtension.class)
-@Disabled("EDELIVERY-16641")
 public class PModeProviderTest {
     private static final String VALID_PMODE_CONFIG_URI = "samplePModes/domibus-configuration-valid.xml";
     private static final String RED = "red_gw";
     private static final String BLUE = "blue_gw";
     private static final MessageExchangeConfiguration exchangeConfig = new MessageExchangeConfiguration("OAE", BLUE, RED, "testService1", "tc1Action", "pushTestcase1tc1Action");
 
-    @InjectMocks
+    // PModeProvider is abstract: a CALLS_REAL_METHODS mock gives the partial-mock semantics
+    // these tests need, with the one collaborator checkSelfSending uses wired in by hand.
     private PModeProvider pModeProvider;
 
     @Mock
@@ -100,14 +101,20 @@ public class PModeProviderTest {
     @InjectMocks
     MultiDomainPModeProvider multiDomainPModeProvider;
 
+    @BeforeEach
+    public void setUpPModeProvider() {
+        pModeProvider = mock(PModeProvider.class, CALLS_REAL_METHODS);
+        ReflectionTestUtils.setField(pModeProvider, "domibusPropertyProvider", domibusPropertyProvider);
+    }
+
     @Test
     public void test_checkSelfSending_DifferentAPs_False() throws Exception {
         final Configuration configuration = loadSamplePModeConfiguration(VALID_PMODE_CONFIG_URI);
         final Party senderParty = getPartyFromConfiguration(configuration, BLUE);
         final Party receiverParty = getPartyFromConfiguration(configuration, RED);
 
-        when(pModeProvider.getPartyByName(BLUE)).thenReturn(receiverParty);
-        when(pModeProvider.getPartyByName(RED)).thenReturn(senderParty);
+        doReturn(receiverParty).when(pModeProvider).getPartyByName(BLUE);
+        doReturn(senderParty).when(pModeProvider).getPartyByName(RED);
         when(domibusPropertyProvider.getBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_RECEIVER_SELF_SENDING_VALIDATION_ACTIVE)).thenReturn(true);
 
         //tested method
@@ -116,6 +123,7 @@ public class PModeProviderTest {
         verify(pModeProvider, times(1)).getPartyByName(BLUE);
         verify(pModeProvider, times(1)).getPartyByName(RED);
         verify(domibusPropertyProvider, times(1)).getBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_RECEIVER_SELF_SENDING_VALIDATION_ACTIVE);
+        verify(pModeProvider).checkSelfSending(exchangeConfig);
         verifyNoMoreInteractions(pModeProvider, domibusPropertyProvider);
     }
 
@@ -127,7 +135,7 @@ public class PModeProviderTest {
         final Party senderParty = getPartyFromConfiguration(configuration, BLUE);
         final Party receiverParty = getPartyFromConfiguration(configuration, BLUE);
 
-        when(pModeProvider.getPartyByName(BLUE)).thenReturn(receiverParty, senderParty);
+        doReturn(receiverParty, senderParty).when(pModeProvider).getPartyByName(BLUE);
         when(domibusPropertyProvider.getBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_RECEIVER_SELF_SENDING_VALIDATION_ACTIVE)).thenReturn(true);
 
         //tested method
@@ -135,6 +143,7 @@ public class PModeProviderTest {
         Assertions.assertTrue(selfSendingFlag, "expected result should be true");
         verify(pModeProvider, times(2)).getPartyByName(BLUE);
         verify(domibusPropertyProvider, times(1)).getBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_RECEIVER_SELF_SENDING_VALIDATION_ACTIVE);
+        verify(pModeProvider).checkSelfSending(exchangeConfig);
         verifyNoMoreInteractions(pModeProvider, domibusPropertyProvider);
     }
 
@@ -145,8 +154,8 @@ public class PModeProviderTest {
         final Party receiverParty = getPartyFromConfiguration(configuration, RED);
         receiverParty.setEndpoint(senderParty.getEndpoint().toLowerCase());
 
-        when(pModeProvider.getPartyByName(BLUE)).thenReturn(receiverParty);
-        when(pModeProvider.getPartyByName(RED)).thenReturn(senderParty);
+        doReturn(receiverParty).when(pModeProvider).getPartyByName(BLUE);
+        doReturn(senderParty).when(pModeProvider).getPartyByName(RED);
         when(domibusPropertyProvider.getBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_RECEIVER_SELF_SENDING_VALIDATION_ACTIVE)).thenReturn(true);
 
         //tested method
@@ -155,6 +164,7 @@ public class PModeProviderTest {
         verify(pModeProvider, times(1)).getPartyByName(BLUE);
         verify(pModeProvider, times(1)).getPartyByName(RED);
         verify(domibusPropertyProvider, times(1)).getBooleanProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_RECEIVER_SELF_SENDING_VALIDATION_ACTIVE);
+        verify(pModeProvider).checkSelfSending(exchangeConfig);
         verifyNoMoreInteractions(pModeProvider, domibusPropertyProvider);
     }
 

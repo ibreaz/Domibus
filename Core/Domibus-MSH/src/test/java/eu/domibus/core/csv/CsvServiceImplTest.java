@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -165,7 +166,7 @@ public class CsvServiceImplTest {
         MessageLogInfo messageLog = new MessageLogInfo(1L, "messageId", 1L, 1L, 1L,
                 date, date, 1, 5, date, 1L,
                 "conversationId", 1L, 1L, 1L, 1L, "originalSender", "finalRecipient",
-            "refToMessageId", date, date, testMessage, false, false, true, 1L, 1L,
+            "refToMessageId", date, date, testMessage, false, false, true, 1L, 1L, 1L,
                 "pluginType", 1L, date, date, date, date, ProcessingType.PUSH, "rsa", date);
         result.add(messageLog);
         return result;
@@ -173,11 +174,13 @@ public class CsvServiceImplTest {
 
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void validateMaxRows_ok() {
-        Mockito.doNothing().when(csvServiceImpl).validateMaxRows(5000, null);
-        csvServiceImpl.validateMaxRows(5000);
-        Mockito.verify(csvServiceImpl).validateMaxRows(5000, null);
+        CsvServiceImpl spyService = Mockito.spy(csvServiceImpl);
+        Mockito.doNothing().when(spyService).validateMaxRows(5000, null);
+
+        spyService.validateMaxRows(5000);
+
+        Mockito.verify(spyService).validateMaxRows(5000, null);
     }
 
     @Test
@@ -196,11 +199,12 @@ public class CsvServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void serializeFieldValue_null() throws NoSuchFieldException, IllegalAccessException, JsonProcessingException {
         TestCsvFields o = new TestCsvFields();
 
         Field declaredField = TestCsvFields.class.getDeclaredField("nullField");
+        // the serializer list is @Autowired, so it must be set for the real method to run
+        ReflectionTestUtils.setField(csvServiceImpl, "csvSerializers", new ArrayList<>());
 
         String s = csvServiceImpl.serializeFieldValue(declaredField, o);
 

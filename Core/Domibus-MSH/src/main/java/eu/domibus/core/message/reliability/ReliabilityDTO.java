@@ -13,12 +13,35 @@ public class ReliabilityDTO {
     UserMessage userMessage;
     UserMessageLog userMessageLog;
     ReliabilityChecker.CheckResult reliabilityCheckStatus;
-    String requestRawXMLMessage;
+    byte[] requestRawXMLMessage;
+    boolean compressed;
     SOAPMessage responseSoapMessage;
     ResponseResult responseResult;
     LegConfiguration legConfiguration;
     MessageAttempt attempt;
     Throwable throwable;
+
+    public ReliabilityDTO(UserMessage userMessage,
+                          UserMessageLog userMessageLog,
+                          ReliabilityChecker.CheckResult reliabilityCheckStatus,
+                          byte[] requestRawXMLMessage,
+                          boolean compressed,
+                          SOAPMessage responseSoapMessage,
+                          ResponseResult responseResult,
+                          LegConfiguration legConfiguration,
+                          MessageAttempt attempt,
+                          Throwable throwable) {
+        this.userMessage = userMessage;
+        this.userMessageLog = userMessageLog;
+        this.reliabilityCheckStatus = reliabilityCheckStatus;
+        this.requestRawXMLMessage = requestRawXMLMessage;
+        this.compressed = compressed;
+        this.responseSoapMessage = responseSoapMessage;
+        this.responseResult = responseResult;
+        this.legConfiguration = legConfiguration;
+        this.attempt = attempt;
+        this.throwable = throwable;
+    }
 
     public ReliabilityDTO(UserMessage userMessage,
                           UserMessageLog userMessageLog,
@@ -32,7 +55,15 @@ public class ReliabilityDTO {
         this.userMessage = userMessage;
         this.userMessageLog = userMessageLog;
         this.reliabilityCheckStatus = reliabilityCheckStatus;
-        this.requestRawXMLMessage = requestRawXMLMessage;
+        if (requestRawXMLMessage != null) {
+            eu.domibus.api.model.UserMessageRaw temp = new eu.domibus.api.model.UserMessageRaw();
+            temp.setRawXML(requestRawXMLMessage);
+            this.requestRawXMLMessage = temp.getRawXMLBytes();
+            this.compressed = temp.getCompressed();
+        } else {
+            this.requestRawXMLMessage = null;
+            this.compressed = false;
+        }
         this.responseSoapMessage = responseSoapMessage;
         this.responseResult = responseResult;
         this.legConfiguration = legConfiguration;
@@ -52,8 +83,12 @@ public class ReliabilityDTO {
         return reliabilityCheckStatus;
     }
 
-    public String getRequestRawXMLMessage() {
+    public byte[] getRequestRawXMLMessage() {
         return requestRawXMLMessage;
+    }
+
+    public boolean isCompressed() {
+        return compressed;
     }
 
     public SOAPMessage getResponseSoapMessage() {

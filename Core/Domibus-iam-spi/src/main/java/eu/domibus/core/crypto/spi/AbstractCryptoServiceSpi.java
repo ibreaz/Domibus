@@ -1,5 +1,6 @@
 package eu.domibus.core.crypto.spi;
 
+import eu.domibus.core.crypto.spi.model.KeyStoreContentInfoDTO;
 import eu.domibus.ext.domain.ValidationIssueDTO;
 import org.apache.wss4j.common.crypto.Crypto;
 import org.apache.wss4j.common.crypto.CryptoType;
@@ -121,13 +122,13 @@ public abstract class AbstractCryptoServiceSpi implements DomainCryptoServiceSpi
     }
 
     @Override
-    public boolean addCertificate(X509Certificate certificate, String alias, boolean overwrite) {
-        return defaultDomainCryptoService.addCertificate(certificate, alias, overwrite);
+    public boolean addCertificateToTrustStore(X509Certificate certificate, String alias, boolean overwrite) {
+        return defaultDomainCryptoService.addCertificateToTrustStore(certificate, alias, overwrite);
     }
 
     @Override
-    public void addCertificate(List<CertificateEntrySpi> certificates, boolean overwrite) {
-        defaultDomainCryptoService.addCertificate(certificates, overwrite);
+    public void addCertificatesToTrustStore(List<CertificateEntrySpi> certificates, boolean overwrite) {
+        defaultDomainCryptoService.addCertificatesToTrustStore(certificates, overwrite);
     }
 
     @Override
@@ -136,11 +137,45 @@ public abstract class AbstractCryptoServiceSpi implements DomainCryptoServiceSpi
     }
 
     @Override
+    public boolean removeCertificateFromTrustStore(String alias) {
+        return defaultDomainCryptoService.removeCertificateFromTrustStore(alias);
+    }
+
+    @Override
+    public void removeCertificatesFromTrustStore(List<String> aliases) {
+        defaultDomainCryptoService.removeCertificatesFromTrustStore(aliases);
+    }
+
+    @Override
+    public boolean addCertificateToKeyStore(X509Certificate certificate, String alias, boolean overwrite) {
+        return defaultDomainCryptoService.addCertificateToKeyStore(certificate, alias, overwrite);
+    }
+
+    @Override
+    public boolean removeCertificateFromKeyStore(String alias) {
+        return defaultDomainCryptoService.removeCertificateFromKeyStore(alias);
+    }
+
+    @Override
+    @Deprecated
+    public boolean addCertificate(X509Certificate certificate, String alias, boolean overwrite) {
+        return defaultDomainCryptoService.addCertificate(certificate, alias, overwrite);
+    }
+
+    @Override
+    @Deprecated
+    public void addCertificate(List<CertificateEntrySpi> certificates, boolean overwrite) {
+        defaultDomainCryptoService.addCertificate(certificates, overwrite);
+    }
+
+    @Override
+    @Deprecated
     public boolean removeCertificate(String alias) {
         return defaultDomainCryptoService.removeCertificate(alias);
     }
 
     @Override
+    @Deprecated
     public void removeCertificate(List<String> aliases) {
         defaultDomainCryptoService.removeCertificate(aliases);
     }
@@ -176,6 +211,17 @@ public abstract class AbstractCryptoServiceSpi implements DomainCryptoServiceSpi
     @Override
     public List<ValidationIssueDTO> replaceKeyStoreAndGetIssues(byte[] storeContent, String storeFileName, String storePassword) {
         return defaultDomainCryptoService.replaceKeyStoreAndGetIssues(storeContent, storeFileName, storePassword);
+    }
+
+    /**
+     * Delegates the whole content info so that the private key password and the disk store properties flag are not lost.
+     *
+     * @param storeContentInfoSpi the content info of the new KeyStore
+     * @return a list of validation issues found when validating the configured security profiles against the new KeyStore
+     */
+    @Override
+    public List<ValidationIssueDTO> replaceKeyStoreAndGetIssues(KeyStoreContentInfoDTO storeContentInfoSpi) {
+        return defaultDomainCryptoService.replaceKeyStoreAndGetIssues(storeContentInfoSpi);
     }
 
     @Override

@@ -15,7 +15,6 @@ import eu.domibus.ext.domain.DomainDTO;
 import eu.domibus.ext.services.DomainsAwareExt;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -116,7 +115,6 @@ public class DynamicDomainManagementServiceImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void internalAddDomain() throws Exception {
 
         dynamicDomainManagementService.internalAddDomain(domain2);
@@ -127,7 +125,6 @@ public class DynamicDomainManagementServiceImplTest {
 
     @SuppressWarnings("unchecked")
     @Test
-    @Disabled("EDELIVERY-16641")
     void internalAddDomainError() throws Exception {
         domainsAwareList.add(new DomainsAware() {
             @Override
@@ -144,7 +141,6 @@ public class DynamicDomainManagementServiceImplTest {
         Assertions.assertThrows(DomibusDomainException. class, () -> dynamicDomainManagementService.internalAddDomain(domain2));
 
         Assertions.assertFalse(domainService.getDomains().contains(domain2));
-        dynamicDomainManagementService.handleAddDomainException(domain2, (List<DomainsAware>) any(), (DomainsAware) any(), (Exception) any());
         verify(domibusPropertyProvider).loadProperties(any(Domain.class));
     }
 

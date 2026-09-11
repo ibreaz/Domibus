@@ -52,6 +52,10 @@ public class RawEnvelopeDto {
         return id;
     }
 
+    public boolean isCompressed() {
+        return compressed;
+    }
+
     public String getRawXmlMessage() {
         final String rawXml = new String(getUncompressedRawData(), StandardCharsets.UTF_8);
         return rawXml;

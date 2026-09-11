@@ -120,6 +120,10 @@ public class KeyStorePersistenceServiceImpl implements KeystorePersistenceServic
         if (!StringUtils.equals(contentInfo.getPassword(), persistenceInfo.getPassword())) {
             persistenceInfo.updatePassword(contentInfo.getPassword());
         }
+        String keyEntryPassword = persistenceInfo.getKeyEntryPassword();
+        if (StringUtils.isNotBlank(keyEntryPassword) && !StringUtils.equals(contentInfo.getKeyPassword(), keyEntryPassword)) {
+            persistenceInfo.updateKeyEntryPassword(contentInfo.getKeyPassword());
+        }
     }
 
     @Override
@@ -279,6 +283,11 @@ public class KeyStorePersistenceServiceImpl implements KeystorePersistenceServic
         @Override
         public void updatePassword(String password) {
             domibusPropertyProvider.setProperty(DOMIBUS_SECURITY_KEYSTORE_PASSWORD, password);
+        }
+
+        @Override
+        public void updateKeyEntryPassword(String keyEntryPassword) {
+            domibusPropertyProvider.setProperty(DOMIBUS_SECURITY_KEY_PRIVATE_PASSWORD, keyEntryPassword);
         }
 
         @Override

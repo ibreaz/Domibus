@@ -5,4 +5,11 @@
          xmlns="http://java.sun.com/xml/ns/javaee"
          xsi:schemaLocation="http://java.sun.com/xml/ns/javaee http://java.sun.com/xml/ns/javaee/web-app_3_0.xsd">
 
+    <!-- Disable logback's automatic LogbackServletContextListener registration so that
+         Domibus controls logger shutdown order via DomibusContextLoaderListener -->
+    <context-param>
+        <param-name>logbackDisableServletContainerInitializer</param-name>
+        <param-value>true</param-value>
+    </context-param>
+
 </web-app>

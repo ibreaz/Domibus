@@ -44,7 +44,7 @@ import static org.apache.commons.lang3.StringUtils.trimToEmpty;
  * Default authorization implementation.
  */
 @Component
-public class DefaultAuthorizationServiceSpiImpl implements AuthorizationServiceSpi {
+public class DefaultAuthorizationServiceSpiImpl implements AuthorizationServiceSpi, DomibusIamSpiVersionProvider {
 
     private static final Logger LOG = LoggerFactory.getLogger(DefaultAuthorizationServiceSpiImpl.class);
 
@@ -92,8 +92,9 @@ public class DefaultAuthorizationServiceSpiImpl implements AuthorizationServiceS
                           UserMessagePmodeData userMessagePmodeData) throws AuthorizationException {
 
         final SecurityProfileConfiguration securityProfileConfiguration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(securityProfileDTO.getCode());
-        String alias = securityProfileService.getCertificateAliasForPurpose(userMessagePmodeData.getPartyName(), securityProfileConfiguration, CertificatePurpose.SIGN);
-        doAuthorize(signingCertificate, alias);
+        final String senderPartyName = userMessagePmodeData.getPartyName();
+        String alias = securityProfileService.getCertificateAliasForPurpose(senderPartyName, securityProfileConfiguration, CertificatePurpose.SIGN);
+        doAuthorize(signingCertificate, alias, senderPartyName);
     }
 
     /**
@@ -132,14 +133,14 @@ public class DefaultAuthorizationServiceSpiImpl implements AuthorizationServiceS
         final String initiatorName = pullContext.getInitiator().getName();
         String alias = securityProfileService.getCertificateAliasForPurpose(initiatorName, securityProfileConfiguration, CertificatePurpose.SIGN);
 
-        doAuthorize(signingCertificate, alias);
+        doAuthorize(signingCertificate, alias, initiatorName);
     }
 
-    protected void doAuthorize(X509Certificate signingCertificate, String alias) {
+    protected void doAuthorize(X509Certificate signingCertificate, String alias, String senderPartyName) {
         authorizeAgainstTruststoreAlias(signingCertificate, alias);
         authorizeAgainstCertificateSubjectExpression(signingCertificate);
         authorizeAgainstCertificateCNMatch(signingCertificate, alias);
-        authorizeAgainstCertificatePolicyMatch(signingCertificate, alias);
+        authorizeAgainstCertificatePolicyMatch(signingCertificate, alias, senderPartyName);
     }
 
     protected void authorizeAgainstTruststoreAlias(X509Certificate signingCertificate, String alias) {
@@ -225,7 +226,7 @@ public class DefaultAuthorizationServiceSpiImpl implements AuthorizationServiceS
         throw new AuthorizationException(AuthorizationError.AUTHORIZATION_REJECTED, excMessage);
     }
 
-    protected void authorizeAgainstCertificatePolicyMatch(X509Certificate signingCertificate, String alias) {
+    protected void authorizeAgainstCertificatePolicyMatch(X509Certificate signingCertificate, String alias, String senderPartyName) {
 
         LOG.debug("Authorize against certificate Policy");
         if (signingCertificate == null) {
@@ -236,6 +237,16 @@ public class DefaultAuthorizationServiceSpiImpl implements AuthorizationServiceS
         String propertyValue = trimToEmpty(domibusPropertyProvider.getProperty(DOMIBUS_SENDER_TRUST_VALIDATION_CERTIFICATE_POLICY_OIDS));
         if (StringUtils.isBlank(propertyValue)) {
             LOG.debug("[{}] is empty, certificate policy verification is disabled.", DOMIBUS_SENDER_TRUST_VALIDATION_CERTIFICATE_POLICY_OIDS);
+            return;
+        }
+
+        if (BooleanUtils.isFalse(domibusPropertyProvider.getBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY))) {
+            LOG.debug("Dynamic discovery is not enabled, [{}] is not applied.", DOMIBUS_SENDER_TRUST_VALIDATION_CERTIFICATE_POLICY_OIDS);
+            return;
+        }
+
+        if (!pModeProvider.isDynamicParty(senderPartyName)) {
+            LOG.debug("Sender party [{}] was not discovered dynamically, [{}] is not applied.", senderPartyName, DOMIBUS_SENDER_TRUST_VALIDATION_CERTIFICATE_POLICY_OIDS);
             return;
         }
         // allowed list

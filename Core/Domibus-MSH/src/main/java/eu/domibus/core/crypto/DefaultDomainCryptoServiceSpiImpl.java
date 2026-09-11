@@ -78,7 +78,7 @@ import static eu.domibus.core.crypto.spi.AbstractCryptoServiceSpi.KEYSTORE_PERSI
  */
 @Component(AbstractCryptoServiceSpi.DEFAULT_AUTHENTICATION_SPI)
 @Scope(BeanDefinition.SCOPE_PROTOTYPE)
-public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi {
+public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi, DomibusIamSpiVersionProvider {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(DefaultDomainCryptoServiceSpiImpl.class);
 
@@ -436,12 +436,18 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
 
     @Override
     public void replaceKeyStore(KeyStoreContentInfoDTO storeContentInfoDTO) {
-        executeWithLock(() ->
+        replaceKeyStoreAndGetIssues(storeContentInfoDTO);
+    }
+
+    @Override
+    public List<ValidationIssueDTO> replaceKeyStoreAndGetIssues(KeyStoreContentInfoDTO storeContentInfoDTO) {
+        List<ValidationIssue> issues = executeWithLock(() ->
                 replaceStore(storeContentInfoDTO.getContent(), storeContentInfoDTO.getFileName(), storeContentInfoDTO.getPassword(),
-                        storeContentInfoDTO.isAllowChangingDiskStoreProps(), DOMIBUS_KEYSTORE_NAME,
+                        storeContentInfoDTO.getKeyPassword(), storeContentInfoDTO.isAllowChangingDiskStoreProps(), DOMIBUS_KEYSTORE_NAME,
                         keystorePersistenceService::getKeyStorePersistenceInfo, this::reloadKeyStore,
                         this::validateKeyStoreCertificateTypes, this::getKeyStore)
         );
+        return coreMapper.validationIssueListToValidationIssueDtoList(issues);
     }
 
     @Override
@@ -468,27 +474,63 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
     }
 
     @Override
-    public boolean addCertificate(X509Certificate certificate, String alias, boolean overwrite) {
+    public boolean addCertificateToTrustStore(X509Certificate certificate, String alias, boolean overwrite) {
         List<CertificateEntry> certificates = Collections.singletonList(new CertificateEntry(alias, certificate));
         return addCertificates(certificates, overwrite);
     }
 
     @Override
-    public void addCertificate(List<CertificateEntrySpi> certs, boolean overwrite) {
+    public void addCertificatesToTrustStore(List<CertificateEntrySpi> certs, boolean overwrite) {
         List<CertificateEntry> certificates = certs.stream().map(el -> new CertificateEntry(el.getAlias(), el.getCertificate()))
                 .collect(Collectors.toList());
         addCertificates(certificates, overwrite);
     }
 
     @Override
-    public boolean removeCertificate(String alias) {
+    public boolean removeCertificateFromTrustStore(String alias) {
         List<String> aliases = Collections.singletonList(alias);
         return removeCertificates(aliases);
     }
 
     @Override
-    public void removeCertificate(List<String> aliases) {
+    public void removeCertificatesFromTrustStore(List<String> aliases) {
         removeCertificates(aliases);
+    }
+
+    @Override
+    @Deprecated
+    public boolean addCertificate(X509Certificate certificate, String alias, boolean overwrite) {
+        return addCertificateToTrustStore(certificate, alias, overwrite);
+    }
+
+    @Override
+    @Deprecated
+    public void addCertificate(List<CertificateEntrySpi> certificates, boolean overwrite) {
+        addCertificatesToTrustStore(certificates, overwrite);
+    }
+
+    @Override
+    @Deprecated
+    public boolean removeCertificate(String alias) {
+        return removeCertificateFromTrustStore(alias);
+    }
+
+    @Override
+    @Deprecated
+    public void removeCertificate(List<String> aliases) {
+        removeCertificatesFromTrustStore(aliases);
+    }
+
+    @Override
+    public boolean addCertificateToKeyStore(X509Certificate certificate, String alias, boolean overwrite) {
+        List<CertificateEntry> certificates = Collections.singletonList(new CertificateEntry(alias, certificate));
+        return addKeyStoreCertificates(certificates, overwrite);
+    }
+
+    @Override
+    public boolean removeCertificateFromKeyStore(String alias) {
+        List<String> aliases = Collections.singletonList(alias);
+        return removeKeyStoreCertificates(aliases);
     }
 
     @Override
@@ -519,7 +561,7 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
         BiFunction<KeystorePersistenceInfo, KeyStore, Boolean> storeChanger =
                 (persistenceInfo, diskStore) -> certificateService.addCertificates(diskStore, certificates, overwrite);
         Consumer<KeystorePersistenceInfo> auditer = persistenceInfo -> auditService.addCertificateAddedAudit(persistenceInfo.getName());
-        return changeCertificates(storeChanger, auditer);
+        return changeCertificates(keystorePersistenceService::getTrustStorePersistenceInfo, this::getTrustStore, this::reloadTrustStore, storeChanger, auditer);
     }
 
     private boolean removeCertificates(List<String> aliases) {
@@ -530,11 +572,34 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
         BiFunction<KeystorePersistenceInfo, KeyStore, Boolean> storeChanger =
                 (persistenceInfo, diskStore) -> certificateService.removeCertificates(diskStore, aliases);
         Consumer<KeystorePersistenceInfo> auditer = persistenceInfo -> auditService.addCertificateRemovedAudit(persistenceInfo.getName());
-        return changeCertificates(storeChanger, auditer);
+        return changeCertificates(keystorePersistenceService::getTrustStorePersistenceInfo, this::getTrustStore, this::reloadTrustStore, storeChanger, auditer);
     }
 
-    private boolean changeCertificates(BiFunction<KeystorePersistenceInfo, KeyStore, Boolean> storeChanger, Consumer<KeystorePersistenceInfo> auditer) {
-        KeystorePersistenceInfo persistenceInfo = keystorePersistenceService.getTrustStorePersistenceInfo();
+    private boolean addKeyStoreCertificates(List<CertificateEntry> certificates, boolean overwrite) {
+        return executeWithLock(() -> doAddKeyStoreCertificates(certificates, overwrite));
+    }
+
+    private boolean doAddKeyStoreCertificates(List<CertificateEntry> certificates, boolean overwrite) {
+        BiFunction<KeystorePersistenceInfo, KeyStore, Boolean> storeChanger =
+                (persistenceInfo, diskStore) -> certificateService.addCertificates(diskStore, certificates, overwrite);
+        Consumer<KeystorePersistenceInfo> auditer = persistenceInfo -> auditService.addCertificateAddedAudit(persistenceInfo.getName());
+        return changeCertificates(keystorePersistenceService::getKeyStorePersistenceInfo, this::getKeyStore, this::reloadKeyStore, storeChanger, auditer);
+    }
+
+    private boolean removeKeyStoreCertificates(List<String> aliases) {
+        return executeWithLock(() -> doRemoveKeyStoreCertificates(aliases));
+    }
+
+    private boolean doRemoveKeyStoreCertificates(List<String> aliases) {
+        BiFunction<KeystorePersistenceInfo, KeyStore, Boolean> storeChanger =
+                (persistenceInfo, diskStore) -> certificateService.removeCertificates(diskStore, aliases);
+        Consumer<KeystorePersistenceInfo> auditer = persistenceInfo -> auditService.addCertificateRemovedAudit(persistenceInfo.getName());
+        return changeCertificates(keystorePersistenceService::getKeyStorePersistenceInfo, this::getKeyStore, this::reloadKeyStore, storeChanger, auditer);
+    }
+
+    private boolean changeCertificates(Supplier<KeystorePersistenceInfo> persistenceInfoGetter, Supplier<KeyStore> storeGetter, Runnable storeReloader,
+                                       BiFunction<KeystorePersistenceInfo, KeyStore, Boolean> storeChanger, Consumer<KeystorePersistenceInfo> auditer) {
+        KeystorePersistenceInfo persistenceInfo = persistenceInfoGetter.get();
         String storeName = persistenceInfo.getName();
 
         KeyStore diskStore = certificateService.getStore(persistenceInfo);
@@ -542,7 +607,7 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
         boolean outcome = storeChanger.apply(persistenceInfo, diskStore);
         KeyStore newStore = diskStore;
 
-        boolean identical = securityUtil.areKeystoresIdentical(getTrustStore(), newStore);
+        boolean identical = securityUtil.areKeystoresIdentical(storeGetter.get(), newStore);
 
         if (!identical) {
             LOG.info("Current store [{}] is different from the persisted one.", storeName);
@@ -553,7 +618,7 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
             auditer.accept(persistenceInfo);
 
             LOG.info("Reloading store [{}].", storeName);
-            reloadTrustStore();
+            storeReloader.run();
         } else {
             LOG.info("Current store [{}] is identical with the persisted one, no reloading.", storeName);
         }
@@ -564,7 +629,16 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
                                    String storeName, Supplier<KeystorePersistenceInfo> persistenceInfoGetter,
                                    Runnable storeReloader, Function<KeyStore, List<ValidationIssue>> storeValidator,
                                    Supplier<KeyStore> storeGetter) throws CryptoSpiException {
-        KeyStoreContentInfo storeContentInfo = certificateHelper.createStoreContentInfo(storeName, storeFileName, storeContent, storePassword, allowChangingDiskStoreProps);
+        return replaceStore(storeContent, storeFileName, storePassword, null, allowChangingDiskStoreProps, storeName,
+                persistenceInfoGetter, storeReloader, storeValidator, storeGetter);
+    }
+
+    protected List<ValidationIssue> replaceStore(byte[] storeContent, String storeFileName, String storePassword, String keyPassword,
+                                   boolean allowChangingDiskStoreProps,
+                                   String storeName, Supplier<KeystorePersistenceInfo> persistenceInfoGetter,
+                                   Runnable storeReloader, Function<KeyStore, List<ValidationIssue>> storeValidator,
+                                   Supplier<KeyStore> storeGetter) throws CryptoSpiException {
+        KeyStoreContentInfo storeContentInfo = certificateHelper.createKeyStoreContentInfo(storeName, storeFileName, storeContent, storePassword, keyPassword, allowChangingDiskStoreProps);
         KeyStore newStore = certificateService.loadStore(storeContentInfo);
         try {
             KeyStore currentStore = storeGetter.get();

@@ -7,19 +7,27 @@ import eu.domibus.api.property.DomibusPropertyException;
 import eu.domibus.api.property.DomibusPropertyMetadata;
 import eu.domibus.api.property.encryption.PasswordDecryptionService;
 import eu.domibus.api.property.encryption.PasswordEncryptionService;
+import eu.domibus.configuration.spi.DomibusConfigurationManagerSpi;
+import eu.domibus.configuration.spi.DomibusResource;
+import eu.domibus.core.configuration.DomibusConfigurationManagerSpiProvider;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.core.env.ConfigurableEnvironment;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.env.MutablePropertySources;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
 
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -27,6 +35,7 @@ import java.util.List;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMAIN_TITLE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
+import static org.springframework.core.env.StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME;
 
 /**
  * @author Ion Perpegel
@@ -72,6 +81,9 @@ public class DomibusPropertyProviderImplTest {
     @Mock
     private PasswordEncryptionService passwordEncryptionService;
 
+    @Mock
+    private DomibusPropertyWriteValidator domibusPropertyWriteValidator;
+
     private final String propertyName = "domibus.property.name";
 
     private final String propertyValue = "domibus.property.value";
@@ -79,9 +91,9 @@ public class DomibusPropertyProviderImplTest {
     private final Domain domain = new Domain("domain1", "Domain 1");
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    public void getPropertyWithDomain() {
+    public void getPropertyWithDomain(@Mock DomibusPropertyMetadata meta) {
 
+        when(globalPropertyMetadataManager.getPropertyMetadata(propertyName)).thenReturn(meta);
         when(propertyProviderDispatcher.getInternalOrExternalProperty(propertyName, domain)).thenReturn(propertyValue);
 
         String result = domibusPropertyProvider.getProperty(domain, propertyName);
@@ -91,8 +103,8 @@ public class DomibusPropertyProviderImplTest {
 
 
     @Test
-    @Disabled("EDELIVERY-16641")
-    public void setPropertyWithDomain() {
+    public void setPropertyWithDomain(@Mock DomibusPropertyMetadata meta) {
+        when(globalPropertyMetadataManager.getPropertyMetadata(propertyName)).thenReturn(meta);
         when(passwordEncryptionService.encryptPropertyIfApplicable(domain, propertyName, propertyValue)).thenReturn(propertyValue);
         domibusPropertyProvider.setProperty(domain, propertyName, propertyValue, true);
         verify(propertyProviderDispatcher).setInternalOrExternalProperty(domain, propertyName, propertyValue, true);
@@ -105,68 +117,73 @@ public class DomibusPropertyProviderImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void getIntegerProperty(@Mock DomibusPropertyMetadata propMeta) {
         String val = "2";
         Integer intVal = Integer.valueOf(val);
         when(globalPropertyMetadataManager.getPropertyMetadata(propertyName)).thenReturn(propMeta);
         when(propMeta.getTypeAsEnum()).thenReturn(DomibusPropertyMetadata.Type.POSITIVE_INTEGER);
-        when(domibusPropertyProvider.getProperty(propertyName)).thenReturn(val);
         when(primitivePropertyTypesManager.getIntegerValue(propertyName, val)).thenReturn(intVal);
 
-        Integer res = domibusPropertyProvider.getIntegerProperty(propertyName);
+        DomibusPropertyProviderImpl spyProvider = spy(domibusPropertyProvider);
+        doReturn(val).when(spyProvider).getProperty(propertyName);
+
+        Integer res = spyProvider.getIntegerProperty(propertyName);
 
         assertEquals(intVal, res);
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void getLongProperty(@Mock DomibusPropertyMetadata propMeta) {
         String val = "2";
         Long longVal = Long.valueOf(val);
         when(globalPropertyMetadataManager.getPropertyMetadata(propertyName)).thenReturn(propMeta);
         when(propMeta.getTypeAsEnum()).thenReturn(DomibusPropertyMetadata.Type.NUMERIC);
-        when(domibusPropertyProvider.getProperty(propertyName)).thenReturn(val);
         when(primitivePropertyTypesManager.getLongValue(propertyName, val)).thenReturn(longVal);
 
-        Long res = domibusPropertyProvider.getLongProperty(propertyName);
+        DomibusPropertyProviderImpl spyProvider = spy(domibusPropertyProvider);
+        doReturn(val).when(spyProvider).getProperty(propertyName);
+
+        Long res = spyProvider.getLongProperty(propertyName);
 
         assertEquals(longVal, res);
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void getBooleanProperty(@Mock DomibusPropertyMetadata propMeta) {
         String val = "true";
         Boolean boolVal = Boolean.valueOf(val);
         when(globalPropertyMetadataManager.getPropertyMetadata(propertyName)).thenReturn(propMeta);
         when(propMeta.getTypeAsEnum()).thenReturn(DomibusPropertyMetadata.Type.BOOLEAN);
-        when(domibusPropertyProvider.getProperty(propertyName)).thenReturn(val);
         when(primitivePropertyTypesManager.getBooleanValue(propertyName, val)).thenReturn(boolVal);
 
-        Boolean res = domibusPropertyProvider.getBooleanProperty(propertyName);
+        DomibusPropertyProviderImpl spyProvider = spy(domibusPropertyProvider);
+        doReturn(val).when(spyProvider).getProperty(propertyName);
+
+        Boolean res = spyProvider.getBooleanProperty(propertyName);
 
         assertEquals(boolVal, res);
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void getBooleanDomainProperty(@Mock DomibusPropertyMetadata propMeta) {
         String val = "true";
         Boolean boolVal = Boolean.valueOf(val);
         when(globalPropertyMetadataManager.getPropertyMetadata(propertyName)).thenReturn(propMeta);
         when(propMeta.getTypeAsEnum()).thenReturn(DomibusPropertyMetadata.Type.BOOLEAN);
-        when(domibusPropertyProvider.getProperty(domain, propertyName)).thenReturn(val);
         when(primitivePropertyTypesManager.getBooleanValue(propertyName, val)).thenReturn(boolVal);
 
-        Boolean res = domibusPropertyProvider.getBooleanProperty(domain, propertyName);
+        DomibusPropertyProviderImpl spyProvider = spy(domibusPropertyProvider);
+        doReturn(val).when(spyProvider).getProperty(domain, propertyName);
+
+        Boolean res = spyProvider.getBooleanProperty(domain, propertyName);
 
         assertEquals(boolVal, res);
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void getPropertyValue(@Mock DomibusPropertyMetadata meta) {
+
+        when(globalPropertyMetadataManager.getPropertyMetadata(propertyName)).thenReturn(meta);
 
         when(propertyProviderDispatcher.getInternalOrExternalProperty(propertyName, domain)).thenReturn(propertyValue);
 
@@ -258,13 +275,14 @@ public class DomibusPropertyProviderImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void getCommaSeparatedPropertyValues_returnsListContainingAllIndividualElementsForPropertyHavingTheCommaSeparatedListTypeWhenItsValueIsValid(
             @Mock DomibusPropertyMetadata domibusPropertyMetadata) {
         final String value = "value1,value2,value3,,value4, value5 ,";
         when(domibusPropertyMetadata.getTypeAsEnum()).thenReturn(DomibusPropertyMetadata.Type.COMMA_SEPARATED_LIST);
         when(domibusPropertyMetadata.isEncrypted()).thenReturn(false);
         when(globalPropertyMetadataManager.getPropertyMetadata(propertyName)).thenReturn(domibusPropertyMetadata);
+        // a current domain is required: any(Domain.class) does not match the null domain
+        when(propertyProviderHelper.getCurrentDomain()).thenReturn(domain);
         when(propertyProviderDispatcher.getInternalOrExternalProperty(eq(propertyName), any(Domain.class))).thenReturn(value);
 
         // WHEN
@@ -277,11 +295,53 @@ public class DomibusPropertyProviderImplTest {
     }
 
     @Test
-    @Disabled("EDELIVERY-16641")
     public void getDomainTitle(@Mock Domain domain) {
         String domainTitle = StringUtils.repeat("X", 52);
-        when(domibusPropertyProvider.getProperty(domain, DOMAIN_TITLE)).thenReturn(domainTitle);
-        String newDomainTitle = domibusPropertyProvider.getDomainTitle(domain);
-        Assertions.assertEquals(newDomainTitle.length(), 50);
+        DomibusPropertyProviderImpl spyProvider = spy(domibusPropertyProvider);
+        doReturn(domainTitle).when(spyProvider).getProperty(domain, DOMAIN_TITLE);
+
+        String newDomainTitle = spyProvider.getDomainTitle(domain);
+
+        Assertions.assertEquals(50, newDomainTitle.length());
+    }
+
+    @Test
+    void loadProperties_readsThroughConfigurationProviderSpiSoCustomProvidersAreSupported(
+            @Mock DomibusPropertyMetadata titleMeta) throws Exception {
+        // GIVEN a domain properties file that is only reachable through the configuration provider (eg S3),
+        // not on the local file system where the Domibus config location temporary directory points to
+        String propertiesFilePath = "domains/domain1/domain1-domibus.properties";
+        String fileContent = propertyName + "=" + propertyValue;
+
+        MutablePropertySources propertySources = new MutablePropertySources();
+        propertySources.addLast(new MapPropertySource(SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, Collections.emptyMap()));
+        when(environment.getPropertySources()).thenReturn(propertySources);
+
+        DomibusConfigurationManagerSpi configurationProvider = mock(DomibusConfigurationManagerSpi.class);
+        DomibusResource domibusResource = new DomibusResource("domain1-domibus.properties", propertiesFilePath,
+                propertiesFilePath, null, new ByteArrayInputStream(fileContent.getBytes(StandardCharsets.UTF_8)), null);
+        when(configurationProvider.getResource(propertiesFilePath, propertiesFilePath)).thenReturn(domibusResource);
+
+        // stubs needed by the domain title refresh performed at the end of loadProperties
+        when(globalPropertyMetadataManager.getPropertyMetadata(DOMAIN_TITLE)).thenReturn(titleMeta);
+        when(propertyProviderDispatcher.getInternalOrExternalProperty(DOMAIN_TITLE, domain)).thenReturn("Domain 1 title");
+
+        // WHEN
+        try (MockedStatic<DomibusConfigurationManagerSpiProvider> mockedProvider =
+                     Mockito.mockStatic(DomibusConfigurationManagerSpiProvider.class)) {
+            mockedProvider.when(DomibusConfigurationManagerSpiProvider::getConfigurationProvider)
+                    .thenReturn(configurationProvider);
+
+            domibusPropertyProvider.loadProperties(domain, propertiesFilePath);
+        }
+
+        // THEN the properties are read through the SPI and NOT directly from the local config location on disk
+        verify(configurationProvider).getResource(propertiesFilePath, propertiesFilePath);
+        verify(domibusConfigurationService, never()).getConfigLocation();
+
+        DomibusPropertiesPropertySource addedSource =
+                (DomibusPropertiesPropertySource) propertySources.get("domain1-domibus.properties");
+        Assertions.assertNotNull(addedSource, "The domain properties should have been loaded as a new property source");
+        assertEquals(propertyValue, addedSource.getProperty(propertyName));
     }
 }

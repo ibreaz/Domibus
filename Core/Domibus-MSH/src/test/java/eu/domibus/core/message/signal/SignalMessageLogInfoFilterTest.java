@@ -48,7 +48,7 @@ public class SignalMessageLogInfoFilterTest {
     @Mock
     private ActionDao actionDao;
 
-    public static final String QUERY = "select new eu.domibus.api.message.MessageLogInfo(log.entityId,signal.signalMessageId,log.messageStatus.entityId,log.mshRole.entityId,log.deleted,log.received,'',message.partyInfo.from.fromPartyId.entityId,message.partyInfo.from.fromRole.entityId,message.partyInfo.to.toPartyId.entityId,message.partyInfo.to.toRole.entityId,'','',signal.refToMessageId,message.testMessage,log.modificationTime) from SignalMessageLog log join log.signalMessage signal join signal.userMessage message left join message.messageProperties propsFrom left join message.messageProperties propsTo where propsFrom.name = 'originalSender' and propsTo.name = 'finalRecipient'  and message.partyInfo.from.fromPartyId IN :fromPartyId and propsFrom.value = :originalSender and log.received <= :receivedTo and signal.signalMessageId = :messageId and signal.refToMessageId = :refToMessageId and log.received = :received and propsTo.value = :finalRecipient and log.messageStatus = :messageStatus and log.deleted = :deleted and log.received >= :receivedFrom and message.partyInfo.to.toPartyId IN :toPartyId and log.mshRole = :mshRole";
+    public static final String QUERY = "select new eu.domibus.api.message.MessageLogInfo(log.entityId,signal.signalMessageId,log.messageStatus.entityId,log.mshRole.entityId,log.deleted,log.received,'',message.partyInfo.from.fromPartyId.entityId,message.partyInfo.from.fromRole.entityId,message.partyInfo.to.toPartyId.entityId,message.partyInfo.to.toRole.entityId,'','',signal.refToMessageId,message.testMessage,log.modificationTime) from SignalMessageLog log join log.signalMessage signal join signal.userMessage message left join message.messageProperties propsFrom with propsFrom.name = 'originalSender' left join message.messageProperties propsTo with propsTo.name = 'finalRecipient'  where message.partyInfo.from.fromPartyId IN :fromPartyId and propsFrom.value = :originalSender and log.received <= :receivedTo and signal.signalMessageId = :messageId and signal.refToMessageId = :refToMessageId and log.received = :received and propsTo.value = :finalRecipient and log.messageStatus = :messageStatus and log.deleted = :deleted and log.received >= :receivedFrom and message.partyInfo.to.toPartyId IN :toPartyId and log.mshRole = :mshRole";
 
     @InjectMocks
     SignalMessageLogInfoFilter signalMessageLogInfoFilter;
@@ -116,7 +116,6 @@ public class SignalMessageLogInfoFilterTest {
                 "serviceValue", "serviceValue1",
                 "originalSender", "333");
         String messageTable = "join log.signalMessage signal join signal.userMessage message";
-        String propsCriteria = "and propsFrom.name = 'originalSender' ";
 
         String result = signalMessageLogInfoFilter.getCountMessageLogQuery(filters);
 
@@ -136,6 +135,5 @@ public class SignalMessageLogInfoFilterTest {
         Assertions.assertTrue(result.contains("message.service IN :serviceValue"));
         Assertions.assertTrue(result.contains(signalMessageLogInfoFilter.getMainTable()));
         Assertions.assertTrue(result.contains(messageTable));
-        Assertions.assertTrue(result.contains(propsCriteria));
     }
 }

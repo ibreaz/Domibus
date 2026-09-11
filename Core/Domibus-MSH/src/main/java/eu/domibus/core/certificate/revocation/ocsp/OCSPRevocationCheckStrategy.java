@@ -4,6 +4,7 @@ import eu.domibus.api.crypto.TLSGenericCertificateManager;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.core.certificate.revocation.AbstractCertificateRevocationCheckStrategy;
 import eu.domibus.core.certificate.revocation.DomibusCertificateRevocationCheckException;
+import eu.domibus.core.certificate.revocation.DomibusCertificateRevocationNetworkException;
 import eu.domibus.core.certificate.revocation.RevocationCheckUrlType;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -62,7 +63,7 @@ public class OCSPRevocationCheckStrategy extends AbstractCertificateRevocationCh
     }
 
     @Override
-    public boolean isCertificateRevoked(X509Certificate cert) throws DomibusCertificateRevocationCheckException {
+    public boolean isCertificateRevoked(X509Certificate cert) throws DomibusCertificateRevocationCheckException, DomibusCertificateRevocationNetworkException {
         List<AccessDescription> aiaExtensionAccessDescriptions = ocspUtil.getAIAExtensionAccessDescriptions(cert);
         String subjectDN = getSubjectDN(cert);
         LOG.debug("OCSP check for certificate: [{}]", subjectDN);
@@ -106,8 +107,9 @@ public class OCSPRevocationCheckStrategy extends AbstractCertificateRevocationCh
         Boolean useCache = propertyProvider.getBooleanProperty(DOMIBUS_OCSP_BY_CERT_CACHE_ENABLED);
         try {
             return ocspUtil.isCertificateRevoked(cert, issuerCertificate, accessPointUrl, useCache);
-        } catch (OCSPException | CertificateEncodingException | IOException | OperatorCreationException |
-                 NoSuchAlgorithmException | KeyManagementException e) {
+        } catch (IOException | NoSuchAlgorithmException e) {
+            throw new DomibusCertificateRevocationNetworkException(e);
+        } catch (OCSPException | CertificateEncodingException | OperatorCreationException | KeyManagementException e) {
             throw new DomibusCertificateRevocationCheckException(e);
         }
     }

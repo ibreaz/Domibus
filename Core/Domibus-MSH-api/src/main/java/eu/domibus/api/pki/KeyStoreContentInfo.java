@@ -10,7 +10,9 @@ import java.io.InputStream;
 import java.security.KeyStore;
 
 public class KeyStoreContentInfo {
+
     private final CertificateHelper certificateHelper;
+
     private String name;
 
     private String type;
@@ -35,8 +37,8 @@ public class KeyStoreContentInfo {
         return name;
     }
 
-    public void setName(String type) {
-        this.name = type;
+    public void setName(String name) {
+        this.name = name;
     }
 
     public String getType() {

@@ -575,19 +575,27 @@
 
     <build>
         <resources>
+            <!-- explicitly specify which files should be filtered to avoid unintentional replacements of placeholders like java.io.tmpdir -->
             <resource>
                 <directory>src/main/resources</directory>
-                <filtering>true</filtering>
+                <filtering>false</filtering>
                 <excludes>
-                    <!-- filtering would replace placeholders like ${java.io.tmpdir} with the values from the machine building the distribution -->
-                    <exclude>config/domibus-default.properties</exclude>
+                    <exclude>config/version.properties</exclude>
+                    <exclude>domibus/versions/domibus-configuration-spi-version.properties</exclude>
+                    <exclude>domibus/versions/domibus-iam-spi-version.properties</exclude>
+                    <exclude>domibus/versions/domibus-msh-spi-version.properties</exclude>
+                    <exclude>domibus/versions/domibus-supported-api-ranges.properties</exclude>
                 </excludes>
             </resource>
             <resource>
                 <directory>src/main/resources</directory>
-                <filtering>false</filtering>
+                <filtering>true</filtering>
                 <includes>
-                    <include>config/domibus-default.properties</include>
+                    <include>config/version.properties</include>
+                    <include>domibus/versions/domibus-configuration-spi-version.properties</include>
+                    <include>domibus/versions/domibus-iam-spi-version.properties</include>
+                    <include>domibus/versions/domibus-msh-spi-version.properties</include>
+                    <include>domibus/versions/domibus-supported-api-ranges.properties</include>
                 </includes>
             </resource>
         </resources>

@@ -54,6 +54,10 @@
     <wl-dispatch-policy>DomibusWorkManager</wl-dispatch-policy>
     <servlet-descriptor>
         <servlet-name>dispatcher</servlet-name>
-        <dispatch-policy>UiExtWorkManager</dispatch-policy>
+        <dispatch-policy>UiRestWorkManager</dispatch-policy>
+    </servlet-descriptor>
+    <servlet-descriptor>
+        <servlet-name>CXF</servlet-name>
+        <dispatch-policy>CxfServletWorkManager</dispatch-policy>
     </servlet-descriptor>
 </weblogic-web-app>

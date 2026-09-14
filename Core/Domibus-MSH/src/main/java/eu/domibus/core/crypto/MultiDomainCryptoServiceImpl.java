@@ -60,7 +60,6 @@ public class MultiDomainCryptoServiceImpl implements MultiDomainCryptoService {
 
     private final ObjectProvider<DomibusCryptoType> domibusCryptoTypes;
 
-    // TODO IB double check this
     private final DomibusCacheService domibusCacheService;
 
     public MultiDomainCryptoServiceImpl(DomainCryptoServiceFactory domainCryptoServiceFactory,

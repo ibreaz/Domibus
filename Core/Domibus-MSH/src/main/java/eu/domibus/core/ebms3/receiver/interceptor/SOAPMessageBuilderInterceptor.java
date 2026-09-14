@@ -44,7 +44,9 @@ public class SOAPMessageBuilderInterceptor extends AbstractSoapInterceptor {
                 for (final Attachment a : atts) {
                     if (a.getDataHandler().getDataSource() instanceof AttachmentDataSource) {
                         try {
-                            ((AttachmentDataSource) a.getDataHandler().getDataSource()).cache(message);
+                            // Hold the cached attachment to prevent CXF from deleting the backing temporary file when intermediate readers
+                            // (e.g. decompression validation) close the stream. AttachmentCleanupService will call release() once message processing finishes.
+                            ((AttachmentDataSource) a.getDataHandler().getDataSource()).hold(message);
                         } catch (final IOException e) {
                             throw new Fault(e);
                         }

@@ -65,7 +65,7 @@ import java.util.concurrent.Executor;
 import java.util.stream.Collectors;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
-import static eu.domibus.common.TaskExecutorConstants.DOMIBUS_LONG_RUNNING_TASK_EXECUTOR_BEAN_NAME;
+import static eu.domibus.common.TaskExecutorConstants.DOMIBUS_TASK_EXECUTOR_BEAN_NAME;
 
 /**
  * @author Cosmin Baciu, Tiago Miguel
@@ -97,8 +97,8 @@ public class DomainSchedulerFactoryConfiguration {
     Environment environment;
 
     @Autowired
-    @Qualifier(DOMIBUS_LONG_RUNNING_TASK_EXECUTOR_BEAN_NAME)
-    protected Executor quartzExecutor;
+    @Qualifier(DOMIBUS_TASK_EXECUTOR_BEAN_NAME)
+    protected Executor domibusTaskExecutor;
 
     @Autowired
     protected ApplicationContext applicationContext;
@@ -760,7 +760,9 @@ public class DomainSchedulerFactoryConfiguration {
     private SchedulerFactoryBean schedulerFactory(String schedulerName, String tablePrefix, Domain domain) {
         SchedulerFactoryBean scheduler = new SchedulerFactoryBean();
         scheduler.setSchedulerName(schedulerName);
-        scheduler.setTaskExecutor(quartzExecutor);
+        // Use the normal Domibus task executor for threads running scheduled job code.
+        // Quartz's own long-lived infrastructure threads manage scheduling; they use the long-running executor through DomibusQuartzThreadExecutor, configured below.
+        scheduler.setTaskExecutor(domibusTaskExecutor);
         scheduler.setAutoStartup(false);
         scheduler.setApplicationContext(applicationContext);
         scheduler.setWaitForJobsToCompleteOnShutdown(true);

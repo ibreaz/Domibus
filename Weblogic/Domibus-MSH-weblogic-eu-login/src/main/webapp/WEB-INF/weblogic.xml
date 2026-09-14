@@ -51,5 +51,13 @@
         </prefer-application-resources>
         <allow-all-roles>true</allow-all-roles>
     </container-descriptor>
-    <wl-dispatch-policy>MshWorkManager</wl-dispatch-policy>
+    <wl-dispatch-policy>DomibusWorkManager</wl-dispatch-policy>
+    <servlet-descriptor>
+        <servlet-name>dispatcher</servlet-name>
+        <dispatch-policy>UiRestWorkManager</dispatch-policy>
+    </servlet-descriptor>
+    <servlet-descriptor>
+        <servlet-name>CXF</servlet-name>
+        <dispatch-policy>CxfServletWorkManager</dispatch-policy>
+    </servlet-descriptor>
 </weblogic-web-app>

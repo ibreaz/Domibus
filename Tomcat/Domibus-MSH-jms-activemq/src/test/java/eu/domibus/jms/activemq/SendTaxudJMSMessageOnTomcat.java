@@ -3,6 +3,7 @@ package eu.domibus.jms.activemq;
 import jakarta.jms.*;
 import org.apache.activemq.ActiveMQConnectionFactory;
 
+import java.util.Base64;
 import java.util.UUID;
 
 public class SendTaxudJMSMessageOnTomcat {
@@ -84,7 +85,7 @@ public class SendTaxudJMSMessageOnTomcat {
         messageMap.setStringProperty("payload_1_mimeType", "text/xml");
         messageMap.setStringProperty("payload_1_description", "message");
         String pay1 = "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPGhlbGxvPndvcmxkPC9oZWxsbz4=";
-        byte[] payload = pay1.getBytes();
+        byte[] payload = Base64.getDecoder().decode(pay1);
         messageMap.setBytes("payload_1", payload);
 
         return messageMap;
@@ -118,7 +119,7 @@ public class SendTaxudJMSMessageOnTomcat {
         messageMap.setStringProperty("payload_1_mimeType", "text/xml");
         messageMap.setStringProperty("payload_1_description", "message");
         String pay1 = "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPGhlbGxvPndvcmxkPC9oZWxsbz4=";
-        byte[] payload = pay1.getBytes();
+        byte[] payload = Base64.getDecoder().decode(pay1);
         messageMap.setBytes("payload_1", payload);
 
         return messageMap;

@@ -84,10 +84,10 @@ public class ComposablePropertyMetadataResolver {
             }
         }
 
-        LOG.debug("Collected matching templates [{}] for property [{}].", matchingTemplates, propertyName);
+        LOG.trace("Collected matching templates [{}] for property [{}].", matchingTemplates, propertyName);
 
         if (matchingTemplates.isEmpty()) {
-            LOG.debug("Returning empty matching template for property [{}].", propertyName);
+            LOG.trace("Returning empty matching template for property [{}].", propertyName);
             return Optional.empty();
         }
 
@@ -112,7 +112,7 @@ public class ComposablePropertyMetadataResolver {
             }
         }
 
-        LOG.debug("Returning best matching template [{}] for property [{}].", bestMatch, propertyName);
+        LOG.trace("Returning best matching template [{}] for property [{}].", bestMatch, propertyName);
         return Optional.of(bestMatch);
     }
 
@@ -142,7 +142,7 @@ public class ComposablePropertyMetadataResolver {
             literalSegments++;
         }
 
-        LOG.debug("Returning [{}] from getTemplateSpecificity for property [{}] and template [{}].", literalSegments, propertyName, propertyTemplate);
+        LOG.trace("Returning [{}] from getTemplateSpecificity for property [{}] and template [{}].", literalSegments, propertyName, propertyTemplate);
         return literalSegments;
     }
 
@@ -171,7 +171,7 @@ public class ComposablePropertyMetadataResolver {
 
         regex.append(Pattern.quote(propertyTemplate.substring(lastIndex)));
         String resolvedRegex = regex.toString();
-        LOG.debug("Compiling composable child regex [{}] for property template [{}].", resolvedRegex, propertyTemplate);
+        LOG.trace("Compiling composable child regex [{}] for property template [{}].", resolvedRegex, propertyTemplate);
         return Pattern.compile(resolvedRegex);
     }
 }

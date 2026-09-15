@@ -221,10 +221,10 @@ public class ComposablePropertyHelper {
         }
 
         if (parentKind.usesTemplatePrototypeLookup()) {
-            LOG.debug("Taking TEMPLATE_KEYED_CHILDREN branch while resolving child prototype for property [{}] under parent [{}].",
+            LOG.trace("Taking TEMPLATE_KEYED_CHILDREN branch while resolving child prototype for property [{}] under parent [{}].",
                     propertyName, parentMetadata.getName());
             DomibusPropertyMetadata resolvedPrototype = findMatchingComposableChildPrototype(map, parentMetadata, propertyName);
-            LOG.debug("Resolved template-based child prototype for property [{}] under parent [{}]: [{}].",
+            LOG.trace("Resolved template-based child prototype for property [{}] under parent [{}]: [{}].",
                     propertyName, parentMetadata.getName(), resolvedPrototype == null ? null : resolvedPrototype.getQualifiedName());
             return resolvedPrototype;
         }
@@ -400,7 +400,7 @@ public class ComposablePropertyHelper {
 
         String propertyName = parentMetadata.getName() + NAME_SEPARATOR + nestedProperty;
         if (allPropertyMetadataMap.containsKey(propertyName)) {
-            LOG.debug("Skipping runtime child materialization for property [{}] because it is already present in the metadata map.", propertyName);
+            LOG.trace("Skipping runtime child materialization for property [{}] because it is already present in the metadata map.", propertyName);
             return;
         }
 
@@ -415,7 +415,7 @@ public class ComposablePropertyHelper {
         if (isInternalPropertyMetadata.test(parentMetadata)) {
             internalPropertyMetadataMap.put(propertyName, materializedChildProperty);
         }
-        LOG.debug("Materialized runtime child property [{}] from prototype [{}].",
+        LOG.trace("Materialized runtime child property [{}] from prototype [{}].",
                 propertyName, materializedChildProperty.getQualifiedName());
     }
 
@@ -567,7 +567,7 @@ public class ComposablePropertyHelper {
         for (Map.Entry<String, DomibusPropertyMetadata> entry : new ArrayList<>(map.entrySet())) {
             DomibusPropertyMetadata propertyMetadata = entry.getValue();
             if (propertyMetadata == null || propertyMetadata.getParent() != null) {
-                LOG.debug("Skipping composable child metadata normalization for property [{}] because metadata is [{}] and parent is [{}].",
+                LOG.trace("Skipping composable child metadata normalization for property [{}] because metadata is [{}] and parent is [{}].",
                         entry.getKey(), propertyMetadata == null ? "null" : propertyMetadata.getQualifiedName(),
                         propertyMetadata == null || propertyMetadata.getParent() == null ? null : propertyMetadata.getParent().getName());
                 continue;
@@ -575,14 +575,14 @@ public class ComposablePropertyHelper {
 
             DomibusPropertyMetadata parentMetadata = getComposablePropertyMetadata(map, entry.getKey());
             if (parentMetadata == null) {
-                LOG.debug("Skipping composable child metadata normalization for property [{}] because no composable parent metadata was found.",
+                LOG.trace("Skipping composable child metadata normalization for property [{}] because no composable parent metadata was found.",
                         entry.getKey());
                 continue;
             }
 
             String declaredChildName = getDeclaredChildNameForNormalization(parentMetadata, entry.getKey());
             if (declaredChildName == null) {
-                LOG.debug("Skipping composable child metadata normalization for property [{}] under parent [{}] because declared child name could not be derived.",
+                LOG.trace("Skipping composable child metadata normalization for property [{}] under parent [{}] because declared child name could not be derived.",
                         entry.getKey(), parentMetadata.getName());
                 continue;
             }

@@ -34,19 +34,23 @@ import eu.domibus.plugin.ws.generated.StatusFault;
 import eu.domibus.plugin.ws.generated.SubmitMessageFault;
 import eu.domibus.plugin.ws.generated.WebServicePluginInterface;
 import eu.domibus.plugin.ws.generated.body.*;
+import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.From;
 import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.MessageInfo;
 import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.Messaging;
 import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.ObjectFactory;
 import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.PartInfo;
 import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.PartProperties;
+import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.PartyInfo;
 import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.PayloadInfo;
 import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.Property;
+import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.To;
 import eu.domibus.plugin.ws.generated.header.common.model.org.oasis_open.docs.ebxml_msg.ebms.v3_0.ns.core._200704.UserMessage;
 import eu.domibus.plugin.ws.message.WSMessageLogEntity;
 import eu.domibus.plugin.ws.message.WSMessageLogService;
 import eu.domibus.plugin.ws.property.WSPluginPropertyManager;
 import eu.domibus.telemetry.SpanAttributes;
 import eu.domibus.telemetry.SpanNames;
+import eu.domibus.telemetry.Spans;
 import io.opentelemetry.api.GlobalOpenTelemetry;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.metrics.LongCounter;
@@ -205,6 +209,7 @@ public class WebServiceImpl implements WebServicePluginInterface {
                 ebMSHeaderInfo.getUserMessage().getMessageInfo().setMessageId(trimmedMessageId);
                 exampleSpan.setAttribute(SpanAttributes.MESSAGE_ID, trimmedMessageId);
             }
+            stampParties(exampleSpan, ebMSHeaderInfo);
 
             MessageSubmitResult messageSubmitResult = null;
             try {
@@ -238,6 +243,28 @@ public class WebServiceImpl implements WebServicePluginInterface {
             throw new WSPluginException(MESSAGE_NOT_FOUND_ID + messageId + "]");
         }
         return userMessage;
+    }
+
+    private void stampParties(Span span, Messaging ebMSHeaderInfo) {
+        PartyInfo partyInfo = ebMSHeaderInfo.getUserMessage().getPartyInfo();
+        if (partyInfo == null) {
+            return;
+        }
+        Spans.stampParties(span, getPartyIdValue(partyInfo.getFrom()), getPartyIdValue(partyInfo.getTo()));
+    }
+
+    private String getPartyIdValue(From from) {
+        if (from == null || from.getPartyId() == null) {
+            return null;
+        }
+        return from.getPartyId().getValue();
+    }
+
+    private String getPartyIdValue(To to) {
+        if (to == null || to.getPartyId() == null) {
+            return null;
+        }
+        return to.getPartyId().getValue();
     }
 
     private void addPartInfos(SubmitRequest submitRequest, Messaging ebMSHeaderInfo) throws SubmitMessageFault {

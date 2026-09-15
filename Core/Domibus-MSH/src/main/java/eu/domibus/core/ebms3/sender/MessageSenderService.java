@@ -6,6 +6,7 @@ import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.telemetry.SpanAttributes;
 import eu.domibus.telemetry.SpanNames;
+import eu.domibus.telemetry.Spans;
 import eu.domibus.core.message.TestMessageValidator;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageDefaultService;
@@ -103,8 +104,7 @@ public class MessageSenderService {
 
             LOG.businessInfo(testMessage ? DomibusMessageCode.BUS_TEST_MESSAGE_SEND_INITIATION : DomibusMessageCode.BUS_MESSAGE_SEND_INITIATION,
                     userMessage.getPartyInfo().getFromParty(), userMessage.getPartyInfo().getToParty());
-            exampleSpan.setAttribute(SpanAttributes.TO_PARTY, userMessage.getPartyInfo().getToParty());
-            exampleSpan.setAttribute(SpanAttributes.FROM_PARTY, userMessage.getPartyInfo().getFromParty());
+            Spans.stampParties(exampleSpan, userMessage.getPartyInfo().getFromParty(), userMessage.getPartyInfo().getToParty());
             exampleSpan.setAttribute(SpanAttributes.ROLE, userMessage.getMshRole().getRole().name());
 
             messageSender.sendMessage(userMessage, userMessageLog);

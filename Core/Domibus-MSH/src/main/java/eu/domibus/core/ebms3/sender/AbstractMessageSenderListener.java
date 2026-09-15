@@ -118,6 +118,7 @@ public abstract class AbstractMessageSenderListener implements MessageListener {
             exampleSpan.recordException(t);
             throw t;
         } finally {
+            Spans.stampContext(exampleSpan);
             exampleSpan.end();
         }
     }

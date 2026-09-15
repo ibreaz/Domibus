@@ -27,20 +27,14 @@ public class SpanAttributes {
     /** MSH role recorded on the message (RECEIVING/SENDING). */
     public static final String MESSAGE_ROLE = "message.role";
 
-    /** Originating party id of the message. */
+    /** Sending party id of the user message (PartyInfo/From/PartyId). */
     public static final String MESSAGE_FROM = "message.from";
 
-    /** Destination party id of the message. */
+    /** Receiving party id of the user message (PartyInfo/To/PartyId). */
     public static final String MESSAGE_TO = "message.to";
 
     /** Domain code the message belongs to. */
     public static final String DOMAIN_CODE = "domain.code";
-
-    /** Receiving party of the user message. */
-    public static final String TO_PARTY = "toParty";
-
-    /** Sending party of the user message. */
-    public static final String FROM_PARTY = "fromParty";
 
     /** MSH role of the sender. */
     public static final String ROLE = "role";

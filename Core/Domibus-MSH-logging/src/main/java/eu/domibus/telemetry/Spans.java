@@ -34,6 +34,15 @@ public final class Spans {
     public static void stampContext(Span span) {
         setIfNotBlank(span, SpanAttributes.MESSAGE_ID, getMDC(DomibusLogger.MDC_MESSAGE_ID));
         setIfNotBlank(span, SpanAttributes.DOMAIN_CODE, getMDC(DomibusLogger.MDC_DOMAIN));
+        stampParties(span, getMDC(DomibusLogger.MDC_FROM), getMDC(DomibusLogger.MDC_TO));
+    }
+
+    /**
+     * Records the sending and receiving party ids of the user message on the span.
+     */
+    public static void stampParties(Span span, String fromParty, String toParty) {
+        setIfNotBlank(span, SpanAttributes.MESSAGE_FROM, fromParty);
+        setIfNotBlank(span, SpanAttributes.MESSAGE_TO, toParty);
     }
 
     private static String getMDC(String key) {

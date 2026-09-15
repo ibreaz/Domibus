@@ -148,6 +148,7 @@ public class JMSPluginImpl extends AbstractBackendConnector<MapMessage, MapMessa
                 Spans.setIfNotBlank(transaction, SpanAttributes.MESSAGE_ID, messageID);
                 Spans.setIfNotBlank(transaction, SpanAttributes.CONVERSATION_ID, conversationId);
                 Spans.setIfNotBlank(transaction, SpanAttributes.JMS_CORRELATION_ID, jmsCorrelationID);
+                Spans.stampParties(transaction, map.getStringProperty(FROM_PARTY_ID), map.getStringProperty(TO_PARTY_ID));
 
                 QueueContext queueContext = jmsMessageTransformer.getQueueContext(messageID, null, map);
                 LOG.debug("Extracted queue context [{}]", queueContext);

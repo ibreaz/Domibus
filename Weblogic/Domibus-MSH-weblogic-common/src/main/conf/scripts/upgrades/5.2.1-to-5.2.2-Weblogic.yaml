@@ -1,0 +1,36 @@
+# Domibus 5.2.1 to 5.2.2: add Work Managers for UI/REST and CXF servlet processing.
+# Apply with the WebLogic Deploy Tooling Update Domain Tool before deploying
+# the Domibus 5.2.2 WAR. This model supports both single servers and clusters.
+# Supply Target in the WDT variables file: the server or cluster hosting Domibus,
+# using the same target as the existing DomibusWorkManager and MshWorkManager.
+# Configures UiRestWorkManager, CxfServletWorkManager and their constraints/request class.
+# Existing DomibusWorkManager, MshWorkManager and QuartzWorkManager settings are preserved.
+# Reapplying this model sets these resources back to the values specified below.
+resources:
+  SelfTuning:
+    FairShareRequestClass:
+      UiRestFairShareRequestClass:
+        Target: '@@PROP:Target@@'
+        FairShare: 100
+    MinThreadsConstraint:
+      UiRestMinThreadsConstraint:
+        Count: 2
+        Target: '@@PROP:Target@@'
+    MaxThreadsConstraint:
+      # CXF request threads wait for MSH invocations; never reuse MshMaxThreadsConstraint.
+      CxfServletMaxThreadsConstraint:
+        # Initial value to tune alongside MSH concurrency and server capacity.
+        Count: 30
+        Target: '@@PROP:Target@@'
+      UiRestMaxThreadsConstraint:
+        Count: 10
+        Target: '@@PROP:Target@@'
+    WorkManager:
+      CxfServletWorkManager:
+        MaxThreadsConstraint: CxfServletMaxThreadsConstraint
+        Target: '@@PROP:Target@@'
+      UiRestWorkManager:
+        FairShareRequestClass: UiRestFairShareRequestClass
+        MinThreadsConstraint: UiRestMinThreadsConstraint
+        MaxThreadsConstraint: UiRestMaxThreadsConstraint
+        Target: '@@PROP:Target@@'

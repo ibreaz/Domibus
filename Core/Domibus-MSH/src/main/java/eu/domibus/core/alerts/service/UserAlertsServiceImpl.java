@@ -5,6 +5,7 @@ import eu.domibus.api.user.UserBase;
 import eu.domibus.api.user.UserEntityBase;
 import eu.domibus.core.alerts.configuration.account.AccountDisabledModuleConfiguration;
 import eu.domibus.core.alerts.configuration.common.AlertConfigurationService;
+import eu.domibus.core.alerts.configuration.common.AlertModuleConfiguration;
 import eu.domibus.core.alerts.configuration.generic.RepetitiveAlertConfiguration;
 import eu.domibus.core.alerts.model.common.EventType;
 import eu.domibus.core.alerts.model.service.EventProperties;
@@ -122,11 +123,12 @@ public abstract class UserAlertsServiceImpl implements UserAlertsService {
     }
 
     private void triggerExpirationEvents(boolean usersWithDefaultPassword, boolean imminent, EventType eventType, BooleanSupplier shouldStop) {
-        RepetitiveAlertConfiguration alertConfiguration = (RepetitiveAlertConfiguration) alertConfigurationService.getConfiguration(eventType.geDefaultAlertType());
-        if (!alertConfiguration.isActive()) {
+        AlertModuleConfiguration configuration = alertConfigurationService.getConfiguration(eventType.geDefaultAlertType());
+        if (!configuration.isActive()) {
             LOG.debug("[{}] alert module is not enabled.", eventType);
             return;
         }
+        RepetitiveAlertConfiguration alertConfiguration = (RepetitiveAlertConfiguration) configuration;
 
         String expirationProperty = usersWithDefaultPassword ? getMaximumDefaultPasswordAgeProperty() : getMaximumPasswordAgeProperty();
         int maxPasswordAgeInDays = domibusPropertyProvider.getIntegerProperty(expirationProperty);

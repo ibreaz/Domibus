@@ -1,7 +1,10 @@
 package eu.domibus.core.alerts.configuration.common;
 
 import eu.domibus.api.property.DomibusPropertyProvider;
-import eu.domibus.core.alerts.configuration.generic.*;
+import eu.domibus.core.alerts.configuration.generic.DefaultAlertConfigurationChangeListener;
+import eu.domibus.core.alerts.configuration.generic.DefaultAlertConfigurationManager;
+import eu.domibus.core.alerts.configuration.generic.DefaultFrequencyAlertConfigurationManager;
+import eu.domibus.core.alerts.configuration.generic.DefaultRepetitiveAlertConfigurationManager;
 import eu.domibus.core.alerts.configuration.global.CommonConfiguration;
 import eu.domibus.core.alerts.configuration.global.CommonConfigurationManager;
 import eu.domibus.core.alerts.model.common.AlertCategory;
@@ -13,9 +16,8 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Service;
 
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.Map;
-import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_INSTANCE_NAME;
 
@@ -30,7 +32,7 @@ public class AlertConfigurationServiceImpl implements AlertConfigurationService 
 
     public static final String DOMIBUS_ALERT_SUPER_INSTANCE_NAME_SUBJECT = DOMIBUS_INSTANCE_NAME;
 
-    protected Map<AlertType, AlertConfigurationManager> alertConfigurationManagers = new HashMap<>();
+    protected Map<AlertType, AlertConfigurationManager> alertConfigurationManagers = new ConcurrentHashMap<>();
 
     protected final DomibusPropertyProvider domibusPropertyProvider;
 
@@ -52,7 +54,6 @@ public class AlertConfigurationServiceImpl implements AlertConfigurationService 
         commonConfigurationManager.reset();
         Arrays.stream(AlertType.values())
                 .map(this::getConfigurationManager)
-                .filter(Objects::nonNull)
                 .forEach(AlertConfigurationManager::reset);
     }
 
@@ -69,18 +70,25 @@ public class AlertConfigurationServiceImpl implements AlertConfigurationService 
     @Override
     public AlertModuleConfiguration getConfiguration(AlertType alertType) {
         AlertConfigurationManager configurationManager = getConfigurationManager(alertType);
-        return configurationManager.getConfiguration();
+        AlertModuleConfiguration configuration = configurationManager.getConfiguration();
+        return configuration != null ? configuration : new AlertModuleConfigurationBase(alertType);
     }
 
     @Override
     public AlertConfigurationManager getConfigurationManager(AlertType alertType) {
         if (!alertConfigurationManagers.containsKey(alertType)) {
-            AlertConfigurationManager configurationManager = createConfigurationManager(alertType);
-            if (configurationManager == null) {
-                return null;
+            synchronized (alertConfigurationManagers) {
+                if (!alertConfigurationManagers.containsKey(alertType)) {
+                    AlertConfigurationManager configurationManager = createConfigurationManager(alertType);
+                    if (configurationManager == null) {
+                        LOG.debug("No alert configuration manager found for alert type [{}]; using empty configuration manager.", alertType);
+                        configurationManager = applicationContext.getBean(EmptyAlertConfigurationManager.class, alertType);
+                    } else {
+                        applicationContext.getBean(DefaultAlertConfigurationChangeListener.class, alertType, this);
+                    }
+                    alertConfigurationManagers.put(alertType, configurationManager);
+                }
             }
-            applicationContext.getBean(DefaultAlertConfigurationChangeListener.class, alertType, this);
-            alertConfigurationManagers.put(alertType, configurationManager);
         }
         return alertConfigurationManagers.get(alertType);
     }

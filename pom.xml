@@ -53,10 +53,12 @@
         <mail.version>1.6.2</mail.version>
         <jaxb-api.version>2.3.1</jaxb-api.version>
         <jaxb-impl.version>2.3.8</jaxb-impl.version>
+        <jaxb-runtime.version>2.3.9</jaxb-runtime.version>
         <dom4j.version>2.1.4</dom4j.version>
         <tika.version>2.7.0</tika.version>
         <peppol.version>2.4.0</peppol.version>
         <dynamic.discovery.client.version>2.4.3</dynamic.discovery.client.version>
+        <dnsjava.version>3.6.3</dnsjava.version>
         <javax.validation.version>2.0.1.Final</javax.validation.version>
         <javax.ws.rs-api.version>2.1.1</javax.ws.rs-api.version>
         <jaxws-rt.version>2.3.6</jaxws-rt.version>
@@ -929,6 +931,11 @@
                 <version>${jaxb-impl.version}</version>
             </dependency>
             <dependency>
+                <groupId>org.glassfish.jaxb</groupId>
+                <artifactId>jaxb-runtime</artifactId>
+                <version>${jaxb-runtime.version}</version>
+            </dependency>
+            <dependency>
                 <groupId>javax.xml.soap</groupId>
                 <artifactId>javax.xml.soap-api</artifactId>
                 <version>${javax.xml.soap-api.version}</version>
@@ -941,6 +948,12 @@
                 <groupId>eu.europa.ec.dynamic-discovery</groupId>
                 <artifactId>dynamic-discovery-client</artifactId>
                 <version>${dynamic.discovery.client.version}</version>
+            </dependency>
+            <!-- Pin transitive dependency of dynamic-discovery-client so its version is controlled by Domibus, not the client jar -->
+            <dependency>
+                <groupId>dnsjava</groupId>
+                <artifactId>dnsjava</artifactId>
+                <version>${dnsjava.version}</version>
             </dependency>
             <!-- End eDelivery SMP profile -->
 

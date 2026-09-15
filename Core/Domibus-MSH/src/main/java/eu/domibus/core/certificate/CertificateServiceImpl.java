@@ -852,11 +852,10 @@ public class CertificateServiceImpl implements CertificateService {
     protected void sendCertificateExpiredAlerts(BooleanSupplier shouldStop) {
         AlertModuleConfiguration alertConfiguration = alertConfigurationService.getConfiguration(AlertType.CERT_EXPIRED);
         if (!alertConfiguration.isActive()) {
-            LOG.info("Certificate Expired Module is not active; returning.");
+            LOG.info("Certificate Expired Module is not active; skipping check.");
             return;
         }
         RepetitiveAlertConfiguration configuration = (RepetitiveAlertConfiguration) alertConfiguration;
-        final boolean activeModule = configuration.isActive();
         final Integer revokedDuration = configuration.getDelay();
         final Integer revokedFrequency = configuration.getFrequency();
         Date endNotification = Date.from(ZonedDateTime.now(ZoneOffset.UTC).minusDays(revokedDuration).toInstant());
@@ -895,11 +894,10 @@ public class CertificateServiceImpl implements CertificateService {
     protected void sendCertificateImminentExpirationAlerts(BooleanSupplier shouldStop) {
         AlertModuleConfiguration alertConfiguration = alertConfigurationService.getConfiguration(AlertType.CERT_IMMINENT_EXPIRATION);
         if (BooleanUtils.isNotTrue(alertConfiguration.isActive())) {
-            LOG.info("Imminent Expiration Certificate Module is not active; returning.");
+            LOG.info("Imminent Expiration Certificate Module is not active; skipping check.");
             return;
         }
         RepetitiveAlertConfiguration configuration = (RepetitiveAlertConfiguration) alertConfiguration;
-        final Boolean activeModule = configuration.isActive();
         final Integer imminentExpirationDelay = configuration.getDelay();
         final Integer imminentExpirationFrequency = configuration.getFrequency();
 

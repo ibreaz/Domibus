@@ -14,6 +14,7 @@ import eu.domibus.api.property.encryption.PasswordDecryptionService;
 import eu.domibus.api.security.StoreEntry;
 import eu.domibus.api.util.DomibusStringUtil;
 import eu.domibus.core.alerts.configuration.common.AlertConfigurationService;
+import eu.domibus.core.alerts.configuration.common.AlertModuleConfiguration;
 import eu.domibus.core.alerts.configuration.generic.RepetitiveAlertConfiguration;
 import eu.domibus.core.alerts.model.common.AlertType;
 import eu.domibus.core.alerts.service.EventService;
@@ -849,13 +850,12 @@ public class CertificateServiceImpl implements CertificateService {
     }
 
     protected void sendCertificateExpiredAlerts(BooleanSupplier shouldStop) {
-        RepetitiveAlertConfiguration configuration = (RepetitiveAlertConfiguration) alertConfigurationService.getConfiguration(AlertType.CERT_EXPIRED);
-        final boolean activeModule = configuration.isActive();
-        LOG.debug("Certificate expired alert module activated:[{}]", activeModule);
-        if (!activeModule) {
-            LOG.info("Certificate Expired Module is not active; returning.");
+        AlertModuleConfiguration alertConfiguration = alertConfigurationService.getConfiguration(AlertType.CERT_EXPIRED);
+        if (!alertConfiguration.isActive()) {
+            LOG.info("Certificate Expired Module is not active; skipping check.");
             return;
         }
+        RepetitiveAlertConfiguration configuration = (RepetitiveAlertConfiguration) alertConfiguration;
         final Integer revokedDuration = configuration.getDelay();
         final Integer revokedFrequency = configuration.getFrequency();
         Date endNotification = Date.from(ZonedDateTime.now(ZoneOffset.UTC).minusDays(revokedDuration).toInstant());
@@ -892,13 +892,12 @@ public class CertificateServiceImpl implements CertificateService {
      * @param shouldStop if returns true, stop the loop
      */
     protected void sendCertificateImminentExpirationAlerts(BooleanSupplier shouldStop) {
-        RepetitiveAlertConfiguration configuration = (RepetitiveAlertConfiguration) alertConfigurationService.getConfiguration(AlertType.CERT_IMMINENT_EXPIRATION);
-        final Boolean activeModule = configuration.isActive();
-        LOG.debug("Certificate Imminent expiration alert module activated:[{}]", activeModule);
-        if (BooleanUtils.isNotTrue(activeModule)) {
-            LOG.info("Imminent Expiration Certificate Module is not active; returning.");
+        AlertModuleConfiguration alertConfiguration = alertConfigurationService.getConfiguration(AlertType.CERT_IMMINENT_EXPIRATION);
+        if (BooleanUtils.isNotTrue(alertConfiguration.isActive())) {
+            LOG.info("Imminent Expiration Certificate Module is not active; skipping check.");
             return;
         }
+        RepetitiveAlertConfiguration configuration = (RepetitiveAlertConfiguration) alertConfiguration;
         final Integer imminentExpirationDelay = configuration.getDelay();
         final Integer imminentExpirationFrequency = configuration.getFrequency();
 

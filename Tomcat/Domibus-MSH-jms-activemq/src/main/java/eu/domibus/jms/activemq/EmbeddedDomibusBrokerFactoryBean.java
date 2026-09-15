@@ -79,6 +79,7 @@ public class EmbeddedDomibusBrokerFactoryBean extends BrokerFactoryBean {
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+            LOGGER.warn("Embedded ActiveMQ broker [{}] startup monitor was interrupted", broker.getBrokerName(), e);
         } catch (Exception e) {
             LOGGER.error("Could not stop failed embedded ActiveMQ broker [{}]", broker.getBrokerName(), e);
         }

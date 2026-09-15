@@ -6,7 +6,17 @@ import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
 /**
- * Empty alert configuration manager used as a Null Object for alerts without a dedicated manager or configuration
+ * Null Object implementation of {@link AlertConfigurationManager} for alert types that do not define
+ * a custom configuration manager class or core configuration properties (e.g. {@link AlertType#PLUGIN},
+ * where alert parameters like level and active status are provided dynamically on the event itself).
+ * <p>
+ * Unlike {@link eu.domibus.core.alerts.configuration.generic.DefaultAlertConfigurationManager}, which reads
+ * {@code <prefix>.active} and {@code <prefix>.level} properties, this manager always yields an inactive,
+ * empty configuration to safely prevent {@link NullPointerException}s without requiring property definitions.
+ * <p>
+ * This also acts as a forward-looking safeguard: if a new alert type is introduced in the future without a
+ * dedicated manager or configuration property, callers will safely receive an inactive configuration rather
+ * than throwing an NPE.
  *
  * @author Ion Perpegel
  * @since 5.2.2

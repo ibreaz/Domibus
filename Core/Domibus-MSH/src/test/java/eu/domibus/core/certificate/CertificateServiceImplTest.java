@@ -27,10 +27,7 @@ import org.apache.commons.codec.binary.Base64;
 import org.apache.commons.io.FileUtils;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentMatchers;
-import org.mockito.InOrder;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
+import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -304,7 +301,7 @@ public class CertificateServiceImplTest {
         final List<StoreEntry> trustStoreEntries = certificateService.getStoreEntries(trustStore);
         assertEquals(2, trustStoreEntries.size());
 
-        StoreEntry trustStoreEntry = trustStoreEntries.get(0);
+        StoreEntry trustStoreEntry = trustStoreEntries.getFirst();
         assertEquals("blue_gw", trustStoreEntry.getName());
         assertEquals("C=BE,O=eDelivery,CN=blue_gw", trustStoreEntry.getSubject());
         assertEquals("C=BE,O=eDelivery,CN=blue_gw", trustStoreEntry.getIssuer());
@@ -394,7 +391,7 @@ public class CertificateServiceImplTest {
         doReturn(keyStoreCertificates).when(spyService).extractCertificateFromKeyStore(keyStore);
 
         List<Certificate> certificates = spyService.groupAllKeystoreCertificates(trustStore, keyStore);
-        assertEquals(CertificateType.PUBLIC, certificates.get(0).getCertificateType());
+        assertEquals(CertificateType.PUBLIC, certificates.getFirst().getCertificateType());
         assertEquals(CertificateType.PRIVATE, certificates.get(1).getCertificateType());
         verify(domibusPropertyProvider, times(2)).getIntegerProperty(CertificateServiceImpl.REVOCATION_TRIGGER_OFFSET_PROPERTY);
 
@@ -447,8 +444,8 @@ public class CertificateServiceImplTest {
 
         List<Certificate> certificates = certificateService.extractCertificateFromKeyStore(keyStore);
         assertEquals(1, certificates.size());
-        assertEquals(certificates.get(0).getNotBefore(), notBefore);
-        assertEquals(certificates.get(0).getNotAfter(), notAfter);
+        assertEquals(certificates.getFirst().getNotBefore(), notBefore);
+        assertEquals(certificates.getFirst().getNotAfter(), notAfter);
     }
 
     @Test
@@ -478,7 +475,7 @@ public class CertificateServiceImplTest {
         certificateService.sendCertificateImminentExpirationAlerts(() -> false);
 
         InOrder inOrder = inOrder(certificateDao, eventService);
-        inOrder.verify(certificateDao).saveOrUpdate(certificates.get(0));
+        inOrder.verify(certificateDao).saveOrUpdate(certificates.getFirst());
         inOrder.verify(eventService).enqueueImminentCertificateExpirationEvent(alias, notAfter);
     }
 
@@ -508,7 +505,7 @@ public class CertificateServiceImplTest {
         certificateService.sendCertificateExpiredAlerts(() -> false);
 
         InOrder inOrder = inOrder(certificateDao, eventService);
-        inOrder.verify(certificateDao).saveOrUpdate(certificates.get(0));
+        inOrder.verify(certificateDao).saveOrUpdate(certificates.getFirst());
         inOrder.verify(eventService).enqueueCertificateExpiredEvent(alias, notAfter);
     }
 
@@ -891,7 +888,7 @@ public class CertificateServiceImplTest {
         List<String> list = certificateService.getCertificatePolicyIdentifiers(certificate);
 
         assertEquals(2, list.size());
-        assertEquals(id1, list.get(0));
+        assertEquals(id1, list.getFirst());
         assertEquals(id2, list.get(1));
     }
 

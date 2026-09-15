@@ -38,6 +38,7 @@ import eu.europa.esig.dss.tsl.sync.TrustedListCertificateSourceSynchronizer;
 import org.apache.commons.io.FileUtils;
 import org.junit.Assert;
 import org.junit.Before;
+import org.junit.Ignore;
 import org.junit.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -88,6 +89,12 @@ public class TrustedListLoadTest {
         certificateSource = getKeyStoreCertificateSource();
     }
 
+    //TODO: Future check that a new DSS library is released that supports xades:SigningCertificateV2 which is used now bylive EU LOTL
+    // The live EU LOTL is now signed with xades:SigningCertificateV2, which DSS's TSL/LOTL
+    // validation schema (XAdESUtils -> XAdES.xsd, ETSI TS 101 903 v1.2.2) rejects. Verified this
+    // schema is unchanged across DSS 5.11 through 6.3 and current esig/dss master, so it's an
+    // upstream DSS limitation, not something a dependency version bump fixes.
+    @Ignore("DSS TSL validation schema does not support xades:SigningCertificateV2 used by the live EU LOTL")
     @Test
     public void testTrustedListLoadTest() throws IOException {
         LOTLSource lotlSource = new LOTLSource();

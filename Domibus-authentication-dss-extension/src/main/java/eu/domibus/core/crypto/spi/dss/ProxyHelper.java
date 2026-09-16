@@ -78,7 +78,7 @@ public class ProxyHelper {
         httpsProperties.setHost(host);
         httpsProperties.setPort(port);
         httpsProperties.setUser(user);
-        httpsProperties.setPassword(password);
+        httpsProperties.setPassword(password != null ? password.toCharArray() : null);
         if (StringUtils.isEmpty(excludedHosts)) {
             return httpsProperties;
         }

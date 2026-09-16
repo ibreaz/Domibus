@@ -13,6 +13,10 @@ import jakarta.persistence.*;
  */
 @Entity
 @Table(name = "TB_SJ_MESSAGE_FRAGMENT")
+@NamedQueries({
+        @NamedQuery(name = "MessageFragmentEntity.deleteByMessageIds", query = "delete from MessageFragmentEntity mf where mf.entityId in :IDS"),
+        @NamedQuery(name = "MessageFragmentEntity.deleteByGroupIds", query = "delete from MessageFragmentEntity mf where mf.group.entityId in :GROUP_IDS")
+})
 public class MessageFragmentEntity extends AbstractNoGeneratedPkEntity {
 
     @Column(name = "FRAGMENT_NUMBER")

@@ -4,6 +4,7 @@ import eu.domibus.api.model.*;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.common.JPAConstants;
 import eu.domibus.core.error.ErrorLogService;
+import eu.domibus.core.message.MessageFragmentDao;
 import eu.domibus.core.message.ReceiptDao;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageLogDefaultService;
@@ -13,6 +14,7 @@ import eu.domibus.core.message.nonrepudiation.SignalMessageRawEnvelopeDao;
 import eu.domibus.core.message.nonrepudiation.UserMessageRawEnvelopeDao;
 import eu.domibus.core.message.signal.SignalMessageDao;
 import eu.domibus.core.message.signal.SignalMessageLogDao;
+import eu.domibus.core.message.splitandjoin.MessageGroupDao;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -79,6 +81,12 @@ public class UserMessageDeletionService {
 
     @Autowired
     ReceiptDao receiptDao;
+
+    @Autowired
+    MessageFragmentDao messageFragmentDao;
+
+    @Autowired
+    MessageGroupDao messageGroupDao;
 
 
     @PersistenceContext(unitName = JPAConstants.PERSISTENCE_UNIT_NAME)
@@ -157,6 +165,20 @@ public class UserMessageDeletionService {
         logDeleted("Deleted [{}] deleteErrorLogsByMessageIdInError.", deleteResult);
         deleteResult = messageAcknowledgementDao.deleteMessageAcknowledgementsByMessageIds(ids);
         logDeleted("Deleted [{}] deleteMessageAcknowledgementsByMessageIds.", deleteResult);
+
+        List<Long> groupIds = messageGroupDao.findGroupIdsBySourceMessageIds(ids);
+        if (CollectionUtils.isNotEmpty(groupIds)) {
+            deleteResult = messageFragmentDao.deleteFragmentsByGroupIds(groupIds);
+            logDeleted("Deleted [{}] messageFragments by group ids.", deleteResult);
+        }
+        deleteResult = messageFragmentDao.deleteFragments(ids);
+        logDeleted("Deleted [{}] messageFragments by message ids.", deleteResult);
+        if (CollectionUtils.isNotEmpty(groupIds)) {
+            deleteResult = messageGroupDao.deleteGroups(groupIds);
+            logDeleted("Deleted [{}] messageGroups.", deleteResult);
+            deleteResult = messageGroupDao.deleteHeaders(groupIds);
+            logDeleted("Deleted [{}] messageHeaders.", deleteResult);
+        }
 
         deleteResult = userMessageDao.deleteMessages(ids);
         logDeleted("Deleted [{}] userMessages.", deleteResult);

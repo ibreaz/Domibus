@@ -203,10 +203,23 @@ public class CompressionService {
         validateDecompression(messageId, partInfo, mimeType);
     }
 
+    /**
+     * Validates that the compressed payload can be fully decompressed without errors.
+     * {@link DecompressionDataSource} is used to apply the appropriate decompressor for the MIME type.
+     * The stream is read in chunks without buffering the full uncompressed content into memory
+     * (avoiding ByteArrayOutputStream) to prevent {@link OutOfMemoryError} on large attachments.
+     *
+     * @param messageId the message identifier
+     * @param partInfo the payload part info to validate
+     * @param mimeType the MIME type of the payload
+     * @throws EbMS3Exception if decompression fails (EBMS:0303)
+     */
     public void validateDecompression(String messageId, PartInfo partInfo, String mimeType) throws EbMS3Exception {
         LOG.debug("Property [{}] is enabled, performing decompression validation for partInfo [{}].", DomibusPropertyMetadataManagerSPI.DOMIBUS_PAYLOAD_DECOMPRESSION_VALIDATION_ACTIVE, partInfo.getHref());
 
         long decompressedSize = 0;
+        // Stream through the decompressed content to validate stream integrity and compute decompressed size.
+        // We avoid writing bytes into a ByteArrayOutputStream to prevent excessive JVM heap allocation for large files.
         try (InputStream is = new DecompressionDataSource(partInfo.getPayloadDatahandler().getDataSource(), mimeType).getInputStream()) {
             byte[] buffer = new byte[4096];
             int len;

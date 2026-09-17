@@ -47,6 +47,7 @@ public class AttachmentCleanupService {
             // multiple stream reads during processing (e.g. decompression validation, payload persistence)
             // without CXF prematurely deleting the backing temporary file on stream closure.
             // Calling release() clears the hold flag so that closing the stream below finally deletes the temp file.
+            LOG.debug("Releasing hold on AttachmentDataSource for attachment [{}]", attachment.getContentId());
             ((AttachmentDataSource) ds).release();
         }
         InputStream is = ds.getInputStream();
@@ -84,6 +85,7 @@ public class AttachmentCleanupService {
             // multiple stream reads during processing (e.g. decompression validation, payload persistence)
             // without CXF prematurely deleting the backing temporary file on stream closure.
             // Calling release() clears the hold flag so that closing the stream below finally deletes the temp file.
+            LOG.debug("Releasing hold on AttachmentDataSource for attachment [{}]", attachment.getId());
             ((AttachmentDataSource) ds).release();
             InputStream is = ds.getInputStream();
             // close will delete resource(etc: temporary file) held by the input stream;

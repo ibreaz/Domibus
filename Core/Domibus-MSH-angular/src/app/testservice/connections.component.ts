@@ -68,7 +68,7 @@ export class ConnectionsComponent extends mix(BaseListComponent).with(ClientPage
     this.sender = await this.connectionsMonitorService.getSenderParty();
     let partyIds = this.sender.identifiers;
     partyIds.sort((id1, id2) => id1.partyId.localeCompare(id2.partyId));
-    this.setCurrentSenderPartyId(partyIds[0].partyId);
+    this.currentSenderPartyId = partyIds[0].partyId;
 
     this.loadServerData();
   }

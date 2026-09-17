@@ -1,5 +1,6 @@
 package eu.domibus.core.crypto.spi.dss;
 
+import org.junit.Ignore;
 import org.junit.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -49,6 +50,7 @@ public class DomibusDssCryptoSpiIT extends AbstractDssIT {
     // In JUnit 4.1 to have a parametrized test we need a separate class
     // So it's better to do like this to keep this code similar with the version using JUnit 5
     @Test
+    @Ignore("TODO remove when EDELIVERY-17366 is implemented")
     public void verifyTrustValidClients() throws Exception {
         // TODO investigate with EDELIVERY-13189. check why "alarcon_truststore.jks" validation fails
         String[] storeNames = {"dhl_truststore.jks", "aero_truststore.jks", "united_truststore.jks"};

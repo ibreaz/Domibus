@@ -79,7 +79,7 @@
         <hikaricp.version>4.0.3</hikaricp.version><!-- 5.0.0 is compatible with jdk11 only -->
         <wlthint3client.version>12.1.1</wlthint3client.version>
         <com.oracle.css.weblogic.security.wls_7.0.0.0.version>12.1.2-0-0</com.oracle.css.weblogic.security.wls_7.0.0.0.version>
-        <dss.version>5.11</dss.version>
+        <dss.version>5.13.1</dss.version>
         <tomcat-embed.version>9.0.86</tomcat-embed.version>
         <json-smart.version>2.4.6</json-smart.version>
         <!-- Added in order to fix CVE-2026-27727, please remove after the quartz library is updated and does not bring the vulnerable transitive demendency to mchange-commons-java versions < 0.4.0 -->

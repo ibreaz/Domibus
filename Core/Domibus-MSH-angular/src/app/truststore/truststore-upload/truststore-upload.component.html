@@ -23,13 +23,6 @@
           </span>
         </mat-form-field>
 
-        <mat-form-field class="password" *ngIf="data.showKeyPassword">
-          <mat-label>Private key password</mat-label>
-          <input matInput id="keyPassword_id" name="keyPassword" type="password"
-                 [formControl]="truststoreForm.controls['keyPassword']">
-          <mat-hint>Leave empty if the private keys are protected by the keystore password</mat-hint>
-        </mat-form-field>
-
         <div style="color: red; font-weight: bold; margin-top: 15px;">
            <mat-checkbox name="allowChangingDiskStoreProps" [formControl]="truststoreForm.controls['allowChangingDiskStoreProps']"
                          [matTooltip]="'Checking this will allow to change disk store properties like type and password, in case they are different!'">

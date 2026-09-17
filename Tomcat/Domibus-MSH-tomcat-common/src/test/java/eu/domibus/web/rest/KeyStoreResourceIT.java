@@ -81,7 +81,7 @@ public class KeyStoreResourceIT extends BaseResourceIT {
         byte[] content = Files.readAllBytes(path);
         MultipartFile multiPartFile = new MockMultipartFile(fileName, fileName, "octetstream", content);
 
-        storeResource.uploadKeystoreFile(multiPartFile, "test123", null, false);
+        storeResource.uploadKeystoreFile(multiPartFile, "test123", false);
 
         List<StoreEntryRO> newEntries = storeResource.listEntries().getStoreEntries();
 
@@ -124,7 +124,7 @@ public class KeyStoreResourceIT extends BaseResourceIT {
         MultipartFile multiPartFile = new MockMultipartFile(fileName, fileName, "octetstream", content);
 
         try {
-            storeResource.uploadKeystoreFile(multiPartFile, "test123", null, false);
+            storeResource.uploadKeystoreFile(multiPartFile, "test123", false);
             Assertions.fail("Expected exception was not raised!");
         } catch (RequestValidationException ex) {
             Assertions.assertTrue(ex.getMessage().contains("it was empty"));
@@ -136,7 +136,7 @@ public class KeyStoreResourceIT extends BaseResourceIT {
         byte[] content = new byte[]{1};
         MultipartFile multiPartFile = new BrokenMockMultipartFile("file.jks", content);
         try {
-            storeResource.uploadKeystoreFile(multiPartFile, "test123", null, false);
+            storeResource.uploadKeystoreFile(multiPartFile, "test123", false);
             Assertions.fail("Expected exception was not raised!");
         } catch (RequestValidationException ex) {
             Assertions.assertTrue(ex.getMessage().contains("could not read the content"));
@@ -155,7 +155,7 @@ public class KeyStoreResourceIT extends BaseResourceIT {
             byte[] content = Files.readAllBytes(path);
             MultipartFile multiPartFile = new MockMultipartFile(fileName, fileName, "octetstream", content);
 
-            storeResource.uploadKeystoreFile(multiPartFile, "test123", null, false);
+            storeResource.uploadKeystoreFile(multiPartFile, "test123", false);
             Assertions.fail("Expected exception was not raised!");
         } catch (RequestValidationException ex) {
             Assertions.assertTrue(ex.getMessage().contains("exceeds the maximum size limit"));
@@ -174,7 +174,7 @@ public class KeyStoreResourceIT extends BaseResourceIT {
         byte[] content = Files.readAllBytes(path);
         MultipartFile multiPartFile = new MockMultipartFile(fileName, fileName, "octetstream", content);
 
-        ValidationResponseRO response = storeResource.uploadKeystoreFile(multiPartFile, "test123", null, false);
+        ValidationResponseRO response = storeResource.uploadKeystoreFile(multiPartFile, "test123", false);
         Assertions.assertTrue(response.getMessage().contains("Some issues were detected"));
         Assertions.assertEquals(1, response.getIssues().size());
         Assertions.assertTrue(response.getIssues().getFirst().getMessage().contains("Alias [blue_gw] which is defined in the properties file does not exist in the [KEYSTORE]"));
@@ -201,7 +201,7 @@ public class KeyStoreResourceIT extends BaseResourceIT {
         byte[] content = Files.readAllBytes(path);
         MultipartFile multiPartFile = new MockMultipartFile(fileName, fileName, "octetstream", content);
 
-        ValidationResponseRO response = storeResource.uploadKeystoreFile(multiPartFile, "test123", null, false);
+        ValidationResponseRO response = storeResource.uploadKeystoreFile(multiPartFile, "test123", false);
         Assertions.assertTrue(response.getMessage().contains("Some issues were detected"));
         Assertions.assertEquals(2, response.getIssues().size());
         Assertions.assertTrue(response.getIssues().get(0).getMessage().contains("Alias [blue_gw2_rsa_sign] which is defined in the properties file does not exist in the [KEYSTORE]"));
@@ -234,7 +234,7 @@ public class KeyStoreResourceIT extends BaseResourceIT {
         MultipartFile multiPartFile = new MockMultipartFile(fileName, fileName, "octetstream", content);
 
         CryptoException ex = Assertions.assertThrows(CryptoException.class,
-                () -> storeResource.uploadKeystoreFile(multiPartFile, "test123", null, false));
+                () -> storeResource.uploadKeystoreFile(multiPartFile, "test123", false));
         Assertions.assertTrue(ex.getMessage().contains("Invalid [SIGN] certificate type in [KEYSTORE] with alias: [blue_gw_rsa_sign] used in security profile"));
 
         List<StoreEntryRO> finalEntries = storeResource.listEntries().getStoreEntries();
@@ -263,7 +263,7 @@ public class KeyStoreResourceIT extends BaseResourceIT {
         MultipartFile multiPartFile = new MockMultipartFile(fileName, fileName, "octetstream", content);
 
         CryptoException ex = Assertions.assertThrows(CryptoException.class,
-                () -> storeResource.uploadKeystoreFile(multiPartFile, "test123", null, false));
+                () -> storeResource.uploadKeystoreFile(multiPartFile, "test123", false));
         Assertions.assertTrue(ex.getMessage().contains("Invalid certificate alias [blue_gw] when security profiles are enabled. The alias must use the format <name>_<profile>_<purpose>, where <purpose> is sign, encrypt, or decrypt."));
 
         List<StoreEntryRO> finalEntries = storeResource.listEntries().getStoreEntries();

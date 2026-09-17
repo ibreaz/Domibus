@@ -96,6 +96,53 @@ public class DynamicDiscoveryPModeProviderTestIT extends AbstractTomcatTestIT {
     }
 
     @Test
+    public void testDynamicDiscoveryMustNotOverwriteStaticParty() throws XmlProcessingException, IOException, EbMS3Exception {
+        // arrange - pmode setup: blue_gw is configured as a static party with identifier domibus-blue
+        setupPmodeWithDynamicInitiatorProcess();
+
+        // verify initial static state of blue_gw
+        List<Party> initialParties = pmodeProvider.findAllParties();
+        Party initialBlueGw = initialParties.stream().filter(p -> p.getName().equals(selfPartyName)).findFirst().orElse(null);
+        assertNotNull(initialBlueGw, "Static party blue_gw should exist initially");
+        assertFalse(initialBlueGw.isDynamic(), "blue_gw should initially be static");
+        assertEquals(selfParty, initialBlueGw.getIdentifiers().get(0).getPartyId(), "blue_gw identifier should initially be domibus-blue");
+
+        // act - simulate dynamic discovery resolving to the static party name (blue_gw)
+        try {
+            simulateReceivingPushMessageFromDynamicParty(selfPartyName);
+        } catch (EbMS3Exception ignored) {
+            // Expected: blue_gw's identifier was NOT overwritten to "blue_gw",
+            // so an incoming message claiming partyId "blue_gw" cannot match sender party.
+        }
+
+        // assert in-memory: blue_gw must still be static and retain its original identifier
+        Party blueGwAfter = pmodeProvider.findAllParties().stream().filter(p -> p.getName().equals(selfPartyName)).findFirst().orElse(null);
+        assertNotNull(blueGwAfter, "Static party blue_gw should still exist in pmode");
+        assertFalse(blueGwAfter.isDynamic(), "blue_gw must remain static and NOT be converted to dynamic");
+        assertEquals(selfParty, blueGwAfter.getIdentifiers().get(0).getPartyId(), "blue_gw identifier must remain domibus-blue and NOT be overwritten");
+
+        // assert database: blue_gw row in TB_PM_PARTY must have IS_DYNAMIC = false and retain its identifier
+        JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
+        Boolean isDynamicInDb = jdbcTemplate.queryForObject(
+                "SELECT IS_DYNAMIC FROM test_domain1.TB_PM_PARTY WHERE NAME = ?", Boolean.class, selfPartyName);
+        assertFalse(Boolean.TRUE.equals(isDynamicInDb), "blue_gw in TB_PM_PARTY must have IS_DYNAMIC = false (0)");
+
+        String identifierInDb = jdbcTemplate.queryForObject(
+                "SELECT pi.PARTY_ID FROM test_domain1.TB_PM_PARTY_IDENTIFIER pi " +
+                        "JOIN test_domain1.TB_PM_PARTY p ON pi.FK_PARTY = p.ID_PK " +
+                        "WHERE p.NAME = ?", String.class, selfPartyName);
+        assertEquals(selfParty, identifierInDb, "blue_gw identifier in TB_PM_PARTY_IDENTIFIER must remain domibus-blue");
+
+        // assert that subsequent messages using the real static identifier (domibus-blue) still work properly!
+        final UserMessage validMessage = messageTestUtility.createSampleDefaultUserMessage();
+        validMessage.getPartyInfo().getTo().getToPartyId().setValue(selfParty);
+        validMessage.getPartyInfo().getFrom().getFromPartyId().setValue("domibus-red");
+        validMessage.setMessageId("validMessage" + System.currentTimeMillis());
+        assertNotNull(pmodeProvider.findUserMessageExchangeContext(validMessage, MSHRole.RECEIVING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO),
+                "Subsequent message with valid static parties must succeed because static identifiers were preserved");
+    }
+
+    @Test
     public void testUpdatingPmodeWhenDynamicPartyExists() throws XmlProcessingException, IOException, EbMS3Exception {
         // arrange - pmode setup & receive a message from a yet unknown dynamic party (yellow_gw)
         String pmodeXml = setupPmodeWithDynamicInitiatorProcess();

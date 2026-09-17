@@ -136,6 +136,9 @@ public class DynamicPartyDao extends BasicDao<DynamicParty> {
         if (dynamicParty == null) {
             LOG.info("Creating dynamic party [{}]", party.getName());
             dynamicParty = new DynamicParty();
+        } else if (!Boolean.TRUE.equals(dynamicParty.isDynamic())) {
+            LOG.warn("Discovered party [{}] collides with a statically configured party; keeping the static configuration and skipping the dynamic discovery update", party.getName());
+            return;
         } else {
             LOG.info("Party [{}] already exists in the database. Updating.", party.getName());
             dynamicParty.getIdentifiers().clear();

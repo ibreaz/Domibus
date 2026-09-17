@@ -419,6 +419,10 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     }
 
     protected void persistAndSignal(Party configurationParty) {
+        if (!configurationParty.isDynamic()) {
+            LOG.debug("Party [{}] is static; skipping persist and cluster signaling for dynamic discovery", configurationParty.getName());
+            return;
+        }
         final Configuration conf = doGetConfiguration(); // from memory
         // we persist the party so that it can be retrieved on any node
         dynamicPartyDao.persistDynamicParty(conf, configurationParty);
@@ -839,6 +843,11 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
 
         if (party != null) {
             LOG.debug("Party [{}] exists in the in-memory Pmode", party.getName());
+
+            if (!party.isDynamic()) {
+                LOG.info("Party [{}] already exists as a static party in the in-memory PMode; keeping the static configuration", party.getName());
+                return party;
+            }
 
             final Identifier partyIdentifier = new Identifier();
             partyIdentifier.setPartyId(name);

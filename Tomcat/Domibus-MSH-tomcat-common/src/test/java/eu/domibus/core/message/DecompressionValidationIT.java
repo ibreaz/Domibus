@@ -51,7 +51,10 @@ import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.transform.dom.DOMSource;
 import java.io.*;
+import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.Iterator;
 import java.util.Random;
 import java.util.UUID;
 import java.util.zip.GZIPInputStream;
@@ -197,12 +200,17 @@ public class DecompressionValidationIT extends AbstractTomcatTestIT {
         DataSource ds = ap.getDataHandler().getDataSource();
         assertTrue(ds instanceof AttachmentDataSource);
 
+        File tempFile = getBackingTempFile((AttachmentDataSource) ds);
+        assertNotNull(tempFile, "Backing temp file must exist for held AttachmentDataSource");
+        assertTrue(tempFile.exists(), "Backing temp file must physically exist on disk");
+
         // First read and close
         try (InputStream is = ds.getInputStream()) {
             assertNotNull(is);
             int firstByte = is.read();
             assertTrue(firstByte != -1);
         }
+        assertTrue(tempFile.exists(), "Backing temp file must still exist on disk after first stream closure");
 
         // Second read - file is NOT deleted because hold is active
         try (InputStream is = ds.getInputStream()) {
@@ -210,10 +218,12 @@ public class DecompressionValidationIT extends AbstractTomcatTestIT {
             byte[] decompressed = decompress(readBytes);
             assertArrayEquals(payload, decompressed);
         }
+        assertTrue(tempFile.exists(), "Backing temp file must still exist on disk after second stream closure");
     }
 
     /**
-     * Verifies that AttachmentCleanupService releases and deletes temporary files backing AttachmentDataSource.
+     * Verifies that AttachmentCleanupService releases and physically deletes temporary files backing AttachmentDataSource
+     * after multiple stream reads have occurred during message processing.
      */
     @Test
     public void testAttachmentCleanupService_ReleasesAndDeletesCachedAttachment() throws Exception {
@@ -221,25 +231,75 @@ public class DecompressionValidationIT extends AbstractTomcatTestIT {
         new Random(42).nextBytes(payload);
         AttachmentDataSource ads = createCachedAttachmentDataSource(payload, "application/pdf");
 
+        File tempFile = getBackingTempFile(ads);
+        assertNotNull(tempFile, "CachedOutputStream must have created a temporary file on disk for 200KB payload");
+        assertTrue(tempFile.exists(), "Backing temp file must exist on disk before cleanup");
+
         MessageFactory messageFactory = MessageFactory.newInstance(SOAPConstants.SOAP_1_2_PROTOCOL);
         SOAPMessage message = messageFactory.createMessage();
         AttachmentPart ap = message.createAttachmentPart(new DataHandler(ads));
         ap.setContentId("cid:attachment");
         message.addAttachmentPart(ap);
 
-        // Attachment is readable before cleanup
+        // Multiple reads before cleanup: file must remain on disk while hold is active
         try (InputStream is = ads.getInputStream()) {
             assertNotNull(is);
             assertTrue(is.read() != -1);
         }
+        assertTrue(tempFile.exists(), "Backing temp file must remain on disk after first stream read while hold is active");
 
+        try (InputStream is = ads.getInputStream()) {
+            assertNotNull(is);
+            assertTrue(is.read() != -1);
+        }
+        assertTrue(tempFile.exists(), "Backing temp file must remain on disk after second stream read while hold is active");
+
+        // Cleanup releases the hold and closes the stream, which triggers CXF file deletion
         attachmentCleanupService.cleanAttachments(message);
 
-        // After release and close, cached temp file is deleted; reading returns -1 or empty stream
-        try (InputStream is = ads.getInputStream()) {
-            int read = is.read();
-            assertEquals(-1, read, "Cached temp file should be deleted or empty after cleanup");
-        }
+        // After release and close, cached temp file is physically deleted from disk
+        assertFalse(tempFile.exists(), "Backing temp file must be physically deleted from disk after release and cleanup");
+    }
+
+    /**
+     * Verifies that AttachmentCleanupService.cleanAttachments(Collection<Attachment>) (invoked by AttachmentCleanupInterceptor
+     * in CXF ending and fault phases) releases hold and physically deletes temporary files from disk.
+     */
+    @Test
+    public void testAttachmentCleanupService_CleanRequestAttachmentCollection_DeletesBackingTempFile() throws Exception {
+        byte[] payload = new byte[200 * 1024];
+        new Random(42).nextBytes(payload);
+        AttachmentDataSource ads = createCachedAttachmentDataSource(payload, "application/pdf");
+
+        File tempFile = getBackingTempFile(ads);
+        assertNotNull(tempFile, "CachedOutputStream must have created a temporary file on disk");
+        assertTrue(tempFile.exists(), "Backing temp file must exist on disk before cleanup");
+
+        org.apache.cxf.message.Attachment cxfAttachment = new org.apache.cxf.attachment.AttachmentImpl("cid:attachment", new DataHandler(ads));
+        attachmentCleanupService.cleanAttachments(Collections.singletonList(cxfAttachment));
+
+        assertFalse(tempFile.exists(), "Backing temp file must be physically deleted from disk after cleanRequestAttachment");
+    }
+
+    /**
+     * Verifies that AttachmentCleanupService handles non-AttachmentDataSource (e.g. ByteArrayDataSource / FileDataSource
+     * used for outbound messages and standard plugins) safely without errors.
+     */
+    @Test
+    public void testAttachmentCleanupService_NonCxfDataSource_HandledSafely() throws Exception {
+        byte[] payload = "<hello>world</hello>".getBytes(StandardCharsets.UTF_8);
+        ByteArrayDataSource bads = new ByteArrayDataSource(payload, "text/xml");
+
+        MessageFactory messageFactory = MessageFactory.newInstance(SOAPConstants.SOAP_1_2_PROTOCOL);
+        SOAPMessage message = messageFactory.createMessage();
+        AttachmentPart ap = message.createAttachmentPart(new DataHandler(bads));
+        ap.setContentId("cid:message");
+        message.addAttachmentPart(ap);
+
+        assertDoesNotThrow(() -> attachmentCleanupService.cleanAttachments(message));
+
+        org.apache.cxf.message.Attachment cxfAttachment = new org.apache.cxf.attachment.AttachmentImpl("cid:message", new DataHandler(bads));
+        assertDoesNotThrow(() -> attachmentCleanupService.cleanAttachments(Collections.singletonList(cxfAttachment)));
     }
 
     /**
@@ -256,9 +316,16 @@ public class DecompressionValidationIT extends AbstractTomcatTestIT {
 
         String messageId = UUID.randomUUID() + "@domibus.eu";
         SOAPMessage soapMessage = createSoapMessageWithAttachments(messageId);
+        File tempFile = getAttachmentTempFile(soapMessage, "cid:attachment");
+        assertNotNull(tempFile, "Cached temp file must exist for cid:attachment before message processing");
+        assertTrue(tempFile.exists(), "Backing temp file must physically exist on disk before message processing");
+
         soapMessageSecurityUtil.setEbms3MessagingWithSecurityProfileMetadata(soapMessage);
 
         SOAPMessage soapResponse = mshWebserviceTest.invoke(soapMessage);
+
+        // After successful processing, IncomingUserMessageHandler cleans attachments, releasing and deleting the file
+        assertFalse(tempFile.exists(), "Backing temp file must be physically deleted from disk after message processing");
 
         final Ebms3Messaging ebms3Messaging = messageUtil.getMessagingWithDom(soapResponse);
         assertNotNull(ebms3Messaging, "Response must contain Ebms3Messaging");
@@ -282,7 +349,8 @@ public class DecompressionValidationIT extends AbstractTomcatTestIT {
 
     /**
      * End-to-end MSHWebservice test when validation is disabled:
-     * Verifies that the same message succeeds when domibus.payload.decompression.validation.active=false.
+     * Verifies that the same message succeeds when domibus.payload.decompression.validation.active=false,
+     * and that backing temp files are cleaned up after processing.
      */
     @Test
     public void testMshWebservice_DecompressionValidationDisabled_Success() throws Exception {
@@ -293,9 +361,15 @@ public class DecompressionValidationIT extends AbstractTomcatTestIT {
 
         String messageId = UUID.randomUUID() + "@domibus.eu";
         SOAPMessage soapMessage = createSoapMessageWithAttachments(messageId);
+        File tempFile = getAttachmentTempFile(soapMessage, "cid:attachment");
+        assertNotNull(tempFile, "Cached temp file must exist for cid:attachment before message processing");
+        assertTrue(tempFile.exists(), "Backing temp file must physically exist on disk before message processing");
+
         soapMessageSecurityUtil.setEbms3MessagingWithSecurityProfileMetadata(soapMessage);
 
         SOAPMessage soapResponse = mshWebserviceTest.invoke(soapMessage);
+
+        assertFalse(tempFile.exists(), "Backing temp file must be physically deleted from disk after message processing");
 
         final Ebms3Messaging ebms3Messaging = messageUtil.getMessagingWithDom(soapResponse);
         assertNotNull(ebms3Messaging, "Response must contain Ebms3Messaging");
@@ -445,5 +519,38 @@ public class DecompressionValidationIT extends AbstractTomcatTestIT {
         message.setProperty(DomainContextProvider.HEADER_DOMIBUS_DOMAIN, DomainService.DEFAULT_DOMAIN.getCode());
 
         return message;
+    }
+
+    protected File getBackingTempFile(AttachmentDataSource ads) {
+        try {
+            Field cacheField = AttachmentDataSource.class.getDeclaredField("cache");
+            cacheField.setAccessible(true);
+            CachedOutputStream cos = (CachedOutputStream) cacheField.get(ads);
+            if (cos == null) {
+                return null;
+            }
+            return cos.getTempFile();
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to extract backing temp file from AttachmentDataSource", e);
+        }
+    }
+
+    protected File getAttachmentTempFile(SOAPMessage soapMessage, String contentId) {
+        Iterator iterator = soapMessage.getAttachments();
+        while (iterator.hasNext()) {
+            AttachmentPart ap = (AttachmentPart) iterator.next();
+            if (contentId.equals(ap.getContentId())) {
+                DataSource ds;
+                try {
+                    ds = ap.getDataHandler().getDataSource();
+                } catch (SOAPException e) {
+                    throw new RuntimeException("Failed to get DataSource for attachment " + contentId, e);
+                }
+                if (ds instanceof AttachmentDataSource) {
+                    return getBackingTempFile((AttachmentDataSource) ds);
+                }
+            }
+        }
+        return null;
     }
 }

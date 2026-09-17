@@ -39,12 +39,7 @@ export class KeystoreComponent extends BaseTruststoreComponent implements OnInit
   }
 
   protected getUploadDialogParams() {
-    return {
-      title: 'Upload keystore',
-      description: 'Please provide the password of the keystore and the password protecting the private keys inside. ' +
-        'All private keys present inside must share the same password.',
-      showKeyPassword: true
-    };
+    return {title: 'Upload keystore', description: 'Please make sure to use a keystore with the same passwords for keystore and all private keys present inside'};
   }
 
 }

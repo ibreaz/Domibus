@@ -36,6 +36,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
@@ -158,8 +160,9 @@ public class UserMessageHandlerServiceImplTest {
     }
 
 
-    @Test
-    public void testInvoke_tc1Process_SelfSending_HappyFlow_withFragment() throws Exception {
+    @ParameterizedTest
+    @EnumSource(value = ProcessingType.class, names = {"PUSH", "PULL"})
+    public void handleIncomingFragmentPreservesProcessingTypeAndDefersProfiles(ProcessingType processingType) throws Exception {
         Mockito.when(routingService.getMatchingBackendFilter(userMessage)).thenReturn(matchingBackendFilter);
         Mockito.when(matchingBackendFilter.getBackendName()).thenReturn("backEndName");
         Mockito.when(userMessage.getMessageId()).thenReturn("1234");
@@ -167,14 +170,22 @@ public class UserMessageHandlerServiceImplTest {
         Mockito.when(pModeProvider.getPartyByName(exchangeConfig.getReceiverParty())).thenReturn(to);
         Ebms3MessageFragmentType fragment = new Ebms3MessageFragmentType();
         fragment.setMessageHeader(new Ebms3MessageHeaderType());
+        fragment.setGroupId("source-message-group");
+        fragment.setFragmentNum(2L);
         Mockito.when(legConfiguration.getSplitting()).thenReturn(Mockito.mock(Splitting.class));
         stubPayloadsNotStoredInDatabase();
 
-        userMessageHandlerService.handleIncomingMessage(legConfiguration, exchangeConfig, ProcessingType.PUSH, soapRequestMessage, userMessage, fragment, null, false, null);
+        userMessageHandlerService.handleIncomingMessage(legConfiguration, exchangeConfig, processingType, soapRequestMessage, userMessage, fragment, null, false, null);
 
         Mockito.verify(soapUtil, Mockito.times(1)).logMessage(soapRequestMessage);
         Mockito.verify(messagePropertyValidator, Mockito.times(1)).validate(userMessage, MSHRole.RECEIVING);
-        Mockito.verify(splitAndJoinService, Mockito.times(1)).incrementReceivedFragments(null, "backEndName");
+        Mockito.verifyNoInteractions(payloadProfileValidator, propertyProfileValidator);
+        Mockito.verify(userMessagePersistenceService).saveIncomingMessage(Mockito.eq(legConfiguration), Mockito.eq(userMessage),
+                Mockito.eq(processingType), Mockito.isNull(), Mockito.eq(NotificationStatus.NOT_REQUIRED),
+                Mockito.eq("backEndName"), Mockito.isNull(), Mockito.isNull(), Mockito.any());
+        Mockito.verify(messageFragmentDao).create(Mockito.argThat(record -> record.getUserMessage() == userMessage
+                && record.getFragmentNumber() == 2L && "source-message-group".equals(record.getGroup().getGroupId())));
+        Mockito.verify(splitAndJoinService, Mockito.times(1)).incrementReceivedFragments("source-message-group", "backEndName");
     }
 
     public static Ebms3PartInfo getPartInfo(String name, String value, String href) {

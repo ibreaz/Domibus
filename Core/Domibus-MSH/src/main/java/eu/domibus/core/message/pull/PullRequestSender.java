@@ -219,8 +219,12 @@ public class PullRequestSender {
 
             pullFrequencyHelper.success(legConfiguration.getDefaultMpc().getName());
 
-            partInfos = userMessagePayloadService.handlePayloads(response, ebms3Messaging, null);
-            handleResponse(response, userMessage, partInfos, securityProfileConfiguration.getSecurityProfile());
+            final Ebms3MessageFragmentType ebms3MessageFragmentType = messageUtil.getMessageFragment(response);
+            if (ebms3MessageFragmentType != null) {
+                userMessage.setMessageFragment(true);
+            }
+            partInfos = userMessagePayloadService.handlePayloads(response, ebms3Messaging, ebms3MessageFragmentType);
+            handleResponse(response, userMessage, partInfos, securityProfileConfiguration.getSecurityProfile(), ebms3MessageFragmentType);
 
             try {
                 LOG.debug("Schedule sending pull receipt for message [{}]", messageId);
@@ -282,14 +286,12 @@ public class PullRequestSender {
         }
     }
 
-    protected void handleResponse(final SOAPMessage response, UserMessage userMessage, List<PartInfo> partInfos, SecurityProfile securityProfile) throws TransformerException, SOAPException, IOException, JAXBException, EbMS3Exception {
+    protected void handleResponse(final SOAPMessage response, UserMessage userMessage, List<PartInfo> partInfos, SecurityProfile securityProfile, Ebms3MessageFragmentType ebms3MessageFragmentType) throws TransformerException, SOAPException, IOException, JAXBException, EbMS3Exception {
         LOG.trace("handle message");
 
         // Find legConfiguration for the received UserMessage
         MessageExchangeConfiguration exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.RECEIVING, ProcessingType.PULL, securityProfile, null);
         LOG.debug("Message exchange configuration for received userMessage is [{}]", exchangeConfig);
-
-        Ebms3MessageFragmentType ebms3MessageFragmentType = null; // TODO: EDELIVERY-4092 We'll have a non-null fragmentType here when handling Split-and-Join with PULL
 
         userMessageValidatorSpiService.validate(response, userMessage, partInfos);
         authorizationService.authorizeUserMessage(response, userMessage, securityProfile);

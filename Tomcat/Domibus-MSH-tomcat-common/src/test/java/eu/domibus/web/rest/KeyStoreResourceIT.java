@@ -22,13 +22,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
 
+import javax.crypto.BadPaddingException;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.security.KeyStore;
-import java.security.UnrecoverableKeyException;
 import java.util.List;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_FILE_UPLOAD_MAX_SIZE;
@@ -37,9 +37,9 @@ import static eu.domibus.core.crypto.MultiDomainCryptoServiceImpl.DOMIBUS_KEYSTO
 public class KeyStoreResourceIT extends BaseResourceIT {
     public static final String KEYSTORES = "keystores";
 
-    private static final String CONFIGURED_STORE_NAME = "gateway_keystore.jks";
+    private static final String CONFIGURED_STORE_NAME = "gateway_keystore.p12";
 
-    private static final String KEYSTORE_WITH_DIFFERENT_KEY_PASSWORD = "gateway_keystore_diff_passwords.jks";
+    private static final String KEYSTORE_WITH_DIFFERENT_KEY_PASSWORD = "gateway_keystore_diff_passwords.p12";
 
     private static final String DIFFERENT_STORE_PASSWORD = "storePass123";
 
@@ -349,7 +349,7 @@ public class KeyStoreResourceIT extends BaseResourceIT {
         CryptoException ex = Assertions.assertThrows(CryptoException.class,
                 () -> storeResource.uploadKeystoreFile(multiPartFile, DIFFERENT_STORE_PASSWORD, DIFFERENT_STORE_PASSWORD, false));
         //the exception is unwrapped down to its root cause, which is the failure to read the private key
-        Assertions.assertTrue(ex.getMessage().contains(UnrecoverableKeyException.class.getSimpleName()), ex.getMessage());
+        Assertions.assertTrue(ex.getMessage().contains(BadPaddingException.class.getSimpleName()), ex.getMessage());
 
         List<StoreEntryRO> finalEntries = storeResource.listEntries().getStoreEntries();
         Assertions.assertEquals(initialEntries.size(), finalEntries.size());

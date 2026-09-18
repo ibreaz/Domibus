@@ -251,7 +251,7 @@ public class MessageSubmitterImpl implements MessageSubmitter {
 
             final boolean splitAndJoin = splitAndJoinConfigurationService.useSplitAndJoin(legConfiguration);
             if (splitAndJoin) {
-                backendMessageValidator.validateSplitAndJoinSubmission(userMessage, processingType);
+                backendMessageValidator.validateSplitAndJoinSubmission(userMessage);
             }
             userMessage.setSourceMessage(splitAndJoin);
 

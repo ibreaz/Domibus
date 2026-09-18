@@ -228,7 +228,9 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
      * @return true if domibus.dynamicdiscovery.useDynamicDiscovery is enabled for the current domain.
      */
     protected boolean useDynamicDiscovery() {
-        return domibusPropertyProvider.getBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY);
+        boolean useDynamicDiscovery = domibusPropertyProvider.getBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY);
+        LOG.debug("Dynamic discovery enabled: [{}]", useDynamicDiscovery);
+        return useDynamicDiscovery;
     }
 
     /* Method finds MessageExchangeConfiguration for the given parameters.
@@ -1286,9 +1288,13 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
      */
     protected boolean matchDynamicProcess(final Process process, MSHRole mshRole) {
         if (MSHRole.RECEIVING.equals(mshRole)) {
-            return process.isDynamicInitiator() || process.getInitiatorParties().contains(this.doGetConfiguration().getParty());
+            boolean match = process.isDynamicInitiator() || process.getInitiatorParties().contains(this.doGetConfiguration().getParty());
+            LOG.debug("Process [{}] dynamic match for receiving role: [{}]", process.getName(), match);
+            return match;
         } else { // MSHRole.SENDING
-            return process.isDynamicResponder() || process.getResponderParties().contains(this.doGetConfiguration().getParty());
+            boolean match = process.isDynamicResponder() || process.getResponderParties().contains(this.doGetConfiguration().getParty());
+            LOG.debug("Process [{}] dynamic match for sending role: [{}]", process.getName(), match);
+            return match;
         }
     }
 

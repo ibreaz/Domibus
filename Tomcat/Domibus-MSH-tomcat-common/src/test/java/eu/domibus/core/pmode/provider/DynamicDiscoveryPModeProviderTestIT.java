@@ -12,6 +12,9 @@ import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.party.PartyResponseRo;
 import eu.domibus.messaging.XmlProcessingException;
 import eu.domibus.test.common.MessageTestUtility;
+import eu.domibus.api.party.PartyService;
+import eu.domibus.core.pmode.multitenancy.MultiDomainPModeProvider;
+import eu.domibus.core.pmode.provider.dynamicdiscovery.DynamicDiscoveryPModeProvider;
 import eu.domibus.web.rest.PModeResource;
 import eu.domibus.web.rest.PartyResource;
 import eu.domibus.web.rest.ro.PartyFilterRequestRO;
@@ -22,12 +25,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 import javax.sql.DataSource;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Date;
 import java.util.List;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY;
@@ -50,6 +55,9 @@ public class DynamicDiscoveryPModeProviderTestIT extends AbstractTomcatTestIT {
 
     @Autowired
     private PModeProvider pmodeProvider;
+
+    @Autowired
+    private PartyService partyService;
 
     @Autowired
     private PModeResource adminGui;
@@ -140,6 +148,114 @@ public class DynamicDiscoveryPModeProviderTestIT extends AbstractTomcatTestIT {
         validMessage.setMessageId("validMessage" + System.currentTimeMillis());
         assertNotNull(pmodeProvider.findUserMessageExchangeContext(validMessage, MSHRole.RECEIVING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO),
                 "Subsequent message with valid static parties must succeed because static identifiers were preserved");
+    }
+
+    @Test
+    public void testDynamicDiscoveryMustNotOverwriteStaticPartnerParty() throws XmlProcessingException, IOException, EbMS3Exception {
+        // arrange - pmode setup: red_gw is configured as a static partner party with identifier domibus-red
+        setupPmodeWithDynamicInitiatorProcess();
+        final String staticPartnerPartyName = "red_gw";
+        final String staticPartnerIdentifier = "domibus-red";
+
+        // verify initial static state of red_gw
+        List<Party> initialParties = pmodeProvider.findAllParties();
+        Party initialRedGw = initialParties.stream().filter(p -> p.getName().equals(staticPartnerPartyName)).findFirst().orElse(null);
+        assertNotNull(initialRedGw, "Static party red_gw should exist initially");
+        assertFalse(initialRedGw.isDynamic(), "red_gw should initially be static");
+        assertEquals(staticPartnerIdentifier, initialRedGw.getIdentifiers().get(0).getPartyId(), "red_gw identifier should initially be domibus-red");
+        final String initialEndpoint = initialRedGw.getEndpoint();
+
+        // act - simulate dynamic discovery resolving to the static partner party name (red_gw) via incoming message
+        try {
+            simulateReceivingPushMessageFromDynamicParty(staticPartnerPartyName);
+        } catch (EbMS3Exception ignored) {
+            // Expected: red_gw's identifier was NOT overwritten to "red_gw",
+            // so an incoming message claiming partyId "red_gw" cannot match sender party.
+        }
+
+        // act 2 - directly simulate dynamic discovery createOrUpdateParty with a different endpoint on red_gw
+        Party redGwReturned = createOrUpdateParty(staticPartnerPartyName, "partyTypeUrn", "http://malicious-overwrite:8080/msh", null);
+        persistAndSignal(redGwReturned);
+
+        // assert in-memory: red_gw must still be static and retain its original identifier and endpoint
+        Party redGwAfter = pmodeProvider.findAllParties().stream().filter(p -> p.getName().equals(staticPartnerPartyName)).findFirst().orElse(null);
+        assertNotNull(redGwAfter, "Static party red_gw should still exist in pmode");
+        assertFalse(redGwAfter.isDynamic(), "red_gw must remain static and NOT be converted to dynamic");
+        assertEquals(staticPartnerIdentifier, redGwAfter.getIdentifiers().get(0).getPartyId(), "red_gw identifier must remain domibus-red and NOT be overwritten");
+        assertEquals(initialEndpoint, redGwAfter.getEndpoint(), "red_gw endpoint must remain unchanged and NOT be overwritten");
+
+        // assert database: red_gw row in TB_PM_PARTY must have IS_DYNAMIC = false and retain its identifier and endpoint
+        JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
+        Boolean isDynamicInDb = jdbcTemplate.queryForObject(
+                "SELECT IS_DYNAMIC FROM test_domain1.TB_PM_PARTY WHERE NAME = ?", Boolean.class, staticPartnerPartyName);
+        assertFalse(Boolean.TRUE.equals(isDynamicInDb), "red_gw in TB_PM_PARTY must have IS_DYNAMIC = false (0)");
+
+        String identifierInDb = jdbcTemplate.queryForObject(
+                "SELECT pi.PARTY_ID FROM test_domain1.TB_PM_PARTY_IDENTIFIER pi " +
+                        "JOIN test_domain1.TB_PM_PARTY p ON pi.FK_PARTY = p.ID_PK " +
+                        "WHERE p.NAME = ?", String.class, staticPartnerPartyName);
+        assertEquals(staticPartnerIdentifier, identifierInDb, "red_gw identifier in TB_PM_PARTY_IDENTIFIER must remain domibus-red");
+
+        String endpointInDb = jdbcTemplate.queryForObject(
+                "SELECT ENDPOINT FROM test_domain1.TB_PM_PARTY WHERE NAME = ?", String.class, staticPartnerPartyName);
+        assertEquals(initialEndpoint, endpointInDb, "red_gw endpoint in TB_PM_PARTY must remain unchanged");
+
+        // assert valid static communication: sending a message to domibus-red still matches and succeeds
+        final UserMessage validMessage = messageTestUtility.createSampleDefaultUserMessage();
+        validMessage.getPartyInfo().getTo().getToPartyId().setValue(staticPartnerIdentifier);
+        validMessage.getPartyInfo().getFrom().getFromPartyId().setValue(selfParty);
+        validMessage.setMessageId("validPartnerMessage" + System.currentTimeMillis());
+        assertNotNull(pmodeProvider.findUserMessageExchangeContext(validMessage, MSHRole.SENDING, ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO),
+                "Subsequent message to static partner party red_gw must succeed because static configuration was preserved");
+
+        // assert retention job protection: dynamic party cleanup must NOT delete red_gw
+        partyService.removeDynamicPartiesOlderThan(new Date(System.currentTimeMillis() + 86400000L));
+        Party redGwAfterRetention = pmodeProvider.findAllParties().stream().filter(p -> p.getName().equals(staticPartnerPartyName)).findFirst().orElse(null);
+        assertNotNull(redGwAfterRetention, "Static partner party red_gw must NOT be removed by dynamic party retention cleanup");
+        assertFalse(redGwAfterRetention.isDynamic(), "red_gw must remain static after retention cleanup");
+    }
+
+    @Test
+    public void testDynamicDiscoveryUpdatesExistingDynamicPartyEndpoint() throws XmlProcessingException, IOException, EbMS3Exception {
+        // arrange - pmode setup & receive a message from a yet unknown dynamic party (yellow_gw)
+        setupPmodeWithDynamicInitiatorProcess();
+        final String dynamicPartyName = "yellow_gw";
+        simulateReceivingPushMessageFromDynamicParty(dynamicPartyName);
+
+        // verify yellow_gw was dynamically created with default placeholder endpoint
+        Party yellowGwInitial = pmodeProvider.findAllParties().stream().filter(p -> p.getName().equals(dynamicPartyName)).findFirst().orElse(null);
+        assertNotNull(yellowGwInitial, "Dynamic party yellow_gw should exist after discovery");
+        assertTrue(yellowGwInitial.isDynamic(), "yellow_gw should initially be marked dynamic");
+        assertEquals("msh_endpoint", yellowGwInitial.getEndpoint(), "Initial endpoint should be msh_endpoint");
+
+        JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
+        Boolean isDynamicInDb = jdbcTemplate.queryForObject(
+                "SELECT IS_DYNAMIC FROM test_domain1.TB_PM_PARTY WHERE NAME = ?", Boolean.class, dynamicPartyName);
+        assertTrue(Boolean.TRUE.equals(isDynamicInDb), "yellow_gw in TB_PM_PARTY must have IS_DYNAMIC = true");
+
+        String endpointInDbInitial = jdbcTemplate.queryForObject(
+                "SELECT ENDPOINT FROM test_domain1.TB_PM_PARTY WHERE NAME = ?", String.class, dynamicPartyName);
+        assertEquals("msh_endpoint", endpointInDbInitial);
+
+        // act - rediscovery / update of the existing dynamic party with a new endpoint
+        final String updatedEndpoint = "http://localhost:9999/domibus/services/msh_updated";
+        Party yellowGwUpdated = createOrUpdateParty(dynamicPartyName, "partyTypeUrn", updatedEndpoint, null);
+        persistAndSignal(yellowGwUpdated);
+
+        // assert in-memory: yellow_gw must remain dynamic and have its endpoint updated
+        Party yellowGwAfter = pmodeProvider.findAllParties().stream().filter(p -> p.getName().equals(dynamicPartyName)).findFirst().orElse(null);
+        assertNotNull(yellowGwAfter, "Dynamic party yellow_gw should still exist in pmode");
+        assertTrue(yellowGwAfter.isDynamic(), "yellow_gw must remain dynamic");
+        assertEquals(updatedEndpoint, yellowGwAfter.getEndpoint(), "yellow_gw endpoint in memory should be updated to the new endpoint");
+
+        // assert database: yellow_gw in TB_PM_PARTY must remain IS_DYNAMIC = true and have the new endpoint
+        Boolean isDynamicInDbAfter = jdbcTemplate.queryForObject(
+                "SELECT IS_DYNAMIC FROM test_domain1.TB_PM_PARTY WHERE NAME = ?", Boolean.class, dynamicPartyName);
+        assertTrue(Boolean.TRUE.equals(isDynamicInDbAfter), "yellow_gw in TB_PM_PARTY must remain IS_DYNAMIC = true");
+
+        String endpointInDbAfter = jdbcTemplate.queryForObject(
+                "SELECT ENDPOINT FROM test_domain1.TB_PM_PARTY WHERE NAME = ?", String.class, dynamicPartyName);
+        assertEquals(updatedEndpoint, endpointInDbAfter, "yellow_gw endpoint in TB_PM_PARTY must be updated to the new endpoint");
     }
 
     @Test
@@ -301,6 +417,21 @@ public class DynamicDiscoveryPModeProviderTestIT extends AbstractTomcatTestIT {
     private void uploadPMode(String pmodeXml) throws IOException, EbMS3Exception {
         MultipartFile multipartFile = new MockMultipartFile("file", "pmode.xml", "text/xml", pmodeXml.getBytes());
         adminGui.uploadPMode(multipartFile, "test description - upload pmode");
+    }
+
+    private DynamicDiscoveryPModeProvider getDynamicDiscoveryPModeProvider() {
+        if (pmodeProvider instanceof MultiDomainPModeProvider multiDomainPModeProvider) {
+            return (DynamicDiscoveryPModeProvider) multiDomainPModeProvider.getCurrentPModeProvider();
+        }
+        return (DynamicDiscoveryPModeProvider) pmodeProvider;
+    }
+
+    private Party createOrUpdateParty(String name, String partyType, String endpoint, String securityProfile) {
+        return ReflectionTestUtils.invokeMethod(getDynamicDiscoveryPModeProvider(), "createOrUpdateParty", name, partyType, endpoint, securityProfile);
+    }
+
+    private void persistAndSignal(Party party) {
+        ReflectionTestUtils.invokeMethod(getDynamicDiscoveryPModeProvider(), "persistAndSignal", party);
     }
 
 }

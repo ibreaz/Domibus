@@ -655,7 +655,7 @@ public class PartInfoServiceImpl implements PartInfoService {
             final MessageExchangeConfiguration exchangeConfig = pModeProvider.findUserMessageExchangeContext(
                     userMessage, userMessageLog.getMshRole().getRole(), userMessageLog.getProcessingType());
             legConfiguration = pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg());
-            backendName = userMessageLogService.getBackendNameForMessage(messageEntityId); // TODO: remove this call and use the backend from userMessageLog.getBackendName() instead?
+            backendName = userMessageLog.getBackend();
 
             // Apply payload profile from PMode - sets maxSize and validates profile constraints
             // This must happen BEFORE storage so validatePayloadSize() can check the limit

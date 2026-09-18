@@ -11,7 +11,6 @@ import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.logging.DomibusMessageCode;
-import org.apache.commons.lang3.BooleanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -168,7 +167,10 @@ public class UserMessageLogDefaultService implements UserMessageLogService {
         LOG.debug("Updating message status to [{}]", newStatus);
 
         if (!userMessage.isTestMessage()) {
-            boolean asyncNotificationOverride = BooleanUtils.isTrue(messageLog.getAsyncNotificationOverride()) || BooleanUtils.isTrue(asyncNotification);
+            Boolean asyncNotificationOverride = messageLog.getAsyncNotificationOverride();
+            if (asyncNotificationOverride == null) {
+                asyncNotificationOverride = asyncNotification;
+            }
             backendNotificationService.notifyOfMessageStatusChange(userMessage, messageLog, newStatus, new Timestamp(System.currentTimeMillis()), asyncNotificationOverride);
         } else {
             eventService.enqueueMonitoringEvent(userMessage.getMessageId(), messageLog.getMshRole().getRole(), messageLog.getMessageStatus(),

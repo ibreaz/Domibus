@@ -930,4 +930,14 @@ public class BackendNotificationServiceTest {
         assertFalse(backendNotificationService.shouldNotifyAsync(null, null));
     }
 
+    @Test
+    public void isAsyncNotification_notDefinedOnTheLeg_defaultsToAsync() {
+        assertTrue(backendNotificationService.isAsyncNotification(null));
+    }
+
+    @Test
+    public void isAsyncNotification_definedOnTheLeg_isHonoured() {
+        assertTrue(backendNotificationService.isAsyncNotification(true));
+        assertFalse(backendNotificationService.isAsyncNotification(false));
+    }
 }

@@ -452,7 +452,13 @@ public abstract class PModeProvider {
         final Party sender = getPartyByName(exchangeConfig.getSenderParty());
 
         //check endpoint
-        return trimToEmpty(receiver.getEndpoint()).equalsIgnoreCase(trimToEmpty(sender.getEndpoint()));
+        String receiverEndpoint = receiver != null ? receiver.getEndpoint() : null;
+        String senderEndpoint = sender != null ? sender.getEndpoint() : null;
+        boolean selfSending = trimToEmpty(receiverEndpoint).equalsIgnoreCase(trimToEmpty(senderEndpoint));
+        LOG.debug("Self sending check for receiver party [{}] (endpoint [{}]) and sender party [{}] (endpoint [{}]): [{}]",
+                exchangeConfig.getReceiverParty(), receiverEndpoint,
+                exchangeConfig.getSenderParty(), senderEndpoint, selfSending);
+        return selfSending;
     }
 
     public abstract List<String> getMpcURIList();
@@ -602,10 +608,12 @@ public abstract class PModeProvider {
         // if the party is already an initiator in the process, it's a match:
         for (final Party party : CollectionUtils.emptyIfNull(process.getInitiatorParties())) {
             if (equalsIgnoreCase(party.getName(), partyName)) {
+                LOG.debug("Party [{}] matched as initiator for process [{}]", partyName, process.getName());
                 return true;
             }
         }
         // if the initiator is not explicitly present in the process, we still got a match if dynamic initiator is allowed:
+        LOG.debug("Party [{}] not found as initiator for process [{}]; dynamic initiator allowed: [{}]", partyName, process.getName(), process.isDynamicInitiator());
         return process.isDynamicInitiator();
     }
 
@@ -613,25 +621,32 @@ public abstract class PModeProvider {
         // if the party is already a responder in the process, it's a match:
         for (final Party party : CollectionUtils.emptyIfNull(process.getResponderParties())) {
             if (equalsIgnoreCase(party.getName(), partyName)) {
+                LOG.debug("Party [{}] matched as responder for process [{}]", partyName, process.getName());
                 return true;
             }
         }
         // if the responder is not explicitly present in the process, we still got a match if dynamic responder is allowed:
+        LOG.debug("Party [{}] not found as responder for process [{}]; dynamic responder allowed: [{}]", partyName, process.getName(), process.isDynamicResponder());
         return process.isDynamicResponder();
     }
 
     protected ProcessingType getProcessingType(Process process) {
-        if (equalsIgnoreCase(process.getMepBinding().getValue(), MessageExchangePattern.ONE_WAY_PUSH.getUri())) {
+        String mepBinding = process.getMepBinding() == null ? null : process.getMepBinding().getValue();
+        if (equalsIgnoreCase(mepBinding, MessageExchangePattern.ONE_WAY_PUSH.getUri())) {
+            LOG.debug("Process [{}] with mep binding [{}] resolved to processing type [{}]", process.getName(), mepBinding, ProcessingType.PUSH);
             return ProcessingType.PUSH;
         }
-        if (equalsIgnoreCase(process.getMepBinding().getValue(), MessageExchangePattern.ONE_WAY_PULL.getUri())) {
+        if (equalsIgnoreCase(mepBinding, MessageExchangePattern.ONE_WAY_PULL.getUri())) {
+            LOG.debug("Process [{}] with mep binding [{}] resolved to processing type [{}]", process.getName(), mepBinding, ProcessingType.PULL);
             return ProcessingType.PULL;
         }
-        LOG.warn("Could not determine processing type for process [{}] with mep binding [{}]", process.getName(), process.getMepBinding().getValue());
+        LOG.warn("Could not determine processing type for process [{}] with mep binding [{}]", process.getName(), mepBinding);
 
-        if (equalsIgnoreCase(process.getMepBinding().getValue(), MessageExchangePattern.TWO_WAY_PUSH_PUSH.getUri())) {
+        if (equalsIgnoreCase(mepBinding, MessageExchangePattern.TWO_WAY_PUSH_PUSH.getUri())) {
+            LOG.debug("Process [{}] with mep binding [{}] resolved to processing type [{}]", process.getName(), mepBinding, ProcessingType.PUSH);
             return ProcessingType.PUSH;
         }
+        LOG.debug("Process [{}] with mep binding [{}] could not be resolved to a processing type, returning null", process.getName(), mepBinding);
         return null;
     }
 
@@ -962,7 +977,9 @@ public abstract class PModeProvider {
             return false;
         }
 
-        return StringUtils.equalsIgnoreCase(legSecurityProfile, securityProfile.getCode());
+        boolean matches = StringUtils.equalsIgnoreCase(legSecurityProfile, securityProfile.getCode());
+        LOG.debug("Leg [{}] security profile [{}] matches [{}]: [{}]", legConfiguration.getName(), legSecurityProfile, securityProfile.getCode(), matches);
+        return matches;
     }
 
     private boolean isEmptyAgreement(Agreement agreement) {
@@ -974,11 +991,13 @@ public abstract class PModeProvider {
         ProcessingType processProcessingType = getProcessingType(process);
         if (processProcessingType == null) {
             matchingErrors.addProcessMismatchError(process, "Processing type could not be determined", false);
+            LOG.debug("Process [{}] processing type could not be determined", process.getName());
             return false; // not a match - the process is neither for PUSH nor for PULL
         }
         if (processingType != null) {
             if (processProcessingType != processingType) {
                 matchingErrors.addProcessMismatchError(process, "Process processing type:[" + processProcessingType + "] does not match [" + processingType + "]", false);
+                LOG.debug("Process [{}] processing type [{}] does not match message processing type [{}]", process.getName(), processProcessingType, processingType);
                 return false; // not a match - the process's processing type does not match the one from the message
             }
         }
@@ -987,6 +1006,7 @@ public abstract class PModeProvider {
         if ((!isEmptyAgreement(process.getAgreement()) && !equalsIgnoreCase(agreementName, processAgreementName))
                 || (isEmptyAgreement(process.getAgreement()) && isNotBlank(agreementName))) {
             matchingErrors.addProcessMismatchError(process, "Process agreement:[" + processAgreementName + "] does not match [" + agreementName + "]", false);
+            LOG.debug("Process [{}] agreement [{}] does not match message agreement [{}]", process.getName(), processAgreementName, agreementName);
             return false; // not a match - the process doesn't match the agreement from the message
         }
 
@@ -1003,10 +1023,12 @@ public abstract class PModeProvider {
         } else {
             if (initiatorRole != null && !equalsIgnoreCase(initiatorRole.getName(), process.getInitiatorRole().getName())) {
                 matchingErrors.addProcessMismatchError(process, "Process initiator role:[" + process.getInitiatorRole().getName() + "] does not match [" + initiatorRole.getName() + "]", true);
+                LOG.debug("Process [{}] initiator role [{}] does not match message initiator role [{}]", process.getName(), process.getInitiatorRole().getName(), initiatorRole.getName());
                 return false; //  not a match - the process doesn't match the initiator role from the message
             }
             if (responderRole != null && !equalsIgnoreCase(responderRole.getName(), process.getResponderRole().getName())) {
                 matchingErrors.addProcessMismatchError(process, "Process responder role:[" + process.getResponderRole().getName() + "] does not match [" + responderRole.getName() + "]", true);
+                LOG.debug("Process [{}] responder role [{}] does not match message responder role [{}]", process.getName(), process.getResponderRole().getName(), responderRole.getName());
                 return false; // not a match - the process doesn't match the responder role from the message
             }
         }
@@ -1016,6 +1038,7 @@ public abstract class PModeProvider {
             } else {
                 matchingErrors.addProcessMismatchError(process, "Process does not match dynamic initiator party", false);
             }
+            LOG.debug("Process [{}] does not match initiator party [{}]", process.getName(), initiatorParty);
             return false; // not a match - the process doesn't contain the initiator party from the message (or the initiator is unknown and the process doesn't support dynamic initiators)
         }
         if (!matchResponder(process, responderParty)) {
@@ -1024,18 +1047,22 @@ public abstract class PModeProvider {
             } else {
                 matchingErrors.addProcessMismatchError(process, "Process does not match dynamic responder party", false);
             }
+            LOG.debug("Process [{}] does not match responder party [{}]", process.getName(), responderParty);
             return false; //  not a match - the process doesn't contain the responder party from the message (or the receiver is unknown and the process doesn't support dynamic responders)
         }
+        LOG.debug("Process [{}] matched successfully", process.getName());
         return true; // it's a match
     }
 
     private boolean legMatches(LegConfiguration legConfiguration, String serviceName, String actionName, String mpcName, PModeMatchingErrors matchingErrors) {
         if (!equalsIgnoreCase(legConfiguration.getService().getName(), serviceName)) {
             matchingErrors.addLegMismatchError(legConfiguration, "Leg service:[" + legConfiguration.getService() + "] does not match [" + serviceName + "]");
+            LOG.debug("Leg [{}] service [{}] does not match [{}]", legConfiguration.getName(), legConfiguration.getService().getName(), serviceName);
             return false; //not a match - the leg doesn't match the service from the message
         }
         if (!equalsIgnoreCase(legConfiguration.getAction().getName(), actionName)) {
             matchingErrors.addLegMismatchError(legConfiguration, "Leg action:[" + legConfiguration.getAction().getName() + "] does not match [" + actionName + "]");
+            LOG.debug("Leg [{}] action [{}] does not match [{}]", legConfiguration.getName(), legConfiguration.getAction().getName(), actionName);
             return false; //not a match - the leg doesn't match the action from the message
         }
 
@@ -1053,9 +1080,11 @@ public abstract class PModeProvider {
         }
         if (!equalsIgnoreCase(legConfiguration.getDefaultMpc().getName(), mpcName)) {
             matchingErrors.addLegMismatchError(legConfiguration, "Leg mpc:[" + legConfiguration.getDefaultMpc().getName() + "] does not match [" + mpcName + "]");
+            LOG.debug("Leg [{}] default MPC [{}] does not match [{}]", legConfiguration.getName(), legConfiguration.getDefaultMpc().getName(), mpcName);
             return false; //not a match - the leg doesn't match the mpc from the message
         }
 
+        LOG.debug("Leg [{}] matched successfully", legConfiguration.getName());
         return true;
     }
 }

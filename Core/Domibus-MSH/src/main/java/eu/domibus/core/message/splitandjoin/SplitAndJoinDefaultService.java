@@ -184,6 +184,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
         MessageGroupEntity messageGroupEntity = new MessageGroupEntity();
 
         UserMessageDefaultService.setMDCContext(userMessage);
+        LOG.debug("Creating UserMessage fragments from source file [{}] for message [{}]. Compression is [{}]", sourceMessageFileName, userMessage.getMessageId(), compression);
 
         MSHRoleEntity mshRoleEntity = mshRoleDao.findByValue(MSHRole.SENDING);
         messageGroupEntity.setMshRole(mshRoleEntity);

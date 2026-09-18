@@ -9,6 +9,7 @@ import org.springframework.core.env.Environment;
 import org.springframework.core.type.AnnotatedTypeMetadata;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.ACTIVE_MQ_EMBEDDED_CONFIGURATION_FILE;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.ACTIVE_MQ_EMBEDDED_ENABLED;
 
 /**
  * @author Cosmin Baciu
@@ -25,7 +26,9 @@ public class EmbeddedActiveMQBrokerCondition implements Condition {
             LOGGER.debug("Condition not matching: environment is null");
             return false;
         }
-        final boolean embeddedActiveMQ = StringUtils.isNotEmpty(environment.getProperty(ACTIVE_MQ_EMBEDDED_CONFIGURATION_FILE));
-        return embeddedActiveMQ;
+        // An explicit switch takes precedence, including when the bundled XML location is still configured.
+        final Boolean enabled = environment.getProperty(ACTIVE_MQ_EMBEDDED_ENABLED, Boolean.class);
+        return enabled != null ? enabled
+                : StringUtils.isNotBlank(environment.getProperty(ACTIVE_MQ_EMBEDDED_CONFIGURATION_FILE));
     }
 }

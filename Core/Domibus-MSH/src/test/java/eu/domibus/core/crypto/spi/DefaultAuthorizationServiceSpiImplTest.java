@@ -60,6 +60,7 @@ public class DefaultAuthorizationServiceSpiImplTest {
     private static final String ALIAS_CN_AVAILABLE = "blue_gw";
     private static final String ALIAS_TEST_AUTH = "test_auth";
     private static final String TEST_KEYSTORE_PASSWORD = "test123";
+    private static final String SENDER_PARTY_NAME = "domibus-blue";
 
 
     @Spy
@@ -192,45 +193,82 @@ public class DefaultAuthorizationServiceSpiImplTest {
         X509Certificate signingCertificate = loadCertificateFromPKCS12File(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_TEST_AUTH, TEST_KEYSTORE_PASSWORD);
         when(domibusPropertyProvider.getProperty(DOMIBUS_SENDER_TRUST_VALIDATION_CERTIFICATE_POLICY_OIDS)).thenReturn(null);
 
-        defaultAuthorizationServiceSpi.authorizeAgainstCertificatePolicyMatch(signingCertificate, "nobodywho");
+        defaultAuthorizationServiceSpi.authorizeAgainstCertificatePolicyMatch(signingCertificate, "nobodywho", SENDER_PARTY_NAME);
+    }
+
+    @Test
+    public void authorizeAgainstCertificatePolicyMatchTestDynamicDiscoveryDisabled() throws Exception {
+        //GIVEN
+        X509Certificate signingCertificate = pkiUtil.createCertificate(BigInteger.ONE, null, null);
+        when(domibusPropertyProvider.getProperty(DOMIBUS_SENDER_TRUST_VALIDATION_CERTIFICATE_POLICY_OIDS)).thenReturn(CERTIFICATE_POLICY_QCP_LEGAL);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY)).thenReturn(false);
+
+        //WHEN
+        defaultAuthorizationServiceSpi.authorizeAgainstCertificatePolicyMatch(signingCertificate, "nobodywho", SENDER_PARTY_NAME);
+
+        //THEN
+        verify(certificateService, never()).getCertificatePolicyIdentifiers(any(X509Certificate.class));
+    }
+
+    @Test
+    public void authorizeAgainstCertificatePolicyMatchTestStaticSenderParty() throws Exception {
+        //GIVEN
+        X509Certificate signingCertificate = pkiUtil.createCertificate(BigInteger.ONE, null, null);
+        when(domibusPropertyProvider.getProperty(DOMIBUS_SENDER_TRUST_VALIDATION_CERTIFICATE_POLICY_OIDS)).thenReturn(CERTIFICATE_POLICY_QCP_LEGAL);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY)).thenReturn(true);
+        when(pModeProvider.isDynamicParty(SENDER_PARTY_NAME)).thenReturn(false);
+
+        //WHEN
+        defaultAuthorizationServiceSpi.authorizeAgainstCertificatePolicyMatch(signingCertificate, "nobodywho", SENDER_PARTY_NAME);
+
+        //THEN
+        verify(certificateService, never()).getCertificatePolicyIdentifiers(any(X509Certificate.class));
     }
 
     @Test
     public void authorizeAgainstCertificatePolicyMatchTestOK() throws Exception {
         X509Certificate signingCertificate = pkiUtil.createCertificate(BigInteger.ONE, null, Collections.singletonList(CERTIFICATE_POLICY_QCP_LEGAL));
         when(domibusPropertyProvider.getProperty(DOMIBUS_SENDER_TRUST_VALIDATION_CERTIFICATE_POLICY_OIDS)).thenReturn(CERTIFICATE_POLICY_QCP_LEGAL);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY)).thenReturn(true);
+        when(pModeProvider.isDynamicParty(SENDER_PARTY_NAME)).thenReturn(true);
         when(certificateService.getCertificatePolicyIdentifiers(any(X509Certificate.class))).thenReturn(Collections.singletonList(CERTIFICATE_POLICY_QCP_LEGAL));
 
-        defaultAuthorizationServiceSpi.authorizeAgainstCertificatePolicyMatch(signingCertificate, "nobodywho");
+        defaultAuthorizationServiceSpi.authorizeAgainstCertificatePolicyMatch(signingCertificate, "nobodywho", SENDER_PARTY_NAME);
     }
 
     @Test
     public void authorizeAgainstCertificatePolicyMatchTestOneFromListOK() throws Exception {
         X509Certificate signingCertificate = pkiUtil.createCertificate(BigInteger.ONE, null, Collections.singletonList(CERTIFICATE_POLICY_QCP_LEGAL));
         when(domibusPropertyProvider.getProperty(DOMIBUS_SENDER_TRUST_VALIDATION_CERTIFICATE_POLICY_OIDS)).thenReturn(CERTIFICATE_POLICY_QCP_LEGAL + " , " + CERTIFICATE_POLICY_QCP_NATURAL + ", " + CERTIFICATE_POLICY_QCP_LEGAL_QSCD);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY)).thenReturn(true);
+        when(pModeProvider.isDynamicParty(SENDER_PARTY_NAME)).thenReturn(true);
         when(certificateService.getCertificatePolicyIdentifiers(any(X509Certificate.class))).thenReturn(Collections.singletonList(CERTIFICATE_POLICY_QCP_NATURAL));
 
-        defaultAuthorizationServiceSpi.authorizeAgainstCertificatePolicyMatch(signingCertificate, "nobodywho");
+        defaultAuthorizationServiceSpi.authorizeAgainstCertificatePolicyMatch(signingCertificate, "nobodywho", SENDER_PARTY_NAME);
     }
 
     @Test
     public void authorizeAgainstCertificatePolicyMatchTestMultipletOK() throws Exception {
         X509Certificate signingCertificate = pkiUtil.createCertificate(BigInteger.ONE, null, Collections.singletonList(CERTIFICATE_POLICY_QCP_LEGAL));
         when(domibusPropertyProvider.getProperty(DOMIBUS_SENDER_TRUST_VALIDATION_CERTIFICATE_POLICY_OIDS)).thenReturn(CERTIFICATE_POLICY_QCP_LEGAL_QSCD);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY)).thenReturn(true);
+        when(pModeProvider.isDynamicParty(SENDER_PARTY_NAME)).thenReturn(true);
         when(certificateService.getCertificatePolicyIdentifiers(any(X509Certificate.class))).thenReturn(Arrays.asList(CERTIFICATE_POLICY_QCP_LEGAL_QSCD, CERTIFICATE_POLICY_QCP_LEGAL));
 
-        defaultAuthorizationServiceSpi.authorizeAgainstCertificatePolicyMatch(signingCertificate, "nobodywho");
+        defaultAuthorizationServiceSpi.authorizeAgainstCertificatePolicyMatch(signingCertificate, "nobodywho", SENDER_PARTY_NAME);
     }
 
     @Test
     public void authorizeAgainstCertificatePolicyMatchTestWithEmptyCertificatePolicy() throws Exception {
         X509Certificate signingCertificate = pkiUtil.createCertificate(BigInteger.ONE, null, null);
         when(domibusPropertyProvider.getProperty(DOMIBUS_SENDER_TRUST_VALIDATION_CERTIFICATE_POLICY_OIDS)).thenReturn(CERTIFICATE_POLICY_QCP_LEGAL_QSCD);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY)).thenReturn(true);
+        when(pModeProvider.isDynamicParty(SENDER_PARTY_NAME)).thenReturn(true);
         when(certificateService.getCertificatePolicyIdentifiers(any(X509Certificate.class))).thenReturn(Collections.emptyList());
 
         //when
         AuthorizationException exception = assertThrows(AuthorizationException.class,
-                () -> defaultAuthorizationServiceSpi.authorizeAgainstCertificatePolicyMatch(signingCertificate, "nobodywho"));
+                () -> defaultAuthorizationServiceSpi.authorizeAgainstCertificatePolicyMatch(signingCertificate, "nobodywho", SENDER_PARTY_NAME));
 
         assertEquals(AuthorizationError.AUTHORIZATION_REJECTED, exception.getAuthorizationError());
         assertThat(exception.getMessage(), CoreMatchers.containsString("has empty CertificatePolicy extension"));
@@ -240,11 +278,13 @@ public class DefaultAuthorizationServiceSpiImplTest {
     public void authorizeAgainstCertificatePolicyMatchTestWithMissMatchCertificatePolicy() throws Exception {
         X509Certificate signingCertificate = pkiUtil.createCertificate(BigInteger.ONE, null, null);
         when(domibusPropertyProvider.getProperty(DOMIBUS_SENDER_TRUST_VALIDATION_CERTIFICATE_POLICY_OIDS)).thenReturn(CERTIFICATE_POLICY_QCP_NATURAL_QSCD + "," + CERTIFICATE_POLICY_QCP_NATURAL);
+        when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY)).thenReturn(true);
+        when(pModeProvider.isDynamicParty(SENDER_PARTY_NAME)).thenReturn(true);
         when(certificateService.getCertificatePolicyIdentifiers(any(X509Certificate.class))).thenReturn(Arrays.asList(CERTIFICATE_POLICY_QCP_LEGAL_QSCD, CERTIFICATE_POLICY_QCP_LEGAL));
 
         //when
         AuthorizationException exception = assertThrows(AuthorizationException.class,
-                () -> defaultAuthorizationServiceSpi.authorizeAgainstCertificatePolicyMatch(signingCertificate, "nobodywho"));
+                () -> defaultAuthorizationServiceSpi.authorizeAgainstCertificatePolicyMatch(signingCertificate, "nobodywho", SENDER_PARTY_NAME));
 
         assertEquals(AuthorizationError.AUTHORIZATION_REJECTED, exception.getAuthorizationError());
         assertThat(exception.getMessage(), CoreMatchers.containsString("does not contain any of the required certificate policies"));
@@ -347,7 +387,7 @@ public class DefaultAuthorizationServiceSpiImplTest {
         when(domibusPropertyProvider.getRegexCommaSeparatedProperty(DOMIBUS_SENDER_TRUST_VALIDATION_EXPRESSION)).thenReturn(Collections.emptyList());
         when(domibusPropertyProvider.getBooleanProperty(DOMIBUS_SENDER_CERTIFICATE_SUBJECT_CHECK)).thenReturn(false);
 
-        defaultAuthorizationServiceSpi.doAuthorize(signingCertificate, ALIAS_TEST_AUTH);
+        defaultAuthorizationServiceSpi.doAuthorize(signingCertificate, ALIAS_TEST_AUTH, ALIAS_TEST_AUTH);
 
         verify(defaultAuthorizationServiceSpi, times(1)).authorizeAgainstTruststoreAlias(signingCertificate, ALIAS_TEST_AUTH);
         verify(defaultAuthorizationServiceSpi, times(1)).authorizeAgainstCertificateSubjectExpression(signingCertificate);
@@ -365,7 +405,7 @@ public class DefaultAuthorizationServiceSpiImplTest {
 
         defaultAuthorizationServiceSpi.authorize(null, signingCertificate, null, MessageTestUtility.SECURITY_PROFILE_DTO_RSA, userMessagePmodeData);
 
-        verify(defaultAuthorizationServiceSpi, times(1)).doAuthorize(signingCertificate, ALIAS_TEST_AUTH);
+        verify(defaultAuthorizationServiceSpi, times(1)).doAuthorize(signingCertificate, ALIAS_TEST_AUTH, ALIAS_TEST_AUTH);
     }
 
     final String testMpcName = "mpc_for_test_name";
@@ -382,11 +422,11 @@ public class DefaultAuthorizationServiceSpiImplTest {
         when(securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(any())).thenReturn(securityProfileConfig);
         when(messageExchangeService.extractPullContextByMpc(eq(testQualifiedMpc), any())).thenReturn(pullContext);
         when(securityProfileService.getCertificateAliasForPurpose(any(), any(), any())).thenReturn(ALIAS_TEST_AUTH);
-        doNothing().when(defaultAuthorizationServiceSpi).doAuthorize(signingCertificate, ALIAS_TEST_AUTH);
+        doNothing().when(defaultAuthorizationServiceSpi).doAuthorize(signingCertificate, ALIAS_TEST_AUTH, null);
 
         defaultAuthorizationServiceSpi.authorize(null, signingCertificate, pullRequestDTO, securityProfileDTO, pullRequestPmodeData);
 
-        verify(defaultAuthorizationServiceSpi, times(1)).doAuthorize(signingCertificate, ALIAS_TEST_AUTH);
+        verify(defaultAuthorizationServiceSpi, times(1)).doAuthorize(signingCertificate, ALIAS_TEST_AUTH, null);
     }
 
     @Test
@@ -395,7 +435,7 @@ public class DefaultAuthorizationServiceSpiImplTest {
         Assertions.assertThrows(AuthorizationException.class,
                 () -> defaultAuthorizationServiceSpi.authorize(null, null, pullRequestDTO, securityProfileDTO, pullRequestPmodeData));
 
-        verify(defaultAuthorizationServiceSpi, times(0)).doAuthorize(null, ALIAS_TEST_AUTH);
+        verify(defaultAuthorizationServiceSpi, times(0)).doAuthorize(null, ALIAS_TEST_AUTH, null);
     }
 
     @Test
@@ -407,7 +447,6 @@ public class DefaultAuthorizationServiceSpiImplTest {
         Assertions.assertThrows(AuthorizationException.class,
                 () -> defaultAuthorizationServiceSpi.authorize(null, null, pullRequestDTO, securityProfileDTO, pullRequestPmodeData));
 
-        verify(defaultAuthorizationServiceSpi, times(0)).doAuthorize(null, ALIAS_TEST_AUTH);
+        verify(defaultAuthorizationServiceSpi, times(0)).doAuthorize(null, ALIAS_TEST_AUTH, null);
     }
-
 }

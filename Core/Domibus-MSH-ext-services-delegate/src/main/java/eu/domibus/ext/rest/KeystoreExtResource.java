@@ -7,7 +7,6 @@ import eu.domibus.api.pki.SecurityProfileService;
 import eu.domibus.api.util.MultiPartFileUtil;
 import eu.domibus.api.validators.SkipWhiteListed;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
-import eu.domibus.ext.domain.CertificatePurposeDTO;
 import eu.domibus.ext.domain.KeyStoreContentInfoDTO;
 import eu.domibus.ext.domain.StoreEntryDTO;
 import eu.domibus.ext.rest.error.ExtExceptionHelper;
@@ -140,30 +139,11 @@ public class KeystoreExtResource extends AbstractStoreExtResource {
         return super.addCertificateByAlias(certificateFile, alias);
     }
 
-    @Operation(summary = "Add Certificate", description = "Add Certificate to the keystore",
-            security = @SecurityRequirement(name = "DomibusBasicAuth"))
-    @PostMapping(value = "/certificates", consumes = {"multipart/form-data"})
-    public String addCertificate(@RequestPart("file") MultipartFile certificateFile,
-                                 @RequestParam("partyName") @ValidString @NotNull String partyName,
-                                 @RequestParam("securityProfile") @NotNull String securityProfile,
-                                 @RequestParam("certificatePurpose") @NotNull CertificatePurposeDTO certificatePurposeDTO) throws RequestValidationException {
-        return super.addCertificateByParty(certificateFile, partyName, securityProfile, certificatePurposeDTO);
-    }
-
     @Operation(summary = "Remove Certificate", description = "Remove Certificate from the keystore",
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @DeleteMapping(value = "/entries/{alias:.+}")
     public String removeCertificate(@ValidString @PathVariable(name = "alias") String alias) throws RequestValidationException {
         return super.removeCertificateByAlias(alias);
-    }
-
-    @Operation(summary = "Remove Certificate", description = "Remove Certificate from the keystore",
-            security = @SecurityRequirement(name = "DomibusBasicAuth"))
-    @DeleteMapping(value = "/certificates/{partyName:.+}")
-    public String removeCertificate(@ValidString @PathVariable(name = "partyName") String partyName,
-                                    @RequestParam("securityProfile") @NotNull String securityProfile,
-                                    @RequestParam("certificatePurpose") @NotNull CertificatePurposeDTO certificatePurposeDTO) throws RequestValidationException {
-        return super.removeCertificateByParty(partyName, securityProfile, certificatePurposeDTO);
     }
 
     @Override

@@ -143,7 +143,7 @@ class UserMessageLogDefaultServiceTest {
         final MessageStatus messageStatus = SEND_ENQUEUED;
 
         userMessageLogDefaultService.updateUserMessageStatus(userMessage, messageLog, messageStatus);
-        verify(backendNotificationService).notifyOfMessageStatusChange(eq(userMessage), eq(messageLog), eq(messageStatus), any(Timestamp.class), anyBoolean());
+        verify(backendNotificationService).notifyOfMessageStatusChange(eq(userMessage), eq(messageLog), eq(messageStatus), any(Timestamp.class), nullable(Boolean.class));
         verify(userMessageLogDao).setMessageStatus(messageLog, messageStatus);
     }
 
@@ -167,7 +167,7 @@ class UserMessageLogDefaultServiceTest {
             @Mock UserMessageLog userMessageLog) {
 
         userMessageLogDefaultService.setMessageAsDownloaded(userMessage, userMessageLog);
-        verify(backendNotificationService).notifyOfMessageStatusChange(eq(userMessage), eq(userMessageLog), eq(MessageStatus.DOWNLOADED), any(Timestamp.class), anyBoolean());
+        verify(backendNotificationService).notifyOfMessageStatusChange(eq(userMessage), eq(userMessageLog), eq(MessageStatus.DOWNLOADED), any(Timestamp.class), nullable(Boolean.class));
 
         verify(userMessageLogDao).setMessageStatus(userMessageLog, MessageStatus.DOWNLOADED);
     }
@@ -177,7 +177,7 @@ class UserMessageLogDefaultServiceTest {
             @Mock UserMessageLog userMessageLog) {
 
         userMessageLogDefaultService.setMessageAsAcknowledged(userMessage, userMessageLog);
-        verify(backendNotificationService).notifyOfMessageStatusChange(eq(userMessage), eq(userMessageLog), eq(MessageStatus.ACKNOWLEDGED), any(Timestamp.class), anyBoolean());
+        verify(backendNotificationService).notifyOfMessageStatusChange(eq(userMessage), eq(userMessageLog), eq(MessageStatus.ACKNOWLEDGED), any(Timestamp.class), nullable(Boolean.class));
 
         verify(userMessageLogDao).setMessageStatus(userMessageLog, MessageStatus.ACKNOWLEDGED);
     }
@@ -187,7 +187,7 @@ class UserMessageLogDefaultServiceTest {
             @Mock UserMessageLog userMessageLog) {
 
         userMessageLogDefaultService.setMessageAsAckWithWarnings(userMessage, userMessageLog);
-        verify(backendNotificationService).notifyOfMessageStatusChange(eq(userMessage), eq(userMessageLog), eq(MessageStatus.ACKNOWLEDGED_WITH_WARNING), any(Timestamp.class), anyBoolean());
+        verify(backendNotificationService).notifyOfMessageStatusChange(eq(userMessage), eq(userMessageLog), eq(MessageStatus.ACKNOWLEDGED_WITH_WARNING), any(Timestamp.class), nullable(Boolean.class));
 
         verify(userMessageLogDao).setMessageStatus(userMessageLog, MessageStatus.ACKNOWLEDGED_WITH_WARNING);
     }
@@ -197,9 +197,44 @@ class UserMessageLogDefaultServiceTest {
             @Mock UserMessageLog userMessageLog) {
 
         userMessageLogDefaultService.setMessageAsSendFailure(userMessage, userMessageLog);
-        verify(backendNotificationService).notifyOfMessageStatusChange(eq(userMessage), eq(userMessageLog), eq(MessageStatus.SEND_FAILURE), any(Timestamp.class), anyBoolean());
+        verify(backendNotificationService).notifyOfMessageStatusChange(eq(userMessage), eq(userMessageLog), eq(MessageStatus.SEND_FAILURE), any(Timestamp.class), nullable(Boolean.class));
 
         verify(userMessageLogDao).setMessageStatus(userMessageLog, MessageStatus.SEND_FAILURE);
+    }
+
+    @Test
+    void updateUserMessageStatus_storedOverrideSet_overridesTheLegConfiguration(@Mock UserMessage userMessage,
+                                                                                @Mock UserMessageLog userMessageLog) {
+
+        when(userMessageLog.getAsyncNotificationOverride()).thenReturn(Boolean.TRUE);
+
+        userMessageLogDefaultService.updateUserMessageStatus(userMessage, userMessageLog, MessageStatus.ACKNOWLEDGED, Boolean.FALSE);
+
+        verify(backendNotificationService).notifyOfMessageStatusChange(eq(userMessage), eq(userMessageLog), eq(MessageStatus.ACKNOWLEDGED), any(Timestamp.class), eq(Boolean.TRUE));
+    }
+
+    @Test
+    void updateUserMessageStatus_noStoredOverride_usesTheLegConfiguration(@Mock UserMessage userMessage,
+                                                                          @Mock UserMessageLog userMessageLog) {
+
+        when(userMessageLog.getAsyncNotificationOverride()).thenReturn(null);
+
+        userMessageLogDefaultService.updateUserMessageStatus(userMessage, userMessageLog, MessageStatus.ACKNOWLEDGED, Boolean.TRUE);
+
+        verify(backendNotificationService).notifyOfMessageStatusChange(eq(userMessage), eq(userMessageLog), eq(MessageStatus.ACKNOWLEDGED), any(Timestamp.class), eq(Boolean.TRUE));
+    }
+
+    @Test
+    void updateUserMessageStatus_nothingDefined_isForwardedAsNull(@Mock UserMessage userMessage,
+                                                                  @Mock UserMessageLog userMessageLog) {
+
+        // neither the message log nor the leg defines it: the flag must reach BackendNotificationService untouched,
+        // so that the default is applied there and nowhere else
+        when(userMessageLog.getAsyncNotificationOverride()).thenReturn(null);
+
+        userMessageLogDefaultService.updateUserMessageStatus(userMessage, userMessageLog, MessageStatus.ACKNOWLEDGED);
+
+        verify(backendNotificationService).notifyOfMessageStatusChange(eq(userMessage), eq(userMessageLog), eq(MessageStatus.ACKNOWLEDGED), any(Timestamp.class), isNull());
     }
 
     @Test

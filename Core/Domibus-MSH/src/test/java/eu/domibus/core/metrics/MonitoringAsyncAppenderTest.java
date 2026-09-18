@@ -8,10 +8,10 @@ import ch.qos.logback.classic.spi.LoggingEvent;
 import ch.qos.logback.classic.util.LogbackMDCAdapter;
 import ch.qos.logback.core.Appender;
 import ch.qos.logback.core.helpers.NOPAppender;
-import org.junit.After;
-import org.junit.Assert;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 /**
  * @author Ionut Breaz
@@ -38,13 +38,13 @@ public class MonitoringAsyncAppenderTest {
 
     private LoggerContext loggerContext;
 
-    @Before
+    @BeforeEach
     public void setUp() {
         loggerContext = new LoggerContext();
         loggerContext.setMDCAdapter(new LogbackMDCAdapter());
     }
 
-    @After
+    @AfterEach
     public void tearDown() {
         loggerContext.stop();
     }
@@ -77,10 +77,10 @@ public class MonitoringAsyncAppenderTest {
     public void testInitialCountersAreZero() {
         TestableMonitoringAsyncAppender appender = createStartedAppender();
 
-        Assert.assertEquals(0, appender.getTotalAppendedCount());
-        Assert.assertEquals(0, appender.getSoftDroppedCount());
-        Assert.assertEquals(0, appender.getHardDroppedCount());
-        Assert.assertEquals(0, appender.getBlockingOnQueueFullCount());
+        Assertions.assertEquals(0, appender.getTotalAppendedCount());
+        Assertions.assertEquals(0, appender.getSoftDroppedCount());
+        Assertions.assertEquals(0, appender.getHardDroppedCount());
+        Assertions.assertEquals(0, appender.getBlockingOnQueueFullCount());
     }
 
     /**
@@ -95,10 +95,10 @@ public class MonitoringAsyncAppenderTest {
 
         appender.append(createEvent(Level.INFO));
 
-        Assert.assertEquals(1, appender.getTotalAppendedCount());
-        Assert.assertEquals(0, appender.getSoftDroppedCount());
-        Assert.assertEquals(0, appender.getHardDroppedCount());
-        Assert.assertEquals(0, appender.getBlockingOnQueueFullCount());
+        Assertions.assertEquals(1, appender.getTotalAppendedCount());
+        Assertions.assertEquals(0, appender.getSoftDroppedCount());
+        Assertions.assertEquals(0, appender.getHardDroppedCount());
+        Assertions.assertEquals(0, appender.getBlockingOnQueueFullCount());
     }
 
     /**
@@ -113,10 +113,10 @@ public class MonitoringAsyncAppenderTest {
 
         appender.append(createEvent(Level.INFO));
 
-        Assert.assertEquals(1, appender.getTotalAppendedCount());
-        Assert.assertEquals(1, appender.getSoftDroppedCount());
-        Assert.assertEquals(0, appender.getHardDroppedCount());
-        Assert.assertEquals(0, appender.getBlockingOnQueueFullCount());
+        Assertions.assertEquals(1, appender.getTotalAppendedCount());
+        Assertions.assertEquals(1, appender.getSoftDroppedCount());
+        Assertions.assertEquals(0, appender.getHardDroppedCount());
+        Assertions.assertEquals(0, appender.getBlockingOnQueueFullCount());
     }
 
     /**
@@ -132,10 +132,10 @@ public class MonitoringAsyncAppenderTest {
 
         appender.append(createEvent(Level.ERROR));
 
-        Assert.assertEquals(1, appender.getTotalAppendedCount());
-        Assert.assertEquals(0, appender.getSoftDroppedCount());
-        Assert.assertEquals(0, appender.getHardDroppedCount());
-        Assert.assertEquals(0, appender.getBlockingOnQueueFullCount());
+        Assertions.assertEquals(1, appender.getTotalAppendedCount());
+        Assertions.assertEquals(0, appender.getSoftDroppedCount());
+        Assertions.assertEquals(0, appender.getHardDroppedCount());
+        Assertions.assertEquals(0, appender.getBlockingOnQueueFullCount());
     }
 
     /**
@@ -151,10 +151,10 @@ public class MonitoringAsyncAppenderTest {
 
         appender.append(createEvent(Level.INFO));
 
-        Assert.assertEquals(1, appender.getTotalAppendedCount());
-        Assert.assertEquals(0, appender.getSoftDroppedCount());
-        Assert.assertEquals(1, appender.getHardDroppedCount());
-        Assert.assertEquals(0, appender.getBlockingOnQueueFullCount());
+        Assertions.assertEquals(1, appender.getTotalAppendedCount());
+        Assertions.assertEquals(0, appender.getSoftDroppedCount());
+        Assertions.assertEquals(1, appender.getHardDroppedCount());
+        Assertions.assertEquals(0, appender.getBlockingOnQueueFullCount());
     }
 
     /**
@@ -170,10 +170,10 @@ public class MonitoringAsyncAppenderTest {
 
         appender.append(createEvent(Level.INFO));
 
-        Assert.assertEquals(1, appender.getTotalAppendedCount());
-        Assert.assertEquals(0, appender.getSoftDroppedCount());
-        Assert.assertEquals(0, appender.getHardDroppedCount());
-        Assert.assertEquals(1, appender.getBlockingOnQueueFullCount());
+        Assertions.assertEquals(1, appender.getTotalAppendedCount());
+        Assertions.assertEquals(0, appender.getSoftDroppedCount());
+        Assertions.assertEquals(0, appender.getHardDroppedCount());
+        Assertions.assertEquals(1, appender.getBlockingOnQueueFullCount());
     }
 
     /**
@@ -190,10 +190,10 @@ public class MonitoringAsyncAppenderTest {
 
         appender.append(createEvent(Level.INFO));
 
-        Assert.assertEquals(1, appender.getTotalAppendedCount());
-        Assert.assertEquals(1, appender.getSoftDroppedCount());
-        Assert.assertEquals(0, appender.getHardDroppedCount());
-        Assert.assertEquals(0, appender.getBlockingOnQueueFullCount());
+        Assertions.assertEquals(1, appender.getTotalAppendedCount());
+        Assertions.assertEquals(1, appender.getSoftDroppedCount());
+        Assertions.assertEquals(0, appender.getHardDroppedCount());
+        Assertions.assertEquals(0, appender.getBlockingOnQueueFullCount());
     }
 
     /**
@@ -225,9 +225,9 @@ public class MonitoringAsyncAppenderTest {
         appender.setNeverBlock(false);
         appender.append(createEvent(Level.INFO));
 
-        Assert.assertEquals(4, appender.getTotalAppendedCount());
-        Assert.assertEquals(1, appender.getSoftDroppedCount());
-        Assert.assertEquals(1, appender.getHardDroppedCount());
-        Assert.assertEquals(1, appender.getBlockingOnQueueFullCount());
+        Assertions.assertEquals(4, appender.getTotalAppendedCount());
+        Assertions.assertEquals(1, appender.getSoftDroppedCount());
+        Assertions.assertEquals(1, appender.getHardDroppedCount());
+        Assertions.assertEquals(1, appender.getBlockingOnQueueFullCount());
     }
 }

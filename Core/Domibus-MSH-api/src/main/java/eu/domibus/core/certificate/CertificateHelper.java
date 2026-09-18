@@ -159,6 +159,19 @@ public class CertificateHelper {
         return createStoreContentInfo(storeName, storeFileName, storeContent, storePassword, storeType, allowChangingDiskStoreProps);
     }
 
+    /**
+     * Creates the store content info of a store holding private keys protected by their own password.
+     *
+     * @param keyPassword the password of the private key entries; when blank, the store password is used
+     */
+    public KeyStoreContentInfo createKeyStoreContentInfo(String storeName, String storeFileName, byte[] storeContent, String storePassword,
+                                                         String keyPassword, boolean allowChangingDiskStoreProps) {
+        KeyStoreContentInfo storeInfo = createStoreContentInfo(storeName, storeFileName, storeContent, storePassword, allowChangingDiskStoreProps);
+        storeInfo.setKeyPassword(keyPassword);
+
+        return storeInfo;
+    }
+
     public KeyStoreContentInfo createPkcs11KeyStoreContentInfo(String storeName, String storeFileName, KeyStore keyStore,
                                                                String storePassword, String storeType, boolean allowChangingDiskStoreProps) {
         HsmKeyStoreContentInfo storeInfo = new HsmKeyStoreContentInfo();

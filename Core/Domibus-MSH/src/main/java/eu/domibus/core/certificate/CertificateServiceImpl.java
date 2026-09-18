@@ -13,6 +13,7 @@ import eu.domibus.api.property.encryption.PasswordDecryptionService;
 import eu.domibus.api.security.StoreEntry;
 import eu.domibus.api.util.DomibusStringUtil;
 import eu.domibus.core.alerts.configuration.common.AlertConfigurationService;
+import eu.domibus.core.alerts.configuration.common.AlertModuleConfiguration;
 import eu.domibus.core.alerts.configuration.generic.RepetitiveAlertConfiguration;
 import eu.domibus.core.alerts.model.common.AlertType;
 import eu.domibus.core.alerts.service.EventService;
@@ -31,6 +32,7 @@ import org.apache.commons.io.output.ByteArrayOutputStream;
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.apache.commons.lang3.Strings;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import org.bouncycastle.asn1.ASN1OctetString;
@@ -400,10 +402,11 @@ public class CertificateServiceImpl implements CertificateService {
                 String keyEntryPassword = persistenceInfo.getKeyEntryPassword();
                 //if it's blank it means it is the first time the store is persisted(the user didn't configure it yet in domibus.properties and it uploads the store via the UI)
                 if (StringUtils.isBlank(keyEntryPassword)) {
-                    keyEntryPassword = storeInfo.getPassword();
+                    keyEntryPassword = storeInfo.getKeyPassword();
                 }
 
-                copyStoreContent(uploadedStore, destStore, storeInfo.getPassword(), keyEntryPassword);
+                //the private keys of the uploaded store are read with their own password, which can differ from the store password
+                copyStoreContent(uploadedStore, destStore, storeInfo.getKeyPassword(), keyEntryPassword);
                 keystorePersistenceService.saveStore(destStore, persistenceInfo);
             }
             LOG.info("Store [{}] successfully replaced with entries [{}].", storeName, getStoreEntries(uploadedStore));
@@ -434,6 +437,7 @@ public class CertificateServiceImpl implements CertificateService {
                 keystorePersistenceInfo.updateFileLocation(tempKeystorePersistenceInfo.getFileLocation());
                 keystorePersistenceInfo.updateType(contentInfo.getType());
                 keystorePersistenceInfo.updatePassword(contentInfo.getPassword());
+                keystorePersistenceInfo.updateKeyEntryPassword(contentInfo.getKeyPassword());
             }
         } catch (CryptoException ex) {
             throw new CryptoException(String.format("Error while replacing the store [%s] with content of the file named [%s].", storeName, storeFileName), ex);
@@ -581,7 +585,16 @@ public class CertificateServiceImpl implements CertificateService {
 
     private boolean sameProperties(KeyStoreContentInfo storeInfo, KeystorePersistenceInfo persistenceInfo) {
         return Strings.CI.equals(storeInfo.getFileName(), FilenameUtils.getName(persistenceInfo.getFileLocation()))
-                && Strings.CS.equals(storeInfo.getPassword(), persistenceInfo.getPassword());
+                && Strings.CS.equals(storeInfo.getPassword(), persistenceInfo.getPassword())
+                && sameKeyEntryPassword(storeInfo, persistenceInfo);
+    }
+
+    /**
+     * Stores without private key entries (the truststores) have no configured key entry password, so there is nothing to compare.
+     */
+    private boolean sameKeyEntryPassword(KeyStoreContentInfo storeInfo, KeystorePersistenceInfo persistenceInfo) {
+        String keyEntryPassword = persistenceInfo.getKeyEntryPassword();
+        return StringUtils.isBlank(keyEntryPassword) || Strings.CS.equals(storeInfo.getKeyPassword(), keyEntryPassword);
     }
 
     protected void copyStoreContent(KeyStore srcStore, KeyStore destStore, String srcStorePassword, String destKeyEntryPassword) {
@@ -838,13 +851,12 @@ public class CertificateServiceImpl implements CertificateService {
     }
 
     protected void sendCertificateExpiredAlerts(BooleanSupplier shouldStop) {
-        RepetitiveAlertConfiguration configuration = (RepetitiveAlertConfiguration) alertConfigurationService.getConfiguration(AlertType.CERT_EXPIRED);
-        final boolean activeModule = configuration.isActive();
-        LOG.debug("Certificate expired alert module activated:[{}]", activeModule);
-        if (!activeModule) {
-            LOG.info("Certificate Expired Module is not active; returning.");
+        AlertModuleConfiguration alertConfiguration = alertConfigurationService.getConfiguration(AlertType.CERT_EXPIRED);
+        if (!alertConfiguration.isActive()) {
+            LOG.info("Certificate Expired Module is not active; skipping check.");
             return;
         }
+        RepetitiveAlertConfiguration configuration = (RepetitiveAlertConfiguration) alertConfiguration;
         final Integer revokedDuration = configuration.getDelay();
         final Integer revokedFrequency = configuration.getFrequency();
         Date endNotification = Date.from(ZonedDateTime.now(ZoneOffset.UTC).minusDays(revokedDuration).toInstant());
@@ -881,13 +893,12 @@ public class CertificateServiceImpl implements CertificateService {
      * @param shouldStop if returns true, stop the loop
      */
     protected void sendCertificateImminentExpirationAlerts(BooleanSupplier shouldStop) {
-        RepetitiveAlertConfiguration configuration = (RepetitiveAlertConfiguration) alertConfigurationService.getConfiguration(AlertType.CERT_IMMINENT_EXPIRATION);
-        final Boolean activeModule = configuration.isActive();
-        LOG.debug("Certificate Imminent expiration alert module activated:[{}]", activeModule);
-        if (BooleanUtils.isNotTrue(activeModule)) {
-            LOG.info("Imminent Expiration Certificate Module is not active; returning.");
+        AlertModuleConfiguration alertConfiguration = alertConfigurationService.getConfiguration(AlertType.CERT_IMMINENT_EXPIRATION);
+        if (BooleanUtils.isNotTrue(alertConfiguration.isActive())) {
+            LOG.info("Imminent Expiration Certificate Module is not active; skipping check.");
             return;
         }
+        RepetitiveAlertConfiguration configuration = (RepetitiveAlertConfiguration) alertConfiguration;
         final Integer imminentExpirationDelay = configuration.getDelay();
         final Integer imminentExpirationFrequency = configuration.getFrequency();
 

@@ -1,6 +1,7 @@
 package eu.domibus.core.message.splitandjoin;
 
 import eu.domibus.api.ebms3.model.mf.Ebms3MessageFragmentType;
+import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
@@ -18,7 +19,7 @@ import java.util.function.BooleanSupplier;
  */
 public interface SplitAndJoinService {
 
-    void createUserFragmentsFromSourceFile(String sourceMessageFileName, SOAPMessage sourceMessageRequest, UserMessage userMessage, String contentTypeString, boolean compression);
+    void createUserFragmentsFromSourceFile(String sourceMessageFileName, SOAPMessage sourceMessageRequest, UserMessage userMessage, String contentTypeString, boolean compression, ProcessingType processingType);
 
     void sendSignalError(String messageId, String ebMS3ErrorCode, String errorDetail, MessageExchangeConfiguration exchangeConfig);
 

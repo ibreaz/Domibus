@@ -657,7 +657,8 @@ public class UserMessageDefaultService implements UserMessageService {
         partInfoService.clearPayloadData(userMessage.getEntityId());
         userMessageLog.setDeleted(new Date());
 
-        clearMDCForMessage();
+        LOG.removeMDC(DomibusLogger.MDC_MESSAGE_ID);
+        LOG.removeMDC(DomibusLogger.MDC_MESSAGE_ENTITY_ID);
     }
 
     public void checkCanGetMessageContent(String messageId, MSHRole mshRole) {
@@ -889,12 +890,7 @@ public class UserMessageDefaultService implements UserMessageService {
         }
     }
 
-    private void clearMDCForMessage() {
-        LOG.removeMDC(DomibusLogger.MDC_MESSAGE_ID);
-        LOG.removeMDC(DomibusLogger.MDC_MESSAGE_ENTITY_ID);
-    }
-
-    public static void setMDCContext(UserMessage userMessage) {
+    public static void clearMDCContext() {
         LOG.removeMDC(DomibusLogger.MDC_MESSAGE_ID);
         LOG.removeMDC(DomibusLogger.MDC_MESSAGE_ENTITY_ID);
         LOG.removeMDC(DomibusLogger.MDC_FROM);
@@ -902,6 +898,12 @@ public class UserMessageDefaultService implements UserMessageService {
         LOG.removeMDC(DomibusLogger.MDC_SERVICE);
         LOG.removeMDC(DomibusLogger.MDC_CONVERSATION_ID);
         LOG.removeMDC(DomibusLogger.MDC_MESSAGE_ROLE);
+        LOG.removeMDC(DomibusLogger.MDC_ACTION);
+    }
+
+    public static void setMDCContext(UserMessage userMessage) {
+        clearMDCContext();
+
         LOG.removeMDC(DomibusLogger.MDC_ACTION);
 
         if (isNotBlank(userMessage.getMessageId())) {

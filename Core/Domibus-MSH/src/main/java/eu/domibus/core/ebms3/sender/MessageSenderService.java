@@ -62,7 +62,10 @@ public class MessageSenderService {
         MessageStatus messageStatus = userMessageLog.getMessageStatus();
         LOG.debug("Status of user message with id [{}] is [{}].", messageId, messageStatus);
 
-        if (!ALLOWED_STATUSES_FOR_SENDING.contains(messageStatus)) {
+        if (messageStatus == MessageStatus.READY_TO_PULL && userMessage.isSourceMessage()) {
+            // TODO: EDELIVERY-4092 This is a temporary solution to allow sending source messages with status READY_TO_PULL.
+            LOG.debug("{} source message with id [{}] will be sent to the local endpoint.", messageStatus, messageId);
+        } else  if (!ALLOWED_STATUSES_FOR_SENDING.contains(messageStatus)) {
             LOG.warn("Message [{}] has a status [{}] which is not allowed for sending. Only the statuses [{}] are allowed", messageId, messageStatus, ALLOWED_STATUSES_FOR_SENDING);
             return;
         }

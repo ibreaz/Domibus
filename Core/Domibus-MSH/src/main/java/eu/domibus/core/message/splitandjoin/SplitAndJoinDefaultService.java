@@ -180,7 +180,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
     protected SecurityProfileProviderImpl securityProfileProvider;
 
     @Override
-    public void createUserFragmentsFromSourceFile(String sourceMessageFileName, SOAPMessage sourceMessageRequest, UserMessage userMessage, String contentTypeString, boolean compression) {
+    public void createUserFragmentsFromSourceFile(String sourceMessageFileName, SOAPMessage sourceMessageRequest, UserMessage userMessage, String contentTypeString, boolean compression, ProcessingType processingType) {
         MessageGroupEntity messageGroupEntity = new MessageGroupEntity();
 
         UserMessageDefaultService.setMDCContext(userMessage);
@@ -206,13 +206,13 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
         }
 
         messageGroupEntity.setSoapAction(StringUtils.EMPTY);
-        final UserMessage dbUserMessage = userMessageDao.findByMessageId(userMessage.getMessageId());
+        final UserMessage dbUserMessage = userMessageDao.findByMessageId(userMessage.getMessageId(), MSHRole.SENDING);
         messageGroupEntity.setSourceMessage(dbUserMessage);
 
         MessageExchangeConfiguration exchangeConfig;
         LegConfiguration legConfiguration;
         try {
-            exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH); // FIXME: split and join with pull - EDELIVERY-4092
+            exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, processingType);
             legConfiguration = pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg());
             LOG.debug("Leg found : [{}]", legConfiguration.getName());
         } catch (EbMS3Exception e) {

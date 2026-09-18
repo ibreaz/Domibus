@@ -1,6 +1,7 @@
 package eu.domibus.core.message.splitandjoin;
 
 import java.io.ByteArrayOutputStream;
+
 import eu.domibus.api.model.splitandjoin.MessageHeaderEntity;
 import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.common.model.configuration.Security;
@@ -46,7 +47,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+
 import static org.mockito.Mockito.*;
+
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.Assertions;
@@ -56,6 +59,7 @@ import org.junit.jupiter.api.io.TempDir;
 import jakarta.activation.DataHandler;
 import jakarta.mail.util.ByteArrayDataSource;
 import jakarta.xml.soap.SOAPMessage;
+
 import java.io.*;
 import java.math.BigInteger;
 import java.nio.charset.Charset;
@@ -202,7 +206,7 @@ public class SplitAndJoinDefaultServiceTest {
         SplitAndJoinDefaultService spyService = spy(splitAndJoinDefaultService);
         doReturn(fragmentFiles).when(spyService).splitSourceMessage(any(File.class), anyInt());
 
-        spyService.createUserFragmentsFromSourceFile(sourceMessageFileName, sourceMessageRequest, userMessage, contentTypeString, compression);
+        spyService.createUserFragmentsFromSourceFile(sourceMessageFileName, sourceMessageRequest, userMessage, contentTypeString, compression, ProcessingType.PUSH);
 
         // The following verifications are commented out in the original test, so we skip them here as well.
         // verify(splitAndJoinHelper).createMessageFragments(eq(userMessage), any(MessageGroupEntity.class), eq(fragmentFiles));
@@ -397,7 +401,7 @@ public class SplitAndJoinDefaultServiceTest {
     }
 
     protected void setUserMessageFragmentAsFailed(UserMessage userMessage,
-                                                 UserMessageLog messageLog, MessageStatus messageStatus) {
+                                                  UserMessageLog messageLog, MessageStatus messageStatus) {
         String messageId = "123";
         // the service resolves the user message before its log
         when(userMessageDao.findByMessageId(messageId, MSHRole.RECEIVING)).thenReturn(userMessage);

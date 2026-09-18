@@ -1,7 +1,9 @@
 package eu.domibus.core.message.splitandjoin;
 
 import eu.domibus.api.ebms3.model.Ebms3Messaging;
+import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomibusTaskExecutor;
@@ -10,6 +12,7 @@ import eu.domibus.core.ebms3.mapper.Ebms3Converter;
 import eu.domibus.core.ebms3.sender.client.MSHDispatcher;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageDefaultService;
+import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.util.MessageUtil;
 import eu.domibus.core.util.SoapUtil;
 import eu.domibus.logging.DomibusLogger;
@@ -62,7 +65,7 @@ public class MSHSourceMessageWebservice implements Provider<SOAPMessage> {
     protected Ebms3Converter ebms3Converter;
 
     @Autowired
-    protected UserMessageDao userMessageDao;
+    protected UserMessageLogDao userMessageLogDao;
 
     @WebMethod
     @WebResult(name = "soapMessageResult")
@@ -95,17 +98,23 @@ public class MSHSourceMessageWebservice implements Provider<SOAPMessage> {
         }
         LOG.debug("Finished parsing the SourceMessage from file [{}]", sourceMessageFileName);
 
+        UserMessageLog userMessageLog = userMessageLogDao.findByMessageId(userMessage.getMessageId(), MSHRole.SENDING);
+        if (userMessageLog == null) {
+            LOG.error("UserMessageLog not found for messageId [{}] and role [{}]", userMessage.getMessageId(), MSHRole.SENDING);
+            throw new WebServiceException("UserMessageLog not found for messageId [" + userMessage.getMessageId() + "] and role [" + MSHRole.SENDING + "]");
+        }
+
         SOAPMessage finalUserMessageRequest = userMessageRequest;
 
         //required by lambda expression
         final UserMessage finalUserMessage = userMessage;
         domainTaskExecutor.submitLongRunningTask(
-                () -> splitAndJoinService.createUserFragmentsFromSourceFile(sourceMessageFileName, finalUserMessageRequest, finalUserMessage, contentTypeString, compression),
+                () -> splitAndJoinService.createUserFragmentsFromSourceFile(sourceMessageFileName, finalUserMessageRequest, finalUserMessage, contentTypeString, compression, userMessageLog.getProcessingType()),
                 currentDomain,
                 null,
                 (exception) -> {
                     LOG.error("Could not create UserMessage fragments from source file", exception);
-                    splitAndJoinService.setSourceMessageAsFailed(finalUserMessage);
+                    splitAndJoinService.setSourceMessageAsFailed(finalUserMessage); // TODO: EDELIVERY-4092 This userMessage does not have a messageEntityId, setSourceMessageAsFailed will fail to find it
                 });
 
         try {

@@ -126,7 +126,7 @@ public class SourceMessageSenderTest {
         when(security.getSecurityProfile()).thenReturn("RSA");
         when(securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(anyString())).thenReturn(securityProfileConfiguration);
 
-        sourceMessageSender.doSendMessage(userMessage);
+        sourceMessageSender.doSendMessage(userMessage, userMessageLog);
         verify(messageAttemptService).create(any());
         verify(pModeProvider).getLegConfigurationByName(exchangeConfig.getLeg());
         verify(messageExchangeService).verifyReceiverCertificate(securityProfileConfiguration, legConfiguration, senderParty);

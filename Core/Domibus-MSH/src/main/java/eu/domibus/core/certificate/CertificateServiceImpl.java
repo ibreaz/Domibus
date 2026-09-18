@@ -401,11 +401,10 @@ public class CertificateServiceImpl implements CertificateService {
                 String keyEntryPassword = persistenceInfo.getKeyEntryPassword();
                 //if it's blank it means it is the first time the store is persisted(the user didn't configure it yet in domibus.properties and it uploads the store via the UI)
                 if (StringUtils.isBlank(keyEntryPassword)) {
-                    keyEntryPassword = storeInfo.getKeyPassword();
+                    keyEntryPassword = storeInfo.getPassword();
                 }
 
-                //the private keys of the uploaded store are read with their own password, which can differ from the store password
-                copyStoreContent(uploadedStore, destStore, storeInfo.getKeyPassword(), keyEntryPassword);
+                copyStoreContent(uploadedStore, destStore, storeInfo.getPassword(), keyEntryPassword);
                 keystorePersistenceService.saveStore(destStore, persistenceInfo);
             }
             LOG.info("Store [{}] successfully replaced with entries [{}].", storeName, getStoreEntries(uploadedStore));
@@ -436,7 +435,6 @@ public class CertificateServiceImpl implements CertificateService {
                 keystorePersistenceInfo.updateFileLocation(tempKeystorePersistenceInfo.getFileLocation());
                 keystorePersistenceInfo.updateType(contentInfo.getType());
                 keystorePersistenceInfo.updatePassword(contentInfo.getPassword());
-                keystorePersistenceInfo.updateKeyEntryPassword(contentInfo.getKeyPassword());
             }
         } catch (CryptoException ex) {
             throw new CryptoException(String.format("Error while replacing the store [%s] with content of the file named [%s].", storeName, storeFileName), ex);
@@ -584,16 +582,7 @@ public class CertificateServiceImpl implements CertificateService {
 
     private boolean sameProperties(KeyStoreContentInfo storeInfo, KeystorePersistenceInfo persistenceInfo) {
         return StringUtils.equalsIgnoreCase(storeInfo.getFileName(), FilenameUtils.getName(persistenceInfo.getFileLocation()))
-                && StringUtils.equals(storeInfo.getPassword(), persistenceInfo.getPassword())
-                && sameKeyEntryPassword(storeInfo, persistenceInfo);
-    }
-
-    /**
-     * Stores without private key entries (the truststores) have no configured key entry password, so there is nothing to compare.
-     */
-    private boolean sameKeyEntryPassword(KeyStoreContentInfo storeInfo, KeystorePersistenceInfo persistenceInfo) {
-        String keyEntryPassword = persistenceInfo.getKeyEntryPassword();
-        return StringUtils.isBlank(keyEntryPassword) || StringUtils.equals(storeInfo.getKeyPassword(), keyEntryPassword);
+                && StringUtils.equals(storeInfo.getPassword(), persistenceInfo.getPassword());
     }
 
     protected void copyStoreContent(KeyStore srcStore, KeyStore destStore, String srcStorePassword, String destKeyEntryPassword) {

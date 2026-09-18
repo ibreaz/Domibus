@@ -454,6 +454,20 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
     }
 
     protected void handleMessageFragment(UserMessage userMessage, Ebms3MessageFragmentType ebms3MessageFragmentType, final LegConfiguration legConfiguration) throws EbMS3Exception {
+        MessageGroupEntity messageGroupEntity = findOrCreateMessageGroup(ebms3MessageFragmentType);
+
+        validateUserMessageFragment(userMessage, messageGroupEntity, ebms3MessageFragmentType, legConfiguration);
+
+        MessageFragmentEntity messageFragmentEntity = new MessageFragmentEntity();
+        messageFragmentEntity.setUserMessage(userMessage);
+        messageFragmentEntity.setGroup(messageGroupEntity);
+        messageFragmentEntity.setFragmentNumber(ebms3MessageFragmentType.getFragmentNum());
+        messageFragmentDao.create(messageFragmentEntity);
+    }
+
+    // Synchronization prevents concurrent group creation within this instance only - for now.
+    // The race can still occur in a cluster when fragments are received on different nodes. TODO: EDELIVERY-17374
+    protected synchronized MessageGroupEntity findOrCreateMessageGroup(Ebms3MessageFragmentType ebms3MessageFragmentType) {
         MessageGroupEntity messageGroupEntity = messageGroupDao.findByGroupId(ebms3MessageFragmentType.getGroupId());
 
         if (messageGroupEntity == null) {
@@ -477,14 +491,7 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
             messageGroupDao.create(messageGroupEntity);
         }
 
-        validateUserMessageFragment(userMessage, messageGroupEntity, ebms3MessageFragmentType, legConfiguration);
-
-        MessageFragmentEntity messageFragmentEntity = new MessageFragmentEntity();
-        messageFragmentEntity.setUserMessage(userMessage);
-        messageFragmentEntity.setGroup(messageGroupEntity);
-        messageFragmentEntity.setFragmentNumber(ebms3MessageFragmentType.getFragmentNum());
-        messageFragmentDao.create(messageFragmentEntity);
-
+        return messageGroupEntity;
     }
 
     protected void validateUserMessageFragment(UserMessage userMessage, MessageGroupEntity messageGroupEntity, Ebms3MessageFragmentType ebms3MessageFragmentType, final LegConfiguration legConfiguration) throws EbMS3Exception {

@@ -6,6 +6,7 @@ import eu.domibus.common.model.parties.*;
 import eu.domibus.core.dao.BasicDao;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -136,7 +137,7 @@ public class DynamicPartyDao extends BasicDao<DynamicParty> {
         if (dynamicParty == null) {
             LOG.info("Creating dynamic party [{}]", party.getName());
             dynamicParty = new DynamicParty();
-        } else if (!Boolean.TRUE.equals(dynamicParty.isDynamic())) {
+        } else if (BooleanUtils.isNotTrue(dynamicParty.isDynamic())) {
             LOG.warn("Discovered party [{}] collides with a statically configured party; keeping the static configuration and skipping the dynamic discovery update", party.getName());
             return;
         } else {

@@ -413,7 +413,7 @@ export class MessageLogComponent extends mix(BaseListComponent)
     );
 
     this.columnPicker.selectedColumns = this.columnPicker.allColumns.filter(col => {
-      return ['Message Id', 'From Party Id', 'To Party Id', 'Message Status', 'Received', 'AP Role', 'Message Type', 'Processing Type', 'Actions'].indexOf(col.name) != -1
+      return ['Message Id', 'From Party Id', 'To Party Id', 'Message Status', 'Received', 'AP Role', 'Message Type', 'Processing Type', 'Security Profile', 'Actions'].indexOf(col.name) != -1
     });
   }
 

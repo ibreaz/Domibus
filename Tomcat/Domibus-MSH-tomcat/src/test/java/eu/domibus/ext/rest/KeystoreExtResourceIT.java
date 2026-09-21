@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * IT for the keystore public REST API: download, list, upload, add and remove certificates, plus authorization.
- * The keystore (gateway_keystore.jks, aliases blue_gw + red_gw) is already loaded by the test setup.
+ * The keystore (gateway_keystore.p12, aliases blue_gw + red_gw) is already loaded by the test setup.
  *
  * @author Ionut Breaz
  * @since 5.2.2
@@ -44,7 +44,9 @@ public class KeystoreExtResourceIT extends StoreExtResourceBaseIT {
     public static final String TEST_ENDPOINT_DOWNLOAD = TEST_ENDPOINT_RESOURCE + "/download";
     public static final String TEST_ENDPOINT_ENTRIES = TEST_ENDPOINT_RESOURCE + "/entries";
     public static final String TEST_ENDPOINT_ADD = TEST_ENDPOINT_RESOURCE + "/entries";
+    public static final String TEST_ENDPOINT_ADD_WITH_SECURITY_PROFILES = TEST_ENDPOINT_RESOURCE + "/certificates";
     public static final String TEST_ENDPOINT_DELETE = TEST_ENDPOINT_RESOURCE + "/entries/{alias}";
+    public static final String TEST_ENDPOINT_DELETE_WITH_SECURITY_PROFILES = TEST_ENDPOINT_RESOURCE + "/certificates/{partyName:.+}";
 
     private static final String KEYSTORES = "keystores";
 
@@ -68,9 +70,9 @@ public class KeystoreExtResourceIT extends StoreExtResourceBaseIT {
     private void resetInitialStore() {
         try {
             Domain domain = DomainService.DEFAULT_DOMAIN;
-            Path path = Paths.get(domibusConfigurationService.getConfigLocation(), "domains", domain.getCode(), KEYSTORES, "gateway_keystore_original.jks");
+            Path path = Paths.get(domibusConfigurationService.getConfigLocation(), "domains", domain.getCode(), KEYSTORES, "gateway_keystore_original.p12");
             byte[] content = Files.readAllBytes(path);
-            KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(DOMIBUS_KEYSTORE_NAME, "gateway_keystore.jks", content, "test123");
+            KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(DOMIBUS_KEYSTORE_NAME, "gateway_keystore.p12", content, "test123");
             multiDomainCryptoService.replaceKeyStore(domain, storeInfo);
         } catch (Exception e) {
             LOG.info("Error restoring initial keystore", e);
@@ -97,7 +99,7 @@ public class KeystoreExtResourceIT extends StoreExtResourceBaseIT {
         String contentDisposition = result.getResponse().getHeader("Content-Disposition");
         Assertions.assertNotNull(contentDisposition);
         MatcherAssert.assertThat(contentDisposition, StringContains.containsString("attachment; filename=" + KeystoreExtResource.DOMIBUS_KEYSTORE));
-        MatcherAssert.assertThat(contentDisposition, StringContains.containsString(".jks"));
+        MatcherAssert.assertThat(contentDisposition, StringContains.containsString(".p12"));
     }
 
     @Test
@@ -134,7 +136,7 @@ public class KeystoreExtResourceIT extends StoreExtResourceBaseIT {
     @Test
     public void uploadKeyStore() throws Exception {
         //when
-        MvcResult result = uploadStore("keystores/gateway_keystore2.jks", "gateway_keystore2.jks", TEST_ENDPOINT_RESOURCE);
+        MvcResult result = uploadStore("keystores/gateway_keystore2.p12", "gateway_keystore2.p12", TEST_ENDPOINT_RESOURCE);
 
         //then
         String content = result.getResponse().getContentAsString();
@@ -144,7 +146,7 @@ public class KeystoreExtResourceIT extends StoreExtResourceBaseIT {
     @Test
     public void add() throws Exception {
         //given
-        uploadStore("keystores/gateway_keystore2.jks", "gateway_keystore2.jks", TEST_ENDPOINT_RESOURCE);
+        uploadStore("keystores/gateway_keystore2.p12", "gateway_keystore2.p12", TEST_ENDPOINT_RESOURCE);
 
         //when
         MvcResult result = legacyRestUtil.addCertificateToStore(TEST_ENDPOINT_ADD);
@@ -155,9 +157,22 @@ public class KeystoreExtResourceIT extends StoreExtResourceBaseIT {
     }
 
     @Test
+    public void addWithSecurityProfiles() throws Exception {
+        //given
+        uploadStore("keystores/gateway_keystore2.p12", "gateway_keystore2.p12", TEST_ENDPOINT_RESOURCE);
+
+        //when
+        MvcResult result = restUtil.addCertificateToStore(TEST_ENDPOINT_ADD_WITH_SECURITY_PROFILES);
+
+        //then
+        String content = result.getResponse().getContentAsString();
+        Assertions.assertEquals("\"Certificate [red_gw] has been successfully added to the keystore.\"", content);
+    }
+
+    @Test
     public void delete() throws Exception {
         //given
-        uploadStore("keystores/gateway_keystore2.jks", "gateway_keystore2.jks", TEST_ENDPOINT_RESOURCE);
+        uploadStore("keystores/gateway_keystore2.p12", "gateway_keystore2.p12", TEST_ENDPOINT_RESOURCE);
 
         //when
         MvcResult result = legacyRestUtil.deleteCertificateFromStore(TEST_ENDPOINT_DELETE);
@@ -165,5 +180,24 @@ public class KeystoreExtResourceIT extends StoreExtResourceBaseIT {
         //then
         String content = result.getResponse().getContentAsString();
         Assertions.assertEquals("\"Certificate [blue_gw] has been successfully removed from the keystore.\"", content);
+    }
+
+    @Test
+    public void deleteWithSecurityProfiles() throws Exception {
+        //given
+        uploadStore("keystores/gateway_keystore2.p12", "gateway_keystore2.p12", TEST_ENDPOINT_RESOURCE);
+
+        try {
+            restUtil.addCertificateToStore(TEST_ENDPOINT_ADD_WITH_SECURITY_PROFILES);
+        } catch (SameResourceCryptoException e) {
+            LOG.debug("Certificate already exists in keystore", e);
+        }
+
+        //when
+        MvcResult result = restUtil.deleteCertificateFromStore(TEST_ENDPOINT_DELETE_WITH_SECURITY_PROFILES);
+
+        //then
+        String content = result.getResponse().getContentAsString();
+        Assertions.assertEquals("\"Certificate [red_gw] has been successfully removed from the keystore.\"", content);
     }
 }

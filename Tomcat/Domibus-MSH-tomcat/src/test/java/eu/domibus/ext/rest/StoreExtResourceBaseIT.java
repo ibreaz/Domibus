@@ -51,7 +51,7 @@ public abstract class StoreExtResourceBaseIT extends BaseResourceIT {
         MvcResult result;
         KeyStore keystore;
         try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream(name)) {
-            keystore = KeyStore.getInstance("jks");
+            keystore = KeyStore.getInstance("pkcs12");
             keystore.load(resourceAsStream, "test123".toCharArray());
         }
         LOG.info("upload store with aliases [{}]", getAliases(keystore));

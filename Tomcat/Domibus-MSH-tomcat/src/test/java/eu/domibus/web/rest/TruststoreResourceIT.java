@@ -99,8 +99,8 @@ public class TruststoreResourceIT extends BaseResourceIT {
     void replaceStore() throws IOException {
         List<StoreEntryRO> entries = truststoreResource.trustStoreEntries().getStoreEntries();
 
-        try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream("keystores/gateway_truststore2.jks")) {
-            MultipartFile multiPartFile = new MockMultipartFile("gateway_truststore2.jks", "gateway_truststore2.jks",
+        try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream("keystores/gateway_truststore2.p12")) {
+            MultipartFile multiPartFile = new MockMultipartFile("gateway_truststore2.p12", "gateway_truststore2.p12",
                     "octetstream", IOUtils.toByteArray(resourceAsStream));
 
             truststoreResource.uploadTruststoreFile(multiPartFile, "test123", false);
@@ -139,7 +139,7 @@ public class TruststoreResourceIT extends BaseResourceIT {
     @Test
         //FIXME: EDELIVERY-14362 - unstable test
     void replaceStoreWithTheSame() throws IOException {
-        String fileName = "gateway_truststore2.jks";
+        String fileName = "gateway_truststore2.p12";
         Path path = Paths.get(domibusConfigurationService.getConfigLocation(), KEYSTORES, fileName);
         byte[] content = Files.readAllBytes(path);
         MultipartFile multiPartFile = new MockMultipartFile(fileName, fileName, "octetstream", content);
@@ -152,7 +152,7 @@ public class TruststoreResourceIT extends BaseResourceIT {
         try {
             truststoreResource.uploadTruststoreFile(multiPartFile, "test123", false);
         } catch (SameResourceCryptoException ex) {
-            Assertions.assertTrue(ex.getMessage().contains("[DOM_001]:Current store [domibus.truststore] was not replaced with the content of the file [gateway_truststore2.jks] because they are identical."));
+            Assertions.assertTrue(ex.getMessage().contains("[DOM_001]:Current store [domibus.truststore] was not replaced with the content of the file [gateway_truststore2.p12] because they are identical."));
         }
     }
 
@@ -164,15 +164,15 @@ public class TruststoreResourceIT extends BaseResourceIT {
         Assertions.assertFalse(changedOnDisk);
 
         String location = domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_TRUSTSTORE_LOCATION);
-        String back = location.replace("gateway_truststore.jks", "gateway_truststore_back.jks");
-        String newLoc = location.replace("gateway_truststore.jks", "gateway_truststore2.jks");
+        String back = location.replace("gateway_truststore.p12", "gateway_truststore_back.p12");
+        String newLoc = location.replace("gateway_truststore.p12", "gateway_truststore2.p12");
         retryTemplate().execute(retryContext -> {
             Files.copy(Paths.get(location), Paths.get(back), REPLACE_EXISTING);
             Files.copy(Paths.get(newLoc), Paths.get(location), REPLACE_EXISTING);
             Files.setLastModifiedTime(Paths.get(location), FileTime.from(new Date().toInstant()));
             return null;
         }, (RecoveryCallback<Void>) retryContext -> {
-            LOG.warn("Retry [{}] [{}]", "gateway_truststore_back.jks - gateway_truststore2.jks", retryContext.getRetryCount(), retryContext.getLastThrowable());
+            LOG.warn("Retry [{}] [{}]", "gateway_truststore_back.p12 - gateway_truststore2.p12", retryContext.getRetryCount(), retryContext.getLastThrowable());
             return null;
         });
 
@@ -266,7 +266,7 @@ public class TruststoreResourceIT extends BaseResourceIT {
 
     @Test
     void replaceStoreWithEmptyPassword() throws IOException {
-        String fileName = "gateway_truststore2.jks";
+        String fileName = "gateway_truststore2.p12";
         Path path = Paths.get(domibusConfigurationService.getConfigLocation(), KEYSTORES, fileName);
         byte[] content = Files.readAllBytes(path);
         MultipartFile multiPartFile = new MockMultipartFile(fileName, fileName, "octetstream", content);
@@ -285,7 +285,7 @@ public class TruststoreResourceIT extends BaseResourceIT {
 
         try {
             domibusPropertyProvider.setProperty(defaultDomain, DOMIBUS_FILE_UPLOAD_MAX_SIZE, "100", false);
-            String fileName = "gateway_truststore2.jks";
+            String fileName = "gateway_truststore2.p12";
             Path path = Paths.get(domibusConfigurationService.getConfigLocation(), KEYSTORES, fileName);
             byte[] content = Files.readAllBytes(path);
             MultipartFile multiPartFile = new MockMultipartFile(fileName, fileName, "octetstream", content);
@@ -301,7 +301,7 @@ public class TruststoreResourceIT extends BaseResourceIT {
 
     @Test
     void testUploadWithDuplicateIdenticalCertificates() throws IOException {
-        String fileName = "gateway_truststore_duplicates_identical.jks";
+        String fileName = "gateway_truststore_duplicates_identical.p12";
         Path path = Paths.get(domibusConfigurationService.getConfigLocation(), KEYSTORES, fileName);
         byte[] content = Files.readAllBytes(path);
         MultipartFile multiPartFile = new MockMultipartFile(fileName, fileName, "octetstream", content);
@@ -331,7 +331,7 @@ public class TruststoreResourceIT extends BaseResourceIT {
         java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
         truststore.store(bos, "test123".toCharArray());
         byte[] content = bos.toByteArray();
-        MultipartFile multiPartFile = new MockMultipartFile("new.jks", "new.jks", "octetstream", content);
+        MultipartFile multiPartFile = new MockMultipartFile("new.p12", "new.p12", "octetstream", content);
 
         CryptoException ex = Assertions.assertThrows(CryptoException.class, () ->
             truststoreResource.uploadTruststoreFile(multiPartFile, "test123", false)
@@ -351,9 +351,9 @@ public class TruststoreResourceIT extends BaseResourceIT {
         Domain domain = DomainService.DEFAULT_DOMAIN;
         try {
             String storePassword = "test123";
-            Path path = Paths.get(domibusConfigurationService.getConfigLocation(), KEYSTORES, "gateway_truststore_original.jks");
+            Path path = Paths.get(domibusConfigurationService.getConfigLocation(), KEYSTORES, "gateway_truststore_original.p12");
             byte[] content = Files.readAllBytes(path);
-            KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(DOMIBUS_TRUSTSTORE_NAME, "gateway_truststore.jks", content, storePassword, true);
+            KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(DOMIBUS_TRUSTSTORE_NAME, "gateway_truststore.p12", content, storePassword, true);
             multiDomainCryptoService.replaceTrustStore(domain, storeInfo);
         } catch (Exception e) {
             LOG.info("Error restoring initial keystore", e);

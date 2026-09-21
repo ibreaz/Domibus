@@ -60,7 +60,7 @@ public class MultiDomainCryptoServiceIT extends MultiDomainCryptoServiceBase {
 
     @Test
     public void replaceTrustStore() throws IOException {
-        String newStoreName = "gateway_truststore2.jks";
+        String newStoreName = "gateway_truststore2.p12";
         String storePassword = "test123";
 
 
@@ -288,7 +288,7 @@ public class MultiDomainCryptoServiceIT extends MultiDomainCryptoServiceBase {
 
     @Test
     public void getTrustStoreReplaceTrustStore() throws KeyStoreException, IOException {
-        String fileName = "cefsupportgwtruststore.jks";
+        String fileName = "cefsupportgwtruststore.p12";
 
         KeyStore trustStore = multiDomainCryptoService.getTrustStore(domain);
         Assertions.assertTrue(trustStore.containsAlias("blue_gw"));

@@ -3,11 +3,9 @@ package eu.domibus.core.pmode.provider.dynamicdiscovery;
 import eu.domibus.api.exceptions.DomibusCoreErrorCode;
 import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.multitenancy.Domain;
-import eu.domibus.core.certificate.CertificateTestUtils;
+import eu.domibus.test.common.CertificateTestUtils;
 import eu.domibus.test.common.PKIUtil;
-import eu.europa.ec.dynamicdiscovery.exception.TechnicalException;
 import eu.europa.ec.dynamicdiscovery.model.SMPEndpoint;
-import eu.europa.ec.dynamicdiscovery.model.SMPServiceMetadata;
 import eu.europa.ec.dynamicdiscovery.model.identifiers.SMPProcessIdentifier;
 import org.apache.commons.lang3.time.DateUtils;
 import org.junit.jupiter.api.Assertions;
@@ -83,7 +81,7 @@ public class DynamicDiscoveryServicePEPPOLConfigurationMockup {
         final X509Certificate party6Certificate = pkiUtil.createCertificateWithSubject(BigInteger.valueOf(600L), "CN=" + PARTY_NAME6 + ",OU=Domibus,O=eDelivery,C=EU");
         final X509Certificate party7Certificate = pkiUtil.createCertificateWithSubject(BigInteger.valueOf(600L), "CN=domibus-dyn-disc-party-with-different-cn,OU=Domibus,O=eDelivery,C=EU");
 
-        final X509Certificate blueGw = CertificateTestUtils.loadCertificateFromJKSFile(DynamicDiscoveryServiceTestIT.KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_JKS, "blue_gw", DynamicDiscoveryServiceTestIT.KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_JKS_PASSWORD);
+        final X509Certificate blueGw = CertificateTestUtils.loadCertificateFromPKCS12File(DynamicDiscoveryServiceTestIT.KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_PKCS12, "blue_gw", DynamicDiscoveryServiceTestIT.KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_PKCS12_PASSWORD);
         addParticipantConfiguration(FINAL_RECIPIENT10, "blue_gw", TRANSPORT_PROFILE, PROCESS_IDENTIFIER, blueGw);
 
         //final recipient 1 and 2 are configured on party1 Access Point

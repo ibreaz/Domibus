@@ -1,5 +1,6 @@
 Domibus 5.2.2
 - Updated what happens when the optional attribute asyncNotification defined in the leg configuration in the Pmode is absent: the plugin's behavior is to use asynchronous notifications to their backends.
+- Updated keystore and truststore types to PKCS12
 Domibus 5.2
 - Improved Tomcat task executor resource management by separating general asynchronous tasks, Quartz jobs and MSH endpoint requests into dedicated thread pools. Replaced domibus.taskExecutor.threadCount with domibus.taskExecutor.corePoolSize, domibus.taskExecutor.maxPoolSize, domibus.taskExecutor.queueCapacity and domibus.taskExecutor.keepAliveSeconds, and added domibus.quartz.taskExecutor.threadCount.
 - Fixed client-side raw SOAP envelope handling so that the raw envelope is retained only for successful Pull responses containing a UserMessage and is cleared for Push responses containing a SignalMessage.

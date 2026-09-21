@@ -1,6 +1,7 @@
 package eu.domibus.core.ratelimit;
 
 import eu.domibus.api.ratelimit.RateLimitConfiguration;
+import eu.domibus.api.ratelimit.RateLimitCostType;
 import eu.domibus.api.ratelimit.RateLimitDecision;
 import eu.domibus.api.ratelimit.RateLimitDirection;
 import eu.domibus.api.ratelimit.RateLimitKey;
@@ -81,6 +82,7 @@ class DefaultRateLimiterServiceTest {
                 .maxLeaseUnits(maxLeaseUnits)
                 .maxLeasePercentage(100)
                 .leaseTtlMillis(leaseTtlMillis)
+                .costType(RateLimitCostType.REQUEST_COUNT)
                 .build();
     }
 

@@ -44,6 +44,22 @@ public interface DomibusPropertyMetadataManagerSPI {
     String DOMIBUS_SECURITY_TLS_GENERIC_USE_CACERTS = "domibus.security.tls.generic.use.cacerts";
     String DOMIBUS_SECURITY_PROFILES_ACTIVE = "domibus.security.profiles.active";
     String DOMIBUS_SECURITY_PROFILE = "domibus.security.profile";
+    String DOMIBUS_RATE_LIMITER = "domibus.rateLimiter";
+    String DOMIBUS_RATE_LIMITER_ENABLED = DOMIBUS_RATE_LIMITER + ".enabled";
+    String DOMIBUS_RATE_LIMITER_STORAGE = DOMIBUS_RATE_LIMITER + ".storage";
+    String DOMIBUS_RATE_LIMITER_FAIL_OPEN = DOMIBUS_RATE_LIMITER + ".failOpen";
+    String DOMIBUS_RATE_LIMITER_DEFAULT_COST_TYPE = DOMIBUS_RATE_LIMITER + ".default.costType";
+    String DOMIBUS_RATE_LIMITER_DEFAULT_WINDOW_MILLIS = DOMIBUS_RATE_LIMITER + ".default.window.millis";
+    String DOMIBUS_RATE_LIMITER_DEFAULT_BUCKET_MILLIS = DOMIBUS_RATE_LIMITER + ".default.bucket.millis";
+    String DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_UNITS = DOMIBUS_RATE_LIMITER + ".default.max.lease.units";
+    String DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_PERCENTAGE = DOMIBUS_RATE_LIMITER + ".default.max.lease.percentage";
+    String DOMIBUS_RATE_LIMITER_DEFAULT_LEASE_TTL_MILLIS = DOMIBUS_RATE_LIMITER + ".default.lease.ttl.millis";
+    String DOMIBUS_RATE_LIMITER_RULE = DOMIBUS_RATE_LIMITER + ".rule";
+    String DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_NAME = DOMIBUS_RATE_LIMITER + ".hazelcast.map.name";
+    String DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_MAX_ENTRIES = DOMIBUS_RATE_LIMITER + ".hazelcast.map.maxEntries";
+    String DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_TTL_SECONDS = DOMIBUS_RATE_LIMITER + ".hazelcast.map.ttlSeconds";
+    String DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_MAX_IDLE_SECONDS = DOMIBUS_RATE_LIMITER + ".hazelcast.map.maxIdleSeconds";
+    String DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_BACKUP_COUNT = DOMIBUS_RATE_LIMITER + ".hazelcast.map.backupCount";
     String DOMIBUS_PROXY_PREFIX = "domibus.proxy.";
 
     String DOMIBUS_UI_TITLE_NAME = "domibus.ui.title.name";

@@ -13,8 +13,6 @@ public class RateLimitConfiguration implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    public static final long DEFAULT_LEASE_TTL_MILLIS = 5_000L;
-
     protected final String ruleId;
     protected final long limit;
     protected final long windowMillis;
@@ -112,10 +110,10 @@ public class RateLimitConfiguration implements Serializable {
         protected long limit;
         protected long windowMillis;
         protected long bucketMillis;
-        protected long maxLeaseUnits = 1L;
-        protected int maxLeasePercentage = 10;
-        protected long leaseTtlMillis = DEFAULT_LEASE_TTL_MILLIS;
-        protected RateLimitCostType costType = RateLimitCostType.REQUEST_COUNT;
+        protected long maxLeaseUnits;
+        protected int maxLeasePercentage;
+        protected long leaseTtlMillis;
+        protected RateLimitCostType costType;
 
         public Builder ruleId(String ruleId) {
             this.ruleId = ruleId;

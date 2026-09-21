@@ -1,6 +1,7 @@
 package eu.domibus.core.ratelimit.hazelcast;
 
 import eu.domibus.api.ratelimit.RateLimitConfiguration;
+import eu.domibus.api.ratelimit.RateLimitCostType;
 import eu.domibus.core.ratelimit.RateLimitLeaseResult;
 import eu.domibus.core.ratelimit.RateLimiterClusterState;
 import org.junit.jupiter.api.Test;
@@ -21,6 +22,8 @@ class AcquireRateLimitLeaseEntryProcessorTest {
                 .bucketMillis(1_000L)
                 .maxLeaseUnits(3L)
                 .maxLeasePercentage(100)
+                .leaseTtlMillis(5_000L)
+                .costType(RateLimitCostType.REQUEST_COUNT)
                 .build();
         AbstractMap.SimpleEntry<String, RateLimiterClusterState> entry = new AbstractMap.SimpleEntry<>("key", null);
 

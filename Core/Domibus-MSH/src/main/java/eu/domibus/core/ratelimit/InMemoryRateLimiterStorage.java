@@ -9,9 +9,10 @@ import java.util.concurrent.atomic.AtomicReference;
 /**
  * JVM-local implementation of {@link RateLimiterStorage}.
  * <p>
- * This storage is intended for unit tests, local development, and non-clustered usage. In a clustered
- * Domibus deployment, the equivalent storage should be backed by Hazelcast so all nodes reserve from
- * the same shared state.
+ * This storage is intended for unit tests, local development, and local-only rate limiting. It can
+ * also be used in a clustered Domibus deployment when each node must enforce its own independent
+ * per-node limit. Use Hazelcast-backed storage when all nodes must reserve from the same shared
+ * cluster-wide state.
  * <p>
  * The implementation uses {@link ConcurrentMap#compute(Object, java.util.function.BiFunction)} to
  * mirror Hazelcast's single-key atomic {@code executeOnKey} behavior. For a given storage key, the

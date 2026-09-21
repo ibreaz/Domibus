@@ -8,12 +8,6 @@ import org.apache.commons.lang3.StringUtils;
  * */
 public class RateLimiterHazelcastMapConfiguration {
 
-    public static final String DEFAULT_MAP_NAME = "domibus.rateLimiter.state";
-    public static final int DEFAULT_MAX_ENTRIES = 100_000;
-    public static final int DEFAULT_TTL_SECONDS = 3_600;
-    public static final int DEFAULT_MAX_IDLE_SECONDS = 3_600;
-    public static final int DEFAULT_BACKUP_COUNT = 0;
-
     protected final String mapName;
     protected final int maxEntries;
     protected final int timeToLiveSeconds;
@@ -22,7 +16,7 @@ public class RateLimiterHazelcastMapConfiguration {
 
     protected RateLimiterHazelcastMapConfiguration(Builder builder) {
         this.mapName = requireText(builder.mapName, "mapName");
-        this.maxEntries = requireNonNegative(builder.maxEntries, "maxEntries");
+        this.maxEntries = requirePositive(builder.maxEntries, "maxEntries");
         this.timeToLiveSeconds = requireNonNegative(builder.timeToLiveSeconds, "timeToLiveSeconds");
         this.maxIdleSeconds = requireNonNegative(builder.maxIdleSeconds, "maxIdleSeconds");
         this.backupCount = requireNonNegative(builder.backupCount, "backupCount");
@@ -32,7 +26,20 @@ public class RateLimiterHazelcastMapConfiguration {
         return new Builder();
     }
 
-    protected static int requireNonNegative(int value, String fieldName) {
+    protected static int requirePositive(Integer value, String fieldName) {
+        if (value == null) {
+            throw new DomibusRateLimitException(fieldName + " is required");
+        }
+        if (value <= 0) {
+            throw new DomibusRateLimitException(fieldName + " must be greater than zero");
+        }
+        return value;
+    }
+
+    protected static int requireNonNegative(Integer value, String fieldName) {
+        if (value == null) {
+            throw new DomibusRateLimitException(fieldName + " is required");
+        }
         if (value < 0) {
             throw new DomibusRateLimitException(fieldName + " must not be negative");
         }
@@ -68,11 +75,11 @@ public class RateLimiterHazelcastMapConfiguration {
 
     public static class Builder {
 
-        protected String mapName = DEFAULT_MAP_NAME;
-        protected int maxEntries = DEFAULT_MAX_ENTRIES;
-        protected int timeToLiveSeconds = DEFAULT_TTL_SECONDS;
-        protected int maxIdleSeconds = DEFAULT_MAX_IDLE_SECONDS;
-        protected int backupCount = DEFAULT_BACKUP_COUNT;
+        protected String mapName;
+        protected Integer maxEntries;
+        protected Integer timeToLiveSeconds;
+        protected Integer maxIdleSeconds;
+        protected Integer backupCount;
 
         public Builder mapName(String mapName) {
             this.mapName = mapName;

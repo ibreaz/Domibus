@@ -1,6 +1,7 @@
 package eu.domibus.core.ratelimit;
 
 import eu.domibus.api.ratelimit.RateLimitConfiguration;
+import eu.domibus.api.ratelimit.RateLimitCostType;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -39,6 +40,8 @@ class RateLimiterClusterStateTest {
                 .bucketMillis(bucketMillis)
                 .maxLeaseUnits(limit)
                 .maxLeasePercentage(100)
+                .leaseTtlMillis(5_000L)
+                .costType(RateLimitCostType.REQUEST_COUNT)
                 .build();
     }
 }

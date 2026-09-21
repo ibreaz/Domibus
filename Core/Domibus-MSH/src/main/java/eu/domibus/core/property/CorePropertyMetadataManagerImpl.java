@@ -117,6 +117,21 @@ public class CorePropertyMetadataManagerImpl implements DomibusPropertyMetadataM
 
             new DomibusPropertyMetadata(DOMIBUS_SECURITY_PROFILES_ACTIVE, Type.BOOLEAN, Usage.DOMAIN, true),
             new DomibusPropertyMetadata(DOMIBUS_SECURITY_PROFILE, Module.MSH, true, Usage.DOMAIN, true, false, false, true),
+            new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_ENABLED, Type.BOOLEAN, Usage.DOMAIN, true),
+            new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_STORAGE, Usage.DOMAIN, true),
+            new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_FAIL_OPEN, Type.BOOLEAN, Usage.DOMAIN, true),
+            new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_DEFAULT_COST_TYPE, Usage.DOMAIN, true),
+            new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_DEFAULT_WINDOW_MILLIS, Type.NUMERIC, Usage.DOMAIN, true),
+            new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_DEFAULT_BUCKET_MILLIS, Type.NUMERIC, Usage.DOMAIN, true),
+            new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_UNITS, Type.NUMERIC, Usage.DOMAIN, true),
+            new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_PERCENTAGE, Type.NUMERIC, Usage.DOMAIN, true),
+            new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_DEFAULT_LEASE_TTL_MILLIS, Type.NUMERIC, Usage.DOMAIN, true),
+            new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_RULE, Module.MSH, true, Usage.DOMAIN, true, false, false, true),
+            new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_NAME, Usage.DOMAIN, true),
+            new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_MAX_ENTRIES, Type.NUMERIC, Usage.DOMAIN, true),
+            new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_TTL_SECONDS, Type.NUMERIC, Usage.DOMAIN, true),
+            new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_MAX_IDLE_SECONDS, Type.NUMERIC, Usage.DOMAIN, true),
+            new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_BACKUP_COUNT, Type.NUMERIC, Usage.DOMAIN, true),
 
             //TLS
             new DomibusPropertyMetadata(DOMIBUS_SECURITY_TLS_TRUSTSTORE_LOCATION, Type.URI, true, Usage.DOMAIN, true),

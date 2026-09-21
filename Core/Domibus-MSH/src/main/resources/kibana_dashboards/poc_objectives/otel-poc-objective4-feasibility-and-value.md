@@ -29,22 +29,27 @@ particular user message.
 
 ## Feasibility
 
-### OTEL is optional
+### The replacement is possible, the export is optional
 
-A constraint for the whole design: OTEL will be optional. Some users will not
-want to run a collector and a monitoring tool (Elastic or another) next to
-Domibus. This has three consequences:
+Dropwizard can be replaced entirely and OTEL would become the only instrumentation. What stays optional is the export.
+Some users will not want to run a collector and a monitoring tool (Elastic or
+another) next to Domibus, and the design accounts for that:
 
 - Domibus is instrumented with OTEL in all cases, but nothing is exported
   until the user enables it (by attaching the agent or configuring the SDK).
-  When it is not enabled, the instrumentation does nothing.
-- Traces and logs via OTEL only exist for users who run a receiving tool. Metrics can
-  also be exposed on a page in a standard text format (Prometheus format). This
-  could be read by any tool or a person,
-  but that page would show the raw counts, not averages or percentiles.
-- Therefore, the figures administrators read today on `/domibus/metrics` must
-  keep being computed and shown by Domibus itself, for all users. OTEL export
-  is added on top of them, not instead of them.
+  When it is not enabled, the instrumentation does nothing; its cost is
+  expected to be negligible and is measured in objective 2.
+- Traces and logs via OTEL only exist for users who run a receiving tool.
+- The `/domibus/metrics` page stays, for all users, fed by Domibus code from
+  the same measurements that feed the OTEL metrics. Whether it keeps exactly
+  the content it has today is still to be decided: the counts are available
+  as they are, but the averages and percentiles need code of their own (see
+  below) and a simpler page may be preferred. This is one of the open points
+  listed at the end of this section.
+- Metrics can also be exposed on a page in a standard text format (Prometheus
+  format), readable by any tool or a person. That page shows the raw counts,
+  not averages or percentiles. Whether it covers the current uses of JMX is
+  one of the open points listed at the end of this section.
 
 ### Every element has an OTEL equivalent
 
@@ -53,7 +58,7 @@ Domibus. This has three consequences:
 | JVM memory, garbage collection, threads | Exported by the Java agent; already visible in the PoC without Domibus code |
 | JMS queue counts | Converted to an OTEL gauge; Domibus keeps computing the value, only the export changes |
 | Timers and counters on operations | Converted to OTEL histograms and counters. Example: the timer `deleteMessages` on the deletion of user messages becomes the histogram `deleteMessages.duration` (the number executions per duration bucket) and the counter `deleteMessages.count` (how many executions) |
-| `/domibus/metrics` page, JMX, log dump | The page stays, fed by Domibus code instead of Dropwizard (see below); OTEL export is added next to it; JMX and the log dump are dropped unless a user asks for them |
+| `/domibus/metrics` page, JMX, log dump | The page stays, fed by Domibus code instead of Dropwizard (see below); OTEL export is added next to it; JMX: the use cases are to be identified and their replacement verified, for example by exposing the metrics in Prometheus format (see open points); the log dump is dropped unless a user asks for it |
 | Health check page | Empty today; dropped without loss |
 
 ### The operations list does not change
@@ -65,7 +70,7 @@ changes only that central piece; the annotations and their names stay, so the
 documented list stays valid and plugins that use the same marks are not
 affected.
 
-### The one piece of new code: averages and percentiles
+### The possible piece of new code: averages and percentiles
 
 Dropwizard keeps in memory a sample of recent individual durations of each
 operation, and computes the average and the percentiles (p95, p99) from it,
@@ -75,13 +80,14 @@ falls into ("0-10 ms: 120 executions, 10-50 ms: 340, 50-100 ms: 12, ...") and
 exports those counts. The monitoring tool computes averages and percentiles
 from the counts, for any time range and any filter.
 
-Since OTEL is optional, Domibus cannot rely on a monitoring tool to compute
-these figures. The `/domibus/metrics` page therefore keeps showing averages and
-percentiles computed by Domibus, and the code that computes them is the one
-piece that must be written to replace what Dropwizard did: a small sliding
-sample of durations per operation, the same principle Dropwizard uses. The OTEL
-histogram is fed from the same measurement, so users with a monitoring tool get
-both.
+Since the OTEL export is optional, Domibus cannot rely on a monitoring tool to
+compute these figures. If the `/domibus/metrics` page keeps its averages and
+percentiles, the code that computes them is the one piece that has to be
+written to replace what Dropwizard did; a small sliding sample of durations
+per operation, the same principle Dropwizard uses, is one way to do it. If the
+page is simplified to the counts, no such code is needed. Either way the OTEL
+histogram is fed from the same measurement, so users with a monitoring tool
+get the full figures.
 
 ### What the PoC validated and what is an estimate
 
@@ -93,9 +99,10 @@ both.
   support out of the box. Tomcat was tested with the same agent.
 - Open: the conversion of the existing timers and counters was not done in
   the PoC. It is a contained change in one place of the code, with the
-  operations list untouched, plus the small percentile computation described
-  above. The risk is low because no consumer of the current
-  page sees a change.
+  operations list untouched, plus the percentile computation described above
+  if the page keeps it. The risk is low: the operations and their counts stay,
+  and what the page shows beyond them is a decision to take, not a technical
+  obstacle.
 
 Feasibility conclusion: replacing Dropwizard with OTEL is feasible with a
 limited and low-risk change, and without loss of what administrators have
@@ -133,9 +140,10 @@ Feasibility is confirmed and the value is demonstrated. The recommendation is
 to replace Dropwizard with OTEL in two steps:
 
 1. Convert the existing timers, counters and queue gauges to OTEL metrics,
-   and keep the `/domibus/metrics` page unchanged, with the averages and
-   percentiles computed by Domibus. This step carries no functional change for
-   administrators, whether they enable OTEL or not.
+   and keep the `/domibus/metrics` page, fed by Domibus code. Whether the
+   page keeps its averages and percentiles or is simplified to the counts is
+   an open point (see below). The operations list and the counts stay the
+   same for administrators, whether they enable OTEL or not.
 2. Add tracing on the user message flow, following the recording points of the
    PoC, and the OTEL appender in the logging configuration. This is where the
    value listed above comes from.
@@ -147,9 +155,21 @@ exact in production. If the overhead of step 2 turned out to be too high,
 step 1 alone would still be a sound change: exact metrics, standard export,
 less code, and the door open for tracing later.
 
+Important note: this is a Domibus-only change. Both steps work
+without any change at the trading partners: the Domibus stages are recorded
+and exported on their own. A partner that instruments its side with the same
+correlation key, as the STI mock did, adds its stage to the same row - optional,
+and not needed to start.
+
 Open points to close before implementation:
 
-- Whether anyone uses the JMX reporter or the periodic log dump today
-  (decides whether they are dropped or kept).
-- Trace propagation over JMS between Domibus and the STI, which needs
-  cooperation from the STI side.
+- Decide what the `/domibus/metrics` page keeps: the same content as today
+  (which needs Domibus code for the averages and percentiles) or a simpler
+  page with the counts only. How the percentiles are computed, if kept, is
+  part of this decision.
+- Identify the use cases for JMX with Dropwizard today and verify how they can
+  be replaced, for example by exposing the metrics in Prometheus format.
+- Trace propagation over JMS between Domibus and the STI does not happen by
+  itself; the two sides are joined through the exchange id stamped on both.
+  Full propagation needs cooperation from the STI side. But Domibus telemetry
+  would still work without any STI changes.

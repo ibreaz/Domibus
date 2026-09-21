@@ -19,7 +19,7 @@ import java.security.Security;
 public final class MockPkcs11Provider extends Provider {
 
     public static final String PROVIDER_NAME = "MockPKCS11";
-    public static final String KEYSTORE_RESOURCE = "keystores/gateway_keystore.jks";
+    public static final String KEYSTORE_RESOURCE = "keystores/gateway_keystore.p12";
     public static final String KEYSTORE_PASSWORD = "test123";
 
     static {

@@ -44,7 +44,7 @@ public class HttpUtilImplTest {
 
 
     private static final String RESOURCE_PATH = "src/main/conf/domibus/keystore/";
-    private static final String TEST_TRUSTSTORE = "gateway_truststore.jks";
+    private static final String TEST_TRUSTSTORE = "gateway_truststore.p12";
     private static final String TEST_TRUSTSTORE_PASSWD = "test123";
 
     @InjectMocks
@@ -106,7 +106,7 @@ public class HttpUtilImplTest {
         //String url = "https://localhost:8555/crltest";
         //String urlSSL = "http://localhost:8089/crltest";
 
-        KeyStore trustStore = KeyStore.getInstance("JKS");
+        KeyStore trustStore = KeyStore.getInstance("PKCS12");
         try (FileInputStream instream = new FileInputStream(RESOURCE_PATH + TEST_TRUSTSTORE)) {
             trustStore.load(instream, TEST_TRUSTSTORE_PASSWD.toCharArray());
         }

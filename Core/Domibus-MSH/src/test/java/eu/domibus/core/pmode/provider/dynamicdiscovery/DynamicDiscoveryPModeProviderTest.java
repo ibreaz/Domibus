@@ -42,7 +42,6 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import eu.domibus.messaging.MessageConstants;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -52,7 +51,6 @@ import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import jakarta.xml.bind.JAXBContext;
@@ -65,7 +63,7 @@ import java.security.cert.X509Certificate;
 import java.util.*;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
-import static eu.domibus.core.certificate.CertificateTestUtils.loadCertificateFromJKSFile;
+import static eu.domibus.test.common.CertificateTestUtils.loadCertificateFromPKCS12File;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -84,7 +82,7 @@ public class DynamicDiscoveryPModeProviderTest {
     private static final String NO_DYNINITIATOR_AND_NOT_SELF = "noDynInitiatorAndNotPartySelf.xml";
     private static final String DYNAMIC_DISCOVERY_ENABLED = "dynamicDiscoveryEnabled.xml";
 
-    private static final String TEST_KEYSTORE = "testkeystore.jks";
+    private static final String TEST_KEYSTORE = "testkeystore.p12";
 
     private static final String EXPECTED_DYNAMIC_PROCESS_NAME = "testProcessDynamicExpected";
     private static final String UNEXPECTED_DYNAMIC_PROCESS_NAME = "testProcessStaticNotExpected";
@@ -93,7 +91,7 @@ public class DynamicDiscoveryPModeProviderTest {
 
     private static final String ALIAS_CN_AVAILABLE = "cn_available";
     private static final String ALIAS_CN_NOT_AVAILABLE = "cn_not_available";
-    private static final String CERT_PASSWORD = "1234";
+    private static final String CERT_PASSWORD = "test123";
 
     private static final String TEST_AGREEMENT_NAME = "agreementName";
     private static final String TEST_LEG_NAME = "testLegtestAction";
@@ -405,7 +403,7 @@ public class DynamicDiscoveryPModeProviderTest {
     @Test
     public void testExtractCommonName_PublicKeyWithCommonNameAvailable_CorrectCommonNameExpected() throws Exception {
 
-        X509Certificate testData = loadCertificateFromJKSFile(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, CERT_PASSWORD);
+        X509Certificate testData = loadCertificateFromPKCS12File(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, CERT_PASSWORD);
         assertNotNull(testData);
 
         String result = certificateService.extractCommonName(testData);
@@ -416,7 +414,7 @@ public class DynamicDiscoveryPModeProviderTest {
     @Test
     public void testExtractCommonName_PublicKeyWithCommonNameNotAvailable_IllegalArgumentExceptionExpected() {
 
-        X509Certificate testData = loadCertificateFromJKSFile(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_NOT_AVAILABLE, CERT_PASSWORD);
+        X509Certificate testData = loadCertificateFromPKCS12File(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_NOT_AVAILABLE, CERT_PASSWORD);
         assertNotNull(testData);
 
         Assertions.assertThrows(IllegalArgumentException.class, () -> certificateService.extractCommonName(testData));
@@ -498,7 +496,7 @@ public class DynamicDiscoveryPModeProviderTest {
     }
 
     private EndpointInfo buildAS4EndpointWithArguments(String address) {
-        X509Certificate x509Certificate = loadCertificateFromJKSFile(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, CERT_PASSWORD);
+        X509Certificate x509Certificate = loadCertificateFromPKCS12File(RESOURCE_PATH + TEST_KEYSTORE, ALIAS_CN_AVAILABLE, CERT_PASSWORD);
 
         Map<String, X509Certificate> certificates = new HashMap<>();
         certificates.put("DEFAULT", x509Certificate);

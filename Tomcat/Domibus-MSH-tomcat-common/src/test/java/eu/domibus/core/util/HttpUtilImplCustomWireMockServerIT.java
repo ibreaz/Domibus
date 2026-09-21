@@ -41,7 +41,8 @@ class HttpUtilImplCustomWireMockServerIT extends AbstractTomcatTestIT {
                     .dynamicPort()
                     .dynamicHttpsPort()
                     // set up WireMock with a trusted TLS certificate
-                    .keystorePath(HttpUtilImplCustomWireMockServerIT.class.getClassLoader().getResource("keystores/wiremock_keystore.jks").getPath())
+                    .keystorePath(HttpUtilImplCustomWireMockServerIT.class.getClassLoader().getResource("keystores/wiremock_keystore.p12").getPath())
+                    .keystoreType("PKCS12")
                     .keystorePassword(STORE_PASSWORD)
                     .keyManagerPassword(STORE_PASSWORD))
             .build();

@@ -33,7 +33,6 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
     @Autowired
     CertificateTestUtils certificateTestUtils;
 
-
     @BeforeEach
     public void setUp() throws Exception {
         PROPERTY_OLD_VALUE = domibusPropertyProvider.getProperty(DOMIBUS_SENDER_TRUST_VALIDATION_EXPRESSION);

@@ -72,14 +72,6 @@ public interface KeystorePersistenceInfo {
         return null;
     }
 
-    /**
-     * Updates the password protecting the private key entries of the store.
-     * Only the stores holding private keys (the keystores) have such a password configured.
-     */
-    default void updateKeyEntryPassword(String keyEntryPassword) {
-        // nothing to update for the stores without private key entries
-    }
-
     default boolean exists() {
         return StringUtils.isNotBlank(getFileLocation());
     }

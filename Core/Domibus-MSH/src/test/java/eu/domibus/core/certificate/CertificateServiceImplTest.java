@@ -914,32 +914,4 @@ public class CertificateServiceImplTest {
             Assertions.assertEquals(2, Collections.list(destStore.aliases()).size());
         }
     }
-
-    @Test
-    void copiesTheStoreContentWhenTheUploadedPrivateKeyPasswordDiffersFromTheConfiguredOne(@Mock KeystorePersistenceInfo persistenceInfo) throws Exception {
-        String storePassword = "test123";
-
-        try (InputStream inputStream = this.getClass().getClassLoader().getResourceAsStream("keystores/mixed.p12")) {
-            byte[] contentBytes = inputStream.readAllBytes();
-            //the private keys of the uploaded store are protected by the store password
-            KeyStoreContentInfo storeInfo = realCertificateHelper.createKeyStoreContentInfo(
-                    "keystore", "mixed.p12", contentBytes, storePassword, storePassword, false);
-
-            when(persistenceInfo.getName()).thenReturn("keystore");
-            when(persistenceInfo.getFileLocation()).thenReturn("/domibus/conf/keystores/mixed.p12");
-            when(persistenceInfo.getPassword()).thenReturn(storePassword);
-            when(persistenceInfo.getType()).thenReturn("PKCS12");
-            //the configured private key password is a different one
-            when(persistenceInfo.getKeyEntryPassword()).thenReturn("private_key_password");
-            when(domibusStringUtil1.isValidString(anyString())).thenReturn(true);
-            when(certificateHelper.getNewKeystore("PKCS12")).thenReturn(realCertificateHelper.getNewKeystore("PKCS12"));
-
-            boolean replaced = certificateService.replaceStore(storeInfo, persistenceInfo, false);
-
-            assertTrue(replaced);
-            //the content is re-encrypted with the configured private key password instead of being persisted as it is
-            verify(keystorePersistenceService, never()).saveStore(any(byte[].class), eq(persistenceInfo));
-            verify(keystorePersistenceService).saveStore(any(KeyStore.class), eq(persistenceInfo));
-        }
-    }
 }

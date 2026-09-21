@@ -144,7 +144,7 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
     @Override
     @Timer(clazz = UserMessageHandlerServiceImpl.class, value = "handleNewUserMessage")
     @Counter(clazz = UserMessageHandlerServiceImpl.class, value = "handleNewUserMessage")
-    public SOAPMessage handleNewUserMessage(MessageExchangeConfiguration exchangeConfig, ProcessingType processingType, final SOAPMessage request, final UserMessage userMessage, Ebms3MessageFragmentType ebms3MessageFragmentType, List<PartInfo> partInfoList) throws EbMS3Exception, TransformerException, IOException {
+    public SOAPMessage handleNewUserMessage(MessageExchangeConfiguration exchangeConfig, ProcessingType processingType, final SOAPMessage request, final UserMessage userMessage, Ebms3MessageFragmentType ebms3MessageFragmentType, List<PartInfo> partInfoList, String securityProfile) throws EbMS3Exception, TransformerException, IOException {
         //check if the message is sent to the same Domibus instance
         final boolean selfSendingFlag = pModeProvider.checkSelfSending(exchangeConfig);
         final LegConfiguration legConfiguration = pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg());
@@ -173,7 +173,7 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
         }
 
         try {
-            handleIncomingMessage(legConfiguration, exchangeConfig, processingType, request, userMessage, ebms3MessageFragmentType, partInfoList, false, signalMessageResult);
+            handleIncomingMessage(legConfiguration, exchangeConfig, processingType, request, userMessage, ebms3MessageFragmentType, partInfoList, false, signalMessageResult, securityProfile);
             return responseMessage;
         } catch (ConstraintViolationException | DataIntegrityViolationException e) {
             LOG.warn("Incoming user message is a duplicate", e);
@@ -277,7 +277,8 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
             Ebms3MessageFragmentType ebms3MessageFragmentType,
             List<PartInfo> partInfoList,
             boolean messageExists,
-            SignalMessageResult signalMessageResult)
+            SignalMessageResult signalMessageResult,
+            String securityProfile)
             throws IOException, TransformerException, EbMS3Exception {
         soapUtil.logMessage(request);
 
@@ -307,7 +308,7 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
 
         String backendName = matchingBackendFilter.getBackendName();
         try {
-            persistReceivedMessage(request, legConfiguration, exchangeConfig, processingType, userMessage, partInfoList, ebms3MessageFragmentType, backendName, signalMessageResult, () -> notifyMessageReceived(legConfiguration, userMessage, messageId, matchingBackendFilter, backendName));
+            persistReceivedMessage(request, legConfiguration, exchangeConfig, processingType, userMessage, partInfoList, ebms3MessageFragmentType, backendName, signalMessageResult, () -> notifyMessageReceived(legConfiguration, userMessage, messageId, matchingBackendFilter, backendName), securityProfile);
         } catch (PluginMessageReceiveException e) {
             LOG.businessError(DomibusMessageCode.BUS_MESSAGE_PLUGIN_RECEIVE_FAILED, backendName);
             throw EbMS3ExceptionBuilder.getInstance()
@@ -348,7 +349,8 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
             Ebms3MessageFragmentType ebms3MessageFragmentType,
             final String backendName,
             SignalMessageResult signalMessageResult,
-            Runnable notifyRunnable)
+            Runnable notifyRunnable,
+            String securityProfile)
             throws EbMS3Exception {
 
         //add messageId to MDC map
@@ -359,7 +361,7 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
 
         compressionService.handleDecompression(userMessage, partInfoList, legConfiguration);
 
-        final String messageId = saveReceivedMessage(request, legConfiguration, exchangeConfig, processingType, ebms3MessageFragmentType, backendName, userMessage, partInfoList, signalMessageResult, notifyRunnable);
+        final String messageId = saveReceivedMessage(request, legConfiguration, exchangeConfig, processingType, ebms3MessageFragmentType, backendName, userMessage, partInfoList, signalMessageResult, notifyRunnable, securityProfile);
 
         if (ebms3MessageFragmentType != null) {
             handleMessageFragment(userMessage, ebms3MessageFragmentType, legConfiguration);
@@ -374,10 +376,10 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
         LOG.info("Persisting received SourceMessage");
         userMessage.setSourceMessage(true);
         return saveReceivedMessage(request, legConfiguration, exchangeConfig, processingType, ebms3MessageFragmentType, backendName, userMessage, partInfoList, signalMessageResult, () -> {
-        });
+        }, null);
     }
 
-    protected String saveReceivedMessage(SOAPMessage request, LegConfiguration legConfiguration, MessageExchangeConfiguration exchangeConfig, ProcessingType processingType, Ebms3MessageFragmentType ebms3MessageFragmentType, String backendName, UserMessage userMessage, List<PartInfo> partInfoList, SignalMessageResult signalMessageResult, Runnable notifyBackend) throws EbMS3Exception {
+    protected String saveReceivedMessage(SOAPMessage request, LegConfiguration legConfiguration, MessageExchangeConfiguration exchangeConfig, ProcessingType processingType, Ebms3MessageFragmentType ebms3MessageFragmentType, String backendName, UserMessage userMessage, List<PartInfo> partInfoList, SignalMessageResult signalMessageResult, Runnable notifyBackend, String securityProfile) throws EbMS3Exception {
         //skip payload and property profile validations for message fragments
         if (ebms3MessageFragmentType == null) {
             try {
@@ -447,7 +449,7 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
         }
 
         metricRegistry.timer(name("saveIncomingMessage.timer")).time(
-                () -> userMessagePersistenceService.saveIncomingMessage(legConfiguration, userMessage, processingType, partInfoList, notificationStatus, backendName, userMessageRaw, signalMessageResult, notifyBackend)
+                () -> userMessagePersistenceService.saveIncomingMessage(legConfiguration, userMessage, processingType, partInfoList, notificationStatus, backendName, userMessageRaw, signalMessageResult, notifyBackend, securityProfile)
         );
 
         return userMessage.getMessageId();

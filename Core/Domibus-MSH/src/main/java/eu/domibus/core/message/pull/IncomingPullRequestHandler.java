@@ -31,6 +31,7 @@ import eu.domibus.core.message.MessageExchangeConfiguration;
 import eu.domibus.core.message.MessageExchangeService;
 import eu.domibus.core.message.PartInfoDao;
 import eu.domibus.core.message.UserMessageDao;
+import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.message.reliability.ReliabilityChecker;
 import eu.domibus.core.message.reliability.ReliabilityMatcher;
 import eu.domibus.core.metrics.Counter;
@@ -80,6 +81,9 @@ public class IncomingPullRequestHandler implements IncomingMessageHandler {
 
     @Autowired
     private UserMessageDao userMessageDao;
+
+    @Autowired
+    private UserMessageLogDao userMessageLogDao;
 
     @Autowired
     private SecurityProfileProviderImpl securityProfileProvider;
@@ -212,6 +216,9 @@ public class IncomingPullRequestHandler implements IncomingMessageHandler {
                         .cause(e)
                         .build();
             }
+            //set the resolved security profile on the user message log to be saved in the database;
+            //a legacy configuration means security profiles are not used, so no security profile is recorded
+            updateUserMessageLogSecurityProfile(messageId, securityProfileConfiguration);
             verifySecurityPolicy(messageId, pullContext, leg, securityProfileConfiguration);
 
             PhaseInterceptorChain.getCurrentMessage().getExchange().put(MSHDispatcher.MESSAGE_TYPE_OUT, MessageType.USER_MESSAGE);
@@ -278,6 +285,15 @@ public class IncomingPullRequestHandler implements IncomingMessageHandler {
             }
         }
         return soapMessage;
+    }
+
+    protected void updateUserMessageLogSecurityProfile(String messageId, SecurityProfileConfiguration securityProfileConfiguration) {
+        final UserMessageLog userMessageLog = userMessageLogDao.findByMessageId(messageId, MSHRole.SENDING);
+        if (userMessageLog == null) {
+            LOG.warn("Could not find UserMessageLog for message [{}] with role SENDING to set the security profile", messageId);
+            return;
+        }
+        userMessageLog.setSecurityProfile(securityProfileConfiguration.isLegacyConfiguration() ? null : securityProfileConfiguration.getSecurityProfile().getCode());
     }
 
     protected void validateBodyPayloads(String messageId, List<PartInfo> partInfoList, SecurityProfileConfiguration securityProfileConfiguration) {

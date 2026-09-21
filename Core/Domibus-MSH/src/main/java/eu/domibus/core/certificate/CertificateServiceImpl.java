@@ -4,7 +4,6 @@ import com.google.common.collect.Lists;
 import eu.domibus.api.crypto.CryptoException;
 import eu.domibus.api.crypto.NoKeyStoreContentInformationException;
 import eu.domibus.api.crypto.SameResourceCryptoException;
-import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pki.*;
 import eu.domibus.api.pmode.ValidationIssue;
@@ -26,11 +25,15 @@ import eu.domibus.core.rest.validators.FieldBlacklistValidator;
 import eu.domibus.core.util.SecurityUtilImpl;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import jakarta.validation.ValidationException;
+import jakarta.xml.bind.DatatypeConverter;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.io.output.ByteArrayOutputStream;
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
+import org.apache.commons.lang3.Strings;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import org.bouncycastle.asn1.ASN1OctetString;
 import org.bouncycastle.asn1.x509.CertificatePolicies;
@@ -49,12 +52,13 @@ import org.springframework.transaction.annotation.Transactional;
 import javax.naming.InvalidNameException;
 import javax.naming.ldap.LdapName;
 import javax.naming.ldap.Rdn;
-import jakarta.validation.ValidationException;
-import jakarta.xml.bind.DatatypeConverter;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
-import java.security.cert.*;
+import java.security.cert.CertificateEncodingException;
+import java.security.cert.CertificateException;
+import java.security.cert.CertificateFactory;
+import java.security.cert.X509Certificate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
@@ -100,8 +104,6 @@ public class CertificateServiceImpl implements CertificateService {
 
     private final SecurityUtilImpl securityUtil;
 
-    private final FieldBlacklistValidator fieldBlacklistValidator;
-
     private final DomibusStringUtil domibusStringUtil1;
 
     public CertificateServiceImpl(CertificateRevocationCheckService certificateRevocationCheckService,
@@ -128,7 +130,6 @@ public class CertificateServiceImpl implements CertificateService {
         this.alertConfigurationService = alertConfigurationService;
         this.auditService = auditService;
         this.securityUtil = securityUtil;
-        this.fieldBlacklistValidator = fieldBlacklistValidator;
         this.domibusStringUtil1 = domibusStringUtil1;
         fieldBlacklistValidator.init();
     }
@@ -148,7 +149,7 @@ public class CertificateServiceImpl implements CertificateService {
 
     @Override
     public boolean isCertificateChainValid(KeyStore keyStore, String alias) throws DomibusCertificateException {
-        X509Certificate[] certificateChain = null;
+        X509Certificate[] certificateChain;
         try {
             certificateChain = getCertificateChain(keyStore, alias);
         } catch (KeyStoreException e) {
@@ -182,11 +183,11 @@ public class CertificateServiceImpl implements CertificateService {
     public String extractCommonName(final X509Certificate certificate) throws InvalidNameException {
 
         final String dn = certificate.getSubjectDN().getName();
-        LOG.debug("DN is:[{}]", dn);
+        LOG.debug("DN is: [{}]", dn);
         final LdapName ln = new LdapName(dn);
         for (final Rdn rdn : ln.getRdns()) {
-            if (StringUtils.equalsIgnoreCase(rdn.getType(), "CN")) {
-                LOG.debug("CN is: " + rdn.getValue());
+            if (Strings.CI.equals(rdn.getType(), "CN")) {
+                LOG.debug("CN is: [{}]", rdn.getValue());
                 return rdn.getValue().toString();
             }
         }
@@ -345,7 +346,7 @@ public class CertificateServiceImpl implements CertificateService {
         }
         if (certificates.size() == 1) {
             LOG.trace("In case of unique self-signed certificate, the issuer and the subject are the same: returning it.");
-            return certificates.get(0);
+            return certificates.getFirst();
         }
         LOG.error("Certificate exchange type is X_509_PKIPATHV_1 but no leaf certificate has been found");
         return null;
@@ -401,11 +402,10 @@ public class CertificateServiceImpl implements CertificateService {
                 String keyEntryPassword = persistenceInfo.getKeyEntryPassword();
                 //if it's blank it means it is the first time the store is persisted(the user didn't configure it yet in domibus.properties and it uploads the store via the UI)
                 if (StringUtils.isBlank(keyEntryPassword)) {
-                    keyEntryPassword = storeInfo.getKeyPassword();
+                    keyEntryPassword = storeInfo.getPassword();
                 }
 
-                //the private keys of the uploaded store are read with their own password, which can differ from the store password
-                copyStoreContent(uploadedStore, destStore, storeInfo.getKeyPassword(), keyEntryPassword);
+                copyStoreContent(uploadedStore, destStore, storeInfo.getPassword(), keyEntryPassword);
                 keystorePersistenceService.saveStore(destStore, persistenceInfo);
             }
             LOG.info("Store [{}] successfully replaced with entries [{}].", storeName, getStoreEntries(uploadedStore));
@@ -436,7 +436,6 @@ public class CertificateServiceImpl implements CertificateService {
                 keystorePersistenceInfo.updateFileLocation(tempKeystorePersistenceInfo.getFileLocation());
                 keystorePersistenceInfo.updateType(contentInfo.getType());
                 keystorePersistenceInfo.updatePassword(contentInfo.getPassword());
-                keystorePersistenceInfo.updateKeyEntryPassword(contentInfo.getKeyPassword());
             }
         } catch (CryptoException ex) {
             throw new CryptoException(String.format("Error while replacing the store [%s] with content of the file named [%s].", storeName, storeFileName), ex);
@@ -583,17 +582,8 @@ public class CertificateServiceImpl implements CertificateService {
     }
 
     private boolean sameProperties(KeyStoreContentInfo storeInfo, KeystorePersistenceInfo persistenceInfo) {
-        return StringUtils.equalsIgnoreCase(storeInfo.getFileName(), FilenameUtils.getName(persistenceInfo.getFileLocation()))
-                && StringUtils.equals(storeInfo.getPassword(), persistenceInfo.getPassword())
-                && sameKeyEntryPassword(storeInfo, persistenceInfo);
-    }
-
-    /**
-     * Stores without private key entries (the truststores) have no configured key entry password, so there is nothing to compare.
-     */
-    private boolean sameKeyEntryPassword(KeyStoreContentInfo storeInfo, KeystorePersistenceInfo persistenceInfo) {
-        String keyEntryPassword = persistenceInfo.getKeyEntryPassword();
-        return StringUtils.isBlank(keyEntryPassword) || StringUtils.equals(storeInfo.getKeyPassword(), keyEntryPassword);
+        return Strings.CI.equals(storeInfo.getFileName(), FilenameUtils.getName(persistenceInfo.getFileLocation()))
+                && Strings.CS.equals(storeInfo.getPassword(), persistenceInfo.getPassword());
     }
 
     protected void copyStoreContent(KeyStore srcStore, KeyStore destStore, String srcStorePassword, String destKeyEntryPassword) {
@@ -619,7 +609,7 @@ public class CertificateServiceImpl implements CertificateService {
     }
 
     protected boolean doAddCertificatesAndSave(KeystorePersistenceInfo persistenceInfo, List<CertificateEntry> certificates, boolean overwrite) {
-        LOG.info("Adding certificates [{}] to [{}]", certificates.stream().map(certificateEntry -> certificateEntry.getAlias()).collect(Collectors.toList()), persistenceInfo.getFileLocation());
+        LOG.info("Adding certificates [{}] to [{}]", certificates.stream().map(CertificateEntry::getAlias).toList(), persistenceInfo.getFileLocation());
         KeyStore store = getStore(persistenceInfo);
 
         return doAddCertificatesAndSave(store, persistenceInfo, certificates, overwrite);
@@ -936,7 +926,7 @@ public class CertificateServiceImpl implements CertificateService {
     }
 
     protected boolean isPemFormat(String content) {
-        return StringUtils.startsWith(StringUtils.trim(content), "-----BEGIN CERTIFICATE-----");
+        return Strings.CS.startsWith(StringUtils.trim(content), "-----BEGIN CERTIFICATE-----");
     }
 
     private StoreEntry createStoreEntry(String alias, final X509Certificate certificate) {
@@ -1049,7 +1039,7 @@ public class CertificateServiceImpl implements CertificateService {
         // Create a temporary keystore with existing certs plus the new one
         KeyStore tempStore;
         try {
-            tempStore = KeyStore.getInstance("JKS");
+            tempStore = KeyStore.getInstance("PKCS12");
             tempStore.load(null, null);
         } catch (Exception e) {
             throw new DomibusCertificateException("Error initializing temporary keystore", e);
@@ -1059,12 +1049,12 @@ public class CertificateServiceImpl implements CertificateService {
         Enumeration<String> existingAliases = keystore.aliases();
         while (existingAliases.hasMoreElements()) {
             String existingAlias = existingAliases.nextElement();
-            if (!existingAlias.equals(newAlias)) {
+            if(!Strings.CI.equals(existingAlias, newAlias))  {
                 tempStore.setCertificateEntry(existingAlias, keystore.getCertificate(existingAlias));
             }
         }
         // Add the new certificate
-        tempStore.setCertificateEntry(newAlias, newCertificate);
+        tempStore.setCertificateEntry(newAlias.toLowerCase(Locale.ENGLISH), newCertificate);
 
         // Check for duplicates in the combined store
         checkDuplicateCertificates(tempStore);
@@ -1085,7 +1075,7 @@ public class CertificateServiceImpl implements CertificateService {
 
         try {
             for (Map.Entry<String, List<String>> certificateGroup : identicalCertificateGroups.entrySet()) {
-                String firstAliasOfTheGroup = certificateGroup.getValue().get(0);
+                String firstAliasOfTheGroup = certificateGroup.getValue().getFirst();
                 String allAliasesInTheGroup = String.join("/", certificateGroup.getValue());
 
                 // get the certificate for this group and add in the issuerSnMap and skiMap to be able to check for duplicates
@@ -1161,12 +1151,9 @@ public class CertificateServiceImpl implements CertificateService {
                 final String alias = aliases.nextElement();
                 java.security.cert.Certificate cert = store.getCertificate(alias);
 
-                if (!(cert instanceof X509Certificate)) {
+                if (!(cert instanceof X509Certificate certificate)) {
                     continue;
                 }
-
-                final X509Certificate certificate = (X509Certificate) cert;
-
                 // Use certificate encoded bytes as the key for grouping
                 String encodedKey;
                 try {

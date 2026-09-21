@@ -37,7 +37,7 @@ import static org.hamcrest.Matchers.containsInAnyOrder;
 public class MultiDomainCryptoServiceClusterIT extends MultiDomainCryptoServiceBase {
 
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(MultiDomainCryptoServiceClusterIT.class);
-    protected static final String TRUSTSTORE_3_CERTIFICATES = "gateway_truststore_3_certs.jks";
+    protected static final String TRUSTSTORE_3_CERTIFICATES = "gateway_truststore_3_certs.p12";
 
     @BeforeEach
     public void initializeTest() {

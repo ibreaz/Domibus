@@ -13,6 +13,8 @@ import eu.domibus.plugin.Submission;
 import eu.domibus.test.PModeUtil;
 import eu.domibus.test.common.JMSMessageUtil;
 import eu.domibus.test.common.SubmissionUtil;
+import eu.domibus.api.model.PartInfo;
+import eu.domibus.core.message.PartInfoDao;
 import org.apache.activemq.command.ActiveMQMapMessage;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.AfterEach;
@@ -24,6 +26,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import jakarta.jms.MapMessage;
 import jakarta.jms.Message;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
 
@@ -58,6 +62,9 @@ public class SendMessageJMSIT extends AbstractJMSPluginTestIT {
 
     @Autowired
     JMSMessageUtil jmsMessageUtil;
+
+    @Autowired
+    PartInfoDao partInfoDao;
 
     @Autowired
     PModeUtil pModeUtil;
@@ -230,5 +237,64 @@ public class SendMessageJMSIT extends AbstractJMSPluginTestIT {
         assertNotNull(message.getStringProperty("ErrorMessage"));
     }
 
+    @Test
+    public void testPayloadLengthWhenSendingDecodedBase64Bytes() throws Exception {
+        String base64Payload = "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPGhlbGxvPndvcmxkPC9oZWxsbz4=";
+
+        // Decoded Base64 (actual XML binary) -> 59 bytes, matching WS plugin behavior
+        byte[] decodedBytes = Base64.getDecoder().decode(base64Payload);
+        assertEquals(59, decodedBytes.length);
+
+        Object savedJmsManagerField = itTestsService.prepareMocksForSendingMessage("validAS4Response.xml", "123", ReliabilityChecker.CheckResult.OK);
+
+        MapMessage mapMessage = createJMSMessageForReceive();
+        String messageId = UUID.randomUUID().toString();
+        mapMessage.setStringProperty(MESSAGE_ID, messageId);
+        mapMessage.setStringProperty(JMSMessageConstants.JMS_BACKEND_MESSAGE_TYPE_PROPERTY_KEY, JMSMessageConstants.MESSAGE_TYPE_SUBMIT);
+        mapMessage.setBytes("payload_1", decodedBytes);
+
+        jmsPlugin.receiveMessage(mapMessage);
+
+        itTestsService.resetBackJmsManager(savedJmsManagerField);
+
+        List<Message> messages = jmsMessageUtil.consumeMessages(JMS_BACKEND_REPLY_QUEUE_NAME, 2);
+        assertNotNull(messages);
+        Message submitResponse = jmsPluginTestUtil.getMessageWithType(messages, MESSAGE_TYPE_SUBMIT_RESPONSE);
+        Long entityId = submitResponse.getLongProperty(JMSMessageConstants.MESSAGE_ENTITY_ID);
+
+        List<PartInfo> partInfos = partInfoDao.findPartInfoByUserMessageEntityId(entityId);
+        assertEquals(1, partInfos.size());
+        assertEquals(59L, partInfos.get(0).getLength());
+    }
+
+    @Test
+    public void testPayloadLengthWhenSendingRawBase64Bytes() throws Exception {
+        String base64Payload = "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPGhlbGxvPndvcmxkPC9oZWxsbz4=";
+
+        // Undecoded Base64 string passed as raw bytes -> 80 bytes (ticket reproduction EDELIVERY-17266)
+        byte[] rawStringBytes = base64Payload.getBytes(StandardCharsets.UTF_8);
+        assertEquals(80, rawStringBytes.length);
+
+        Object savedJmsManagerField = itTestsService.prepareMocksForSendingMessage("validAS4Response.xml", "123", ReliabilityChecker.CheckResult.OK);
+
+        MapMessage mapMessage = createJMSMessageForReceive();
+        String messageId = UUID.randomUUID().toString();
+        mapMessage.setStringProperty(MESSAGE_ID, messageId);
+        mapMessage.setStringProperty(JMSMessageConstants.JMS_BACKEND_MESSAGE_TYPE_PROPERTY_KEY, JMSMessageConstants.MESSAGE_TYPE_SUBMIT);
+        mapMessage.setBytes("payload_1", rawStringBytes);
+
+        jmsPlugin.receiveMessage(mapMessage);
+
+        itTestsService.resetBackJmsManager(savedJmsManagerField);
+
+        List<Message> messages = jmsMessageUtil.consumeMessages(JMS_BACKEND_REPLY_QUEUE_NAME, 2);
+        assertNotNull(messages);
+        Message submitResponse = jmsPluginTestUtil.getMessageWithType(messages, MESSAGE_TYPE_SUBMIT_RESPONSE);
+        Long entityId = submitResponse.getLongProperty(JMSMessageConstants.MESSAGE_ENTITY_ID);
+
+        List<PartInfo> partInfos = partInfoDao.findPartInfoByUserMessageEntityId(entityId);
+        assertEquals(1, partInfos.size());
+        assertEquals(80L, partInfos.get(0).getLength());
+    }
 
 }

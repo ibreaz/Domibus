@@ -227,6 +227,7 @@ public class DomainCryptoServiceImpl implements DomainCryptoService {
 
     @Override
     public List<ValidationIssue> replaceKeyStore(KeyStoreContentInfo storeInfo) {
+        checkKeyStoreIsWritable("replaced");
         if (storeInfo.isReadOnly()) {
             LOG.warn("Will skip replacing the KeyStore because it is read-only");
             return List.of();
@@ -323,12 +324,24 @@ public class DomainCryptoServiceImpl implements DomainCryptoService {
 
     @Override
     public boolean addCertificateToKeyStore(X509Certificate certificate, String alias, boolean overwrite) {
+        checkKeyStoreIsWritable("added to it");
         return iamProvider.addCertificateToKeyStore(certificate, alias, overwrite);
     }
 
     @Override
     public boolean removeCertificateFromKeyStore(String alias) {
+        checkKeyStoreIsWritable("removed from it");
         return iamProvider.removeCertificateFromKeyStore(alias);
+    }
+
+    protected void checkKeyStoreIsWritable(String operation) {
+        KeystorePersistenceInfo persistenceInfo = keystorePersistenceService.getKeyStorePersistenceInfo();
+        if (persistenceInfo.isReadOnly()) {
+            String message = String.format("The keystore [%s] of domain [%s] is read-only (e.g. kept in an HSM): certificates and keys cannot be %s.",
+                    persistenceInfo.getName(), domain.getCode(), operation);
+            LOG.warn(message);
+            throw new CryptoException(message);
+        }
     }
 
     protected void setDomainCryptoServiceSpiList(List<DomainCryptoServiceSpi> domainCryptoServiceSpiList) {

@@ -170,7 +170,7 @@ public class UserMessageHandlerServiceImplTest {
         Mockito.when(legConfiguration.getSplitting()).thenReturn(Mockito.mock(Splitting.class));
         stubPayloadsNotStoredInDatabase();
 
-        userMessageHandlerService.handleIncomingMessage(legConfiguration, exchangeConfig, ProcessingType.PUSH, soapRequestMessage, userMessage, fragment, null, false, null);
+        userMessageHandlerService.handleIncomingMessage(legConfiguration, exchangeConfig, ProcessingType.PUSH, soapRequestMessage, userMessage, fragment, null, false, null, null);
 
         Mockito.verify(soapUtil, Mockito.times(1)).logMessage(soapRequestMessage);
         Mockito.verify(messagePropertyValidator, Mockito.times(1)).validate(userMessage, MSHRole.RECEIVING);
@@ -207,7 +207,7 @@ public class UserMessageHandlerServiceImplTest {
                 .build();
         Mockito.doThrow(validationException).when(propertyProfileValidator).validate(userMessage, legConfiguration);
         try {
-            userMessageHandlerService.persistReceivedMessage(soapRequestMessage, legConfiguration, exchangeConfig, ProcessingType.PUSH, userMessage, null, null, "", null, () -> {});
+            userMessageHandlerService.persistReceivedMessage(soapRequestMessage, legConfiguration, exchangeConfig, ProcessingType.PUSH, userMessage, null, null, "", null, () -> {}, null);
             fail();
         } catch (Exception e) {
             Assertions.assertInstanceOf(EbMS3Exception.class, e, "Expecting Ebms3 exception");
@@ -225,7 +225,7 @@ public class UserMessageHandlerServiceImplTest {
         Mockito.when(userMessage.getMessageId()).thenReturn("TestMessageId123");
 
         try {
-            userMessageHandlerService.persistReceivedMessage(soapRequestMessage, legConfiguration, exchangeConfig, ProcessingType.PUSH, userMessage, null, null, "", null, () -> {});
+            userMessageHandlerService.persistReceivedMessage(soapRequestMessage, legConfiguration, exchangeConfig, ProcessingType.PUSH, userMessage, null, null, "", null, () -> {}, null);
             fail("Exception for compression failure expected!");
         } catch (EbMS3Exception e) {
             Assertions.assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0303, e.getEbMS3ErrorCode());
@@ -343,7 +343,7 @@ public class UserMessageHandlerServiceImplTest {
         String backendName = "mybackend";
         Mockito.doReturn("received").when(userMessageHandlerService).saveReceivedMessage(
                 Mockito.eq(request), Mockito.eq(legConfiguration), Mockito.eq(exchangeConfig), Mockito.eq(ProcessingType.PUSH),
-                Mockito.eq(ebms3MessageFragmentType), Mockito.eq(backendName), Mockito.eq(userMessage), Mockito.isNull(), Mockito.isNull(), Mockito.any()
+                Mockito.eq(ebms3MessageFragmentType), Mockito.eq(backendName), Mockito.eq(userMessage), Mockito.isNull(), Mockito.isNull(), Mockito.any(), Mockito.isNull()
         );
 
         userMessageHandlerService.persistReceivedSourceMessage(request, legConfiguration, exchangeConfig, ProcessingType.PUSH, ebms3MessageFragmentType, backendName, userMessage, null, null);
@@ -360,7 +360,7 @@ public class UserMessageHandlerServiceImplTest {
                 .storeMessagePayloads(userMessage, null, MSHRole.RECEIVING, legConfiguration, backendName);
 
         EbMS3Exception thrown = Assertions.assertThrows(EbMS3Exception.class, () ->
-                userMessageHandlerService.saveReceivedMessage(request, legConfiguration, exchangeConfig, ProcessingType.PUSH, null, backendName, userMessage, null, null, () -> {})
+                userMessageHandlerService.saveReceivedMessage(request, legConfiguration, exchangeConfig, ProcessingType.PUSH, null, backendName, userMessage, null, null, () -> {}, null)
         );
         Assertions.assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0303, thrown.getEbMS3ErrorCode());
 
@@ -384,7 +384,7 @@ public class UserMessageHandlerServiceImplTest {
         Mockito.when(domibusPayloadManagerSpiForCurrentDomain.arePayloadsStoredInDomibusDatabase()).thenReturn(false);
 
         EbMS3Exception thrown = Assertions.assertThrows(EbMS3Exception.class, () ->
-                userMessageHandlerService.saveReceivedMessage(request, legConfiguration, exchangeConfig, ProcessingType.PUSH, null, backendName, userMessage, null, null, () -> {})
+                userMessageHandlerService.saveReceivedMessage(request, legConfiguration, exchangeConfig, ProcessingType.PUSH, null, backendName, userMessage, null, null, () -> {}, null)
         );
         Assertions.assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0010, thrown.getEbMS3ErrorCode());
 
@@ -409,7 +409,7 @@ public class UserMessageHandlerServiceImplTest {
         Mockito.when(domibusPayloadManagerSpiForCurrentDomain.arePayloadsStoredInDomibusDatabase()).thenReturn(true);
 
         EbMS3Exception thrown = Assertions.assertThrows(EbMS3Exception.class, () ->
-                userMessageHandlerService.saveReceivedMessage(request, legConfiguration, exchangeConfig, ProcessingType.PUSH, null, backendName, userMessage, null, null, () -> {})
+                userMessageHandlerService.saveReceivedMessage(request, legConfiguration, exchangeConfig, ProcessingType.PUSH, null, backendName, userMessage, null, null, () -> {}, null)
         );
         Assertions.assertEquals(ErrorCode.EbMS3ErrorCode.EBMS_0010, thrown.getEbMS3ErrorCode());
 

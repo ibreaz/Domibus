@@ -9,6 +9,7 @@ import eu.domibus.core.dao.BasicDao;
 import eu.domibus.core.message.MessageStatusDao;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
+import org.springframework.dao.IncorrectResultSizeDataAccessException;
 import org.springframework.dao.support.DataAccessUtils;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
@@ -55,7 +56,12 @@ public class MessageGroupDao extends BasicDao<MessageGroupEntity> {
     public MessageGroupEntity findByGroupId(String groupId) {
         final TypedQuery<MessageGroupEntity> namedQuery = em.createNamedQuery("MessageGroupEntity.findByGroupId", MessageGroupEntity.class);
         namedQuery.setParameter("GROUP_ID", groupId);
-        return DataAccessUtils.singleResult(namedQuery.getResultList());
+        try {
+            return DataAccessUtils.singleResult(namedQuery.getResultList());
+        } catch (IncorrectResultSizeDataAccessException e) {
+            LOG.warn("Error while finding MessageGroupEntity by groupId [{}]: {}", groupId, e.getMessage(), e);
+            throw e;
+        }
     }
 
     @Transactional

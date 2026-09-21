@@ -264,7 +264,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
             exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.RECEIVING, ProcessingType.PUSH); // FIXME: split and join with pull - EDELIVERY-4092
             sourceRequest.setProperty(PModeConstants.PMODE_KEY_CONTEXT_PROPERTY, exchangeConfig.getPmodeKey());
         } catch (EbMS3Exception | SOAPException e) {
-            throw new SplitAndJoinException("Error getting the pmodeKey", e);
+            throw new SplitAndJoinException("Error getting the pmodeKey for source message [" + userMessage.getMessageId() + "]", e);
         }
 
         incomingSourceMessageHandler.processMessage(sourceRequest, ebms3MessagingWithSecurityProfileMetadata);

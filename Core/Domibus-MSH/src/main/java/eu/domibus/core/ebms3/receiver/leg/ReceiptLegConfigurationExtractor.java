@@ -6,11 +6,12 @@ import eu.domibus.api.message.acknowledge.MessageAcknowledgeException;
 import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.message.MessageExchangeConfiguration;
-import eu.domibus.core.message.MessageExchangeService;
 import eu.domibus.core.message.UserMessageDao;
+import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.pmode.provider.PModeProvider;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -26,12 +27,14 @@ public class ReceiptLegConfigurationExtractor extends AbstractSignalLegConfigura
     private static final DomibusLogger LOG = DomibusLoggerFactory.getLogger(ReceiptLegConfigurationExtractor.class);
 
     private final UserMessageDao userMessageDao;
+    private final UserMessageLogDao userMessageLogDao;
     private final PModeProvider pModeProvider;
 
     public ReceiptLegConfigurationExtractor(SoapMessage message, Ebms3Messaging messaging, UserMessageDao userMessageDao,
-                                            PModeProvider pModeProvider) {
+                                            UserMessageLogDao userMessageLogDao, PModeProvider pModeProvider) {
         super(message, messaging);
         this.userMessageDao = userMessageDao;
+        this.userMessageLogDao = userMessageLogDao;
         this.pModeProvider = pModeProvider;
     }
 
@@ -47,15 +50,22 @@ public class ReceiptLegConfigurationExtractor extends AbstractSignalLegConfigura
         //@thom check it the MessageAcknowledge service is not a better choice here. The getMessage is not exposed via the api.
         final UserMessage userMessage = userMessageDao.findByMessageId(messageId, MSHRole.SENDING);
         if (userMessage == null) {
+            LOG.warn("No message found for message id [{}]; could not process incoming receipt with id [{}] and timestamp [{}]", messageId, ebms3Messaging.getSignalMessage().getMessageInfo().getMessageId(), ebms3Messaging.getSignalMessage().getMessageInfo().getTimestamp());
             throw new MessageAcknowledgeException(DomibusCoreErrorCode.DOM_001, "Message with ID [" + messageId + "] does not exist");
         }
         MessageExchangeConfiguration exchangeConfig;
         // FIXME: EDELIVERY-14841 Check if securityProfile needs to be passed to findUserMessageExchangeContext() here
-        if(userMessage.isSplitAndJoin()) {
-            // FIXME: split and join with pull - EDELIVERY-4092
-            exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH);
+        if (userMessage.isSplitAndJoin()) {
+            // for split and join messages, we need to retrieve the UserMessageLog to find out the processing type (PUSH or PULL)
+            final UserMessageLog userMessageLog = userMessageLogDao.findByEntityId(userMessage.getEntityId());
+            if (userMessageLog == null) {
+                LOG.warn("No message log found for message id [{}] by message entity id [{}]; could not process incoming receipt with id [{}] and timestamp [{}]", messageId, userMessage.getEntityId(), ebms3Messaging.getSignalMessage().getMessageInfo().getMessageId(), ebms3Messaging.getSignalMessage().getMessageInfo().getTimestamp());
+                throw new MessageAcknowledgeException(DomibusCoreErrorCode.DOM_001, "Message log for message with ID [" + messageId + "] does not exist");
+            }
+            exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, userMessageLog.getProcessingType());
             LOG.debug("Exchange context (split and join context): [{}]", exchangeConfig);
         } else {
+            // if not split and join, this must be a pull receipt
             exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PULL);
             LOG.debug("Exchange context (pull exchange): [{}]", exchangeConfig);
         }

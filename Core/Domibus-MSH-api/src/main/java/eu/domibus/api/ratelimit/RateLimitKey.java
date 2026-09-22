@@ -58,14 +58,14 @@ public class RateLimitKey implements Serializable {
     /**
      * Builds the full storage key used by rate-limiter storage.
      * <p>
-     * The readable rule and structural configuration fields are part of the key so a relevant
-     * configuration change maps to a different Hazelcast entry instead of reusing incompatible state.
+     * The rule identity, window duration, bucket duration, and cost type remain part of the key
+     * to separate incompatible accounting configurations. The numeric limit is deliberately excluded:
+     * changing the allowance must preserve reservation history and access to unexpired local leases.
      */
     public String toStorageKey(RateLimitConfiguration configuration) {
         requireNotNull(configuration, "configuration");
         return toStorageKey()
                 + ";rule=" + escapeStorageValue(configuration.getRuleId())
-                + ";limit=" + configuration.getLimit()
                 + ";windowMillis=" + configuration.getWindowMillis()
                 + ";bucketMillis=" + configuration.getBucketMillis()
                 + ";costType=" + configuration.getCostType();

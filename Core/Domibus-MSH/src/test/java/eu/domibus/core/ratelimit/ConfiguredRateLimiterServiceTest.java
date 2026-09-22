@@ -50,7 +50,7 @@ class ConfiguredRateLimiterServiceTest {
                 assertEquals(RateLimitDirection.RECEIVING, key.getDirection());
 
                 if ("specific".equals(configuration.getRuleId())) {
-                    return RateLimitDecision.rejected("specificKey", "specific", 1_000L);
+                    return RateLimitDecision.quotaExhausted("specificKey", "specific", 1_000L);
                 }
                 return RateLimitDecision.accepted("globalKey", "global", 1L, 0L);
             }

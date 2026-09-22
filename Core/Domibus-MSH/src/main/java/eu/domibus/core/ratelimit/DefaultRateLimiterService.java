@@ -48,11 +48,16 @@ public class DefaultRateLimiterService implements RateLimiterService {
             return RateLimitDecision.accepted(storageKey, configuration.getRuleId(), 0L, localLease.getRemainingUnits());
         }
 
+        // Honor earlier grants after a numeric limit reduction before applying the new allowance.
+        if (requestCost > configuration.getLimit()) {
+            return RateLimitDecision.costExceedsLimit(storageKey, configuration.getRuleId(), requestCost, configuration.getLimit());
+        }
+
         localLeases.remove(localLeaseKey, localLease);
         final long requestedUnits = configuration.calculateRequestedUnits(requestCost);
         final RateLimitLeaseResult lease = storage.acquireLease(storageKey, configuration, requestedUnits, requestCost, nowMillis);
         if (!lease.isGranted() || lease.getGrantedUnits() < requestCost) {
-            return RateLimitDecision.rejected(storageKey, configuration.getRuleId(), lease.getRetryAfterMillis());
+            return RateLimitDecision.quotaExhausted(storageKey, configuration.getRuleId(), lease.getRetryAfterMillis());
         }
 
         final long remainingLocalUnits = lease.getGrantedUnits() - requestCost;

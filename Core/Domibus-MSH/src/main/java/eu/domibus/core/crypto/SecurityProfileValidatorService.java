@@ -262,6 +262,13 @@ public class SecurityProfileValidatorService {
     }
 
     public void validateSecurityProfileConfiguration(SecurityProfileConfiguration securityProfileConfiguration) {
+        // a configuration without a security profile is structurally broken (every construction path must set one);
+        // this must fail fast here rather than propagate a config that would NPE on later use
+        if (securityProfileConfiguration.getSecurityProfile() == null) {
+            throw new SecurityProfileException("Security profile configuration is missing its security profile" +
+                    (securityProfileConfiguration.getDomain() != null ? " for domain [" + securityProfileConfiguration.getDomain().getCode() + "]" : ""));
+        }
+
         // if the security profile configuration appears invalid, we log a warning but we don't throw an exception
         // (because this particular configuration might not even be used at runtime)
         if (securityProfileConfiguration.isEncryptionEnabled()) {

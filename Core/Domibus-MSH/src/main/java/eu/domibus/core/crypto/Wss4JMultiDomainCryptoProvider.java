@@ -15,12 +15,13 @@ import org.springframework.stereotype.Service;
 import javax.security.auth.callback.CallbackHandler;
 import java.security.PrivateKey;
 import java.security.PublicKey;
+import java.security.cert.CertificateException;
+import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.util.Collection;
 import java.util.regex.Pattern;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.*;
-import static eu.domibus.api.security.SignatureCertificateReferenceType.DIRECT_REFERENCE;
 import static eu.domibus.core.crypto.spi.AbstractCryptoServiceSpi.KEYSTORE_PERSISTENCE_TYPE_PKCS11;
 
 /**
@@ -89,14 +90,22 @@ public class Wss4JMultiDomainCryptoProvider extends CryptoBase {
 
     @Override
     public String getCryptoProvider() {
-        if (DIRECT_REFERENCE.equals(domibusPropertyProvider.getProperty(DOMIBUS_SECURITY_SIGNATURE_KEY_IDENTIFIER))) {
-            LOG.debug("Using default crypto provider because signature key identifier is " + DIRECT_REFERENCE);
-            return super.getCryptoProvider();
-        }
         if (domibusPropertyProvider.isHsmDomain()) {
             LOG.debug("Using PKCS#11 crypto provider");
             return domibusPropertyProvider.getProperty(DOMIBUS_EXTENSION_IAM_PKCS11_PROVIDER_NAME);
         }
         return super.getCryptoProvider();
+    }
+
+    @Override
+    public CertificateFactory getCertificateFactory() throws WSSecurityException {
+        if (certificateFactory == null) {
+            try {
+                certificateFactory = CertificateFactory.getInstance("X.509");
+            } catch (CertificateException e) {
+                throw new WSSecurityException(WSSecurityException.ErrorCode.SECURITY_TOKEN_UNAVAILABLE, e, "unsupportedCertType");
+            }
+        }
+        return certificateFactory;
     }
 }

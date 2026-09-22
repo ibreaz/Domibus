@@ -4,6 +4,7 @@ import eu.domibus.api.model.MSHRole;
 import eu.domibus.api.model.RawEnvelopeDto;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.model.UserMessageLog;
+import eu.domibus.api.security.SecurityProfileConfiguration;
 import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.sender.ResponseHandler;
 import eu.domibus.core.ebms3.sender.ResponseResult;
@@ -69,11 +70,14 @@ public interface PullMessageService {
      * @param messageId        the id of the message.
      * @param legConfiguration contains the context of the configured message exchange.
      * @param state            the state of the pull tentative.
+     * @param securityProfileConfiguration the resolved security profile configuration, or {@code null} if it could not be resolved;
+     *                                     set on the user message log fetched here to avoid an extra lookup further up the call chain.
      */
     void updatePullMessageAfterRequest(final UserMessage userMessage,
                                        final String messageId,
                                        final LegConfiguration legConfiguration,
-                                       final ReliabilityChecker.CheckResult state);
+                                       final ReliabilityChecker.CheckResult state,
+                                       final SecurityProfileConfiguration securityProfileConfiguration);
 
     /**
      * Manage the status of the pull message when the receipt arrives.

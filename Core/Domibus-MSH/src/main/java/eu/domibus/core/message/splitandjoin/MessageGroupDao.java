@@ -142,8 +142,8 @@ public class MessageGroupDao extends BasicDao<MessageGroupEntity> {
         return query.getResultList();
     }
 
-    @Timer(clazz = MessageGroupDao.class, value = "deleteMessages")
-    @Counter(clazz = MessageGroupDao.class, value = "deleteMessages")
+    @Timer(clazz = MessageGroupDao.class, value = "deleteGroups")
+    @Counter(clazz = MessageGroupDao.class, value = "deleteGroups")
     public int deleteGroups(List<Long> groupIds) {
         if (CollectionUtils.isEmpty(groupIds)) {
             LOG.debug("No message groups to delete: groupIds is empty");
@@ -157,8 +157,8 @@ public class MessageGroupDao extends BasicDao<MessageGroupEntity> {
         return result;
     }
 
-    @Timer(clazz = MessageGroupDao.class, value = "deleteMessages")
-    @Counter(clazz = MessageGroupDao.class, value = "deleteMessages")
+    @Timer(clazz = MessageGroupDao.class, value = "deleteHeaders")
+    @Counter(clazz = MessageGroupDao.class, value = "deleteHeaders")
     public int deleteHeaders(List<Long> groupIds) {
         if (CollectionUtils.isEmpty(groupIds)) {
             LOG.debug("No message headers to delete: groupIds is empty");

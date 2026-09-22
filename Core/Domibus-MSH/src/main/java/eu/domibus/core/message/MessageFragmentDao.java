@@ -35,8 +35,8 @@ public class MessageFragmentDao extends BasicDao<MessageFragmentEntity> {
         super.create(messageFragmentEntity);
     }
 
-    @Timer(clazz = MessageFragmentDao.class, value = "deleteMessages")
-    @Counter(clazz = MessageFragmentDao.class, value = "deleteMessages")
+    @Timer(clazz = MessageFragmentDao.class, value = "deleteFragments")
+    @Counter(clazz = MessageFragmentDao.class, value = "deleteFragments")
     public int deleteFragments(List<Long> messageIds) {
         if (CollectionUtils.isEmpty(messageIds)) {
             LOG.debug("No message fragments to delete: messageIds is empty");
@@ -50,8 +50,8 @@ public class MessageFragmentDao extends BasicDao<MessageFragmentEntity> {
         return result;
     }
 
-    @Timer(clazz = MessageFragmentDao.class, value = "deleteMessages")
-    @Counter(clazz = MessageFragmentDao.class, value = "deleteMessages")
+    @Timer(clazz = MessageFragmentDao.class, value = "deleteFragmentsByGroupIds")
+    @Counter(clazz = MessageFragmentDao.class, value = "deleteFragmentsByGroupIds")
     public int deleteFragmentsByGroupIds(List<Long> groupIds) {
         if (CollectionUtils.isEmpty(groupIds)) {
             LOG.debug("No message fragments to delete: groupIds is empty");

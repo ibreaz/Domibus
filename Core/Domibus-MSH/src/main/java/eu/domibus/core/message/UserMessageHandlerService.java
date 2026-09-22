@@ -24,8 +24,11 @@ public interface UserMessageHandlerService {
      * Handles incoming UserMessages
      *
      * @param exchangeConfig
+     * @param processingType
      * @param request
      * @param userMessage
+     * @param ebms3MessageFragmentType
+     * @param partInfoList
      * @param securityProfile the code of the security profile used to receive the message (used for the message log); {@code null} if no security profile is used
      * @return
      * @throws EbMS3Exception
@@ -40,7 +43,10 @@ public interface UserMessageHandlerService {
      * Handles incoming source messages for SplitAndJoin
      *
      * @param exchangeConfig
+     * @param processingType
      * @param request
+     * @param userMessage
+     * @param partInfoList
      * @return
      * @throws EbMS3Exception
      * @throws TransformerException

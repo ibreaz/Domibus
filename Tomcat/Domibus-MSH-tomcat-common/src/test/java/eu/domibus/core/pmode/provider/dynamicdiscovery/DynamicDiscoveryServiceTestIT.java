@@ -108,8 +108,8 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     public static final String CERTIFICATE_POLICY_QCP_LEGAL = "0.4.0.194112.1.1";
     public static final String CERTIFICATE_POLICY_QCP_NATURAL_QSCD = "0.4.0.194112.1.2";
     public static final String CERTIFICATE_POLICY_QCP_LEGAL_QSCD = "0.4.0.194112.1.3";
-    public static final String KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_JKS = "keystores/gateway_truststore_dyn_disc.jks";
-    public static final String KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_JKS_PASSWORD = "test123";
+    public static final String KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_PKCS12 = "keystores/gateway_truststore_dyn_disc.p12";
+    public static final String KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_PKCS12_PASSWORD = "test123";
 
     PKIUtil pkiUtil = new PKIUtil();
 
@@ -215,7 +215,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     public void lookupFinalRecipientRegisteredOnTheSameAccessPointAsTheSender() throws EbMS3Exception, XmlProcessingException, IOException {
         initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
 
-        certificateTestUtils.resetTruststore(KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_JKS, KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_JKS_PASSWORD);
+        certificateTestUtils.resetTruststore(KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_PKCS12, KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_PKCS12_PASSWORD);
 
         //clean up
         cleanBeforeLookup();
@@ -255,7 +255,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
         domibusPropertyProvider.setProperty(DomibusPropertyMetadataManagerSPI.DOMIBUS_DYNAMICDISCOVERY_TRANSPORTPROFILEAS_4, "bdxr-transport-ebms3-as4-v2p0");
 
-        certificateTestUtils.resetTruststore(KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_JKS, KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_JKS_PASSWORD);
+        certificateTestUtils.resetTruststore(KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_PKCS12, KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_PKCS12_PASSWORD);
 
         //clean up
         cleanBeforeLookup();
@@ -290,7 +290,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     public void lookupAndUpdateConfigurationForPartyToId() throws EbMS3Exception, XmlProcessingException, IOException {
         initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
 
-        certificateTestUtils.resetTruststore(KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_JKS, KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_JKS_PASSWORD);
+        certificateTestUtils.resetTruststore(KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_PKCS12, KEYSTORES_GATEWAY_TRUSTSTORE_DYN_DISC_PKCS12_PASSWORD);
 
         //clean up
         cleanBeforeLookup();
@@ -906,7 +906,7 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     }
 
     private void cleanTruststore() throws IOException {
-        certificateTestUtils.resetTruststore("keystores/gateway_truststore_dyn_disc.jks", "test123");
+        certificateTestUtils.resetTruststore("keystores/gateway_truststore_dyn_disc.p12", "test123");
     }
 
     private void doLookupForFinalRecipient(String finalRecipient) throws EbMS3Exception {

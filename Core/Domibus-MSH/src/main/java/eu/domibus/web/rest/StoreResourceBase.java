@@ -94,18 +94,14 @@ public abstract class StoreResourceBase extends BaseResource {
     }
 
     protected List<ValidationIssue> uploadStore(MultipartFile storeFile, String password, Boolean allowChangingDiskStoreProps) {
-        return uploadStore(storeFile, password, null, allowChangingDiskStoreProps);
-    }
-
-    protected List<ValidationIssue> uploadStore(MultipartFile storeFile, String password, String keyPassword, Boolean allowChangingDiskStoreProps) {
         byte[] storeFileContent = multiPartFileUtil.validateAndGetFileContent(storeFile);
 
         if (StringUtils.isBlank(password)) {
             throw new RequestValidationException(ERROR_MESSAGE_EMPTY_STORE_PASSWORD);
         }
 
-        KeyStoreContentInfo storeInfo = certificateHelper.createKeyStoreContentInfo(
-                getStoreName(), storeFile.getOriginalFilename(), storeFileContent, password, keyPassword, allowChangingDiskStoreProps);
+        KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(
+                getStoreName(), storeFile.getOriginalFilename(), storeFileContent, password, allowChangingDiskStoreProps);
 
         List<ValidationIssue> issues = doUploadStore(storeInfo);
 

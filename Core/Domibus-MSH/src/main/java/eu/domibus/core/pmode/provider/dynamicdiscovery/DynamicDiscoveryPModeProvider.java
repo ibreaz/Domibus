@@ -228,7 +228,9 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
      * @return true if domibus.dynamicdiscovery.useDynamicDiscovery is enabled for the current domain.
      */
     protected boolean useDynamicDiscovery() {
-        return domibusPropertyProvider.getBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY);
+        boolean useDynamicDiscovery = domibusPropertyProvider.getBooleanProperty(DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY);
+        LOG.debug("Dynamic discovery enabled: [{}]", useDynamicDiscovery);
+        return useDynamicDiscovery;
     }
 
     /* Method finds MessageExchangeConfiguration for the given parameters.
@@ -419,6 +421,10 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
     }
 
     protected void persistAndSignal(Party configurationParty) {
+        if (!configurationParty.isDynamic()) {
+            LOG.debug("Party [{}] is static; skipping persist and cluster signaling for dynamic discovery", configurationParty.getName());
+            return;
+        }
         final Configuration conf = doGetConfiguration(); // from memory
         // we persist the party so that it can be retrieved on any node
         dynamicPartyDao.persistDynamicParty(conf, configurationParty);
@@ -839,6 +845,11 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
 
         if (party != null) {
             LOG.debug("Party [{}] exists in the in-memory Pmode", party.getName());
+
+            if (!party.isDynamic()) {
+                LOG.info("Party [{}] already exists as a static party in the in-memory PMode; keeping the static configuration", party.getName());
+                return party;
+            }
 
             final Identifier partyIdentifier = new Identifier();
             partyIdentifier.setPartyId(name);
@@ -1277,9 +1288,13 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
      */
     protected boolean matchDynamicProcess(final Process process, MSHRole mshRole) {
         if (MSHRole.RECEIVING.equals(mshRole)) {
-            return process.isDynamicInitiator() || process.getInitiatorParties().contains(this.doGetConfiguration().getParty());
+            boolean match = process.isDynamicInitiator() || process.getInitiatorParties().contains(this.doGetConfiguration().getParty());
+            LOG.debug("Process [{}] dynamic match for receiving role: [{}]", process.getName(), match);
+            return match;
         } else { // MSHRole.SENDING
-            return process.isDynamicResponder() || process.getResponderParties().contains(this.doGetConfiguration().getParty());
+            boolean match = process.isDynamicResponder() || process.getResponderParties().contains(this.doGetConfiguration().getParty());
+            LOG.debug("Process [{}] dynamic match for sending role: [{}]", process.getName(), match);
+            return match;
         }
     }
 

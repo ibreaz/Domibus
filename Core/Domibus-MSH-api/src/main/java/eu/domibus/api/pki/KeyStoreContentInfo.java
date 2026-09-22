@@ -2,7 +2,6 @@ package eu.domibus.api.pki;
 
 import eu.domibus.api.crypto.CryptoException;
 import eu.domibus.core.certificate.CertificateHelper;
-import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
 
@@ -11,17 +10,14 @@ import java.io.InputStream;
 import java.security.KeyStore;
 
 public class KeyStoreContentInfo {
+
     private final CertificateHelper certificateHelper;
+
     private String name;
 
     private String type;
 
     private String password;
-
-    /**
-     * The password protecting the private key entries of the store; it can differ from the store password.
-     */
-    private String keyPassword;
 
     protected byte[] content;
 
@@ -41,8 +37,8 @@ public class KeyStoreContentInfo {
         return name;
     }
 
-    public void setName(String type) {
-        this.name = type;
+    public void setName(String name) {
+        this.name = name;
     }
 
     public String getType() {
@@ -59,17 +55,6 @@ public class KeyStoreContentInfo {
 
     public void setPassword(String password) {
         this.password = password;
-    }
-
-    /**
-     * @return the password of the private key entries; falls back to the store password when not explicitly set
-     */
-    public String getKeyPassword() {
-        return StringUtils.isBlank(keyPassword) ? password : keyPassword;
-    }
-
-    public void setKeyPassword(String keyPassword) {
-        this.keyPassword = keyPassword;
     }
 
     public byte[] getContent() {
@@ -117,7 +102,6 @@ public class KeyStoreContentInfo {
                 .append(name, store.name)
                 .append(type, store.type)
                 .append(password, store.password)
-                .append(getKeyPassword(), store.getKeyPassword())
                 .append(content, store.content)
                 .append(fileName, store.fileName)
                 .isEquals();
@@ -130,7 +114,6 @@ public class KeyStoreContentInfo {
                 .append(name)
                 .append(type)
                 .append(password)
-                .append(getKeyPassword())
                 .append(content)
                 .append(fileName)
                 .toHashCode();

@@ -70,7 +70,7 @@ public class OCSPRevocationCheckStrategyTest {
         Security.addProvider(new org.bouncycastle.jce.provider.BouncyCastleProvider());
         certificateNotRevoked = pkiUtil.loadCertificate(RESOURCE_FILEPATH + "cert_not_revoked.crt");
         certificateRevoked = pkiUtil.loadCertificate(RESOURCE_FILEPATH + "cert_revoked.crt");
-        keyStoreWithIssuerCertificate = pkiUtil.loadKeyStore(RESOURCE_FILEPATH + "tls_generic_truststore.jks", "test123".toCharArray());
+        keyStoreWithIssuerCertificate = pkiUtil.loadKeyStore(RESOURCE_FILEPATH + "tls_generic_truststore.p12", "test123".toCharArray());
     }
 
     @BeforeEach

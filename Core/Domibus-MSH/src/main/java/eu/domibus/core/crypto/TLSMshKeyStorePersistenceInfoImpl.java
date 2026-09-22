@@ -56,11 +56,6 @@ public class TLSMshKeyStorePersistenceInfoImpl implements KeystorePersistenceInf
     }
 
     @Override
-    public void updateKeyEntryPassword(String keyEntryPassword) {
-        domibusPropertyProvider.setProperty(getDomainCode(), DOMIBUS_SECURITY_TLS_PRIVATE_PASSWORD, keyEntryPassword);
-    }
-
-    @Override
     public void updateType(String type) {
         domibusPropertyProvider.setProperty(getDomainCode(), DOMIBUS_SECURITY_TLS_KEYSTORE_TYPE, type);
     }

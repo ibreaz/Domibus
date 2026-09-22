@@ -51,8 +51,8 @@ public abstract class RestUtilBase {
     }
 
     protected MvcResult deleteCertificateFromStore(String deleteEndpoint, final MultiValueMap<String, String> params, String partyName) throws Exception {
-        try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream("keystores/default.jks")) {
-            MockMultipartFile multiPartFile = getMultiPartFile("default.jks", resourceAsStream);
+        try (InputStream resourceAsStream = this.getClass().getClassLoader().getResourceAsStream("keystores/default.p12")) {
+            MockMultipartFile multiPartFile = getMultiPartFile("default.p12", resourceAsStream);
             return mockMvc.perform(multipart(HttpMethod.DELETE, deleteEndpoint, partyName)
                             .file(multiPartFile)
                             .params(params)

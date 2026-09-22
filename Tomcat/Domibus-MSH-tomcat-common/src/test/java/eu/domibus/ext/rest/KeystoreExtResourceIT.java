@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * IT for the keystore public REST API: download, list, upload, add and remove certificates, plus authorization.
- * The keystore (gateway_keystore.jks, aliases blue_gw + red_gw) is already loaded by the test setup.
+ * The keystore (gateway_keystore.p12, aliases blue_gw + red_gw) is already loaded by the test setup.
  *
  * @author Ionut Breaz
  * @since 5.2.2
@@ -68,9 +68,9 @@ public class KeystoreExtResourceIT extends StoreExtResourceBaseIT {
     private void resetInitialStore() {
         try {
             Domain domain = DomainService.DEFAULT_DOMAIN;
-            Path path = Paths.get(domibusConfigurationService.getConfigLocation(), "domains", domain.getCode(), KEYSTORES, "gateway_keystore_original.jks");
+            Path path = Paths.get(domibusConfigurationService.getConfigLocation(), "domains", domain.getCode(), KEYSTORES, "gateway_keystore_original.p12");
             byte[] content = Files.readAllBytes(path);
-            KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(DOMIBUS_KEYSTORE_NAME, "gateway_keystore.jks", content, "test123");
+            KeyStoreContentInfo storeInfo = certificateHelper.createStoreContentInfo(DOMIBUS_KEYSTORE_NAME, "gateway_keystore.p12", content, "test123");
             multiDomainCryptoService.replaceKeyStore(domain, storeInfo);
         } catch (Exception e) {
             LOG.info("Error restoring initial keystore", e);
@@ -97,7 +97,7 @@ public class KeystoreExtResourceIT extends StoreExtResourceBaseIT {
         String contentDisposition = result.getResponse().getHeader("Content-Disposition");
         Assertions.assertNotNull(contentDisposition);
         MatcherAssert.assertThat(contentDisposition, StringContains.containsString("attachment; filename=" + KeystoreExtResource.DOMIBUS_KEYSTORE));
-        MatcherAssert.assertThat(contentDisposition, StringContains.containsString(".jks"));
+        MatcherAssert.assertThat(contentDisposition, StringContains.containsString(".p12"));
     }
 
     @Test
@@ -134,7 +134,7 @@ public class KeystoreExtResourceIT extends StoreExtResourceBaseIT {
     @Test
     public void uploadKeyStore() throws Exception {
         //when
-        MvcResult result = uploadStore("keystores/gateway_keystore2.jks", "gateway_keystore2.jks", TEST_ENDPOINT_RESOURCE);
+        MvcResult result = uploadStore("keystores/gateway_keystore2.p12", "gateway_keystore2.p12", TEST_ENDPOINT_RESOURCE);
 
         //then
         String content = result.getResponse().getContentAsString();
@@ -144,7 +144,7 @@ public class KeystoreExtResourceIT extends StoreExtResourceBaseIT {
     @Test
     public void add() throws Exception {
         //given
-        uploadStore("keystores/gateway_keystore2.jks", "gateway_keystore2.jks", TEST_ENDPOINT_RESOURCE);
+        uploadStore("keystores/gateway_keystore2.p12", "gateway_keystore2.p12", TEST_ENDPOINT_RESOURCE);
 
         //when
         MvcResult result = legacyRestUtil.addCertificateToStore(TEST_ENDPOINT_ADD);
@@ -157,7 +157,7 @@ public class KeystoreExtResourceIT extends StoreExtResourceBaseIT {
     @Test
     public void delete() throws Exception {
         //given
-        uploadStore("keystores/gateway_keystore2.jks", "gateway_keystore2.jks", TEST_ENDPOINT_RESOURCE);
+        uploadStore("keystores/gateway_keystore2.p12", "gateway_keystore2.p12", TEST_ENDPOINT_RESOURCE);
 
         //when
         MvcResult result = legacyRestUtil.deleteCertificateFromStore(TEST_ENDPOINT_DELETE);

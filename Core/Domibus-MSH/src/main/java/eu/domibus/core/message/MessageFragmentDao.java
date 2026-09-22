@@ -1,6 +1,7 @@
 package eu.domibus.core.message;
 
 import eu.domibus.api.model.UserMessage;
+import eu.domibus.api.model.UserMessageLogDto;
 import eu.domibus.api.model.splitandjoin.MessageFragmentEntity;
 import eu.domibus.core.dao.BasicDao;
 import eu.domibus.core.metrics.Counter;
@@ -8,6 +9,7 @@ import eu.domibus.core.metrics.Timer;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import jakarta.persistence.Query;
+import jakarta.persistence.TypedQuery;
 import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.stereotype.Repository;
 
@@ -61,5 +63,16 @@ public class MessageFragmentDao extends BasicDao<MessageFragmentEntity> {
         int result = deleteQuery.executeUpdate();
         LOG.debug("deleteFragmentsByGroupIds result [{}]", result);
         return result;
+    }
+
+    public List<UserMessageLogDto> findUserMessageLogsBySourceMessageIds(List<Long> sourceMessageIds) {
+        if (CollectionUtils.isEmpty(sourceMessageIds)) {
+            LOG.debug("No fragment message logs to find: sourceMessageIds is empty");
+            return List.of();
+        }
+        TypedQuery<UserMessageLogDto> query = em.createNamedQuery(
+                "MessageFragmentEntity.findUserMessageLogsBySourceMessageIds", UserMessageLogDto.class);
+        query.setParameter("SOURCE_MESSAGE_IDS", sourceMessageIds);
+        return query.getResultList();
     }
 }

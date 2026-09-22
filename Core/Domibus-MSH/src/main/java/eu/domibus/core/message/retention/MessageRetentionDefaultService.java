@@ -10,6 +10,7 @@ import eu.domibus.api.util.DatabaseUtil;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.message.UserMessageServiceHelper;
+import eu.domibus.core.message.splitandjoin.MessageGroupDao;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
@@ -78,6 +79,9 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
 
     @Autowired
     private UserMessageDao userMessageDao;
+
+    @Autowired
+    private MessageGroupDao messageGroupDao;
 
     @Autowired
     private MessageRetentionPartitionsService retentionPartitionsService;
@@ -491,6 +495,12 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
         }
 
         List<UserMessageLogDto> userMessageLogsToDelete = new ArrayList<>(userMessageLogs);
+        List<Long> messageIds = userMessageLogsToDelete.stream()
+                .map(UserMessageLogDto::getEntityId)
+                .collect(toList());
+        Set<Long> sourceMessageIds = new HashSet<>(messageGroupDao.findSourceMessageIds(messageIds));
+        userMessageLogsToDelete.sort(Comparator.comparing(
+                userMessageLog -> sourceMessageIds.contains(userMessageLog.getEntityId())));
 
         while (CollectionUtils.isNotEmpty(userMessageLogsToDelete)) {
             LOG.debug("messageIds size is [{}]", userMessageLogsToDelete.size());

@@ -132,6 +132,16 @@ public class MessageGroupDao extends BasicDao<MessageGroupEntity> {
         return result;
     }
 
+    public List<Long> findSourceMessageIds(List<Long> messageIds) {
+        if (CollectionUtils.isEmpty(messageIds)) {
+            LOG.debug("No source message ids to find: messageIds is empty");
+            return Collections.emptyList();
+        }
+        TypedQuery<Long> query = em.createNamedQuery("MessageGroupEntity.findSourceMessageIds", Long.class);
+        query.setParameter("IDS", messageIds);
+        return query.getResultList();
+    }
+
     @Timer(clazz = MessageGroupDao.class, value = "deleteMessages")
     @Counter(clazz = MessageGroupDao.class, value = "deleteMessages")
     public int deleteGroups(List<Long> groupIds) {

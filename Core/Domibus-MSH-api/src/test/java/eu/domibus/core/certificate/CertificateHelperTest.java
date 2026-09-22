@@ -4,10 +4,8 @@ import eu.domibus.api.pki.DomibusCertificateException;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 
-import static eu.domibus.core.certificate.CertificateHelper.JKS;
-// ...existing code...
+import static eu.domibus.core.certificate.CertificateHelper.StoreType.JKS;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -20,12 +18,12 @@ public class CertificateHelperTest {
 
     @Test
     public void checkTruststoreTypeValidationHappy1() {
-        certificateHelper.validateStoreType(JKS, "test.jks");
+        certificateHelper.validateStoreType(JKS.name(), "test.jks");
     }
 
     @Test
     public void checkTruststoreTypeValidationHappy2() {
-        certificateHelper.validateStoreType(JKS, "test.JKS");
+        certificateHelper.validateStoreType(JKS.name(), "test.JKS");
     }
 
     @Test
@@ -41,17 +39,17 @@ public class CertificateHelperTest {
     @Test
     public void checkTruststoreTypeValidationNegative1() {
         try {
-            certificateHelper.validateStoreType(JKS, "test_filename_wrong_extension.p12");
+            certificateHelper.validateStoreType(JKS.name(), "test_filename_wrong_extension.p12");
             Assertions.fail("Expected exception was not raised!");
         } catch (DomibusCertificateException e) {
-            assertTrue(e.getMessage().contains(JKS));
+            assertTrue(e.getMessage().contains(JKS.name()));
         }
     }
 
     @Test
     public void checkTruststoreTypeValidationNegative2() {
         try {
-            certificateHelper.validateStoreType(JKS, "test_filename_no_extension.txt");
+            certificateHelper.validateStoreType(JKS.name(), "test_filename_no_extension.txt");
             Assertions.fail("Expected exception was not raised!");
         } catch (DomibusCertificateException e) {
             assertTrue(e.getMessage().contains("txt"));

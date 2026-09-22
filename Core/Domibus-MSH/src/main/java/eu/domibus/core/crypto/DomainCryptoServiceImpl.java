@@ -38,7 +38,6 @@ import java.security.KeyStoreException;
 import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.security.cert.X509Certificate;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -320,6 +319,18 @@ public class DomainCryptoServiceImpl implements DomainCryptoService {
     @Override
     public void removeCertificatesFromTrustStore(List<String> aliases) {
         iamProvider.removeCertificatesFromTrustStore(aliases);
+    }
+
+    @Override
+    public boolean addEntriesToKeyStore(KeyStore source, String password, String... aliases) {
+        checkKeyStoreIsWritable("added to it");
+        return iamProvider.addKeyEntriesToKeystore(source, password, aliases);
+    }
+
+    @Override
+    public boolean removeEntriesFromKeyStore(String... aliases) {
+        checkKeyStoreIsWritable("removed from it");
+        return iamProvider.removeKeyEntriesFromKeystore(aliases);
     }
 
     @Override

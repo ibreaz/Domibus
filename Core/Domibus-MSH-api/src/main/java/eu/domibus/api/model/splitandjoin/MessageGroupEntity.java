@@ -2,6 +2,7 @@ package eu.domibus.api.model.splitandjoin;
 
 import eu.domibus.api.model.AbstractBaseEntity;
 import eu.domibus.api.model.MSHRoleEntity;
+import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.model.UserMessage;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.builder.EqualsBuilder;
@@ -9,6 +10,7 @@ import org.apache.commons.lang3.builder.HashCodeBuilder;
 import org.apache.commons.lang3.builder.ToStringBuilder;
 
 import jakarta.persistence.*;
+
 import java.math.BigInteger;
 
 /**
@@ -55,6 +57,10 @@ public class MessageGroupEntity extends AbstractBaseEntity {
 
     @Column(name = "SOAP_ACTION")
     protected String soapAction;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "PROCESSING_TYPE")
+    private ProcessingType processingType;
 
     @Column(name = "REJECTED")
     protected Boolean rejected;
@@ -155,6 +161,14 @@ public class MessageGroupEntity extends AbstractBaseEntity {
 
     public void setSoapAction(String soapAction) {
         this.soapAction = soapAction;
+    }
+
+    public ProcessingType getProcessingType() {
+        return processingType;
+    }
+
+    public void setProcessingType(ProcessingType processingType) {
+        this.processingType = processingType;
     }
 
     public Boolean getRejected() {

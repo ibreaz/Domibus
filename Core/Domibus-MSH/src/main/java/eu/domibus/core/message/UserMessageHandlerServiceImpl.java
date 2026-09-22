@@ -319,7 +319,7 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
         }
 
         if (ebms3MessageFragmentType != null) {
-            LOG.debug("Received UserMessage fragment");
+            LOG.debug("Received UserMessage fragment [{}/{}] for group [{}]", ebms3MessageFragmentType.getFragmentNum(), ebms3MessageFragmentType.getFragmentCount(), ebms3MessageFragmentType.getGroupId());
 
             splitAndJoinService.incrementReceivedFragments(ebms3MessageFragmentType.getGroupId(), backendName);
         }
@@ -362,7 +362,7 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
         final String messageId = saveReceivedMessage(request, legConfiguration, exchangeConfig, processingType, ebms3MessageFragmentType, backendName, userMessage, partInfoList, signalMessageResult, notifyRunnable);
 
         if (ebms3MessageFragmentType != null) {
-            handleMessageFragment(userMessage, ebms3MessageFragmentType, legConfiguration);
+            handleMessageFragment(userMessage, ebms3MessageFragmentType, legConfiguration, processingType);
         }
         return messageId;
     }
@@ -453,8 +453,8 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
         return userMessage.getMessageId();
     }
 
-    protected void handleMessageFragment(UserMessage userMessage, Ebms3MessageFragmentType ebms3MessageFragmentType, final LegConfiguration legConfiguration) throws EbMS3Exception {
-        MessageGroupEntity messageGroupEntity = findOrCreateMessageGroup(ebms3MessageFragmentType);
+    protected void handleMessageFragment(UserMessage userMessage, Ebms3MessageFragmentType ebms3MessageFragmentType, final LegConfiguration legConfiguration, ProcessingType processingType) throws EbMS3Exception {
+        MessageGroupEntity messageGroupEntity = findOrCreateMessageGroup(ebms3MessageFragmentType, processingType);
 
         validateUserMessageFragment(userMessage, messageGroupEntity, ebms3MessageFragmentType, legConfiguration);
 
@@ -467,7 +467,7 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
 
     // Synchronization prevents concurrent group creation within this instance only - for now.
     // The race can still occur in a cluster when fragments are received on different nodes. TODO: EDELIVERY-17374
-    protected synchronized MessageGroupEntity findOrCreateMessageGroup(Ebms3MessageFragmentType ebms3MessageFragmentType) {
+    protected synchronized MessageGroupEntity findOrCreateMessageGroup(Ebms3MessageFragmentType ebms3MessageFragmentType, ProcessingType processingType) {
         MessageGroupEntity messageGroupEntity = messageGroupDao.findByGroupId(ebms3MessageFragmentType.getGroupId());
 
         if (messageGroupEntity == null) {
@@ -488,6 +488,7 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
             messageGroupEntity.setCompressedMessageSize(ebms3MessageFragmentType.getCompressedMessageSize());
             messageGroupEntity.setGroupId(ebms3MessageFragmentType.getGroupId());
             messageGroupEntity.setFragmentCount(ebms3MessageFragmentType.getFragmentCount());
+            messageGroupEntity.setProcessingType(processingType);
             messageGroupDao.create(messageGroupEntity);
         }
 

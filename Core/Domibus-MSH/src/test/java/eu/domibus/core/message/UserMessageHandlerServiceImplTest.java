@@ -437,7 +437,7 @@ public class UserMessageHandlerServiceImplTest {
         Mockito.doNothing().when(userMessageHandlerService).validateUserMessageFragment(userMessage, messageGroupEntity, ebms3MessageFragmentType, legConfiguration);
         Mockito.when(ebms3MessageFragmentType.getFragmentNum()).thenReturn(41L);
 
-        userMessageHandlerService.handleMessageFragment(userMessage, ebms3MessageFragmentType, legConfiguration);
+        userMessageHandlerService.handleMessageFragment(userMessage, ebms3MessageFragmentType, legConfiguration, ProcessingType.PUSH);
         // No exception expected, no further verification required
     }
 
@@ -456,7 +456,7 @@ public class UserMessageHandlerServiceImplTest {
         Mockito.doNothing().when(userMessageHandlerService).validateUserMessageFragment(Mockito.eq(userMessage), Mockito.any(), Mockito.eq(ebms3MessageFragmentType), Mockito.eq(legConfiguration));
         Mockito.when(ebms3MessageFragmentType.getFragmentNum()).thenReturn(41L);
 
-        userMessageHandlerService.handleMessageFragment(userMessage, ebms3MessageFragmentType, legConfiguration);
+        userMessageHandlerService.handleMessageFragment(userMessage, ebms3MessageFragmentType, legConfiguration, ProcessingType.PUSH);
 
         Mockito.verify(messageGroupDao, Mockito.times(1)).create(Mockito.any(MessageGroupEntity.class));
     }

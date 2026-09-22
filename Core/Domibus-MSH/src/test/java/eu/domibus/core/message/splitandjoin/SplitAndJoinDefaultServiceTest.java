@@ -792,44 +792,4 @@ public class SplitAndJoinDefaultServiceTest {
         Assertions.assertNotNull(splitAndJoinDefaultService.getUserMessage(sourceMessageFileName, contentTypeString));
     }
 
-
-    @Test
-    void testHandleMessageFragment_createMessageGroup() throws EbMS3Exception {
-        UserMessage userMessage = mock(UserMessage.class);
-        Ebms3MessageFragmentType ebms3MessageFragmentType = mock(Ebms3MessageFragmentType.class);
-        LegConfiguration legConfiguration = mock(LegConfiguration.class);
-        Ebms3MessageHeaderType ebms3MessageHeaderType = mock(Ebms3MessageHeaderType.class);
-        when(ebms3MessageFragmentType.getGroupId()).thenReturn("groupId");
-        when(messageGroupDao.findByGroupId("groupId")).thenReturn(null);
-        when(ebms3MessageFragmentType.getMessageHeader()).thenReturn(ebms3MessageHeaderType);
-        when(ebms3MessageHeaderType.getStart()).thenReturn("Start");
-        when(ebms3MessageHeaderType.getBoundary()).thenReturn("Boundary");
-        when(ebms3MessageFragmentType.getAction()).thenReturn("action");
-        when(ebms3MessageFragmentType.getCompressionAlgorithm()).thenReturn("compressionAlgorithm");
-        when(ebms3MessageFragmentType.getMessageSize()).thenReturn(BigInteger.TEN);
-        when(ebms3MessageFragmentType.getCompressedMessageSize()).thenReturn(BigInteger.TEN);
-        when(ebms3MessageFragmentType.getFragmentCount()).thenReturn(1L);
-        SplitAndJoinDefaultService spyService = spy(splitAndJoinDefaultService);
-        doNothing().when(spyService).validateUserMessageFragment(eq(userMessage), any(), eq(ebms3MessageFragmentType), eq(legConfiguration));
-        when(ebms3MessageFragmentType.getFragmentNum()).thenReturn(41L);
-        spyService.persistReceivedUserFragment(userMessage, ebms3MessageFragmentType, legConfiguration);
-        verify(messageGroupDao, times(1)).create(any(MessageGroupEntity.class));
-    }
-
-    @Test
-    void testHandleMessageFragmentWithGroupAlreadyExisting() throws EbMS3Exception {
-        UserMessage userMessage = mock(UserMessage.class);
-        Ebms3MessageFragmentType ebms3MessageFragmentType = mock(Ebms3MessageFragmentType.class);
-        MessageGroupEntity messageGroupEntity = mock(MessageGroupEntity.class);
-        LegConfiguration legConfiguration = mock(LegConfiguration.class);
-        when(ebms3MessageFragmentType.getGroupId()).thenReturn("groupId");
-        when(messageGroupDao.findByGroupId("groupId")).thenReturn(messageGroupEntity);
-        SplitAndJoinDefaultService spyService = spy(splitAndJoinDefaultService);
-        doNothing().when(spyService).validateUserMessageFragment(eq(userMessage), eq(messageGroupEntity), eq(ebms3MessageFragmentType), eq(legConfiguration));
-        when(ebms3MessageFragmentType.getFragmentNum()).thenReturn(41L);
-        when(userMessage.getEntityId()).thenReturn(12L);
-        when(userMessageDao.findByReference(12L)).thenReturn(userMessage);
-        spyService.persistReceivedUserFragment(userMessage, ebms3MessageFragmentType, legConfiguration);
-        verify(messageFragmentDao, times(1)).create(any(MessageFragmentEntity.class));
-    }
 }

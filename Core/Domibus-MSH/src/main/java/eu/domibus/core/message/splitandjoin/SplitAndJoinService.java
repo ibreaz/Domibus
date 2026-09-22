@@ -107,5 +107,4 @@ public interface SplitAndJoinService {
 
     void incrementReceivedFragments(String groupId, String backendName);
 
-    void persistReceivedUserFragment(UserMessage userMessage, Ebms3MessageFragmentType ebms3MessageFragmentType, final LegConfiguration legConfiguration) throws EbMS3Exception;
 }

@@ -8,12 +8,15 @@ import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
+import java.security.NoSuchProviderException;
 import java.security.cert.CertificateEncodingException;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
@@ -32,25 +35,40 @@ public class CertificateHelper {
     public static final String PKCS_12 = "pkcs12";
 
     public static final String P_12 = "p12";
+
     public static final String PFX = "pfx";
+
     public static final String JKS = "jks";
 
     public KeyStore getNewKeystore(String type) throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException {
-        KeyStore instance = KeyStore.getInstance(type);
-        instance.load(null, null);
-        return instance;
+        return getNewKeystore(type, null, null);
     }
 
     public KeyStore getNewKeystore(String type, String provider) throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException {
-        KeyStore instance;
-        try {
-            instance = KeyStore.getInstance(type, provider);
-        } catch (Exception ex) {
-            LOG.debug("The provider [{}] not available for keystore type [{}], falling back to default provider", provider, type, ex);
-            instance = KeyStore.getInstance(type);
-        }
-        instance.load(null, null);
+        return getNewKeystore(type, provider, null);
+    }
+
+    public KeyStore getNewKeystore(String type, InputStream content) throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException {
+        return getNewKeystore(type, null, content);
+    }
+
+    public KeyStore getNewKeystore(String type, String provider, InputStream content) throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException {
+        KeyStore instance = createKeystore(type, provider);
+        instance.load(content, new char[0]);
         return instance;
+    }
+
+    private KeyStore createKeystore(String type, String provider) throws KeyStoreException {
+        if (StringUtils.isBlank(provider)) {
+            LOG.debug("The provider [{}] is blank for keystore type [{}], using the default provider", provider, type);
+            return KeyStore.getInstance(type);
+        }
+        try {
+            return KeyStore.getInstance(type, provider);
+        } catch (NoSuchProviderException | KeyStoreException ex) {
+            LOG.debug("The provider [{}] not available for keystore type [{}], falling back to default provider", provider, type, ex);
+            return KeyStore.getInstance(type);
+        }
     }
 
     /**
@@ -70,26 +88,15 @@ public class CertificateHelper {
             throw new DomibusCertificateException("Store file extension is empty for the file named [" + storeFileName + "]");
         }
 
-        switch (storeType.toLowerCase()) {
-            case PKCS_12:
-                if (Arrays.asList(P_12, PFX).contains(fileType)) {
-                    return;
-                }
-                break;
-            case JKS:
-                if (Arrays.asList(JKS).contains(fileType)) {
-                    return;
-                }
-                break;
-            default:
-                LOG.warn("Unknown store type: [{}].  Supported store types are: [{}]", storeType, Arrays.asList(PKCS_12, JKS));
+        String storeFileExtension = getStoreFileExtension(storeType);
+        if (!Strings.CI.equals(storeFileExtension, fileType)) {
+            throw new DomibusCertificateException("Store file extension [" + fileType + "] should match the configured truststore type [" + storeType + "].");
         }
-        throw new DomibusCertificateException("Store file extension [" + fileType + "] should match the configured truststore type [" + storeType + "].");
     }
 
     public void validateStoreFileName(String storeFileName) {
         String fileType = FilenameUtils.getExtension(storeFileName);
-        List<String> validTypes = Arrays.asList(P_12, PFX, JKS);
+        List<String> validTypes = List.of(P_12, PFX, JKS);
         if (validTypes.contains(fileType)) {
             LOG.debug("Valid file type [{}]", fileType);
             return;
@@ -97,25 +104,32 @@ public class CertificateHelper {
         throw new DomibusCertificateException("Keystore file type [" + fileType + "] is not a valid type. Valid types are " + validTypes);
     }
 
+    public String getStoreTypeSafely(String storeFileName) {
+        try {
+            return getStoreType(storeFileName);
+        } catch (DomibusCertificateException e) {
+            return null;
+        }
+    }
+
     public String getStoreType(String storeFileName) {
         String fileExtension = FilenameUtils.getExtension(storeFileName).toLowerCase();
-        if (Arrays.asList(P_12, PFX).contains(fileExtension)) {
-            return PKCS_12;
-        }
-        if (Arrays.asList(JKS).contains(fileExtension)) {
-            return JKS;
-        }
-        throw new DomibusCertificateException("Invalid store file name:" + storeFileName);
+        return switch (fileExtension) {
+            case P_12, PFX -> PKCS_12;
+            case JKS -> JKS;
+            default -> throw new DomibusCertificateException("Invalid store file name:" + storeFileName);
+        };
     }
 
     public String getStoreFileExtension(String storeType) {
-        if (StringUtils.equalsIgnoreCase(storeType, PKCS_12)) {
-            return P_12;
-        } else if (StringUtils.equalsIgnoreCase(storeType, JKS)) {
-            return JKS;
-        } else {
-            throw new DomibusCertificateException("Invalid store type:" + storeType);
-        }
+        return switch (storeType.toLowerCase()) {
+            case PKCS_12 -> P_12;
+            case JKS -> JKS;
+            default -> {
+                LOG.warn("Unknown store type: [{}].  Supported store types are: [{}]", storeType, Arrays.asList(PKCS_12, JKS));
+                throw new DomibusCertificateException("Invalid store type:" + storeType);
+            }
+        };
     }
 
     public boolean containsAndIdentical(KeyStore keystore, String alias, X509Certificate certificate) {
@@ -154,6 +168,7 @@ public class CertificateHelper {
         if (StringUtils.isNotEmpty(storeFileName)) {
             validateStoreFileName(storeFileName);
         }
+        // TODO tincuse/perpeio: if storeFileName is empty here, won't the following getStoreType(null) trigger a NullPointerException?
         String storeType = getStoreType(storeFileName);
 
         return createStoreContentInfo(storeName, storeFileName, storeContent, storePassword, storeType, allowChangingDiskStoreProps);

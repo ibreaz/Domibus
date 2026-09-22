@@ -8,6 +8,7 @@ import eu.domibus.api.security.CertificatePurpose;
 import eu.domibus.api.security.SecurityProfileConfiguration;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.api.util.MultiPartFileUtil;
+import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
 import eu.domibus.ext.domain.CertificatePurposeDTO;
 import eu.domibus.ext.domain.DomainDTO;
@@ -38,9 +39,9 @@ public abstract class AbstractStoreExtResource {
 
         void uploadStoreFile(KeyStoreContentInfoDTO contentInfo);
 
-        void addCertificate(byte[] fileContent, String alias);
+        void addEntry(byte[] fileContent, String sourceStoreType, String alias);
 
-        void removeCertificate(String alias);
+        void removeEntry(String alias);
 
         String getStoreFileExtension();
     }
@@ -56,6 +57,7 @@ public abstract class AbstractStoreExtResource {
     protected final DomibusExtMapper domibusExtMapper;
     protected final DomainContextProvider domainContextProvider;
     protected final SecurityProfileService securityProfileService;
+    protected final CertificateHelper certificateHelper;
 
     protected AbstractStoreExtResource(ExtExceptionHelper extExceptionHelper,
                                        MultiPartFileUtil multiPartFileUtil,
@@ -64,7 +66,8 @@ public abstract class AbstractStoreExtResource {
                                        SecurityProfileProvider securityProfileProvider,
                                        DomibusExtMapper domibusExtMapper,
                                        DomainContextProvider domainContextProvider,
-                                       SecurityProfileService securityProfileService) {
+                                       SecurityProfileService securityProfileService,
+                                       CertificateHelper certificateHelper) {
         this.extExceptionHelper = extExceptionHelper;
         this.multiPartFileUtil = multiPartFileUtil;
         this.domainContextExtService = domainContextExtService;
@@ -73,6 +76,7 @@ public abstract class AbstractStoreExtResource {
         this.domibusExtMapper = domibusExtMapper;
         this.domainContextProvider = domainContextProvider;
         this.securityProfileService = securityProfileService;
+        this.certificateHelper = certificateHelper;
     }
 
     @ExceptionHandler(CryptoExtException.class)
@@ -128,11 +132,12 @@ public abstract class AbstractStoreExtResource {
 
     protected String addCertificateByAlias(MultipartFile certificateFile, String alias) {
         if (StringUtils.isBlank(alias)) {
-            throw new RequestValidationException("Please provide an alias for the certificate.");
+            throw new RequestValidationException("Please provide the alias of the corresponding store entry.");
         }
 
         byte[] fileContent = multiPartFileUtil.validateAndGetFileContent(certificateFile);
-        getStoreOps().addCertificate(fileContent, alias);
+        String sourceStoreType = certificateHelper.getStoreTypeSafely(certificateFile.getOriginalFilename());
+        getStoreOps().addEntry(fileContent, sourceStoreType, alias);
         return getAddCertificateSuccessMessage(alias);
     }
 
@@ -146,7 +151,7 @@ public abstract class AbstractStoreExtResource {
     }
 
     protected String removeCertificateByAlias(String alias) {
-        getStoreOps().removeCertificate(alias);
+        getStoreOps().removeEntry(alias);
         return getRemoveCertificateSuccessMessage(alias);
     }
 

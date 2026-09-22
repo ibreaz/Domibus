@@ -6,6 +6,7 @@ import eu.domibus.api.pki.SecurityProfileProvider;
 import eu.domibus.api.pki.SecurityProfileService;
 import eu.domibus.api.util.MultiPartFileUtil;
 import eu.domibus.api.validators.SkipWhiteListed;
+import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
 import eu.domibus.ext.domain.*;
 import eu.domibus.ext.rest.error.ExtExceptionHelper;
@@ -65,12 +66,12 @@ public class TLSMshTrustStoreExtResource extends AbstractStoreExtResource {
         }
 
         @Override
-        public void addCertificate(byte[] fileContent, String alias) {
+        public void addEntry(byte[] fileContent, String sourceStoreType, String alias) {
             tlsMshTruststoreExtService.addCertificate(fileContent, alias);
         }
 
         @Override
-        public void removeCertificate(String alias) {
+        public void removeEntry(String alias) {
             tlsMshTruststoreExtService.removeCertificate(alias);
         }
 
@@ -88,9 +89,11 @@ public class TLSMshTrustStoreExtResource extends AbstractStoreExtResource {
                                        SecurityProfileService securityProfileService,
                                        DomibusExtMapper domibusExtMapper,
                                        DomainContextProvider domainContextProvider,
-                                       SecurityProfileProvider securityProfileProvider) {
+                                       SecurityProfileProvider securityProfileProvider,
+                                       CertificateHelper certificateHelper) {
         super(extExceptionHelper, multiPartFileUtil, domainContextExtService, domibusPropertyExtService,
-                securityProfileProvider, domibusExtMapper, domainContextProvider, securityProfileService);
+                securityProfileProvider, domibusExtMapper, domainContextProvider, securityProfileService,
+                certificateHelper);
         this.tlsMshTruststoreExtService = tlsMshTruststoreExtService;
     }
 

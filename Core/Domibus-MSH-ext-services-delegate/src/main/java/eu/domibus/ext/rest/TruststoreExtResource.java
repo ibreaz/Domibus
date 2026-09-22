@@ -6,6 +6,7 @@ import eu.domibus.api.pki.SecurityProfileProvider;
 import eu.domibus.api.pki.SecurityProfileService;
 import eu.domibus.api.util.MultiPartFileUtil;
 import eu.domibus.api.validators.SkipWhiteListed;
+import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
 import eu.domibus.ext.domain.CertificatePurposeDTO;
 import eu.domibus.ext.domain.KeyStoreContentInfoDTO;
@@ -67,12 +68,12 @@ public class TruststoreExtResource extends AbstractStoreExtResource {
         }
 
         @Override
-        public void addCertificate(byte[] fileContent, String alias) {
+        public void addEntry(byte[] fileContent, String sourceStoreType, String alias) {
             truststoreExtService.addCertificate(fileContent, alias);
         }
 
         @Override
-        public void removeCertificate(String alias) {
+        public void removeEntry(String alias) {
             truststoreExtService.removeCertificate(alias);
         }
 
@@ -90,9 +91,11 @@ public class TruststoreExtResource extends AbstractStoreExtResource {
                                  SecurityProfileProvider securityProfileProvider,
                                  DomibusExtMapper domibusExtMapper,
                                  DomainContextProvider domainContextProvider,
-                                 SecurityProfileService securityProfileService) {
+                                 SecurityProfileService securityProfileService,
+                                 CertificateHelper certificateHelper) {
         super(extExceptionHelper, multiPartFileUtil, domainContextExtService, domibusPropertyExtService,
-                securityProfileProvider, domibusExtMapper, domainContextProvider, securityProfileService);
+                securityProfileProvider, domibusExtMapper, domainContextProvider, securityProfileService,
+                certificateHelper);
         this.truststoreExtService = truststoreExtService;
     }
 

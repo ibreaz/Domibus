@@ -6,6 +6,7 @@ import eu.domibus.api.pki.SecurityProfileProvider;
 import eu.domibus.api.pki.SecurityProfileService;
 import eu.domibus.api.util.MultiPartFileUtil;
 import eu.domibus.api.validators.SkipWhiteListed;
+import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
 import eu.domibus.ext.domain.KeyStoreContentInfoDTO;
 import eu.domibus.ext.domain.StoreEntryDTO;
@@ -74,13 +75,13 @@ public class KeystoreExtResource extends AbstractStoreExtResource {
         }
 
         @Override
-        public void addCertificate(byte[] fileContent, String alias) {
-            keystoreExtService.addCertificate(fileContent, alias);
+        public void addEntry(byte[] fileContent, String sourceStoreType, String alias) {
+            keystoreExtService.addEntry(fileContent, sourceStoreType, alias);
         }
 
         @Override
-        public void removeCertificate(String alias) {
-            keystoreExtService.removeCertificate(alias);
+        public void removeEntry(String alias) {
+            keystoreExtService.removeEntry(alias);
         }
 
         @Override
@@ -97,9 +98,11 @@ public class KeystoreExtResource extends AbstractStoreExtResource {
                                SecurityProfileProvider securityProfileProvider,
                                DomibusExtMapper domibusExtMapper,
                                DomainContextProvider domainContextProvider,
-                               SecurityProfileService securityProfileService) {
+                               SecurityProfileService securityProfileService,
+                               CertificateHelper certificateHelper) {
         super(extExceptionHelper, multiPartFileUtil, domainContextExtService, domibusPropertyExtService,
-                securityProfileProvider, domibusExtMapper, domainContextProvider, securityProfileService);
+                securityProfileProvider, domibusExtMapper, domainContextProvider, securityProfileService,
+                certificateHelper);
         this.keystoreExtService = keystoreExtService;
     }
 
@@ -131,7 +134,7 @@ public class KeystoreExtResource extends AbstractStoreExtResource {
         return super.uploadStoreFile(keystoreFile, password);
     }
 
-    @Operation(summary = "Add Certificate", description = "Add Certificate to the keystore",
+    @Operation(summary = "Add entry", description = "Add new entry to the keystore",
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @PostMapping(value = "/entries", consumes = {"multipart/form-data"})
     public String addCertificate(@RequestPart("file") MultipartFile certificateFile,
@@ -139,7 +142,7 @@ public class KeystoreExtResource extends AbstractStoreExtResource {
         return super.addCertificateByAlias(certificateFile, alias);
     }
 
-    @Operation(summary = "Remove Certificate", description = "Remove Certificate from the keystore",
+    @Operation(summary = "Remove entry", description = "Remove existing entry from the keystore",
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @DeleteMapping(value = "/entries/{alias:.+}")
     public String removeCertificate(@ValidString @PathVariable(name = "alias") String alias) throws RequestValidationException {

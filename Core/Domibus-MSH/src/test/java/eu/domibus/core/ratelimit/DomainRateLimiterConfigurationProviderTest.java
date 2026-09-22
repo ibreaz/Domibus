@@ -6,6 +6,9 @@ import eu.domibus.api.ratelimit.DomibusRateLimitException;
 import eu.domibus.api.ratelimit.RateLimitDirection;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.lang.reflect.Proxy;
 import java.util.HashMap;
@@ -20,9 +23,9 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_UNITS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_WINDOW_MILLIS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_ENABLED;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_FAIL_OPEN;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_RULE;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_STORAGE;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -41,7 +44,7 @@ class DomainRateLimiterConfigurationProviderTest {
         properties = new HashMap<>();
         properties.put(DOMIBUS_RATE_LIMITER_ENABLED, "false");
         properties.put(DOMIBUS_RATE_LIMITER_STORAGE, "local");
-        properties.put(DOMIBUS_RATE_LIMITER_FAIL_OPEN, "false");
+        properties.put(DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION, "REJECT");
         properties.put(DOMIBUS_RATE_LIMITER_DEFAULT_COST_TYPE, "REQUEST_COUNT");
         properties.put(DOMIBUS_RATE_LIMITER_DEFAULT_WINDOW_MILLIS, "300000");
         properties.put(DOMIBUS_RATE_LIMITER_DEFAULT_BUCKET_MILLIS, "5000");
@@ -55,7 +58,7 @@ class DomainRateLimiterConfigurationProviderTest {
     void loadsDomainRulesAndResolvesSpecificRule() {
         properties.put(DOMIBUS_RATE_LIMITER_ENABLED, "true");
         properties.put(DOMIBUS_RATE_LIMITER_STORAGE, "local");
-        properties.put(DOMIBUS_RATE_LIMITER_FAIL_OPEN, "true");
+        properties.put(DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION, "ALLOW");
         properties.put(DOMIBUS_RATE_LIMITER_DEFAULT_WINDOW_MILLIS, "60000");
         properties.put(DOMIBUS_RATE_LIMITER_DEFAULT_BUCKET_MILLIS, "1000");
         properties.put(DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_UNITS, "10");
@@ -77,7 +80,7 @@ class DomainRateLimiterConfigurationProviderTest {
 
         assertTrue(configuration.isEnabled());
         assertEquals(RateLimiterStorageType.LOCAL, configuration.getStorageType());
-        assertTrue(configuration.isFailOpen());
+        assertEquals(RateLimiterStorageFailureAction.ALLOW, configuration.getStorageFailureAction());
         assertEquals(2, configuration.getRules().size());
         assertEquals(2, resolvedRules.size());
         assertEquals("receivingPartyServiceAction", resolvedRules.get(0).getConfiguration().getRuleId());
@@ -129,7 +132,7 @@ class DomainRateLimiterConfigurationProviderTest {
     void disabledRateLimiterDoesNotParseRules() {
         properties.put(DOMIBUS_RATE_LIMITER_ENABLED, "false");
         properties.put(DOMIBUS_RATE_LIMITER_STORAGE, "local");
-        properties.put(DOMIBUS_RATE_LIMITER_FAIL_OPEN, "true");
+        properties.put(DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION, "ALLOW");
         properties.put(DOMIBUS_RATE_LIMITER_RULE + ".customReceiving", "Specific receiving");
         properties.put(DOMIBUS_RATE_LIMITER_RULE + ".customReceiving.enabled", "true");
 
@@ -137,8 +140,34 @@ class DomainRateLimiterConfigurationProviderTest {
 
         assertFalse(configuration.isEnabled());
         assertEquals(RateLimiterStorageType.LOCAL, configuration.getStorageType());
-        assertTrue(configuration.isFailOpen());
+        assertEquals(RateLimiterStorageFailureAction.ALLOW, configuration.getStorageFailureAction());
         assertTrue(configuration.getRules().isEmpty());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"REJECT, REJECT", "ALLOW, ALLOW", "reject, REJECT", "' allow ', ALLOW"})
+    void loadsStorageFailureAction(String value, RateLimiterStorageFailureAction expected) {
+        properties.put(DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION, value);
+
+        assertEquals(expected, createProvider().getConfiguration().getStorageFailureAction());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"true", "false", "IGNORE", "", " "})
+    void rejectsInvalidStorageFailureAction(String value) {
+        properties.put(DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION, value);
+
+        assertThrows(DomibusRateLimitException.class, () -> createProvider().getConfiguration());
+    }
+
+    @Test
+    void requiresStorageFailureActionFromPropertiesInsteadOfUsingJavaDefault() {
+        properties.remove(DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION);
+
+        DomibusRateLimitException exception = assertThrows(DomibusRateLimitException.class,
+                () -> createProvider().getConfiguration());
+
+        assertTrue(exception.getMessage().contains(DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION));
     }
 
     protected DomainRateLimiterConfigurationProvider createProvider() {

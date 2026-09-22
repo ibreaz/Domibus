@@ -17,16 +17,16 @@ public class DomainRateLimiterConfiguration {
 
     protected final boolean enabled;
     protected final RateLimiterStorageType storageType;
-    protected final boolean failOpen;
+    protected final RateLimiterStorageFailureAction storageFailureAction;
     protected final List<RateLimiterRule> rules;
 
     public DomainRateLimiterConfiguration(boolean enabled,
                                           RateLimiterStorageType storageType,
-                                          boolean failOpen,
+                                          RateLimiterStorageFailureAction storageFailureAction,
                                           List<RateLimiterRule> rules) {
         this.enabled = enabled;
         this.storageType = requireNotNull(storageType, "storageType");
-        this.failOpen = failOpen;
+        this.storageFailureAction = requireNotNull(storageFailureAction, "storageFailureAction");
         this.rules = List.copyOf(requireNotNull(rules, "rules"));
     }
 
@@ -71,8 +71,8 @@ public class DomainRateLimiterConfiguration {
         return storageType;
     }
 
-    public boolean isFailOpen() {
-        return failOpen;
+    public RateLimiterStorageFailureAction getStorageFailureAction() {
+        return storageFailureAction;
     }
 
     public List<RateLimiterRule> getRules() {

@@ -119,7 +119,7 @@ public class CorePropertyMetadataManagerImpl implements DomibusPropertyMetadataM
             new DomibusPropertyMetadata(DOMIBUS_SECURITY_PROFILE, Module.MSH, true, Usage.DOMAIN, true, false, false, true),
             new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_ENABLED, Type.BOOLEAN, Usage.DOMAIN, true),
             new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_STORAGE, Usage.DOMAIN, true),
-            new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_FAIL_OPEN, Type.BOOLEAN, Usage.DOMAIN, true),
+            new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION, Usage.DOMAIN, true),
             new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_DEFAULT_COST_TYPE, Usage.DOMAIN, true),
             new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_DEFAULT_WINDOW_MILLIS, Type.NUMERIC, Usage.DOMAIN, true),
             new DomibusPropertyMetadata(DOMIBUS_RATE_LIMITER_DEFAULT_BUCKET_MILLIS, Type.NUMERIC, Usage.DOMAIN, true),

@@ -2,6 +2,7 @@ package eu.domibus.core.ratelimit;
 
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
+import eu.domibus.api.ratelimit.DomibusRateLimitException;
 import eu.domibus.api.ratelimit.RateLimitConfiguration;
 import eu.domibus.api.ratelimit.RateLimitCostType;
 import eu.domibus.api.ratelimit.RateLimitDecision;
@@ -9,6 +10,8 @@ import eu.domibus.api.ratelimit.RateLimitDirection;
 import eu.domibus.api.ratelimit.RateLimitKey;
 import eu.domibus.api.ratelimit.RateLimiterService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.util.List;
 import java.util.Map;
@@ -16,18 +19,21 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ConfiguredRateLimiterServiceTest {
 
     protected static final Domain DOMAIN = new Domain("blue", "Blue");
 
-    @Test
-    void returnsFirstRejectedDecisionAndStopsEvaluation() {
+    @ParameterizedTest
+    @EnumSource(RateLimiterStorageFailureAction.class)
+    void returnsFirstRejectedDecisionAndStopsEvaluation(RateLimiterStorageFailureAction action) {
         DomainRateLimiterConfiguration domainConfiguration = new DomainRateLimiterConfiguration(
                 true,
                 RateLimiterStorageType.HAZELCAST,
-                false,
+                action,
                 List.of(globalRule(), specificRule()));
         AtomicInteger invocationCount = new AtomicInteger();
         RateLimiterService rateLimiterService = new RateLimiterService() {
@@ -66,7 +72,7 @@ class ConfiguredRateLimiterServiceTest {
     void acceptsWhenDisabled() {
         AtomicInteger invocationCount = new AtomicInteger();
         ConfiguredRateLimiterService service = new ConfiguredRateLimiterService(
-                configurationProvider(new DomainRateLimiterConfiguration(false, RateLimiterStorageType.LOCAL, false, List.of())),
+                configurationProvider(new DomainRateLimiterConfiguration(false, RateLimiterStorageType.LOCAL, RateLimiterStorageFailureAction.REJECT, List.of())),
                 new RateLimiterServiceProvider(Map.of()),
                 domainContextProvider());
 
@@ -82,7 +88,7 @@ class ConfiguredRateLimiterServiceTest {
         DomainRateLimiterConfiguration domainConfiguration = new DomainRateLimiterConfiguration(
                 true,
                 RateLimiterStorageType.LOCAL,
-                false,
+                RateLimiterStorageFailureAction.REJECT,
                 List.of(globalRule()));
         AtomicInteger localInvocationCount = new AtomicInteger();
         AtomicInteger hazelcastInvocationCount = new AtomicInteger();
@@ -102,11 +108,11 @@ class ConfiguredRateLimiterServiceTest {
     }
 
     @Test
-    void acceptsWhenStorageServiceIsMissingAndFailOpenIsEnabled() {
+    void acceptsWhenStorageServiceIsMissingAndStorageFailureActionIsAllow() {
         DomainRateLimiterConfiguration domainConfiguration = new DomainRateLimiterConfiguration(
                 true,
                 RateLimiterStorageType.LOCAL,
-                true,
+                RateLimiterStorageFailureAction.ALLOW,
                 List.of(globalRule()));
         ConfiguredRateLimiterService service = new ConfiguredRateLimiterService(
                 configurationProvider(domainConfiguration),
@@ -117,6 +123,49 @@ class ConfiguredRateLimiterServiceTest {
 
         assertTrue(result.isAccepted());
         assertTrue(result.getDecisions().isEmpty());
+    }
+
+    @Test
+    void propagatesMissingStorageServiceWhenStorageFailureActionIsReject() {
+        DomainRateLimiterConfiguration domainConfiguration = new DomainRateLimiterConfiguration(
+                true, RateLimiterStorageType.LOCAL, RateLimiterStorageFailureAction.REJECT, List.of(globalRule()));
+        ConfiguredRateLimiterService service = new ConfiguredRateLimiterService(
+                configurationProvider(domainConfiguration), new RateLimiterServiceProvider(Map.of()), domainContextProvider());
+
+        assertThrows(DomibusRateLimitException.class,
+                () -> service.tryConsume(RateLimitDirection.RECEIVING, Map.of()));
+    }
+
+    @ParameterizedTest
+    @EnumSource(RateLimiterStorageFailureAction.class)
+    void appliesStorageFailureActionWhenAcquisitionThrows(RateLimiterStorageFailureAction action) {
+        DomainRateLimiterConfiguration domainConfiguration = new DomainRateLimiterConfiguration(
+                true, RateLimiterStorageType.LOCAL, action, List.of(globalRule()));
+        DomibusRateLimitException failure = new DomibusRateLimitException("Storage unavailable");
+        RateLimiterService rateLimiterService = new RateLimiterService() {
+            @Override
+            public RateLimitDecision tryConsume(RateLimitKey key, RateLimitConfiguration configuration) {
+                throw failure;
+            }
+
+            @Override
+            public RateLimitDecision tryConsume(RateLimitKey key, RateLimitConfiguration configuration, long requestCost) {
+                throw failure;
+            }
+        };
+        ConfiguredRateLimiterService service = new ConfiguredRateLimiterService(
+                configurationProvider(domainConfiguration),
+                rateLimiterServiceProvider(RateLimiterStorageType.LOCAL, rateLimiterService),
+                domainContextProvider());
+
+        if (action == RateLimiterStorageFailureAction.ALLOW) {
+            RateLimiterEvaluationResult result = service.tryConsume(RateLimitDirection.RECEIVING, Map.of());
+            assertTrue(result.isAccepted());
+            assertTrue(result.getDecisions().isEmpty());
+        } else {
+            assertSame(failure, assertThrows(DomibusRateLimitException.class,
+                    () -> service.tryConsume(RateLimitDirection.RECEIVING, Map.of())));
+        }
     }
 
     protected RateLimiterConfigurationProviderImpl configurationProvider(DomainRateLimiterConfiguration domainConfiguration) {

@@ -27,9 +27,9 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_UNITS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_WINDOW_MILLIS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_ENABLED;
-import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_FAIL_OPEN;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_RULE;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_STORAGE;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION;
 import static eu.domibus.api.ratelimit.RateLimitValidation.requireNotNull;
 
 /**
@@ -65,9 +65,9 @@ public class DomainRateLimiterConfigurationProvider {
     protected DomainRateLimiterConfiguration createConfiguration() {
         final boolean enabled = getBooleanProperty(DOMIBUS_RATE_LIMITER_ENABLED);
         final RateLimiterStorageType storageType = RateLimiterStorageType.fromKey(requireProperty(DOMIBUS_RATE_LIMITER_STORAGE));
-        final boolean failOpen = getBooleanProperty(DOMIBUS_RATE_LIMITER_FAIL_OPEN);
+        final RateLimiterStorageFailureAction storageFailureAction = RateLimiterStorageFailureAction.fromKey(requireProperty(DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION));
         if (!enabled) {
-            return new DomainRateLimiterConfiguration(false, storageType, failOpen, List.of());
+            return new DomainRateLimiterConfiguration(false, storageType, storageFailureAction, List.of());
         }
 
         final List<RateLimiterRule> rules = createRules(readDefaults());
@@ -75,7 +75,7 @@ public class DomainRateLimiterConfigurationProvider {
             throw new DomibusRateLimitException("Rate limiter is enabled but no enabled rules were found for domain [" + domain + "]");
         }
 
-        return new DomainRateLimiterConfiguration(enabled, storageType, failOpen, rules);
+        return new DomainRateLimiterConfiguration(enabled, storageType, storageFailureAction, rules);
     }
 
     protected RateLimiterDefaults readDefaults() {

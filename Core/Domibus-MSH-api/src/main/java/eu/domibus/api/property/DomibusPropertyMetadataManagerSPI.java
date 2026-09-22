@@ -47,7 +47,7 @@ public interface DomibusPropertyMetadataManagerSPI {
     String DOMIBUS_RATE_LIMITER = "domibus.rateLimiter";
     String DOMIBUS_RATE_LIMITER_ENABLED = DOMIBUS_RATE_LIMITER + ".enabled";
     String DOMIBUS_RATE_LIMITER_STORAGE = DOMIBUS_RATE_LIMITER + ".storage";
-    String DOMIBUS_RATE_LIMITER_FAIL_OPEN = DOMIBUS_RATE_LIMITER + ".failOpen";
+    String DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION = DOMIBUS_RATE_LIMITER + ".storage.failure.action";
     String DOMIBUS_RATE_LIMITER_DEFAULT_COST_TYPE = DOMIBUS_RATE_LIMITER + ".default.costType";
     String DOMIBUS_RATE_LIMITER_DEFAULT_WINDOW_MILLIS = DOMIBUS_RATE_LIMITER + ".default.window.millis";
     String DOMIBUS_RATE_LIMITER_DEFAULT_BUCKET_MILLIS = DOMIBUS_RATE_LIMITER + ".default.bucket.millis";

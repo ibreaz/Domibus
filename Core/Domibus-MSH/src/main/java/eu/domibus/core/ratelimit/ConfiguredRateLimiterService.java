@@ -55,8 +55,8 @@ public class ConfiguredRateLimiterService {
         try {
             rateLimiterService = rateLimiterServiceProvider.getRateLimiterService(domainConfiguration.getStorageType());
         } catch (RuntimeException e) {
-            if (domainConfiguration.isFailOpen()) {
-                LOG.warn("Rate limiter failed open for domain [{}], direction [{}], storage type [{}]", domain, direction, domainConfiguration.getStorageType(), e);
+            if (domainConfiguration.getStorageFailureAction() == RateLimiterStorageFailureAction.ALLOW) {
+                LOG.warn("Rate limiter allowed request after failure for domain [{}], direction [{}], storage type [{}], storage failure action [ALLOW]", domain, direction, domainConfiguration.getStorageType(), e);
                 return RateLimiterEvaluationResult.accepted(decisions);
             }
             throw e;
@@ -67,8 +67,8 @@ public class ConfiguredRateLimiterService {
             try {
                 decision = rateLimiterService.tryConsume(rule.getKey(), rule.getConfiguration(), requestCost);
             } catch (RuntimeException e) {
-                if (domainConfiguration.isFailOpen()) {
-                    LOG.warn("Rate limiter failed open for domain [{}], direction [{}], rule [{}]", domain, direction, rule.getConfiguration().getRuleId(), e);
+                if (domainConfiguration.getStorageFailureAction() == RateLimiterStorageFailureAction.ALLOW) {
+                    LOG.warn("Rate limiter allowed request after failure for domain [{}], direction [{}], rule [{}], storage failure action [ALLOW]", domain, direction, rule.getConfiguration().getRuleId(), e);
                     return RateLimiterEvaluationResult.accepted(decisions);
                 }
                 throw e;

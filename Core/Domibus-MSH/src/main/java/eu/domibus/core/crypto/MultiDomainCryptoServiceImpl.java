@@ -12,7 +12,6 @@ import eu.domibus.core.cache.DomibusCacheKey;
 import eu.domibus.core.cache.DomibusCacheService;
 import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.core.crypto.api.DomainCryptoService;
-import eu.domibus.ext.domain.ValidationIssueDTO;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.apache.commons.lang3.StringUtils;
@@ -29,7 +28,6 @@ import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.security.cert.X509Certificate;
 import java.util.*;
-import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
@@ -244,6 +242,18 @@ public class MultiDomainCryptoServiceImpl implements MultiDomainCryptoService {
     public void removeCertificatesFromTrustStore(Domain domain, List<String> aliases) {
         final DomainCryptoService domainCertificateProvider = getDomainCertificateProvider(domain);
         domainCertificateProvider.removeCertificatesFromTrustStore(aliases);
+    }
+
+    @Override
+    public boolean addEntriesToKeyStore(Domain domain, KeyStore source, String password, String... aliases) {
+        final DomainCryptoService domainCertificateProvider = getDomainCertificateProvider(domain);
+        return domainCertificateProvider.addEntriesToKeyStore(source, password, aliases);
+    }
+
+    @Override
+    public boolean removeEntriesFromKeyStore(Domain domain, String... aliases) {
+        final DomainCryptoService domainCertificateProvider = getDomainCertificateProvider(domain);
+        return domainCertificateProvider.removeEntriesFromKeyStore(aliases);
     }
 
     @Override

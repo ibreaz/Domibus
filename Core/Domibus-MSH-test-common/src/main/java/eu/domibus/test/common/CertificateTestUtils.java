@@ -1,6 +1,7 @@
 package eu.domibus.test.common;
 
 import eu.domibus.api.pki.DomibusCertificateException;
+import eu.domibus.core.certificate.CertificateHelper;
 
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
@@ -12,6 +13,8 @@ import java.security.NoSuchAlgorithmException;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
+
+import static eu.domibus.core.certificate.CertificateHelper.StoreType.JKS;
 
 /**
  * @author Sebastian-Ion TINCU
@@ -42,7 +45,7 @@ public class CertificateTestUtils {
      */
     public static KeyStore loadKeyStoreFromJKSFile(String filePath, String password) {
         try {
-            return loadKeyStoreFromFile(filePath, password, "JKS");
+            return loadKeyStoreFromFile(filePath, password, JKS.name());
         } catch (KeyStoreException | CertificateException | IOException | NoSuchAlgorithmException e) {
             throw new DomibusCertificateException("Could not load keystore from file " + filePath, e);
         }

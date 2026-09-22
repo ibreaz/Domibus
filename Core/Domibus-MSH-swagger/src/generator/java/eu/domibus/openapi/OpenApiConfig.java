@@ -8,6 +8,7 @@ import eu.domibus.api.pki.SecurityProfileProvider;
 import eu.domibus.api.pki.SecurityProfileService;
 import eu.domibus.api.util.MultiPartFileUtil;
 import eu.domibus.api.scheduler.DomibusScheduler;
+import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
 import eu.domibus.ext.services.*;
 import eu.domibus.logging.DomibusLogger;
@@ -180,6 +181,11 @@ public class OpenApiConfig {
     @Bean
     public DomibusExtMapper domibusExtMapper() {
         return Mockito.mock(DomibusExtMapper.class);
+    }
+
+    @Bean
+    public CertificateHelper certificateHelper() {
+        return Mockito.mock(CertificateHelper.class);
     }
 
     @Bean

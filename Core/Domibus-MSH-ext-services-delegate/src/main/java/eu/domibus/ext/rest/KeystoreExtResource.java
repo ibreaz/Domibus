@@ -6,6 +6,7 @@ import eu.domibus.api.pki.SecurityProfileProvider;
 import eu.domibus.api.pki.SecurityProfileService;
 import eu.domibus.api.util.MultiPartFileUtil;
 import eu.domibus.api.validators.SkipWhiteListed;
+import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.ext.delegate.mapper.DomibusExtMapper;
 import eu.domibus.ext.domain.KeyStoreContentInfoDTO;
 import eu.domibus.ext.domain.StoreEntryDTO;
@@ -74,13 +75,13 @@ public class KeystoreExtResource extends AbstractStoreExtResource {
         }
 
         @Override
-        public void addCertificate(byte[] fileContent, String alias) {
-            keystoreExtService.addCertificate(fileContent, alias);
+        public void addEntry(byte[] fileContent, String sourceStoreType, String password, String alias) {
+            keystoreExtService.addEntry(fileContent, sourceStoreType, password, alias);
         }
 
         @Override
-        public void removeCertificate(String alias) {
-            keystoreExtService.removeCertificate(alias);
+        public void removeEntry(String alias) {
+            keystoreExtService.removeEntry(alias);
         }
 
         @Override
@@ -97,9 +98,11 @@ public class KeystoreExtResource extends AbstractStoreExtResource {
                                SecurityProfileProvider securityProfileProvider,
                                DomibusExtMapper domibusExtMapper,
                                DomainContextProvider domainContextProvider,
-                               SecurityProfileService securityProfileService) {
+                               SecurityProfileService securityProfileService,
+                               CertificateHelper certificateHelper) {
         super(extExceptionHelper, multiPartFileUtil, domainContextExtService, domibusPropertyExtService,
-                securityProfileProvider, domibusExtMapper, domainContextProvider, securityProfileService);
+                securityProfileProvider, domibusExtMapper, domainContextProvider, securityProfileService,
+                certificateHelper);
         this.keystoreExtService = keystoreExtService;
     }
 
@@ -131,19 +134,20 @@ public class KeystoreExtResource extends AbstractStoreExtResource {
         return super.uploadStoreFile(keystoreFile, password);
     }
 
-    @Operation(summary = "Add Certificate", description = "Add Certificate to the keystore",
+    @Operation(summary = "Add entry", description = "Add new entry to the keystore",
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @PostMapping(value = "/entries", consumes = {"multipart/form-data"})
-    public String addCertificate(@RequestPart("file") MultipartFile certificateFile,
+    public String addEntry(@RequestPart("file") MultipartFile certificateFile,
+                                 @SkipWhiteListed @RequestParam(value = "password", required = false) String password,
                                  @RequestParam("alias") @ValidString @NotNull String alias) throws RequestValidationException {
-        return super.addCertificateByAlias(certificateFile, alias);
+        return super.addEntryByAlias(certificateFile, password, alias);
     }
 
-    @Operation(summary = "Remove Certificate", description = "Remove Certificate from the keystore",
+    @Operation(summary = "Remove entry", description = "Remove existing entry from the keystore",
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @DeleteMapping(value = "/entries/{alias:.+}")
-    public String removeCertificate(@ValidString @PathVariable(name = "alias") String alias) throws RequestValidationException {
-        return super.removeCertificateByAlias(alias);
+    public String removeEntry(@ValidString @PathVariable(name = "alias") String alias) throws RequestValidationException {
+        return super.removeEntryByAlias(alias);
     }
 
     @Override
@@ -168,11 +172,11 @@ public class KeystoreExtResource extends AbstractStoreExtResource {
 
     @Override
     protected String getAddCertificateSuccessMessage(String alias) {
-        return "Certificate [" + alias + "] has been successfully added to the keystore.";
+        return "Entry [" + alias + "] has been successfully added to the keystore.";
     }
 
     @Override
-    protected String getRemoveCertificateSuccessMessage(String alias) {
-        return "Certificate [" + alias + "] has been successfully removed from the keystore.";
+    protected String getRemoveEntrySuccessMessage(String alias) {
+        return "Entry [" + alias + "] has been successfully removed from the keystore.";
     }
 }

@@ -328,10 +328,10 @@ public class UserMessageHandlerServiceImplTest {
         Mockito.when(matchingBackendFilter.getBackendName()).thenReturn(backendName);
         Mockito.doReturn("persists").when(userMessageHandlerService).persistReceivedSourceMessage(
                 Mockito.eq(request), Mockito.eq(legConfiguration), Mockito.eq(exchangeConfig), Mockito.eq(ProcessingType.PUSH),
-                Mockito.isNull(), Mockito.eq(backendName), Mockito.eq(userMessage), Mockito.isNull(), Mockito.isNull()
+                Mockito.isNull(), Mockito.eq(backendName), Mockito.eq(userMessage), Mockito.isNull(), Mockito.isNull(), Mockito.isNull()
         );
 
-        userMessageHandlerService.handleIncomingSourceMessage(legConfiguration, exchangeConfig, ProcessingType.PUSH, request, userMessage, null, messageExists);
+        userMessageHandlerService.handleIncomingSourceMessage(legConfiguration, exchangeConfig, ProcessingType.PUSH, request, userMessage, null, messageExists, null);
 
         Mockito.verify(partInfoService).checkPartInfoCharset(userMessage, null);
         Mockito.verify(soapUtil).logMessage(request);
@@ -346,7 +346,7 @@ public class UserMessageHandlerServiceImplTest {
                 Mockito.eq(ebms3MessageFragmentType), Mockito.eq(backendName), Mockito.eq(userMessage), Mockito.isNull(), Mockito.isNull(), Mockito.any(), Mockito.isNull()
         );
 
-        userMessageHandlerService.persistReceivedSourceMessage(request, legConfiguration, exchangeConfig, ProcessingType.PUSH, ebms3MessageFragmentType, backendName, userMessage, null, null);
+        userMessageHandlerService.persistReceivedSourceMessage(request, legConfiguration, exchangeConfig, ProcessingType.PUSH, ebms3MessageFragmentType, backendName, userMessage, null, null, null);
 
         Mockito.verify(userMessage).setSourceMessage(true);
     }
@@ -551,9 +551,9 @@ public class UserMessageHandlerServiceImplTest {
         Mockito.when(legConfiguration.getReceptionAwareness()).thenReturn(receptionAwareness);
         Mockito.when(receptionAwareness.getDuplicateDetection()).thenReturn(true);
         Mockito.when(userMessageLogDao.findByMessageId(Mockito.eq("TestMessageId"), Mockito.eq(MSHRole.RECEIVING))).thenReturn(new UserMessageLog());
-        userMessageHandlerService.handleNewSourceUserMessage(exchangeConfig, ProcessingType.PUSH, request, userMessage, null);
+        userMessageHandlerService.handleNewSourceUserMessage(exchangeConfig, ProcessingType.PUSH, request, userMessage, null, null);
         Mockito.verify(partInfoService, Mockito.times(1)).checkPartInfoCharset(userMessage, null);
-        Mockito.verify(userMessageHandlerService, Mockito.times(1)).handleIncomingSourceMessage(legConfiguration, exchangeConfig, ProcessingType.PUSH, request, userMessage, null, messageExists);
+        Mockito.verify(userMessageHandlerService, Mockito.times(1)).handleIncomingSourceMessage(legConfiguration, exchangeConfig, ProcessingType.PUSH, request, userMessage, null, messageExists, null);
         Mockito.verify(soapUtil).logMessage(request);
         Mockito.verify(messagePropertyValidator).validate(userMessage, MSHRole.RECEIVING);
     }

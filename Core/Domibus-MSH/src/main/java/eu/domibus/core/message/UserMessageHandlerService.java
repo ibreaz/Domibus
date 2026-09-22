@@ -4,8 +4,6 @@ import eu.domibus.api.ebms3.model.mf.Ebms3MessageFragmentType;
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.model.UserMessage;
-import eu.domibus.common.ErrorResult;
-import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
 
 import javax.xml.bind.JAXBException;
@@ -47,6 +45,7 @@ public interface UserMessageHandlerService {
      * @param request
      * @param userMessage
      * @param partInfoList
+     * @param securityProfile the code of the security profile used to receive the message (used for the message log); {@code null} if no security profile is used
      * @return
      * @throws EbMS3Exception
      * @throws TransformerException
@@ -54,6 +53,6 @@ public interface UserMessageHandlerService {
      * @throws JAXBException
      * @throws SOAPException
      */
-    SOAPMessage handleNewSourceUserMessage(MessageExchangeConfiguration exchangeConfig, ProcessingType processingType, SOAPMessage request, UserMessage userMessage, List<PartInfo> partInfoList) throws EbMS3Exception, TransformerException, IOException, JAXBException, SOAPException;
+    SOAPMessage handleNewSourceUserMessage(MessageExchangeConfiguration exchangeConfig, ProcessingType processingType, SOAPMessage request, UserMessage userMessage, List<PartInfo> partInfoList, String securityProfile) throws EbMS3Exception, TransformerException, IOException, JAXBException, SOAPException;
 
 }

@@ -210,13 +210,13 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
 
     @Transactional
     @Override
-    public SOAPMessage handleNewSourceUserMessage(MessageExchangeConfiguration exchangeConfig, ProcessingType processingType, SOAPMessage request, UserMessage userMessage, List<PartInfo> partInfoList) throws EbMS3Exception, TransformerException, IOException {
+    public SOAPMessage handleNewSourceUserMessage(MessageExchangeConfiguration exchangeConfig, ProcessingType processingType, SOAPMessage request, UserMessage userMessage, List<PartInfo> partInfoList, String securityProfile) throws EbMS3Exception, TransformerException, IOException {
         final LegConfiguration legConfiguration = pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg());
 
         //check if the message is sent to the same Domibus instance
         final boolean messageExists = legConfiguration.getReceptionAwareness().getDuplicateDetection() && this.checkDuplicate(userMessage);
 
-        handleIncomingSourceMessage(legConfiguration, exchangeConfig, processingType, request, userMessage, partInfoList, messageExists);
+        handleIncomingSourceMessage(legConfiguration, exchangeConfig, processingType, request, userMessage, partInfoList, messageExists, securityProfile);
 
         return null;
     }
@@ -228,7 +228,8 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
             final SOAPMessage request,
             final UserMessage userMessage,
             List<PartInfo> partInfoList,
-            boolean messageExists) throws IOException, TransformerException, EbMS3Exception {
+            boolean messageExists,
+            String securityProfile) throws IOException, TransformerException, EbMS3Exception {
         soapUtil.logMessage(request);
 
         String messageId = userMessage.getMessageId();
@@ -245,13 +246,13 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
         final boolean testMessage = testMessageValidator.checkTestMessage(userMessage);
         if (testMessage) {
             // ping messages are only stored and not notified to the plugins
-            String messageInfoId = persistReceivedSourceMessage(request, legConfiguration, exchangeConfig, processingType,null, null, userMessage, partInfoList, null);
+            String messageInfoId = persistReceivedSourceMessage(request, legConfiguration, exchangeConfig, processingType,null, null, userMessage, partInfoList, null, securityProfile);
             LOG.debug("Test source message saved: [{}]", messageInfoId);
         } else {
             final BackendFilter matchingBackendFilter = routingService.getMatchingBackendFilter(userMessage);
             String backendName = (matchingBackendFilter != null ? matchingBackendFilter.getBackendName() : null);
 
-            String messageInfoId = persistReceivedSourceMessage(request, legConfiguration, exchangeConfig, processingType, null, backendName, userMessage, partInfoList, null);
+            String messageInfoId = persistReceivedSourceMessage(request, legConfiguration, exchangeConfig, processingType, null, backendName, userMessage, partInfoList, null, securityProfile);
             LOG.debug("Source message saved: [{}]", messageInfoId);
 
             try {
@@ -373,11 +374,11 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
     /**
      * Persists the incoming SourceMessage
      */
-    protected String persistReceivedSourceMessage(final SOAPMessage request, final LegConfiguration legConfiguration, final MessageExchangeConfiguration exchangeConfig, ProcessingType processingType, Ebms3MessageFragmentType ebms3MessageFragmentType, final String backendName, UserMessage userMessage, List<PartInfo> partInfoList, SignalMessageResult signalMessageResult) throws EbMS3Exception {
+    protected String persistReceivedSourceMessage(final SOAPMessage request, final LegConfiguration legConfiguration, final MessageExchangeConfiguration exchangeConfig, ProcessingType processingType, Ebms3MessageFragmentType ebms3MessageFragmentType, final String backendName, UserMessage userMessage, List<PartInfo> partInfoList, SignalMessageResult signalMessageResult, String securityProfile) throws EbMS3Exception {
         LOG.info("Persisting received SourceMessage");
         userMessage.setSourceMessage(true);
         return saveReceivedMessage(request, legConfiguration, exchangeConfig, processingType, ebms3MessageFragmentType, backendName, userMessage, partInfoList, signalMessageResult, () -> {
-        }, null);
+        }, securityProfile);
     }
 
     protected String saveReceivedMessage(SOAPMessage request, LegConfiguration legConfiguration, MessageExchangeConfiguration exchangeConfig, ProcessingType processingType, Ebms3MessageFragmentType ebms3MessageFragmentType, String backendName, UserMessage userMessage, List<PartInfo> partInfoList, SignalMessageResult signalMessageResult, Runnable notifyBackend, String securityProfile) throws EbMS3Exception {

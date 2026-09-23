@@ -104,7 +104,6 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
     @Autowired
     protected MessageGroupDao messageGroupDao;
 
-
     @Autowired
     protected AS4ReceiptService as4ReceiptService;
 
@@ -249,7 +248,7 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
         LOG.debug("Source message saved: [{}]", messageInfoId);
 
         try {
-            backendNotificationService.notifyMessageReceived(matchingBackendFilter, userMessage, legConfiguration.isAsyncNotification());
+            backendNotificationService.notifyMessageReceived(backendName, userMessage, legConfiguration.isAsyncNotification());
         } catch (PluginMessageReceiveException e) {
             throw EbMS3ExceptionBuilder.getInstance()
                     .ebMS3ErrorCode(e.getEbMS3ErrorCode())
@@ -301,7 +300,7 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
 
         String backendName = matchingBackendFilter.getBackendName();
         try {
-            persistReceivedMessage(request, legConfiguration, exchangeConfig, processingType, userMessage, partInfoList, ebms3MessageFragmentType, backendName, signalMessageResult, () -> notifyMessageReceived(legConfiguration, userMessage, messageId, matchingBackendFilter, backendName));
+            persistReceivedMessage(request, legConfiguration, exchangeConfig, processingType, userMessage, partInfoList, ebms3MessageFragmentType, backendName, signalMessageResult, () -> notifyMessageReceived(legConfiguration, userMessage, messageId, backendName));
         } catch (PluginMessageReceiveException e) {
             LOG.businessError(DomibusMessageCode.BUS_MESSAGE_PLUGIN_RECEIVE_FAILED, backendName);
             throw EbMS3ExceptionBuilder.getInstance()
@@ -319,8 +318,8 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
         }
     }
 
-    private void notifyMessageReceived(LegConfiguration legConfiguration, UserMessage userMessage, String messageId, BackendFilter matchingBackendFilter, String backendName) throws PluginMessageReceiveException {
-        backendNotificationService.notifyMessageReceived(matchingBackendFilter, userMessage, legConfiguration.isAsyncNotification());
+    private void notifyMessageReceived(LegConfiguration legConfiguration, UserMessage userMessage, String messageId, String backendName) throws PluginMessageReceiveException {
+        backendNotificationService.notifyMessageReceived(backendName, userMessage, legConfiguration.isAsyncNotification());
     }
 
     /**

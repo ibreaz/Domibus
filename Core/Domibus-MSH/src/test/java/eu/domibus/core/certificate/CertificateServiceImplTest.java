@@ -779,7 +779,7 @@ public class CertificateServiceImplTest {
         // When
         CryptoException cryptoException = assertThrows(CryptoException.class,
                 () -> certificateService.doAddCertificate(trustStore, certificate, "alias", true));
-        assertThat(cryptoException.getMessage(), containsString("Error while trying to get the alias from the store. This should never happen"));
+        assertThat(cryptoException.getMessage(), containsString("Error while trying to check if the store contains alias alias"));
     }
 
     @Test

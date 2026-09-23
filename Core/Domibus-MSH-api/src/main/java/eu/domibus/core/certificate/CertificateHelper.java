@@ -205,15 +205,10 @@ public class CertificateHelper {
         return createStoreContentInfo(storeName, null, storeContent, storePassword, storeType, false);
     }
 
-    public KeyStoreContentInfo createStoreContentInfo(String storeName, String storeFileName, byte[] storeContent, String storePassword) {
-        return createStoreContentInfo(storeName, storeFileName, storeContent, storePassword, false);
-    }
-
     public KeyStoreContentInfo createStoreContentInfo(String storeName, String storeFileName, byte[] storeContent, String storePassword, boolean allowChangingDiskStoreProps) {
         if (StringUtils.isNotEmpty(storeFileName)) {
             validateStoreFileName(storeFileName);
         }
-        // TODO tincuse/perpeio: if storeFileName is empty here, won't the following getStoreType(null) trigger a NullPointerException?
         String storeType = getStoreType(storeFileName);
 
         return createStoreContentInfo(storeName, storeFileName, storeContent, storePassword, storeType, allowChangingDiskStoreProps);

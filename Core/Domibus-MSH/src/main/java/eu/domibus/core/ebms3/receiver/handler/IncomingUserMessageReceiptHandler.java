@@ -112,13 +112,13 @@ public class IncomingUserMessageReceiptHandler implements IncomingMessageHandler
         if (userMessageLog.getProcessingType() == ProcessingType.PULL) {
             return incomingPullReceiptHandler.handlePullRequestReceipt(request, messageId, userMessageLog);
         } else if (userMessageLog.getProcessingType() == ProcessingType.PUSH) {
-            return handlePushUserMessageReceipt(request, messageId, userMessageLog);
+            return handleSourceUserMessageReceipt(request, messageId, userMessageLog);
         } else {
             throw new MessageNotFoundException("Processing type not found for message with ID [" + messageId + "]");
         }
     }
 
-    protected SOAPMessage handlePushUserMessageReceipt(SOAPMessage request, String messageId, final UserMessageLog userMessageLog) {
+    protected SOAPMessage handleSourceUserMessageReceipt(SOAPMessage request, String messageId, final UserMessageLog userMessageLog) {
         if (MessageStatus.ACKNOWLEDGED == userMessageLog.getMessageStatus()) {
             LOG.error("Received a UserMessage receipt for an already acknowledged message with status [{}]", userMessageLog.getMessageStatus());
             return messageBuilder.getSoapMessage(EbMS3ExceptionBuilder.getInstance()
@@ -134,7 +134,7 @@ public class IncomingUserMessageReceiptHandler implements IncomingMessageHandler
         LegConfiguration legConfiguration = null;
         UserMessage sentUserMessage = null;
         try {
-            sentUserMessage = userMessageDao.findByEntityId(userMessageLog.getEntityId());
+            sentUserMessage = userMessageDao.findByEntityId(userMessageLog.getEntityId()); // TODO: EDELIVERY-4092 move in handleIncomingReceipt
             UserMessageDefaultService.setMDCContext(sentUserMessage);
             legConfiguration = pModeProvider.getLegConfiguration(sentUserMessage, MSHRole.SENDING, userMessageLog.getProcessingType());
             LOG.debug("Found leg [{}]", legConfiguration.getName());

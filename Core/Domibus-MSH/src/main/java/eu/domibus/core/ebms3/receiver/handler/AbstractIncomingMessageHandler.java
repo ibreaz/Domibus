@@ -80,7 +80,7 @@ public abstract class AbstractIncomingMessageHandler implements IncomingMessageH
     @Override
     @Timer(clazz = AbstractIncomingMessageHandler.class, value = "processMessage")
     @Counter(clazz = AbstractIncomingMessageHandler.class, value = "processMessage")
-    public SOAPMessage processMessage(SOAPMessage request, Ebms3MessagingWithSecurityProfileMetadata ebms3MessagingWithSecurityProfileMetadata) {
+    public SOAPMessage processMessage(SOAPMessage request, Ebms3MessagingWithSecurityProfileMetadata ebms3MessagingWithSecurityProfileMetadata) { // TODO: EDELIVERY-4092 fix for split-and-join, the processing type should be passed here, not hardcoded to PUSH
         final MessageExchangeConfiguration exchangeConfig;
         try {
             String pmodeKey = (String) request.getProperty(PModeConstants.PMODE_KEY_CONTEXT_PROPERTY);
@@ -125,7 +125,7 @@ public abstract class AbstractIncomingMessageHandler implements IncomingMessageH
 
         Ebms3Messaging ebms3Messaging = ebms3MessagingWithSecurityProfileMetadata.getEbms3Messaging();
         try {
-            responseMessage = processMessage(securityProfile, exchangeConfig, ProcessingType.PUSH, request, ebms3Messaging);
+            responseMessage = processMessage(securityProfile, exchangeConfig, ProcessingType.PUSH, request, ebms3Messaging); // TODO: EDELIVERY-4092 fix for split-and-join, the processing type should not be hardcoded to PUSH
 
             boolean testMessage = userMessage.isTestMessage();
             LOG.businessInfo(testMessage ? DomibusMessageCode.BUS_TEST_MESSAGE_RECEIVED : DomibusMessageCode.BUS_MESSAGE_RECEIVED, ProcessingType.PUSH, ebms3Messaging.getUserMessage().getFromFirstPartyId(), ebms3Messaging.getUserMessage().getToFirstPartyId());

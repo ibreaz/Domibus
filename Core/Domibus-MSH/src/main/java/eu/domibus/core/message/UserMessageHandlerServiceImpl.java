@@ -236,33 +236,27 @@ public class UserMessageHandlerServiceImpl implements UserMessageHandlerService 
 
         LOG.debug("Message duplication status:{}", messageExists);
         if (messageExists) {
-            LOG.debug("No handling required: message already exists");
+            LOG.warn("No handling required for incoming source message [{}]: message already exists", messageId);
             return;
         }
-        LOG.debug("Handling incoming SourceMessage [{}]", messageId);
+        LOG.debug("Handling incoming SourceMessage [{}], processing type is [{}]", messageId, processingType);
 
         final boolean testMessage = testMessageValidator.checkTestMessage(userMessage);
-        if (testMessage) {
-            // ping messages are only stored and not notified to the plugins
-            String messageInfoId = persistReceivedSourceMessage(request, legConfiguration, exchangeConfig, processingType,null, null, userMessage, partInfoList, null);
-            LOG.debug("Test source message saved: [{}]", messageInfoId);
-        } else {
-            final BackendFilter matchingBackendFilter = routingService.getMatchingBackendFilter(userMessage);
-            String backendName = (matchingBackendFilter != null ? matchingBackendFilter.getBackendName() : null);
+        final BackendFilter matchingBackendFilter = testMessage ? null : routingService.getMatchingBackendFilter(userMessage); // ping messages are only stored and not notified to the plugins
+        String backendName = (matchingBackendFilter != null ? matchingBackendFilter.getBackendName() : null);
 
-            String messageInfoId = persistReceivedSourceMessage(request, legConfiguration, exchangeConfig, processingType, null, backendName, userMessage, partInfoList, null);
-            LOG.debug("Source message saved: [{}]", messageInfoId);
+        String messageInfoId = persistReceivedSourceMessage(request, legConfiguration, exchangeConfig, processingType, null, backendName, userMessage, partInfoList, null);
+        LOG.debug("Source message saved: [{}]", messageInfoId);
 
-            try {
-                backendNotificationService.notifyMessageReceived(matchingBackendFilter, userMessage, legConfiguration.isAsyncNotification());
-            } catch (PluginMessageReceiveException e) {
-                throw EbMS3ExceptionBuilder.getInstance()
-                        .ebMS3ErrorCode(e.getEbMS3ErrorCode())
-                        .message(e.getMessage())
-                        .refToMessageId(messageId)
-                        .cause(e)
-                        .build();
-            }
+        try {
+            backendNotificationService.notifyMessageReceived(matchingBackendFilter, userMessage, legConfiguration.isAsyncNotification());
+        } catch (PluginMessageReceiveException e) {
+            throw EbMS3ExceptionBuilder.getInstance()
+                    .ebMS3ErrorCode(e.getEbMS3ErrorCode())
+                    .message(e.getMessage())
+                    .refToMessageId(messageId)
+                    .cause(e)
+                    .build();
         }
     }
 

@@ -98,20 +98,23 @@ public class CertificateHelper {
     }
 
     public KeyStore getNewKeystore(String type) throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException {
-        return getNewKeystore(type, null, null);
+        return getNewKeystore(type, null, null, null);
     }
 
     public KeyStore getNewKeystore(String type, String provider) throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException {
-        return getNewKeystore(type, provider, null);
+        return getNewKeystore(type, provider, null, null);
     }
 
-    public KeyStore getNewKeystore(String type, InputStream content) throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException {
-        return getNewKeystore(type, null, content);
+    public KeyStore getNewKeystore(String type, InputStream content, String storePassword) throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException {
+        return getNewKeystore(type, null, content, storePassword);
     }
 
-    public KeyStore getNewKeystore(String type, String provider, InputStream content) throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException {
+    public KeyStore getNewKeystore(String type, String provider, InputStream content, String storePassword) throws KeyStoreException, CertificateException, IOException, NoSuchAlgorithmException {
         KeyStore instance = createKeystore(type, provider);
-        instance.load(content, new char[0]);
+        char[] storePasswordChars = Optional.ofNullable(storePassword)
+                .map(String::toCharArray)
+                .orElse(new char[0]); // The JDK PKCS12 keystore (the BC variants seem fine) fail when provided with a null password
+        instance.load(content, storePasswordChars);
         return instance;
     }
 

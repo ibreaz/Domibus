@@ -328,6 +328,12 @@ public class DomainCryptoServiceImpl implements DomainCryptoService {
     }
 
     @Override
+    public boolean removeEntriesFromKeyStore(String... aliases) {
+        checkKeyStoreIsWritable("removed from it");
+        return iamProvider.removeKeyEntriesFromKeystore(aliases);
+    }
+
+    @Override
     public boolean addCertificateToKeyStore(X509Certificate certificate, String alias, boolean overwrite) {
         checkKeyStoreIsWritable("added to it");
         return iamProvider.addCertificateToKeyStore(certificate, alias, overwrite);

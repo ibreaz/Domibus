@@ -39,7 +39,7 @@ public abstract class AbstractStoreExtResource {
 
         void uploadStoreFile(KeyStoreContentInfoDTO contentInfo);
 
-        void addEntry(byte[] fileContent, String sourceStoreType, String alias);
+        void addEntry(byte[] fileContent, String sourceStoreType, String password, String alias);
 
         void removeEntry(String alias);
 
@@ -127,17 +127,17 @@ public abstract class AbstractStoreExtResource {
         CertificatePurpose certificatePurpose = domibusExtMapper.certificatePurposeDTOToApi(certificatePurposeDTO);
         SecurityProfileConfiguration securityProfileConfiguration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(securityProfile);
         String alias = securityProfileService.getCertificateAliasForPurpose(partyName, securityProfileConfiguration, certificatePurpose);
-        return addCertificateByAlias(certificateFile, alias);
+        return addEntryByAlias(certificateFile, null, alias);
     }
 
-    protected String addCertificateByAlias(MultipartFile certificateFile, String alias) {
+    protected String addEntryByAlias(MultipartFile certificateFile, String password, String alias) {
         if (StringUtils.isBlank(alias)) {
             throw new RequestValidationException("Please provide the alias of the corresponding store entry.");
         }
 
         byte[] fileContent = multiPartFileUtil.validateAndGetFileContent(certificateFile);
         String sourceStoreType = certificateHelper.getStoreTypeSafely(certificateFile.getOriginalFilename());
-        getStoreOps().addEntry(fileContent, sourceStoreType, alias);
+        getStoreOps().addEntry(fileContent, sourceStoreType, password, alias);
         return getAddCertificateSuccessMessage(alias);
     }
 
@@ -147,12 +147,12 @@ public abstract class AbstractStoreExtResource {
         CertificatePurpose certificatePurpose = domibusExtMapper.certificatePurposeDTOToApi(certificatePurposeDTO);
         SecurityProfileConfiguration securityProfileConfiguration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(securityProfile);
         String alias = securityProfileService.getCertificateAliasForPurpose(partyName, securityProfileConfiguration, certificatePurpose);
-        return removeCertificateByAlias(alias);
+        return removeEntryByAlias(alias);
     }
 
-    protected String removeCertificateByAlias(String alias) {
+    protected String removeEntryByAlias(String alias) {
         getStoreOps().removeEntry(alias);
-        return getRemoveCertificateSuccessMessage(alias);
+        return getRemoveEntrySuccessMessage(alias);
     }
 
     protected String getFileName() {
@@ -177,5 +177,5 @@ public abstract class AbstractStoreExtResource {
 
     protected abstract String getAddCertificateSuccessMessage(String alias);
 
-    protected abstract String getRemoveCertificateSuccessMessage(String alias);
+    protected abstract String getRemoveEntrySuccessMessage(String alias);
 }

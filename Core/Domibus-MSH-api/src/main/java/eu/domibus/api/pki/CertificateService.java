@@ -152,16 +152,16 @@ public interface CertificateService {
     boolean addCertificates(KeyStore keyStore, List<CertificateEntry> certificates, boolean overwrite);
 
     /**
-     * Removes the specified certificate from the truststore pointed by the parameters
+     * Removes the specified entry - private key pair or trusted certificate - from the store pointed by the parameters
      *
      * @param keystorePersistenceInfo the location of the trust on disc
      * @param alias     the certificate name
      *
      * @return the id of the store with {@param trustName}.
      */
-    boolean removeCertificate(KeystorePersistenceInfo keystorePersistenceInfo, String alias);
+    boolean removeEntry(KeystorePersistenceInfo keystorePersistenceInfo, String alias);
 
-    boolean removeCertificates(KeyStore keyStore, List<String> aliases);
+    boolean removeEntries(KeyStore keyStore, List<String> aliases);
 
     KeyStoreContentInfo getStoreContent(KeystorePersistenceInfo keystorePersistenceInfo);
 

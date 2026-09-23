@@ -39,11 +39,12 @@ public interface KeyStoreExtService {
     /**
      * Adds the specified entry to the keystore pointed by the parameters.
      *
-     * @param certificateFile the content of the certificate
-     * @param alias           the name of the entry
+     * @param certificateFile   the content of the certificate
+     * @param password          the keystore password
+     * @param alias             the name of the entry
      * @throws KeyStoreException when the destination keystore cannot be loaded or its entries cannot be updated
      */
-    void addEntry(byte[] certificateFile, String storeType, String alias);
+    void addEntry(byte[] certificateFile, String storeType, String password, String alias);
 
     /**
      * Removes the specified entry from the keystore by its alias name.

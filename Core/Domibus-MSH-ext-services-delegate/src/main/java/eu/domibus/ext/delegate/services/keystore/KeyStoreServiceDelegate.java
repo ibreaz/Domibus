@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
@@ -78,27 +79,37 @@ public class KeyStoreServiceDelegate implements KeyStoreExtService {
     }
 
     @Override
-    public void addEntry(byte[] certificateFile, String storeType, String alias) throws RequestValidationException {
+    public void addEntry(byte[] certificateFile, String storeType, String password, String alias) throws RequestValidationException {
         Domain currentDomain = domainProvider.getCurrentDomain();
+
         KeyStore destination = multiDomainCertificateProvider.getKeyStore(currentDomain);
         if (certificateService.containsAlias(destination, alias)) {
             throw new SameResourceCryptoException(alias, null,
                     "Entry [" + alias + "] was not added to the Domibus KeyStore most probably because it already contains the same alias.");
         }
 
+        KeyStore source = loadSourceKeyStore(certificateFile, storeType, password, alias);
+        if (!certificateService.containsAlias(source, alias)) {
+            throw new CryptoException("Entry [" + alias + "] is missing from the source keystore");
+        }
+
+        multiDomainCertificateProvider.addEntriesToKeyStore(currentDomain, source, alias);
+    }
+
+    private KeyStore loadSourceKeyStore(byte[] certificateFile, String storeType, String password, String alias) {
         KeyStore source;
-        try {
-            source = certificateHelper.getNewKeystore(storeType, new ByteArrayInputStream(certificateFile));
+        try (InputStream storeContent = new ByteArrayInputStream(certificateFile)) {
+            source = certificateHelper.getNewKeystore(storeType, storeContent, password);
         } catch (Exception e) {
             throw new CryptoException("Entry [" + alias + "] was not loaded most probably because of having an incorrect type [" + storeType + "].", e);
         }
-        multiDomainCertificateProvider.addEntriesToKeyStore(currentDomain, source, alias);
+        return source;
     }
 
     @Override
     public void removeEntry(String alias) throws RequestValidationException {
         Domain currentDomain = domainProvider.getCurrentDomain();
-        boolean removed = multiDomainCertificateProvider.removeCertificateFromKeyStore(currentDomain, alias);
+        boolean removed = multiDomainCertificateProvider.removeEntriesFromKeyStore(currentDomain, alias);
         if (!removed) {
             throw new DomibusCoreException(DomibusCoreErrorCode.DOM_009,
                     "Entry [" + alias + "] was not removed from the Domibus KeyStore because it does not exist.");

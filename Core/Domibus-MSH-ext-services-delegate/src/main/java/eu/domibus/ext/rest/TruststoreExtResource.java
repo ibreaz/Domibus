@@ -68,7 +68,7 @@ public class TruststoreExtResource extends AbstractStoreExtResource {
         }
 
         @Override
-        public void addEntry(byte[] fileContent, String sourceStoreType, String alias) {
+        public void addEntry(byte[] fileContent, String sourceStoreType, String password, String alias) {
             truststoreExtService.addCertificate(fileContent, alias);
         }
 
@@ -133,7 +133,7 @@ public class TruststoreExtResource extends AbstractStoreExtResource {
     @PostMapping(value = "/entries", consumes = {"multipart/form-data"})
     public String addCertificate(@RequestPart("file") MultipartFile certificateFile,
                                  @RequestParam("alias") @ValidString @NotNull String alias) throws RequestValidationException {
-        return super.addCertificateByAlias(certificateFile, alias);
+        return super.addEntryByAlias(certificateFile, null, alias);
     }
 
     @Operation(summary = "Add Certificate", description = "Add Certificate to the truststore",
@@ -151,7 +151,7 @@ public class TruststoreExtResource extends AbstractStoreExtResource {
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @DeleteMapping(value = "/entries/{alias:.+}")
     public String removeCertificate(@ValidString @PathVariable String alias) throws RequestValidationException {
-        return super.removeCertificateByAlias(alias);
+        return super.removeEntryByAlias(alias);
     }
 
     @Operation(summary = "Remove Certificate", description = "Remove Certificate from the truststore",
@@ -189,7 +189,7 @@ public class TruststoreExtResource extends AbstractStoreExtResource {
     }
 
     @Override
-    protected String getRemoveCertificateSuccessMessage(String alias) {
+    protected String getRemoveEntrySuccessMessage(String alias) {
         return "Certificate [" + alias + "] has been successfully removed from the truststore.";
     }
 }

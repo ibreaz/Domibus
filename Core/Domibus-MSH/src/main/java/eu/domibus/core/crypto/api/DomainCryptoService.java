@@ -73,6 +73,8 @@ public interface DomainCryptoService {
 
     boolean addEntriesToKeyStore(KeyStore source, String... aliases);
 
+    boolean removeEntriesFromKeyStore(String... aliases);
+
     boolean addCertificateToKeyStore(X509Certificate certificate, String alias, boolean overwrite);
 
     boolean removeCertificateFromKeyStore(String alias);

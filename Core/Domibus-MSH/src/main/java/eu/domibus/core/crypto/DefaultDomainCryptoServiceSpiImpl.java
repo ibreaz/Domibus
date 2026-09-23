@@ -516,13 +516,25 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
 
     @Override
     public boolean addKeyEntriesToKeystore(KeyStore sourceStore, String... aliases) {
-        BiFunction<KeystorePersistenceInfo, KeyStore, Boolean> storeChanger =
-                ((persistenceInfo, diskStore) -> {
-                    certificateService.copyKeyEntries(sourceStore, diskStore, null, persistenceInfo.getPassword(), aliases);
-                    return Boolean.TRUE;
-                });
-        Consumer<KeystorePersistenceInfo> auditer = persistenceInfo -> auditService.addCertificateAddedAudit(persistenceInfo.getName());
-        return updateStore(keystorePersistenceService::getKeyStorePersistenceInfo, this::getKeyStore, this::reloadKeyStore, storeChanger, auditer);
+        return executeWithLock(() -> {
+            BiFunction<KeystorePersistenceInfo, KeyStore, Boolean> storeChanger =
+                            ((persistenceInfo, diskStore) -> {
+                                certificateService.copyKeyEntries(sourceStore, diskStore, null, persistenceInfo.getPassword(), aliases);
+                                return Boolean.TRUE;
+                            });
+            Consumer<KeystorePersistenceInfo> auditer = persistenceInfo -> auditService.addCertificateAddedAudit(persistenceInfo.getName());
+            return updateStore(keystorePersistenceService::getKeyStorePersistenceInfo, this::getKeyStore, this::reloadKeyStore, storeChanger, auditer);
+        });
+    }
+
+    @Override
+    public boolean removeKeyEntriesFromKeystore(String... aliases) {
+        return executeWithLock(() -> {
+            BiFunction<KeystorePersistenceInfo, KeyStore, Boolean> storeChanger =
+                    ((persistenceInfo, diskStore) -> certificateService.removeEntries(diskStore, Arrays.asList(aliases)));
+            Consumer<KeystorePersistenceInfo> auditer = persistenceInfo -> auditService.addCertificateRemovedAudit(persistenceInfo.getName());
+            return updateStore(keystorePersistenceService::getKeyStorePersistenceInfo, this::getKeyStore, this::reloadKeyStore, storeChanger, auditer);
+        });
     }
 
     @Override
@@ -574,7 +586,7 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
 
     private boolean doRemoveCertificates(List<String> aliases) {
         BiFunction<KeystorePersistenceInfo, KeyStore, Boolean> storeChanger =
-                (persistenceInfo, diskStore) -> certificateService.removeCertificates(diskStore, aliases);
+                (persistenceInfo, diskStore) -> certificateService.removeEntries(diskStore, aliases);
         Consumer<KeystorePersistenceInfo> auditer = persistenceInfo -> auditService.addCertificateRemovedAudit(persistenceInfo.getName());
         return updateStore(keystorePersistenceService::getTrustStorePersistenceInfo, this::getTrustStore, this::reloadTrustStore, storeChanger, auditer);
     }
@@ -596,7 +608,7 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
 
     private boolean doRemoveKeyStoreCertificates(List<String> aliases) {
         BiFunction<KeystorePersistenceInfo, KeyStore, Boolean> storeChanger =
-                (persistenceInfo, diskStore) -> certificateService.removeCertificates(diskStore, aliases);
+                (persistenceInfo, diskStore) -> certificateService.removeEntries(diskStore, aliases);
         Consumer<KeystorePersistenceInfo> auditer = persistenceInfo -> auditService.addCertificateRemovedAudit(persistenceInfo.getName());
         return updateStore(keystorePersistenceService::getKeyStorePersistenceInfo, this::getKeyStore, this::reloadKeyStore, storeChanger, auditer);
     }

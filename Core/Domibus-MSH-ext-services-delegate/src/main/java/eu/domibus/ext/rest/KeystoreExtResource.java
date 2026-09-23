@@ -38,6 +38,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import javax.validation.constraints.NotNull;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Keystore Domibus services.
@@ -75,8 +76,8 @@ public class KeystoreExtResource extends AbstractStoreExtResource {
         }
 
         @Override
-        public void addEntry(byte[] fileContent, String sourceStoreType, String alias) {
-            keystoreExtService.addEntry(fileContent, sourceStoreType, alias);
+        public void addEntry(byte[] fileContent, String sourceStoreType, String password, String alias) {
+            keystoreExtService.addEntry(fileContent, sourceStoreType, password, alias);
         }
 
         @Override
@@ -137,16 +138,17 @@ public class KeystoreExtResource extends AbstractStoreExtResource {
     @Operation(summary = "Add entry", description = "Add new entry to the keystore",
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @PostMapping(value = "/entries", consumes = {"multipart/form-data"})
-    public String addCertificate(@RequestPart("file") MultipartFile certificateFile,
+    public String addEntry(@RequestPart("file") MultipartFile certificateFile,
+                                 @SkipWhiteListed @RequestParam(value = "password", required = false) String password,
                                  @RequestParam("alias") @ValidString @NotNull String alias) throws RequestValidationException {
-        return super.addCertificateByAlias(certificateFile, alias);
+        return super.addEntryByAlias(certificateFile, password, alias);
     }
 
     @Operation(summary = "Remove entry", description = "Remove existing entry from the keystore",
             security = @SecurityRequirement(name = "DomibusBasicAuth"))
     @DeleteMapping(value = "/entries/{alias:.+}")
-    public String removeCertificate(@ValidString @PathVariable(name = "alias") String alias) throws RequestValidationException {
-        return super.removeCertificateByAlias(alias);
+    public String removeEntry(@ValidString @PathVariable(name = "alias") String alias) throws RequestValidationException {
+        return super.removeEntryByAlias(alias);
     }
 
     @Override
@@ -171,11 +173,11 @@ public class KeystoreExtResource extends AbstractStoreExtResource {
 
     @Override
     protected String getAddCertificateSuccessMessage(String alias) {
-        return "Certificate [" + alias + "] has been successfully added to the keystore.";
+        return "Entry [" + alias + "] has been successfully added to the keystore.";
     }
 
     @Override
-    protected String getRemoveCertificateSuccessMessage(String alias) {
-        return "Certificate [" + alias + "] has been successfully removed from the keystore.";
+    protected String getRemoveEntrySuccessMessage(String alias) {
+        return "Entry [" + alias + "] has been successfully removed from the keystore.";
     }
 }

@@ -148,6 +148,17 @@ public interface DomainCryptoServiceSpi {
     }
 
     /**
+     * Removes the given entries from the keystore under the specified aliases.
+     *
+     * @param aliases the aliases to remove
+     * @return {@code true} if the keystore was changed, {@code false} otherwise
+     */
+    default boolean removeKeyEntriesFromKeystore(String... aliases) {
+        throw new UnsupportedOperationException("Removing a key entry from the keystore is not supported by this crypto provider.");
+    }
+
+
+    /**
      * Adds the given certificate to the keystore under the specified alias.
      *
      * @param certificate the certificate to add

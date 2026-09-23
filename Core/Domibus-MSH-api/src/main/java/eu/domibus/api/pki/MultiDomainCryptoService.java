@@ -68,6 +68,8 @@ public interface MultiDomainCryptoService extends DomainsAware {
 
     boolean addEntriesToKeyStore(Domain domain, KeyStore source, String... aliases);
 
+    boolean removeEntriesFromKeyStore(Domain domain, String... aliases);
+
     boolean addCertificateToKeyStore(Domain domain, final X509Certificate certificate, final String alias, final boolean overwrite);
 
     boolean removeCertificateFromKeyStore(Domain domain, String alias);

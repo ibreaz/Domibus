@@ -510,6 +510,10 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
         }
     }
 
+    /**
+     * Places Split and Join source messages after the other selected messages. This prevents an early source batch
+     * from deleting the complete group while later batches still contain references to already deleted fragments.
+     */
     private List<UserMessageLogDto> orderSplitAndJoinSourceMessagesLast(List<UserMessageLogDto> userMessageLogs) {
         List<Long> messageIds = userMessageLogs.stream()
                 .map(UserMessageLogDto::getEntityId)

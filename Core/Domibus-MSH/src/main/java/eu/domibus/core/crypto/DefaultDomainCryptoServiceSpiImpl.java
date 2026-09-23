@@ -515,11 +515,11 @@ public class DefaultDomainCryptoServiceSpiImpl implements DomainCryptoServiceSpi
     }
 
     @Override
-    public boolean addKeyEntriesToKeystore(KeyStore sourceStore, String... aliases) {
+    public boolean addKeyEntriesToKeystore(KeyStore sourceStore, String password, String... aliases) {
         return executeWithLock(() -> {
             BiFunction<KeystorePersistenceInfo, KeyStore, Boolean> storeChanger =
                             ((persistenceInfo, diskStore) -> {
-                                certificateService.copyKeyEntries(sourceStore, diskStore, null, persistenceInfo.getPassword(), aliases);
+                                certificateService.copyKeyEntries(sourceStore, diskStore, password, persistenceInfo.getPassword(), aliases);
                                 return Boolean.TRUE;
                             });
             Consumer<KeystorePersistenceInfo> auditer = persistenceInfo -> auditService.addCertificateAddedAudit(persistenceInfo.getName());

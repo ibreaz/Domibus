@@ -322,9 +322,9 @@ public class DomainCryptoServiceImpl implements DomainCryptoService {
     }
 
     @Override
-    public boolean addEntriesToKeyStore(KeyStore source, String... aliases) {
+    public boolean addEntriesToKeyStore(KeyStore source, String password, String... aliases) {
         checkKeyStoreIsWritable("added to it");
-        return iamProvider.addKeyEntriesToKeystore(source, aliases);
+        return iamProvider.addKeyEntriesToKeystore(source, password, aliases);
     }
 
     @Override

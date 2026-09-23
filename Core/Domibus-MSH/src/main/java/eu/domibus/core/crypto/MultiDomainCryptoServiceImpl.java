@@ -245,9 +245,9 @@ public class MultiDomainCryptoServiceImpl implements MultiDomainCryptoService {
     }
 
     @Override
-    public boolean addEntriesToKeyStore(Domain domain, KeyStore source, String... aliases) {
+    public boolean addEntriesToKeyStore(Domain domain, KeyStore source, String password, String... aliases) {
         final DomainCryptoService domainCertificateProvider = getDomainCertificateProvider(domain);
-        return domainCertificateProvider.addEntriesToKeyStore(source, aliases);
+        return domainCertificateProvider.addEntriesToKeyStore(source, password, aliases);
     }
 
     @Override

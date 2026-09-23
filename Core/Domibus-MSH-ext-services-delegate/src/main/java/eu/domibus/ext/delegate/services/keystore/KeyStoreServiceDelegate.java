@@ -93,7 +93,7 @@ public class KeyStoreServiceDelegate implements KeyStoreExtService {
             throw new CryptoException("Entry [" + alias + "] is missing from the source keystore");
         }
 
-        multiDomainCertificateProvider.addEntriesToKeyStore(currentDomain, source, alias);
+        multiDomainCertificateProvider.addEntriesToKeyStore(currentDomain, source, password, alias);
     }
 
     private KeyStore loadSourceKeyStore(byte[] certificateFile, String storeType, String password, String alias) {

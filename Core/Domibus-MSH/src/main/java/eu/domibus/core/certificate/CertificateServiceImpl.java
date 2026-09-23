@@ -583,9 +583,8 @@ public class CertificateServiceImpl implements CertificateService {
 
     @Override
     public void copyKeyEntries(KeyStore srcStore, KeyStore destStore, String srcStorePassword, String destKeyEntryPassword, String... aliases) {
-        Optional.ofNullable(aliases)
-                .map(Arrays::stream)
-                .orElse(getAliases(srcStore).stream())
+        Set<String> aliasesToCopy = getAliasesForCopying(srcStore, aliases);
+        aliasesToCopy.stream()
                 .filter(alias -> isKeyEntry(srcStore, alias))
                 .peek(alias -> LOG.debug("Alias [{}] is present in the source keystore", alias))
                 .filter(alias -> !containsAlias(destStore, alias))
@@ -608,9 +607,8 @@ public class CertificateServiceImpl implements CertificateService {
 
     @Override
     public void copyCertificateEntries(KeyStore srcStore, KeyStore destStore, String... aliases) {
-        Optional.ofNullable(aliases)
-                .map(Arrays::stream)
-                .orElse(getAliases(srcStore).stream())
+        Set<String> aliasesToCopy = getAliasesForCopying(srcStore, aliases);
+        aliasesToCopy.stream()
                 .filter(alias -> isCertificateEntry(srcStore, alias))
                 .peek(alias -> LOG.debug("Alias [{}] is present in the source keystore", alias))
                 .filter(alias -> !containsAlias(destStore, alias))
@@ -624,6 +622,17 @@ public class CertificateServiceImpl implements CertificateService {
                         throw new DomibusCertificateException("Error while copying certificate entries from source store to destination store", e);
                     }
                 });
+    }
+
+    private Set<String> getAliasesForCopying(KeyStore keystore, String... aliases) {
+        Set<String> entryAliases = new HashSet<>();
+        if (aliases == null || aliases.length == 0) {
+            entryAliases.addAll(getAliases(keystore));
+        }else {
+            entryAliases.addAll(Arrays.asList(aliases));
+        }
+        LOG.debug("Aliases to copy [{}]", entryAliases);
+        return entryAliases;
     }
 
     protected boolean doAddCertificatesAndSave(KeystorePersistenceInfo persistenceInfo, List<CertificateEntry> certificates, boolean overwrite) {

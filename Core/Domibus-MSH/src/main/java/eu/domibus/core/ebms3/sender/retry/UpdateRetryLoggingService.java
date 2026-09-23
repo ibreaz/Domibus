@@ -27,7 +27,6 @@ import jakarta.validation.constraints.NotNull;
 
 import java.util.Date;
 
-import static eu.domibus.api.model.ProcessingType.PUSH;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_MSH_RETRY_MESSAGE_EXPIRATION_DELAY;
 import static eu.domibus.logging.DomibusMessageCode.BUS_MESSAGE_RETRY_MESSAGE_ATTEMPT;
 
@@ -142,7 +141,7 @@ public class UpdateRetryLoggingService {
 
     protected void setMessageFailed(UserMessage userMessage, UserMessageLog userMessageLog) {
         final String messageId = userMessage.getMessageId();
-        messageFailed(userMessage, userMessageLog, PUSH);
+        messageFailed(userMessage, userMessageLog);
 
         if (userMessage.isMessageFragment()) {
             String groupId = messageGroupDao.findGroupIdByUserMessageEntityId(userMessage.getEntityId());
@@ -192,14 +191,15 @@ public class UpdateRetryLoggingService {
     public void messageFailedAndDeleteRawEnvelope(UserMessage userMessage, UserMessageLog userMessageLog) {
         LOG.debug("Marking message [{}] as failed and deleting the user message raw envelope", userMessage.getMessageId());
 
-        messageFailed(userMessage, userMessageLog, PUSH);
+        messageFailed(userMessage, userMessageLog);
         rawEnvelopeLogDao.deleteUserMessageRawEnvelope(userMessage.getEntityId());
     }
 
-    public void messageFailed(UserMessage userMessage, UserMessageLog userMessageLog, ProcessingType processingType) {
+    public void messageFailed(UserMessage userMessage, UserMessageLog userMessageLog) {
         LOG.debug("Marking message [{}] as failed", userMessage.getMessageId());
 
         NotificationStatusEntity notificationStatus = userMessageLog.getNotificationStatus();
+        ProcessingType processingType = userMessageLog.getProcessingType();
         boolean isTestMessage = userMessage.isTestMessage();
 
         LOG.businessError(isTestMessage ? DomibusMessageCode.BUS_TEST_MESSAGE_SEND_FAILURE : DomibusMessageCode.BUS_MESSAGE_SEND_FAILURE, processingType, userMessage.getPartyInfo().getFromParty(), userMessage.getPartyInfo().getToParty());
@@ -222,7 +222,7 @@ public class UpdateRetryLoggingService {
             LOG.error("UserMessageLogEntity not found for message with entity id [{}] and message id [{}]: could not mark the message as failed", userMessageEntityId, userMessage.getMessageId());
             return;
         }
-        messageFailed(userMessage, messageLog, PUSH);
+        messageFailed(userMessage, messageLog);
     }
 
 

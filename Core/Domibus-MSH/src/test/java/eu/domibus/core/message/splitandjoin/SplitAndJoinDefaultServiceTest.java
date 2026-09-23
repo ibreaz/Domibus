@@ -399,7 +399,7 @@ public class SplitAndJoinDefaultServiceTest {
         when(messageLog.getMessageStatus()).thenReturn(MessageStatus.ACKNOWLEDGED);
 
         splitAndJoinDefaultService.setUserMessageFragmentAsFailed(messageId);
-        verify(updateRetryLoggingService, never()).messageFailed(any(), eq(messageLog), eq(PUSH));
+        verify(updateRetryLoggingService, never()).messageFailed(any(), eq(messageLog));
     }
 
     protected void setUserMessageFragmentAsFailed(UserMessage userMessage,
@@ -412,7 +412,7 @@ public class SplitAndJoinDefaultServiceTest {
 
         splitAndJoinDefaultService.setUserMessageFragmentAsFailed(messageId);
 
-        verify(updateRetryLoggingService, times(1)).messageFailed(userMessage, messageLog, PUSH);
+        verify(updateRetryLoggingService, times(1)).messageFailed(userMessage, messageLog);
     }
 
     @Test
@@ -426,7 +426,7 @@ public class SplitAndJoinDefaultServiceTest {
         when(messageLog.getMessageStatus()).thenReturn(MessageStatus.ACKNOWLEDGED);
 
         splitAndJoinDefaultService.setUserMessageFragmentAsFailed(messageId);
-        verify(updateRetryLoggingService, never()).messageFailed(any(), eq(messageLog), eq(PUSH));
+        verify(updateRetryLoggingService, never()).messageFailed(any(), eq(messageLog));
     }
 
     @Test
@@ -615,6 +615,7 @@ public class SplitAndJoinDefaultServiceTest {
         List<UserMessage> fragments = new ArrayList<>();
         fragments.add(fragment);
         when(messageGroupDao.findByGroupId(groupId)).thenReturn(messageGroupEntity);
+        when(messageGroupEntity.getProcessingType()).thenReturn(ProcessingType.PUSH);
         when(userMessageDao.findUserMessageByGroupId(groupId, MSHRole.RECEIVING)).thenReturn(fragments);
         when(pModeProvider.findUserMessageExchangeContext(eq(fragment), eq(MSHRole.RECEIVING), eq(ProcessingType.PUSH)))
                 .thenThrow(EbMS3ExceptionBuilder.getInstance()
@@ -646,6 +647,7 @@ public class SplitAndJoinDefaultServiceTest {
         List<UserMessage> fragments = new ArrayList<>();
         fragments.add(fragment);
         when(messageGroupDao.findByGroupId(groupId)).thenReturn(messageGroupEntity);
+        when(messageGroupEntity.getProcessingType()).thenReturn(ProcessingType.PUSH);
         when(pModeProvider.findUserMessageExchangeContext(fragment, MSHRole.RECEIVING, ProcessingType.PUSH)).thenReturn(exchangeConfig);
         when(exchangeConfig.getReversePmodeKey()).thenReturn(reversePmodeKey);
         when(userMessageDao.findUserMessageByGroupId(groupId, MSHRole.RECEIVING)).thenReturn(fragments);

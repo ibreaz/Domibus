@@ -429,7 +429,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
             return;
         }
 
-        updateRetryLoggingService.messageFailed(userMessage, messageLog, PUSH);
+        updateRetryLoggingService.messageFailed(userMessage, messageLog);
     }
 
     @Transactional(propagation = Propagation.REQUIRED)
@@ -637,7 +637,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
             final UserMessage messageFragment = userMessageFragments.iterator().next();
             MessageExchangeConfiguration exchangeConfig;
             try {
-                exchangeConfig = pModeProvider.findUserMessageExchangeContext(messageFragment, MSHRole.RECEIVING, ProcessingType.PUSH); // FIXME: split and join with pull - EDELIVERY-4092
+                exchangeConfig = pModeProvider.findUserMessageExchangeContext(messageFragment, MSHRole.RECEIVING, messageGroupEntity.getProcessingType());
             } catch (EbMS3Exception e) {
                 throw new SplitAndJoinException(ERROR_GENERATING_THE_SIGNAL_SOAPMESSAGE_FOR_SOURCE_MESSAGE + sourceMessageId + "]: could not get the MessageExchangeConfiguration", e);
             }

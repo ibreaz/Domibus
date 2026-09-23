@@ -130,20 +130,22 @@ public class IncomingUserMessageReceiptHandler implements IncomingMessageHandler
 
     protected SOAPMessage handleSourceUserMessageReceipt(SOAPMessage request, String messageId, final UserMessageLog userMessageLog, final UserMessage sentUserMessage) {
         if (MessageStatus.ACKNOWLEDGED == userMessageLog.getMessageStatus()) {
-            LOG.error("Received a UserMessage receipt for an already acknowledged message with status [{}]", userMessageLog.getMessageStatus());
+            LOG.error("Received a UserMessage receipt for an already acknowledged message with status [{}] and processing type [{}]", userMessageLog.getMessageStatus(), userMessageLog.getProcessingType());
             return messageBuilder.getSoapMessage(EbMS3ExceptionBuilder.getInstance()
                     .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0302)
                     .message(String.format("UserMessage with ID [%s] is already acknowledged", messageId))
                     .refToMessageId(messageId)
                     .build());
         }
+
+        ProcessingType processingType = userMessageLog.getProcessingType();
         ReliabilityDTOBuilder reliabilityDTOBuilder = ReliabilityDTOBuilder.builder().userMessageLog(userMessageLog);
 
         ReliabilityChecker.CheckResult reliabilityCheckResult = ReliabilityChecker.CheckResult.ABORT;
         ResponseResult responseResult = null;
         LegConfiguration legConfiguration = null;
         try {
-            legConfiguration = pModeProvider.getLegConfiguration(sentUserMessage, MSHRole.SENDING, userMessageLog.getProcessingType());
+            legConfiguration = pModeProvider.getLegConfiguration(sentUserMessage, MSHRole.SENDING, processingType);
             LOG.debug("Found leg [{}]", legConfiguration.getName());
 
             SOAPMessage soapMessage = getSoapMessage(legConfiguration, sentUserMessage);
@@ -173,12 +175,12 @@ public class IncomingUserMessageReceiptHandler implements IncomingMessageHandler
 
                 if (ReliabilityChecker.CheckResult.OK == reliabilityCheckResult) {
                     final boolean isTestMessage = sentUserMessage.isTestMessage();
-                    LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_RECEIPT_RECEIVED_SUCCESS, ProcessingType.PUSH);
+                    LOG.businessInfo(DomibusMessageCode.BUS_MESSAGE_RECEIPT_RECEIVED_SUCCESS, processingType);
                     LOG.businessInfo(isTestMessage ? DomibusMessageCode.BUS_TEST_MESSAGE_SEND_SUCCESS : DomibusMessageCode.BUS_MESSAGE_SEND_SUCCESS,
-                            ProcessingType.PUSH,
+                            processingType,
                             sentUserMessage.getPartyInfo().getFromParty(), sentUserMessage.getPartyInfo().getToParty());
                 } else {
-                    LOG.businessError(BUS_MESSAGE_RECEIPT_RECEIVED_FAILED, null, ProcessingType.PUSH);
+                    LOG.businessError(BUS_MESSAGE_RECEIPT_RECEIVED_FAILED, null, processingType);
                 }
             }
         }

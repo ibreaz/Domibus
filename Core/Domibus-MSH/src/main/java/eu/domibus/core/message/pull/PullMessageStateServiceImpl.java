@@ -77,7 +77,7 @@ public class PullMessageStateServiceImpl implements PullMessageStateService {
             return;
         }
         LOG.debug("Setting [{}] message as failed", userMessage.getMessageId());
-        updateRetryLoggingService.messageFailed(userMessage, userMessageLog, PULL);
+        updateRetryLoggingService.messageFailed(userMessage, userMessageLog);
     }
 
     /**
@@ -105,7 +105,7 @@ public class PullMessageStateServiceImpl implements PullMessageStateService {
         LOG.putMDC(DomibusLogger.MDC_FROM, userMessage.getPartyInfo().getFromParty());
         LOG.putMDC(DomibusLogger.MDC_TO, userMessage.getPartyInfo().getToParty());
         LOG.putMDC(DomibusLogger.MDC_CONVERSATION_ID, userMessage.getConversationId());
-        updateRetryLoggingService.messageFailed(userMessage, userMessageLog, PULL);
+        updateRetryLoggingService.messageFailed(userMessage, userMessageLog);
     }
 
     /**

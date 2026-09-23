@@ -83,7 +83,7 @@ public class PullMessageStateServiceImplTest {
 
         pullMessageStateService.sendFailed(userMessageLog, messageId);
 
-        org.mockito.Mockito.verify(updateRetryLoggingService).messageFailed(userMessage, userMessageLog, PULL);
+        org.mockito.Mockito.verify(updateRetryLoggingService).messageFailed(userMessage, userMessageLog);
     }
 
     @Test
@@ -94,7 +94,7 @@ public class PullMessageStateServiceImplTest {
 
         pullMessageStateService.sendFailed(userMessageLog, messageId);
 
-        org.mockito.Mockito.verify(updateRetryLoggingService, org.mockito.Mockito.never()).messageFailed(org.mockito.Mockito.any(), org.mockito.Mockito.eq(userMessageLog), org.mockito.Mockito.eq(PUSH));
+        org.mockito.Mockito.verify(updateRetryLoggingService, org.mockito.Mockito.never()).messageFailed(org.mockito.Mockito.any(), org.mockito.Mockito.eq(userMessageLog));
     }
 
     @Test

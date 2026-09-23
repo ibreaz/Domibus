@@ -1,7 +1,6 @@
 package eu.domibus.core.ratelimit;
 
 import eu.domibus.api.multitenancy.Domain;
-import eu.domibus.api.ratelimit.DomibusRateLimitException;
 import eu.domibus.api.ratelimit.RateLimitConfiguration;
 import eu.domibus.api.ratelimit.RateLimitDirection;
 import eu.domibus.api.ratelimit.RateLimitKey;
@@ -15,6 +14,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import static eu.domibus.api.ratelimit.RateLimitValidation.requireNotNull;
+import static eu.domibus.api.ratelimit.RateLimitValidation.requireText;
 
 /**
  * One configured rate limiter rule for a Domibus domain.
@@ -84,13 +84,6 @@ public class RateLimiterRule {
             builder.dimension(matchKey, safeAttributes.get(matchKey));
         }
         return builder.build();
-    }
-
-    protected String requireText(String value, String fieldName) {
-        if (StringUtils.isBlank(value)) {
-            throw new DomibusRateLimitException(fieldName + " is required");
-        }
-        return value.trim();
     }
 
     public boolean isGlobal() {

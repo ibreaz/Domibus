@@ -7,6 +7,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import static eu.domibus.api.ratelimit.RateLimitValidation.requireNonBlank;
 import static eu.domibus.api.ratelimit.RateLimitValidation.requireNotNull;
 
 /**
@@ -114,9 +115,7 @@ public class RateLimitKey implements Serializable {
 
         public Builder dimension(String name, String value) {
             final String normalizedName = normalize(name, null);
-            if (StringUtils.isBlank(normalizedName)) {
-                throw new DomibusRateLimitException("dimension name is required");
-            }
+            requireNonBlank(normalizedName, "dimension name");
             dimensions.put(normalizedName, normalize(value, UNKNOWN_VALUE));
             return this;
         }

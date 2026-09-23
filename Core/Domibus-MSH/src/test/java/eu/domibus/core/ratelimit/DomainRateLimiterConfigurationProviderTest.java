@@ -23,6 +23,7 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_UNITS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_WINDOW_MILLIS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_ENABLED;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_MAX_BUCKETS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_RULE;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_STORAGE;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION;
@@ -45,6 +46,7 @@ class DomainRateLimiterConfigurationProviderTest {
         properties.put(DOMIBUS_RATE_LIMITER_ENABLED, "false");
         properties.put(DOMIBUS_RATE_LIMITER_STORAGE, "local");
         properties.put(DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION, "REJECT");
+        properties.put(DOMIBUS_RATE_LIMITER_MAX_BUCKETS, "10000");
         properties.put(DOMIBUS_RATE_LIMITER_DEFAULT_COST_TYPE, "REQUEST_COUNT");
         properties.put(DOMIBUS_RATE_LIMITER_DEFAULT_WINDOW_MILLIS, "300000");
         properties.put(DOMIBUS_RATE_LIMITER_DEFAULT_BUCKET_MILLIS, "5000");
@@ -87,6 +89,7 @@ class DomainRateLimiterConfigurationProviderTest {
         assertEquals(30_000L, resolvedRules.get(0).getConfiguration().getWindowMillis());
         assertEquals("tenant=blue;type=rateLimiter;direction=receiving;partyFrom=domibus-blue;service=bdx:noprocess;action=TC1Leg1", resolvedRules.get(0).getKey().toStorageKey());
         assertEquals("receivingGlobal", resolvedRules.get(1).getConfiguration().getRuleId());
+        assertTrue(resolvedRules.stream().allMatch(rule -> rule.getConfiguration().getMaxBuckets() == 10_000));
     }
 
     @Test
@@ -168,6 +171,24 @@ class DomainRateLimiterConfigurationProviderTest {
                 () -> createProvider().getConfiguration());
 
         assertTrue(exception.getMessage().contains(DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION));
+    }
+
+    @Test
+    void requiresBucketCeilingFromPropertiesInsteadOfUsingJavaDefault() {
+        properties.put(DOMIBUS_RATE_LIMITER_ENABLED, "true");
+        properties.remove(DOMIBUS_RATE_LIMITER_MAX_BUCKETS);
+
+        DomibusRateLimitException exception = assertThrows(DomibusRateLimitException.class,
+                () -> createProvider().getConfiguration());
+
+        assertTrue(exception.getMessage().contains(DOMIBUS_RATE_LIMITER_MAX_BUCKETS));
+    }
+
+    @Test
+    void disabledRateLimiterDoesNotRequireBucketDimensions() {
+        properties.remove(DOMIBUS_RATE_LIMITER_MAX_BUCKETS);
+
+        assertFalse(createProvider().getConfiguration().isEnabled());
     }
 
     protected DomainRateLimiterConfigurationProvider createProvider() {

@@ -16,6 +16,7 @@ class AcquireRateLimitLeaseEntryProcessorTest {
     @Test
     void processesLeaseAtomicallyOnMapEntry() {
         RateLimitConfiguration configuration = RateLimitConfiguration.builder()
+                .maxBuckets(10_000)
                 .ruleId("test")
                 .limit(5L)
                 .windowMillis(60_000L)

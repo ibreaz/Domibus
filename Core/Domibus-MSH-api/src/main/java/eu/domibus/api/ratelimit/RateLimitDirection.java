@@ -2,6 +2,8 @@ package eu.domibus.api.ratelimit;
 
 import org.apache.commons.lang3.StringUtils;
 
+import static eu.domibus.api.ratelimit.RateLimitValidation.requireNonBlank;
+
 /**
  * Rate limiter enforcement point.
  */
@@ -21,9 +23,7 @@ public enum RateLimitDirection {
     }
 
     public static RateLimitDirection fromKey(String key) {
-        if (StringUtils.isBlank(key)) {
-            throw new DomibusRateLimitException("Rate limiter direction is required");
-        }
+        requireNonBlank(key, "Rate limiter direction");
         for (RateLimitDirection direction : values()) {
             if (StringUtils.equalsIgnoreCase(direction.key, key) || StringUtils.equalsIgnoreCase(direction.name(), key)) {
                 return direction;

@@ -25,6 +25,7 @@ class RateLimitKeyTest {
     @Test
     void storageKeyContainsReadableConfigurationFields() {
         RateLimitConfiguration configuration = RateLimitConfiguration.builder()
+                .maxBuckets(10_000)
                 .ruleId("test")
                 .limit(50)
                 .windowMillis(300_000)

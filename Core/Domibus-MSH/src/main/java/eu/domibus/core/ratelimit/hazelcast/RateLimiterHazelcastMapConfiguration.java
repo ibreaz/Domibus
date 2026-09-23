@@ -1,7 +1,8 @@
 package eu.domibus.core.ratelimit.hazelcast;
 
-import eu.domibus.api.ratelimit.DomibusRateLimitException;
-import org.apache.commons.lang3.StringUtils;
+import static eu.domibus.api.ratelimit.RateLimitValidation.requireNonNegative;
+import static eu.domibus.api.ratelimit.RateLimitValidation.requirePositive;
+import static eu.domibus.api.ratelimit.RateLimitValidation.requireText;
 
 /**
  * Hazelcast map settings for the rate limiter state map.
@@ -24,33 +25,6 @@ public class RateLimiterHazelcastMapConfiguration {
 
     public static Builder builder() {
         return new Builder();
-    }
-
-    protected static int requirePositive(Integer value, String fieldName) {
-        if (value == null) {
-            throw new DomibusRateLimitException(fieldName + " is required");
-        }
-        if (value <= 0) {
-            throw new DomibusRateLimitException(fieldName + " must be greater than zero");
-        }
-        return value;
-    }
-
-    protected static int requireNonNegative(Integer value, String fieldName) {
-        if (value == null) {
-            throw new DomibusRateLimitException(fieldName + " is required");
-        }
-        if (value < 0) {
-            throw new DomibusRateLimitException(fieldName + " must not be negative");
-        }
-        return value;
-    }
-
-    protected static String requireText(String value, String fieldName) {
-        if (StringUtils.isBlank(value)) {
-            throw new DomibusRateLimitException(fieldName + " is required");
-        }
-        return value.trim();
     }
 
     public String getMapName() {

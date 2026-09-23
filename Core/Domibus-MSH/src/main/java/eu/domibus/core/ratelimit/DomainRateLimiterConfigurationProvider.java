@@ -27,10 +27,13 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_UNITS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_DEFAULT_WINDOW_MILLIS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_ENABLED;
+import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_MAX_BUCKETS;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_RULE;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_STORAGE;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_STORAGE_FAILURE_ACTION;
 import static eu.domibus.api.ratelimit.RateLimitValidation.requireNotNull;
+import static eu.domibus.core.ratelimit.RateLimiterPropertyUtils.parseInteger;
+import static eu.domibus.core.ratelimit.RateLimiterPropertyUtils.parseLong;
 
 /**
  * Reads and validates rate limiter properties for one Domibus domain.
@@ -83,6 +86,7 @@ public class DomainRateLimiterConfigurationProvider {
                 getRequiredCostTypeProperty(DOMIBUS_RATE_LIMITER_DEFAULT_COST_TYPE),
                 getRequiredLongProperty(DOMIBUS_RATE_LIMITER_DEFAULT_WINDOW_MILLIS),
                 getRequiredLongProperty(DOMIBUS_RATE_LIMITER_DEFAULT_BUCKET_MILLIS),
+                getRequiredIntegerProperty(DOMIBUS_RATE_LIMITER_MAX_BUCKETS),
                 getRequiredLongProperty(DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_UNITS),
                 getRequiredIntegerProperty(DOMIBUS_RATE_LIMITER_DEFAULT_MAX_LEASE_PERCENTAGE),
                 getRequiredLongProperty(DOMIBUS_RATE_LIMITER_DEFAULT_LEASE_TTL_MILLIS)
@@ -129,6 +133,7 @@ public class DomainRateLimiterConfigurationProvider {
                 .limit(getRequiredLongProperty(rulePrefix + ".limit"))
                 .windowMillis(getLongProperty(rulePrefix + ".window.millis", defaults.windowMillis))
                 .bucketMillis(getLongProperty(rulePrefix + ".bucket.millis", defaults.bucketMillis))
+                .maxBuckets(defaults.maxBuckets)
                 .maxLeaseUnits(getLongProperty(rulePrefix + ".max.lease.units", defaults.maxLeaseUnits))
                 .maxLeasePercentage(getIntegerProperty(rulePrefix + ".max.lease.percentage", defaults.maxLeasePercentage))
                 .leaseTtlMillis(getLongProperty(rulePrefix + ".lease.ttl.millis", defaults.leaseTtlMillis))
@@ -176,11 +181,7 @@ public class DomainRateLimiterConfigurationProvider {
     }
 
     protected String requireProperty(String propertyName) {
-        final String value = getProperty(propertyName);
-        if (StringUtils.isBlank(value)) {
-            throw new DomibusRateLimitException("Rate limiter property [" + propertyName + "] is required for domain [" + domain + "]");
-        }
-        return value.trim();
+        return RateLimiterPropertyUtils.requireProperty(getProperty(propertyName), propertyName, domain);
     }
 
     protected String getProperty(String propertyName) {
@@ -238,26 +239,11 @@ public class DomainRateLimiterConfigurationProvider {
         }
     }
 
-    protected long parseLong(String propertyName, String value) {
-        try {
-            return Long.parseLong(value.trim());
-        } catch (NumberFormatException e) {
-            throw new DomibusRateLimitException("Rate limiter property [" + propertyName + "] must be a long value", e);
-        }
-    }
-
-    protected int parseInteger(String propertyName, String value) {
-        try {
-            return Integer.parseInt(value.trim());
-        } catch (NumberFormatException e) {
-            throw new DomibusRateLimitException("Rate limiter property [" + propertyName + "] must be an integer value", e);
-        }
-    }
-
     protected static class RateLimiterDefaults {
         protected final RateLimitCostType costType;
         protected final long windowMillis;
         protected final long bucketMillis;
+        protected final int maxBuckets;
         protected final long maxLeaseUnits;
         protected final int maxLeasePercentage;
         protected final long leaseTtlMillis;
@@ -265,12 +251,14 @@ public class DomainRateLimiterConfigurationProvider {
         protected RateLimiterDefaults(RateLimitCostType costType,
                                       long windowMillis,
                                       long bucketMillis,
+                                      int maxBuckets,
                                       long maxLeaseUnits,
                                       int maxLeasePercentage,
                                       long leaseTtlMillis) {
             this.costType = costType;
             this.windowMillis = windowMillis;
             this.bucketMillis = bucketMillis;
+            this.maxBuckets = maxBuckets;
             this.maxLeaseUnits = maxLeaseUnits;
             this.maxLeasePercentage = maxLeasePercentage;
             this.leaseTtlMillis = leaseTtlMillis;

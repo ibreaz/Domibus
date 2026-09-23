@@ -1,6 +1,5 @@
 package eu.domibus.core.ratelimit;
 
-import eu.domibus.api.ratelimit.DomibusRateLimitException;
 import eu.domibus.api.ratelimit.RateLimitConfiguration;
 import eu.domibus.api.ratelimit.RateLimitDecision;
 import eu.domibus.api.ratelimit.RateLimitKey;
@@ -11,6 +10,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
 import static eu.domibus.api.ratelimit.RateLimitValidation.requireNotNull;
+import static eu.domibus.api.ratelimit.RateLimitValidation.requirePositive;
 
 /**
  * Core token-leasing rate limiter.
@@ -35,9 +35,7 @@ public class DefaultRateLimiterService implements RateLimiterService {
     public RateLimitDecision tryConsume(RateLimitKey key, RateLimitConfiguration configuration, long requestCost) {
         requireNotNull(key, "key");
         requireNotNull(configuration, "configuration");
-        if (requestCost <= 0) {
-            throw new DomibusRateLimitException("requestCost must be greater than zero");
-        }
+        requirePositive(requestCost, "requestCost");
 
         final long nowMillis = clock.millis();
         final String storageKey = key.toStorageKey(configuration);

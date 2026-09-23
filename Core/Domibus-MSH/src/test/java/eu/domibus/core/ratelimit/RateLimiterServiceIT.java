@@ -5,6 +5,7 @@ import com.hazelcast.cluster.MembershipListener;
 import com.hazelcast.config.Config;
 import com.hazelcast.core.Hazelcast;
 import com.hazelcast.core.HazelcastInstance;
+import eu.domibus.api.ratelimit.DomibusRateLimitException;
 import eu.domibus.api.ratelimit.RateLimitConfiguration;
 import eu.domibus.api.ratelimit.RateLimitCostType;
 import eu.domibus.api.ratelimit.RateLimitDecision;
@@ -33,6 +34,7 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -82,6 +84,22 @@ class RateLimiterServiceIT {
                 firstMember.shutdown();
             }
         }
+    }
+
+    @ParameterizedTest
+    @EnumSource(RateLimiterStorageType.class)
+    void invalidCostsAreRejectedBeforeAcquiringQuota(RateLimiterStorageType storageType) {
+        TestLimiter limiter = newLimiter(storageType);
+        RateLimitConfiguration configuration = configuration(5, 60_000, 10_000, 2, 5_000);
+        RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
+
+        for (long invalidCost : new long[]{0, -1, Long.MIN_VALUE}) {
+            DomibusRateLimitException exception = assertThrows(DomibusRateLimitException.class,
+                    () -> limiter.service.tryConsume(key, configuration, invalidCost));
+            assertTrue(exception.getMessage().contains("requestCost must be greater than zero"));
+        }
+        assertEquals(0, limiter.storage.acquireCount);
+        assertTrue(limiter.service.tryConsume(key, configuration).isAccepted());
     }
 
     @ParameterizedTest
@@ -274,6 +292,181 @@ class RateLimiterServiceIT {
         assertEquals(3, limiter.storage.acquireCount);
     }
 
+    @ParameterizedTest
+    @EnumSource(RateLimiterStorageType.class)
+    void retainsReservationsThroughLeaseExpiryPlusWindow(RateLimiterStorageType storageType) {
+        TestLimiter limiter = newLimiter(storageType);
+        RateLimitConfiguration configuration = configuration(2, 60_000, 5_000, 2, 5_000);
+        RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
+        limiter.clock.addMillis(4_000L);
+
+        assertTrue(limiter.service.tryConsume(key, configuration).isAccepted());
+        limiter.clock.addMillis(4_999L);
+        assertTrue(limiter.service.tryConsume(key, configuration).isAccepted());
+        assertEquals(1, limiter.storage.acquireCount);
+
+        // The grant at 104s can be used until 109s; its bucket releases at 105s + 65s = 170s.
+        limiter.clock.addMillis(56_001L);
+        RateLimitDecision retained = limiter.service.tryConsume(key, configuration);
+        assertEquals(RateLimitOutcome.QUOTA_EXHAUSTED, retained.getOutcome());
+        assertEquals(5_000L, retained.getRetryAfterMillis());
+
+        limiter.clock.addMillis(4_999L);
+        assertEquals(1L, limiter.service.tryConsume(key, configuration).getRetryAfterMillis());
+        limiter.clock.addMillis(1L);
+        assertTrue(limiter.service.tryConsume(key, configuration).isAccepted());
+    }
+
+    @ParameterizedTest
+    @EnumSource(RateLimiterStorageType.class)
+    void retryWaitsForEnoughReleasedUnitsRatherThanTheFirstBucketOrPreferredBatch(RateLimiterStorageType storageType) {
+        TestLimiter limiter = newLimiter(storageType);
+        RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
+        RateLimitConfiguration configuration = configuration(10, 10_000, 2_000, 1, 2_000);
+        assertTrue(limiter.service.tryConsume(key, configuration, 2).isAccepted());
+        limiter.clock.addMillis(2_000L);
+        assertTrue(limiter.service.tryConsume(key, configuration, 2).isAccepted());
+        limiter.clock.addMillis(2_000L);
+        assertTrue(limiter.service.tryConsume(key, configuration, 5).isAccepted());
+        limiter.clock.addMillis(8_000L);
+        RateLimitConfiguration largerBatch = configuration(10, 10_000, 2_000, 10, 2_000);
+
+        // At 112s only one unit is free. Two units release at 114s, two more at 116s.
+        RateLimitDecision denied = limiter.service.tryConsume(key, largerBatch, 5);
+        assertEquals(RateLimitOutcome.QUOTA_EXHAUSTED, denied.getOutcome());
+        assertEquals(4_000L, denied.getRetryAfterMillis());
+        limiter.clock.addMillis(2_000L);
+        assertEquals(2_000L, limiter.service.tryConsume(key, largerBatch, 5).getRetryAfterMillis());
+
+        limiter.clock.addMillis(2_000L);
+        RateLimitDecision granted = limiter.service.tryConsume(key, largerBatch, 5);
+        assertTrue(granted.isAccepted());
+        assertEquals(5L, granted.getGrantedUnits());
+    }
+
+    @ParameterizedTest
+    @EnumSource(RateLimiterStorageType.class)
+    void retryIncludesReservationsAboveAReducedAllowance(RateLimiterStorageType storageType) {
+        TestLimiter limiter = newLimiter(storageType);
+        RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
+        RateLimitConfiguration original = configuration(10, 10_000, 2_000, 1, 2_000);
+        assertTrue(limiter.service.tryConsume(key, original, 2).isAccepted());
+        limiter.clock.addMillis(2_000L);
+        assertTrue(limiter.service.tryConsume(key, original, 2).isAccepted());
+        limiter.clock.addMillis(2_000L);
+        assertTrue(limiter.service.tryConsume(key, original, 5).isAccepted());
+        limiter.clock.addMillis(8_000L);
+        RateLimitConfiguration reduced = configuration(3, 10_000, 2_000, 1, 2_000);
+
+        // The releases at 114s and 116s still leave five units reserved against an allowance of three.
+        assertEquals(6_000L, limiter.service.tryConsume(key, reduced).getRetryAfterMillis());
+        limiter.clock.addMillis(5_999L);
+        assertEquals(1L, limiter.service.tryConsume(key, reduced).getRetryAfterMillis());
+        limiter.clock.addMillis(1L);
+        assertTrue(limiter.service.tryConsume(key, reduced).isAccepted());
+    }
+
+    @ParameterizedTest
+    @EnumSource(RateLimiterStorageType.class)
+    void nonDivisibleWindowRetainsBoundaryBucketUntilExactRelease(RateLimiterStorageType storageType) {
+        TestLimiter limiter = newLimiter(storageType);
+        RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
+        RateLimitConfiguration configuration = configuration(3, 5_500, 2_000, 1, 1_000);
+        limiter.clock.addMillis(1L);
+        assertTrue(limiter.service.tryConsume(key, configuration).isAccepted());
+        limiter.clock.addMillis(7_999L);
+        assertTrue(limiter.service.tryConsume(key, configuration).isAccepted());
+
+        // With a 7.5s horizon the first bucket ends at 102s and releases at 109.5s.
+        limiter.clock.addMillis(1_499L);
+        assertEquals(1L, limiter.service.tryConsume(key, configuration, 2).getRetryAfterMillis());
+        limiter.clock.addMillis(1L);
+        assertTrue(limiter.service.tryConsume(key, configuration, 2).isAccepted());
+    }
+
+    @ParameterizedTest
+    @EnumSource(RateLimiterStorageType.class)
+    void reusedRingSlotsDoNotCarryExpiredReservationsAfterAnIdleGap(RateLimiterStorageType storageType) {
+        TestLimiter limiter = newLimiter(storageType);
+        RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
+        RateLimitConfiguration configuration = configuration(3, 5_000, 1_000, 1, 1_000);
+        assertTrue(limiter.service.tryConsume(key, configuration, 3).isAccepted());
+
+        limiter.clock.addMillis(21_000L); // Three complete rotations of the seven-slot ring.
+        assertTrue(limiter.service.tryConsume(key, configuration, 2).isAccepted());
+        assertTrue(limiter.service.tryConsume(key, configuration).isAccepted());
+        assertEquals(7_000L, limiter.service.tryConsume(key, configuration).getRetryAfterMillis());
+    }
+
+    @ParameterizedTest
+    @EnumSource(RateLimiterStorageType.class)
+    void negativeTimestampsUseFloorEpochsAndNonNegativeRingSlots(RateLimiterStorageType storageType) {
+        TestLimiter limiter = newLimiter(storageType);
+        RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
+        RateLimitConfiguration configuration = configuration(1, 10, 5, 1, 1);
+        limiter.clock.instant = Instant.ofEpochMilli(-1L);
+        assertTrue(limiter.service.tryConsume(key, configuration).isAccepted());
+
+        limiter.clock.addMillis(1L);
+        assertEquals(15L, limiter.service.tryConsume(key, configuration).getRetryAfterMillis());
+        limiter.clock.addMillis(14L);
+        assertEquals(1L, limiter.service.tryConsume(key, configuration).getRetryAfterMillis());
+        limiter.clock.addMillis(1L);
+        assertTrue(limiter.service.tryConsume(key, configuration).isAccepted());
+    }
+
+    @ParameterizedTest
+    @EnumSource(RateLimiterStorageType.class)
+    void shorterLeaseTtlDoesNotReleaseEarlierReservationsSooner(RateLimiterStorageType storageType) {
+        TestLimiter limiter = newLimiter(storageType);
+        RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
+        limiter.clock.addMillis(4_000L);
+        assertTrue(limiter.service.tryConsume(key, configuration(2, 60_000, 5_000, 2, 5_000)).isAccepted());
+
+        limiter.clock.addMillis(65_000L);
+        RateLimitConfiguration shorterTtl = configuration(2, 60_000, 5_000, 2, 1);
+        assertEquals(1_000L, limiter.service.tryConsume(key, shorterTtl).getRetryAfterMillis());
+        limiter.clock.addMillis(1_000L);
+        assertTrue(limiter.service.tryConsume(key, shorterTtl).isAccepted());
+    }
+
+    @ParameterizedTest
+    @EnumSource(RateLimiterStorageType.class)
+    void largeReservationTotalsAndLimitReductionsDoNotOverflowRetryArithmetic(RateLimiterStorageType storageType) {
+        TestLimiter limiter = newLimiter(storageType);
+        RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
+        RateLimitConfiguration original = configuration(Long.MAX_VALUE, 10_000, 2_000, 1, 2_000);
+        assertTrue(limiter.service.tryConsume(key, original, Long.MAX_VALUE - 1).isAccepted());
+        limiter.clock.addMillis(2_000L);
+        assertTrue(limiter.service.tryConsume(key, original).isAccepted());
+
+        limiter.clock.addMillis(10_000L);
+        RateLimitConfiguration reduced = configuration(3, 10_000, 2_000, 1, 2_000);
+        assertEquals(4_000L, limiter.service.tryConsume(key, reduced, 3).getRetryAfterMillis());
+        limiter.clock.addMillis(4_000L);
+        assertTrue(limiter.service.tryConsume(key, reduced, 3).isAccepted());
+    }
+
+    @ParameterizedTest
+    @EnumSource(RateLimiterStorageType.class)
+    void representableRetryDelayDoesNotOverflowWhenBucketAgeIsLargerThanLongMax(RateLimiterStorageType storageType) {
+        TestLimiter limiter = newLimiter(storageType);
+        long bucketMillis = Long.MAX_VALUE / 2;
+        RateLimitConfiguration configuration = configuration(1, bucketMillis, bucketMillis, 1, 1);
+        RateLimitKey key = RateLimitKey.global("default", RateLimitDirection.RECEIVING);
+        limiter.clock.instant = Instant.ofEpochMilli(-1L);
+        assertTrue(limiter.service.tryConsume(key, configuration).isAccepted());
+        assertEquals(Long.MAX_VALUE, limiter.service.tryConsume(key, configuration).getRetryAfterMillis());
+
+        limiter.clock.instant = Instant.ofEpochMilli(bucketMillis + 2);
+        RateLimitDecision denied = limiter.service.tryConsume(key, configuration);
+        assertEquals(RateLimitOutcome.QUOTA_EXHAUSTED, denied.getOutcome());
+        assertEquals(bucketMillis - 2, denied.getRetryAfterMillis());
+
+        limiter.clock.instant = Instant.ofEpochMilli(Long.MAX_VALUE - 1);
+        assertTrue(limiter.service.tryConsume(key, configuration).isAccepted());
+    }
+
     @Test
     void hazelcastMembersShareQuotaWhileConsumingTheirLeasesLocally() {
         String mapName = "rate-limiter-it-" + UUID.randomUUID();
@@ -335,6 +528,7 @@ class RateLimiterServiceIT {
 
     private RateLimitConfiguration configuration(long limit, long windowMillis, long bucketMillis, long maxLeaseUnits, long leaseTtlMillis) {
         return RateLimitConfiguration.builder()
+                .maxBuckets(10_000)
                 .ruleId("test")
                 .limit(limit)
                 .windowMillis(windowMillis)

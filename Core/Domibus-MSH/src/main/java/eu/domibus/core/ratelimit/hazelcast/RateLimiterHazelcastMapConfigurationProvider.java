@@ -2,8 +2,7 @@ package eu.domibus.core.ratelimit.hazelcast;
 
 import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.property.DomibusPropertyProvider;
-import eu.domibus.api.ratelimit.DomibusRateLimitException;
-import org.apache.commons.lang3.StringUtils;
+import eu.domibus.core.ratelimit.RateLimiterPropertyUtils;
 import org.springframework.stereotype.Service;
 
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_BACKUP_COUNT;
@@ -12,6 +11,7 @@ import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_NAME;
 import static eu.domibus.api.property.DomibusPropertyMetadataManagerSPI.DOMIBUS_RATE_LIMITER_HAZELCAST_MAP_TTL_SECONDS;
 import static eu.domibus.api.ratelimit.RateLimitValidation.requireNotNull;
+import static eu.domibus.core.ratelimit.RateLimiterPropertyUtils.parseInteger;
 
 /**
  * Reads the Hazelcast map settings used by the rate limiter from Domibus properties.
@@ -38,19 +38,10 @@ public class RateLimiterHazelcastMapConfigurationProvider {
     }
 
     protected String requireProperty(Domain domain, String propertyName) {
-        final String value = domibusPropertyProvider.getProperty(domain, propertyName);
-        if (StringUtils.isBlank(value)) {
-            throw new DomibusRateLimitException("Rate limiter property [" + propertyName + "] is required for domain [" + domain + "]");
-        }
-        return value.trim();
+        return RateLimiterPropertyUtils.requireProperty(domibusPropertyProvider.getProperty(domain, propertyName), propertyName, domain);
     }
 
     protected int getRequiredIntegerProperty(Domain domain, String propertyName) {
-        final String value = requireProperty(domain, propertyName);
-        try {
-            return Integer.parseInt(value);
-        } catch (NumberFormatException e) {
-            throw new DomibusRateLimitException("Rate limiter property [" + propertyName + "] must be an integer value", e);
-        }
+        return parseInteger(propertyName, requireProperty(domain, propertyName));
     }
 }

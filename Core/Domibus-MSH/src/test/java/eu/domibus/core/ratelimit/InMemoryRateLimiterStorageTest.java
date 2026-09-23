@@ -23,7 +23,11 @@ class InMemoryRateLimiterStorageTest {
         assertEquals(2L, secondLease.getGrantedUnits());
         assertFalse(thirdLease.isGranted());
 
-        RateLimitLeaseResult afterWindow = storage.acquireLease("key", configuration, 3, 1, 11_000L);
+        RateLimitLeaseResult beforeRelease = storage.acquireLease("key", configuration, 3, 1, 11_999L);
+        assertFalse(beforeRelease.isGranted());
+        assertEquals(1L, beforeRelease.getRetryAfterMillis());
+
+        RateLimitLeaseResult afterWindow = storage.acquireLease("key", configuration, 3, 1, 12_000L);
         assertTrue(afterWindow.isGranted());
         assertEquals(3L, afterWindow.getGrantedUnits());
     }
@@ -42,6 +46,7 @@ class InMemoryRateLimiterStorageTest {
 
     protected RateLimitConfiguration configuration(long limit, long windowMillis, long bucketMillis, long maxLeaseUnits) {
         return RateLimitConfiguration.builder()
+                .maxBuckets(10_000)
                 .ruleId("test")
                 .limit(limit)
                 .windowMillis(windowMillis)

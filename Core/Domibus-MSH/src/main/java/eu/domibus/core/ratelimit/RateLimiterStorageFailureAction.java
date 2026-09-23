@@ -3,6 +3,8 @@ package eu.domibus.core.ratelimit;
 import eu.domibus.api.ratelimit.DomibusRateLimitException;
 import org.apache.commons.lang3.StringUtils;
 
+import static eu.domibus.api.ratelimit.RateLimitValidation.requireNonBlank;
+
 /**
  * Configured admission action when rate limiter storage fails.
  * A confirmed quota rejection is never overridden by this action.
@@ -12,9 +14,7 @@ public enum RateLimiterStorageFailureAction {
     ALLOW;
 
     public static RateLimiterStorageFailureAction fromKey(String key) {
-        if (StringUtils.isBlank(key)) {
-            throw new DomibusRateLimitException("Rate limiter storage failure action is required");
-        }
+        requireNonBlank(key, "Rate limiter storage failure action");
         for (RateLimiterStorageFailureAction action : values()) {
             if (StringUtils.equalsIgnoreCase(action.name(), key)) {
                 return action;

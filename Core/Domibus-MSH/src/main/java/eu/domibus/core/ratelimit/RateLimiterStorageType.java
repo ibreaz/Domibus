@@ -3,6 +3,8 @@ package eu.domibus.core.ratelimit;
 import eu.domibus.api.ratelimit.DomibusRateLimitException;
 import org.apache.commons.lang3.StringUtils;
 
+import static eu.domibus.api.ratelimit.RateLimitValidation.requireNonBlank;
+
 /**
  * Configured storage backend for rate limiter reservations.
  */
@@ -21,9 +23,7 @@ public enum RateLimiterStorageType {
     }
 
     public static RateLimiterStorageType fromKey(String key) {
-        if (StringUtils.isBlank(key)) {
-            throw new DomibusRateLimitException("Rate limiter storage type is required");
-        }
+        requireNonBlank(key, "Rate limiter storage type");
         for (RateLimiterStorageType storageType : values()) {
             if (StringUtils.equalsIgnoreCase(storageType.key, key) || StringUtils.equalsIgnoreCase(storageType.name(), key)) {
                 return storageType;

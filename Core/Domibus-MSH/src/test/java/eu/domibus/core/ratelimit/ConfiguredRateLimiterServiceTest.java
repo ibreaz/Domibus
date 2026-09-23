@@ -237,6 +237,7 @@ class ConfiguredRateLimiterServiceTest {
 
     protected RateLimitConfiguration configuration(String ruleId, long limit) {
         return RateLimitConfiguration.builder()
+                .maxBuckets(10_000)
                 .ruleId(ruleId)
                 .limit(limit)
                 .windowMillis(300_000L)

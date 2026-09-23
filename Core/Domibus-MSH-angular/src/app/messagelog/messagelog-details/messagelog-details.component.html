@@ -54,7 +54,7 @@
 
       <mat-form-field style="width:100%">
         <mat-label>Security Profile</mat-label>
-        <input matInput  value="{{message?.securityProfile}}" readonly/>
+        <input matInput  value="{{message?.securityProfile ? message.securityProfile : 'No security profile'}}" readonly/>
       </mat-form-field>
 
       <mat-form-field style="width:100%">

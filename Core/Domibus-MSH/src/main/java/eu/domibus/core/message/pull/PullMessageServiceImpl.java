@@ -10,6 +10,7 @@ import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.multitenancy.DomibusTaskExecutor;
 import eu.domibus.api.multitenancy.ExecutorWaitPolicy;
 import eu.domibus.api.property.DomibusPropertyProvider;
+import eu.domibus.api.security.SecurityProfileConfiguration;
 import eu.domibus.api.usermessage.UserMessageService;
 import eu.domibus.api.util.DateUtil;
 import eu.domibus.common.ErrorCode;
@@ -135,7 +136,8 @@ public class PullMessageServiceImpl implements PullMessageService {
     public void updatePullMessageAfterRequest(final UserMessage userMessage,
                                               final String messageId,
                                               final LegConfiguration legConfiguration,
-                                              final ReliabilityChecker.CheckResult state) {
+                                              final ReliabilityChecker.CheckResult state,
+                                              final SecurityProfileConfiguration securityProfileConfiguration) {
 
         final MessagingLock lock = getLock(messageId);
         if (lock == null || MessageState.PROCESS != lock.getMessageState()) {
@@ -144,6 +146,10 @@ public class PullMessageServiceImpl implements PullMessageService {
         }
 
         UserMessageLog userMessageLog = userMessageLogService.findByEntityId(userMessage.getEntityId());
+        //a legacy configuration means security profiles are not used, so no security profile is recorded
+        if (securityProfileConfiguration != null) {
+            userMessageLog.setSecurityProfile(securityProfileConfiguration.isLegacyConfiguration() ? null : securityProfileConfiguration.getSecurityProfile().getCode());
+        }
         final int sendAttempts = userMessageLog.getSendAttempts() + 1;
         LOG.debug("[PULL_REQUEST]:Message[{}]:Increasing send attempts to[{}]", messageId, sendAttempts);
         userMessageLog.setSendAttempts(sendAttempts);

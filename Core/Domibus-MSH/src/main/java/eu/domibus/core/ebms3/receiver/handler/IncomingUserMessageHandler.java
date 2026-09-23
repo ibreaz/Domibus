@@ -5,6 +5,7 @@ import eu.domibus.api.ebms3.model.mf.Ebms3MessageFragmentType;
 import eu.domibus.api.message.validation.UserMessageValidatorSpiService;
 import eu.domibus.api.model.*;
 import eu.domibus.api.security.SecurityProfile;
+import eu.domibus.core.crypto.SecurityProfileHelper;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.ws.attachment.AttachmentCleanupService;
 import eu.domibus.core.message.MessageExchangeConfiguration;
@@ -44,16 +45,20 @@ public class IncomingUserMessageHandler extends AbstractIncomingMessageHandler {
 
     protected final UserMessagePayloadService userMessagePayloadService;
 
+    protected final SecurityProfileHelper securityProfileHelper;
+
     public IncomingUserMessageHandler(AttachmentCleanupService attachmentCleanupService,
                                       AuthorizationServiceImpl authorizationService,
                                       UserMessageValidatorSpiService userMessageValidatorSpiService,
                                       MshRoleDao mshRoleDao,
-                                      UserMessagePayloadService userMessagePayloadService) {
+                                      UserMessagePayloadService userMessagePayloadService,
+                                      SecurityProfileHelper securityProfileHelper) {
         this.attachmentCleanupService = attachmentCleanupService;
         this.authorizationService = authorizationService;
         this.userMessageValidatorSpiService = userMessageValidatorSpiService;
         this.mshRoleDao = mshRoleDao;
         this.userMessagePayloadService = userMessagePayloadService;
+        this.securityProfileHelper = securityProfileHelper;
     }
 
     @Override
@@ -79,7 +84,10 @@ public class IncomingUserMessageHandler extends AbstractIncomingMessageHandler {
         }
 
         authorizationService.authorizeUserMessage(request, userMessage, securityProfile);
-        final SOAPMessage response = userMessageHandlerService.handleNewUserMessage(exchangeConfig, processingType, request, userMessage, ebms3MessageFragmentType, partInfoList);
+
+        //a legacy configuration means security profiles are not used, so no security profile is recorded
+        final String securityProfileForLog = securityProfileHelper.areSecurityProfilesDisabled() ? null : (securityProfile != null ? securityProfile.getCode() : null);
+        final SOAPMessage response = userMessageHandlerService.handleNewUserMessage(exchangeConfig, processingType, request, userMessage, ebms3MessageFragmentType, partInfoList, securityProfileForLog);
 
         attachmentCleanupService.cleanAttachments(request);
         return response;

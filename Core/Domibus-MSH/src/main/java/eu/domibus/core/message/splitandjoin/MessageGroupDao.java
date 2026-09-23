@@ -7,15 +7,20 @@ import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.model.splitandjoin.MessageGroupEntity;
 import eu.domibus.core.dao.BasicDao;
 import eu.domibus.core.message.MessageStatusDao;
+import eu.domibus.core.metrics.Counter;
+import eu.domibus.core.metrics.Timer;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
 import org.springframework.dao.IncorrectResultSizeDataAccessException;
+import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.dao.support.DataAccessUtils;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import jakarta.persistence.Query;
 import jakarta.persistence.TypedQuery;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -120,5 +125,58 @@ public class MessageGroupDao extends BasicDao<MessageGroupEntity> {
         groupEntity.incrementSentFragments();
         update(groupEntity);
         return groupEntity;
+    }
+
+    public List<Long> findGroupIdsBySourceMessageIds(List<Long> sourceMessageIds) {
+        if (CollectionUtils.isEmpty(sourceMessageIds)) {
+            LOG.debug("No group ids to find: sourceMessageIds is empty");
+            return Collections.emptyList();
+        }
+        LOG.debug("findGroupIdsBySourceMessageIds [{}]", sourceMessageIds.size());
+        final TypedQuery<Long> query = em.createNamedQuery("MessageGroupEntity.findGroupIdsBySourceMessageIds", Long.class);
+        query.setParameter("IDS", sourceMessageIds);
+        List<Long> result = query.getResultList();
+        LOG.debug("findGroupIdsBySourceMessageIds result [{}]", result.size());
+        return result;
+    }
+
+    public List<Long> findSourceMessageIds(List<Long> messageIds) {
+        if (CollectionUtils.isEmpty(messageIds)) {
+            LOG.debug("No source message ids to find: messageIds is empty");
+            return Collections.emptyList();
+        }
+        TypedQuery<Long> query = em.createNamedQuery("MessageGroupEntity.findSourceMessageIds", Long.class);
+        query.setParameter("IDS", messageIds);
+        return query.getResultList();
+    }
+
+    @Timer(clazz = MessageGroupDao.class, value = "deleteGroups")
+    @Counter(clazz = MessageGroupDao.class, value = "deleteGroups")
+    public int deleteGroups(List<Long> groupIds) {
+        if (CollectionUtils.isEmpty(groupIds)) {
+            LOG.debug("No message groups to delete: groupIds is empty");
+            return 0;
+        }
+        LOG.debug("deleteGroups [{}]", groupIds.size());
+        final Query deleteQuery = em.createNamedQuery("MessageGroupEntity.deleteByGroupIds");
+        deleteQuery.setParameter("GROUP_IDS", groupIds);
+        int result = deleteQuery.executeUpdate();
+        LOG.debug("deleteGroups result [{}]", result);
+        return result;
+    }
+
+    @Timer(clazz = MessageGroupDao.class, value = "deleteHeaders")
+    @Counter(clazz = MessageGroupDao.class, value = "deleteHeaders")
+    public int deleteHeaders(List<Long> groupIds) {
+        if (CollectionUtils.isEmpty(groupIds)) {
+            LOG.debug("No message headers to delete: groupIds is empty");
+            return 0;
+        }
+        LOG.debug("deleteHeaders [{}]", groupIds.size());
+        final Query deleteQuery = em.createNamedQuery("MessageHeaderEntity.deleteByGroupIds");
+        deleteQuery.setParameter("GROUP_IDS", groupIds);
+        int result = deleteQuery.executeUpdate();
+        LOG.debug("deleteHeaders result [{}]", result);
+        return result;
     }
 }

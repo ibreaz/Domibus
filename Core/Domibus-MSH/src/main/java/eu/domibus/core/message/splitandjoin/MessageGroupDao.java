@@ -81,8 +81,10 @@ public class MessageGroupDao extends BasicDao<MessageGroupEntity> {
         TypedQuery<MessageGroupEntity> query = this.em.createNamedQuery("MessageGroupEntity.findSendNonExpiredOrRejected", MessageGroupEntity.class);
         query.setParameter("MSH_ROLE", MSHRole.SENDING);
 
-        MessageStatusEntity statusEntity = messageStatusDao.findByValue(MessageStatus.SEND_ENQUEUED);
-        query.setParameter("SOURCE_MSG_STATUS_ID", statusEntity.getEntityId());
+        MessageStatusEntity sendEnqueuedStatusEntity = messageStatusDao.findByValue(MessageStatus.SEND_ENQUEUED);
+        MessageStatusEntity readyToPullStatusEntity = messageStatusDao.findByValue(MessageStatus.READY_TO_PULL);
+        query.setParameter("SEND_ENQUEUED_STATUS_ID", sendEnqueuedStatusEntity.getEntityId());
+        query.setParameter("READY_TO_PULL_STATUS_ID", readyToPullStatusEntity.getEntityId());
 
         return query.getResultList();
     }

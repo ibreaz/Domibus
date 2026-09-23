@@ -241,7 +241,8 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
     public void rejoinSourceMessage(String groupId, String sourceMessageFile, String backendName) {
         LOG.debug("Rejoining SourceMessage for group [{}]", groupId);
 
-        final SOAPMessage sourceRequest = rejoinSourceMessage(groupId, new File(sourceMessageFile));
+        final MessageGroupEntity messageGroupEntity = messageGroupDao.findByGroupIdWithMessageHeader(groupId);
+        final SOAPMessage sourceRequest = rejoinSourceMessage(messageGroupEntity, new File(sourceMessageFile));
         Ebms3MessagingWithSecurityProfileMetadata ebms3MessagingWithSecurityProfileMetadata = messageUtil.getMessagingWithSecurityProfileMetadata(sourceRequest);
 
         Ebms3Messaging ebms3Messaging = ebms3MessagingWithSecurityProfileMetadata.getEbms3Messaging();
@@ -251,13 +252,13 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
         MessageExchangeConfiguration exchangeConfig;
         try {
-            exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.RECEIVING, ProcessingType.PUSH); // FIXME: split and join with pull - EDELIVERY-4092
+            exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.RECEIVING, messageGroupEntity.getProcessingType());
             sourceRequest.setProperty(PModeConstants.PMODE_KEY_CONTEXT_PROPERTY, exchangeConfig.getPmodeKey());
         } catch (EbMS3Exception | SOAPException e) {
             throw new SplitAndJoinException("Error getting the pmodeKey for source message [" + userMessage.getMessageId() + "]", e);
         }
 
-        incomingSourceMessageHandler.processMessage(sourceRequest, ebms3MessagingWithSecurityProfileMetadata);
+        incomingSourceMessageHandler.processMessage(sourceRequest, ebms3MessagingWithSecurityProfileMetadata); // TODO: EDELIVERY-4092 pass processingType to the processMessage method
 
         final String sourceMessageId = userMessage.getMessageId();
         messageGroupService.setSourceMessageId(sourceMessageId, groupId);
@@ -368,10 +369,9 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
         return sourceMessageFile;
     }
 
-    protected SOAPMessage rejoinSourceMessage(String groupId, File sourceMessageFile) {
-        LOG.debug("Creating the SOAPMessage for group [{}] from file [{}] ", groupId, sourceMessageFile);
+    protected SOAPMessage rejoinSourceMessage(MessageGroupEntity messageGroupEntity, File sourceMessageFile) {
+        LOG.debug("Creating the SOAPMessage for group [{}] from file [{}] ", messageGroupEntity.getGroupId(), sourceMessageFile);
 
-        final MessageGroupEntity messageGroupEntity = messageGroupDao.findByGroupIdWithMessageHeader(groupId);
         final String contentType = createContentType(messageGroupEntity.getMessageHeaderEntity().getBoundary(), messageGroupEntity.getMessageHeaderEntity().getStart());
 
         return getUserMessage(sourceMessageFile, contentType);
@@ -517,13 +517,13 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
     protected boolean isSendGroupExpired(MessageGroupEntity messageGroupEntity) {
         final UserMessage sourceUserMessage = userMessageDao.findByGroupEntityId(messageGroupEntity.getEntityId());
-        return isGroupExpired(sourceUserMessage, messageGroupEntity.getGroupId());
+        return isGroupExpired(sourceUserMessage, messageGroupEntity.getGroupId(), messageGroupEntity.getProcessingType());
     }
 
-    protected boolean isGroupExpired(final UserMessage userMessage, String groupId) {
+    protected boolean isGroupExpired(final UserMessage userMessage, String groupId, final ProcessingType processingType) {
         LegConfiguration legConfiguration;
         try {
-            MessageExchangeConfiguration exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH); // FIXME: split and join with pull - EDELIVERY-4092
+            MessageExchangeConfiguration exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, processingType);
             legConfiguration = pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg());
         } catch (EbMS3Exception e) {
             throw new SplitAndJoinException("Error getting the pmodeKey", e);
@@ -570,7 +570,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
         fragments.sort(Comparator.comparing(UserMessage::getTimestamp));
         final UserMessage firstFragment = fragments.get(0);
-        return isGroupExpired(firstFragment, groupId);
+        return isGroupExpired(firstFragment, groupId, messageGroupEntity.getProcessingType());
     }
 
     @Transactional

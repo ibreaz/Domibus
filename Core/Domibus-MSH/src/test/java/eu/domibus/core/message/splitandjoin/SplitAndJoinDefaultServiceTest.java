@@ -221,6 +221,7 @@ public class SplitAndJoinDefaultServiceTest {
         Ebms3UserMessage ebms3UserMessage = mock(Ebms3UserMessage.class);
         UserMessage userMessage = mock(UserMessage.class);
         MessageExchangeConfiguration exchangeConfig = mock(MessageExchangeConfiguration.class);
+        MessageGroupEntity messageGroupEntity = mock(MessageGroupEntity.class);
         String sourceMessageId = "123";
         String sourceMessageFile = "invoice.pdf";
         String backendName = "mybackend";
@@ -228,7 +229,7 @@ public class SplitAndJoinDefaultServiceTest {
         String reversePModeKey = "reversemykey";
 
         SplitAndJoinDefaultService spyService = spy(splitAndJoinDefaultService);
-        doReturn(sourceRequest).when(spyService).rejoinSourceMessage(eq(sourceMessageId), any(File.class));
+        doReturn(sourceRequest).when(spyService).rejoinSourceMessage(any(MessageGroupEntity.class), any(File.class));
         when(messageUtil.getMessagingWithSecurityProfileMetadata(sourceRequest)).thenReturn(ebms3MessagingWithSecurityProfileMetadata);
         when(ebms3MessagingWithSecurityProfileMetadata.getEbms3Messaging()).thenReturn(ebms3Messaging);
         when(ebms3Messaging.getUserMessage()).thenReturn(ebms3UserMessage);
@@ -237,6 +238,8 @@ public class SplitAndJoinDefaultServiceTest {
         when(exchangeConfig.getPmodeKey()).thenReturn(pModeKey);
         when(userMessage.getMessageId()).thenReturn(sourceMessageId);
         when(exchangeConfig.getReversePmodeKey()).thenReturn(reversePModeKey);
+        when(messageGroupDao.findByGroupIdWithMessageHeader(sourceMessageId)).thenReturn(messageGroupEntity);
+        when(messageGroupEntity.getProcessingType()).thenReturn(ProcessingType.PUSH);
 
         spyService.rejoinSourceMessage(sourceMessageId, sourceMessageFile, backendName);
 
@@ -253,7 +256,6 @@ public class SplitAndJoinDefaultServiceTest {
         String contentType = "application/xml";
 
         SplitAndJoinDefaultService spyService = spy(splitAndJoinDefaultService);
-        when(messageGroupDao.findByGroupIdWithMessageHeader(sourceMessageId)).thenReturn(messageGroupEntity);
         MessageHeaderEntity messageHeaderEntity = new MessageHeaderEntity();
         messageHeaderEntity.setBoundary("boundary");
         messageHeaderEntity.setStart("start");
@@ -261,7 +263,7 @@ public class SplitAndJoinDefaultServiceTest {
         doReturn(contentType).when(spyService).createContentType(anyString(), anyString());
         doReturn(mock(SOAPMessage.class)).when(spyService).getUserMessage(sourceMessageFile, contentType);
 
-        spyService.rejoinSourceMessage(sourceMessageId, sourceMessageFile);
+        spyService.rejoinSourceMessage(messageGroupEntity, sourceMessageFile);
 
         verify(spyService).getUserMessage(sourceMessageFile, contentType);
     }
@@ -511,12 +513,13 @@ public class SplitAndJoinDefaultServiceTest {
         String groupId = "123";
         List<UserMessage> fragments = Collections.singletonList(userMessageFragment);
         when(group.getGroupId()).thenReturn(groupId);
+        when(group.getProcessingType()).thenReturn(PUSH);
         when(userMessageDao.findUserMessageByGroupId(groupId, MSHRole.RECEIVING)).thenReturn(fragments);
         SplitAndJoinDefaultService spyService = spy(splitAndJoinDefaultService);
-        doReturn(true).when(spyService).isGroupExpired(userMessageFragment, groupId);
+        doReturn(true).when(spyService).isGroupExpired(userMessageFragment, groupId, PUSH);
         final boolean groupExpired = spyService.isReceivedGroupExpired(group);
         Assertions.assertTrue(groupExpired);
-        verify(spyService).isGroupExpired(userMessageFragment, groupId);
+        verify(spyService).isGroupExpired(userMessageFragment, groupId, PUSH);
     }
 
     @Test
@@ -527,34 +530,13 @@ public class SplitAndJoinDefaultServiceTest {
         when(group.getEntityId()).thenReturn(ENTITY_ID);
         when(userMessageDao.findByGroupEntityId(ENTITY_ID)).thenReturn(sourceUserMessage);
         when(group.getGroupId()).thenReturn(sourceMessageId);
+        when(group.getProcessingType()).thenReturn(PUSH);
         SplitAndJoinDefaultService spyService = spy(splitAndJoinDefaultService);
-        doReturn(true).when(spyService).isGroupExpired(sourceUserMessage, sourceMessageId);
+        doReturn(true).when(spyService).isGroupExpired(sourceUserMessage, sourceMessageId, PUSH);
         final boolean groupExpired = spyService.isSendGroupExpired(group);
         Assertions.assertTrue(groupExpired);
-        verify(spyService).isGroupExpired(sourceUserMessage, sourceMessageId);
+        verify(spyService).isGroupExpired(sourceUserMessage, sourceMessageId, PUSH);
     }
-
-    // @Test
-    // void isGroupExpired() throws EbMS3Exception {
-    //     final long entityId = 123;
-    //     UserMessage userMessage = mock(UserMessage.class);
-    //     MessageExchangeConfiguration exchangeConfig = mock(MessageExchangeConfiguration.class);
-    //     LegConfiguration legConfiguration = mock(LegConfiguration.class);
-    //     UserMessageLog userMessageLog = mock(UserMessageLog.class);
-    //
-    //     when(userMessage.getEntityId()).thenReturn(entityId);
-    //     when(pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, ProcessingType.PUSH)).thenReturn(exchangeConfig);
-    //     when(exchangeConfig.getLeg()).thenReturn("leg");
-    //     when(pModeProvider.getLegConfigurationByName("leg")).thenReturn(legConfiguration);
-    //     // Mock nested call for getSplitting().getJoinInterval()
-    //     // LegConfiguration.Splitting splitting = mock(LegConfiguration.Splitting.class);
-    //     // when(legConfiguration.getSplitting()).thenReturn(splitting);
-    //     // when(splitting.getJoinInterval()).thenReturn(1);
-    //     when(userMessageLogDao.findByEntityId(entityId)).thenReturn(userMessageLog);
-    //
-    //     final boolean groupExpired = splitAndJoinDefaultService.isGroupExpired(userMessage, "anyGroupId");
-    //     Assertions.assertTrue(groupExpired);
-    // }
 
     @Test
     void messageFragmentSendFailed() {

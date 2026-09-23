@@ -494,13 +494,7 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
             return;
         }
 
-        List<UserMessageLogDto> userMessageLogsToDelete = new ArrayList<>(userMessageLogs);
-        List<Long> messageIds = userMessageLogsToDelete.stream()
-                .map(UserMessageLogDto::getEntityId)
-                .collect(toList());
-        Set<Long> sourceMessageIds = new HashSet<>(messageGroupDao.findSourceMessageIds(messageIds));
-        userMessageLogsToDelete.sort(Comparator.comparing(
-                userMessageLog -> sourceMessageIds.contains(userMessageLog.getEntityId())));
+        List<UserMessageLogDto> userMessageLogsToDelete = orderSplitAndJoinSourceMessagesLast(userMessageLogs);
 
         while (CollectionUtils.isNotEmpty(userMessageLogsToDelete)) {
             LOG.debug("messageIds size is [{}]", userMessageLogsToDelete.size());
@@ -514,6 +508,26 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
             LOG.debug("After removal messageIds size is [{}]", userMessageLogsToDelete.size());
             deletionService.deleteMessages(userMessageLogsBatch);
         }
+    }
+
+    private List<UserMessageLogDto> orderSplitAndJoinSourceMessagesLast(List<UserMessageLogDto> userMessageLogs) {
+        List<Long> messageIds = userMessageLogs.stream()
+                .map(UserMessageLogDto::getEntityId)
+                .collect(toList());
+        Set<Long> sourceMessageIds = new HashSet<>(messageGroupDao.findSourceMessageIds(messageIds));
+
+        List<UserMessageLogDto> orderedMessageLogs = new ArrayList<>(userMessageLogs.size());
+        List<UserMessageLogDto> sourceMessageLogs = new ArrayList<>();
+        for (UserMessageLogDto userMessageLog : userMessageLogs) {
+            if (sourceMessageIds.contains(userMessageLog.getEntityId())) {
+                sourceMessageLogs.add(userMessageLog);
+            } else {
+                orderedMessageLogs.add(userMessageLog);
+            }
+        }
+
+        orderedMessageLogs.addAll(sourceMessageLogs);
+        return orderedMessageLogs;
     }
 
 }

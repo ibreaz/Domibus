@@ -89,7 +89,7 @@ public class KeyStoreServiceDelegate implements KeyStoreExtService {
         }
 
         KeyStore source = loadSourceKeyStore(certificateFile, storeType, password, alias);
-        if (!certificateService.containsAlias(source, alias)) {
+        if (!certificateService.isKeyEntry(source, alias)) {
             throw new CryptoException("Entry [" + alias + "] is missing from the source keystore");
         }
 

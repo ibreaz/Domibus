@@ -84,11 +84,10 @@ public class IncomingPullReceiptHandler {
         this.domibusPropertyProvider = domibusPropertyProvider;
     }
 
-    public SOAPMessage handlePullRequestReceipt(SOAPMessage request, String messageId, final UserMessageLog userMessageLog) {
+    public SOAPMessage handlePullRequestReceipt(SOAPMessage request, String messageId, final UserMessageLog userMessageLog, final UserMessage userMessage) {
         ReliabilityChecker.CheckResult reliabilityCheckResult = ReliabilityChecker.CheckResult.PULL_FAILED;
         ResponseHandler.ResponseStatus isOk = null;
         LegConfiguration legConfiguration = null;
-        final UserMessage userMessage = userMessageDao.findByEntityId(userMessageLog.getEntityId()); // TODO: EDELIVERY-4092 move in handleIncomingReceipt
         if (userMessage == null) {
             LOG.error("[PULL_RECEIPT]:Message:[{}] received a pull acknowledgement but the user message is not found", messageId);
             return messageBuilder.getSoapMessage(EbMS3ExceptionBuilder.getInstance()

@@ -35,6 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.xml.soap.SOAPMessage;
 import jakarta.xml.ws.soap.SOAPFaultException;
+
 import java.util.List;
 
 import static eu.domibus.logging.DomibusMessageCode.BUS_MESSAGE_RECEIPT_RECEIVED_FAILED;
@@ -101,24 +102,33 @@ public class IncomingUserMessageReceiptHandler implements IncomingMessageHandler
     protected SOAPMessage handleIncomingReceipt(SOAPMessage request, String messageId) {
         final UserMessageLog userMessageLog = userMessageLogDao.findByMessageId(messageId, MSHRole.SENDING);
         if (userMessageLog == null) {
+            LOG.warn("Could not handle incoming receipt: UserMessageLog not found for messageId [{}]", messageId);
             throw new MessageNotFoundException(messageId);
         }
-        if(userMessageLog.getUserMessage() != null) {
-            UserMessageDefaultService.setMDCContext(userMessageLog.getUserMessage());
-        } else {
-            LOG.putMDC(DomibusLogger.MDC_MESSAGE_ID, messageId);
-            LOG.putMDC(DomibusLogger.MDC_MESSAGE_ENTITY_ID, String.valueOf(userMessageLog.getEntityId()));
+        final UserMessage userMessage = userMessageDao.findByEntityId(userMessageLog.getEntityId());
+        if (userMessage == null) {
+            LOG.warn("Could not handle incoming receipt: UserMessage not found for entityId [{}] with messageId [{}]", userMessageLog.getEntityId(), messageId);
+            throw new MessageNotFoundException(messageId);
         }
+        UserMessageDefaultService.setMDCContext(userMessage);
+
+        if (userMessage.isSourceMessage()) {
+            LOG.debug("Received a UserMessage receipt for a source message with ID [{}]", messageId);
+            return handleSourceUserMessageReceipt(request, messageId, userMessageLog, userMessage);
+        }
+
         if (userMessageLog.getProcessingType() == ProcessingType.PULL) {
-            return incomingPullReceiptHandler.handlePullRequestReceipt(request, messageId, userMessageLog);
-        } else if (userMessageLog.getProcessingType() == ProcessingType.PUSH) {
-            return handleSourceUserMessageReceipt(request, messageId, userMessageLog);
+            return incomingPullReceiptHandler.handlePullRequestReceipt(request, messageId, userMessageLog, userMessage);
         } else {
-            throw new MessageNotFoundException("Processing type not found for message with ID [" + messageId + "]");
+            // we received a receipt that is not a split-and-join receipt, nor a pull receipt, so we cannot handle it; we throw an exception so the sender of the receipt can retry sending it later
+            LOG.warn("Could not handle incoming receipt for message entity id [{}] with messageId [{}]: processing type is [{}], messageFragment flag is [{}], sourceMessage flag is [{}]",
+                    userMessage.getEntityId(), messageId, userMessageLog.getProcessingType(), userMessage.isMessageFragment(), userMessage.isSourceMessage());
+            // TODO: EDELIVERY-4092 maybe log more info from the incoming SOAP request here, to help with debugging
+            throw new MessageNotFoundException(messageId);
         }
     }
 
-    protected SOAPMessage handleSourceUserMessageReceipt(SOAPMessage request, String messageId, final UserMessageLog userMessageLog) {
+    protected SOAPMessage handleSourceUserMessageReceipt(SOAPMessage request, String messageId, final UserMessageLog userMessageLog, final UserMessage sentUserMessage) {
         if (MessageStatus.ACKNOWLEDGED == userMessageLog.getMessageStatus()) {
             LOG.error("Received a UserMessage receipt for an already acknowledged message with status [{}]", userMessageLog.getMessageStatus());
             return messageBuilder.getSoapMessage(EbMS3ExceptionBuilder.getInstance()
@@ -132,10 +142,7 @@ public class IncomingUserMessageReceiptHandler implements IncomingMessageHandler
         ReliabilityChecker.CheckResult reliabilityCheckResult = ReliabilityChecker.CheckResult.ABORT;
         ResponseResult responseResult = null;
         LegConfiguration legConfiguration = null;
-        UserMessage sentUserMessage = null;
         try {
-            sentUserMessage = userMessageDao.findByEntityId(userMessageLog.getEntityId()); // TODO: EDELIVERY-4092 move in handleIncomingReceipt
-            UserMessageDefaultService.setMDCContext(sentUserMessage);
             legConfiguration = pModeProvider.getLegConfiguration(sentUserMessage, MSHRole.SENDING, userMessageLog.getProcessingType());
             LOG.debug("Found leg [{}]", legConfiguration.getName());
 

@@ -4,6 +4,7 @@ import eu.domibus.api.model.*;
 import eu.domibus.api.payload.PartInfoService;
 import eu.domibus.common.JPAConstants;
 import eu.domibus.core.error.ErrorLogService;
+import eu.domibus.core.message.MessageFragmentDao;
 import eu.domibus.core.message.ReceiptDao;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageLogDefaultService;
@@ -13,6 +14,7 @@ import eu.domibus.core.message.nonrepudiation.SignalMessageRawEnvelopeDao;
 import eu.domibus.core.message.nonrepudiation.UserMessageRawEnvelopeDao;
 import eu.domibus.core.message.signal.SignalMessageDao;
 import eu.domibus.core.message.signal.SignalMessageLogDao;
+import eu.domibus.core.message.splitandjoin.MessageGroupDao;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -26,8 +28,11 @@ import org.springframework.transaction.annotation.Transactional;
 import javax.persistence.EntityManager;
 import javax.persistence.PersistenceContext;
 import java.sql.Timestamp;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import static eu.domibus.common.MessageDeleteScope.METADATA_AND_PAYLOAD;
@@ -80,6 +85,12 @@ public class UserMessageDeletionService {
     @Autowired
     ReceiptDao receiptDao;
 
+    @Autowired
+    MessageFragmentDao messageFragmentDao;
+
+    @Autowired
+    MessageGroupDao messageGroupDao;
+
 
     @PersistenceContext(unitName = JPAConstants.PERSISTENCE_UNIT_NAME)
     protected EntityManager em;
@@ -89,8 +100,10 @@ public class UserMessageDeletionService {
         em.unwrap(Session.class)
                 .setJdbcBatchSize(BATCH_SIZE);
 
+        List<UserMessageLogDto> userMessageLogsIncludingFragments = includeSplitAndJoinFragments(userMessageLogs);
+
         try {
-            userMessageLogs.forEach(userMessageLogDto -> {
+            userMessageLogsIncludingFragments.forEach(userMessageLogDto -> {
                 LOG.putMDC(DomibusLogger.MDC_MESSAGE_ID, userMessageLogDto.getMessageId());
                 LOG.putMDC(DomibusLogger.MDC_MESSAGE_ENTITY_ID, String.valueOf(userMessageLogDto.getEntityId()));
 
@@ -111,7 +124,7 @@ public class UserMessageDeletionService {
             clearMDCForMessage();
         }
 
-        List<UserMessageDeletionDto> userMessageDeletionDtos = deleteMessagesWithIDs(userMessageLogs);
+        List<UserMessageDeletionDto> userMessageDeletionDtos = doDeleteMessagesWithIDs(userMessageLogsIncludingFragments);
 
         backendNotificationService.notifyMessageBatchDeleted(userMessageDeletionDtos);
         em.flush();
@@ -119,6 +132,10 @@ public class UserMessageDeletionService {
 
     @Transactional
     public List<UserMessageDeletionDto> deleteMessagesWithIDs(List<UserMessageLogDto> userMessageLogs) {
+        return doDeleteMessagesWithIDs(includeSplitAndJoinFragments(userMessageLogs));
+    }
+
+    private List<UserMessageDeletionDto> doDeleteMessagesWithIDs(List<UserMessageLogDto> userMessageLogs) {
         List<Long> ids = userMessageLogs
                 .stream()
                 .map(UserMessageLogDto::getEntityId)
@@ -158,6 +175,20 @@ public class UserMessageDeletionService {
         deleteResult = messageAcknowledgementDao.deleteMessageAcknowledgementsByMessageIds(ids);
         logDeleted("Deleted [{}] deleteMessageAcknowledgementsByMessageIds.", deleteResult);
 
+        List<Long> groupIds = messageGroupDao.findGroupIdsBySourceMessageIds(ids);
+        if (CollectionUtils.isNotEmpty(groupIds)) {
+            deleteResult = messageFragmentDao.deleteFragmentsByGroupIds(groupIds);
+            logDeleted("Deleted [{}] messageFragments by group ids.", deleteResult);
+        }
+        deleteResult = messageFragmentDao.deleteFragments(ids);
+        logDeleted("Deleted [{}] messageFragments by message ids.", deleteResult);
+        if (CollectionUtils.isNotEmpty(groupIds)) {
+            deleteResult = messageGroupDao.deleteGroups(groupIds);
+            logDeleted("Deleted [{}] messageGroups.", deleteResult);
+            deleteResult = messageGroupDao.deleteHeaders(groupIds);
+            logDeleted("Deleted [{}] messageHeaders.", deleteResult);
+        }
+
         deleteResult = userMessageDao.deleteMessages(ids);
         logDeleted("Deleted [{}] userMessages.", deleteResult);
 
@@ -171,6 +202,30 @@ public class UserMessageDeletionService {
                     return new UserMessageDeletionDto(dto, ONLY_METADATA);
                 })
                 .collect(toList());
+    }
+
+    private List<UserMessageLogDto> includeSplitAndJoinFragments(List<UserMessageLogDto> userMessageLogs) {
+        if (CollectionUtils.isEmpty(userMessageLogs)) {
+            LOG.debug("No SplitAndJoin fragments to include: userMessageLogs is empty");
+            return Collections.emptyList();
+        }
+
+        List<Long> messageIds = userMessageLogs.stream()
+                .map(UserMessageLogDto::getEntityId)
+                .collect(toList());
+        List<UserMessageLogDto> fragmentLogs = messageFragmentDao.findUserMessageLogsBySourceMessageIds(messageIds);
+        if (CollectionUtils.isEmpty(fragmentLogs)) {
+            LOG.debug("No SplitAndJoin fragments found for [{}] selected messages", messageIds.size());
+            return userMessageLogs;
+        }
+
+        Map<Long, UserMessageLogDto> messagesById = new LinkedHashMap<>();
+        userMessageLogs.forEach(message -> messagesById.put(message.getEntityId(), message));
+        fragmentLogs.forEach(message -> messagesById.putIfAbsent(message.getEntityId(), message));
+
+        LOG.debug("Expanded [{}] selected messages to [{}] messages with SplitAndJoin fragments",
+                userMessageLogs.size(), messagesById.size());
+        return new ArrayList<>(messagesById.values());
     }
 
     private void logDeleted(String message, int deletedNr) {

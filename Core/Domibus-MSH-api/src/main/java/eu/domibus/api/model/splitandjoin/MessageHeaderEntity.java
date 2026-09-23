@@ -5,6 +5,8 @@ import org.apache.commons.lang3.builder.ToStringBuilder;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.NamedQueries;
+import jakarta.persistence.NamedQuery;
 import jakarta.persistence.Table;
 
 /**
@@ -15,6 +17,9 @@ import jakarta.persistence.Table;
  */
 @Entity
 @Table(name = "TB_SJ_MESSAGE_HEADER")
+@NamedQueries({
+        @NamedQuery(name = "MessageHeaderEntity.deleteByGroupIds", query = "delete from MessageHeaderEntity mh where mh.entityId in :GROUP_IDS")
+})
 public class MessageHeaderEntity extends AbstractBaseEntity {
 
     @Column(name = "BOUNDARY")

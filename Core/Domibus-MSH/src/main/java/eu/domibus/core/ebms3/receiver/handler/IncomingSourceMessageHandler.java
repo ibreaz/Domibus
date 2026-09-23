@@ -7,7 +7,7 @@ import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.common.ErrorCode;
-import eu.domibus.common.model.configuration.LegConfiguration;
+import eu.domibus.core.crypto.SecurityProfileHelper;
 import eu.domibus.core.ebms3.EbMS3Exception;
 import eu.domibus.core.ebms3.EbMS3ExceptionBuilder;
 import eu.domibus.core.message.MessageExchangeConfiguration;
@@ -42,10 +42,14 @@ public class IncomingSourceMessageHandler extends AbstractIncomingMessageHandler
 
     protected final UserMessagePayloadService userMessagePayloadService;
 
+    protected final SecurityProfileHelper securityProfileHelper;
+
     public IncomingSourceMessageHandler(DomibusPayloadManagerSpiProviderImpl domibusPayloadManagerSpiProvider,
-                                        UserMessagePayloadService userMessagePayloadService) {
+                                        UserMessagePayloadService userMessagePayloadService,
+                                        SecurityProfileHelper securityProfileHelper) {
         this.domibusPayloadManagerSpiProvider = domibusPayloadManagerSpiProvider;
         this.userMessagePayloadService = userMessagePayloadService;
+        this.securityProfileHelper = securityProfileHelper;
     }
 
     @Override
@@ -68,6 +72,9 @@ public class IncomingSourceMessageHandler extends AbstractIncomingMessageHandler
         List<PartInfo> partInfoList = userMessagePayloadService.handlePayloads(request, ebms3Messaging, null);
         UserMessage userMessage = ebms3Converter.convertFromEbms3(ebms3Messaging.getUserMessage());
         UserMessageDefaultService.setMDCContext(userMessage);
-        return userMessageHandlerService.handleNewSourceUserMessage(exchangeConfig, processingType, request, userMessage, partInfoList);
+
+        //a legacy configuration means security profiles are not used, so no security profile is recorded
+        final String securityProfileForLog = securityProfileHelper.areSecurityProfilesDisabled() ? null : (securityProfile != null ? securityProfile.getCode() : null);
+        return userMessageHandlerService.handleNewSourceUserMessage(exchangeConfig, processingType, request, userMessage, partInfoList, securityProfileForLog);
     }
 }

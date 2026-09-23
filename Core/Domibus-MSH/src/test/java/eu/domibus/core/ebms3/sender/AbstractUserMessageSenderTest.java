@@ -8,6 +8,7 @@ import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.pmode.PModeService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.ChainCertificateInvalidException;
+import eu.domibus.api.security.SecurityProfile;
 import eu.domibus.api.security.SecurityProfileConfiguration;
 import eu.domibus.common.ErrorCode;
 import eu.domibus.common.model.configuration.LegConfiguration;
@@ -173,6 +174,7 @@ public class AbstractUserMessageSenderTest {
         when(receiverParty.getName()).thenReturn(receiverName);
         when(legConfiguration.getSecurity()).thenReturn(security);
         when(securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(null)).thenReturn(securityProfileConfiguration);
+        when(securityProfileConfiguration.getSecurityProfile()).thenReturn(new SecurityProfile(SecurityProfile.RSA, "RSA", 1));
         doThrow(chainCertificateInvalidException).when(messageExchangeService).verifyReceiverCertificate(securityProfileConfiguration, legConfiguration, receiverName);
 
         //tested method
@@ -243,6 +245,8 @@ public class AbstractUserMessageSenderTest {
         when(pModeProvider.getPartyByName("red_gw")).thenReturn(receiverParty);
         when(receiverParty.getName()).thenReturn(receiverName);
         when(senderParty.getName()).thenReturn(senderName);
+        when(securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(null)).thenReturn(securityProfileConfiguration);
+        when(securityProfileConfiguration.getSecurityProfile()).thenReturn(new SecurityProfile(SecurityProfile.RSA, "RSA", 1));
         doReturn(soapMessage).when(spySender).createSOAPMessage(userMessage, legConfiguration);
         when(userMessageSoapEnvelopeSpiDelegate.beforeSigningAndEncryption(soapMessage)).thenReturn(soapMessage);
         when(userMessageServiceHelper.getFinalRecipientValue(userMessage)).thenReturn(finalRecipient);

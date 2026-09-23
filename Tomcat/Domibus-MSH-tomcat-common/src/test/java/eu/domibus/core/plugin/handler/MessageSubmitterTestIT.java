@@ -162,7 +162,8 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
         uploadPMode();
         final String messageId = messageSubmitter.submitMessage(submission, BackendConnectorMock.BACKEND_CONNECTOR_NAME).getAs4MessageId();
 
-        assertUserMessageAndUserMessageLogAfterSubmission(messageId, submission, DOMIBUS_BLUE, DOMIBUS_RED, "rsa");
+        //legacy configuration (no explicit Security Profile on the leg/party): no security profile is recorded
+        assertUserMessageAndUserMessageLogAfterSubmission(messageId, submission, DOMIBUS_BLUE, DOMIBUS_RED, null);
 
         itTestsService.resetBackJmsManager(savedJmsManagerField);
         itTestsService.deleteAllMessages(messageId);
@@ -175,7 +176,8 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
         toReplace.put("profile=\"rsa\"", "");
         uploadPMode(null, "dataset/pmode/PModeTemplate.xml", toReplace);
 
-        sendMessageAndAssertSendSuccess(null);
+        //security profiles are active; the leg omits the profile so it defaults to the (non-legacy) RSA profile
+        sendMessageAndAssertSendSuccess("rsa");
     }
 
     @Test
@@ -289,7 +291,8 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
 
         final String messageId = messageSubmitter.submitMessage(submission, BackendConnectorMock.BACKEND_CONNECTOR_NAME).getAs4MessageId();
 
-        assertUserMessageAndUserMessageLogAfterSubmission(messageId, submission, DOMIBUS_BLUE, DOMIBUS_RED, "rsa");
+        //legacy configuration (no explicit Security Profile on the leg/party): no security profile is recorded
+        assertUserMessageAndUserMessageLogAfterSubmission(messageId, submission, DOMIBUS_BLUE, DOMIBUS_RED, null);
 
         itTestsService.resetBackJmsManager(savedJmsManagerField);
         itTestsService.deleteAllMessages(messageId);
@@ -417,7 +420,8 @@ class MessageSubmitterTestIT extends AbstractTomcatTestIT {
         //check an entry was added in the lookup table by the dynamic discovery mechanism
         dynamicDiscoveryAssertionUtil.verifyThatDynamicDiscoveryLookupWasAddedInTheDatabase(1, finalRecipient, expectedDiscoveredPartyName);
 
-        assertUserMessageAndUserMessageLogAfterSubmission(messageId, submission, "blue_gw", expectedDiscoveredPartyName, "rsa");
+        //legacy configuration (no explicit Security Profile on the leg/party): no security profile is recorded
+        assertUserMessageAndUserMessageLogAfterSubmission(messageId, submission, "blue_gw", expectedDiscoveredPartyName, null);
 
         domibusPropertyProvider.setProperty(DOMAIN, DOMIBUS_DYNAMICDISCOVERY_USE_DYNAMIC_DISCOVERY, "false");
         domibusPropertyProvider.setProperty(DOMAIN, DOMIBUS_PARTYINFO_ROLES_VALIDATION_ENABLED, "true");

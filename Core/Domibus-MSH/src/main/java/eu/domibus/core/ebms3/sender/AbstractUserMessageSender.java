@@ -172,10 +172,12 @@ public abstract class AbstractUserMessageSender implements MessageSender {
                 //get the security profile configured in the receiver party or in the leg configuration
                 final String configuredSecurityProfile = getSecurityProfile(legConfiguration, receiverParty);
 
-                //set the security profile in the user message log to be saved in the database
-                userMessageLog.setSecurityProfile(configuredSecurityProfile);
                 securityProfileConfiguration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(configuredSecurityProfile);
                 Validate.notNull(securityProfileConfiguration, "Security Profile configuration was not found for security profile: " + configuredSecurityProfile);
+
+                //set the resolved security profile in the user message log to be saved in the database;
+                //a legacy configuration means security profiles are not used, so no security profile is recorded
+                userMessageLog.setSecurityProfile(securityProfileConfiguration.isLegacyConfiguration() ? null : securityProfileConfiguration.getSecurityProfile().getCode());
             } catch (final SecurityProfileException | NullPointerException e) {
                 throw EbMS3ExceptionBuilder.getInstance()
                         .ebMS3ErrorCode(ErrorCode.EbMS3ErrorCode.EBMS_0010)

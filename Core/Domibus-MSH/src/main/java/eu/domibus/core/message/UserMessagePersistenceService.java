@@ -56,7 +56,8 @@ public class UserMessagePersistenceService {
     @Transactional
     public void saveIncomingMessage(LegConfiguration legConfiguration, UserMessage userMessage, ProcessingType processingType,
                                     List<PartInfo> partInfoList, NotificationStatus notificationStatus, String backendName,
-                                    UserMessageRaw userMessageRaw, SignalMessageResult signalMessageResult, Runnable notifyBackend) {
+                                    UserMessageRaw userMessageRaw, SignalMessageResult signalMessageResult, Runnable notifyBackend,
+                                    String securityProfile) {
         messagingService.saveUserMessageAndPayloads(userMessage, partInfoList, MSHRole.RECEIVING);
         LOG.putMDC(DomibusLogger.MDC_MESSAGE_ENTITY_ID, String.valueOf(userMessage.getEntityId()));
 
@@ -69,7 +70,9 @@ public class UserMessagePersistenceService {
                 processingType,
                 0,
                 backendName,
-                null);//DynamicDiscoveryValueSource is null for incoming messages
+                null,//autoSendIfComplete is null for incoming messages
+                null,//DynamicDiscoveryValueSource is null for incoming messages
+                securityProfile);
         userMessageRaw.setUserMessage(userMessage);
         rawEnvelopeLogDao.create(userMessageRaw);
 

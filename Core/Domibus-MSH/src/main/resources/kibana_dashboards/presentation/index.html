@@ -1,0 +1,1133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Domibus OpenTelemetry PoC</title>
+<meta name="description" content="Preliminary presentation of the OpenTelemetry proof of concept for the Domibus Access Point (TAPAS).">
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --slide-bg: #ffffff;
+    --ink: #1b2430;
+    --muted: #5b6673;
+    --line: #d9dee5;
+    --accent: #004494;
+    --accent-soft: #e3ecf8;
+    --accent-2: #0b7a75;
+    --accent-2-soft: #dff2f0;
+    --warn: #b7560b;
+    --warn-soft: #fbeadb;
+    --ok: #2e7d32;
+    --ok-soft: #e4f2e5;
+    --code-bg: #f0f2f5;
+    --shadow: 0 10px 30px rgba(20, 30, 50, 0.12);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #10151c;
+      --slide-bg: #1a212b;
+      --ink: #e8edf3;
+      --muted: #a3adb9;
+      --line: #313b48;
+      --accent: #7fb0ff;
+      --accent-soft: #22304a;
+      --accent-2: #5ed3cc;
+      --accent-2-soft: #1d3a39;
+      --warn: #f2a457;
+      --warn-soft: #3d2a17;
+      --ok: #7ed184;
+      --ok-soft: #1f3a21;
+      --code-bg: #10151c;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #10151c;
+    --slide-bg: #1a212b;
+    --ink: #e8edf3;
+    --muted: #a3adb9;
+    --line: #313b48;
+    --accent: #7fb0ff;
+    --accent-soft: #22304a;
+    --accent-2: #5ed3cc;
+    --accent-2-soft: #1d3a39;
+    --warn: #f2a457;
+    --warn-soft: #3d2a17;
+    --ok: #7ed184;
+    --ok-soft: #1f3a21;
+    --code-bg: #10151c;
+    --shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    font-size: 24px;
+    line-height: 1.4;
+    overflow: hidden;
+  }
+
+  #stage {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #deck {
+    width: 1280px;
+    height: 720px;
+    position: relative;
+    transform-origin: center center;
+  }
+  .slide {
+    position: absolute;
+    inset: 0;
+    background: var(--slide-bg);
+    box-shadow: var(--shadow);
+    border-radius: 6px;
+    padding: 56px 72px 64px 72px;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .slide.active { display: flex; }
+
+  .slide h1 { font-size: 54px; line-height: 1.15; margin: 0 0 18px 0; color: var(--accent); }
+  .slide h2 { font-size: 40px; line-height: 1.2; margin: 0 0 22px 0; color: var(--accent); }
+  .slide h3 { font-size: 28px; margin: 0 0 10px 0; }
+  .slide p { margin: 0 0 12px 0; }
+  .slide ul { margin: 0; padding-left: 28px; }
+  .slide li { margin-bottom: 8px; }
+  .slide li li { font-size: 0.9em; margin-top: 4px; }
+  .kicker {
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-size: 16px;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+  .muted { color: var(--muted); }
+  .small { font-size: 19px; }
+  .tiny { font-size: 16px; }
+  code, pre {
+    font-family: "Consolas", "DejaVu Sans Mono", "Menlo", monospace;
+    background: var(--code-bg);
+    border-radius: 4px;
+  }
+  code { padding: 1px 6px; font-size: 0.9em; }
+  pre { padding: 14px 18px; font-size: 17px; line-height: 1.35; margin: 0; overflow: hidden; }
+
+  .cols { display: flex; gap: 36px; flex: 1; min-height: 0; }
+  .cols > * { flex: 1; min-width: 0; }
+  .cols.w-2-1 > :first-child { flex: 2; }
+  .cols.w-1-2 > :last-child { flex: 2; }
+
+  .card {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 18px 22px;
+    background: var(--slide-bg);
+  }
+  .card h3 { color: var(--accent); }
+  .card.soft { background: var(--accent-soft); border-color: transparent; }
+  .card.teal { background: var(--accent-2-soft); border-color: transparent; }
+  .card.warn { background: var(--warn-soft); border-color: transparent; }
+  .card.ok { background: var(--ok-soft); border-color: transparent; }
+
+  .badge {
+    display: inline-block;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 2px 10px;
+    border-radius: 999px;
+    vertical-align: middle;
+    margin-left: 8px;
+    letter-spacing: 0.03em;
+  }
+  .badge.ok { background: var(--ok-soft); color: var(--ok); }
+  .badge.warn { background: var(--warn-soft); color: var(--warn); }
+  .badge.info { background: var(--accent-soft); color: var(--accent); }
+
+  table.t {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 20px;
+  }
+  table.t th, table.t td {
+    border-bottom: 1px solid var(--line);
+    padding: 9px 12px;
+    text-align: left;
+    vertical-align: top;
+  }
+  table.t th { color: var(--accent); font-weight: 600; background: var(--accent-soft); }
+  table.t.compact { font-size: 18px; }
+  table.t.compact th, table.t.compact td { padding: 6px 10px; }
+
+  .section {
+    justify-content: center;
+    background: linear-gradient(135deg, var(--accent) 0%, #0b2c5c 100%);
+  }
+  .section h1, .section .kicker, .section p { color: #fff; }
+  .section .kicker { color: #bcd0f0; }
+  .section p { font-size: 28px; max-width: 900px; }
+
+  .title { justify-content: center; }
+  .title h1 { font-size: 60px; max-width: 1000px; }
+  .title .sub { font-size: 28px; color: var(--muted); max-width: 900px; }
+
+  .foot {
+    position: absolute;
+    left: 72px; right: 72px; bottom: 22px;
+    display: flex; justify-content: space-between;
+    font-size: 14px; color: var(--muted);
+  }
+  .section .foot, .title .foot { color: #bcd0f0; }
+  .title .foot { color: var(--muted); }
+
+  .steps { counter-reset: s; list-style: none; padding: 0; }
+  .steps li {
+    counter-increment: s;
+    position: relative;
+    padding-left: 52px;
+    margin-bottom: 12px;
+  }
+  .steps li::before {
+    content: counter(s);
+    position: absolute; left: 0; top: 0;
+    width: 36px; height: 36px; border-radius: 50%;
+    background: var(--accent); color: #fff;
+    font-weight: 700; font-size: 19px;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .pipeline { display: flex; align-items: stretch; gap: 10px; margin-top: 8px; }
+  .pipeline .node {
+    flex: 1;
+    border: 2px solid var(--accent);
+    border-radius: 8px;
+    padding: 12px 14px;
+    text-align: center;
+    font-size: 19px;
+  }
+  .pipeline .node b { display: block; color: var(--accent); font-size: 21px; }
+  .pipeline .node .tiny { display: block; color: var(--muted); }
+  .pipeline .arrow {
+    align-self: center;
+    font-size: 30px; font-weight: 700; color: var(--accent-2);
+  }
+  .pipeline .group { flex: 1.4; display: flex; flex-direction: column; gap: 8px; }
+
+  .checklist { list-style: none; padding: 0; font-size: 26px; }
+  .checklist li { padding: 10px 0; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .checklist li span:first-child { flex: 1; }
+
+  .shot { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  .shot img {
+    max-width: 100%; max-height: 100%;
+    border: 1px solid var(--line); border-radius: 4px;
+    object-fit: contain;
+  }
+
+  pre.ascii {
+    font-size: 12.5px;
+    line-height: 1.12;
+    padding: 8px 10px;
+    background: var(--code-bg);
+    white-space: pre;
+    align-self: flex-start;
+    flex: 0 0 auto;
+    max-width: none;
+  }
+
+  svg text { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; fill: var(--ink); }
+  svg .lane { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; }
+  svg .lane-t { fill: var(--accent); font-weight: 700; font-size: 20px; }
+  svg .life { stroke: var(--muted); stroke-width: 2; stroke-dasharray: 6 5; }
+  svg .msg { stroke: var(--accent-2); stroke-width: 3; fill: none; marker-end: url(#ah); }
+  svg .lbl { font-size: 17px; }
+  svg .stage { font-size: 16px; fill: var(--warn); font-weight: 600; }
+  svg .stage-box { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.5; rx: 4; }
+
+  .notes { display: none; }
+  body.show-notes .notes {
+    display: block;
+    position: absolute; left: 72px; right: 72px; bottom: 48px;
+    background: var(--warn-soft); color: var(--ink);
+    border-left: 5px solid var(--warn);
+    padding: 12px 16px; font-size: 17px; line-height: 1.35;
+    border-radius: 4px;
+    z-index: 5;
+  }
+
+  #hud {
+    position: fixed; right: 14px; bottom: 10px;
+    font-size: 13px; color: var(--muted);
+    font-family: "Consolas", "DejaVu Sans Mono", monospace;
+    user-select: none;
+  }
+  #help {
+    position: fixed; left: 14px; bottom: 10px;
+    font-size: 13px; color: var(--muted);
+    user-select: none;
+  }
+
+  @media print {
+    body { overflow: visible; background: #fff; }
+    #stage { position: static; display: block; }
+    #deck { width: auto; height: auto; transform: none !important; }
+    .slide { display: flex; position: relative; width: 1280px; height: 720px; page-break-after: always; box-shadow: none; margin: 0 auto; border-radius: 0; }
+    #hud, #help { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="stage"><div id="deck">
+
+<!-- 1 ============================================================ -->
+<section class="slide title">
+  <div class="kicker">DG TAXUD - DIGIT / eDelivery - MoU 2025-2026</div>
+  <h1>Enhancing Observability in the Domibus Access Point with OpenTelemetry</h1>
+  <p class="sub">Proof of concept - preliminary presentation of the results</p>
+  <p class="sub small">Live demo on the ELK stack: Domibus + STI mock -> OpenTelemetry collector -> Elasticsearch -> Kibana</p>
+  <div class="foot"><span>eDelivery - TAPAS</span><span>September 2026</span></div>
+</section>
+
+<!-- 2 ============================================================ -->
+<section class="slide">
+  <div class="kicker">Why we are here</div>
+  <h2>The MoU activity and the four objectives of the PoC</h2>
+  <div class="card soft" style="margin-bottom: 22px;">
+    <p style="margin:0; font-style: italic;">"Investigate adding support for OpenTelemetry in a proof of concept for the existing Domibus metrics, with the primary objective to investigate the impact on performance and explore the categories of telemetry that can be exploited."</p>
+  </div>
+  <ul class="checklist">
+    <li><span><b>1.</b> Visualize an end-to-end message flow in Kibana, for incoming and outgoing user messages</span><span class="badge ok">answered - live demo</span></li>
+    <li><span><b>2.</b> Measure the impact of OpenTelemetry on message exchange performance</span><span class="badge warn">plan ready - measurements pending</span></li>
+    <li><span><b>3.</b> Evaluate and document the categories of telemetry that can be exploited</span><span class="badge ok">answered</span></li>
+    <li><span><b>4.</b> Validate feasibility and value before deciding to replace Dropwizard metrics</span><span class="badge ok">answered</span></li>
+  </ul>
+  <p class="muted small" style="margin-top: 18px;">This is a preliminary presentation: three objectives are answered today, the performance measurements will follow.</p>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objectives</span></div>
+  <aside class="notes">Quote the MoU activity, then walk the checklist. Be explicit that objective 2 is not done and that the recommendation at the end is conditional on it.</aside>
+</section>
+
+<!-- 3 ============================================================ -->
+<section class="slide">
+  <div class="kicker">Agenda</div>
+  <h2>How the session is organised</h2>
+  <div class="cols">
+    <ol class="steps" style="flex: 1.3;">
+      <li>What Domibus has today: Dropwizard metrics</li>
+      <li>What was built for the PoC: flow, instrumentation, pipeline</li>
+      <li><b>Objective 1</b> - live demo of the Kibana dashboard</li>
+      <li><b>Objective 3</b> - the categories of telemetry: traces, metrics, logs, business context</li>
+      <li><b>Objective 4</b> - feasibility and value of replacing Dropwizard</li>
+      <li><b>Objective 2</b> - performance impact: status and measurement plan</li>
+      <li>Recommendation, next steps, open points</li>
+    </ol>
+  </div>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Agenda</span></div>
+</section>
+
+<!-- 4 ============================================================ -->
+<section class="slide">
+  <div class="kicker">Starting point</div>
+  <h2>What Domibus has today: Dropwizard metrics</h2>
+  <div class="cols">
+    <div class="small">
+      <h3>What administrators get</h3>
+      <ul>
+        <li>JVM figures: memory, garbage collection, thread counts by state</li>
+        <li>Number of messages in the JMS queues, refreshed periodically</li>
+        <li>Timers and counters on marked operations: executions, average duration, p95 / p99</li>
+        <li>Read on the <code>/domibus/metrics</code> page as JSON, via JMX (not used in production) or as a periodic dump in <code>statistic.log</code></li>
+      </ul>
+    </div>
+    <div class="card warn small">
+      <h3>The limitations</h3>
+      <ul>
+        <li><b>Aggregates per operation, one flat namespace.</b> No domain, party or message id behind any figure.</li>
+        <li><b>No history.</b> Values run since JVM start; a time series needs a reporter plus a parser.</li>
+      </ul>
+      <p style="margin: 10px 0 6px 0;"><b>Example</b>: deliverMessage (64 ms) is called from inside notifyMessageReceived (1.71 s), so about 1.6 s are spent between entering notifyMessageReceived and calling the plugin. Where did 1.6 s go? Dropwizard cannot say; a trace can.</p>
+<pre style="font-size: 16px; line-height: 1.35;">
+  "...notifyMessageReceived.timer":
+      { "mean": 1.712, ... },
+  "...JMSPluginImpl.deliverMessage.timer":
+      { "mean": 0.064, ... }
+</pre>
+    </div>
+  </div>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Starting point</span></div>
+  <aside class="notes">Source: Administration Guide, Domibus statistics section, and a metrics.json snapshot taken during the demo (10 sent, 2 received). The example: . We know from the code it is the Thread.sleep controlled by domibus.message.notify.receive.min/max.delay, set to 1500-3000 for the demo (the two measured values, 1.53 s and 1.91 s, fall in that range). An administrator looking at the metrics page cannot find this out: two keys in a flat JSON, no link between them, no link to a message, nothing showing whether the gap was a sleep, a lock or a query. In a trace, deliverMessage is a child span under notifyMessageReceived on the same time axis: the 1.6 s is a visible gap, for one concrete message id, and the log lines of that interval ("Sleeping for 1534 milliseconds...") are one click away. The point is not a coverage gap (a timer on the sleep could be added), it is that flat aggregates lose the parent-child relation and the link to the message - the first bullet on the slide.</aside>
+</section>
+
+<!-- 5 ============================================================ -->
+<section class="slide section">
+  <div class="kicker">The PoC setup</div>
+  <h1>What was built</h1>
+  <p>The message flow, the two sources of telemetry, and the pipeline from Domibus to the Kibana dashboard.</p>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>PoC setup</span></div>
+</section>
+
+<!-- 6 ============================================================ -->
+<section class="slide" style="padding-top: 40px;">
+  <div class="kicker">PoC setup - the flow</div>
+  <h2 style="margin-bottom: 10px;">One exchange: C2 -> Domibus -> STI -> Domibus -> C2</h2>
+  <div class="cols w-2-1" style="gap: 24px;">
+    <pre class="ascii" style="flex: 0 0 auto;" aria-label="Message flow between Corner 2, Corner 3 (Domibus) and STI, as shown in the dashboard description panel">   +-----------+                  +----------------------+                  +-----------+
+   | Corner 2  |                  |  Corner 3 (Domibus)  |                  |    STI    |
+   +-----------+                  +----------------------+                  +-----------+
+         |                                   |                                    |
+         |  (A) user message                 |                                    |
+         | --------------------------------&gt; |                                    |
+         |                                   | Incoming Latency                   |
+         |                                   |  = "Incoming User Message"         |
+         |                                   |  (arrival -&gt; hand-off to STI)      |
+         |                                   |                                    |
+         |                                   | (B) user message on the out-queue  |
+         |                                   | ---------------------------------&gt; |
+         |                                   |                                    | t_sti
+         |                                   |                                    |  (off out-queue -&gt;
+         |                                   |  (C1) sti user message 1           |   last reply on
+         |                                   | &lt;--------------------------------- |   in-queue)
+         |                                   |                                    |
+         |                                   |  (C2) sti user message 2           |
+         |                                   | &lt;--------------------------------- |
+         |                                   |                                    |
+         |                                   | per STI user message (1 and 2):    |
+         |                                   |  t_out_dom_1 (Receive)             |
+         |                                   |   = "Receiving"                    |
+         |                                   |   (in-queue -&gt; internal dispatch q)|
+         |                                   |  t_out_dom_2 (Queue)               |
+         |                                   |   (waiting on internal dispatch q) |
+         |                                   |  t_out_dom_3 (Dispatch)            |
+         |                                   |   = "Sending"                      |
+         |                                   |                                    |
+         |  (D1) sti user message 1          |                                    |
+         | &lt;-------------------------------- |                                    |
+         |                                   |                                    |
+         |  (D2) sti user message 2          |                                    |
+         | &lt;-------------------------------- |                                    |
+         |                                   |                                    |
+         v                                   v                                    v
+                                          time</pre>
+    <div style="display: flex; flex-direction: column; align-self: stretch; min-height: 0;">
+      <div class="card soft" style="flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 14px 18px;">
+        <h3 style="font-size: 24px; margin-bottom: 4px;">Stages measured</h3>
+        <ul style="flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.25;">
+          <li class="grp">C2 message row (inbound half):</li>
+          <li><b>Incoming latency</b> - the time from the message's arrival until Domibus handed it off towards STI</li>
+          <li><b>t_sti</b> - how long STI took to process it</li>
+          <li class="grp">Each STI reply row (its own journey back through Domibus):</li>
+          <li><b>t_out_dom_1 (Receive)</b> - the time to receive the reply and place it on the internal queue for dispatch</li>
+          <li><b>t_out_dom_2 (Queue)</b> - the time it sat on that queue before being picked up</li>
+          <li><b>t_out_dom_3 (Dispatch)</b> - the duration of the outgoing send itself</li>
+          <li><b>Outgoing Latency</b> - the overall time from the start of reception until send completed
+            <br/>t_out_dom_1+t_out_dom_2+t_out_dom_3</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>PoC setup - Flow</span></div>
+  <aside class="notes">Two waits are not covered by any stage: the message sitting on the out-queue before STI picks it up, and the reply sitting on the in-queue before Domibus picks it up. STI normally produces two replies per message; their stages can overlap in time.</aside>
+</section>
+
+<!-- 7 ============================================================ -->
+<section class="slide">
+  <div class="kicker">PoC setup - where the data comes from</div>
+  <h2>Two sources of telemetry</h2>
+  <div class="cols">
+    <div class="card">
+      <h3>1. The OpenTelemetry Java agent <span class="badge info">no code</span></h3>
+      <p class="small">Attached to the application server (WebLogic in the PoC; Tomcat also tested). Records automatically:</p>
+      <ul class="small">
+        <li>every HTTP request received and sent</li>
+        <li>every JMS message produced and consumed</li>
+        <li>every database call</li>
+        <li>JVM figures: memory, garbage collection, CPU, class loading</li>
+      </ul>
+      <p class="small muted" style="margin:0;">Work done: attach and configure the agent on WebLogic, route its output to the collector.</p>
+    </div>
+    <div class="card">
+      <h3>2. Recording points added in Domibus <span class="badge info">Domibus code</span></h3>
+      <p class="small">At the steps that matter for a user message:</p>
+      <ul class="small">
+        <li>reception of an incoming user message, validation, PMode resolution</li>
+        <li>certificate verification, signing</li>
+        <li>sending over HTTP, saving in the database</li>
+        <li>dispatch on the internal queues, delivery to the JMS plugin</li>
+      </ul>
+      <p class="small muted" style="margin:0;">Each point is stamped with the business context: message id, domain, parties, exchange id.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>PoC setup - Sources</span></div>
+</section>
+
+<!-- 8 ============================================================ -->
+<section class="slide">
+  <div class="kicker">PoC setup - the pipeline</div>
+  <h2>From Domibus to the dashboard</h2>
+  <div class="pipeline">
+    <div class="group">
+      <div class="node"><b>Domibus (C3)</b>WebLogic + OTEL Java agent<span class="tiny">traces, metrics, logs</span></div>
+      <div class="node"><b>STI mock</b>+ OTEL Java agent<span class="tiny">traces, t_sti</span></div>
+    </div>
+    <div class="arrow">-></div>
+    <div class="node"><b>OTEL collector</b><span class="tiny">receives OTLP, forwards to Elastic</span></div>
+    <div class="arrow">-></div>
+    <div class="node"><b>Elasticsearch</b><span class="tiny">traces-*, metrics-*, logs-*</span></div>
+    <div class="arrow">-></div>
+    <div class="node"><b>Kibana</b>https://localhost:5601<span class="tiny">APM views + custom dashboard</span></div>
+  </div>
+  <div class="cols" style="margin-top: 28px; flex: 0 0 auto;">
+    <div class="card teal">
+      <h3>Vendor neutral</h3>
+      <p class="small" style="margin:0;">Domibus only talks OTLP to the collector. Any tool that accepts OpenTelemetry data (Grafana, Jaeger, commercial monitoring products) can replace the Elastic part without changing anything in Domibus. Kibana vs. Grafana remain end user's choice.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>PoC setup - Pipeline</span></div>
+</section>
+
+<!-- 9 ============================================================ -->
+<section class="slide">
+  <div class="kicker">PoC setup - the other side of the exchange</div>
+  <h2>The STI side: the no-code agent is enough</h2>
+  <div class="pipeline">
+    <div class="node"><b>STI mock</b>+ OTEL Java agent<span class="tiny">one extra setting, no code</span></div>
+    <div class="arrow">-></div>
+    <div class="node"><b>Agent spans</b>JMS receive and send<span class="tiny">JMS message properties copied: messageId, messageType, refToMessageId...</span></div>
+    <div class="arrow">-></div>
+    <div class="node"><b>OTEL collector</b>rule transform/sti<span class="tiny">attributes renamed</span></div>
+    <div class="arrow">-></div>
+    <div class="node"><b>Kibana</b>stage table<span class="tiny">t_sti on the row of the C2 user message</span></div>
+  </div>
+  <p class="tiny" style="margin: 14px 0 0 0;"><code>-Dotel.instrumentation.messaging.experimental.capture-headers=messageId,messageType,refToMessageId,...</code></p>
+  <div class="cols" style="margin-top: 20px; flex: 0 0 auto; gap: 20px;">
+    <div class="card teal">
+      <h3 style="font-size: 22px;">The trace follows the message</h3>
+      <p class="small" style="margin:0;">The agent puts the trace id in the JMS messages, both ways: one delivery attempt is one trace, from C3 through the STI and back.</p>
+    </div>
+    <div class="card">
+      <h3 style="font-size: 22px;">Reply rows: nothing needed</h3>
+      <p class="small" style="margin:0;">Domibus stamps the exchange id on its reply stages, from the reference to the original user message that the STI puts in each reply.</p>
+    </div>
+    <div class="card warn">
+      <h3 style="font-size: 22px;">Experimental setting</h3>
+      <p class="small" style="margin:0;">Name and format may change between agent versions: pin the version. List the properties explicitly, never credentials.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>PoC setup - STI side</span></div>
+  <aside class="notes">sti-mock runs with the OTEL Java agent 2.23.0 and the capture-headers setting; the StiSpans code is commented out. The agent writes the JMS properties as span attributes messaging.header.&lt;name&gt; (string arrays). Collector rule transform/sti (otel-collector-config.yaml), for service sti-mock-c4 and messageType = incomingMessage only: messaging.header.messageId -> correlation.id and message.id. The table splits rows by both, so both are needed. Reply-queue messages (submitResponse, messageSent) are skipped: their messageId is the reply id. Verified with C2 message a73d5e47: t_sti 20.3 ms on the C2 row. From agent 2.32.0 the setting is renamed otel.instrumentation.common.messaging.experimental.headers.included; the old name is a deprecated alias. Full setting: capture-headers=messageId,refToMessageId,fromPartyId,toPartyId,action,service,conversationId,messageType. Details: kibana_dashboards/analysis/c3-sti-trace-correlation.md.</aside>
+</section>
+
+<!-- 10 ============================================================ -->
+<section class="slide section">
+  <div class="kicker">Objective 1</div>
+  <h1>Live demo: the end-to-end dashboard</h1>
+  <p>Dashboard in Kibana. From the load on the system down to one span of one message, and from there to its log lines.</p>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 1</span></div>
+</section>
+
+<!-- 11 ============================================================ -->
+<section class="slide">
+  <div class="kicker">Objective 1 - demo script</div>
+  <h2>Dashboard tour, top to bottom</h2>
+  <div class="cols">
+    <ol class="steps small" style="flex: 1.2;">
+      <li><b>Messages in processing per second</b> - the load on the system over the time window</li>
+      <li><b>Incoming Latency - distribution</b> - a healthy system: one tall group on the left, little else</li>
+      <li><b>t_sti - distribution</b> - STI's own processing time (note: milliseconds, not seconds)</li>
+      <li><b>Outgoing Latency - distribution</b> - the reply path back through Domibus</li>
+      <li><b>C2 to STI Exchange Timings by Stage</b> - one exchange = one block of rows, heat-shaded cells, slowest on top</li>
+      <li><b>See transaction</b> - open one trace span by span; then the <b>Logs</b> tab</li>
+      <li><b>Filters</b> - Message ID, From Party, To Party</li>
+      <li><b>Others</b> - three flat tables, one per stage slice</li>
+    </ol>
+    <div>
+      <div class="card warn">
+        <h3>Demo scenario</h3>
+        <ol class="small" style="padding-left: 22px; margin: 0;">
+          <li>Send 2 x 30 messages with no delay; wait 1-2 minutes</li>
+          <li>Set a random delay time, Domibus sleeps before notifying the backend plugin; send a new batch of 30 messages</li>
+          <li>Refresh: the new batch appears at the top of the table with red cells in <b>Incoming Latency</b> (about 3 s instead of a few ms) - see next slide</li>
+          <li>Open the "incoming_user_message" transaction of the slowest message of each run, without and with delay - see slide after next</li>
+        </ol>
+      </div>
+      <p class="tiny muted" style="margin-top: 12px;">Cell shading is relative to the values on screen: the same duration changes colour when the time range changes. Set the time window before the demo.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 1 - Demo</span></div>
+  <aside class="notes">Point out the "slow vs. waiting" distinction on the table: Receiving and Sending are processing, Waiting in queue is idle. That is the question aggregated Dropwizard metrics cannot answer.</aside>
+</section>
+
+<!-- 12 ============================================================ -->
+<section class="slide">
+  <div class="kicker">Objective 1 - demo scenario, after the third batch</div>
+  <h2 style="font-size: 30px; margin-bottom: 10px;">Two batches without delay, then one with a 1.5-3 s delay in Domibus</h2>
+  <div class="shot" style="flex: 0 0 auto;"><img src="img/processing-chart-after-delay.png" style="width: 100%;" alt="Chart of messages in processing per second: two bursts between 14:27 and 14:29, then a higher one from 14:33"></div>
+  <div class="cols" style="margin-top: 16px; flex: 0 0 auto;">
+    <div class="card soft">
+      <h3 style="font-size: 22px;">"Evolution of messages in processing"</h3>
+      <ul class="small">
+        <li>Two bursts between 14:27 and 14:29: the 2 x 30 messages sent without delay, both finished before 14:29</li>
+        <li>Nothing until 14:33, when the third batch arrives (Domibus sleeps 1.5-3 s before each hand-off to STI): higher and longer, messages stay in processing while they wait</li>
+      </ul>
+    </div>
+    <div class="card warn">
+      <h3 style="font-size: 22px;">"C2 to STI Exchange Timings by Stage"</h3>
+      <ul class="small">
+        <li>The delayed batch sits at the top: <b>Incoming Latency</b> 2.8-3.0 s in red, against a few ms before: the sleep is before the hand-off to STI</li>
+        <li><b>t_sti</b> and the reply stages stay pale: STI itself, receiving, queueing and sending were not affected</li>
+        <li>The "Incoming Latency" histogram gets a second group of bars between 1.2 s and 3 s</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 1 - Demo</span></div>
+</section>
+
+<!-- 13 ============================================================ -->
+<section class="slide">
+  <div class="kicker">Objective 1 - the slowest message without delay (left) vs the slowest message with delay (right)</div>
+  <h2 style="font-size: 30px; margin-bottom: 10px;">Top of the table in both runs, two different causes: the trace tells them apart</h2>
+  <div class="shot" style="flex: 0 0 auto;"><img src="img/trace-no-delay-vs-delay.png" style="width: 100%;" alt="Two incoming_user_message traces side by side: left 1,924 ms with a POST span of 1,798 ms and saveIncomingMessage 63 ms; right 3,037 ms with saveIncomingMessage 3,013 ms"></div>
+  <div class="cols" style="margin-top: 14px; flex: 0 0 auto;">
+    <div class="card soft">
+      <h3 style="font-size: 22px;">Left - slowest without delay, 1,924 ms</h3>
+      <ul class="tiny" style="font-size: 17px;">
+        <li>One span takes it all: a <b>POST of 1,798 ms</b> to the UUM&amp;DS PDP service, authorising the sender's certificate</li>
+        <li>Cached for 1 hour: only the first message per certificate pays it. <b>saveIncomingMessage</b>: 63 ms</li>
+      </ul>
+    </div>
+    <div class="card warn">
+      <h3 style="font-size: 22px;">Right - slowest with delay, 3,037 ms</h3>
+      <ul class="tiny" style="font-size: 17px;">
+        <li>No PDP call (cached); the time is inside <b>saveIncomingMessage: 3,013 ms</b></li>
+        <li>That is where the artificial sleep before notifying the backend plugin sits; child spans stay in microseconds</li>
+      </ul>
+    </div>
+  </div>
+  <p class="small" style="margin: 10px 0 0 0;">In the stage table both are just "Incoming Latency of 2-3 s"; a Dropwizard p99 would hide both behind one number. The trace shows one waited on an external authorisation service, the other on Domibus itself.</p>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 1 - Demo</span></div>
+  <aside class="notes">How the POST was identified: click the span, Metadata tab, labels.url_full = https://pdp-host:7102/taxud/uumds/cas/uumds-pdp-ws/decideAccessWithCertificate. The Logs tab for the same window shows "Prepare uumds http request headers", "UUM&amp;DS token expiration time overridden ... validity 3600 s" and "Add to cache". Span timestamps are UTC, the log file is CEST (+2 h): 12:27:40Z = 14:27:40 local.</aside>
+</section>
+
+<!-- 14 ============================================================ -->
+<section class="slide">
+  <div class="kicker">Objective 1 - reading the main table</div>
+  <h2>"C2 to STI Exchange Timings by Stage"</h2>
+  <div class="cols w-2-1">
+    <div>
+      <table class="t compact">
+        <tr><th style="width: 38%;">Column</th><th>Meaning</th></tr>
+        <tr><td>Exchange (C2 Message ID)</td><td>names the whole block: the C2 user message and its two STI replies</td></tr>
+        <tr><td>Message ID</td><td>incoming user message ID (from C2 or from STI)</td></tr>
+        <tr><td>Incoming Latency</td><td>the time from the message's arrival until Domibus handed it off towards STI</td></tr>
+        <tr><td>t_sti</td><td>how long STI took to process it, until the second STI user message is sent</td></tr>
+        <tr><td>t_out_dom_1 (Receive)</td><td>reply row: the time to receive the reply and place it on the internal queue for dispatch.</td></tr>
+        <tr><td>t_out_dom_2 (Queue)</td><td>reply row: the time it sat on that queue before being picked up</td></tr>
+        <tr><td>t_out_dom_3 (Dispatch)</td><td>reply row: the duration of the outgoing send itself</td></tr>
+        <tr><td>Outgoing Latency</td><td>reply row: the three above, from start of reception to end of send</td></tr>
+        <tr><td>Transaction "..." links</td><td>open the trace behind the stage</td></tr>
+      </table>
+    </div>
+    <div>
+      <div class="card soft">
+        <h3>Row order</h3>
+        <p class="small" style="margin:0;">Blocks sorted by the total processing time of all transactions of the exchange, slowest first. Inside a block: the C2 message, then the replies in arrival order.</p>
+      </div>
+      <div class="card warn" style="margin-top: 14px;">
+        <h3>Cell colours</h3>
+        <p class="small" style="margin:0;">Shaded per column, from pale (fastest) to red (top 5% of the column's range). Red spots point straight at the bottleneck.</p>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 1 - Table legend</span></div>
+</section>
+
+<!-- 15 ============================================================ -->
+<section class="slide section">
+  <div class="kicker">Objective 3</div>
+  <h1>The categories of telemetry</h1>
+  <p>What the demo just showed, by category. OpenTelemetry collects three kinds of data, called signals: <b>traces</b>, <b>metrics</b> and <b>logs</b>. A fourth topic runs through all three: the <b>business context</b> attached to the data.</p>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 3</span></div>
+</section>
+
+<!-- 16 ============================================================ -->
+<section class="slide">
+  <div class="kicker">Objective 3 - signal 1 of 3</div>
+  <h2>Traces: the timed record of one unit of work</h2>
+  <div class="cols w-2-1">
+    <div class="small">
+      <p>A <b>trace</b> is the complete, timed record of one unit of work, called a <b>transaction</b> in Kibana: receiving the C2 message, processing it in the STI, receiving one reply, sending one reply.</p>
+      <p>Each step inside it is a <b>span</b>: a name, a start time, a duration, and attributes (message id, party, domain...). Spans nest: "incoming user message" contains "resolve PMode", "verify certificates", "save to database".</p>
+      <ul>
+        <li>Separates <b>processing time</b> from <b>waiting time</b> in a queue: start and end of every stage are recorded</li>
+        <li>Errors land on the trace of the stage they happened in, next to everything that happened before</li>
+        <li>Dropwizard has no equivalent</li>
+      </ul>
+    </div>
+    <div class="card teal" style="align-self: flex-start;">
+      <h3>Seen in the demo as</h3>
+      <ul class="small">
+        <li>the "C2 to STI Exchange Timings by Stage" table: each block of rows is one exchange, joined on the "Exchange (C2 Message ID)" column; each timing cell is one trace</li>
+        <li>the "See transaction" links: one per stage, each opens that stage's trace span by span</li>
+        <li>the row order: exchanges sorted by total processing time, slowest on top, so the slow ones are a list you can open, not a p99 figure</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 3 - Traces</span></div>
+  <aside class="notes">Join key: labels.correlation_id = the C2 message id. Domibus stamps it on its own stages (on the reply stages from refToMessageId). On the STI side the collector rule transform/sti sets it from the JMS property messageId copied by the agent (capture-headers). labels.message_id splits each block into the C2 row and one row per reply.</aside>
+</section>
+
+<!-- 17 ============================================================ -->
+<section class="slide">
+  <div class="kicker">Objective 3 - traces across systems</div>
+  <h2>Following a user message across Domibus and the STI</h2>
+  <div class="cols">
+    <div class="small">
+      <p>The trace id travels inside the JMS messages, so one delivery attempt is one trace: reception at C3, STI processing, both replies, the send back to C2.</p>
+      <ul>
+        <li>One <b>trace</b> = one delivery attempt</li>
+        <li>One <b>exchange id</b> (the C2 user message id) = the business message, across all its attempts</li>
+      </ul>
+      <p style="margin-top: 14px;">The trace breaks when a user message is sent again or parked and picked up later:</p>
+      <ul>
+        <li>retries of the user message from C2 to C3</li>
+        <li>retries of the STI replies from C3 to C2</li>
+        <li>PULL replies, which wait at C3 until C2 pulls them</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 3 - Traces across systems</span></div>
+  <aside class="notes">Data from 2026-09-23. The trace id is carried in the traceparent JMS property, written and read by the agent on both sides, no code. The 3 retried messages were rejected by C3 with EBMS A0004 "System down" because the authorization call to the UUMDS PDP mock failed (connection refused or 10 s read timeout); C2 sends no trace id, so each retry starts a new trace. Details: kibana_dashboards/analysis/c3-sti-trace-correlation.md.</aside>
+</section>
+
+<!-- 18 ============================================================ -->
+<section class="slide">
+  <div class="kicker">Objective 3 - signal 2 of 3</div>
+  <h2>Metrics: counts and durations over time</h2>
+  <div class="cols w-2-1">
+    <div class="small">
+      <p>A <b>metric</b> is a running total kept inside the application and exported at a fixed interval. This is what Dropwizard provides today. OpenTelemetry has four kinds:</p>
+      <table class="t compact">
+        <tr><th style="width: 32%;">Kind</th><th>What it would carry in Domibus</th></tr>
+        <tr><td>Counter (only goes up)</td><td>user messages received since start-up; rates per minute are derived by the tool</td></tr>
+        <tr><td>Up-down counter</td><td>user messages currently being processed</td></tr>
+        <tr><td>Gauge (read at export time)</td><td>messages waiting in a JMS queue, memory in use</td></tr>
+        <tr><td>Histogram (distribution)</td><td>duration of an operation, by range; the tool computes averages and p95/p99</td></tr>
+      </table>
+      <p style="margin-top: 12px;">Metrics stay <b>exact at any volume</b>; traces can be sampled. Both are needed: metrics answer "how many today, what is the real p99", traces answer "what happened to this one".</p>
+      <p class="tiny muted" style="margin: 0;"><b>Not metrics in the PoC:</b> the latency histograms and the "messages in processing" chart are computed from traces; the Dropwizard timers and counters were not converted yet (objective 4, next).</p>
+    </div>
+    <div class="card teal" style="align-self: flex-start;">
+      <h3>Seen in the demo as</h3>
+      <p class="small" style="margin-bottom: 6px;">Only what the Java agent exports, with no Domibus code:</p>
+      <ul class="small">
+        <li><b>JVM</b>: memory, garbage collection, CPU, threads, loaded classes (Observability / Applications / Service Inventory, "Metrics" tab)</li>
+        <li><b>HTTP</b>: request duration and rate, server and client side - <code>metrics-*</code> data view</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 3 - Metrics</span></div>
+  <aside class="notes">Agent metric names: jvm.memory.used, jvm.memory.committed, jvm.gc.duration, jvm.cpu.recent_utilization, jvm.thread.count, jvm.class.loaded; http.server.request.duration, http.client.request.duration. JMS and database activity are spans inside the traces, not metrics.</aside>
+</section>
+
+<!-- 19 ============================================================ -->
+<section class="slide">
+  <div class="kicker">Objective 3 - signal 3 of 3</div>
+  <h2>Logs: the existing log lines, linked to the rest</h2>
+  <div class="cols w-2-1">
+    <div style="display: flex; flex-direction: column;">
+      <p>Every log line carries the <b>trace id</b> and <b>span id</b> of the user message being processed at that moment.</p>
+      <ul style="margin-bottom: 20px;">
+        <li><b>Trace -> logs</b>: the log lines written during a stage</li>
+        <li><b>Log -> trace</b>: the trace of the user message</li>
+      </ul>
+      <p class="small muted" style="margin-bottom: 8px;">Two ways to put the trace id on the log lines:</p>
+      <div class="cols" style="gap: 16px; flex: 0 0 auto;">
+        <div class="card">
+          <h3>OTEL appender <span class="badge info">PoC</span></h3>
+          <ul class="small">
+            <li>logs travel with the traces</li>
+            <li>trace id as a field, no parsing</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Existing log collection</h3>
+          <ul class="small">
+            <li>e.g. Logstash, kept as is</li>
+            <li>trace id added to the log pattern</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="card teal" style="align-self: flex-start;">
+      <h3>Seen in the demo as</h3>
+      <ul class="small">
+        <li><b>Trace -> logs</b>: the "Logs" tab when a transaction is open in APM</li>
+        <li><b>Log -> trace</b>: Logs Explorer (or Discover), expand the line, "Overview" tab, "Service &amp; Infrastructure", the <b>Trace</b> id is a link to the trace in APM</li>
+        <li>the log explorer: split per level over time, full-text search across all lines</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 3 - Logs</span></div>
+  <aside class="notes">Log lines written outside a span (Quartz jobs, start-up) carry no trace.id, so they have no link: over three days 9,444 of 13,256 lines of the service had one. Logs Explorer is deprecated since 8.16 in favour of Discover; the flyout is the same in both. Manual route: copy trace.id and open /app/apm/link-to/trace/&lt;traceId&gt;.</aside>
+</section>
+
+<!-- 20 ============================================================ -->
+<section class="slide">
+  <div class="kicker">Objective 3 - what ties the signals together</div>
+  <h2>Business context: attributes on every record</h2>
+  <div class="cols">
+    <div>
+      <p>A duration is only useful if we know <b>which</b> user message, party and domain it belongs to. Every recording point added in Domibus stamps its span with:</p>
+      <ul>
+        <li>the <b>user message id</b></li>
+        <li>the <b>domain</b> (multi-tenancy)</li>
+        <li>the <b>sending and receiving party</b></li>
+        <li>an <b>exchange id</b> (the C2 user message id) shared with the STI, so both sides can be joined</li>
+      </ul>
+    </div>
+    <div class="card teal" style="align-self: flex-start;">
+      <h3>Seen in the demo as</h3>
+      <ul class="small">
+        <li>the "Filter by Message ID", "From Party" and "To Party" controls at the top of the dashboard</li>
+        <li>the "Exchange (C2 Message ID)" column that groups the STI replies with the C2 message they answer</li>
+        <li>Domibus stages and STI turnaround on the same row</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 3 - Business context</span></div>
+</section>
+
+<!-- 21 ============================================================ -->
+<section class="slide section">
+  <div class="kicker">Objective 4</div>
+  <h1>Feasibility and value of replacing Dropwizard</h1>
+  <p>Is it feasible, is it worth it, and what would change for administrators.</p>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 4</span></div>
+</section>
+
+<!-- 22 ============================================================ -->
+<section class="slide">
+  <div class="kicker">Objective 4 - feasibility</div>
+  <h2>Every element has an OpenTelemetry equivalent</h2>
+  <table class="t">
+    <tr><th style="width: 36%;">Dropwizard today</th><th>With OpenTelemetry</th></tr>
+    <tr><td>JVM memory, garbage collection, thread counts by state</td><td>Exported by the Java agent without any Domibus property, plus CPU and class loading; stored in the PoC in the <code>metrics-*</code> data view. Memory and GC need a Lens chart</td></tr>
+    <tr><td>JMS queue counts</td><td>An OTEL gauge; Domibus keeps computing the value, only the export changes</td></tr>
+    <tr><td>Timers and counters on operations</td><td>OTEL histograms and counters, e.g. timer <code>deleteMessages</code> becomes <code>deleteMessages.duration</code> + <code>deleteMessages.count</code></td></tr>
+    <tr><td><code>/domibus/metrics</code> page, JMX, log dump</td><td>The page stays, fed by Domibus code; OTEL export added next to it; JMX: use cases to identify, replacement to verify (for example Prometheus format); log dump dropped unless a user asks</td></tr>
+    <tr><td>Health check page</td><td>Empty today; dropped without loss; alerts in the monitoring tool instead</td></tr>
+  </table>
+  <p class="small muted" style="margin-top: 16px;">The operations list does not change: each measured operation is marked in the code with an annotation carrying its name. One central piece of code feeds Dropwizard; only that piece changes. The documented list stays valid and plugins using the same marks are not affected.</p>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 4 - Mapping</span></div>
+  <aside class="notes">Verified in Elasticsearch for the demo window (15 Sep, 12:24-12:36 UTC): jvm.memory.used/committed/limit per type (heap, non_heap) and per pool (Eden, Survivor, Old Gen, Metaspace, CodeHeap...); jvm.gc.duration histogram per collector (G1 Young/Old/Concurrent) and action, which carries count and total time like the Dropwizard gc gauges; jvm.thread.count per state (runnable, waiting, timed_waiting) and daemon flag, in metrics-apm.internal; jvm.cpu.recent_utilization, jvm.class.loaded/count. Dropwizard extras not in the agent: deadlock detection in the thread-states set. The APM service Metrics page (Kibana 8.19) draws only Thread Count (as a total, not by state); heap, CPU and GC charts stay empty because they read the older Elastic field names.</aside>
+</section>
+
+<!-- 23 ============================================================ -->
+<section class="slide">
+  <div class="kicker">Objective 4 - feasibility</div>
+  <h2>The possible piece of new code: averages and percentiles</h2>
+  <div class="cols">
+    <div class="small">
+      <p><b>Dropwizard</b> timers keep a count of executions since the JVM started, plus a sample of at most 1,028 individual durations in which recent values gradually replace older ones
+        (roughly the last few minutes), and the average and percentiles (p95, p99) on the `/domibus/metrics` page are computed from that sample inside Domibus</p>
+      <p><b>An OTEL histogram</b> does not keep individual durations. It counts executions per range ("0-10 ms: 120, 10-50 ms: 340, 50-100 ms: 12, ...") and exports the counts. The monitoring tool computes averages and percentiles, for any time range and filter.</p>
+      <p>If the <code>/domibus/metrics</code> page keeps its averages and percentiles, Domibus has to compute them itself, for example with a small sliding sample of durations per operation, the same principle Dropwizard uses. If the page is simplified to the counts, no such code is needed. Open point.</p>
+      <div class="card soft"><p style="margin:0;"><b>Feasibility conclusion:</b> feasible with a limited, low-risk change and without loss of what administrators have today.</p></div>
+    </div>
+    <div>
+      <div class="card ok">
+        <h3>Validated</h3>
+        <ul class="small">
+          <li>Dropwizard's figures can be obtained from OTEL data: latency distributions, messages in processing, slow tail</li>
+          <li>JVM figures exported by the agent</li>
+        </ul>
+      </div>
+      <div class="card warn" style="margin-top: 14px;">
+        <h3>Open</h3>
+        <p class="small" style="margin:0;">Conversion of the existing timers and counters was not done in the PoC. A contained change in one place, plus the percentile computation if the page keeps it. Low risk: the operations and their counts stay; what the page shows beyond them is a decision, not a technical obstacle.</p>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 4 - New code</span></div>
+</section>
+
+<!-- 24 ============================================================ -->
+<section class="slide">
+  <div class="kicker">Objective 4 - value</div>
+  <h2>What OpenTelemetry adds that Dropwizard cannot</h2>
+  <p class="small muted">Replacing Dropwizard only to obtain the same figures would not be worth a change. The value materialises for users who enable OTEL and run a monitoring tool; the others keep what they have, unchanged.</p>
+  <div class="cols" style="flex: 0 0 auto;">
+    <ul style="flex: 1;">
+      <li><b>The view per user message</b>: where each message spent its time, stage by stage, including the time waiting in queues</li>
+      <li><b>The slowest messages as a list</b> one can open, instead of a p99 value with nothing behind it</li>
+      <li><b>Business context on every figure</b>: domain, parties, message id; any view filterable per party</li>
+      <li><b>Alerts</b> defined in the monitoring tool on the same data (slow deliveries, rising error rate), instead of someone watching the figures</li>
+    </ul>
+    <ul style="flex: 1;">
+      <li><b>Domibus and the STI in one picture</b>, total latency split between the two</li>
+      <li><b>Log lines linked to the trace</b> of their user message</li>
+      <li><b>One standard export</b> every major monitoring product accepts; Dropwizard's format needs a bridge per product</li>
+      <li><b>Less code in Domibus</b>: no own servlet, reporters or JMS queue scheduler; the agent and the collector take over</li>
+    </ul>
+  </div>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 4 - Value</span></div>
+</section>
+
+<!-- 25 ============================================================ -->
+<section class="slide section">
+  <div class="kicker">Objective 2</div>
+  <h1>Impact on performance</h1>
+  <p>Status: the measurement plan is defined, the numbers are not yet collected.</p>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 2</span></div>
+</section>
+
+<!-- 26 ============================================================ -->
+<section class="slide">
+  <div class="kicker">Objective 2 - measurement plan</div>
+  <h2>What will be measured <span class="badge warn">pending</span></h2>
+  <div class="cols">
+    <div>
+      <p>Same load of user messages, same environment, three runs:</p>
+      <table class="t compact">
+        <tr><th>Run</th><th>What it shows</th></tr>
+        <tr><td><b>A.</b> No agent</td><td>Baseline, and the cost (expected negligible) of the dormant instrumentation for users who never enable OTEL</td></tr>
+        <tr><td><b>B.</b> Agent + traces + metrics + logs</td><td>Full cost of everything the PoC exports</td></tr>
+        <tr><td><b>C.</b> Agent + traces + metrics, no logs</td><td>Isolates the cost of log shipping</td></tr>
+      </table>
+      <p class="small" style="margin-top: 12px;">Compared: <b>throughput</b> (user messages per second) and <b>latency</b> per user message (average and slow tail).</p>
+    </div>
+    <div class="card soft" style="align-self: flex-start;">
+      <h3>Why it matters for the decision</h3>
+      <p class="small">The results determine the <b>sampling rate</b> for traces and the <b>log level</b> to ship, and therefore which of the PoC dashboards stay exact in production.</p>
+      <p class="small" style="margin:0;">In the PoC every user message was recorded and all log levels were shipped: the worst case.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 2 - Plan</span></div>
+</section>
+
+<!-- 27 ============================================================ -->
+<section class="slide">
+  <div class="kicker">Objective 2 - the two levers if the overhead is too high</div>
+  <h2>Trace sampling and log volume</h2>
+  <div class="cols">
+    <div class="card">
+      <h3>Sampling of traces</h3>
+      <p class="small">Record only a fraction of the user messages (for example 1 in 10). Limits overhead in Domibus and storage in Elastic.</p>
+      <ul class="small">
+        <li>Counts and distributions computed from traces become <b>estimates</b>; rare slow messages may not be recorded</li>
+        <li><b>Metrics are not affected</b>: running totals, exact at any volume</li>
+        <li>This is the reason to convert the Dropwizard timers to OTEL metrics rather than rely on traces only</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Log volume</h3>
+      <p class="small">The cost depends on the log levels enabled, not on the number of messages. Options:</p>
+      <ul class="small">
+        <li>Lower the log level of the loggers (Domibus, security libraries)</li>
+        <li>Stop exporting logs through OTEL: keep the existing log collection and add the trace id to the log line format; the link to the traces is kept</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 2 - Levers</span></div>
+</section>
+
+<!-- 28 ============================================================ -->
+<section class="slide">
+  <div class="kicker">Conclusion</div>
+  <h2>Recommendation</h2>
+  <div class="cols" style="flex: 0 0 auto;">
+    <div class="card ok">
+      <h3>Step 1 - metrics</h3>
+      <p class="small" style="margin:0;">Convert the existing timers, counters and queue gauges to OTEL metrics. Keep <code>/domibus/metrics</code>, fed by Domibus code. Operations list and counts unchanged for administrators, OTEL enabled or not.</p>
+    </div>
+    <div class="card teal">
+      <h3>Step 2 - traces and logs</h3>
+      <p class="small" style="margin:0;">Add tracing on the user message flow, following the recording points of the PoC, and link the log lines to the traces (OTEL appender, or trace id in the log pattern for users with their own log pipeline). This is where the value comes from.</p>
+    </div>
+  </div>
+  <p class="small" style="margin: 20px 0 0 0;"><b>A Domibus-only change.</b> Both steps work without any change at the trading partners: the Domibus stages are recorded and exported on their own. A partner that attaches the OpenTelemetry agent with one setting, as the STI mock does, adds its stage to the same row - optional, and not needed to start.</p>
+  <div class="card warn" style="margin-top: 20px;">
+    <p class="small" style="margin:0;"><b>Go / no-go on step 2 waits for objective 2.</b> Step 1 stands on its own either way: exact metrics, standard export, less code, and the door open for tracing later.</p>
+  </div>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Recommendation</span></div>
+</section>
+
+<!-- 29 ============================================================ -->
+<section class="slide">
+  <div class="kicker">Conclusion</div>
+  <h2>Next steps and open points</h2>
+  <div class="cols">
+    <div>
+      <h3>Next steps</h3>
+      <ol class="steps">
+        <li>Objective 2: runs A, B and C - same load, same environment</li>
+        <li>Decide: step 1 only, or step 1 + step 2</li>
+        <li>Set the trace sampling rate and the log level to ship from the measurements</li>
+      </ol>
+    </div>
+    <div class="card soft" style="align-self: flex-start;">
+      <h3>Open points before implementation</h3>
+      <ul class="small">
+        <li><b><code>/domibus/metrics</code></b>: the same content as today, which needs Domibus code for averages and percentiles, or a simpler page with the counts only</li>
+        <li><b>JMX</b>: identify the use cases with Dropwizard today and verify how they can be replaced, for example by exposing the metrics in Prometheus format</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Next steps</span></div>
+</section>
+
+<!-- 30 ============================================================ -->
+<section class="slide">
+  <div class="kicker">Backup - screenshot</div>
+  <h2 style="font-size: 30px; margin-bottom: 10px;">The dashboard: charts, filters and the stage table</h2>
+  <div class="shot"><img src="img/dashboard-main.png" alt="Kibana dashboard with numbered panels: processing chart, three histograms, stage table, filters"></div>
+  <p class="tiny muted" style="margin: 8px 0 0 0;">1 messages in processing - 2 incoming latency - 3 t_sti - 4 outgoing latency - 5 stage table - 6/7/8 filters by message id, from party, to party - 9 time range</p>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Backup</span></div>
+</section>
+
+<!-- 31 ============================================================ -->
+<section class="slide">
+  <div class="kicker">Backup - screenshot</div>
+  <h2 style="font-size: 30px; margin-bottom: 10px;">The dashboard after the third batch (1.5-3 s delay in Domibus before STI)</h2>
+  <div class="shot"><img src="img/dashboard-main-after-delay.png" alt="Full dashboard after the delayed batch: processing chart, three histograms and the stage table with red Incoming Latency cells"></div>
+  <p class="tiny muted" style="margin: 8px 0 0 0;">Delayed batch on top of the table with Incoming Latency around 3 s; reply stages unchanged.</p>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Backup</span></div>
+</section>
+
+<!-- 32 ============================================================ -->
+<section class="slide">
+  <div class="kicker">Backup - screenshot</div>
+  <h2 style="font-size: 30px; margin-bottom: 10px;">The "Others" section: one flat table per stage slice</h2>
+  <div class="shot"><img src="img/dashboard-others.png" alt="Three detail tables: incoming C2 messages, STI turnaround maximum, STI replies"></div>
+  <p class="tiny muted" style="margin: 8px 0 0 0;">10 incoming C2 messages before sending to STI - 11 STI turnaround maximum per message - 12 STI replies: receiving, queueing, sending</p>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Backup</span></div>
+</section>
+
+<!-- 33 ============================================================ -->
+<section class="slide">
+  <div class="kicker">Backup - screenshot</div>
+  <h2 style="font-size: 30px; margin-bottom: 10px;">One trace, span by span: a slow send (381 ms) next to a fast one (208 ms)</h2>
+  <div class="shot"><img src="img/trace-comparison.png" alt="Two Kibana trace timelines side by side with spans for JMS, database, PMode resolution and certificate verification"></div>
+  <p class="tiny muted" style="margin: 8px 0 0 0;">Spans from the agent (process.jms.*, SELECT, Transaction.commit) and from Domibus (outgoing_user_message, resolve.pmode, verify.certificates) in one timeline.</p>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Backup</span></div>
+</section>
+
+<!-- 34 ============================================================ -->
+<section class="slide">
+  <div class="kicker">Backup - objective 3</div>
+  <h2>Summary: categories of telemetry</h2>
+  <table class="t">
+    <tr><th style="width: 22%;">Category</th><th style="width: 30%;">Exploited in the PoC</th><th>Main value for Domibus</th></tr>
+    <tr><td>Traces</td><td>Yes, extensively</td><td>Timeline of one user message; queue time vs. processing time; the slowest messages with access to their trace; Domibus and STI timings on the same row</td></tr>
+    <tr><td>Metrics</td><td>Partly: derived from traces, plus the agent's JVM and HTTP metrics</td><td>Exact counts and percentiles; replaces Dropwizard once the existing timers are converted</td></tr>
+    <tr><td>Logs</td><td>Yes</td><td>Every log line linked to the trace of its user message</td></tr>
+    <tr><td>Business context (attributes)</td><td>Yes</td><td>Makes every view filterable by user message, domain and party; the base of all the above</td></tr>
+  </table>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Backup</span></div>
+</section>
+
+<!-- 35 ============================================================ -->
+<section class="slide">
+  <div class="kicker">Backup - limits found during the PoC</div>
+  <h2>Known limits</h2>
+  <ul>
+    <li><b>WebLogic reports every JMS queue as a temporary queue</b> instead of its real name. Looks like a WebLogic limitation; the queue can still be identified from the recording points added in Domibus, but raw agent data must be read with this in mind.</li>
+    <li><b>Log volume</b>: log lines outnumber trace records by far, especially at debug level; see objective 2.</li>
+    <li><b>Relative cell shading</b>: the table colours compare values inside the selected time window only.</li>
+  </ul>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Backup</span></div>
+</section>
+
+<!-- 36 ============================================================ -->
+<section class="slide section">
+  <div class="kicker">Thank you</div>
+  <h1>Questions</h1>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Q&amp;A</span></div>
+</section>
+
+</div></div>
+<div id="help">arrow keys: navigate - N: speaker notes - D: dark/light - F: fullscreen - P: print</div>
+<div id="hud"></div>
+
+<script>
+(function () {
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var deck = document.getElementById('deck');
+  var hud = document.getElementById('hud');
+  var current = 0;
+
+  function readHash() {
+    var n = parseInt((location.hash || '').replace('#', ''), 10);
+    if (isNaN(n) || n < 1 || n > slides.length) { return 0; }
+    return n - 1;
+  }
+
+  function show(i) {
+    if (i < 0) { i = 0; }
+    if (i > slides.length - 1) { i = slides.length - 1; }
+    slides[current].classList.remove('active');
+    current = i;
+    slides[current].classList.add('active');
+    hud.textContent = (current + 1) + ' / ' + slides.length;
+    if (location.hash !== '#' + (current + 1)) {
+      history.replaceState(null, '', '#' + (current + 1));
+    }
+  }
+
+  function fit() {
+    var w = window.innerWidth, h = window.innerHeight;
+    var s = Math.min(w / 1280, h / 720) * 0.96;
+    deck.style.transform = 'scale(' + s + ')';
+  }
+
+  function toggleTheme() {
+    var root = document.documentElement;
+    var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    var cur = root.getAttribute('data-theme');
+    var isDark;
+    if (cur === 'dark') { isDark = true; }
+    else if (cur === 'light') { isDark = false; }
+    else { isDark = dark; }
+    if (isDark) { root.setAttribute('data-theme', 'light'); }
+    else { root.setAttribute('data-theme', 'dark'); }
+  }
+
+  function toggleFullscreen() {
+    if (document.fullscreenElement) { document.exitFullscreen(); }
+    else if (document.documentElement.requestFullscreen) { document.documentElement.requestFullscreen(); }
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) { return; }
+    switch (e.key) {
+      case 'ArrowRight': case 'ArrowDown': case ' ': case 'PageDown': case 'Enter':
+        e.preventDefault(); show(current + 1); break;
+      case 'ArrowLeft': case 'ArrowUp': case 'PageUp': case 'Backspace':
+        e.preventDefault(); show(current - 1); break;
+      case 'Home': e.preventDefault(); show(0); break;
+      case 'End': e.preventDefault(); show(slides.length - 1); break;
+      case 'n': case 'N': document.body.classList.toggle('show-notes'); break;
+      case 'd': case 'D': toggleTheme(); break;
+      case 'f': case 'F': toggleFullscreen(); break;
+      case 'p': case 'P': window.print(); break;
+    }
+  });
+
+  window.addEventListener('hashchange', function () { show(readHash()); });
+  window.addEventListener('resize', fit);
+
+  slides[0].classList.add('active');
+  show(readHash());
+  fit();
+})();
+</script>
+</body>
+</html>

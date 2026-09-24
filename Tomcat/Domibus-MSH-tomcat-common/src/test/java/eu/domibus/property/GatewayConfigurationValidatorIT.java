@@ -26,6 +26,8 @@ public class GatewayConfigurationValidatorIT extends AbstractTomcatTestIT {
 
     @Test
     public void validateCertificates() {
+        domainContextProvider.clearCurrentDomain();
+
         gatewayConfigurationValidator.validateCertificates();
 
         Assertions.assertNull(LOG.getMDC(DomibusLogger.MDC_DOMAIN));
@@ -38,5 +40,6 @@ public class GatewayConfigurationValidatorIT extends AbstractTomcatTestIT {
         gatewayConfigurationValidator.validateCertificates();
 
         Assertions.assertEquals(DomainService.DEFAULT_DOMAIN, domainContextProvider.getCurrentDomain());
+        Assertions.assertEquals(DomainService.DEFAULT_DOMAIN.getCode(), LOG.getMDC(DomibusLogger.MDC_DOMAIN));
     }
 }

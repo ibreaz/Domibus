@@ -113,8 +113,9 @@ public class MSHSourceMessageWebservice implements Provider<SOAPMessage> {
                 currentDomain,
                 null,
                 (exception) -> {
-                    LOG.error("Could not create UserMessage fragments from source file", exception);
-                    splitAndJoinService.setSourceMessageAsFailed(finalUserMessage); // TODO: EDELIVERY-4092 This userMessage does not have a messageEntityId, setSourceMessageAsFailed will fail to find it
+                    LOG.error("Could not create UserMessage fragments from source file [{}] for messageId [{}]", sourceMessageFileName, finalUserMessage.getMessageId(), exception);
+                    finalUserMessage.setEntityId(userMessageLog.getEntityId()); // setSourceMessageAsFailed needs this entityId
+                    splitAndJoinService.setSourceMessageAsFailed(finalUserMessage);
                 });
 
         try {

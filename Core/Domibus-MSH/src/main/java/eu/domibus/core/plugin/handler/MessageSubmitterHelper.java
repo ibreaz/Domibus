@@ -163,6 +163,7 @@ public class MessageSubmitterHelper {
             userMessageService.scheduleSending(userMessage, userMessageLog);
         } else {
             LOG.debug("[submit]:Message:[{}] add pull message lock", userMessage.getMessageId());
+            // TODO: EDELIVERY-4092 for split-and-join with PULL, we shouldn't add a pull lock for the source message, but for each fragment
             pullMessageService.addPullMessageLock(userMessage, userMessage.getPartyInfo().getToParty(), legConfiguration, userMessageLog);
         }
     }

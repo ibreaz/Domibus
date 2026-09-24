@@ -64,6 +64,7 @@ export class MessageLogComponent extends mix(BaseListComponent)
   @ViewChild('nextAttemptInfoTpl') public nextAttemptInfoTpl: TemplateRef<any>;
   @ViewChild('nextAttemptInfoWithDateFormatTpl') public nextAttemptInfoWithDateFormatTpl: TemplateRef<any>;
   @ViewChild('rawTextTpl') public rawTextTpl: TemplateRef<any>;
+  @ViewChild('securityProfileTpl') public securityProfileTpl: TemplateRef<any>;
   @ViewChild('rowActions') rowActions: TemplateRef<any>;
   @ViewChild('list') list: DatatableComponent;
   @ViewChild('receivedToField') receivedToField: FormControl;
@@ -316,6 +317,7 @@ export class MessageLogComponent extends mix(BaseListComponent)
         minWidth: 190
       },
       {
+        cellTemplate: this.securityProfileTpl,
         name: 'Security Profile',
         prop: 'securityProfile',
         width: 170,
@@ -411,7 +413,7 @@ export class MessageLogComponent extends mix(BaseListComponent)
     );
 
     this.columnPicker.selectedColumns = this.columnPicker.allColumns.filter(col => {
-      return ['Message Id', 'From Party Id', 'To Party Id', 'Message Status', 'Received', 'AP Role', 'Message Type', 'Processing Type', 'Actions'].indexOf(col.name) != -1
+      return ['Message Id', 'From Party Id', 'To Party Id', 'Message Status', 'Received', 'AP Role', 'Message Type', 'Processing Type', 'Security Profile', 'Actions'].indexOf(col.name) != -1
     });
   }
 
@@ -701,7 +703,7 @@ export class MessageLogComponent extends mix(BaseListComponent)
   }
 
   showDetails(selectedRow: any) {
-    if (!selectedRow) return;
+    if (!selectedRow) { return; }
     let allColumns = <any[]>this.columnPicker.allColumns;
     const allFields = allColumns.map(col => col.prop);
     let fetchData = allColumns.some(col => !col.isSelected);

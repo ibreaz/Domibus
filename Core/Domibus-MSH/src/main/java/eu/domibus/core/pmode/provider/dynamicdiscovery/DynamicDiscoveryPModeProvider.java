@@ -147,16 +147,28 @@ public class DynamicDiscoveryPModeProvider extends CachingPModeProvider {
 
     @Override
     public void propertyValueChanged(String domainCode, String propertyName, String propertyValue) {
+        if (dynamicDiscoveryService == null) {
+            LOG.debug("The dynamic discovery service is not initialized yet.");
+            return;
+        }
         LOG.info("Clearing the dynamic discovery cache for the current domain due to change of property [{}]", propertyName);
         dynamicDiscoveryService.clearDynamicDiscoveryClientCache();
     }
 
     public void onTlsMshTrustStoreChanged() {
+        if (dynamicDiscoveryService == null) {
+            LOG.debug("The dynamic discovery service is not initialized yet.");
+            return;
+        }
         LOG.info("Clearing the dynamic discovery cache for the current domain due to change of the TLS MSH truststore");
         dynamicDiscoveryService.clearDynamicDiscoveryClientCache();
     }
 
     public void onDomibusTrustStoreChanged() {
+        if (dynamicDiscoveryService == null) {
+            LOG.debug("The dynamic discovery service is not initialized yet.");
+            return;
+        }
         LOG.info("Clearing the dynamic discovery cache for the current domain due to change of the truststore");
         dynamicDiscoveryService.clearDynamicDiscoveryClientCache();
     }

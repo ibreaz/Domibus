@@ -10,6 +10,7 @@ import eu.domibus.api.util.DatabaseUtil;
 import eu.domibus.core.message.UserMessageDao;
 import eu.domibus.core.message.UserMessageLogDao;
 import eu.domibus.core.message.UserMessageServiceHelper;
+import eu.domibus.core.message.splitandjoin.MessageGroupDao;
 import eu.domibus.core.metrics.Counter;
 import eu.domibus.core.metrics.Timer;
 import eu.domibus.core.plugin.notification.BackendNotificationService;
@@ -78,6 +79,9 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
 
     @Autowired
     private UserMessageDao userMessageDao;
+
+    @Autowired
+    private MessageGroupDao messageGroupDao;
 
     @Autowired
     private MessageRetentionPartitionsService retentionPartitionsService;
@@ -490,7 +494,7 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
             return;
         }
 
-        List<UserMessageLogDto> userMessageLogsToDelete = new ArrayList<>(userMessageLogs);
+        List<UserMessageLogDto> userMessageLogsToDelete = orderSplitAndJoinSourceMessagesLast(userMessageLogs);
 
         while (CollectionUtils.isNotEmpty(userMessageLogsToDelete)) {
             LOG.debug("messageIds size is [{}]", userMessageLogsToDelete.size());
@@ -504,6 +508,30 @@ public class MessageRetentionDefaultService implements MessageRetentionService {
             LOG.debug("After removal messageIds size is [{}]", userMessageLogsToDelete.size());
             deletionService.deleteMessages(userMessageLogsBatch);
         }
+    }
+
+    /**
+     * Places Split and Join source messages after the other selected messages. This prevents an early source batch
+     * from deleting the complete group while later batches still contain references to already deleted fragments.
+     */
+    private List<UserMessageLogDto> orderSplitAndJoinSourceMessagesLast(List<UserMessageLogDto> userMessageLogs) {
+        List<Long> messageIds = userMessageLogs.stream()
+                .map(UserMessageLogDto::getEntityId)
+                .collect(toList());
+        Set<Long> sourceMessageIds = new HashSet<>(messageGroupDao.findSourceMessageIds(messageIds));
+
+        List<UserMessageLogDto> orderedMessageLogs = new ArrayList<>(userMessageLogs.size());
+        List<UserMessageLogDto> sourceMessageLogs = new ArrayList<>();
+        for (UserMessageLogDto userMessageLog : userMessageLogs) {
+            if (sourceMessageIds.contains(userMessageLog.getEntityId())) {
+                sourceMessageLogs.add(userMessageLog);
+            } else {
+                orderedMessageLogs.add(userMessageLog);
+            }
+        }
+
+        orderedMessageLogs.addAll(sourceMessageLogs);
+        return orderedMessageLogs;
     }
 
 }

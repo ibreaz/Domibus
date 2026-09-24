@@ -2,6 +2,7 @@ package eu.domibus.property;
 
 import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.multitenancy.DomainContextProvider;
+import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.core.property.GatewayConfigurationValidator;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;
@@ -28,5 +29,14 @@ public class GatewayConfigurationValidatorIT extends AbstractTomcatTestIT {
         gatewayConfigurationValidator.validateCertificates();
 
         Assertions.assertNull(LOG.getMDC(DomibusLogger.MDC_DOMAIN));
+    }
+
+    @Test
+    public void validateCertificatesPreservesCurrentDomain() {
+        domainContextProvider.setCurrentDomain(DomainService.DEFAULT_DOMAIN);
+
+        gatewayConfigurationValidator.validateCertificates();
+
+        Assertions.assertEquals(DomainService.DEFAULT_DOMAIN, domainContextProvider.getCurrentDomain());
     }
 }

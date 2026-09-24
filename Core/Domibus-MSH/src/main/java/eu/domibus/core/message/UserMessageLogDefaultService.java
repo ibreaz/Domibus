@@ -71,10 +71,12 @@ public class UserMessageLogDefaultService implements UserMessageLogService {
                                                 String backendName,
                                                 Boolean autoSendIfComplete,
                                                 Boolean asyncNotificationForLeg,
-                                                DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
+                                                DynamicDiscoveryValueSource dynamicDiscoveryValueSource,
+                                                String securityProfile) {
         UserMessageLog userMessageLog = new UserMessageLog();
         userMessageLog.setAsyncNotificationOverride(asyncNotificationForLeg);
         userMessageLog.setUserMessage(userMessage);
+        userMessageLog.setSecurityProfile(securityProfile);
         final MessageStatusEntity messageStatusEntity = messageStatusDao.findByValue(MessageStatus.valueOf(messageStatus));
         userMessageLog.setMessageStatus(messageStatusEntity);
 
@@ -134,6 +136,22 @@ public class UserMessageLogDefaultService implements UserMessageLogService {
                                String backendName,
                                Boolean autoSendIfComplete,
                                DynamicDiscoveryValueSource dynamicDiscoveryValueSource) {
+        return save(legConfiguration, userMessage, messageStatus, notificationStatus, mshRole, processingType,
+                maxAttempts, backendName, autoSendIfComplete, dynamicDiscoveryValueSource, null);
+    }
+
+    @Transactional
+    public UserMessageLog save(LegConfiguration legConfiguration,
+                               UserMessage userMessage,
+                               String messageStatus,
+                               String notificationStatus,
+                               String mshRole,
+                               ProcessingType processingType,
+                               Integer maxAttempts,
+                               String backendName,
+                               Boolean autoSendIfComplete,
+                               DynamicDiscoveryValueSource dynamicDiscoveryValueSource,
+                               String securityProfile) {
         final MessageStatus status = MessageStatus.valueOf(messageStatus);
         // Builds the user message log
         final UserMessageLog userMessageLog = createUserMessageLog(
@@ -146,7 +164,8 @@ public class UserMessageLogDefaultService implements UserMessageLogService {
                 backendName,
                 autoSendIfComplete,
                 legConfiguration.isAsyncNotification(),
-                dynamicDiscoveryValueSource);
+                dynamicDiscoveryValueSource,
+                securityProfile);
         userMessageLog.setUserMessage(userMessage);
 
         backendNotificationService.notifyOfMessageStatusChange(userMessage, userMessageLog, status, new Timestamp(System.currentTimeMillis()), legConfiguration.isAsyncNotification());

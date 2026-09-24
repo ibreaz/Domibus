@@ -224,7 +224,7 @@ public class PullRequestSender {
                 userMessage.setMessageFragment(true);
             }
             partInfos = userMessagePayloadService.handlePayloads(response, ebms3Messaging, ebms3MessageFragmentType);
-            handleResponse(response, userMessage, partInfos, securityProfileConfiguration.getSecurityProfile(), ebms3MessageFragmentType);
+            handleResponse(response, userMessage, partInfos, securityProfileConfiguration, ebms3MessageFragmentType);
 
             try {
                 LOG.debug("Schedule sending pull receipt for message [{}]", messageId);
@@ -286,8 +286,10 @@ public class PullRequestSender {
         }
     }
 
-    protected void handleResponse(final SOAPMessage response, UserMessage userMessage, List<PartInfo> partInfos, SecurityProfile securityProfile, Ebms3MessageFragmentType ebms3MessageFragmentType) throws TransformerException, SOAPException, IOException, JAXBException, EbMS3Exception {
+    protected void handleResponse(final SOAPMessage response, UserMessage userMessage, List<PartInfo> partInfos, SecurityProfileConfiguration securityProfileConfiguration, Ebms3MessageFragmentType ebms3MessageFragmentType) throws TransformerException, SOAPException, IOException, JAXBException, EbMS3Exception {
         LOG.trace("handle message");
+
+        final SecurityProfile securityProfile = securityProfileConfiguration.getSecurityProfile();
 
         // Find legConfiguration for the received UserMessage
         MessageExchangeConfiguration exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.RECEIVING, ProcessingType.PULL, securityProfile, null);
@@ -296,7 +298,9 @@ public class PullRequestSender {
         userMessageValidatorSpiService.validate(response, userMessage, partInfos);
         authorizationService.authorizeUserMessage(response, userMessage, securityProfile);
 
-        userMessageHandlerService.handleNewUserMessage(exchangeConfig, ProcessingType.PULL, response, userMessage, ebms3MessageFragmentType, partInfos);
+        //a legacy configuration means security profiles are not used, so no security profile is recorded
+        final String securityProfileForLog = securityProfileConfiguration.isLegacyConfiguration() ? null : securityProfile.getCode();
+        userMessageHandlerService.handleNewUserMessage(exchangeConfig, ProcessingType.PULL, response, userMessage, ebms3MessageFragmentType, partInfos, securityProfileForLog);
 
         Boolean testMessage = testMessageValidator.checkTestMessage(userMessage);
         LOG.businessInfo(testMessage ? DomibusMessageCode.BUS_TEST_MESSAGE_RECEIVED : DomibusMessageCode.BUS_MESSAGE_RECEIVED,

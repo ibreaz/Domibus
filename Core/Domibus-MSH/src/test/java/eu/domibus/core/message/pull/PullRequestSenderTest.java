@@ -211,7 +211,7 @@ class PullRequestSenderTest {
         order.verify(userMessageValidatorSpiService).validate(response, userMessage, partInfos);
         order.verify(authorizationService).authorizeUserMessage(response, userMessage, rsaProfile);
         order.verify(userMessageHandlerService).handleNewUserMessage(messageExchangeConfiguration, ProcessingType.PULL,
-                response, userMessage, fragmentType, partInfos);
+                response, userMessage, fragmentType, partInfos, SecurityProfile.RSA);
         order.verify(userMessageDefaultService).scheduleSendingPullReceipt("pulled-message", 17L, messageExchangeConfiguration.getPmodeKey());
     }
 
@@ -251,7 +251,7 @@ class PullRequestSenderTest {
         ArgumentCaptor<Ebms3MessageFragmentType> metadata = ArgumentCaptor.forClass(Ebms3MessageFragmentType.class);
         ArgumentCaptor<List<PartInfo>> parts = ArgumentCaptor.forClass(List.class);
         verify(userMessageHandlerService).handleNewUserMessage(eq(messageExchangeConfiguration), eq(ProcessingType.PULL),
-                same(response), same(userMessage), metadata.capture(), parts.capture());
+                same(response), same(userMessage), metadata.capture(), parts.capture(), anyString());
         assertEquals("source-group", metadata.getValue().getGroupId());
         assertEquals(2L, metadata.getValue().getFragmentNum());
         assertEquals(3L, metadata.getValue().getFragmentCount());

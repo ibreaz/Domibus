@@ -196,6 +196,7 @@ public class IncomingPullRequestHandler implements IncomingMessageHandler {
         SOAPMessage soapMessage = null;
         UserMessage userMessage = null;
         Throwable throwable = null;
+        SecurityProfileConfiguration securityProfileConfiguration = null;
         try {
             userMessage = userMessageDao.findByMessageId(messageId, MSHRole.SENDING);
             LOG.putMDC(DomibusLogger.MDC_MESSAGE_ENTITY_ID, String.valueOf(userMessage.getEntityId()));
@@ -211,7 +212,6 @@ public class IncomingPullRequestHandler implements IncomingMessageHandler {
             LOG.debug("Found leg [{}] for message exchange configuration [{}]", leg.getName(), exchangeConfig);
             PhaseInterceptorChain.getCurrentMessage().getExchange().put(PModeConstants.PMODE_KEY_CONTEXT_PROPERTY, exchangeConfig.getPmodeKey());
 
-            SecurityProfileConfiguration securityProfileConfiguration;
             try {
                 securityProfileConfiguration = securityProfileProvider.getSecurityProfileConfigurationWithRSAAsDefault(leg.getSecurity().getSecurityProfile());
                 Validate.notNull(securityProfileConfiguration, "Security configuration was not found");
@@ -267,7 +267,7 @@ public class IncomingPullRequestHandler implements IncomingMessageHandler {
                     .build());
         } finally {
             LOG.debug("Before updatePullMessageAfterRequest message id[{}] checkResult[{}]", messageId, checkResult);
-            pullMessageService.updatePullMessageAfterRequest(userMessage, messageId, leg, checkResult);
+            pullMessageService.updatePullMessageAfterRequest(userMessage, messageId, leg, checkResult, securityProfileConfiguration);
             if (checkResult != WAITING_FOR_CALLBACK) {
                 LOG.businessError(BUS_MESSAGE_PULL_REQUEST_RECEIVED_FAILED, throwable);
             } else {

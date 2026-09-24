@@ -158,7 +158,8 @@ class MessageSubmitterHsmIT extends AbstractTomcatTestIT {
         final String messageId = messageSubmitter.submitMessage(submission, BackendConnectorMock.BACKEND_CONNECTOR_NAME).getAs4MessageId();
 
         //then
-        assertUserMessageAndUserMessageLogAfterSubmission(messageId, submission, DOMIBUS_BLUE, DOMIBUS_RED, "rsa");
+        //legacy configuration (no explicit Security Profile on the leg/party): no security profile is recorded
+        assertUserMessageAndUserMessageLogAfterSubmission(messageId, submission, DOMIBUS_BLUE, DOMIBUS_RED, null);
 
         //cleanup
         itTestsService.resetBackJmsManager(savedJmsManagerField);

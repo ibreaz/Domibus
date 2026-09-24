@@ -31,10 +31,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import jakarta.xml.bind.JAXBException;
 import jakarta.xml.soap.SOAPException;
 import jakarta.xml.soap.SOAPMessage;
+
 import javax.xml.transform.TransformerException;
+
 import jakarta.xml.ws.WebServiceException;
+
 import java.io.IOException;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 import static com.codahale.metrics.MetricRegistry.name;
 
@@ -80,7 +84,7 @@ public abstract class AbstractIncomingMessageHandler implements IncomingMessageH
     @Override
     @Timer(clazz = AbstractIncomingMessageHandler.class, value = "processMessage")
     @Counter(clazz = AbstractIncomingMessageHandler.class, value = "processMessage")
-    public SOAPMessage processMessage(SOAPMessage request, Ebms3MessagingWithSecurityProfileMetadata ebms3MessagingWithSecurityProfileMetadata) { // TODO: EDELIVERY-4092 fix for split-and-join, the processing type should be passed here, not hardcoded to PUSH
+    public SOAPMessage processMessage(SOAPMessage request, Ebms3MessagingWithSecurityProfileMetadata ebms3MessagingWithSecurityProfileMetadata) {
         final MessageExchangeConfiguration exchangeConfig;
         try {
             String pmodeKey = (String) request.getProperty(PModeConstants.PMODE_KEY_CONTEXT_PROPERTY);
@@ -91,6 +95,17 @@ public abstract class AbstractIncomingMessageHandler implements IncomingMessageH
             assert false;
             throw new DomibusCoreException(DomibusCoreErrorCode.DOM_001, "Cannot find PModeKey property for incoming Message", soapEx);
         }
+
+        final ProcessingType processingType = ((Supplier<ProcessingType>) () -> {
+            try {
+                Object fromRequest = request.getProperty(ProcessingType.class.getName());
+                return (fromRequest instanceof ProcessingType type) ? type : ProcessingType.PUSH;
+            } catch (Exception e) {
+                LOG.error("Unexpected exception retrieving processing type", e);
+                return ProcessingType.PUSH;
+            }
+        }).get();
+
         Ebms3Messaging ebms3Messaging = ebms3MessagingWithSecurityProfileMetadata.getEbms3Messaging();
         final UserMessage userMessage = ebms3Converter.convertFromEbms3(ebms3Messaging.getUserMessage());
         UserMessageDefaultService.setMDCContext(userMessage);
@@ -102,7 +117,7 @@ public abstract class AbstractIncomingMessageHandler implements IncomingMessageH
                             try {
                                 testMessageCounter = metricRegistry.counter(name(AbstractIncomingMessageHandler.class, INCOMING_TEST_MESSAGE, "counter"));
                                 testMessageCounter.inc();
-                                return processMessage(request, ebms3MessagingWithSecurityProfileMetadata, exchangeConfig, userMessage);
+                                return processMessage(request, ebms3MessagingWithSecurityProfileMetadata, exchangeConfig, userMessage, processingType);
                             } finally {
                                 Optional.ofNullable(testMessageCounter).ifPresent(com.codahale.metrics.Counter::dec);
                             }
@@ -114,10 +129,10 @@ public abstract class AbstractIncomingMessageHandler implements IncomingMessageH
                 throw new WebServiceException("Unexpected exception", e);    //should never happen
             }
         }
-        return processMessage(request, ebms3MessagingWithSecurityProfileMetadata, exchangeConfig, userMessage);
+        return processMessage(request, ebms3MessagingWithSecurityProfileMetadata, exchangeConfig, userMessage, processingType);
     }
 
-    private SOAPMessage processMessage(SOAPMessage request, Ebms3MessagingWithSecurityProfileMetadata ebms3MessagingWithSecurityProfileMetadata, MessageExchangeConfiguration exchangeConfig, UserMessage userMessage) {
+    private SOAPMessage processMessage(SOAPMessage request, Ebms3MessagingWithSecurityProfileMetadata ebms3MessagingWithSecurityProfileMetadata, MessageExchangeConfiguration exchangeConfig, UserMessage userMessage, ProcessingType processingType) {
         SOAPMessage responseMessage;
         LOG.info("Using message exchange configuration [{}]", exchangeConfig);
 
@@ -125,10 +140,10 @@ public abstract class AbstractIncomingMessageHandler implements IncomingMessageH
 
         Ebms3Messaging ebms3Messaging = ebms3MessagingWithSecurityProfileMetadata.getEbms3Messaging();
         try {
-            responseMessage = processMessage(securityProfile, exchangeConfig, ProcessingType.PUSH, request, ebms3Messaging); // TODO: EDELIVERY-4092 fix for split-and-join, the processing type should not be hardcoded to PUSH
+            responseMessage = processMessage(securityProfile, exchangeConfig, processingType, request, ebms3Messaging);
 
             boolean testMessage = userMessage.isTestMessage();
-            LOG.businessInfo(testMessage ? DomibusMessageCode.BUS_TEST_MESSAGE_RECEIVED : DomibusMessageCode.BUS_MESSAGE_RECEIVED, ProcessingType.PUSH, ebms3Messaging.getUserMessage().getFromFirstPartyId(), ebms3Messaging.getUserMessage().getToFirstPartyId());
+            LOG.businessInfo(testMessage ? DomibusMessageCode.BUS_TEST_MESSAGE_RECEIVED : DomibusMessageCode.BUS_MESSAGE_RECEIVED, processingType, ebms3Messaging.getUserMessage().getFromFirstPartyId(), ebms3Messaging.getUserMessage().getToFirstPartyId());
 
             LOG.debug("Ping message {}", testMessage);
         } catch (TransformerException | SOAPException | JAXBException | IOException e) {

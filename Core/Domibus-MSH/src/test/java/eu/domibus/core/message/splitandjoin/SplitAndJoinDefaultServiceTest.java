@@ -516,10 +516,10 @@ public class SplitAndJoinDefaultServiceTest {
         when(group.getProcessingType()).thenReturn(PUSH);
         when(userMessageDao.findUserMessageByGroupId(groupId, MSHRole.RECEIVING)).thenReturn(fragments);
         SplitAndJoinDefaultService spyService = spy(splitAndJoinDefaultService);
-        doReturn(true).when(spyService).isGroupExpired(userMessageFragment, groupId, PUSH);
+        doReturn(true).when(spyService).isGroupExpired(userMessageFragment, groupId, MSHRole.RECEIVING, PUSH);
         final boolean groupExpired = spyService.isReceivedGroupExpired(group);
         Assertions.assertTrue(groupExpired);
-        verify(spyService).isGroupExpired(userMessageFragment, groupId, PUSH);
+        verify(spyService).isGroupExpired(userMessageFragment, groupId, MSHRole.RECEIVING, PUSH);
     }
 
     @Test
@@ -532,10 +532,10 @@ public class SplitAndJoinDefaultServiceTest {
         when(group.getGroupId()).thenReturn(sourceMessageId);
         when(group.getProcessingType()).thenReturn(PUSH);
         SplitAndJoinDefaultService spyService = spy(splitAndJoinDefaultService);
-        doReturn(true).when(spyService).isGroupExpired(sourceUserMessage, sourceMessageId, PUSH);
+        doReturn(true).when(spyService).isGroupExpired(sourceUserMessage, sourceMessageId, MSHRole.SENDING, PUSH);
         final boolean groupExpired = spyService.isSendGroupExpired(group);
         Assertions.assertTrue(groupExpired);
-        verify(spyService).isGroupExpired(sourceUserMessage, sourceMessageId, PUSH);
+        verify(spyService).isGroupExpired(sourceUserMessage, sourceMessageId, MSHRole.SENDING, PUSH);
     }
 
     @Test

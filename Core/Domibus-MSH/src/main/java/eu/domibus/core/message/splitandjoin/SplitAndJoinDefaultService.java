@@ -517,19 +517,19 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
     protected boolean isSendGroupExpired(MessageGroupEntity messageGroupEntity) {
         final UserMessage sourceUserMessage = userMessageDao.findByGroupEntityId(messageGroupEntity.getEntityId());
-        return isGroupExpired(sourceUserMessage, messageGroupEntity.getGroupId(), messageGroupEntity.getProcessingType());
+        return isGroupExpired(sourceUserMessage, messageGroupEntity.getGroupId(), MSHRole.SENDING, messageGroupEntity.getProcessingType());
     }
 
-    protected boolean isGroupExpired(final UserMessage userMessage, String groupId, final ProcessingType processingType) {
+    protected boolean isGroupExpired(final UserMessage userMessage, String groupId, final MSHRole mshRole, final ProcessingType processingType) {
         LegConfiguration legConfiguration;
         try {
-            MessageExchangeConfiguration exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, MSHRole.SENDING, processingType);
+            MessageExchangeConfiguration exchangeConfig = pModeProvider.findUserMessageExchangeContext(userMessage, mshRole, processingType);
             legConfiguration = pModeProvider.getLegConfigurationByName(exchangeConfig.getLeg());
         } catch (EbMS3Exception e) {
             throw new SplitAndJoinException("Error getting the pmodeKey", e);
         }
         if (legConfiguration.getSplitting() == null) {
-            LOG.debug("Could no find Splitting configuration");
+            LOG.debug("Could not find Splitting configuration");
             return false;
         }
 
@@ -552,9 +552,9 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
         final LocalDateTime now = LocalDateTime.now();
         final LocalDateTime messageCreationTime = new Timestamp(messageCreationDate.getTime()).toLocalDateTime();
 
-        LOG.debug("Checking if the (current time [{}] - message [{}] creationTime  time [{}]) > join interval [{}]", now, messageId, messageCreationTime, joinInterval);
+        LOG.debug("Checking if the (current time [{}] - message [{}] creationTime  time [{}]) > join interval [{} minutes]", now, messageId, messageCreationTime, joinInterval);
         if (Duration.between(messageCreationTime, now).toMinutes() > joinInterval) {
-            LOG.debug("Message [{}] creationTime [{}] is > join interval [{}]", messageId, messageCreationTime, joinInterval);
+            LOG.debug("Message [{}] creationTime [{}] is older than join interval [{} minutes]", messageId, messageCreationTime, joinInterval);
             return true;
         }
         return false;
@@ -570,7 +570,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
 
         fragments.sort(Comparator.comparing(UserMessage::getTimestamp));
         final UserMessage firstFragment = fragments.get(0);
-        return isGroupExpired(firstFragment, groupId, messageGroupEntity.getProcessingType());
+        return isGroupExpired(firstFragment, groupId, MSHRole.RECEIVING, messageGroupEntity.getProcessingType());
     }
 
     @Transactional
@@ -592,7 +592,7 @@ public class SplitAndJoinDefaultService implements SplitAndJoinService {
     protected void sendSplitAndJoinFailed(final String groupId) {
         final MessageGroupEntity messageGroupEntity = messageGroupDao.findByGroupId(groupId);
         if (messageGroupEntity == null) {
-            LOG.warn("Group not found [{}]: could't clear SplitAndJoin messages for group", groupId);
+            LOG.warn("Group not found [{}]: couldn't clear SplitAndJoin messages for group", groupId);
             return;
         }
 

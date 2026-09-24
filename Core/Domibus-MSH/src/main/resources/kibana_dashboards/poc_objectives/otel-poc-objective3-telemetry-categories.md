@@ -24,7 +24,7 @@ OTEL data has two sources, and the PoC used both:
   validation, PMode resolution, certificate verification, signing, sending over
   HTTP, saving in the database, dispatch on the internal queues, and delivery
   to the backend plugin. Each point is stamped with the message id, the domain,
-  the sending and receiving party, and an exchange id (C2 user message id) shared with the STI.
+  the sending and receiving party, and an exchange id (C2 user message id).
 
 The data is pushed to an OTEL collector and stored in Elastic, where Kibana is
 used to build the dashboards shown in the demo. Any other tool that accepts
@@ -60,8 +60,7 @@ Uses demonstrated in the PoC:
   id, domain and parties, any view can be filtered per party or per domain:
   "is party X slower than the others", "how long do the replies from party Y
   take".
-- See Domibus and the STI in one picture. The exchange id stamped on
-  both sides lets the dashboard join the Domibus stages with the turnaround
+- See Domibus and the STI in one picture. The dashboard joins the Domibus stages with the turnaround
   time of the STI, so the total latency and its
   split between the two systems are shown on one row.
 - Errors in context. When a step fails, the exception is recorded on the trace
@@ -73,6 +72,22 @@ Limits found:
   of its real name. This looks like a WebLogic limitation. The queue can still
   be identified from the recording points added in Domibus, but the raw agent
   data must be read with this in mind.
+
+### Linking Domibus and STI traces without changing STI
+
+The OpenTelemetry agent carries the trace id inside the JMS messages exchanged
+with the STI, in both directions. Once the agent is attached to both systems,
+one delivery attempt of a user message shows up as a single trace, from
+reception at C3 through the STI processing to the replies. No code change is
+needed on STI side. The trace breaks when a message is sent again or parked
+and picked up later: send retries on C2 or C3, and PULL replies. So
+the trace id identifies one delivery attempt, while the exchange id (the C2
+user message id) groups all attempts of the same business message. Domibus
+already puts the exchange id on its own stages. The STI can supply it through a
+single agent setting that copies selected JMS message properties onto its data.
+The OpenTelemetry collector then copies the C2 message id into the same field
+Domibus uses for the exchange id, so the STI stage appears on the same
+dashboard row without any change in STI or in the dashboards.
 
 ## Metrics: counts and durations over time
 

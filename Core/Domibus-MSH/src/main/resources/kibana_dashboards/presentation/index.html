@@ -469,24 +469,6 @@
 </section>
 
 <!-- 8 ============================================================ -->
-<section class="slide small">
-  <div class="kicker">PoC setup - the other side of the exchange</div>
-  <h2>What changed in the STI mock, and why</h2>
-  <p style="margin-bottom: 8px;">The STI mock (the trading party on C4) takes the user message off the out-queue and sends two replies back</p>
-  <p style="margin-bottom: 8px;"><b>Domibus telemetry does not depend on it</b>: without these changes the Domibus stages are still recorded, only the <b>t_sti</b> column stays empty.</p>
-  <table class="t compact" style="font-size: 17.5px;">
-    <tr><th style="width: 40%;">Change</th><th>Why</th></tr>
-    <tr><td><b>1. The same OpenTelemetry Java agent attached at start-up</b> <span class="badge info">no code</span></td><td>JMS receive and send and the HTTP calls are recorded automatically</td></tr>
-    <tr><td><b>2. Business attributes stamped on the agent's spans</b></td><td>No trace context crosses a JMS queue, so STI's work is a separate trace. A shared key - <b>correlation id = C2 message id</b> (plus message id, refToMessageId, parties, action, service) - lets the dashboard put Domibus and STI stages in one row.</td></tr>
-    <tr><td><b>3. One <code>sti.send</code> span around each reply send</b></td><td>The reply's own message id goes on the send, not on the receive it came from; the agent's JMS producer span nests under it.</td></tr>
-    <tr><td><b>4. Outcome stamped on Domibus' reply-queue answer</b></td><td>The submit response is marked success or, with the error text, ERROR - so a reply rejected by Domibus is visible in the STI trace.</td></tr>
-  </table>
-  <p class="tiny muted" style="margin-top: 8px;">About 130 lines of Java, same OpenTelemetry API version as Domibus (1.44.1); without the agent the calls are no-ops. The Traces slide shows how the pieces are joined.</p>
-  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>PoC setup - STI mock</span></div>
-  <aside class="notes">Repo domibuscloud, module sti-mock (Java 8, Spring Boot, javax.jms; @JmsListener + JmsTemplate). Commits EDELIVERY-16391 "sti mock instrumentation": pom.xml adds opentelemetry-api 1.44.1; JmsListener.receiveMessage calls StiSpans.enrichReceived (message.id, correlation.id, refToMessageId, from, to, processingType, action, service on the agent's consumer span); SenderService wraps jmsTemplate.send in sendInSpan (PRODUCER span "sti.send") and prepareResponse calls StiSpans.enrichSent; JmsListenerReplyQueue calls StiSpans.enrichReply (message.type, processing.result, span status ERROR when the response carries ErrorMessage). Why the extra sti.send span: the message is built inside jmsTemplate.send before the agent's producer span exists, so without it the reply id would overwrite the message id on the receive transaction. t_sti in the dashboard = transaction.duration of the sti-mock-c4 receive transaction (ES|QL on traces-apm*).</aside>
-</section>
-
-<!-- 9 ============================================================ -->
 <section class="slide">
   <div class="kicker">PoC setup - the pipeline</div>
   <h2>From Domibus to the dashboard</h2>
@@ -509,6 +491,38 @@
     </div>
   </div>
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>PoC setup - Pipeline</span></div>
+</section>
+
+<!-- 9 ============================================================ -->
+<section class="slide">
+  <div class="kicker">PoC setup - the other side of the exchange</div>
+  <h2>The STI side: the no-code agent is enough</h2>
+  <div class="pipeline">
+    <div class="node"><b>STI mock</b>+ OTEL Java agent<span class="tiny">one extra setting, no code</span></div>
+    <div class="arrow">-></div>
+    <div class="node"><b>Agent spans</b>JMS receive and send<span class="tiny">JMS message properties copied: messageId, messageType, refToMessageId...</span></div>
+    <div class="arrow">-></div>
+    <div class="node"><b>OTEL collector</b>rule transform/sti<span class="tiny">attributes renamed</span></div>
+    <div class="arrow">-></div>
+    <div class="node"><b>Kibana</b>stage table<span class="tiny">t_sti on the row of the C2 user message</span></div>
+  </div>
+  <p class="tiny" style="margin: 14px 0 0 0;"><code>-Dotel.instrumentation.messaging.experimental.capture-headers=messageId,messageType,refToMessageId,...</code></p>
+  <div class="cols" style="margin-top: 20px; flex: 0 0 auto; gap: 20px;">
+    <div class="card teal">
+      <h3 style="font-size: 22px;">The trace follows the message</h3>
+      <p class="small" style="margin:0;">The agent puts the trace id in the JMS messages, both ways: one delivery attempt is one trace, from C3 through the STI and back.</p>
+    </div>
+    <div class="card">
+      <h3 style="font-size: 22px;">Reply rows: nothing needed</h3>
+      <p class="small" style="margin:0;">Domibus stamps the exchange id on its reply stages, from the reference to the original user message that the STI puts in each reply.</p>
+    </div>
+    <div class="card warn">
+      <h3 style="font-size: 22px;">Experimental setting</h3>
+      <p class="small" style="margin:0;">Name and format may change between agent versions: pin the version. List the properties explicitly, never credentials.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>PoC setup - STI side</span></div>
+  <aside class="notes">sti-mock runs with the OTEL Java agent 2.23.0 and the capture-headers setting; the StiSpans code is commented out. The agent writes the JMS properties as span attributes messaging.header.&lt;name&gt; (string arrays). Collector rule transform/sti (otel-collector-config.yaml), for service sti-mock-c4 and messageType = incomingMessage only: messaging.header.messageId -> correlation.id and message.id. The table splits rows by both, so both are needed. Reply-queue messages (submitResponse, messageSent) are skipped: their messageId is the reply id. Verified with C2 message a73d5e47: t_sti 20.3 ms on the C2 row. From agent 2.32.0 the setting is renamed otel.instrumentation.common.messaging.experimental.headers.included; the old name is a deprecated alias. Full setting: capture-headers=messageId,refToMessageId,fromPartyId,toPartyId,action,service,conversationId,messageType. Details: kibana_dashboards/analysis/c3-sti-trace-correlation.md.</aside>
 </section>
 
 <!-- 10 ============================================================ -->
@@ -667,10 +681,33 @@
     </div>
   </div>
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 3 - Traces</span></div>
-  <aside class="notes">Join key: labels.message_id on the Domibus side (the C2 message id, also carried as message_ref on the reply transactions), correlation_id on the STI mock side. Propagation of the trace context over JMS is one of the open points.</aside>
+  <aside class="notes">Join key: labels.correlation_id = the C2 message id. Domibus stamps it on its own stages (on the reply stages from refToMessageId). On the STI side the collector rule transform/sti sets it from the JMS property messageId copied by the agent (capture-headers). labels.message_id splits each block into the C2 row and one row per reply.</aside>
 </section>
 
 <!-- 17 ============================================================ -->
+<section class="slide">
+  <div class="kicker">Objective 3 - traces across systems</div>
+  <h2>Following a user message across Domibus and the STI</h2>
+  <div class="cols">
+    <div class="small">
+      <p>The trace id travels inside the JMS messages, so one delivery attempt is one trace: reception at C3, STI processing, both replies, the send back to C2.</p>
+      <ul>
+        <li>One <b>trace</b> = one delivery attempt</li>
+        <li>One <b>exchange id</b> (the C2 user message id) = the business message, across all its attempts</li>
+      </ul>
+      <p style="margin-top: 14px;">The trace breaks when a user message is sent again or parked and picked up later:</p>
+      <ul>
+        <li>retries of the user message from C2 to C3</li>
+        <li>retries of the STI replies from C3 to C2</li>
+        <li>PULL replies, which wait at C3 until C2 pulls them</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 3 - Traces across systems</span></div>
+  <aside class="notes">Data from 2026-09-23. The trace id is carried in the traceparent JMS property, written and read by the agent on both sides, no code. The 3 retried messages were rejected by C3 with EBMS A0004 "System down" because the authorization call to the UUMDS PDP mock failed (connection refused or 10 s read timeout); C2 sends no trace id, so each retry starts a new trace. Details: kibana_dashboards/analysis/c3-sti-trace-correlation.md.</aside>
+</section>
+
+<!-- 18 ============================================================ -->
 <section class="slide">
   <div class="kicker">Objective 3 - signal 2 of 3</div>
   <h2>Metrics: counts and durations over time</h2>
@@ -700,7 +737,7 @@
   <aside class="notes">Agent metric names: jvm.memory.used, jvm.memory.committed, jvm.gc.duration, jvm.cpu.recent_utilization, jvm.thread.count, jvm.class.loaded; http.server.request.duration, http.client.request.duration. JMS and database activity are spans inside the traces, not metrics.</aside>
 </section>
 
-<!-- 18 ============================================================ -->
+<!-- 19 ============================================================ -->
 <section class="slide">
   <div class="kicker">Objective 3 - signal 3 of 3</div>
   <h2>Logs: the existing log lines, linked to the rest</h2>
@@ -727,7 +764,7 @@
   <aside class="notes">Log lines written outside a span (Quartz jobs, start-up) carry no trace.id, so they have no link: over three days 9,444 of 13,256 lines of the service had one. Logs Explorer is deprecated since 8.16 in favour of Discover; the flyout is the same in both. Manual route: copy trace.id and open /app/apm/link-to/trace/&lt;traceId&gt;.</aside>
 </section>
 
-<!-- 19 ============================================================ -->
+<!-- 20 ============================================================ -->
 <section class="slide">
   <div class="kicker">Objective 3 - what ties the signals together</div>
   <h2>Business context: attributes on every record</h2>
@@ -753,7 +790,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 3 - Business context</span></div>
 </section>
 
-<!-- 20 ============================================================ -->
+<!-- 21 ============================================================ -->
 <section class="slide section">
   <div class="kicker">Objective 4</div>
   <h1>Feasibility and value of replacing Dropwizard</h1>
@@ -761,7 +798,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 4</span></div>
 </section>
 
-<!-- 21 ============================================================ -->
+<!-- 22 ============================================================ -->
 <section class="slide">
   <div class="kicker">Objective 4 - feasibility</div>
   <h2>Every element has an OpenTelemetry equivalent</h2>
@@ -778,7 +815,7 @@
   <aside class="notes">Verified in Elasticsearch for the demo window (15 Sep, 12:24-12:36 UTC): jvm.memory.used/committed/limit per type (heap, non_heap) and per pool (Eden, Survivor, Old Gen, Metaspace, CodeHeap...); jvm.gc.duration histogram per collector (G1 Young/Old/Concurrent) and action, which carries count and total time like the Dropwizard gc gauges; jvm.thread.count per state (runnable, waiting, timed_waiting) and daemon flag, in metrics-apm.internal; jvm.cpu.recent_utilization, jvm.class.loaded/count. Dropwizard extras not in the agent: deadlock detection in the thread-states set. The APM service Metrics page (Kibana 8.19) draws only Thread Count (as a total, not by state); heap, CPU and GC charts stay empty because they read the older Elastic field names.</aside>
 </section>
 
-<!-- 22 ============================================================ -->
+<!-- 23 ============================================================ -->
 <section class="slide">
   <div class="kicker">Objective 4 - feasibility</div>
   <h2>The possible piece of new code: averages and percentiles</h2>
@@ -807,7 +844,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 4 - New code</span></div>
 </section>
 
-<!-- 23 ============================================================ -->
+<!-- 24 ============================================================ -->
 <section class="slide">
   <div class="kicker">Objective 4 - value</div>
   <h2>What OpenTelemetry adds that Dropwizard cannot</h2>
@@ -828,7 +865,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 4 - Value</span></div>
 </section>
 
-<!-- 24 ============================================================ -->
+<!-- 25 ============================================================ -->
 <section class="slide section">
   <div class="kicker">Objective 2</div>
   <h1>Impact on performance</h1>
@@ -836,7 +873,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 2</span></div>
 </section>
 
-<!-- 25 ============================================================ -->
+<!-- 26 ============================================================ -->
 <section class="slide">
   <div class="kicker">Objective 2 - measurement plan</div>
   <h2>What will be measured <span class="badge warn">pending</span></h2>
@@ -860,7 +897,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 2 - Plan</span></div>
 </section>
 
-<!-- 26 ============================================================ -->
+<!-- 27 ============================================================ -->
 <section class="slide">
   <div class="kicker">Objective 2 - the two levers if the overhead is too high</div>
   <h2>Trace sampling and log volume</h2>
@@ -887,7 +924,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 2 - Levers</span></div>
 </section>
 
-<!-- 27 ============================================================ -->
+<!-- 28 ============================================================ -->
 <section class="slide">
   <div class="kicker">Conclusion</div>
   <h2>Recommendation</h2>
@@ -901,14 +938,14 @@
       <p class="small" style="margin:0;">Add tracing on the user message flow, following the recording points of the PoC, and link the log lines to the traces (OTEL appender, or trace id in the log pattern for users with their own log pipeline). This is where the value comes from.</p>
     </div>
   </div>
-  <p class="small" style="margin: 20px 0 0 0;"><b>A Domibus-only change.</b> Both steps work without any change at the trading partners: the Domibus stages are recorded and exported on their own. A partner that stamps the same correlation key, as the STI mock did, adds its stage to the same row - optional, and not needed to start.</p>
+  <p class="small" style="margin: 20px 0 0 0;"><b>A Domibus-only change.</b> Both steps work without any change at the trading partners: the Domibus stages are recorded and exported on their own. A partner that attaches the OpenTelemetry agent with one setting, as the STI mock does, adds its stage to the same row - optional, and not needed to start.</p>
   <div class="card warn" style="margin-top: 20px;">
     <p class="small" style="margin:0;"><b>Go / no-go on step 2 waits for objective 2.</b> Step 1 stands on its own either way: exact metrics, standard export, less code, and the door open for tracing later.</p>
   </div>
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Recommendation</span></div>
 </section>
 
-<!-- 28 ============================================================ -->
+<!-- 29 ============================================================ -->
 <section class="slide">
   <div class="kicker">Conclusion</div>
   <h2>Next steps and open points</h2>
@@ -932,7 +969,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Next steps</span></div>
 </section>
 
-<!-- 29 ============================================================ -->
+<!-- 30 ============================================================ -->
 <section class="slide">
   <div class="kicker">Backup - screenshot</div>
   <h2 style="font-size: 30px; margin-bottom: 10px;">The dashboard: charts, filters and the stage table</h2>
@@ -941,7 +978,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Backup</span></div>
 </section>
 
-<!-- 30 ============================================================ -->
+<!-- 31 ============================================================ -->
 <section class="slide">
   <div class="kicker">Backup - screenshot</div>
   <h2 style="font-size: 30px; margin-bottom: 10px;">The dashboard after the third batch (1.5-3 s delay in Domibus before STI)</h2>
@@ -950,7 +987,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Backup</span></div>
 </section>
 
-<!-- 31 ============================================================ -->
+<!-- 32 ============================================================ -->
 <section class="slide">
   <div class="kicker">Backup - screenshot</div>
   <h2 style="font-size: 30px; margin-bottom: 10px;">The "Others" section: one flat table per stage slice</h2>
@@ -959,7 +996,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Backup</span></div>
 </section>
 
-<!-- 32 ============================================================ -->
+<!-- 33 ============================================================ -->
 <section class="slide">
   <div class="kicker">Backup - screenshot</div>
   <h2 style="font-size: 30px; margin-bottom: 10px;">One trace, span by span: a slow send (381 ms) next to a fast one (208 ms)</h2>
@@ -968,7 +1005,7 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Backup</span></div>
 </section>
 
-<!-- 33 ============================================================ -->
+<!-- 34 ============================================================ -->
 <section class="slide">
   <div class="kicker">Backup - objective 3</div>
   <h2>Summary: categories of telemetry</h2>
@@ -982,21 +1019,19 @@
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Backup</span></div>
 </section>
 
-<!-- 34 ============================================================ -->
+<!-- 35 ============================================================ -->
 <section class="slide">
   <div class="kicker">Backup - limits found during the PoC</div>
   <h2>Known limits</h2>
   <ul>
     <li><b>WebLogic reports every JMS queue as a temporary queue</b> instead of its real name. Looks like a WebLogic limitation; the queue can still be identified from the recording points added in Domibus, but raw agent data must be read with this in mind.</li>
-    <li><b>Trace propagation over JMS</b> between Domibus and the STI does not happen by itself; the two sides are joined through the exchange id stamped on both. Full propagation needs cooperation from the STI side.
-      But Domibus telemetry would still work without any STI changes.</li>
     <li><b>Log volume</b>: log lines outnumber trace records by far, especially at debug level; see objective 2.</li>
     <li><b>Relative cell shading</b>: the table colours compare values inside the selected time window only.</li>
   </ul>
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Backup</span></div>
 </section>
 
-<!-- 35 ============================================================ -->
+<!-- 36 ============================================================ -->
 <section class="slide section">
   <div class="kicker">Thank you</div>
   <h1>Questions</h1>

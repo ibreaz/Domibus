@@ -8,7 +8,7 @@ measurement plan; the numbers are still missing.
 
 - Same load of user messages run twice on the same environment: without the OTEL
   agent, and with the agent and all three signals (traces, metrics, logs)
-  exported. Compare throughput (user messages per minute) and latency per user
+  exported. Compare throughput (user messages per second) and latency per user
   message (average and slow tail). The run without the agent is also the
   state of users who do not enable OTEL: it shows the cost, expected to be
   negligible, of the instrumentation present in Domibus when nothing is

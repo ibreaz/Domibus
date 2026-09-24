@@ -157,9 +157,11 @@ less code, and the door open for tracing later.
 
 Important note: this is a Domibus-only change. Both steps work
 without any change at the trading partners: the Domibus stages are recorded
-and exported on their own. A partner that instruments its side with the same
-correlation key, as the STI mock did, adds its stage to the same row - optional,
-and not needed to start.
+and exported on their own. Partners, such as the STI mock in this PoC, can add OTEL instrumentation 
+using a no-code approach to enable following the messaging flow across different environments.
+This is optional and independent of Domibus but recommended for better traceability.
+How the Domibus and STI traces are linked, and where the link breaks, is described in
+objective 3 ("Linking Domibus and STI traces without changing STI").
 
 Open points to close before implementation:
 
@@ -169,7 +171,3 @@ Open points to close before implementation:
   part of this decision.
 - Identify the use cases for JMX with Dropwizard today and verify how they can
   be replaced, for example by exposing the metrics in Prometheus format.
-- Trace propagation over JMS between Domibus and the STI does not happen by
-  itself; the two sides are joined through the exchange id stamped on both.
-  Full propagation needs cooperation from the STI side. But Domibus telemetry
-  would still work without any STI changes.

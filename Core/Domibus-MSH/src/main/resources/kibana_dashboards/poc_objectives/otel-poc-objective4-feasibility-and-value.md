@@ -59,7 +59,7 @@ another) next to Domibus, and the design accounts for that:
 | JMS queue counts | Converted to an OTEL gauge; Domibus keeps computing the value, only the export changes |
 | Timers and counters on operations | Converted to OTEL histograms and counters. Example: the timer `deleteMessages` on the deletion of user messages becomes the histogram `deleteMessages.duration` (the number executions per duration bucket) and the counter `deleteMessages.count` (how many executions) |
 | `/domibus/metrics` page, JMX, log dump | The page stays, fed by Domibus code instead of Dropwizard (see below); OTEL export is added next to it; JMX: the use cases are to be identified and their replacement verified, for example by exposing the metrics in Prometheus format (see open points); the log dump is dropped unless a user asks for it |
-| Health check page | Empty today; dropped without loss |
+| Health check page | Empty today; dropped without loss. Health can be watched instead through alerts defined in the monitoring tool on the OTEL data |
 
 ### The operations list does not change
 
@@ -120,6 +120,8 @@ others keep what they have today, unchanged:
   this.
 - The slowest user messages as a list one can open, instead of a p99 value
   with nothing behind it.
+- Alerts defined in the monitoring tool on the same data, for example on slow
+  deliveries or a rising error rate, instead of someone watching the figures.
 - The business context on every figure: domain, sending and receiving party,
   user message id. Any view can be filtered per party.
 - Domibus and the STI system in one picture, with the total latency split
@@ -145,8 +147,10 @@ to replace Dropwizard with OTEL in two steps:
    an open point (see below). The operations list and the counts stay the
    same for administrators, whether they enable OTEL or not.
 2. Add tracing on the user message flow, following the recording points of the
-   PoC, and the OTEL appender in the logging configuration. This is where the
-   value listed above comes from.
+   PoC, and put the trace id on the log lines, either through the OTEL
+   appender or in the existing log files (see objective 3, "Two ways to link
+   the log lines to the traces"). This is where the value listed above comes
+   from.
 
 The decision to proceed should wait for the results of objective 2. The
 performance measurements determine the sampling rate and the log level that

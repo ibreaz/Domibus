@@ -14,7 +14,10 @@ measurement plan; the numbers are still missing.
   negligible, of the instrumentation present in Domibus when nothing is
   exported.
 - A third run with only traces and metrics, logs not exported, to isolate the
-  cost of log shipping (see below).
+  cost of log shipping (see below). This run also gives the cost of the second
+  way of linking log lines to traces described in objective 3 (trace id added
+  to the existing log files), since that way exports no log lines through
+  OTEL.
 
 ## Sampling of traces
 
@@ -59,7 +62,9 @@ Possible actions:
   they are not needed centrally. Today they go to the exporter without any
   filter, as a side effect of the appender being attached at the root of the
   logging configuration.
-- As a last resort, disable the log signal entirely and keep only traces and
-  metrics. The trace id can be added to the log file format with a small
-  change to the log pattern, so a log line can still be found from a trace by
-  searching the file.
+- Stop exporting the log lines through OTEL and use the second way of linking
+  them to traces described in objective 3 ("Two ways to link the log lines to
+  the traces"): the trace id is added to the format of the log lines and the
+  log files keep being collected as today. The link between a trace and its
+  log lines is kept; only the log lines no longer travel through the OTEL
+  collector.

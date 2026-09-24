@@ -115,7 +115,7 @@ What the PoC showed:
   slow percentiles) can be reproduced in the dashboards by aggregating traces:
   the latency distribution panels for incoming, outgoing and backend sections, and
   the "user messages in processing per second" chart, are all computed this
-  way.
+  way. For example, the chart "Evolution of number of messages in processing per second" performs a count distinct on the user_message_id present in the OpenTelemetry transactions at any given moment.
 - The agent adds metrics Domibus does not produce today: HTTP request rates
   and durations (server and client side), JVM memory, garbage collection, CPU
   and class loading, and process CPU. JMS and database activity are recorded
@@ -155,13 +155,31 @@ Limits found:
   records, especially at debug level. The log level to use with OTEL in
   production is discussed in the performance section.
 
+### Two ways to link the log lines to the traces
+
+The link between a log line and its trace only needs the trace id on the log
+line. There are two ways to get it there:
+
+- Ship the log lines through the OTEL appender, as done in the PoC. The lines
+  travel with the traces through the OTEL collector, and the trace id and span
+  id arrive as separate fields, with no parsing needed.
+- Keep the existing collection of the log files and add the trace id and span
+  id to the format of the log lines. The OTEL agent already makes them
+  available to the logging configuration, so this is a one-line change in
+  that configuration, with no Domibus code. The existing collection only has
+  to extract the new field and store it under the same name as the trace id
+  of the traces, so that the monitoring tool can link the two.
+
+The first way suits a user with no log collection in place, the second one a
+user who already has one. In both cases the log file on disk stays as it is.
+
 ## Summary
 
 | Category | Exploited in the PoC | Main value for Domibus |
 |---|---|---|
 | Traces | Yes, extensively | Timeline of one user message; queue time vs. processing time; list of the slowest user messages with access to their trace; Domibus and STI timings on the same row |
 | Metrics | Partly: derived from traces, plus the agent's JVM and HTTP metrics | Exact counts and percentiles; replaces Dropwizard once the existing timers are converted |
-| Logs | Yes, through an OTEL appender in the logging configuration | Every log line linked to the trace of its user message |
+| Logs | Yes, through an OTEL appender in the logging configuration | Every log line linked to the trace of its user message, through the OTEL appender or through the trace id added to the existing log files |
 | Business context (attributes) | Yes | Makes every view filterable by user message, domain and party; the base of all the above |
 
 The categories with proven value today are traces, the business context

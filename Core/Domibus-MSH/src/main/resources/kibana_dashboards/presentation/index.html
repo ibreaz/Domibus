@@ -742,14 +742,29 @@
   <div class="kicker">Objective 3 - signal 3 of 3</div>
   <h2>Logs: the existing log lines, linked to the rest</h2>
   <div class="cols w-2-1">
-    <div>
-      <p>The PoC added an OpenTelemetry appender to the Domibus logging configuration (logback). Every log line is sent to the same store as the traces, stamped with the <b>trace id</b> and <b>span id</b> of the user message being processed at that moment.</p>
-      <ul>
-        <li>From any stage in a trace: open the log lines written during that stage</li>
-        <li>From any log line: open the trace of the user message it belongs to</li>
+    <div style="display: flex; flex-direction: column;">
+      <p>Every log line carries the <b>trace id</b> and <b>span id</b> of the user message being processed at that moment.</p>
+      <ul style="margin-bottom: 20px;">
+        <li><b>Trace -> logs</b>: the log lines written during a stage</li>
+        <li><b>Log -> trace</b>: the trace of the user message</li>
       </ul>
-
-      <p class="small muted">This can be disabled and we can reuse a Logstash implementation already in place with minor adjustments</p>
+      <p class="small muted" style="margin-bottom: 8px;">Two ways to put the trace id on the log lines:</p>
+      <div class="cols" style="gap: 16px; flex: 0 0 auto;">
+        <div class="card">
+          <h3>OTEL appender <span class="badge info">PoC</span></h3>
+          <ul class="small">
+            <li>logs travel with the traces</li>
+            <li>trace id as a field, no parsing</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Existing log collection</h3>
+          <ul class="small">
+            <li>e.g. Logstash, kept as is</li>
+            <li>trace id added to the log pattern</li>
+          </ul>
+        </div>
+      </div>
     </div>
     <div class="card teal" style="align-self: flex-start;">
       <h3>Seen in the demo as</h3>
@@ -808,7 +823,7 @@
     <tr><td>JMS queue counts</td><td>An OTEL gauge; Domibus keeps computing the value, only the export changes</td></tr>
     <tr><td>Timers and counters on operations</td><td>OTEL histograms and counters, e.g. timer <code>deleteMessages</code> becomes <code>deleteMessages.duration</code> + <code>deleteMessages.count</code></td></tr>
     <tr><td><code>/domibus/metrics</code> page, JMX, log dump</td><td>The page stays, fed by Domibus code; OTEL export added next to it; JMX: use cases to identify, replacement to verify (for example Prometheus format); log dump dropped unless a user asks</td></tr>
-    <tr><td>Health check page</td><td>Empty today; dropped without loss</td></tr>
+    <tr><td>Health check page</td><td>Empty today; dropped without loss; alerts in the monitoring tool instead</td></tr>
   </table>
   <p class="small muted" style="margin-top: 16px;">The operations list does not change: each measured operation is marked in the code with an annotation carrying its name. One central piece of code feeds Dropwizard; only that piece changes. The documented list stays valid and plugins using the same marks are not affected.</p>
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 4 - Mapping</span></div>
@@ -854,6 +869,7 @@
       <li><b>The view per user message</b>: where each message spent its time, stage by stage, including the time waiting in queues</li>
       <li><b>The slowest messages as a list</b> one can open, instead of a p99 value with nothing behind it</li>
       <li><b>Business context on every figure</b>: domain, parties, message id; any view filterable per party</li>
+      <li><b>Alerts</b> defined in the monitoring tool on the same data (slow deliveries, rising error rate), instead of someone watching the figures</li>
     </ul>
     <ul style="flex: 1;">
       <li><b>Domibus and the STI in one picture</b>, total latency split between the two</li>
@@ -913,11 +929,10 @@
     </div>
     <div class="card">
       <h3>Log volume</h3>
-      <p class="small">The cost depends on the log levels enabled, not on the number of messages. Options, in order:</p>
+      <p class="small">The cost depends on the log levels enabled, not on the number of messages. Options:</p>
       <ul class="small">
-        <li>Disable the log signal, rely on Logstash and add the trace id to the file log pattern</li>
         <li>Lower the log level of the loggers (Domibus, security libraries)</li>
-        <li>Export from info upwards, keep debug in the file: a configuration change, no code</li>
+        <li>Stop exporting logs through OTEL: keep the existing log collection and add the trace id to the log line format; the link to the traces is kept</li>
       </ul>
     </div>
   </div>
@@ -1013,7 +1028,7 @@
     <tr><th style="width: 22%;">Category</th><th style="width: 30%;">Exploited in the PoC</th><th>Main value for Domibus</th></tr>
     <tr><td>Traces</td><td>Yes, extensively</td><td>Timeline of one user message; queue time vs. processing time; the slowest messages with access to their trace; Domibus and STI timings on the same row</td></tr>
     <tr><td>Metrics</td><td>Partly: derived from traces, plus the agent's JVM and HTTP metrics</td><td>Exact counts and percentiles; replaces Dropwizard once the existing timers are converted</td></tr>
-    <tr><td>Logs</td><td>Yes, through an OTEL appender in the logging configuration</td><td>Every log line linked to the trace of its user message</td></tr>
+    <tr><td>Logs</td><td>Yes</td><td>Every log line linked to the trace of its user message</td></tr>
     <tr><td>Business context (attributes)</td><td>Yes</td><td>Makes every view filterable by user message, domain and party; the base of all the above</td></tr>
   </table>
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Backup</span></div>

@@ -93,6 +93,10 @@ public class GatewayConfigurationValidator implements DomainsAware {
         validateCertificates(domains);
     }
 
+    /**
+     * Validates each domain on a worker thread so its temporary domain context does not alter the caller's context.
+     * {@link DomibusTaskExecutor#submit(Runnable, Domain)} waits for completion and clears only the worker context.
+     */
     private void validateCertificates(List<Domain> domains) {
         LOG.info("Started checking gateway configuration.");
 

@@ -101,7 +101,7 @@ public class KeyStoreServiceDelegate implements KeyStoreExtService {
         try (InputStream storeContent = new ByteArrayInputStream(certificateFile)) {
             source = certificateHelper.getNewKeystore(storeType, storeContent, password);
         } catch (Exception e) {
-            throw new CryptoException("Entry [" + alias + "] was not loaded most probably because of having an incorrect type [" + storeType + "].", e);
+            throw new CryptoException("Entry [" + alias + "] was not loaded because of an issue with the keystore or the entry itself.", e);
         }
         return source;
     }

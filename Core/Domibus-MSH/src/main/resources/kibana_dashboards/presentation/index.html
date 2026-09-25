@@ -253,17 +253,6 @@
   svg .stage { font-size: 16px; fill: var(--warn); font-weight: 600; }
   svg .stage-box { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.5; rx: 4; }
 
-  .notes { display: none; }
-  body.show-notes .notes {
-    display: block;
-    position: absolute; left: 72px; right: 72px; bottom: 48px;
-    background: var(--warn-soft); color: var(--ink);
-    border-left: 5px solid var(--warn);
-    padding: 12px 16px; font-size: 17px; line-height: 1.35;
-    border-radius: 4px;
-    z-index: 5;
-  }
-
   #hud {
     position: fixed; right: 14px; bottom: 10px;
     font-size: 13px; color: var(--muted);
@@ -312,7 +301,6 @@
   </ul>
   <p class="muted small" style="margin-top: 18px;">This is a preliminary presentation: three objectives are answered today, the performance measurements will follow.</p>
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objectives</span></div>
-  <aside class="notes">Quote the MoU activity, then walk the checklist. Be explicit that objective 2 is not done and that the recommendation at the end is conditional on it.</aside>
 </section>
 
 <!-- 3 ============================================================ -->
@@ -363,7 +351,6 @@
     </div>
   </div>
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Starting point</span></div>
-  <aside class="notes">Source: Administration Guide, Domibus statistics section, and a metrics.json snapshot taken during the demo (10 sent, 2 received). The example: . We know from the code it is the Thread.sleep controlled by domibus.message.notify.receive.min/max.delay, set to 1500-3000 for the demo (the two measured values, 1.53 s and 1.91 s, fall in that range). An administrator looking at the metrics page cannot find this out: two keys in a flat JSON, no link between them, no link to a message, nothing showing whether the gap was a sleep, a lock or a query. In a trace, deliverMessage is a child span under notifyMessageReceived on the same time axis: the 1.6 s is a visible gap, for one concrete message id, and the log lines of that interval ("Sleeping for 1534 milliseconds...") are one click away. The point is not a coverage gap (a timer on the sleep could be added), it is that flat aggregates lose the parent-child relation and the link to the message - the first bullet on the slide.</aside>
 </section>
 
 <!-- 5 ============================================================ -->
@@ -434,7 +421,6 @@
     </div>
   </div>
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>PoC setup - Flow</span></div>
-  <aside class="notes">Two waits are not covered by any stage: the message sitting on the out-queue before STI picks it up, and the reply sitting on the in-queue before Domibus picks it up. STI normally produces two replies per message; their stages can overlap in time.</aside>
 </section>
 
 <!-- 7 ============================================================ -->
@@ -522,7 +508,6 @@
     </div>
   </div>
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>PoC setup - STI side</span></div>
-  <aside class="notes">sti-mock runs with the OTEL Java agent 2.23.0 and the capture-headers setting; the StiSpans code is commented out. The agent writes the JMS properties as span attributes messaging.header.&lt;name&gt; (string arrays). Collector rule transform/sti (otel-collector-config.yaml), for service sti-mock-c4 and messageType = incomingMessage only: messaging.header.messageId -> correlation.id and message.id. The table splits rows by both, so both are needed. Reply-queue messages (submitResponse, messageSent) are skipped: their messageId is the reply id. Verified with C2 message a73d5e47: t_sti 20.3 ms on the C2 row. From agent 2.32.0 the setting is renamed otel.instrumentation.common.messaging.experimental.headers.included; the old name is a deprecated alias. Full setting: capture-headers=messageId,refToMessageId,fromPartyId,toPartyId,action,service,conversationId,messageType. Details: kibana_dashboards/analysis/c3-sti-trace-correlation.md.</aside>
 </section>
 
 <!-- 10 ============================================================ -->
@@ -562,7 +547,6 @@
     </div>
   </div>
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 1 - Demo</span></div>
-  <aside class="notes">Point out the "slow vs. waiting" distinction on the table: Receiving and Sending are processing, Waiting in queue is idle. That is the question aggregated Dropwizard metrics cannot answer.</aside>
 </section>
 
 <!-- 12 ============================================================ -->
@@ -613,7 +597,6 @@
   </div>
   <p class="small" style="margin: 10px 0 0 0;">In the stage table both are just "Incoming Latency of 2-3 s"; a Dropwizard p99 would hide both behind one number. The trace shows one waited on an external authorisation service, the other on Domibus itself.</p>
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 1 - Demo</span></div>
-  <aside class="notes">How the POST was identified: click the span, Metadata tab, labels.url_full = https://pdp-host:7102/taxud/uumds/cas/uumds-pdp-ws/decideAccessWithCertificate. The Logs tab for the same window shows "Prepare uumds http request headers", "UUM&amp;DS token expiration time overridden ... validity 3600 s" and "Add to cache". Span timestamps are UTC, the log file is CEST (+2 h): 12:27:40Z = 14:27:40 local.</aside>
 </section>
 
 <!-- 14 ============================================================ -->
@@ -681,7 +664,6 @@
     </div>
   </div>
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 3 - Traces</span></div>
-  <aside class="notes">Join key: labels.correlation_id = the C2 message id. Domibus stamps it on its own stages (on the reply stages from refToMessageId). On the STI side the collector rule transform/sti sets it from the JMS property messageId copied by the agent (capture-headers). labels.message_id splits each block into the C2 row and one row per reply.</aside>
 </section>
 
 <!-- 17 ============================================================ -->
@@ -704,7 +686,6 @@
     </div>
   </div>
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 3 - Traces across systems</span></div>
-  <aside class="notes">Data from 2026-09-23. The trace id is carried in the traceparent JMS property, written and read by the agent on both sides, no code. The 3 retried messages were rejected by C3 with EBMS A0004 "System down" because the authorization call to the UUMDS PDP mock failed (connection refused or 10 s read timeout); C2 sends no trace id, so each retry starts a new trace. Details: kibana_dashboards/analysis/c3-sti-trace-correlation.md.</aside>
 </section>
 
 <!-- 18 ============================================================ -->
@@ -734,7 +715,6 @@
     </div>
   </div>
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 3 - Metrics</span></div>
-  <aside class="notes">Agent metric names: jvm.memory.used, jvm.memory.committed, jvm.gc.duration, jvm.cpu.recent_utilization, jvm.thread.count, jvm.class.loaded; http.server.request.duration, http.client.request.duration. JMS and database activity are spans inside the traces, not metrics.</aside>
 </section>
 
 <!-- 19 ============================================================ -->
@@ -776,7 +756,6 @@
     </div>
   </div>
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 3 - Logs</span></div>
-  <aside class="notes">Log lines written outside a span (Quartz jobs, start-up) carry no trace.id, so they have no link: over three days 9,444 of 13,256 lines of the service had one. Logs Explorer is deprecated since 8.16 in favour of Discover; the flyout is the same in both. Manual route: copy trace.id and open /app/apm/link-to/trace/&lt;traceId&gt;.</aside>
 </section>
 
 <!-- 20 ============================================================ -->
@@ -827,7 +806,6 @@
   </table>
   <p class="small muted" style="margin-top: 16px;">The operations list does not change: each measured operation is marked in the code with an annotation carrying its name. One central piece of code feeds Dropwizard; only that piece changes. The documented list stays valid and plugins using the same marks are not affected.</p>
   <div class="foot"><span>Domibus OpenTelemetry PoC</span><span>Objective 4 - Mapping</span></div>
-  <aside class="notes">Verified in Elasticsearch for the demo window (15 Sep, 12:24-12:36 UTC): jvm.memory.used/committed/limit per type (heap, non_heap) and per pool (Eden, Survivor, Old Gen, Metaspace, CodeHeap...); jvm.gc.duration histogram per collector (G1 Young/Old/Concurrent) and action, which carries count and total time like the Dropwizard gc gauges; jvm.thread.count per state (runnable, waiting, timed_waiting) and daemon flag, in metrics-apm.internal; jvm.cpu.recent_utilization, jvm.class.loaded/count. Dropwizard extras not in the agent: deadlock detection in the thread-states set. The APM service Metrics page (Kibana 8.19) draws only Thread Count (as a total, not by state); heap, CPU and GC charts stay empty because they read the older Elastic field names.</aside>
 </section>
 
 <!-- 23 ============================================================ -->
@@ -1054,7 +1032,7 @@
 </section>
 
 </div></div>
-<div id="help">arrow keys: navigate - N: speaker notes - D: dark/light - F: fullscreen - P: print</div>
+<div id="help">arrow keys: navigate - D: dark/light - F: fullscreen - P: print</div>
 <div id="hud"></div>
 
 <script>
@@ -1114,7 +1092,6 @@
         e.preventDefault(); show(current - 1); break;
       case 'Home': e.preventDefault(); show(0); break;
       case 'End': e.preventDefault(); show(slides.length - 1); break;
-      case 'n': case 'N': document.body.classList.toggle('show-notes'); break;
       case 'd': case 'D': toggleTheme(); break;
       case 'f': case 'F': toggleFullscreen(); break;
       case 'p': case 'P': window.print(); break;

@@ -580,7 +580,7 @@ public class CertificateServiceImplTest {
         doThrow(new KeyStoreException()).when(trustStore).deleteEntry("alias");
 
         // When
-        Assertions.assertThrows(ConfigurationException.class, () -> spyService.removeCertificate(persistenceInfo, "alias"));
+        Assertions.assertThrows(ConfigurationException.class, () -> spyService.removeEntry(persistenceInfo, "alias"));
     }
 
     @Test
@@ -591,9 +591,9 @@ public class CertificateServiceImplTest {
 
         CertificateServiceImpl spyService = spy(certificateService);
         doReturn(store).when(spyService).getStore(persistenceInfo);
-        doReturn(true).when(spyService).doRemoveCertificate(store, alias);
+        doReturn(true).when(spyService).doRemoveEntry(store, alias);
 
-        spyService.removeCertificate(persistenceInfo, alias);
+        spyService.removeEntry(persistenceInfo, alias);
         verify(keystorePersistenceService).saveStore(store, persistenceInfo);
     }
 
@@ -605,9 +605,9 @@ public class CertificateServiceImplTest {
 
         CertificateServiceImpl spyService = spy(certificateService);
         doReturn(store).when(spyService).getStore(persistenceInfo);
-        doReturn(false).when(spyService).doRemoveCertificate(store, alias);
+        doReturn(false).when(spyService).doRemoveEntry(store, alias);
 
-        spyService.removeCertificate(persistenceInfo, alias);
+        spyService.removeEntry(persistenceInfo, alias);
         verify(keystorePersistenceService, never()).saveStore(store, persistenceInfo);
     }
 
@@ -741,8 +741,8 @@ public class CertificateServiceImplTest {
         when(trustStore.containsAlias("alias")).thenThrow(new KeyStoreException());
 
         // When
-        CryptoException cryptoException = assertThrows(CryptoException.class, () -> certificateService.doRemoveCertificate(trustStore, "alias"));
-        assertThat(cryptoException.getMessage(), containsString("Error while trying to get the alias from the store. This should never happen"));
+        CryptoException cryptoException = assertThrows(CryptoException.class, () -> certificateService.doRemoveEntry(trustStore, "alias"));
+        assertThat(cryptoException.getMessage(), containsString("Error while trying to check if the store contains alias alias"));
     }
 
     @Test
@@ -751,7 +751,7 @@ public class CertificateServiceImplTest {
         when(trustStore.containsAlias("alias")).thenReturn(false);
 
         // When
-        boolean result = certificateService.doRemoveCertificate(trustStore, "alias");
+        boolean result = certificateService.doRemoveEntry(trustStore, "alias");
 
         // Then
         Assertions.assertFalse(result, "Should have returned false when removing a non-existing certificate from the trust store");
@@ -763,7 +763,7 @@ public class CertificateServiceImplTest {
         when(trustStore.containsAlias("alias")).thenReturn(true);
 
         // When
-        boolean result = certificateService.doRemoveCertificate(trustStore, "alias");
+        boolean result = certificateService.doRemoveEntry(trustStore, "alias");
 
         // Then
         Assertions.assertTrue(result, "Should have returned true when removing an existing certificate from the trust store");
@@ -779,7 +779,7 @@ public class CertificateServiceImplTest {
         // When
         CryptoException cryptoException = assertThrows(CryptoException.class,
                 () -> certificateService.doAddCertificate(trustStore, certificate, "alias", true));
-        assertThat(cryptoException.getMessage(), containsString("Error while trying to get the alias from the store. This should never happen"));
+        assertThat(cryptoException.getMessage(), containsString("Error while trying to check if the store contains alias alias"));
     }
 
     @Test
@@ -855,9 +855,9 @@ public class CertificateServiceImplTest {
         List<String> certificates = Arrays.asList(alias1, alias2);
         CertificateServiceImpl spyService = spy(certificateService);
         doReturn(store).when(spyService).getStore(persistenceInfo);
-        doReturn(true).when(spyService).doRemoveCertificate(eq(store), anyString());
+        doReturn(true).when(spyService).doRemoveEntry(eq(store), anyString());
 
-        boolean removed = spyService.doRemoveCertificatesAndPersist(persistenceInfo, certificates);
+        boolean removed = spyService.doRemoveEntriesAndPersist(persistenceInfo, certificates);
 
         assertTrue(removed);
         verify(keystorePersistenceService).saveStore(store, persistenceInfo);
@@ -872,9 +872,9 @@ public class CertificateServiceImplTest {
         List<String> certificates = Arrays.asList(alias1, alias2);
         CertificateServiceImpl spyService = spy(certificateService);
         doReturn(store).when(spyService).getStore(persistenceInfo);
-        doReturn(false).when(spyService).doRemoveCertificate(eq(store), anyString());
+        doReturn(false).when(spyService).doRemoveEntry(eq(store), anyString());
 
-        boolean removed = spyService.doRemoveCertificatesAndPersist(persistenceInfo, certificates);
+        boolean removed = spyService.doRemoveEntriesAndPersist(persistenceInfo, certificates);
 
         assertFalse(removed);
         verify(keystorePersistenceService, never()).saveStore(store, persistenceInfo);

@@ -15,7 +15,6 @@ import eu.domibus.api.security.StoreEntry;
 import eu.domibus.core.certificate.CertificateHelper;
 import eu.domibus.core.property.DomibusRawPropertyProvider;
 import eu.domibus.core.util.TLSMshTrustManager;
-import org.apache.cxf.configuration.security.KeyStoreType;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -132,12 +131,12 @@ class TLSMshCertificateManagerImplTest {
     void removeCertificate(@Mock KeystorePersistenceInfo persistenceInfo) {
         String alias = "mockalias";
         when(tlsMshCertificateManager.getPersistenceInfo()).thenReturn(persistenceInfo);
-        when(certificateService.removeCertificate(persistenceInfo, alias)).thenReturn(true);
+        when(certificateService.removeEntry(persistenceInfo, alias)).thenReturn(true);
 
         boolean result = tlsMshCertificateManager.removeCertificate(alias);
 
         Assertions.assertTrue(result);
-        verify(certificateService).removeCertificate(persistenceInfo, alias);
+        verify(certificateService).removeEntry(persistenceInfo, alias);
         verify(tlsMshCertificateManager).resetTLSTruststore();
     }
 

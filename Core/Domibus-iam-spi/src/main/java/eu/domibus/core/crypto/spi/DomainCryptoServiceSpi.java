@@ -137,6 +137,29 @@ public interface DomainCryptoServiceSpi {
     }
 
     /**
+     * Adds the given entries to the keystore under the specified aliases.
+     *
+     * @param sourceStore the keystore to read from
+     * @param password the keystore password
+     * @param aliases the aliases to copy
+     * @return {@code true} if the keystore was changed, {@code false} otherwise
+     */
+    default boolean addKeyEntriesToKeystore(KeyStore sourceStore, String password, String... aliases) {
+        throw new UnsupportedOperationException("Adding a key entry to the keystore is not supported by this crypto provider.");
+    }
+
+    /**
+     * Removes the given entries from the keystore under the specified aliases.
+     *
+     * @param aliases the aliases to remove
+     * @return {@code true} if the keystore was changed, {@code false} otherwise
+     */
+    default boolean removeKeyEntriesFromKeystore(String... aliases) {
+        throw new UnsupportedOperationException("Removing a key entry from the keystore is not supported by this crypto provider.");
+    }
+
+
+    /**
      * Adds the given certificate to the keystore under the specified alias.
      *
      * @param certificate the certificate to add

@@ -4,8 +4,6 @@ import eu.domibus.api.ebms3.model.mf.Ebms3MessageFragmentType;
 import eu.domibus.api.model.PartInfo;
 import eu.domibus.api.model.ProcessingType;
 import eu.domibus.api.model.UserMessage;
-import eu.domibus.common.ErrorResult;
-import eu.domibus.common.model.configuration.LegConfiguration;
 import eu.domibus.core.ebms3.EbMS3Exception;
 
 import jakarta.xml.bind.JAXBException;

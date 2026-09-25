@@ -44,7 +44,9 @@ public class KeystoreExtResourceIT extends StoreExtResourceBaseIT {
     public static final String TEST_ENDPOINT_DOWNLOAD = TEST_ENDPOINT_RESOURCE + "/download";
     public static final String TEST_ENDPOINT_ENTRIES = TEST_ENDPOINT_RESOURCE + "/entries";
     public static final String TEST_ENDPOINT_ADD = TEST_ENDPOINT_RESOURCE + "/entries";
+    public static final String TEST_ENDPOINT_ADD_WITH_SECURITY_PROFILES = TEST_ENDPOINT_RESOURCE + "/certificates";
     public static final String TEST_ENDPOINT_DELETE = TEST_ENDPOINT_RESOURCE + "/entries/{alias}";
+    public static final String TEST_ENDPOINT_DELETE_WITH_SECURITY_PROFILES = TEST_ENDPOINT_RESOURCE + "/certificates/{partyName:.+}";
 
     private static final String KEYSTORES = "keystores";
 
@@ -155,6 +157,19 @@ public class KeystoreExtResourceIT extends StoreExtResourceBaseIT {
     }
 
     @Test
+    public void addWithSecurityProfiles() throws Exception {
+        //given
+        uploadStore("keystores/gateway_keystore2.p12", "gateway_keystore2.p12", TEST_ENDPOINT_RESOURCE);
+
+        //when
+        MvcResult result = restUtil.addCertificateToStore(TEST_ENDPOINT_ADD_WITH_SECURITY_PROFILES);
+
+        //then
+        String content = result.getResponse().getContentAsString();
+        Assertions.assertEquals("\"Certificate [red_gw] has been successfully added to the keystore.\"", content);
+    }
+
+    @Test
     public void delete() throws Exception {
         //given
         uploadStore("keystores/gateway_keystore2.p12", "gateway_keystore2.p12", TEST_ENDPOINT_RESOURCE);
@@ -165,5 +180,24 @@ public class KeystoreExtResourceIT extends StoreExtResourceBaseIT {
         //then
         String content = result.getResponse().getContentAsString();
         Assertions.assertEquals("\"Certificate [blue_gw] has been successfully removed from the keystore.\"", content);
+    }
+
+    @Test
+    public void deleteWithSecurityProfiles() throws Exception {
+        //given
+        uploadStore("keystores/gateway_keystore2.p12", "gateway_keystore2.p12", TEST_ENDPOINT_RESOURCE);
+
+        try {
+            restUtil.addCertificateToStore(TEST_ENDPOINT_ADD_WITH_SECURITY_PROFILES);
+        } catch (SameResourceCryptoException e) {
+            LOG.debug("Certificate already exists in keystore", e);
+        }
+
+        //when
+        MvcResult result = restUtil.deleteCertificateFromStore(TEST_ENDPOINT_DELETE_WITH_SECURITY_PROFILES);
+
+        //then
+        String content = result.getResponse().getContentAsString();
+        Assertions.assertEquals("\"Certificate [red_gw] has been successfully removed from the keystore.\"", content);
     }
 }

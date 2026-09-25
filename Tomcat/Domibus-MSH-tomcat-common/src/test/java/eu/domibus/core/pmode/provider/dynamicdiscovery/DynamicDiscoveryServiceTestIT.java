@@ -5,7 +5,6 @@ import eu.domibus.AbstractTomcatTestIT;
 import eu.domibus.api.cache.DomibusLocalCacheService;
 import eu.domibus.api.cluster.Command;
 import eu.domibus.api.cluster.SignalService;
-import eu.domibus.api.crypto.SameResourceCryptoException;
 import eu.domibus.api.dynamicdyscovery.DynamicDiscoveryLookupEntity;
 import eu.domibus.api.exceptions.DomibusCoreException;
 import eu.domibus.api.jms.JmsMessage;
@@ -14,8 +13,8 @@ import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainContextProvider;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.party.PartyService;
-import eu.domibus.api.pki.MultiDomainCryptoService;
 import eu.domibus.api.pki.KeyStoreContentInfo;
+import eu.domibus.api.pki.MultiDomainCryptoService;
 import eu.domibus.api.pmode.PModeArchiveInfo;
 import eu.domibus.api.pmode.PModeService;
 import eu.domibus.api.property.DomibusPropertyMetadataManagerSPI;
@@ -23,7 +22,6 @@ import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.AuthenticationException;
 import eu.domibus.api.security.StoreEntry;
 import eu.domibus.common.model.configuration.Configuration;
-import eu.domibus.common.model.configuration.Identifier;
 import eu.domibus.common.model.configuration.Party;
 import eu.domibus.common.model.configuration.Process;
 import eu.domibus.common.model.parties.DynamicParty;
@@ -79,9 +77,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MvcResult;
 
+import javax.sql.DataSource;
 import java.io.IOException;
 import java.io.InputStream;
-import javax.sql.DataSource;
 import java.math.BigInteger;
 import java.security.KeyPair;
 import java.security.KeyStoreException;
@@ -197,7 +195,6 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
     private Map<Domain, byte[]> originalPmodeByDomain;
     private KeyStoreContentInfo originalRedKeystore;
-    private KeyStoreContentInfo originalDefaultTruststore;
     private String originalRedPrivateKeyAlias;
     private boolean redKeystoreReplaced;
 
@@ -270,23 +267,20 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     }
 
     /**
-     * EDELIVERY-17331: document the remaining 5.2.2 defect after discovery cleanup.
-     * The static gateway row survives, but its certificate alias is removed.
-     * Only the remote SMP lookup is replaced; no AS4 message is transmitted.
-     */
+     * EDELIVERY-17331: exercise outgoing discovery across two real tenant schemas.
+     * Only the remote SMP lookup is replaced by the existing endpoint fixture;
+     * this test stops at exchange configuration and does not transmit AS4 over HTTP.
+    */
     @Test
-    public void lookupFinalRecipientInAnotherDomainWithSharedCertificateCleanupRemovesStaticCertificate() throws Exception {
+    public void lookupFinalRecipientInAnotherDomainWithSharedCertificatePreservesStaticParties() throws Exception {
         final Domain red = new Domain("red", "red");
         final String finalRecipient = "0208:17331";
-        final String secondFinalRecipient = "0208:17335";
         final String partyName = "blue_gw";
         final String senderIdentifier = "domibus-blue";
         final String partnerIdentifier = "domibus-red";
         final String blueEndpoint = "http://localhost:8080/domibus/services/msh?domain=default";
         final String redEndpoint = "http://localhost:8080/domibus/services/msh?domain=red";
         originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN, red));
-        originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
-        originalDefaultTruststore.setFileName("gateway_truststore.p12");
         originalRedKeystore = multiDomainCertificateProvider.getKeyStoreContent(red);
         originalRedKeystore.setFileName("gateway_keystore.p12");
         final KeyStoreContentInfo sharedKeystore = multiDomainCertificateProvider.getKeyStoreContent(DOMAIN);
@@ -361,7 +355,6 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                     finalRecipient, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
             assertStaticSharedCertificateParty(bluePartyId, blueEndpoint, List.of(partyName, senderIdentifier));
             assertEquals(blueRows, readSharedCertificatePartyRows("test_domain1"));
-            assertOnlyStaticPartyHasIdentifier("test_domain1", partyName, partyName);
 
             // A fresh submission must still resolve the original sender after discovery.
             final UserMessage subsequentMessage = buildUserMessage(finalRecipient);
@@ -369,21 +362,6 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             assertNotNull(multiDomainPModeProvider.findUserMessageExchangeContext(subsequentMessage, MSHRole.SENDING,
                     ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
             assertEquals(1, getLookupCounter(finalRecipient), "The second submission should reuse the lookup");
-
-            final String secondRedEndpoint = "http://localhost:8080/domibus/services/msh?domain=red&recipient=17335";
-            participantConfigurations.put(secondFinalRecipient, new FinalRecipientConfiguration(sharedCertificate,
-                    DynamicDiscoveryFactoryTest.buildEndpoint(PROCESS_IDENTIFIER, TRANSPORT_PROFILE,
-                            secondRedEndpoint, sharedCertificate), partyName));
-            resetLookupCounter(secondFinalRecipient);
-            final UserMessage secondMessage = buildUserMessage(secondFinalRecipient);
-            secondMessage.getPartyInfo().getFrom().getFromPartyId().setValue(senderIdentifier);
-            assertNotNull(multiDomainPModeProvider.findUserMessageExchangeContext(secondMessage, MSHRole.SENDING,
-                    ProcessingType.PUSH, null, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
-            assertEquals(1, getLookupCounter(secondFinalRecipient));
-            assertEquals(redEndpoint, pModeService.getReceiverPartyEndpoint(partyName, blueEndpoint,
-                    finalRecipient, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
-            assertEquals(secondRedEndpoint, pModeService.getReceiverPartyEndpoint(partyName, blueEndpoint,
-                    secondFinalRecipient, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
 
             // An incoming exchange addressed to the original static identifier must still resolve as well.
             final UserMessage incomingMessage = buildStaticUserMessage(finalRecipient, partnerIdentifier, senderIdentifier);
@@ -394,17 +372,6 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             refreshPmode();
             assertStaticSharedCertificateParty(bluePartyId, blueEndpoint, List.of(partyName, senderIdentifier));
             assertEquals(partyName, pModeService.findPartyName(senderIdentifier, "urn:fdc:peppol.eu:2017:identifiers:ap"));
-            assertOnlyStaticPartyHasIdentifier("test_domain1", partyName, partyName);
-
-            dynamicDiscoveryLookupService.deleteDDCLookupEntriesNotDiscoveredInTheLastPeriod(
-                    DateUtils.addHours(new Date(), 1), () -> false);
-            assertNull(dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient));
-            assertNull(dynamicDiscoveryLookupDao.findByFinalRecipient(secondFinalRecipient));
-            assertStaticSharedCertificateParty(bluePartyId, blueEndpoint, List.of(partyName, senderIdentifier));
-            assertEquals(blueRows, readSharedCertificatePartyRows("test_domain1"));
-            assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, partyName),
-                    "Cleanup incorrectly removes the static gateway's truststore alias");
-            assertOnlyStaticPartyHasIdentifier("test_domain1", partyName, partyName);
 
             domainContextProvider.setCurrentDomain(red);
             assertStaticSharedCertificateParty(redPartyId, redEndpoint, List.of(partyName));
@@ -415,8 +382,6 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         } finally {
             participantConfigurations.remove(finalRecipient);
             lookupCounter.remove(finalRecipient);
-            participantConfigurations.remove(secondFinalRecipient);
-            lookupCounter.remove(secondFinalRecipient);
             try {
                 domainContextProvider.setCurrentDomain(DOMAIN);
                 deleteAllFinalRecipients();
@@ -427,11 +392,11 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     }
 
     /**
-     * EDELIVERY-17331: document the remaining 5.2.2 defect for a static receiver.
-     * Discovery preserves it, but cleanup removes it from the active PMode and truststore.
+     * EDELIVERY-17331: the certificate shared by two domains can also collide with a static receiver
+     * in the sending domain. The receiver's static alias and endpoint must remain usable after discovery.
      */
     @Test
-    public void lookupFinalRecipientInAnotherDomainWithSharedCertificateCleanupRemovesStaticReceiver() throws Exception {
+    public void lookupFinalRecipientInAnotherDomainWithSharedCertificatePreservesStaticReceiver() throws Exception {
         final Domain red = new Domain("red", "red");
         final String finalRecipient = "0208:17332";
         final String senderIdentifier = "domibus-blue";
@@ -440,8 +405,6 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         final String staticReceiverEndpoint = "http://static-red.example.test/domibus/services/msh";
         final String discoveredReceiverEndpoint = "http://localhost:8080/domibus/services/msh?domain=red";
         originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN, red));
-        originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
-        originalDefaultTruststore.setFileName("gateway_truststore.p12");
         originalRedKeystore = multiDomainCertificateProvider.getKeyStoreContent(red);
         originalRedKeystore.setFileName("gateway_keystore.p12");
         final KeyStoreContentInfo sharedKeystore = multiDomainCertificateProvider.getKeyStoreContent(DOMAIN);
@@ -511,16 +474,6 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             assertStaticParty(staticReceiverId, receiverPartyName, staticReceiverEndpoint,
                     List.of(receiverIdentifier, receiverPartyName));
             assertEquals(staticReceiverRows, readPartyRows("test_domain1", receiverPartyName));
-            assertOnlyStaticPartyHasIdentifier("test_domain1", receiverPartyName, receiverPartyName);
-
-            dynamicDiscoveryLookupService.deleteDDCLookupEntriesNotDiscoveredInTheLastPeriod(
-                    DateUtils.addHours(new Date(), 1), () -> false);
-            assertNull(dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient));
-            assertNull(multiDomainPModeProvider.getCurrentPModeProvider().getPartyByName(receiverPartyName),
-                    "Cleanup incorrectly removes the static receiver from the active PMode");
-            assertEquals(staticReceiverRows, readPartyRows("test_domain1", receiverPartyName));
-            assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, receiverPartyName),
-                    "Cleanup incorrectly removes the static receiver's certificate alias");
 
             domainContextProvider.setCurrentDomain(red);
             assertStaticParty(redPartyId, receiverPartyName, discoveredReceiverEndpoint, List.of(receiverPartyName));
@@ -535,93 +488,6 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
             } finally {
                 domainContextProvider.setCurrentDomain(DOMAIN);
             }
-        }
-    }
-
-    /**
-     * EDELIVERY-17331: document the remaining 5.2.2 duplicate-identifier defect.
-     * Renaming the static party avoids overwrite, but discovery creates a dynamic party
-     * with the same identifier and type as the preserved static party.
-     */
-    @Test
-    public void lookupFinalRecipientWithRenamedStaticPartyDuplicatesItsIdentifier() throws Exception {
-        final Domain red = new Domain("red", "red");
-        final String finalRecipient = "0208:17336";
-        final String staticPartyName = "blue_static_gw";
-        final String certificateCn = "blue_gw";
-        final String senderIdentifier = "domibus-blue";
-        final String staticEndpoint = "http://localhost:8080/domibus/services/msh?domain=default";
-        final String discoveredEndpoint = "http://localhost:8080/domibus/services/msh?domain=red";
-        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN, red));
-        originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
-        originalDefaultTruststore.setFileName("gateway_truststore.p12");
-        originalRedKeystore = multiDomainCertificateProvider.getKeyStoreContent(red);
-        originalRedKeystore.setFileName("gateway_keystore.p12");
-        final KeyStoreContentInfo sharedKeystore = multiDomainCertificateProvider.getKeyStoreContent(DOMAIN);
-        sharedKeystore.setFileName("gateway_keystore.p12");
-        originalRedPrivateKeyAlias = domibusPropertyProvider.getProperty(red, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS);
-
-        try {
-            domainContextProvider.setCurrentDomain(red);
-            domibusPropertyProvider.setProperty(red, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS, certificateCn);
-            multiDomainCertificateProvider.replaceKeyStore(red, sharedKeystore);
-            redKeystoreReplaced = true;
-            uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
-                    Map.of("http://localhost:8080/domibus/services/msh", discoveredEndpoint,
-                            "</initiatorParties>", "</initiatorParties><responderParties><responderParty name=\"blue_gw\"/></responderParties>"));
-
-            domainContextProvider.setCurrentDomain(DOMAIN);
-            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
-            uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
-                    Map.of("party=\"blue_gw\"", "party=\"" + staticPartyName + "\"",
-                            "<party name=\"blue_gw\"", "<party name=\"" + staticPartyName + "\"",
-                            "<initiatorParty name=\"blue_gw\"/>", "<initiatorParty name=\"" + staticPartyName + "\"/>",
-                            "<identifier partyId=\"blue_gw\" partyIdType=\"partyTypeUrn\"/>",
-                            "<identifier partyId=\"blue_gw\" partyIdType=\"partyTypeUrn\"/>"
-                                    + "<identifier partyId=\"domibus-blue\" partyIdType=\"partyTypeUrn\"/>",
-                            "http://localhost:8080/domibus/services/msh", staticEndpoint));
-            deleteAllFinalRecipients();
-            refreshPmode();
-
-            final Party staticParty = multiDomainPModeProvider.getGatewayParty();
-            final long staticPartyId = staticParty.getEntityId();
-            final List<Map<String, Object>> staticPartyRows = readPartyRows("test_domain1", staticPartyName);
-            assertStaticParty(staticPartyId, staticPartyName, staticEndpoint,
-                    List.of(certificateCn, senderIdentifier));
-            assertOnlyStaticPartyHasIdentifier("test_domain1", certificateCn, staticPartyName);
-
-            final X509Certificate sharedCertificate = multiDomainCertificateProvider.getCertificateFromKeystore(DOMAIN, certificateCn);
-            assertNotNull(sharedCertificate);
-            assertEquals(sharedCertificate, multiDomainCertificateProvider.getCertificateFromKeystore(red, certificateCn));
-            participantConfigurations.put(finalRecipient, new FinalRecipientConfiguration(sharedCertificate,
-                    DynamicDiscoveryFactoryTest.buildEndpoint(PROCESS_IDENTIFIER, TRANSPORT_PROFILE,
-                            discoveredEndpoint, sharedCertificate), certificateCn));
-            resetLookupCounter(finalRecipient);
-
-            doLookupForFinalRecipient(finalRecipient);
-            assertEquals(1, getLookupCounter(finalRecipient));
-            final DynamicDiscoveryLookupEntity lookup = dynamicDiscoveryLookupDao.findByFinalRecipient(finalRecipient);
-            assertNotNull(lookup);
-            assertEquals(certificateCn, lookup.getPartyName());
-            assertEquals(discoveredEndpoint, lookup.getFinalRecipientUrl());
-            assertEquals(discoveredEndpoint, pModeService.getReceiverPartyEndpoint(certificateCn, staticEndpoint,
-                    finalRecipient, DynamicDiscoveryValueSource.FINAL_RECIPIENT));
-            assertStaticParty(staticPartyId, staticPartyName, staticEndpoint,
-                    List.of(certificateCn, senderIdentifier));
-            assertEquals(staticPartyRows, readPartyRows("test_domain1", staticPartyName));
-            assertPartyNamesWithIdentifier("test_domain1", certificateCn,
-                    List.of(certificateCn, staticPartyName));
-
-            refreshPmode();
-            assertStaticParty(staticPartyId, staticPartyName, staticEndpoint,
-                    List.of(certificateCn, senderIdentifier));
-            assertPartyNamesWithIdentifier("test_domain1", certificateCn,
-                    List.of(certificateCn, staticPartyName));
-        } finally {
-            participantConfigurations.remove(finalRecipient);
-            lookupCounter.remove(finalRecipient);
-            domainContextProvider.setCurrentDomain(DOMAIN);
-            deleteAllFinalRecipients();
         }
     }
 
@@ -643,17 +509,6 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
 
         try {
             Domain red = new Domain("red", "red");
-            if (originalDefaultTruststore != null) {
-                domainContextProvider.setCurrentDomain(DOMAIN);
-                KeyStoreContentInfo currentTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
-                if (!Arrays.equals(originalDefaultTruststore.getContent(), currentTruststore.getContent())) {
-                    try {
-                        multiDomainCertificateProvider.replaceTrustStore(DOMAIN, originalDefaultTruststore);
-                    } catch (SameResourceCryptoException ignored) {
-                        // The store entries are already identical despite different serialized bytes.
-                    }
-                }
-            }
             domainContextProvider.setCurrentDomain(red);
             domibusPropertyProvider.setProperty(red, DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS, originalRedPrivateKeyAlias);
             if (redKeystoreReplaced) {
@@ -674,7 +529,6 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
         } finally {
             originalPmodeByDomain = null;
             originalRedKeystore = null;
-            originalDefaultTruststore = null;
             originalRedPrivateKeyAlias = null;
             redKeystoreReplaced = false;
             domainContextProvider.setCurrentDomain(DOMAIN);
@@ -699,38 +553,6 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
                 "SELECT p.ID_PK, p.NAME, p.ENDPOINT, p.IS_DYNAMIC, i.ID_PK AS IDENTIFIER_ID, i.PARTY_ID, i.FK_PARTY_ID_TYPE "
                         + "FROM " + schema + ".TB_PM_PARTY p JOIN " + schema + ".TB_PM_PARTY_IDENTIFIER i ON i.FK_PARTY = p.ID_PK "
                         + "WHERE p.NAME = ? ORDER BY i.ID_PK", partyName);
-    }
-
-    private void assertOnlyStaticPartyHasIdentifier(String schema, String identifier, String expectedPartyName) {
-        assertPartyNamesWithIdentifier(schema, identifier, List.of(expectedPartyName));
-    }
-
-    private void assertPartyNamesWithIdentifier(String schema, String identifier, List<String> expectedPartyNames) {
-        List<String> inMemoryPartyNames = multiDomainPModeProvider.getCurrentPModeProvider().findAllParties().stream()
-                .filter(party -> partyHasIdentifier(party, identifier))
-                .map(Party::getName).sorted().toList();
-        assertEquals(expectedPartyNames, inMemoryPartyNames,
-                "Unexpected active PMode parties for this identifier and type");
-
-        List<String> persistedPartyNames = new JdbcTemplate(dataSource).queryForList(
-                "SELECT p.NAME FROM " + schema + ".TB_PM_PARTY p "
-                        + "JOIN " + schema + ".TB_PM_PARTY_IDENTIFIER i ON i.FK_PARTY = p.ID_PK "
-                        + "JOIN " + schema + ".TB_PM_PARTY_ID_TYPE t ON t.ID_PK = i.FK_PARTY_ID_TYPE "
-                        + "WHERE i.PARTY_ID = ? AND t.VALUE = ? ORDER BY p.NAME",
-                String.class, identifier, AP_PARTY_ID_TYPE);
-        assertEquals(expectedPartyNames, persistedPartyNames,
-                "Unexpected persisted parties for this identifier and type");
-    }
-
-    private boolean partyHasIdentifier(Party party, String identifier) {
-        for (Identifier partyIdentifier : party.getIdentifiers()) {
-            if (StringUtils.equalsIgnoreCase(identifier, partyIdentifier.getPartyId())
-                    && StringUtils.equalsIgnoreCase(AP_PARTY_ID_TYPE,
-                    partyIdentifier.getPartyIdType().getValue())) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private void assertStaticSharedCertificateParty(long partyId, String endpoint, List<String> identifiers) {

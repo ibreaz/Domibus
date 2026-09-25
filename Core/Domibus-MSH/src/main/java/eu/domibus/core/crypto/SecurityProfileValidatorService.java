@@ -8,7 +8,6 @@ import eu.domibus.api.property.DomibusPropertyException;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.security.*;
 import eu.domibus.core.crypto.dto.ValidationCertificateInfo;
-import eu.domibus.core.util.DomibusEncryptionException;
 import eu.domibus.core.util.WarningUtil;
 import eu.domibus.logging.DomibusLogger;
 import eu.domibus.logging.DomibusLoggerFactory;

@@ -7,7 +7,6 @@ import eu.domibus.api.model.UserMessage;
 import eu.domibus.api.model.UserMessageLog;
 import eu.domibus.api.model.splitandjoin.MessageGroupEntity;
 import eu.domibus.api.model.splitandjoin.MessageHeaderEntity;
-import eu.domibus.api.multitenancy.Domain;
 import eu.domibus.api.multitenancy.DomainService;
 import eu.domibus.api.property.DomibusPropertyProvider;
 import eu.domibus.api.scheduler.DomibusQuartzStatusService;
@@ -32,6 +31,7 @@ import eu.domibus.test.common.SubmissionUtil;
 import jakarta.activation.DataHandler;
 import jakarta.mail.util.ByteArrayDataSource;
 import jakarta.xml.soap.SOAPMessage;
+import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -294,7 +294,7 @@ class SplitAndJoinRetentionFlowIT extends AbstractTomcatTestIT {
         Submission submission = submissionUtil.createSubmission(messageId);
         Submission.Payload originalPayload = submission.getPayloads().iterator().next();
 
-        byte[] payload = ("<root>" + "x".repeat(2 * 1024 * 1024) + "</root>").getBytes(UTF_8);
+        byte[] payload = ("<root>" + StringUtils.repeat("x", 2 * 1024 * 1024) + "</root>").getBytes(UTF_8);
         DataHandler dataHandler = new DataHandler(new ByteArrayDataSource(payload, CONTENT_TYPE));
         Submission.Payload largePayload = new Submission.Payload(
                 SubmissionUtil.PAYLOAD_ID,
@@ -352,9 +352,36 @@ class SplitAndJoinRetentionFlowIT extends AbstractTomcatTestIT {
         });
     }
 
-    private record SplitAndJoinMessage(String sourceMessageId,
-                                       Long sourceMessageEntityId,
-                                       List<UserMessage> fragments,
-                                       Long messageHeaderEntityId) {
+    private static final class SplitAndJoinMessage {
+        private final String sourceMessageId;
+        private final Long sourceMessageEntityId;
+        private final List<UserMessage> fragments;
+        private final Long messageHeaderEntityId;
+
+        private SplitAndJoinMessage(String sourceMessageId,
+                                    Long sourceMessageEntityId,
+                                    List<UserMessage> fragments,
+                                    Long messageHeaderEntityId) {
+            this.sourceMessageId = sourceMessageId;
+            this.sourceMessageEntityId = sourceMessageEntityId;
+            this.fragments = fragments;
+            this.messageHeaderEntityId = messageHeaderEntityId;
+        }
+
+        private String sourceMessageId() {
+            return sourceMessageId;
+        }
+
+        private Long sourceMessageEntityId() {
+            return sourceMessageEntityId;
+        }
+
+        private List<UserMessage> fragments() {
+            return fragments;
+        }
+
+        private Long messageHeaderEntityId() {
+            return messageHeaderEntityId;
+        }
     }
 }

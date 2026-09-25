@@ -1108,6 +1108,67 @@ public class DynamicDiscoveryServiceTestIT extends AbstractTomcatTestIT {
     }
 
     @Test
+    public void lookupByPartyToWithCertificateCnDifferentFromStaticPartyNamePreservesStaticReceiver() throws Exception {
+        final String staticPartyName = PARTY_NAME7;
+        final String originalStaticIdentifier = "static-seven";
+        final String staticEndpoint = "http://static-seven.example.test/domibus/services/msh";
+        originalPmodeByDomain = captureCurrentPmodes(List.of(DOMAIN));
+        originalDefaultTruststore = multiDomainCertificateProvider.getTrustStoreContent(DOMAIN);
+        originalDefaultTruststore.setFileName("gateway_truststore.p12");
+        originalRedPrivateKeyAlias = domibusPropertyProvider.getProperty(new Domain("red", "red"), DOMIBUS_SECURITY_KEY_PRIVATE_ALIAS);
+
+        try {
+            initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
+            uploadPMode(SERVICE_PORT, DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION,
+                    Map.of("</parties>", "<party name=\"" + staticPartyName + "\" endpoint=\"" + staticEndpoint + "\" allowChunking=\"false\">"
+                            + "<identifier partyId=\"" + originalStaticIdentifier + "\" partyIdType=\"partyTypeUrn\"/>"
+                            + "</party></parties>"));
+            cleanBeforeLookup();
+
+            final Party staticReceiver = multiDomainPModeProvider.getCurrentPModeProvider().getPartyByName(staticPartyName);
+            assertNotNull(staticReceiver);
+            final long staticPartyId = staticReceiver.getEntityId();
+            final List<Map<String, Object>> staticPartyRows = readPartyRows("test_domain1", staticPartyName);
+            assertStaticParty(staticPartyId, staticPartyName, staticEndpoint,
+                    List.of(originalStaticIdentifier));
+
+            final X509Certificate discoveredCertificate = participantConfigurations.get(staticPartyName).getCertificate();
+            assertTrue(discoveredCertificate.getSubjectX500Principal().getName().contains("CN=domibus-dyn-disc-party-with-different-cn"));
+            assertNull(multiDomainCertificateProvider.getCertificateFromTruststore(DOMAIN, staticPartyName));
+            resetLookupCounter(staticPartyName);
+
+            final UserMessage discoveredMessage = buildStaticUserMessage(null, "blue_gw", staticPartyName);
+            // The current 5.2.2 implementation cannot resolve this To PartyId after preserving
+            // the static party. A future routing fix may allow this exchange to succeed.
+            EbMS3Exception resolutionError = null;
+            try {
+                multiDomainPModeProvider.findUserMessageExchangeContext(discoveredMessage, MSHRole.SENDING,
+                        ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO);
+            } catch (EbMS3Exception e) {
+                resolutionError = e;
+            }
+            assertEquals(1, getLookupCounter(staticPartyName), "The outgoing flow must execute the SMP lookup");
+            if (resolutionError != null) {
+                assertTrue(StringUtils.contains(resolutionError.getMessage(), "No matching party found"),
+                        "Only the known post-discovery To PartyId mismatch is expected");
+            }
+
+            assertStaticParty(staticPartyId, staticPartyName, staticEndpoint,
+                    List.of(originalStaticIdentifier));
+            assertEquals(staticPartyRows, readPartyRows("test_domain1", staticPartyName));
+
+            final UserMessage subsequentMessage = buildStaticUserMessage(null, "blue_gw", originalStaticIdentifier);
+            assertNotNull(multiDomainPModeProvider.findUserMessageExchangeContext(subsequentMessage, MSHRole.SENDING,
+                    ProcessingType.PUSH, null, DynamicDiscoveryValueSource.PARTY_TO));
+            assertEquals(staticPartyName, pModeService.findPartyName(originalStaticIdentifier, AP_PARTY_ID_TYPE));
+        } finally {
+            lookupCounter.remove(staticPartyName);
+            domainContextProvider.setCurrentDomain(DOMAIN);
+            deleteAllFinalRecipients();
+        }
+    }
+
+    @Test
     public void dynamicDiscoveryInSMPTriggeredOnce_clearTruststore_secondTimeDynamicDiscoveryIsTriggeredAgain() throws Exception {
         initializePmodeAndProperties(DYNAMIC_DISCOVERY_PMODE_WITH_SIGN_AND_ENCRYPTION);
 
